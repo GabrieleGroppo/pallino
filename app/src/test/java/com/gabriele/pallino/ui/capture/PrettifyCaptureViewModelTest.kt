@@ -63,11 +63,16 @@ class PrettifyCaptureViewModelTest {
         override suspend fun remove(model: LocalModel) = Unit
     }
 
-    private fun TestScope.model(ai: Ai): Pair<CaptureViewModel, Messages> {
+    private fun TestScope.model(
+        ai: Ai,
+        spaces: FakeSpaceRepository = FakeSpaceRepository(listOf(Space("Home", 0, id = space))),
+        projects: FakeProjectRepository = FakeProjectRepository(),
+    ): Pair<CaptureViewModel, Messages> {
         val messages = Messages(backgroundScope)
         val model = CaptureViewModel(
-            tasks, FakeNoteRepository(), FakeSpaceRepository(listOf(Space("Home", 0, id = space))), FakeProjectRepository(), FakePlaceRepository(),
-            settings, messages, prettify = PrettifyTask(settings, ai, clock, Installed()), background = backgroundScope,
+            tasks, FakeNoteRepository(), spaces, projects, FakePlaceRepository(),
+            settings, messages, prettify = PrettifyTask(settings, ai, clock, Installed(), spaces = spaces, projects = projects),
+            background = backgroundScope,
         )
         models.put("capture", model)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { model.uiState.collect() }
@@ -156,6 +161,28 @@ class PrettifyCaptureViewModelTest {
         messages.act(toast.id)
         runCurrent()
         assertEquals(rules.copy(id = saved.id), tasks.tasks.value.single())
+    }
+
+    @Test fun aTaskPutInAnotherSpaceAsItIsSavedSaysWhere() = runTest {
+        settings.settings.value = settings.settings.value.copy(prettifyOnSave = true, prettifyAiWins = true)
+        val university = SpaceId("uni")
+        val spaces = FakeSpaceRepository(listOf(Space("Home", 0, id = space), Space("University", 1, "The thesis comes first.", id = university)))
+        val projects = FakeProjectRepository(listOf(Project(ProjectId("tesi"), university, "Tesi")))
+        val ai = Ai(AiPrettify.Success(TaskReading("Rivedi il capitolo 2 della tesi", space = "University", project = "Tesi")))
+        val (model, messages) = model(ai, spaces, projects)
+        val thesis = Task(TaskId(""), space, "Rivedere il capitolo 2 della tesi")
+        model.onAction(CaptureAction.TaskWritten(thesis, null, written = "rivedere il capitolo 2 della tesi"))
+        runCurrent()
+        // the AI saw every space, with its prompt and projects
+        assertEquals(listOf("Home", "University"), ai.asked.single().spaces.map { it.name })
+        val saved = tasks.tasks.value.single()
+        assertEquals(university to ProjectId("tesi"), saved.space to saved.projectId)
+        val toast = messages.current.value!!
+        assertEquals("Prettified: Rivedi il capitolo 2 della tesi · in University", toast.text)
+        // Undo puts it back where it was written
+        messages.act(toast.id)
+        runCurrent()
+        assertEquals(space to null, tasks.tasks.value.single().let { it.space to it.projectId })
     }
 
     @Test fun heardTasksAreTidiedToo() = runTest {

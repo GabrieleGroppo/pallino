@@ -29,6 +29,11 @@ Tests, docs, refactors and CI get no line.
 - Profile → Prettify → Prettify as tasks are saved: every task written or dictated on Add is tidied once it is saved,
   with Undo on the toast; where the AI and the rules disagree, it gets the reading picked there (Rules, as before, or
   AI).
+- Prettify knows your spaces: their prompts and their projects. It puts a task in the project it is about, and in
+  another space when it clearly belongs there ("rivedere il capitolo 2 della tesi" written in Personal goes to
+  University, in Tesi): the card says where, As written leaves it where it was written, and the toast of a task tidied
+  as it is saved says which space it went to. With Prettify in the cloud, the names, prompts and projects of the spaces
+  go to Google AI Studio with the task.
 - A tidied task's page shows what was written, in Written as.
 
 ## [0.22.0] - 2026-12-02

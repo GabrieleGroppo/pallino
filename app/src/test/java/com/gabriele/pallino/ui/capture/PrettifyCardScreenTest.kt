@@ -62,4 +62,9 @@ class PrettifyCardScreenTest {
         }
         rule.onAllNodesWithText("Compra il regalo per Anna").assertCountEquals(1)
     }
+
+    @Test fun anotherSpaceAndItsProjectAreSaidWithTheRest() {
+        rule.setContent { PrettifyCard(prettified.applyTo(rules, true), true, Space("S").header, today, where = "University › Tesi", onChoice = {}) }
+        rule.onNodeWithText("Deadline Mon 14 Dec · University › Tesi").assertExists()
+    }
 }

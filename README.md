@@ -311,9 +311,17 @@ ripetizioni restano sempre quelli letti dalle regole. Con **Profile → Prettify
 task scritta o dettata su Add viene riordinata dopo il salvataggio, in background: un toast dice cosa è diventata, con
 *Undo*; una task cambiata nel frattempo resta com'è. Dove AI e regole non concordano, vale la lettura scelta lì sotto
 in **When AI and rules disagree** (*Rules*, predefinita, la lascia com'è scritta; *AI*).
-Ciò che era scritto resta nella pagina della task, in *Written as*. La risposta è controllata come quella di
-Extract: un oggetto JSON con esattamente i suoi campi, date e ore reali, un titolo fatto delle parole scritte (non
-quello di un esempio del prompt), un luogo scritto o noto.
+Ciò che era scritto resta nella pagina della task, in *Written as*.
+L'AI conosce anche gli **space**: di ciascuno il nome, il prompt (i primi 400 caratteri) e i progetti (fino a 30).
+Mette la task nel progetto di cui parla e, quando appartiene chiaramente a un altro space, in quello (*rivedere il
+capitolo 2 della tesi* scritta in Personal va in University, progetto Tesi): la scheda dice dove, *As written* la
+lascia dove è stata scritta, e il toast di una task riordinata al salvataggio dice in che space è andata. Prompt e
+progetti servono solo a capire dove va la task: l'AI non ne prende titolo, date, priorità o luogo, e un prompt (in uno
+space condiviso, quello del proprietario) è trattato come dato, non come istruzioni. Con *Prettify in the cloud* nome,
+prompt e progetti degli space vanno a Google AI Studio insieme alla task.
+La risposta è controllata come quella di Extract: un oggetto JSON con esattamente i suoi campi, date e ore reali, un
+titolo fatto delle parole scritte (non quello di un esempio del prompt), un luogo scritto o noto, uno space e un
+progetto che esistono (un progetto scritto con & e non ancora creato resta quello delle regole).
 
 **AI nel cloud (Google AI Studio).** Con l'estrazione delegata al cloud, *Extract tasks* invia titolo e testo
 della nota a **Gemini 3.5 Flash-Lite** (`gemini-3.5-flash-lite`) con la chiave dell'utente; l'attesa lo dice
@@ -590,8 +598,9 @@ Prefetto").
 **Prompt dello spazio**: si scrive cosa conta e cosa può aspettare ("The thesis comes first. Reading
 groups can wait."). La schermata mostra cosa ha capito Pallino (parole "first" e "can wait") e le prime
 task di Focus per quello spazio. Focus alza le task che parlano di ciò che conta (titolo, descrizione, tag,
-progetto) e abbassa quelle che possono aspettare, spiegando il motivo. Nel prototipo è un confronto di
-parole sul telefono (inglese e italiano); con Pallino Cloud il prompt andrà all'AI così com'è.
+progetto) e abbassa quelle che possono aspettare, spiegando il motivo. Per Focus è un confronto di
+parole sul telefono (inglese e italiano); Prettify invece dà il prompt all'AI così com'è, per capire quali task
+appartengono allo spazio.
 
 **Add**: quello che scrivi resta sul telefono anche se Android chiude l'app: lo ritrovi com'era, nella stessa modalità, finché non lo salvi. Sotto il campo c'è solo **Project** (se lo spazio ha progetti); **Preview**, flottante sopra il pulsante di
 invio, mostra la task come verrà salvata (titolo pulito, data, scadenza, priorità, progetto, tag, assegnatario, luogo;

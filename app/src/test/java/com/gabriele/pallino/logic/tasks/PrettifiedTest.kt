@@ -1,5 +1,6 @@
 package com.gabriele.pallino.logic.tasks
 
+import com.gabriele.pallino.data.ProjectId
 import com.gabriele.pallino.data.SpaceId
 import com.gabriele.pallino.data.Task
 import com.gabriele.pallino.data.TaskId
@@ -81,5 +82,47 @@ class PrettifiedTest {
         assertFalse(p.retitled)
         assertFalse(p.changes(aiWins = true))
         assertSame(rules, p.applyTo(rules, aiWins = true))
+    }
+
+    @Test fun anotherSpaceTakesItsProjectAlongAndTheProjectWrittenStaysWithTheRules() {
+        val university = SpaceId("university")
+        val thesis = ProjectId("tesi")
+        val task = Task(TaskId("t"), SpaceId("home"), "Rivedere il capitolo 2 della tesi", tags = listOf("studio"))
+        val p = Prettified(
+            "rivedere il capitolo 2 della tesi", TaskReading(task.title, space = "Personal"),
+            TaskReading("Rivedi il capitolo 2 della tesi", space = "University", project = "Tesi"), university, thesis,
+        )
+        assertEquals(listOf(TaskField.Space, TaskField.Project), p.disagreements)
+        val moved = p.applyTo(task, aiWins = true)
+        assertEquals(university to thesis, moved.space to moved.projectId)
+        assertEquals(listOf("studio"), moved.tags)
+        // an "&project" written is not the one it goes in, unless the rules win
+        assertTrue(p.movesProject(aiWins = true))
+        assertFalse(p.movesProject(aiWins = false))
+        assertSame(task, p.applyTo(task, aiWins = false))
+    }
+
+    @Test fun aProjectOfTheSameSpaceAloneIsAProjectOnly() {
+        val chores = ProjectId("chores")
+        val task = Task(TaskId("t"), SpaceId("home"), "Pulire il garage")
+        val p = Prettified("pulire il garage", TaskReading(task.title, space = "Personal"), TaskReading("Pulisci il garage", space = "Personal", project = "Casa"), SpaceId("home"), chores)
+        assertEquals(listOf(TaskField.Project), p.disagreements)
+        assertEquals(SpaceId("home") to chores, p.applyTo(task, aiWins = true).let { it.space to it.projectId })
+        assertTrue(p.movesProject(aiWins = true))
+    }
+
+    @Test fun namesAreTheSameAsAddReadsThemAndAnotherSpacesProjectIsAnotherEvenByName() {
+        // case, spaces and punctuation aside
+        val alike = Prettified("x", TaskReading("A", space = "Personal", project = "charity-dinner"), TaskReading("A", space = " personal", project = "Charity dinner"), SpaceId("home"))
+        assertTrue(alike.disagreements.isEmpty())
+        // "Admin" at Work is not "Admin" at Home
+        val home = SpaceId("home")
+        val homeAdmin = ProjectId("home-admin")
+        val p = Prettified("x", TaskReading("A", space = "Work", project = "Admin"), TaskReading("A", space = "Home", project = "Admin"), home, homeAdmin)
+        assertEquals(listOf(TaskField.Space, TaskField.Project), p.disagreements)
+        val task = Task(TaskId("t"), SpaceId("work"), "A", projectId = ProjectId("work-admin"))
+        assertEquals(home to homeAdmin, p.applyTo(task, aiWins = true).let { it.space to it.projectId })
+        // no space to put it in: it stays where it is
+        assertTrue(Prettified("x", TaskReading("A", space = "Work"), TaskReading("A", space = "Home")).disagreements.isEmpty())
     }
 }

@@ -12,7 +12,7 @@ fun AiStep.cloudSwitchTitle() = when (this) {
 fun AiStep.cloudSwitchDescription() = when (this) {
     AiStep.TaskExtraction -> "Extract sends the note's title and text to Google AI Studio with your key, instead of using the model on this phone."
     AiStep.PhotoText -> "A photo read into a note goes to Google AI Studio with your key: better with handwriting, lists and tables. Off, it is read on this phone."
-    AiStep.TaskPrettify -> "A task tidied on Add goes to Google AI Studio with your key, as written: faster and more careful than the model on this phone."
+    AiStep.TaskPrettify -> "A task tidied on Add goes to Google AI Studio with your key, as written, with the names, prompts and projects of your spaces: faster and more careful than the model on this phone."
 }
 
 /** The cloud model (GeminiApi.MODEL in data/ai/remote), as Profile names it. */

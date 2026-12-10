@@ -37,7 +37,7 @@ class GeminiPrettifyTest {
         "devo ritirare il pane domani alle 7", TaskReading("Devo ritirare il pane", day = tomorrow, time = LocalTime.of(7, 0)),
         LocalDate.of(2026, 12, 10).atTime(10, 49), ZoneId.of("Europe/Rome"),
     )
-    private val reading = """{"version":1,"title":"Ritira il pane","day":"2026-12-11","time":"07:00","deadline":null,"deadlineTime":null,"priority":null,"location":null}"""
+    private val reading = """{"version":2,"title":"Ritira il pane","day":"2026-12-11","time":"07:00","deadline":null,"deadlineTime":null,"priority":null,"location":null,"space":null,"project":null}"""
 
     private fun candidate(text: String, finish: String = "STOP") = HttpResponse(200, JSONObject().put("candidates", JSONArray().put(
         JSONObject().put("content", JSONObject().put("role", "model").put("parts", JSONArray().put(JSONObject().put("text", text)))).put("finishReason", finish),

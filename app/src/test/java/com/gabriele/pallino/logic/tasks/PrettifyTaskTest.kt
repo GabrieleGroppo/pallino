@@ -1,6 +1,11 @@
 package com.gabriele.pallino.logic.tasks
 
+import com.gabriele.pallino.data.FakeProjectRepository
 import com.gabriele.pallino.data.FakeSettingsRepository
+import com.gabriele.pallino.data.FakeSpaceRepository
+import com.gabriele.pallino.data.Project
+import com.gabriele.pallino.data.ProjectId
+import com.gabriele.pallino.data.Space
 import com.gabriele.pallino.data.Recurrence
 import com.gabriele.pallino.data.RepeatUnit
 import com.gabriele.pallino.data.SpaceId
@@ -15,6 +20,7 @@ import com.gabriele.pallino.data.ai.AiStep
 import com.gabriele.pallino.data.ai.LocalModel
 import com.gabriele.pallino.data.ai.LocalModelRepository
 import com.gabriele.pallino.data.ai.ModelState
+import com.gabriele.pallino.data.ai.PrettifySpace
 import com.gabriele.pallino.data.ai.SaveAiKeyResult
 import com.gabriele.pallino.data.ai.SavedAiKey
 import com.gabriele.pallino.data.ai.TaskExtractionRequest
@@ -130,5 +136,29 @@ class PrettifyTaskTest {
         settings.settings.value = settings.settings.value.copy(prettifyAiWins = true)
         assertTrue(prettify.aiWins())
         assertFalse(PrettifyTask(settings, ai, clock, Models(), Key()).onSave())
+    }
+
+    @Test fun theAiKnowsTheSpacesTheirPromptsAndProjectsAndPutsTheTaskInOne() = runTest {
+        val personal = Space("Personal", prompt = "Home and family.", id = SpaceId("home"))
+        val university = Space("University", prompt = "The thesis comes first.", id = SpaceId("uni"))
+        val spaces = FakeSpaceRepository(listOf(personal, university))
+        val thesis = Project(ProjectId("tesi"), university.id, "Tesi")
+        val projects = FakeProjectRepository(listOf(Project(ProjectId("casa"), personal.id, "Casa"), thesis))
+        val written = "rivedere il capitolo 2 della tesi"
+        val task = Task(TaskId("t"), personal.id, "Rivedere il capitolo 2 della tesi", projectId = ProjectId("casa"))
+        val ai = Ai(AiPrettify.Success(TaskReading("Rivedi il capitolo 2 della tesi", space = "university", project = "tesi")))
+        val result = PrettifyTask(settings, ai, clock, spaces = spaces, projects = projects)(written, task)
+        val request = ai.asked.single().second
+        assertEquals(listOf(PrettifySpace("Personal", "Home and family.", listOf("Casa")), PrettifySpace("University", "The thesis comes first.", listOf("Tesi"))), request.spaces)
+        // where the rules put it, by name
+        assertEquals("Personal" to "Casa", request.rules.space to request.rules.project)
+        // where the AI put it, as the space and project they are
+        val prettified = (result as PrettifyResult.Done).prettified
+        assertEquals(university.id to thesis.id, prettified.aiSpace to prettified.aiProject)
+        assertEquals(university.id to thesis.id, prettified.applyTo(task, aiWins = true).let { it.space to it.projectId })
+
+        // an "&project" not made yet is the rules' project
+        PrettifyTask(settings, ai, clock, spaces = spaces, projects = projects)(written, task.copy(projectId = null), projectToken = "spesa")
+        assertEquals("spesa", ai.asked.last().second.rules.project)
     }
 }

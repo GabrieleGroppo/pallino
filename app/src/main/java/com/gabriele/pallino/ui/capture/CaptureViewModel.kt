@@ -100,8 +100,11 @@ sealed interface CaptureAction {
      * was typed; [tidied], that [task] is already what Prettify made of it, so it isn't tidied again as it is saved.
      */
     data class TaskWritten(val task: Task, val projectToken: String?, val written: String? = null, val tidied: Boolean = false) : CaptureAction
-    /** Prettify, on what is [written], read by the rules as [rules]: the AI's reading comes in [CaptureUiState.prettified]. */
-    data class Prettify(val written: String, val rules: Task) : CaptureAction
+    /**
+     * Prettify, on what is [written], read by the rules as [rules] (with [projectToken], the "&project" not made yet):
+     * the AI's reading comes in [CaptureUiState.prettified].
+     */
+    data class Prettify(val written: String, val rules: Task, val projectToken: String? = null) : CaptureAction
     /** Which reading the task tidied gets, for this task only: the AI's (the first shown), or the rules' (as written). */
     data class PrettifyChoice(val aiWins: Boolean) : CaptureAction
     /** The AI's reading put away, or the wait for it given up: the task is saved as the rules read it. */
@@ -264,7 +267,7 @@ class CaptureViewModel(
         tidyJob = viewModelScope.launch {
             val inCloud = use.engine() == AiEngine.Cloud
             tidying.update { if (it.busy == action.written) it.copy(inCloud = inCloud) else it }
-            val result = use(action.written, action.rules, uiState.value.placeNames)
+            val result = use(action.written, action.rules, uiState.value.placeNames, action.projectToken)
             ensureActive()
             tidying.value = when (result) {
                 is PrettifyResult.Done -> if (result.prettified.disagreements.isEmpty() && !result.prettified.retitled) {
@@ -300,7 +303,9 @@ class CaptureViewModel(
             tasks.update(tidied)
             // as it was kept (a repeat moved to another day starts again from it), for Undo to know it untouched
             val kept = tasks.getTask(saved.id) ?: return@launch
-            messages.show("Prettified: ${kept.title}", "Undo") {
+            // put in another space: where it went, as it is no longer in the one Add was on
+            val moved = done.ai.space?.takeIf { kept.space != saved.space }?.let { " · in $it" }.orEmpty()
+            messages.show("Prettified: ${kept.title}$moved", "Undo") {
                 if (tasks.getTask(saved.id) == kept) tasks.update(saved)
             }
         }

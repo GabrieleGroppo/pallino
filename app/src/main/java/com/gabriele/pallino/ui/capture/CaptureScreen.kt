@@ -1,5 +1,6 @@
 package com.gabriele.pallino.ui.capture
 
+import com.gabriele.pallino.data.sameSpaceName
 import com.gabriele.pallino.data.capture.CaptureDraft
 import com.gabriele.pallino.data.projects.MAX_PROJECTS
 import com.gabriele.pallino.ui.spaces.PROJECTS_FULL
@@ -618,19 +619,28 @@ fun CaptureScreen(
 
     val canAdd = if (isBookmark) bookmark != null else if (isNote) listTitle.isNotBlank() || noteText.isNotBlank() else text.isNotBlank()
 
-    // Prettify: the AI's reading of the task as it is written now (any change to the words puts it away), or the wait
-    // for it
-    val tidy = ui.prettified?.takeIf { !isNote && it.written == text }
+    // the task as the rules read it: an &project written in the task wins over the tile's
+    fun rulesTask() = parse.toTask(idx).let { t -> if (parse.projectToken == null && chosenProject != null) t.copy(projectId = chosenProject.id) else t }
+    val rulesProject = parse.projectToken ?: chosenProject?.name
+
+    // Prettify: the AI's reading of the task as it is written now, in this space and project (any change to them puts
+    // it away), or the wait for it
+    val tidy = ui.prettified?.takeIf {
+        !isNote && it.written == text && it.rules.space?.let { s -> sameSpaceName(s, cur.name) } != false &&
+            (it.rules.project ?: "") == (rulesProject ?: "")
+    }
     val tidying = !isNote && !listening && ui.prettifying != null && ui.prettifying == text
     fun prettifyNow() {
         if (text.isBlank() || tidying) return
         // the result shows over the bar, as the calendar waits for the keyboard to be down
         clearFocus()
-        onAction(CaptureAction.Prettify(text, parse.toTask(idx)))
+        onAction(CaptureAction.Prettify(text, rulesTask(), parse.projectToken))
     }
 
     fun add() {
         if (!canAdd) return
+        // the space it went in: Add's, unless Prettify put the task in another
+        var savedIn: String? = null
         if (isBookmark && bookmark != null) {
             // named after its page, as its card shows it
             onAction(CaptureAction.NoteWritten(buildNote(idx, "", BookmarkMarkdown.write(bookmark, body), NoteType.Bookmark).copy(projectId = chosenProject?.id)))
@@ -640,12 +650,12 @@ fun CaptureScreen(
             // empty is taken from its items
             onAction(CaptureAction.NoteWritten(buildNote(idx, listTitle, noteText, if (isList) NoteType.List else NoteType.Note).copy(projectId = chosenProject?.id)))
         } else {
-            // an &project written in the task wins over the tile's
-            val rules = parse.toTask(idx).let { t -> if (parse.projectToken == null && chosenProject != null) t.copy(projectId = chosenProject.id) else t }
             // tidied with Prettify: as its card shows it; otherwise as the rules read it, and tidied once saved if
-            // Profile says so
-            val task = tidy?.applyTo(rules, ui.prettifyAiWins) ?: rules
-            onAction(CaptureAction.TaskWritten(task, parse.projectToken, written = text, tidied = tidy != null))
+            // Profile says so. Put by the AI in another space or project, the &project written isn't the one it goes in
+            val task = tidy?.applyTo(rulesTask(), ui.prettifyAiWins) ?: rulesTask()
+            val token = parse.projectToken.takeUnless { tidy?.movesProject(ui.prettifyAiWins) == true }
+            onAction(CaptureAction.TaskWritten(task, token, written = text, tidied = tidy != null))
+            savedIn = ui.spaces.firstOrNull { it.id == task.space }?.name
         }
         // the project stays for the next one, as the web app's Add keeps it
         val keep = state.projectId
@@ -658,7 +668,7 @@ fun CaptureScreen(
             isList -> "List saved to "
             isNote -> "Note saved to "
             else -> "Task added to "
-        } + cur.name
+        } + (savedIn ?: cur.name)
         toaster.show(message)
         onSaved(message)
     }
@@ -1120,8 +1130,12 @@ fun CaptureScreen(
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             if (tidying) PrettifyWaiting(h, ui.prettifyInCloud, onCancel = { onAction(CaptureAction.PrettifyDismissed) })
                             tidy?.let { p ->
+                                // where it goes, when the reading shown says: another space than Add's, its project
+                                val shown = if (ui.prettifyAiWins) p.ai else p.rules
+                                val where = listOfNotNull(shown.space?.takeUnless { sameSpaceName(it, cur.name) }, shown.project)
                                 PrettifyCard(
-                                    p.applyTo(parse.toTask(idx), ui.prettifyAiWins), ui.prettifyAiWins, h, today,
+                                    p.applyTo(rulesTask(), ui.prettifyAiWins), ui.prettifyAiWins, h, today,
+                                    where = where.joinToString(" › ").ifEmpty { null },
                                     onChoice = { onAction(CaptureAction.PrettifyChoice(it)) },
                                 )
                             }

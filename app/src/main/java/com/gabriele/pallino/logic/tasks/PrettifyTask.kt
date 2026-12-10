@@ -7,8 +7,13 @@ import com.gabriele.pallino.data.ai.AiPrettify
 import com.gabriele.pallino.data.ai.AiProvider
 import com.gabriele.pallino.data.ai.AiStep
 import com.gabriele.pallino.data.ai.LocalModelRepository
+import com.gabriele.pallino.data.ai.PrettifySpace
 import com.gabriele.pallino.data.ai.TaskPrettifyRequest
+import com.gabriele.pallino.data.projects.ProjectRepository
+import com.gabriele.pallino.data.sameProjectName
+import com.gabriele.pallino.data.sameSpaceName
 import com.gabriele.pallino.data.settings.SettingsRepository
+import com.gabriele.pallino.data.spaces.SpaceRepository
 import java.time.Clock
 import java.time.LocalDateTime
 import kotlinx.coroutines.flow.Flow
@@ -26,8 +31,9 @@ sealed interface PrettifyResult {
 
 /**
  * Tidies a task written on Add with AI ([AiStep.TaskPrettify]), on the phone or in the cloud as the user chose: the
- * engine gets what was written and what the rules read in it, and gives its own reading back. Nothing is saved here:
- * [Prettified.applyTo] says what the task becomes.
+ * engine gets what was written, what the rules read in it and the user's spaces (their prompts and projects), and gives
+ * its own reading back, with the space and project the task belongs in. Nothing is saved here: [Prettified.applyTo]
+ * says what the task becomes.
  */
 class PrettifyTask(
     private val settings: SettingsRepository,
@@ -35,6 +41,9 @@ class PrettifyTask(
     private val clock: Clock,
     private val models: LocalModelRepository? = null,
     private val key: AiKeyRepository? = null,
+    /** The spaces and projects the AI may put a task in; none where it isn't told (it keeps the task where it is). */
+    private val spaces: SpaceRepository? = null,
+    private val projects: ProjectRepository? = null,
 ) {
     /**
      * Whether a task can be tidied now: on the phone, with the model picked downloaded; in the cloud, with a key saved.
@@ -56,23 +65,33 @@ class PrettifyTask(
 
     /**
      * [written] tidied, given [rules]: the task the rules of Add read in it (as [com.gabriele.pallino.logic.TaskParse]
-     * gives it, or as saved). [places] are the known ones, which the AI may name.
+     * gives it, or as saved). [places] are the known ones, which the AI may name; [projectToken], the project written
+     * with "&" that isn't made yet.
      */
-    suspend operator fun invoke(written: String, rules: Task, places: List<String> = emptyList()): PrettifyResult {
+    suspend operator fun invoke(written: String, rules: Task, places: List<String> = emptyList(), projectToken: String? = null): PrettifyResult {
         val provider = ai ?: return PrettifyResult.Problem(AiPrettify.Unavailable)
         if (written.isBlank()) return PrettifyResult.Problem(AiPrettify.InvalidResponse)
         val preferences = settings.getSettings()
         val now = LocalDateTime.now(clock)
         val today = now.toLocalDate()
-        val reading = Prettified.readingOf(rules)
+        val allSpaces = spaces?.getSpaces().orEmpty()
+        val allProjects = projects?.getProjects().orEmpty()
+        val reading = Prettified.readingOf(rules).copy(
+            space = allSpaces.firstOrNull { it.id == rules.space }?.name,
+            project = projectToken ?: allProjects.firstOrNull { it.id == rules.projectId }?.name,
+        )
+        val known = allSpaces.map { s -> PrettifySpace(s.name, s.prompt, allProjects.filter { it.space == s.id }.map { it.name }) }
         val parts = preferences.dayParts
-        val request = TaskPrettifyRequest(written, reading, now, clock.zone, places, parts.morning, parts.afternoon, parts.evening)
+        val request = TaskPrettifyRequest(written, reading, now, clock.zone, places, parts.morning, parts.afternoon, parts.evening, known)
         return when (val result = provider.prettifyTask(preferences.aiEngine(AiStep.TaskPrettify), request)) {
             is AiPrettify.Success -> {
                 val answer = result.reading
                 // as when it's written: a repeat starts on its first day, which the rules know; a time alone is today
                 val day = answer.day ?: rules.day.takeIf { rules.recurrence != null } ?: today.takeIf { answer.time != null }
-                PrettifyResult.Done(Prettified(written, reading, answer.copy(day = day)))
+                // the names it gave, as the space and project they are
+                val space = allSpaces.firstOrNull { s -> answer.space?.let { sameSpaceName(s.name, it) } == true }
+                val project = space?.let { s -> allProjects.firstOrNull { it.space == s.id && answer.project?.let { n -> sameProjectName(it.name, n) } == true } }
+                PrettifyResult.Done(Prettified(written, reading, answer.copy(day = day), space?.id, project?.id))
             }
             else -> PrettifyResult.Problem(result)
         }

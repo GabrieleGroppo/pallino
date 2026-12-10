@@ -116,7 +116,7 @@ class AppContainer(
     val readPhotoText = ReadPhotoText(settings, ai)
 
     /** Tidies the tasks written on Add with AI (Prettify), on the phone or in the cloud as the user chose. */
-    val prettifyTask = com.gabriele.pallino.logic.tasks.PrettifyTask(settings, ai, clock, localModels, aiKey)
+    val prettifyTask = com.gabriele.pallino.logic.tasks.PrettifyTask(settings, ai, clock, localModels, aiKey, spaces, projects)
 
     val observeSearchData = ObserveSearchData(tasks, notes, spaces, settings, today)
 

@@ -52,8 +52,9 @@ internal fun PrettifyWaiting(h: Header, inCloud: Boolean, onCancel: () -> Unit, 
 }
 
 /**
- * What Send adds ([result]): its title and what is read in it, and which reading it is ([aiWins]): the AI's, shown first,
- * or the rules', the task as written. Only that: what both say is not shown twice.
+ * What Send adds ([result]): its title and what is read in it, [where] it goes (another space than Add's, its project),
+ * and which reading it is ([aiWins]): the AI's, shown first, or the rules', the task as written. Only that: what both
+ * say is not shown twice.
  */
 @Composable
 internal fun PrettifyCard(
@@ -63,6 +64,7 @@ internal fun PrettifyCard(
     today: LocalDate,
     onChoice: (aiWins: Boolean) -> Unit,
     modifier: Modifier = Modifier,
+    where: String? = null,
 ) {
     Column(
         modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(h.fill).padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 12.dp),
@@ -70,7 +72,9 @@ internal fun PrettifyCard(
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(result.title, color = h.fg, fontSize = 18.sp, lineHeight = 23.sp, fontWeight = FontWeight.Medium, maxLines = 3, overflow = TextOverflow.Ellipsis)
-            summary(result, today).takeIf { it.isNotEmpty() }?.let { Text(it, color = h.fg.copy(alpha = 0.85f), fontSize = 14.sp) }
+            (summary(result, today) + listOfNotNull(where)).joinToString(" · ").takeIf { it.isNotEmpty() }?.let {
+                Text(it, color = h.fg.copy(alpha = 0.85f), fontSize = 14.sp)
+            }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Choice("AI", aiWins, h) { onChoice(true) }
@@ -90,10 +94,10 @@ private fun Choice(label: String, on: Boolean, h: Header, onClick: () -> Unit) {
     }
 }
 
-/** When, by when, how urgent and where, as one line. */
-private fun summary(t: Task, today: LocalDate): String = listOfNotNull(
+/** When, by when, how urgent and where. */
+private fun summary(t: Task, today: LocalDate): List<String> = listOfNotNull(
     whenLabel(t, today),
     deadlineLabel(t)?.let { "Deadline $it" },
     t.prio.takeIf { it in 1..3 }?.let(::prioLabel),
     t.location.ifBlank { null },
-).joinToString(" · ")
+)
