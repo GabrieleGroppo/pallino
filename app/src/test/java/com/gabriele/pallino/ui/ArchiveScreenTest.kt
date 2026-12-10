@@ -62,8 +62,10 @@ class ArchiveScreenTest {
         val toaster = Toaster()
         var back = 0
         rule.setContent { NoteDetailScreen(data, NOTE_THESIS, toaster, onBack = { back++ }) }
-        rule.onNodeWithContentDescription("Unpin").assertExists() // the demo pins it
-        rule.onNodeWithContentDescription("Archive").performClick()
+        // pin and archive are in the menu
+        rule.onNodeWithContentDescription("More: export, delete").performClick()
+        rule.onNodeWithText("Unpin").assertExists() // the demo pins it
+        rule.onNodeWithText("Archive").performClick()
         assertTrue(data.store.note(NOTE_THESIS)!!.archived)
         assertEquals(1, back)
         rule.waitForIdle() // the message comes through the app's channel, on the next frame
@@ -79,15 +81,15 @@ class ArchiveScreenTest {
         val toaster = Toaster()
         rule.setContent { NoteDetailScreen(data, NOTE_THESIS, toaster, onBack = {}) }
         rule.onNodeWithText("University · Archived").assertExists()
-        rule.onAllNodesWithContentDescription("Unpin").assertCountEquals(0) // no pin while archived
-        rule.onNodeWithContentDescription("Unarchive").performClick()
+        rule.onNodeWithContentDescription("More: export, delete").performClick()
+        rule.onAllNodesWithText("Unpin").assertCountEquals(0) // no pin while archived
+        rule.onNodeWithText("Unarchive").performClick()
         assertFalse(data.store.note(NOTE_THESIS)!!.archived)
         assertTrue(data.store.note(NOTE_THESIS)!!.pinned) // pinned again, as before
         rule.waitForIdle()
         assertEquals("Note back in Notes", toaster.message)
-        rule.onNodeWithContentDescription("Unpin").assertExists()
-        // delete is in the menu now
         rule.onNodeWithContentDescription("More: export, delete").performClick()
+        rule.onNodeWithText("Unpin").assertExists()
         rule.onNodeWithText("Delete note").performClick()
         rule.onNodeWithText("Delete “Thesis ideas”?").assertExists()
     }

@@ -506,7 +506,7 @@ fun NotesScreen(
             }
         } }
 
-        if (selecting) SelectionBar(state.selected.size, archive, onAction) else BottomNav(
+        if (selecting) SelectionBar(state.selected.size, archive, state.selectionPinned, onAction) else BottomNav(
             preferences = state.navigation,
             selected = NavTab.Notes,
             activeBg = sp?.container ?: Ink.NeutralContainer,
@@ -535,7 +535,7 @@ fun NotesScreen(
 
 /** What can be done to the selected notes, as tall as the navigation so the notes don't move; Back ends the selection. */
 @Composable
-private fun SelectionBar(count: Int, inArchive: Boolean, onAction: (NotesAction) -> Unit) {
+private fun SelectionBar(count: Int, inArchive: Boolean, allPinned: Boolean, onAction: (NotesAction) -> Unit) {
     var confirmDelete by remember { mutableStateOf(false) }
     BackHandler { onAction(NotesAction.SelectionCleared) }
     Row(
@@ -546,6 +546,11 @@ private fun SelectionBar(count: Int, inArchive: Boolean, onAction: (NotesAction)
         val fill = Ink.NeutralContainer
         RoundIconButton(AppIcons.Close, "Clear selection", { onAction(NotesAction.SelectionCleared) }, iconSize = 22.dp, background = fill, tint = Ink.Text)
         Text("$count selected", color = Ink.Text, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f).padding(start = 4.dp))
+        // an archived note isn't pinned while it is in the archive
+        if (!inArchive) RoundIconButton(
+            AppIcons.Pin, if (allPinned) "Unpin" else "Pin", { onAction(NotesAction.PinSelected) },
+            iconSize = 22.dp, background = if (allPinned) Ink.Text else fill, tint = if (allPinned) Ink.Surface else Ink.Text,
+        )
         RoundIconButton(
             AppIcons.Archive, if (inArchive) "Unarchive" else "Archive", { onAction(NotesAction.ArchiveSelected) },
             iconSize = 22.dp, background = fill, tint = Ink.Text,
@@ -910,29 +915,7 @@ fun NoteDetailScreen(
                     background = if (editing) bar.fill else bar.strong,
                     tint = if (editing) bar.fg else bar.onStrong,
                 )
-                // an archived note isn't pinned while it is in the archive (its pin waits for it)
-                if (!note.archived && !note.isTemplate) {
-                    RoundIconButton(
-                        AppIcons.Pin,
-                        if (note.pinned) "Unpin" else "Pin",
-                        { onAction(NoteAction.TogglePin) },
-                        background = if (note.pinned) bar.strong else bar.fill,
-                        tint = if (note.pinned) bar.onStrong else bar.fg,
-                    )
-                }
                 val what = if (note.isTemplate) "Template" else if (isBookmark) "Bookmark" else if (isList) "List" else "Note"
-                if (!note.isTemplate) RoundIconButton(
-                    AppIcons.Archive,
-                    if (note.archived) "Unarchive" else "Archive",
-                    {
-                        if (editing) settle()
-                        onAction(NoteAction.Archive(!note.archived))
-                        // out of the way: back to where it was opened from, with Undo
-                        if (!note.archived) onBack()
-                    },
-                    background = if (note.archived) bar.strong else bar.fill,
-                    tint = if (note.archived) bar.onStrong else bar.fg,
-                )
                 Box {
                     RoundIconButton(AppIcons.More, "More: export, delete", {
                         if (editing) settle()
@@ -940,6 +923,27 @@ fun NoteDetailScreen(
                     }, background = bar.fill, tint = bar.fg)
                     DropdownMenu(expanded = moreMenu, onDismissRequest = { moreMenu = false }, containerColor = Ink.Elevated, shape = RoundedCornerShape(16.dp)) {
                         val current = { state.note }
+                        // pinned at the top of Notes; an archived note isn't pinned while it is in the archive (its pin
+                        // waits for it)
+                        if (!note.archived && !note.isTemplate) DropdownMenuItem(
+                            text = { Text(if (note.pinned) "Unpin" else "Pin", color = Ink.Text) },
+                            leadingIcon = { Icon(AppIcons.Pin, null, tint = Ink.Muted, modifier = Modifier.size(20.dp)) },
+                            onClick = {
+                                moreMenu = false
+                                onAction(NoteAction.TogglePin)
+                            },
+                        )
+                        if (!note.isTemplate) DropdownMenuItem(
+                            text = { Text(if (note.archived) "Unarchive" else "Archive", color = Ink.Text) },
+                            leadingIcon = { Icon(AppIcons.Archive, null, tint = Ink.Muted, modifier = Modifier.size(20.dp)) },
+                            onClick = {
+                                moreMenu = false
+                                onAction(NoteAction.Archive(!note.archived))
+                                // out of the way: back to where it was opened from, with Undo
+                                if (!note.archived) onBack()
+                            },
+                        )
+                        if (!note.isTemplate) HorizontalDivider(color = Ink.Line)
                         // how the note is shown: read (the lock), written rendered, written as Markdown
                         if (!isList) {
                             listOf(

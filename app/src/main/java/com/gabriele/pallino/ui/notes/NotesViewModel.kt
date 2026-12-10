@@ -83,6 +83,9 @@ data class NotesUiState(
 ) {
     val count: Int get() = pinned.size + others.size
 
+    /** Every note selected is pinned: Pin unpins them. */
+    val selectionPinned: Boolean get() = selected.isNotEmpty() && pinned.map { it.id }.toSet().containsAll(selected)
+
     /** The kept filter that is the one applied, if any: the project shown isn't part of it. */
     val appliedFilter: SavedNoteFilter? get() = filters.copy(project = null).let { now -> savedFilters.firstOrNull { it.filters == now } }
 }
@@ -106,6 +109,8 @@ sealed interface NotesAction {
     data object SelectionCleared : NotesAction
     /** The selected notes go to the archive, or come back from it. */
     data object ArchiveSelected : NotesAction
+    /** The selected notes are pinned at the top, or unpinned when they all are. */
+    data object PinSelected : NotesAction
     data object DeleteSelected : NotesAction
 }
 
@@ -242,6 +247,16 @@ class NotesViewModel(
                 val archived = mode != NotesMode.Archive
                 notes.archive(ids, archived)
                 messages.show(noteCount(ids.size) + if (archived) " archived" else " back in Notes", "Undo") { notes.archive(ids, !archived) }
+            }
+            NotesAction.PinSelected -> {
+                val pinned = !uiState.value.selectionPinned
+                val wasPinned = uiState.value.pinned.map { it.id }.toSet()
+                onSelected { ids ->
+                    // only the notes that change: Undo leaves one already pinned as it was
+                    val changing = ids.filter { (it in wasPinned) != pinned }
+                    notes.pin(changing, pinned)
+                    messages.show(noteCount(changing.size) + if (pinned) " pinned" else " unpinned", "Undo") { notes.pin(changing, !pinned) }
+                }
             }
             NotesAction.DeleteSelected -> onSelected { ids ->
                 val entries = notes.delete(ids)
