@@ -96,6 +96,14 @@ Room (SQLite) sul telefono. La rete serve alle anteprime web dei bookmark, all'A
   Blocchi di codice tra ```` ``` ```` (o `~~~`), con la lingua dopo i primi: in anteprima com'è scritto, in un riquadro
   che scorre di lato e si copia tenendo premuto; nella scheda le prime tre righe. Quello che c'è dentro non conta come
   tag, to-do, titolo o task, e Invio non continua le liste. Un blocco non ancora chiuso resta testo.
+- **Liste in una nota**: scrivendo in Live, accanto a ogni elenco con almeno due elementi o un to-do c'è una piccola
+  pillola a destra, sempre sulla prima riga della lista, così scrivendo non si sposta: per i to-do dice quanti sono
+  spuntati ("2/5", piena quando lo sono tutti), altrimenti è una maniglia. Un tocco apre la lista nel pannello che scende
+  dall'alto, come una tabella: un elemento per riga, da spuntare e da spostare con la sua maniglia (con TalkBack *Move
+  up* / *Move down*) insieme ai suoi sotto-elementi, che restano sotto di lui; i numeri si riscrivono nel nuovo ordine.
+  *Uncheck all* toglie tutte le spunte. Chiuso il pannello (la spunta, Indietro, un tocco sotto), la lista torna nel
+  testo com'è, un solo passo di *Undo*. Un elenco è fatto di righe di elementi una dopo l'altra (con le righe rientrate
+  che continuano un elemento); una riga vuota, un paragrafo o un blocco di codice lo chiudono (`logic/notes/NoteLists.kt`).
   Tabelle come su GitHub: `| A | B |`, sotto `|---|--:|` (`:-:` al centro, `--:` a destra), poi le righe; in anteprima
   l'intestazione in grassetto su una fascia sua, una linea tra le righe, celle con stili e link; una tabella stretta
   prende la larghezza della pagina, una larga scorre di lato. Nella scheda le prime righe.
