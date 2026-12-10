@@ -37,6 +37,8 @@ Tests, docs, refactors and CI get no line.
   where it was written; the toast of a task tidied as it is saved says which space it went to. With Prettify in the
   cloud, the names, prompts and projects of the spaces go to Google AI Studio with the task.
 - A tidied task's page shows what was written, in Written as.
+- The side menu opens as it was left: a space folded away with its arrow stays folded the next time the app opens
+  (kept on the phone, not in backups nor in Pallino Cloud).
 
 ## [0.22.0] - 2026-12-02
 

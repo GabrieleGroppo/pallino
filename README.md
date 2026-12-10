@@ -666,8 +666,9 @@ nei backup, seguono il riordino degli spazi e vengono rimossi quando il loro spa
 **Tasks**; in alto a sinistra **☰** apre un menù dal bordo sinistro,
 nel colore dello spazio mostrato: *All spaces*, poi ogni spazio con sotto **Inbox** (ciò che non è in nessun suo
 progetto) e i suoi **progetti**, ciascuno con quante task aperte ha (in Notes, quante note); uno spazio si chiude con la
-sua freccia. Scegliere uno spazio o un progetto lo mostra in Tasks e in Notes insieme (Focus e Timeline
-seguono lo spazio), con il suo nome come titolo; la matita porta agli spazi in Profilo, **+** crea uno
+sua freccia, e resta chiuso anche dopo aver chiuso l'app: gli spazi chiusi sono salvati sul telefono
+(`menu-folded-spaces.json` in `noBackupFilesDir`, fuori dai backup e da Pallino Cloud). Scegliere uno spazio o un
+progetto lo mostra in Tasks e in Notes insieme (Focus e Timeline seguono lo spazio), con il suo nome come titolo; la matita porta agli spazi in Profilo, **+** crea uno
 spazio, in fondo nome e *Profile & settings*; il logo in cima apre la scheda con versione e conteggi. Ogni spazio ha un'icona, una forma per colore (Material 3 Expressive, `SpaceIcon`), che gira quando è quello
 mostrato; *All spaces* è un pallino che sfuma tra i loro colori.
 Si apre da ☰ o con uno **swipe da sinistra a destra** su Tasks, Notes, Focus e Timeline, anche partendo da una task e si

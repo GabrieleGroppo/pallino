@@ -77,6 +77,8 @@ class AppContainer(
     val noteCursors: com.gabriele.pallino.data.notes.NoteCursorRepository? = null,
     /** How each note's page shows it (locked, Live or Markdown), on this phone; none in tests that don't need it. */
     val noteModes: com.gabriele.pallino.data.notes.NoteModeRepository? = null,
+    /** The spaces folded away in the side menu, on this phone; none in tests that don't need them (none stays folded). */
+    val foldedSpaces: com.gabriele.pallino.data.spaces.FoldedSpacesRepository? = null,
     /** The pictures of the notes, in the app's files; none in tests that don't need them. */
     val attachments: com.gabriele.pallino.data.attachments.AttachmentRepository? = null,
     /** The pictures of the notes on Pallino Cloud; none in tests that don't need them. */

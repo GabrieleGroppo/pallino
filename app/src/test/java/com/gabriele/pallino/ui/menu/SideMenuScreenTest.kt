@@ -148,6 +148,25 @@ class SideMenuScreenTest {
         shows("All notes")
     }
 
+    @Test fun aSpaceFoldedAwayStaysFoldedTheNextTimeTheAppOpens() = withTheMenu { first ->
+        described("Menu: spaces and projects")
+        rule.onNodeWithContentDescription("Menu: spaces and projects").performClick()
+        rule.onNodeWithContentDescription("Close University").performClick()
+        described("Open University")
+        rule.waitUntil(10_000) { rule.onAllNodesWithContentDescription("Exams, ", substring = true).fetchSemanticsNodes().isEmpty() }
+        rule.waitUntil(10_000) { File(app.noBackupFilesDir, "menu-folded-spaces.json").exists() }
+        first.close()
+        ActivityScenario.launch(MainActivity::class.java).use {
+            scenario = it
+            described("Menu: spaces and projects")
+            rule.onNodeWithContentDescription("Menu: spaces and projects").performClick()
+            described("Open University")
+            rule.onAllNodesWithContentDescription("Exams, ", substring = true).assertCountEquals(0)
+            // Personal was left open
+            described("Close Personal")
+        }
+    }
+
     @Test fun theLogoInTheMenuOpensAboutPallinoAndAddsLogoOpensNothing() = withTheMenu {
         shows("7 open")
         rule.onNodeWithContentDescription("Menu: spaces and projects").performClick()
