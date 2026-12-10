@@ -151,8 +151,9 @@ test.describe('A long note', () => {
 		const bar = (await page.getByRole('toolbar', { name: 'Formatting' }).boundingBox())!;
 		const cursor = (await page.locator('.cm-cursor').first().boundingBox())!;
 		expect(cursor.y + cursor.height).toBeLessThanOrEqual(bar.y);
-		// and the bar is in the middle
-		expect(Math.abs(bar.x + bar.width / 2 - (pane.x + pane.width / 2))).toBeLessThan(4);
+		// and the bar is in the middle of the window, as the text is, not of the pane beside the sidebar
+		const middle = await page.evaluate(() => innerWidth / 2);
+		expect(Math.abs(bar.x + bar.width / 2 - middle)).toBeLessThan(4);
 		// locked, the preview goes to the bottom too, its end in sight
 		await lockNote(page);
 		expect(Math.abs((await bottom('.preview')) - (pane.y + pane.height))).toBeLessThan(2);
