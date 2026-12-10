@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onDestroy } from 'svelte';
+	import { onDestroy, onMount, tick } from 'svelte';
 	import type { SpaceId } from '$lib/data/ids';
 	import { DAY_PART_ORDER, type ColourMode, type DayPart, type ThemeMode } from '$lib/data/settings/AppSettings';
 	import { isoTime, parseIsoTime } from '$lib/logic/time';
@@ -13,6 +13,7 @@
 	import { phone } from '$lib/ui/phone.svelte';
 	import { ProfileViewModel } from './ProfileViewModel.svelte';
 	import CloudSection from '$lib/ui/cloud/CloudSection.svelte';
+	import { checkKey } from '$lib/data/ai/gemini';
 
 	const { app, toast, vm: shellVm } = shell();
 	const vm = new ProfileViewModel(app);
@@ -43,6 +44,38 @@
 			busy = false;
 		}
 	}
+
+	// Add's "Profile" link for Tidy comes here: to its section
+	onMount(() => {
+		if (location.hash === '#tidy') void tick().then(() => document.getElementById('tidy')?.scrollIntoView({ block: 'start' }));
+	});
+
+	// ---- Tidy: the Google AI Studio key, kept in this browser only ----
+	let aiKey = $state<string | null>(null);
+	onDestroy(app.aiKey.observeKey().subscribe((k) => (aiKey = k)));
+	let keyInput = $state('');
+	let keyBusy = $state(false);
+	let keyError = $state('');
+	/** The key written, saved once Google says it may use the model (offline, saved all the same: Tidy will tell). */
+	async function saveKey() {
+		const k = keyInput.trim();
+		if (!k || keyBusy) return;
+		keyBusy = true;
+		keyError = '';
+		try {
+			const reply = await checkKey(k);
+			if (reply.kind === 'keyRejected') {
+				keyError = 'Google refused this key: check that it is whole and allowed to use Gemini';
+				return;
+			}
+			app.aiKey.save(k);
+			keyInput = '';
+			toast(reply.kind === 'ok' ? 'AI key saved: Tidy is on Add' : 'AI key saved, not checked: Google could not be reached');
+		} finally {
+			keyBusy = false;
+		}
+	}
+	const keyEnd = $derived(aiKey ? aiKey.slice(-4) : '');
 
 	async function toggleReminders(on: boolean) {
 		if (on && !(await askNotificationPermission())) {
@@ -168,6 +201,67 @@
 				Browsers show notifications only while they are open. The reminders you can count on stay on the phone; with an account, the server
 				will send them here too.
 			</p>
+		</section>
+
+		<section id="tidy">
+			<h2>Tidy</h2>
+			<p class="help">
+				<Icon name="sparkle" size={14} /> <b>Tidy</b>, on Add, has AI put a task in order and in its place: “devo ritirare il pane domani alle 7” becomes
+				“Ritira il pane”, tomorrow at 7, in the space and project it belongs in. It runs on Google's Gemini with your own Google AI Studio key: what you
+				wrote, what Add read in it and your spaces (their names, prompts and projects) go to Google, from this browser.
+			</p>
+			{#if aiKey}
+				<div class="key-row">
+					<span class="key-saved"><Icon name="check" size={18} />Key saved on this {phone.current ? 'phone' : 'computer'} · ends in {keyEnd}</span>
+					<button class="secondary" onclick={() => app.aiKey.clear()}><Icon name="trash" size={18} />Remove</button>
+				</div>
+			{:else}
+				<form
+					class="key-row"
+					onsubmit={(e) => {
+						e.preventDefault();
+						void saveKey();
+					}}
+				>
+					<label class="grow"
+						>Google AI Studio key<input
+							type="password"
+							autocomplete="off"
+							spellcheck="false"
+							placeholder="AIza…"
+							bind:value={keyInput}
+							oninput={() => (keyError = '')}
+						/></label
+					>
+					<button class="secondary" type="submit" disabled={keyBusy || keyInput.trim() === ''}><Icon name="check" size={18} />{keyBusy ? 'Checking…' : 'Save'}</button>
+				</form>
+				{#if keyError}<p class="help error" role="alert">{keyError}</p>{/if}
+				<p class="help">
+					Make one at <a class="link" href="https://aistudio.google.com/apikey" target="_blank" rel="noreferrer noopener">aistudio.google.com/apikey</a>. It stays
+					in this browser only: never in your data, a backup or Pallino Cloud.
+				</p>
+			{/if}
+			<label class="switch"
+				><span>Tidy as tasks are saved</span><input
+					class="toggle"
+					type="checkbox"
+					checked={s.settings.tidyOnSave}
+					onchange={(e) => {
+						const on = e.currentTarget.checked;
+						void vm.update((x) => ({ ...x, tidyOnSave: on }));
+					}}
+				/></label
+			>
+			<p class="help">AI tidies each task written on Add once it is saved. What you wrote stays on its page; Undo on the toast puts it back.</p>
+			{#if s.settings.tidyOnSave}
+				<span class="field" id="tidy-wins-label">When AI and rules disagree</span>
+				<div class="seg" role="radiogroup" aria-labelledby="tidy-wins-label">
+					{#each [[false, 'Rules'], [true, 'AI']] as const as [id, label] (label)}
+						<button role="radio" aria-checked={s.settings.tidyAiWins === id} onclick={() => vm.update((x) => ({ ...x, tidyAiWins: id }))}>{label}</button>
+					{/each}
+				</div>
+				<p class="help">The reading a task gets as it is saved (“per lunedì”: a day for the rules, a deadline for the AI). With Rules it stays as you wrote it.</p>
+			{/if}
 		</section>
 
 		<section>
@@ -406,6 +500,28 @@
 	}
 	.row3 {
 		grid-template-columns: repeat(3, minmax(0, 1fr));
+	}
+	.key-row {
+		display: flex;
+		align-items: flex-end;
+		gap: 12px;
+		flex-wrap: wrap;
+	}
+	.key-row .grow {
+		flex: 1;
+		min-width: 220px;
+	}
+	.key-saved {
+		flex: 1;
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		min-height: 44px;
+		color: var(--text);
+		font-size: 15px;
+	}
+	.help.error {
+		color: var(--danger, #c62828);
 	}
 	.switch {
 		flex-direction: row;

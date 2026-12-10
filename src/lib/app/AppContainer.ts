@@ -25,6 +25,8 @@ import { newSpaceId } from '$lib/data/ids';
 import type { OpenResult } from '$lib/data/local/protocol';
 import { parseIsoDate } from '$lib/logic/time';
 import { cloudContainer, type CloudContainer } from './CloudContainer';
+import { BrowserAiKeyStore, type AiKeyStore } from '$lib/data/ai/AiKey';
+import type { TidyTask } from '$lib/data/ai/TidyTask';
 
 /**
  * One instance of each repository, the clock and the database, wired once (PallinoApp/AppContainer on Android).
@@ -47,6 +49,10 @@ export interface AppContainer {
 	pomodoro: PomodoroRepository;
 	/** Pallino Cloud: the account, the sync, sharing, the versions of notes. */
 	cloud: CloudContainer;
+	/** The Google AI Studio key, in this browser only. */
+	aiKey: AiKeyStore;
+	/** Tidy: AI puts a task written on Add in order and in its place, with that key. Loaded the first time it is asked. */
+	tidy(): Promise<TidyTask>;
 	/** Where the data is kept, once the database is open. */
 	ready: Promise<OpenResult>;
 }
@@ -89,6 +95,8 @@ export function app(): AppContainer {
 	const attachments = new BrowserAttachmentRepository(store);
 	// what no note shows any more, once the app is at rest; one tab does it
 	db.onLeader(() => void setTimeout(() => void attachments.forgetUnused().catch(() => 0), 30_000));
+	const aiKey = new BrowserAiKeyStore();
+	let tidy: Promise<TidyTask> | undefined;
 	container = {
 		db,
 		clock,
@@ -103,6 +111,8 @@ export function app(): AppContainer {
 		attachments,
 		pomodoro: new BrowserPomodoroRepository(),
 		cloud: cloudContainer(db, settings),
+		aiKey,
+		tidy: () => (tidy ??= import('$lib/data/ai/TidyTask').then(({ TidyTask }) => new TidyTask(aiKey, settings, spaces, projects, clock))),
 		ready
 	};
 	return container;
