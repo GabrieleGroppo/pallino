@@ -361,6 +361,8 @@
 		overflow-y: auto;
 		/* the end of the text comes up from under what floats over it */
 		padding-bottom: var(--foot, 24px);
+		/* in a note's pane, room beside the text that is its own: its bar at the pane's edge (NotePane) */
+		padding-inline: var(--pad-left, var(--page-pad, 0)) var(--pad-right, var(--page-pad, 0));
 		font-size: var(--md-size, 19px);
 		line-height: 1.5;
 		overflow-wrap: anywhere;

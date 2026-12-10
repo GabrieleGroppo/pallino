@@ -2,12 +2,15 @@
 	import { tableMarkdown, tableOf, type Embed } from '$lib/logic/notes/liveMarkdown';
 	import type { ColumnAlign } from '$lib/logic/notes/markdownBlocks';
 	import Icon from '$lib/ui/components/Icon.svelte';
+	import { tick } from 'svelte';
 
 	/**
 	 * The editor of a table drawn whole in Live (ui/notes/EmbedPanel.kt), coming down from the top of the note: its
 	 * cells, rows and columns. Code, diagrams and formulas are written in the text, as in Obsidian (live.ts): unlike the
-	 * phone, only a table comes here. Closing it (its tick, Esc, a click under it) keeps what was written ([ondone]: the
-	 * new source, and the part's info as it was); [ondelete] takes the table away. Loaded when a table is opened.
+	 * phone, only a table comes here. Its Markdown can be written here too (Markdown, over it); rows go over or under
+	 * the one being written, the header too, columns before or after. Closing it (its tick, Esc, a click under it) keeps
+	 * what was written ([ondone]: the new source, and the part's info as it was); [ondelete] takes the table away.
+	 * Loaded when a table is opened.
 	 */
 	let {
 		embed,
@@ -27,8 +30,15 @@
 	/** The cell being written: its row (0 the header) and column. */
 	let at = $state<[number, number] | null>(null);
 
+	/** Written as Markdown in the panel (its text, [source]), or as cells. */
+	let markdown = $state(false);
+	let source = $state('');
+	/** The Markdown written doesn't read as a table: the cells can't be shown. */
+	let unreadable = $state(false);
+
 	/** What the part holds now, as it is written in the note. */
 	function result(): string {
+		if (markdown) return source;
 		if (cells.length === 0) return embed.source;
 		return tableMarkdown({ header: cells[0], aligns, rows: cells.slice(1) });
 	}
@@ -37,19 +47,54 @@
 		ondone(result(), embed.info);
 	}
 
-	function addRow() {
+	/** From the cells to their Markdown, or back: back only if what is written is still a table. */
+	function toggleMarkdown() {
+		if (!markdown) {
+			source = result();
+			unreadable = false;
+			markdown = true;
+			void tick().then(() => el?.querySelector<HTMLTextAreaElement>('textarea.source')?.focus());
+			return;
+		}
+		const t = tableOf(source);
+		if (!t) {
+			unreadable = true;
+			return;
+		}
+		cells = [t.header, ...t.rows].map((r) => [...r]);
+		aligns = [...t.aligns];
+		at = null;
+		unreadable = false;
+		markdown = false;
+	}
+
+	/** The cell at row [r], column [c] written next. */
+	function focusCell(r: number, c: number) {
+		at = [r, c];
+		void tick().then(() => el?.querySelector<HTMLInputElement>(`input[data-cell="${r}-${c}"]`)?.focus());
+	}
+
+	/**
+	 * A row over the one being written ([above]), or under it; none being written, at the top or the end. Over the
+	 * header, the new row is the header and the old one the first of the rows.
+	 */
+	function addRow(above: boolean) {
 		const columns = cells[0]?.length ?? 1;
-		const after = Math.max(0, at?.[0] ?? cells.length - 1);
-		cells.splice(after + 1, 0, Array(columns).fill(''));
+		const index = above ? (at?.[0] ?? 0) : (at?.[0] ?? cells.length - 1) + 1;
+		cells.splice(index, 0, Array(columns).fill(''));
+		focusCell(index, at?.[1] ?? 0);
 	}
-	function addColumn() {
-		const after = at?.[1] ?? aligns.length - 1;
-		for (const r of cells) r.splice(after + 1, 0, '');
-		aligns.splice(after + 1, 0, 'Start');
+	/** A column before the one being written ([before]), or after it; none being written, at the start or the end. */
+	function addColumn(before: boolean) {
+		const index = before ? (at?.[1] ?? 0) : (at?.[1] ?? aligns.length - 1) + 1;
+		for (const r of cells) r.splice(index, 0, '');
+		aligns.splice(index, 0, 'Start');
+		focusCell(at?.[0] ?? 0, index);
 	}
+	/** The row being written goes; the header too, the next row taking its place. */
 	function removeRow() {
 		const r = at?.[0];
-		if (r == null || r === 0 || cells.length <= 2) return;
+		if (r == null || cells.length <= 2) return;
 		cells.splice(r, 1);
 		at = null;
 	}
@@ -92,36 +137,58 @@
 		<div class="top">
 			<Icon name="table" size={20} />
 			<h2>Table</h2>
+			<button
+				class="pill"
+				class:on={markdown}
+				aria-pressed={markdown}
+				title={markdown ? 'Back to the cells' : 'Write its Markdown'}
+				onclick={toggleMarkdown}><Icon name="edit" size={16} />Markdown</button
+			>
 			<button class="round" aria-label="Delete table" title="Delete" onclick={ondelete}><Icon name="trash" size={18} /></button>
 			<button class="round strong" aria-label="Done" title="Done (Esc)" onclick={done}><Icon name="check" size={18} /></button>
 		</div>
 		<div class="body">
-			<div class="grid" role="grid" aria-label="Table">
-				{#each cells as row, r (r)}
-					<div class="trow" role="row">
-						{#each row as _, c (c)}
-							<input
-								class="cell"
-								class:head={r === 0}
-								class:here={at?.[0] === r && at?.[1] === c}
-								style:text-align={aligns[c] === 'Center' ? 'center' : aligns[c] === 'End' ? 'right' : 'left'}
-								aria-label={`Row ${r + 1}, column ${c + 1}`}
-								bind:value={cells[r][c]}
-								onfocus={() => (at = [r, c])}
-							/>
-						{/each}
-					</div>
-				{/each}
-			</div>
-			<div class="tools">
-				<button onclick={addRow} aria-label="Add row"><Icon name="plus" size={16} />Row</button>
-				<button onclick={addColumn} aria-label="Add column"><Icon name="plus" size={16} />Column</button>
-				<button onclick={removeRow} aria-label="Remove row" disabled={at == null || at[0] === 0 || cells.length <= 2}><Icon name="minus" size={16} />Row</button>
-				<button onclick={removeColumn} aria-label="Remove column" disabled={at == null || aligns.length <= 1}><Icon name="minus" size={16} />Column</button>
-				<button onclick={align} aria-label="Line up column" disabled={alignHere == null}
-					><Icon name="table" size={16} />{alignHere === 'Center' ? 'Centred' : alignHere === 'End' ? 'To the end' : 'To the start'}</button
-				>
-			</div>
+			{#if markdown}
+				<textarea
+					class="source"
+					aria-label="Markdown of the table"
+					spellcheck="false"
+					rows={Math.min(16, Math.max(4, source.split('\n').length + 1))}
+					bind:value={source}
+					oninput={() => (unreadable = false)}
+				></textarea>
+				{#if unreadable}<p class="warn" role="alert">This isn't a table any more: a line of cells, then one of dashes (| --- | --- |).</p>{/if}
+			{:else}
+				<div class="grid" role="grid" aria-label="Table">
+					{#each cells as row, r (r)}
+						<div class="trow" role="row">
+							{#each row as _, c (c)}
+								<input
+									class="cell"
+									class:head={r === 0}
+									class:here={at?.[0] === r && at?.[1] === c}
+									style:text-align={aligns[c] === 'Center' ? 'center' : aligns[c] === 'End' ? 'right' : 'left'}
+									aria-label={`Row ${r + 1}, column ${c + 1}`}
+									data-cell={`${r}-${c}`}
+									bind:value={cells[r][c]}
+									onfocus={() => (at = [r, c])}
+								/>
+							{/each}
+						</div>
+					{/each}
+				</div>
+				<div class="tools">
+					<button onclick={() => addRow(true)} aria-label="Add row above" title={at ? 'A row over this one' : 'A row at the top'}><Icon name="plus" size={16} />Row above</button>
+					<button onclick={() => addRow(false)} aria-label="Add row below" title={at ? 'A row under this one' : 'A row at the end'}><Icon name="plus" size={16} />Row below</button>
+					<button onclick={() => addColumn(true)} aria-label="Add column before" title={at ? 'A column before this one' : 'A column at the start'}><Icon name="plus" size={16} />Column before</button>
+					<button onclick={() => addColumn(false)} aria-label="Add column after" title={at ? 'A column after this one' : 'A column at the end'}><Icon name="plus" size={16} />Column after</button>
+					<button onclick={removeRow} aria-label="Remove row" disabled={at == null || cells.length <= 2}><Icon name="minus" size={16} />Row</button>
+					<button onclick={removeColumn} aria-label="Remove column" disabled={at == null || aligns.length <= 1}><Icon name="minus" size={16} />Column</button>
+					<button onclick={align} aria-label="Line up column" disabled={alignHere == null}
+						><Icon name="table" size={16} />{alignHere === 'Center' ? 'Centred' : alignHere === 'End' ? 'To the end' : 'To the start'}</button
+					>
+				</div>
+			{/if}
 		</div>
 	</div>
 </dialog>
@@ -194,6 +261,51 @@
 	}
 	.round.strong:hover {
 		background: color-mix(in srgb, var(--accent, var(--main)) 85%, var(--on-accent, #fff));
+	}
+	.pill {
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+		height: 40px;
+		padding: 0 14px;
+		border-radius: 20px;
+		border: 1px solid color-mix(in srgb, var(--text) 24%, transparent);
+		background: var(--neutral-container);
+		color: var(--text);
+		font: inherit;
+		font-size: 14px;
+		cursor: pointer;
+	}
+	.pill:hover {
+		background: color-mix(in srgb, var(--neutral-container) 82%, var(--text));
+	}
+	.pill.on {
+		border-color: color-mix(in srgb, var(--text) 80%, transparent);
+		background: color-mix(in srgb, var(--neutral-container) 70%, var(--text));
+	}
+	.source {
+		width: 100%;
+		box-sizing: border-box;
+		resize: vertical;
+		padding: 10px 12px;
+		border-radius: 10px;
+		border: 1px solid color-mix(in srgb, var(--text) 24%, transparent);
+		background: transparent;
+		color: var(--text);
+		font-family: ui-monospace, 'JetBrains Mono', 'DejaVu Sans Mono', monospace;
+		font-size: 14px;
+		line-height: 1.5;
+		white-space: pre;
+		overflow: auto;
+		outline: none;
+	}
+	.source:focus {
+		border-color: color-mix(in srgb, var(--text) 70%, transparent);
+	}
+	.warn {
+		margin: 0;
+		font-size: 14px;
+		color: var(--danger, #e5484d);
 	}
 	.body {
 		min-height: 0;

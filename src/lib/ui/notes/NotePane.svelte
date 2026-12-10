@@ -341,6 +341,42 @@
 	// svelte-ignore state_referenced_locally
 	if (startEditing) editorStart = place;
 
+	// ---- the text in the middle of the window, not of the pane beside the sidebar (on the computer, one note on the
+	// whole page: in the quick view the pane itself is in the middle of the window, NoteQuickView) ----
+	let pageEl = $state<HTMLDivElement>();
+	/** The room left and right of the text, in px, for it to be in the middle of the window; null: in the pane's. */
+	let around = $state.raw<{ left: number; right: number } | null>(null);
+	$effect(() => {
+		const page = pageEl;
+		if (!page || phone.current || split || view === 'quick') {
+			around = null;
+			return;
+		}
+		let last: { left: number; right: number } | null = null;
+		const place = () => {
+			const box = page.getBoundingClientRect();
+			const style = getComputedStyle(page);
+			const pad = parseFloat(style.getPropertyValue('--pad-x')) || 0;
+			const column = parseFloat(style.getPropertyValue('--column')) || box.width;
+			const width = Math.max(0, Math.min(column, box.width - 2 * pad));
+			// where the text starts for its middle to be the window's, as near as there is room for
+			const want = innerWidth / 2 - box.left - width / 2;
+			const left = Math.round(Math.min(Math.max(pad, want), box.width - pad - width));
+			const right = Math.max(pad, Math.round(box.width - left - width));
+			// what was set is kept here, not read from [around]: the effect doesn't run again for what it sets
+			if (last?.left !== left || last?.right !== right) around = last = { left, right };
+		};
+		place();
+		const seen = new ResizeObserver(place);
+		seen.observe(page);
+		seen.observe(document.documentElement);
+		addEventListener('resize', place);
+		return () => {
+			seen.disconnect();
+			removeEventListener('resize', place);
+		};
+	});
+
 	// ---- the timeline of a long note, on the computer ----
 	let points = $state.raw<OutlinePoint[]>([]);
 	let preview = $state<{ goTo(line: number, smooth?: boolean): void }>();
@@ -544,7 +580,13 @@
 			</div>
 		{/if}
 
-		<div class="page" class:editing>
+		<div
+			class="page"
+			class:editing
+			bind:this={pageEl}
+			style:--pad-left={around ? `${around.left}px` : null}
+			style:--pad-right={around ? `${around.right}px` : null}
+		>
 			{#if editing}
 				<!-- a list's title goes with the text: the two scroll together, the editor's text being as tall as it is -->
 				<div class="write" data-scroller>
@@ -623,7 +665,8 @@
 
 		<!-- over the end of the text, that goes on under it -->
 		{#if editing}
-			<div class="foot editing">
+			<!-- the bar under the text, as in the middle of the window as it is (--shift) -->
+			<div class="foot editing" style:--shift={around ? `${(around.left - around.right) / 2}px` : null}>
 				{#if shortcuts}
 					<div class="shortcuts" role="toolbar" aria-label="Shortcuts">
 						{#each shortcuts.choices as c (c.label)}
@@ -752,6 +795,7 @@
 		color: #fff;
 		/* the text goes to the bottom edge, under what floats there */
 		padding: 22px 28px 0;
+		--pad-x: 28px;
 		--float: color-mix(in srgb, var(--main) 78%, black);
 		--foot: 112px;
 		display: flex;
@@ -773,6 +817,7 @@
 	.pane.split {
 		border-radius: 22px;
 		padding: 16px 20px 0;
+		--pad-x: 20px;
 		--foot: 96px;
 		max-width: none;
 		box-shadow: none;
@@ -986,17 +1031,21 @@
 		padding: 6px 8px;
 		background: var(--surface);
 	}
+	/* the part that scrolls goes to the pane's edges, its bar at the right edge, right of the timeline; the text as
+	   wide as it was (--column), the room beside it the scroller's own: in the middle of the window where there is
+	   room (--pad-left, --pad-right, measured), else of the pane (--page-pad) */
 	.page {
-		width: 100%;
-		max-width: 680px;
-		margin: 10px auto 0;
+		--column: 680px;
+		--page-pad: max(var(--pad-x), calc((100% - var(--column)) / 2));
+		width: auto;
+		margin: 10px calc(-1 * var(--pad-x)) 0;
 		display: flex;
 		flex-direction: column;
 		flex: 1;
 		min-height: 0;
 	}
 	.split .page {
-		max-width: 560px;
+		--column: 560px;
 	}
 	/* the title and its line, over the text: they go with it */
 	.head {
@@ -1015,6 +1064,7 @@
 		overflow-y: auto;
 		display: flex;
 		flex-direction: column;
+		padding-inline: var(--pad-left, var(--page-pad)) var(--pad-right, var(--page-pad));
 		scrollbar-width: thin;
 		scrollbar-color: color-mix(in srgb, currentColor 35%, transparent) transparent;
 		/* the page doesn't move when the text is at its end */
@@ -1044,7 +1094,7 @@
 		padding-top: 22px;
 	}
 	.edge .page {
-		max-width: 760px;
+		--column: 760px;
 	}
 	h1,
 	.title-input {
@@ -1135,6 +1185,7 @@
 	}
 	.format {
 		grid-area: format;
+		transform: translateX(var(--shift, 0px));
 		min-width: 0;
 		display: flex;
 		border-radius: 16px;
@@ -1148,6 +1199,7 @@
 		.format {
 			justify-self: start;
 			max-width: 100%;
+			transform: none;
 		}
 	}
 	.edited {
@@ -1333,6 +1385,7 @@
 		}
 		.pane {
 			padding: calc(16px + var(--safe-top)) 20px 0;
+			--pad-x: 20px;
 			--foot: calc(88px + var(--safe-bottom));
 			border-radius: 0;
 			max-width: none;
