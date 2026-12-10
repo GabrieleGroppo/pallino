@@ -35,6 +35,10 @@
 	import { grow } from '$lib/ui/components/grow';
 	import Icon from '$lib/ui/components/Icon.svelte';
 	import Wordmark from '$lib/ui/components/Wordmark.svelte';
+	import Mascot from '$lib/ui/components/Mascot.svelte';
+	import { TOLD_ON_SAVE, tidyProblemMessage } from '$lib/data/ai/tidyProblems';
+	import type { Task } from '$lib/data/tasks/Task';
+	import type { Tidied } from '$lib/logic/tasks/Tidied';
 	import { phone } from '$lib/ui/phone.svelte';
 	import { wrapMarks } from '$lib/ui/components/wrapMarks';
 	import { shell } from '$lib/ui/context';
@@ -543,11 +547,16 @@
 		void app.settings.update((s) => ({ ...s, currentSpace: space.id }));
 		if (current === 'task') {
 			if (!parse) return;
-			const t = parse.toTask(space.id);
-			if (!parse.projectToken) t.projectId = project?.id ?? null;
+			const t = rulesTask(space.id);
+			// tidied on Add already, it keeps what was written before as its source, seen on its page
+			const before = asWritten?.text;
+			if (before != null && before !== text) t.source = before;
+			const written = text;
+			cancelTidy();
 			const where = `Added to ${space.name}${project && !parse.projectToken ? ` · ${project.name}` : ''}`;
 			const made = await app.tasks.add(t, parse.projectToken);
 			const undo = async () => void (await app.tasks.deleteTree(made.id));
+			if (before == null) void tidyOnSave(made, written);
 			text = '';
 			forgetHistory();
 			// emptying the field forgets the one before; this one comes after
@@ -682,6 +691,147 @@
 	}
 	const canUndo = $derived(steps >= 0 && past.length > 0);
 	const canRedo = $derived(steps >= 0 && future.length > 0);
+
+	// ---- Tidy (CaptureViewModel.kt and CaptureScreen.kt on the Android branch that brings it): AI reads the task,
+	// gives it its title as an action and its own reading of when, how urgent and where, and the space and project it
+	// belongs in; that becomes the task on Add, in Add's words, to change as any other. As written puts it back ----
+
+	/** The task as the rules of Add read it, in [sp]: an &project written in it wins over the one chosen. */
+	function rulesTask(sp: SpaceId) {
+		const t = parse!.toTask(sp);
+		if (!parse!.projectToken) t.projectId = project?.id ?? null;
+		return t;
+	}
+
+	let aiKeyReady = $state(app.aiKey.load() != null);
+	$effect(() => app.aiKey.observeKey().subscribe((k) => (aiKeyReady = k != null)));
+
+	/** The task being tidied, as it was written when Tidy was pressed, and the way to stop asking. */
+	let tidying = $state.raw<{ written: string; stop: AbortController } | null>(null);
+	/** The task as it was written (in its space and project) while the one on Add is what Tidy made of it. */
+	let asWritten = $state.raw<{ text: string; space: SpaceId | null; project: ProjectId | null } | null>(null);
+	/** What Tidy has to say, in Add itself (a toast would be under it): done, with As written, or why not. */
+	let tidyNote = $state.raw<{ message: string; kind: 'tidied' | 'problem'; profile?: boolean } | null>(null);
+	/** The last task tidied and what the AI made of it: pressed again after As written, it needs no AI. */
+	let lastTidied: { key: string; tidied: Tidied } | null = null;
+
+	const tidied = $derived(current === 'task' && asWritten != null);
+	const busyTidying = $derived(current === 'task' && tidying != null && tidying.written === text);
+	const canTidy = $derived(current === 'task' && !busyTidying && (tidied || !!parse));
+
+	$effect(() => {
+		// emptied, or another kind: what was written before Tidy goes with the task
+		if (current !== 'task' || text.trim() === '') untrack(() => (asWritten = null));
+	});
+	$effect(() => {
+		// writing again, another kind or Add closed: what Tidy said goes
+		void text;
+		void current;
+		if (!open) untrack(cancelTidy);
+		untrack(() => {
+			if (tidyNote?.kind === 'problem' || (tidyNote && !asWritten)) tidyNote = null;
+		});
+	});
+
+	function cancelTidy() {
+		tidying?.stop.abort();
+		tidying = null;
+	}
+
+	/** Tidy pressed: the AI's reading of the task, or, once tidied, the task back as it was written. */
+	async function tidyNow() {
+		if (current !== 'task') return;
+		if (asWritten) return putBackAsWritten();
+		if (!parse || !space || tidying) return;
+		if (!aiKeyReady) {
+			tidyNote = { message: tidyProblemMessage('keyMissing'), kind: 'problem', profile: true };
+			return;
+		}
+		const written = text;
+		const key = `${written}\u0000${space.id}\u0000${project?.id ?? ''}`;
+		if (lastTidied?.key === key) return becomeTidied(lastTidied.tidied);
+		const stop = new AbortController();
+		tidying = { written, stop };
+		tidyNote = null;
+		opened = null;
+		let result;
+		try {
+			const rules = rulesTask(space.id);
+			const token = parse.projectToken;
+			result = await (await app.tidy()).run(written, rules, places, token, stop.signal);
+		} catch {
+			// stopped with Cancel, or Add closed
+			return;
+		} finally {
+			if (tidying?.stop === stop) tidying = null;
+		}
+		if (stop.signal.aborted) return;
+		if (result.kind === 'problem') {
+			tidyNote = { message: tidyProblemMessage(result.reason), kind: 'problem', profile: result.reason === 'keyMissing' || result.reason === 'keyRejected' };
+			return;
+		}
+		lastTidied = { key, tidied: result.tidied };
+		// words changed meanwhile are the user's: the reading is for words gone
+		if (current !== 'task' || text !== written) return;
+		becomeTidied(result.tidied);
+	}
+
+	/** The AI's reading made the task on Add: its words in the field (a step of Undo), Add in its space and project. */
+	function becomeTidied(done: Tidied) {
+		if (done.disagreements.length === 0 && !done.retitled) {
+			tidyNote = { message: 'Already tidy: the AI reads it as written', kind: 'problem' };
+			return;
+		}
+		const was = { text, space: spaceId, project: projectId };
+		writeTask(done.textOnAdd(places, app.clock.now(), settingsFromRows(values).dayParts));
+		const moved = done.movesProject(true);
+		const to = done.disagreements.includes('Space') ? done.aiSpace : null;
+		if (to) spaceId = to;
+		if (moved) projectId = done.aiProject;
+		asWritten = was;
+		const where = [to ? done.ai.space : null, moved && done.aiProject ? done.ai.project : null].filter((x) => x != null).join(' › ');
+		tidyNote = { message: where ? `Tidied · in ${where}` : 'Tidied', kind: 'tidied' };
+	}
+
+	/** The task on Add back as it was written, in its space and project. */
+	function putBackAsWritten() {
+		const was = asWritten;
+		if (!was) return;
+		writeTask(was.text);
+		spaceId = was.space;
+		projectId = was.project;
+		asWritten = null;
+		tidyNote = null;
+	}
+
+	/**
+	 * Profile → Tidy as tasks are saved: [saved] tidied in the background once the AI has read [written]; a toast says
+	 * what it became, with Undo. A task changed meanwhile is left as it is: the change is the user's. Only the problems
+	 * the user can do something about are told.
+	 */
+	async function tidyOnSave(saved: Task, written: string) {
+		// off, or no key: Tidy isn't even loaded
+		if (!settingsFromRows(values).tidyOnSave || !aiKeyReady) return;
+		const tidy = await app.tidy();
+		const { on, aiWins } = await tidy.onSave();
+		if (!on) return;
+		const result = await tidy.run(written, saved, places, null);
+		if (result.kind === 'problem') {
+			if (TOLD_ON_SAVE.includes(result.reason)) toast(`Not tidied. ${tidyProblemMessage(result.reason)}`);
+			return;
+		}
+		const done = result.tidied;
+		const next = done.applyTo(saved, aiWins);
+		const now = async () => (await first(app.tasks.observeTasks())).find((x) => x.id === saved.id);
+		if (next === saved || JSON.stringify(await now()) !== JSON.stringify(saved)) return;
+		await app.tasks.update(next);
+		const kept = await now();
+		if (!kept) return;
+		const moved = kept.space !== saved.space && done.ai.space ? ` · in ${done.ai.space}` : '';
+		toast(`Tidied: ${kept.title}${moved}`, async () => {
+			if (JSON.stringify(await now()) === JSON.stringify(kept)) await app.tasks.update(saved);
+		});
+	}
 
 	/** A shortcut of the bar: what it is, its icon, what it shows when written. */
 	interface BarShortcut {
@@ -1005,6 +1155,9 @@
 			} else if ((e.ctrlKey || e.metaKey) && e.key === '/') {
 				e.preventDefault();
 				guideOpen = true;
+			} else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'j' && current === 'task') {
+				e.preventDefault();
+				void tidyNow();
 			} else if (e.key === 'Escape' && (opened || spaceMenu)) {
 				// the choices go, Add stays
 				e.preventDefault();
@@ -1146,7 +1299,28 @@
 		{/if}
 
 		<div class="status">
-			{#if switched}
+			{#if current === 'task' && busyTidying}
+				<span class="added tidying" role="status"
+					><span class="thinking" aria-hidden="true"><Mascot size={30} /></span>Tidying…<span class="where">In the cloud, with your key</span></span
+				>
+				<button type="button" class="ghost" onclick={cancelTidy}><Icon name="close" size={16} />Cancel</button>
+			{:else if current === 'task' && tidyNote}
+				<span class="added" class:problem={tidyNote.kind === 'problem'} role="status"
+					><Icon name={tidyNote.kind === 'tidied' ? 'sparkle' : 'info'} size={18} /><span class="note-text-line">{tidyNote.message}</span></span
+				>
+				{#if tidyNote.kind === 'tidied' && asWritten}
+					<button type="button" class="ghost" onclick={putBackAsWritten}><Icon name="undo" size={16} />As written</button>
+				{:else if tidyNote.profile}
+					<button
+						type="button"
+						class="ghost"
+						onclick={() => {
+							onclose();
+							void goto('/profile#tidy');
+						}}><Icon name="sparkle" size={16} />Profile</button
+					>
+				{/if}
+			{:else if switched}
 				<span class="added" role="status"><Icon name={MODES.find((m) => m.id === current)?.icon ?? 'check'} size={18} />Now a {current}</span>
 				<button type="button" class="ghost" onclick={undoSwitch}><Icon name="undo" size={16} />Undo</button>
 			{:else if added}
@@ -1212,6 +1386,22 @@
 					<div class="format"><FormatBar state={formatting} busy={adding} oncommand={(c) => noteEditor?.format(c)} onpictures={addPictures} /></div>
 				{/if}
 			</div>
+			{#if current === 'task'}
+				<!-- Tidy: always on screen, by the send button; lit once the task is what it made of it, then As written -->
+				<button
+					type="button"
+					class="tidy"
+					class:on={tidied || busyTidying}
+					disabled={!canTidy}
+					aria-pressed={tidied}
+					aria-label={tidied ? 'As written' : 'Tidy'}
+					aria-keyshortcuts="Control+J"
+					title={tidied ? 'As written: the task back as you wrote it (Ctrl J)' : 'Tidy: AI puts the task in order and in its place (Ctrl J)'}
+					onmousedown={(e) => e.preventDefault()}
+					onclick={() => void tidyNow()}
+					><Icon name={tidied ? 'undo' : 'sparkle'} size={20} />{#if !phone.current}<span>{tidied ? 'As written' : 'Tidy'}</span>{/if}</button
+				>
+			{/if}
 			<button type="submit" class="send" disabled={!canSave} aria-label={current === 'task' ? 'Add task' : 'Save'} title={current === 'task' ? 'Add task (Enter)' : 'Save (Ctrl Enter)'}>
 				<Icon name="send" size={22} />{#if !phone.current}<span>{current === 'task' ? 'Add task' : 'Save'}</span>{/if}
 			</button>
@@ -1765,6 +1955,51 @@
 	.send:disabled {
 		opacity: 0.45;
 	}
+	/* Tidy, by the send button: the space's tint, lit in its colour while it works and once the task is tidied */
+	.tidy {
+		flex: none;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		gap: 7px;
+		height: 46px;
+		padding: 0 18px 0 14px;
+		border: 0;
+		border-radius: 999px;
+		background: var(--tint);
+		color: var(--ink);
+		font-weight: 500;
+		font-size: 15px;
+	}
+	.tidy:hover:not(:disabled) {
+		box-shadow: inset 0 0 0 2px var(--main);
+	}
+	.tidy.on {
+		box-shadow: inset 0 0 0 2px var(--main);
+	}
+	.tidy:disabled {
+		opacity: 0.45;
+	}
+	.added.problem {
+		color: var(--text);
+		font-weight: 400;
+	}
+	.note-text-line {
+		min-width: 0;
+	}
+	.tidying .where {
+		color: var(--faint);
+		font-weight: 400;
+		margin-left: 4px;
+	}
+	.thinking {
+		display: flex;
+		width: 30px;
+		height: 30px;
+		margin: -4px 0;
+		color: var(--main);
+		--main: var(--ink);
+	}
 	/* low colour: the header on the page's grey (Space.header); the chosen kind and the space's dot in its colour */
 	:global(:root[data-colour='low']) .top {
 		background: var(--backdrop);
@@ -1980,6 +2215,25 @@
 		.send:disabled {
 			opacity: 0.5;
 			box-shadow: none;
+		}
+		.tidy {
+			width: 52px;
+			height: 52px;
+			padding: 0;
+			background: var(--fill);
+			color: var(--on);
+		}
+		.tidy.on {
+			background: var(--strong);
+			color: var(--on-strong);
+			box-shadow: none;
+		}
+		.tidying .where {
+			display: none;
+		}
+		.added.problem {
+			color: var(--on);
+			font-size: 14px;
 		}
 		.mk {
 			color: inherit;

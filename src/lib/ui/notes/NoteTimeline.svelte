@@ -43,7 +43,7 @@
 		--sheet: color-mix(in srgb, var(--main) 78%, black);
 		position: absolute;
 		z-index: 3;
-		right: 14px;
+		right: 20px;
 		top: 50%;
 		max-height: calc(100% - 200px);
 		transform: translateY(-50%);

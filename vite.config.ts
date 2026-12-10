@@ -72,7 +72,9 @@ export default defineConfig({
 	},
 	server: {
 		// one origin with pallino-cloud in development: /v1 goes to the local Go server
-		proxy: { '/v1': 'http://localhost:8080' }
+		proxy: { '/v1': 'http://localhost:8080' },
+		// the demo (demo/pallino-demo.json?raw, Welcome and Profile) is outside the folders SvelteKit lets Vite serve
+		fs: { allow: ['demo'] }
 	},
 	test: {
 		include: ['src/**/*.test.ts'],

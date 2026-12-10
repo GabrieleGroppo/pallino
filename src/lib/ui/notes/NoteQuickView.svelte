@@ -32,9 +32,46 @@
 	onMount(() => {
 		if (!el?.contains(document.activeElement)) el?.focus({ preventScroll: true });
 	});
+
+	/** The room left and right of the note, for it to be in the middle of the window, not of the page beside the sidebar. */
+	let around = $state.raw<{ left: number; right: number } | null>(null);
+	$effect(() => {
+		const over = el;
+		if (!over || full) {
+			around = null;
+			return;
+		}
+		let last: { left: number; right: number } | null = null;
+		const place = () => {
+			const box = over.getBoundingClientRect();
+			// the room the page keeps beside it (clamp(20px, 5%, 96px)), and the note as wide as it can be (840px)
+			const pad = Math.min(96, Math.max(20, box.width * 0.05));
+			const width = Math.max(0, Math.min(840, box.width - 2 * pad));
+			const want = innerWidth / 2 - box.left - width / 2;
+			// to be in the middle, the note may come nearer the sidebar than the page's own room, as far as 20px
+			const left = Math.round(Math.min(Math.max(20, want), box.width - 20 - width));
+			const right = Math.max(20, Math.round(box.width - left - width));
+			if (last?.left !== left || last?.right !== right) around = last = { left, right };
+		};
+		place();
+		const seen = new ResizeObserver(place);
+		seen.observe(over);
+		addEventListener('resize', place);
+		return () => {
+			seen.disconnect();
+			removeEventListener('resize', place);
+		};
+	});
 </script>
 
-<div class="over" class:full bind:this={el} tabindex="-1" role={full ? 'group' : 'dialog'} aria-label={full ? 'Note' : 'Quick view'}>
+<div
+	class="over"
+	class:full
+	bind:this={el}
+	style:padding-left={around ? `${around.left}px` : null}
+	style:padding-right={around ? `${around.right}px` : null}
+	tabindex="-1"
+	role={full ? 'group' : 'dialog'} aria-label={full ? 'Note' : 'Quick view'}>
 	<!-- beside the note and not around it: words selected in the note, the button let go out of it, don't close it -->
 	{#if !full}<button class="scrim" tabindex="-1" aria-label="Back to the list" onclick={onclose}></button>{/if}
 	<div class="area" style={spaceStyle(space)}>

@@ -85,6 +85,13 @@ export interface AppSettings {
 	/** Timeline shows the tasks assigned to someone else in the spaces you own (logic/tasks/othersTasks.ts). */
 	othersTasks: boolean;
 	notesLayout: NotesLayout;
+	/** Every task written on Add is tidied by AI once it is saved, not only with Tidy (Android's "tidyOnSave"). */
+	tidyOnSave: boolean;
+	/**
+	 * When the AI reads a task's day, time, deadline, priority or place unlike the rules of Add, its reading is the one
+	 * kept as the task is saved; off, the task stays as the rules read it, and its title as written ("tidyAiWins").
+	 */
+	tidyAiWins: boolean;
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -99,7 +106,9 @@ export const DEFAULT_SETTINGS: AppSettings = {
 	currentSpace: null,
 	webReminders: false,
 	othersTasks: false,
-	notesLayout: 'grid'
+	notesLayout: 'grid',
+	tidyOnSave: false,
+	tidyAiWins: false
 };
 
 /** "GG" for Gabriele Groppo: the avatar in the sidebar and in Profile. */
@@ -122,7 +131,9 @@ export function settingsToRows(s: AppSettings): Record<string, string> {
 		space: s.currentSpace ?? '',
 		webReminders: String(s.webReminders),
 		othersTasks: String(s.othersTasks),
-		notesLayout: s.notesLayout
+		notesLayout: s.notesLayout,
+		tidyOnSave: String(s.tidyOnSave),
+		tidyAiWins: String(s.tidyAiWins)
 	};
 }
 
@@ -141,6 +152,8 @@ export function settingsFromRows(rows: Record<string, string>): AppSettings {
 		currentSpace: rows.space ? (rows.space as SpaceId) : null,
 		webReminders: rows.webReminders === 'true',
 		othersTasks: rows.othersTasks === 'true',
-		notesLayout: rows.notesLayout === 'list' ? 'list' : 'grid'
+		notesLayout: rows.notesLayout === 'list' ? 'list' : 'grid',
+		tidyOnSave: rows.tidyOnSave === 'true',
+		tidyAiWins: rows.tidyAiWins === 'true'
 	};
 }

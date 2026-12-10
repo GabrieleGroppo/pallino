@@ -305,7 +305,29 @@ fatto, le misure delle soglie, e dove il codice si discosta dal piano, con il pe
   (`main` 178,7). L'editor di una tabella (`EmbedPanel.svelte`, ora solo tabelle: codice, diagrammi e formule non ci
   passano più, e non porta più con sé `math.ts` e `diagrams.ts`) si carica quando se ne apre una; i coriandoli e i razzi
   (`confetti.ts`) alla prima task fatta (`ui/components/celebrate.ts`), la Timeline quando la si sceglie. 194,2 KB.
-- Esclusi su richiesta: la pagina **Focus** e le funzioni **AI** (sul dispositivo e nel cloud).
+- Esclusi su richiesta: la pagina **Focus** e le funzioni **AI** (sul dispositivo e nel cloud), tranne **Tidy** (10 dicembre, sotto).
+
+## Tidy (10 dicembre 2026)
+
+Dal branch Android `claude/epic-carson-fmlywh` (fino a `867cfc7`, non ancora in una release): l'AI riordina una task
+scritta in Add. Portati parola per parola il protocollo (`logic/tasks/TaskTidyProtocol.ts`, da `TaskTidyProtocol.kt`,
+v2 con gli spazi), il confronto fra le due letture e la task che ne esce (`logic/tasks/Tidied.ts`, da `Tidied.kt` e
+`TidiedText.kt`), con i casi dei loro test (`tidy.test.ts`). Differenze:
+
+- **Solo nel cloud**: un computer non ha il modello del telefono, quindi Tidy usa Gemini con la chiave Google AI Studio
+  dell'utente (`data/ai/gemini.ts`, stesso modello e stessa richiesta di `GeminiAiProvider`). La chiave è in
+  `localStorage` (`pallino.aiKey`, `data/ai/AiKey.ts`), come i token della sessione: mai nel database, quindi mai in un
+  backup, nello scaricamento dei dati o in Pallino Cloud. Il Profilo la prova (`GET models/…`) prima di salvarla. La CSP
+  aggiunge `https://generativelanguage.googleapis.com` a `connect-src`: il browser chiama Google direttamente.
+- **Il pulsante è a schermo**, accanto a *Add task* (sul telefono un tondo accanto all'invio), sempre, anche senza
+  chiave: premuto, dice dove metterla, con un link al Profilo. Sul telefono Android è il primo della barra e c'è solo
+  quando l'AI è pronta. `Ctrl J` fa lo stesso.
+- L'attesa (Pallino che pensa, *Cancel*) e l'esito (*Tidied · in University › Thesis*, *As written*) sono nella riga sotto
+  il campo, non in un toast, che starebbe sotto Add. *Tidy as tasks are saved* usa invece il toast, con Undo.
+- Le impostazioni hanno le chiavi di Android (`tidyOnSave`, `tidyAiWins`), quindi passano con i backup e la sync.
+- **Caricato quando serve**: protocollo, prompt e Gemini (`data/ai/TidyTask.ts`) arrivano alla prima pressione di Tidy
+  (`app.tidy()`); nella pagina restano la chiave e i messaggi (`data/ai/tidyProblems.ts`). Il JavaScript iniziale passa
+  da 194,0 a 196,4 KB (201,4 caricandolo subito).
 
 ## Allineamento con Android 0.17-0.22 (2 dicembre 2026)
 
@@ -731,7 +753,7 @@ con `WEB_DIR` (branch `ccr-70a9ec08-i5pknj` di pallino-cloud), anche per le imma
   già consumato chiude la sessione.
 - **SSE** con `fetch` (EventSource non manda il Bearer, e l'API non vuole credenziali nell'indirizzo); un minuto di
   silenzio vale come connessione persa.
-- **Stessa origine**: la CSP resta `connect-src 'self'`; il server è l'origine della pagina, che pallino-cloud serve con
+- **Stessa origine**: la CSP resta `connect-src 'self'` (più Google AI Studio, per Tidy: «Tidy»); il server è l'origine della pagina, che pallino-cloud serve con
   `WEB_DIR`. Nessun CORS, nessun cookie.
 - **Sulla macchina della release**: la build arriva nell'immagine `ghcr.io/gabrielegroppo/pallino-web:sha-<commit>`,
   pubblicata dalla CI da `main` (README, «Immagine»). Lo stack della release di pallino-cloud la mette in un volume
