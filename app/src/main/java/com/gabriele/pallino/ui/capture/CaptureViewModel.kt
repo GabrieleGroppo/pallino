@@ -53,6 +53,8 @@ import com.gabriele.pallino.data.ai.AiPrettify
 import com.gabriele.pallino.logic.tasks.Prettified
 import com.gabriele.pallino.logic.tasks.PrettifyResult
 import com.gabriele.pallino.logic.tasks.PrettifyTask
+import com.gabriele.pallino.logic.tasks.TaskField
+import com.gabriele.pallino.logic.tasks.textOnAdd
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.SharingStarted.Companion.Eagerly
 import kotlinx.coroutines.flow.flowOf
@@ -82,10 +84,6 @@ data class CaptureUiState(
     val prettifying: String? = null,
     /** [prettifying] went to the cloud (Google AI Studio), not to the model on the phone. */
     val prettifyInCloud: Boolean = false,
-    /** The AI's reading of a task, for the words it was written with ([Prettified.written]); stale once they change. */
-    val prettified: Prettified? = null,
-    /** [prettified] is saved as the AI read it, as Prettify shows it first; false once its card is switched to the rules'. */
-    val prettifyAiWins: Boolean = true,
 ) {
     /** [task] with its person as the space knows them ("@anna" for Anna Maria, "@ada" for you), you when it says nobody. */
     fun withPerson(task: Task): Task = space?.let { task.copy(who = personFor(it, preferences.firstName, task.who).ifEmpty { ME }) } ?: task
@@ -102,12 +100,13 @@ sealed interface CaptureAction {
     data class TaskWritten(val task: Task, val projectToken: String?, val written: String? = null, val tidied: Boolean = false) : CaptureAction
     /**
      * Prettify, on what is [written], read by the rules as [rules] (with [projectToken], the "&project" not made yet):
-     * the AI's reading comes in [CaptureUiState.prettified].
+     * the AI's reading takes its place on Add, in the field ([textOnAdd]), and in the space and project the AI puts it
+     * in, all of it to be changed as any task written; [CaptureState.asWritten] keeps the task as it was.
      */
     data class Prettify(val written: String, val rules: Task, val projectToken: String? = null) : CaptureAction
-    /** Which reading the task tidied gets, for this task only: the AI's (the first shown), or the rules' (as written). */
-    data class PrettifyChoice(val aiWins: Boolean) : CaptureAction
-    /** The AI's reading put away, or the wait for it given up: the task is saved as the rules read it. */
+    /** Prettify's other way: the task back as it was written, in its space and project ([CaptureState.asWritten]). */
+    data object AsWritten : CaptureAction
+    /** The wait for the AI given up: the task stays as written. */
     data object PrettifyDismissed : CaptureAction
     data class NoteWritten(val note: Note) : CaptureAction
     /**
@@ -158,10 +157,12 @@ class CaptureViewModel(
 
     private data class Lists(val tasks: List<Task>, val notes: List<Note>, val spaces: List<Space>, val projects: List<Project>, val places: List<String>)
 
-    /** Prettify: the task being tidied ([busy], as written), or the AI's reading, and which reading this task gets. */
-    private data class Tidying(val busy: String? = null, val inCloud: Boolean = false, val done: Prettified? = null, val aiWins: Boolean = true)
+    /** Prettify: the task being tidied ([busy], as written), and where. */
+    private data class Tidying(val busy: String? = null, val inCloud: Boolean = false)
     private val tidying = MutableStateFlow(Tidying())
     private var tidyJob: Job? = null
+    /** The last task tidied, and what the AI made of it: tapped again after As written, it needs no AI. */
+    private var lastTidied: Pair<CaptureAction.Prettify, Prettified>? = null
 
     /** False at first, so Add doesn't wait for the models on the phone to be looked at. */
     private val prettifyReady = (prettify?.observeReady() ?: flowOf(false)).stateIn(viewModelScope, Eagerly, false)
@@ -176,7 +177,7 @@ class CaptureViewModel(
             placeNames = l.places, notes = l.notes, preferences = prefs,
             tags = space?.let { tagsIn(it.id, l.tasks, l.notes) }.orEmpty(),
             bookmarkUrl = web.url, bookmarkPreview = web.page, bookmarkLoading = web.busy, bookmarkFailed = web.failed,
-            prettifyReady = ready, prettifying = t.busy, prettifyInCloud = t.inCloud, prettified = t.done, prettifyAiWins = t.aiWins,
+            prettifyReady = ready, prettifying = t.busy, prettifyInCloud = t.inCloud,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), CaptureUiState())
 
@@ -216,7 +217,7 @@ class CaptureViewModel(
         }
         when (action) {
             is CaptureAction.Prettify -> return prettifyNow(action)
-            is CaptureAction.PrettifyChoice -> return tidying.update { it.copy(aiWins = action.aiWins) }
+            CaptureAction.AsWritten -> return asWritten()
             CaptureAction.PrettifyDismissed -> {
                 tidyJob?.cancel()
                 tidying.value = Tidying()
@@ -247,7 +248,7 @@ class CaptureViewModel(
                     }
                 }
                 is CaptureAction.PreviewBookmark, CaptureAction.ClearBookmarkPreview, is CaptureAction.Prettify,
-                is CaptureAction.PrettifyChoice, CaptureAction.PrettifyDismissed -> Unit
+                CaptureAction.AsWritten, CaptureAction.PrettifyDismissed -> Unit
             }
         }
     }
@@ -259,27 +260,60 @@ class CaptureViewModel(
         return saved
     }
 
-    /** Prettify: the AI's reading of what is written, while Add waits for it with Pallino thinking. */
+    /**
+     * Prettify: the AI's reading of what is written, while Add waits for it with Pallino thinking; then it is the task
+     * on Add ([tidied]). Words changed meanwhile are the user's, and the reading is for words gone.
+     */
     private fun prettifyNow(action: CaptureAction.Prettify) {
         val use = prettify ?: return
         tidyJob?.cancel()
+        lastTidied?.takeIf { it.first == action }?.let { (_, done) ->
+            tidying.value = Tidying()
+            return tidied(done, use)
+        }
         tidying.value = Tidying(busy = action.written)
         tidyJob = viewModelScope.launch {
             val inCloud = use.engine() == AiEngine.Cloud
             tidying.update { if (it.busy == action.written) it.copy(inCloud = inCloud) else it }
             val result = use(action.written, action.rules, uiState.value.placeNames, action.projectToken)
             ensureActive()
-            tidying.value = when (result) {
-                is PrettifyResult.Done -> if (result.prettified.disagreements.isEmpty() && !result.prettified.retitled) {
-                    messages.show("Already tidy: the AI reads it as written")
-                    Tidying()
-                } else Tidying(done = result.prettified)
-                is PrettifyResult.Problem -> {
-                    messages.show(prettifyProblem(result.reason))
-                    Tidying()
+            tidying.value = Tidying()
+            when (result) {
+                is PrettifyResult.Done -> {
+                    lastTidied = action to result.prettified
+                    if (draft.isNote || draft.text.text != action.written) return@launch
+                    tidied(result.prettified, use)
                 }
+                is PrettifyResult.Problem -> messages.show(prettifyProblem(result.reason))
             }
         }
+    }
+
+    /**
+     * The AI's reading of the task on Add made the task there: its words in the field (a step of Undo), and Add in the
+     * space and project the AI put it in. A toast says so, with the way back ([asWritten]).
+     */
+    private fun tidied(done: Prettified, use: PrettifyTask) {
+        if (done.disagreements.isEmpty() && !done.retitled) return messages.show("Already tidy: the AI reads it as written")
+        val s = uiState.value
+        val was = CaptureState.AsWritten(draft.text, s.space?.id, draft.projectId)
+        draft.text = draft.text.withText(done.textOnAdd(s.placeNames, use.now(), s.preferences.dayParts))
+        draft.asWritten = was
+        val moved = done.movesProject(aiWins = true)
+        val space = done.aiSpace?.takeIf { TaskField.Space in done.disagreements }
+        if (moved) draft.projectId = done.aiProject
+        if (space != null) viewModelScope.launch { settings.setCurrentSpace(space) }
+        val where = listOfNotNull(done.ai.space.takeIf { space != null }, done.ai.project.takeIf { moved && done.aiProject != null })
+        messages.show((listOf("Prettified") + where.joinToString(" › ").ifEmpty { null }).filterNotNull().joinToString(" · in "), "As written") { asWritten() }
+    }
+
+    /** The task on Add back as it was written, in its space and project, before Prettify. */
+    private fun asWritten() {
+        val was = draft.asWritten ?: return
+        draft.asWritten = null
+        draft.text = was.text
+        draft.projectId = was.project
+        if (was.space != null && was.space != uiState.value.space?.id) viewModelScope.launch { settings.setCurrentSpace(was.space) }
     }
 
     /**

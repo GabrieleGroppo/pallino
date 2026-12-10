@@ -23,17 +23,19 @@ Tests, docs, refactors and CI get no line.
 - Prettify: on Add, where AI is ready (the model picked is on the phone, or a Google AI Studio key for Prettify in
   the cloud), the bar of a task has Prettify. The AI gets what is written and what Add read in it, and gives the task
   its title as an action ("devo ritirare il pane domani alle 7" becomes "Ritira il pane"), with its own reading of the
-  day, time, deadline, priority and place. Pallino thinks while it works, then a card shows the task as the AI reads
-  it, with As written a tap away: the task gets one reading whole, never half of each ("per lunedì" is a day for the
-  rules and may be a deadline for the AI).
+  day, time, deadline, priority and place. Pallino thinks while it works, then the AI's reading becomes the task on
+  Add: the field says it in Add's words ("Ritira il pane domani alle 7", "Compra il regalo by 14/12"), so its chips
+  and the bar's shortcuts show it and change it as any task, and Undo is a step back. The toast and Prettify on the
+  bar, lit, say As written, which puts the task back as it was written. The task gets one reading whole, never half of
+  each ("per lunedì" is a day for the rules and may be a deadline for the AI).
 - Profile → Prettify → Prettify as tasks are saved: every task written or dictated on Add is tidied once it is saved,
   with Undo on the toast; where the AI and the rules disagree, it gets the reading picked there (Rules, as before, or
   AI).
 - Prettify knows your spaces: their prompts and their projects. It puts a task in the project it is about, and in
   another space when it clearly belongs there ("rivedere il capitolo 2 della tesi" written in Personal goes to
-  University, in Tesi): the card says where, As written leaves it where it was written, and the toast of a task tidied
-  as it is saved says which space it went to. With Prettify in the cloud, the names, prompts and projects of the spaces
-  go to Google AI Studio with the task.
+  University, in Tesi): Add itself goes to that space, with the project on its tile, and As written takes it back
+  where it was written; the toast of a task tidied as it is saved says which space it went to. With Prettify in the
+  cloud, the names, prompts and projects of the spaces go to Google AI Studio with the task.
 - A tidied task's page shows what was written, in Written as.
 
 ## [0.22.0] - 2026-12-02

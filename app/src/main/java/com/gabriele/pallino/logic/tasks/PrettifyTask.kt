@@ -60,6 +60,9 @@ class PrettifyTask(
         }.distinctUntilChanged()
     }
 
+    /** Now, as the AI is told it: the day its dates are read from. */
+    fun now(): LocalDateTime = LocalDateTime.now(clock)
+
     /** Where [invoke] would send a task now. */
     suspend fun engine(): AiEngine = settings.getSettings().aiEngine(AiStep.TaskPrettify)
 
@@ -72,7 +75,7 @@ class PrettifyTask(
         val provider = ai ?: return PrettifyResult.Problem(AiPrettify.Unavailable)
         if (written.isBlank()) return PrettifyResult.Problem(AiPrettify.InvalidResponse)
         val preferences = settings.getSettings()
-        val now = LocalDateTime.now(clock)
+        val now = now()
         val today = now.toLocalDate()
         val allSpaces = spaces?.getSpaces().orEmpty()
         val allProjects = projects?.getProjects().orEmpty()

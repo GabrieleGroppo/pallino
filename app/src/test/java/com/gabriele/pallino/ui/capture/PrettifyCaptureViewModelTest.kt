@@ -1,5 +1,6 @@
 package com.gabriele.pallino.ui.capture
 
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.lifecycle.ViewModelStore
 import com.gabriele.pallino.data.*
 import com.gabriele.pallino.data.ai.AiEngine
@@ -80,68 +81,115 @@ class PrettifyCaptureViewModelTest {
         return model to messages
     }
 
-    @Test fun prettifyWaitsForTheAiThenShowsItsReadingOfWhatIsWritten() = runTest {
+    /** [text] written on Add, as the user does before Prettify. */
+    private fun CaptureViewModel.write(text: String) = apply { draft.type(TextFieldValue(text), note = false) }
+
+    @Test fun prettifyWaitsForTheAiThenItsReadingIsTheTaskOnAdd() = runTest {
         val ai = Ai(AiPrettify.Success(tidy)).apply { gate = CompletableDeferred() }
-        val (model, _) = model(ai)
+        val (model, messages) = model(ai)
         assertTrue(model.uiState.value.prettifyReady)
-        model.onAction(CaptureAction.Prettify(written, rules))
+        model.write(written).onAction(CaptureAction.Prettify(written, rules))
         runCurrent()
         assertEquals(written, model.uiState.value.prettifying)
         assertFalse(model.uiState.value.prettifyInCloud)
-        assertNull(model.uiState.value.prettified)
+        assertEquals(written, model.draft.text.text)
         ai.gate!!.complete(Unit)
         runCurrent()
-        val prettified = model.uiState.value.prettified!!
         assertNull(model.uiState.value.prettifying)
-        assertEquals(written, prettified.written)
-        assertEquals("Ritira il pane", prettified.applyTo(rules, model.uiState.value.prettifyAiWins).title)
-        // nothing is saved until it is sent
+        // in Add's words, to be changed as any task: what both read stays as it was written
+        assertEquals("Ritira il pane domani alle 7", model.draft.text.text)
+        assertEquals(written, model.draft.asWritten?.text?.text)
+        val toast = messages.current.value!!
+        assertEquals("Prettified" to "As written", toast.text to toast.action)
+        // nothing is saved until it is sent, and Undo is a step back
         assertTrue(tasks.tasks.value.isEmpty())
+        model.draft.undo(note = false, back = true)
+        assertEquals(written, model.draft.text.text)
     }
 
-    @Test fun theReadingOfOneTaskCanBePickedThereAndPutAway() = runTest {
-        val (model, _) = model(Ai(AiPrettify.Success(tidy.copy(time = LocalTime.of(19, 0)))))
+    @Test fun asWrittenPutsItBackAndPrettifyAgainNeedsNoAi() = runTest {
+        val ai = Ai(AiPrettify.Success(tidy.copy(time = LocalTime.of(19, 0))))
+        val (model, messages) = model(ai)
+        model.write(written).onAction(CaptureAction.Prettify(written, rules))
+        runCurrent()
+        assertEquals("Ritira il pane domani at 19:00", model.draft.text.text)
+        // from the toast, or from Prettify on the bar
+        messages.act(messages.current.value!!.id)
+        runCurrent()
+        assertEquals(written, model.draft.text.text)
+        assertNull(model.draft.asWritten)
         model.onAction(CaptureAction.Prettify(written, rules))
         runCurrent()
-        // the AI's reading first, whatever Profile says for the tasks tidied as they are saved
-        assertFalse(settings.settings.value.prettifyAiWins)
-        assertTrue(model.uiState.value.prettifyAiWins)
-        model.onAction(CaptureAction.PrettifyChoice(aiWins = false))
-        runCurrent()
-        assertFalse(model.uiState.value.prettifyAiWins)
-        model.onAction(CaptureAction.PrettifyDismissed)
-        runCurrent()
-        assertNull(model.uiState.value.prettified)
-        // the next task starts from the AI's again
+        assertEquals("Ritira il pane domani at 19:00", model.draft.text.text)
+        assertEquals(1, ai.asked.size)
+        model.onAction(CaptureAction.AsWritten)
+        assertEquals(written, model.draft.text.text)
+        // emptied, nothing is as it was written any more
         model.onAction(CaptureAction.Prettify(written, rules))
         runCurrent()
-        assertTrue(model.uiState.value.prettifyAiWins)
+        model.draft.type(TextFieldValue(""), note = false)
+        assertNull(model.draft.asWritten)
+    }
+
+    @Test fun putInAnotherSpaceAndProjectAddGoesThere() = runTest {
+        val university = SpaceId("uni")
+        val spaces = FakeSpaceRepository(listOf(Space("Home", 0, id = space), Space("University", 1, "The thesis comes first.", id = university)))
+        val projects = FakeProjectRepository(listOf(Project(ProjectId("tesi"), university, "Tesi")))
+        val ai = Ai(AiPrettify.Success(TaskReading("Rivedi il capitolo 2 della tesi", deadline = today.plusDays(1), space = "University", project = "Tesi")))
+        val (model, messages) = model(ai, spaces, projects)
+        val thesis = "rivedere il capitolo 2 della tesi entro venerdì"
+        model.write(thesis).onAction(CaptureAction.Prettify(thesis, Task(TaskId(""), space, "Rivedere il capitolo 2 della tesi", deadline = today.plusDays(1))))
+        runCurrent()
+        assertEquals("Rivedi il capitolo 2 della tesi entro venerdì", model.draft.text.text)
+        assertEquals(university, model.uiState.value.space?.id)
+        assertEquals(ProjectId("tesi"), model.draft.projectId)
+        assertEquals("Prettified · in University › Tesi", messages.current.value?.text)
+        // back where it was written
+        model.onAction(CaptureAction.AsWritten)
+        runCurrent()
+        assertEquals(space, model.uiState.value.space?.id)
+        assertNull(model.draft.projectId)
+        assertEquals(thesis, model.draft.text.text)
+    }
+
+    @Test fun wordsChangedWhileTheAiReadsThemAreTheUsers() = runTest {
+        val ai = Ai(AiPrettify.Success(tidy)).apply { gate = CompletableDeferred() }
+        val (model, _) = model(ai)
+        model.write(written).onAction(CaptureAction.Prettify(written, rules))
+        runCurrent()
+        model.write("$written e il latte")
+        ai.gate!!.complete(Unit)
+        runCurrent()
+        assertEquals("$written e il latte", model.draft.text.text)
+        assertNull(model.draft.asWritten)
     }
 
     @Test fun cancellingTheWaitLeavesNothing() = runTest {
         val ai = Ai(AiPrettify.Success(tidy)).apply { gate = CompletableDeferred() }
         val (model, _) = model(ai)
-        model.onAction(CaptureAction.Prettify(written, rules))
+        model.write(written).onAction(CaptureAction.Prettify(written, rules))
         runCurrent()
         model.onAction(CaptureAction.PrettifyDismissed)
         ai.gate!!.complete(Unit)
         runCurrent()
         assertNull(model.uiState.value.prettifying)
-        assertNull(model.uiState.value.prettified)
+        assertEquals(written, model.draft.text.text)
+        assertNull(model.draft.asWritten)
     }
 
     @Test fun aProblemIsToldAndATaskAlreadyTidyToo() = runTest {
         val ai = Ai(AiPrettify.KeyMissing)
         val (model, messages) = model(ai)
-        model.onAction(CaptureAction.Prettify(written, rules))
+        model.write(written).onAction(CaptureAction.Prettify(written, rules))
         runCurrent()
         assertEquals(prettifyProblem(AiPrettify.KeyMissing), messages.current.value?.text)
-        assertNull(model.uiState.value.prettified)
+        assertNull(model.draft.asWritten)
         ai.answer = AiPrettify.Success(Prettify.readingOf(rules))
         model.onAction(CaptureAction.Prettify(written, rules))
         runCurrent()
         assertEquals("Already tidy: the AI reads it as written", messages.current.value?.text)
-        assertNull(model.uiState.value.prettified)
+        assertEquals(written, model.draft.text.text)
+        assertNull(model.draft.asWritten)
     }
 
     @Test fun asTasksAreSavedTheyAreTidiedWithUndo() = runTest {

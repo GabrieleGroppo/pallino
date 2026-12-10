@@ -303,19 +303,26 @@ L'AI locale usa LiteRT-LM direttamente sul dispositivo: il testo della nota non 
 sia ciò che le regole di Add vi hanno letto (titolo, giorno, ora, scadenza, priorità, luogo); risponde con il titolo
 come azione nella lingua della task (*devo ritirare il pane domani alle 7* → *Ritira il pane*) e con la propria
 lettura degli stessi campi. Mentre lavora c'è Pallino che pensa (*On this phone* o *In the cloud*), con *Cancel*;
-poi una scheda mostra solo la task come la salva Send, titolo e quando, nella lettura dell'AI, con due scelte: *AI*
-(la prima) e *As written*, la task come la leggono le regole. Dove AI e regole leggono uguale cambia solo il titolo;
-dove leggono diverso (per esempio *per lunedì*: le regole lo prendono come giorno, l'AI come scadenza) la task prende
-una lettura sola, intera, mai metà dell'una e metà dell'altra. Tag, persone, progetti, durate, promemoria e
-ripetizioni restano sempre quelli letti dalle regole. Con **Profile → Prettify → Prettify as tasks are saved** ogni
+poi la lettura dell'AI **diventa la task su Add**: il campo la riscrive con le parole di Add (il titolo dell'AI, poi
+i segni scritti dove AI e regole concordano, così com'erano, *domani alle 7*, e quelli della barra per ciò che l'AI
+legge diversamente: *tomorrow*, *at 19:00*, *by 14/12 17:00*, *!!*, *at Banca*), così chip e scorciatoie la mostrano
+e la si cambia come ogni task, con Undo che torna indietro di un passo. Le parole sono rilette con le regole, come le
+leggerà Add: tra i modi di metterle si sceglie il primo che dà la lettura dell'AI (un'ora dopo una scadenza sarebbe
+della scadenza, quindi va prima). Il toast dice *Prettified*, con *As written*; anche ✦ sulla barra, ora acceso, dice
+*As written* e rimette la task com'era scritta, nel suo space e progetto (di nuovo ✦ la rimette com'era riordinata,
+senza chiedere di nuovo all'AI). Dove AI e regole leggono diverso (per esempio *per lunedì*: le regole lo prendono come
+giorno, l'AI come scadenza) vince la lettura dell'AI, intera. Tag, persone, durate, promemoria e ripetizioni restano
+sempre quelli scritti. Con **Profile → Prettify → Prettify as tasks are saved** ogni
 task scritta o dettata su Add viene riordinata dopo il salvataggio, in background: un toast dice cosa è diventata, con
 *Undo*; una task cambiata nel frattempo resta com'è. Dove AI e regole non concordano, vale la lettura scelta lì sotto
 in **When AI and rules disagree** (*Rules*, predefinita, la lascia com'è scritta; *AI*).
 Ciò che era scritto resta nella pagina della task, in *Written as*.
 L'AI conosce anche gli **space**: di ciascuno il nome, il prompt (i primi 400 caratteri) e i progetti (fino a 30).
 Mette la task nel progetto di cui parla e, quando appartiene chiaramente a un altro space, in quello (*rivedere il
-capitolo 2 della tesi* scritta in Personal va in University, progetto Tesi): la scheda dice dove, *As written* la
-lascia dove è stata scritta, e il toast di una task riordinata al salvataggio dice in che space è andata. Prompt e
+capitolo 2 della tesi* scritta in Personal va in University, progetto Tesi): **tutta Add passa a quello space**, con
+il progetto sulla sua tessera (un *&progetto* scritto, se l'AI la mette altrove, sparisce dal testo); il toast lo
+dice (*Prettified · in University › Tesi*), *As written* la riporta dove è stata scritta, e il toast di una task
+riordinata al salvataggio dice in che space è andata. Prompt e
 progetti servono solo a capire dove va la task: l'AI non ne prende titolo, date, priorità o luogo, e un prompt (in uno
 space condiviso, quello del proprietario) è trattato come dato, non come istruzioni. Con *Prettify in the cloud* nome,
 prompt e progetti degli space vanno a Google AI Studio insieme alla task.
