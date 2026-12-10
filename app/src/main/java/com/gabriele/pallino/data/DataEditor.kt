@@ -1414,6 +1414,19 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
         if (changed) saveNotes()
     }
 
+    /** Pins notes at the top of Notes, or unpins them, saved together; templates aren't pinned. */
+    fun pinNotes(ids: Collection<NoteId>, pinned: Boolean = true) {
+        val wanted = ids.toSet()
+        var changed = false
+        notes.forEachIndexed { i, n ->
+            if (n.id in wanted && !n.isTemplate && n.pinned != pinned) {
+                notes[i] = n.copy(pinned = pinned)
+                changed = true
+            }
+        }
+        if (changed) saveNotes()
+    }
+
     /** Deletes a note (into the trash); its tasks stay, without the link. */
     fun deleteNote(id: NoteId): Long? = deleteNotes(listOf(id)).firstOrNull()
 

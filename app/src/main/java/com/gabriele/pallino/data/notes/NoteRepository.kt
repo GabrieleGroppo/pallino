@@ -75,6 +75,9 @@ interface NoteRepository {
     /** The same for several notes, in one change. */
     suspend fun archive(ids: List<NoteId>, archived: Boolean = true)
 
+    /** Pins several notes at the top of Notes, or unpins them with false, in one change; templates aren't pinned. */
+    suspend fun pin(ids: List<NoteId>, pinned: Boolean = true)
+
     /** Moves a note to the trash; its tasks stay, without the link. Returns the trash entry, or null if there was no note. */
     suspend fun delete(id: NoteId): Long?
 

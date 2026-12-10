@@ -463,8 +463,8 @@ vede in trasparenza quello che darebbe). Un `#tag` nel nome conta come uno nel t
 **titolo** sopra gli elementi, perché gli elementi da soli non dicono cos'è: si scrive lì, nella sua pagina e su Add,
 con i suoi `#tag`; lasciato vuoto si vede in trasparenza quello preso dagli elementi, che li segue. Le schede, le righe e
 la stampa lo mostrano, il Markdown esportato quando è scritto e non preso dagli elementi; per una lista il titolo è il nome, quindi nel suo menu non c'è Rename. Il dettaglio permette di spuntare i to-do,
-modificare (Edit ↔ Preview), fissare, archiviare ed eliminare: in alto *Pin*, *Archive* e il menu ⋯ con gli export e
-*Delete*. Sotto il testo c'è una sola riga, così il testo ha quasi tutta la
+modificare (Edit ↔ Preview), fissare, archiviare ed eliminare: in alto il lucchetto e il menu ⋯, che comincia con *Pin*
+(*Unpin*) e *Archive* (*Unarchive*) e ha gli export e *Delete*. Sotto il testo c'è una sola riga, così il testo ha quasi tutta la
 pagina: a sinistra il progetto (un chip con il suo menu, se lo spazio ha progetti), il menu ✦ *AI* (*Extract tasks* e
 *Merge*) e *N tasks* (e per una lista *Clear done*), chip che scorrono di lato quando non ci stanno; a destra, fermo,
 Edit ↔ Preview, solo icona (matita, occhio). In Edit, con la tastiera aperta, quello che si tocca scrivendo sale in una
@@ -484,8 +484,8 @@ cursore con un tocco o con la sua maniglia, come in ogni editor: la riga sale co
 `comfortableScroll` (`ui/notes`).
 
 **Selezione multipla**: in Notes e nell'archivio, una pressione lunga su una scheda la seleziona; da lì un tocco
-aggiunge o toglie altre schede. Al posto della navigazione compare una barra con il numero delle selezionate,
-*Archive* (*Unarchive* nell'archivio) e *Delete*; ✕ o Indietro chiudono la selezione. Conta solo ciò che si vede:
+aggiunge o toglie altre schede. Al posto della navigazione compare una barra con il numero delle selezionate, *Pin*
+(*Unpin* quando sono già tutte fissate; non nell'archivio), *Archive* (*Unarchive* nell'archivio) e *Delete*; ✕ o Indietro chiudono la selezione. Conta solo ciò che si vede:
 una nota nascosta da un filtro non viene toccata. *Delete* chiede conferma e ogni nota ha la sua voce nel cestino, da
 cui può tornare da sola; *Undo* nel messaggio le rimette tutte dov'erano.
 
@@ -523,7 +523,7 @@ Il tipo `template` usa la colonna `type` già esistente: resta nel database, nei
 nel cestino e nell'export/import `.pallino` (anche nello zip); un `.md` è una normale nota Markdown.
 
 **Archivio**: una nota o una lista che non serve più ma non si vuole perdere si **archivia** dalla sua pagina
-(*Archive*, la scatola in alto): esce da Notes, si torna indietro e il toast ha *Undo*. L'archivio si apre dal menu **⋯** in
+(*Archive*, nel menu ⋯ in alto): esce da Notes, si torna indietro e il toast ha *Undo*. L'archivio si apre dal menu **⋯** in
 alto a destra in Notes → **Archive** (accanto, quante note ci sono): le note archiviate, per spazio, progetto e tag come in Notes, con il segno
 della scatola sulla scheda; la ✕ (o Indietro) torna a Notes, e una nota aperta da lì torna all'archivio. Nella sua pagina
 una nota archiviata dice "Archived" accanto allo spazio e si modifica come le altre; *Unarchive* la riporta in Notes. Una

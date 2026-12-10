@@ -18,6 +18,14 @@ Tests, docs, refactors and CI get no line.
 
 ## [Unreleased]
 
+### Added
+
+- Several notes selected in Notes can be pinned at once (or unpinned, when they all are), with Undo.
+
+### Changed
+
+- A note's page keeps only the lock and ⋯ at the top: Pin and Archive are the first items of its ⋯ menu.
+
 ## [0.22.0] - 2026-12-02
 
 ### Added
