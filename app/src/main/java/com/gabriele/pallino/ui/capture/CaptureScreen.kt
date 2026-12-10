@@ -226,11 +226,11 @@ class CaptureState {
             if (v.text.isBlank()) asWritten = null
         }
 
-    /** A task as it was written before Prettify made it the AI's, in its space and project. */
+    /** A task as it was written before Tidy made it the AI's, in its space and project. */
     data class AsWritten(val text: TextFieldValue, val space: SpaceId?, val project: ProjectId?)
 
     /**
-     * The task as it was written, while the one on Add is what Prettify made of it (changed since or not): saved, it is
+     * The task as it was written, while the one on Add is what Tidy made of it (changed since or not): saved, it is
      * the task's source; As written puts it back. Gone with the task: emptied, or saved.
      */
     var asWritten by mutableStateOf<AsWritten?>(null)
@@ -635,16 +635,16 @@ fun CaptureScreen(
     // the task as the rules read it: an &project written in the task wins over the tile's
     fun rulesTask() = parse.toTask(idx).let { t -> if (parse.projectToken == null && chosenProject != null) t.copy(projectId = chosenProject.id) else t }
 
-    // Prettify: the wait for the AI, whose reading then becomes the task on Add (its words, space and project), to be
+    // Tidy: the wait for the AI, whose reading then becomes the task on Add (its words, space and project), to be
     // changed as any other; tapped again, the task goes back as it was written
-    val tidying = !isNote && !listening && ui.prettifying != null && ui.prettifying == text
-    val prettified = !isNote && state.asWritten != null
-    fun prettifyNow() {
-        if (prettified) return onAction(CaptureAction.AsWritten)
+    val tidying = !isNote && !listening && ui.tidying != null && ui.tidying == text
+    val tidied = !isNote && state.asWritten != null
+    fun tidyNow() {
+        if (tidied) return onAction(CaptureAction.AsWritten)
         if (text.isBlank() || tidying) return
         // Pallino thinks over the bar, and the chips say what the AI read: they wait for the keyboard to be down
         clearFocus()
-        onAction(CaptureAction.Prettify(text, rulesTask(), parse.projectToken))
+        onAction(CaptureAction.Tidy(text, rulesTask(), parse.projectToken))
     }
 
     fun add() {
@@ -658,11 +658,11 @@ fun CaptureScreen(
             // empty is taken from its items
             onAction(CaptureAction.NoteWritten(buildNote(idx, listTitle, noteText, if (isList) NoteType.List else NoteType.Note).copy(projectId = chosenProject?.id)))
         } else {
-            // as the rules read it, and tidied once saved if Profile says so; tidied with Prettify already, it keeps
+            // as the rules read it, and tidied once saved if Profile says so; tidied on Add already, it keeps
             // what was written before as its source, to be seen on its page
-            val tidied = state.asWritten?.text?.text
-            val task = rulesTask().let { t -> if (tidied != null && tidied != text) t.copy(source = tidied) else t }
-            onAction(CaptureAction.TaskWritten(task, parse.projectToken, written = text, tidied = tidied != null))
+            val before = state.asWritten?.text?.text
+            val task = rulesTask().let { t -> if (before != null && before != text) t.copy(source = before) else t }
+            onAction(CaptureAction.TaskWritten(task, parse.projectToken, written = text, tidied = before != null))
         }
         // the project stays for the next one, as the web app's Add keeps it
         val keep = state.projectId
@@ -1135,7 +1135,7 @@ fun CaptureScreen(
                 Box(Modifier.fillMaxWidth()) {
                     Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            if (tidying) PrettifyWaiting(h, ui.prettifyInCloud, onCancel = { onAction(CaptureAction.PrettifyDismissed) })
+                            if (tidying) TidyWaiting(h, ui.tidyInCloud, onCancel = { onAction(CaptureAction.TidyDismissed) })
                             suggest?.let { (label, action) ->
                                 Pill(onClick = action, background = Ink.Elevated, height = 36.dp, startPad = 10.dp, endPad = 14.dp,
                                     modifier = Modifier.shadow(4.dp, RoundedCornerShape(18.dp))) {
@@ -1352,10 +1352,10 @@ fun CaptureScreen(
                             onUndo = { state.undo(note = false, back = true) },
                             onRedo = { state.undo(note = false, back = false) },
                             // only where AI can do it: the model on the phone, or a key for the cloud
-                            onPrettify = { prettifyNow() }.takeIf { ui.prettifyReady },
-                            prettifyOn = tidying,
-                            prettified = prettified,
-                            canPrettify = (text.isNotBlank() || prettified) && !tidying,
+                            onTidy = { tidyNow() }.takeIf { ui.tidyReady },
+                            tidyOn = tidying,
+                            tidied = tidied,
+                            canTidy = (text.isNotBlank() || tidied) && !tidying,
                         )
                         // its ticks or dots and the indent of the item being written, as on its page
                         AddMode.List -> ListBar(list, pageBarTiles, h, styleOpen = barPanel == Shortcut.ListStyle, onStyle = { toggleBarPanel(Shortcut.ListStyle) })

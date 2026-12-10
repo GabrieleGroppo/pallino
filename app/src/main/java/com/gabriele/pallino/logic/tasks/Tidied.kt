@@ -21,7 +21,7 @@ enum class TaskField { Day, Time, Deadline, DeadlineTime, Priority, Location, Sp
  * as written. The rules are never mixed with half of the AI's reading, so a title without the words of a date can't
  * end up on a task without that date.
  */
-data class Prettified(
+data class Tidied(
     val written: String,
     val rules: TaskReading,
     val ai: TaskReading,

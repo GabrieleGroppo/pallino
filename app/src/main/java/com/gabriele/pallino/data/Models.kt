@@ -113,7 +113,7 @@ data class Task(
     val habit: HabitProgress = HabitProgress(),
     /**
      * The words it was made from, as they were then: of its note, when it was extracted (extracting the note again
-     * leaves the task as it is while those words are still there); as written on Add, when Prettify tidied it (shown on
+     * leaves the task as it is while those words are still there); as written on Add, when AI tidied it (shown on
      * its page). Empty otherwise, or for one extracted before Pallino kept them.
      */
     val source: String = "",

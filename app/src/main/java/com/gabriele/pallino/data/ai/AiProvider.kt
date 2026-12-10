@@ -15,8 +15,8 @@ interface AiProvider {
 
     /**
      * A task as written on Add, tidied: its title as an action, with the day, time, deadline, priority and place the
-     * engine reads in it, given what the rules read ([TaskPrettifyRequest.rules]). An engine that can't says
-     * [AiPrettify.Unavailable].
+     * engine reads in it, given what the rules read ([TaskTidyRequest.rules]). An engine that can't says
+     * [AiTidy.Unavailable].
      */
-    suspend fun prettifyTask(engine: AiEngine, request: TaskPrettifyRequest): AiPrettify = AiPrettify.Unavailable
+    suspend fun tidyTask(engine: AiEngine, request: TaskTidyRequest): AiTidy = AiTidy.Unavailable
 }

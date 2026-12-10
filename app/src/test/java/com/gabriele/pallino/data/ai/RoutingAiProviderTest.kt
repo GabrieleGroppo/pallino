@@ -36,8 +36,8 @@ class RoutingAiProviderTest {
     private class Tidier(val name: String) : AiProvider {
         val asked = mutableListOf<AiEngine>()
         override suspend fun extractTasks(engine: AiEngine, request: TaskExtractionRequest) = AiExtraction.Unavailable
-        override suspend fun prettifyTask(engine: AiEngine, request: TaskPrettifyRequest): AiPrettify =
-            AiPrettify.Success(TaskReading(name)).also { asked += engine }
+        override suspend fun tidyTask(engine: AiEngine, request: TaskTidyRequest): AiTidy =
+            AiTidy.Success(TaskReading(name)).also { asked += engine }
     }
 
     @Test fun aTaskToTidyGoesOnlyToTheEngineAskedForAndNeverToThePhotoReader() = runTest {
@@ -45,15 +45,15 @@ class RoutingAiProviderTest {
         val cloud = Tidier("cloud")
         val photos = Tidier("photos")
         val ai = RoutingAiProvider(local, cloud, photosOnDevice = photos)
-        val task = TaskPrettifyRequest("ritira il pane", TaskReading("Ritira il pane"), note.now, note.zone)
-        assertEquals(AiPrettify.Success(TaskReading("phone")), ai.prettifyTask(onPhone, task))
-        assertEquals(AiPrettify.Success(TaskReading("cloud")), ai.prettifyTask(AiEngine.Cloud, task))
+        val task = TaskTidyRequest("ritira il pane", TaskReading("Ritira il pane"), note.now, note.zone)
+        assertEquals(AiTidy.Success(TaskReading("phone")), ai.tidyTask(onPhone, task))
+        assertEquals(AiTidy.Success(TaskReading("cloud")), ai.tidyTask(AiEngine.Cloud, task))
         assertEquals(listOf<AiEngine>(onPhone), local.asked)
         assertEquals(listOf<AiEngine>(AiEngine.Cloud), cloud.asked)
         assertTrue(photos.asked.isEmpty())
-        assertEquals(AiPrettify.Unavailable, RoutingAiProvider(local, cloud = null).prettifyTask(AiEngine.Cloud, task))
+        assertEquals(AiTidy.Unavailable, RoutingAiProvider(local, cloud = null).tidyTask(AiEngine.Cloud, task))
         // an engine with nothing for it says so
-        assertEquals(AiPrettify.Unavailable, RoutingAiProvider(Engine(AiExtraction.Failed), cloud = null).prettifyTask(onPhone, task))
+        assertEquals(AiTidy.Unavailable, RoutingAiProvider(Engine(AiExtraction.Failed), cloud = null).tidyTask(onPhone, task))
     }
 
     @Test fun aMissingEngineIsUnavailable() = runTest {

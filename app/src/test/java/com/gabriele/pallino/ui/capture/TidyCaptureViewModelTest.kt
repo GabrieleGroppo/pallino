@@ -5,15 +5,15 @@ import androidx.lifecycle.ViewModelStore
 import com.gabriele.pallino.data.*
 import com.gabriele.pallino.data.ai.AiEngine
 import com.gabriele.pallino.data.ai.AiExtraction
-import com.gabriele.pallino.data.ai.AiPrettify
+import com.gabriele.pallino.data.ai.AiTidy
 import com.gabriele.pallino.data.ai.AiProvider
 import com.gabriele.pallino.data.ai.LocalModel
 import com.gabriele.pallino.data.ai.LocalModelRepository
 import com.gabriele.pallino.data.ai.ModelState
 import com.gabriele.pallino.data.ai.TaskExtractionRequest
-import com.gabriele.pallino.data.ai.TaskPrettifyRequest
+import com.gabriele.pallino.data.ai.TaskTidyRequest
 import com.gabriele.pallino.data.ai.TaskReading
-import com.gabriele.pallino.logic.tasks.PrettifyTask
+import com.gabriele.pallino.logic.tasks.TidyTask
 import com.gabriele.pallino.ui.common.Messages
 import java.time.Clock
 import java.time.LocalDate
@@ -29,7 +29,7 @@ import org.junit.Before
 import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
-class PrettifyCaptureViewModelTest {
+class TidyCaptureViewModelTest {
     private val models = ViewModelStore()
     private val zone = ZoneId.of("Europe/Rome")
     private val today = LocalDate.of(2026, 12, 10)
@@ -45,11 +45,11 @@ class PrettifyCaptureViewModelTest {
     @After fun clear() { models.clear(); Dispatchers.resetMain() }
 
     /** Answers [answer] once [gate] opens; keeps what it was asked. */
-    private class Ai(var answer: AiPrettify) : AiProvider {
-        val asked = mutableListOf<TaskPrettifyRequest>()
+    private class Ai(var answer: AiTidy) : AiProvider {
+        val asked = mutableListOf<TaskTidyRequest>()
         var gate: CompletableDeferred<Unit>? = null
         override suspend fun extractTasks(engine: AiEngine, request: TaskExtractionRequest) = AiExtraction.Unavailable
-        override suspend fun prettifyTask(engine: AiEngine, request: TaskPrettifyRequest): AiPrettify {
+        override suspend fun tidyTask(engine: AiEngine, request: TaskTidyRequest): AiTidy {
             asked += request
             gate?.await()
             return answer
@@ -72,7 +72,7 @@ class PrettifyCaptureViewModelTest {
         val messages = Messages(backgroundScope)
         val model = CaptureViewModel(
             tasks, FakeNoteRepository(), spaces, projects, FakePlaceRepository(),
-            settings, messages, prettify = PrettifyTask(settings, ai, clock, Installed(), spaces = spaces, projects = projects),
+            settings, messages, tidy = TidyTask(settings, ai, clock, Installed(), spaces = spaces, projects = projects),
             background = backgroundScope,
         )
         models.put("capture", model)
@@ -81,51 +81,51 @@ class PrettifyCaptureViewModelTest {
         return model to messages
     }
 
-    /** [text] written on Add, as the user does before Prettify. */
+    /** [text] written on Add, as the user does before Tidy. */
     private fun CaptureViewModel.write(text: String) = apply { draft.type(TextFieldValue(text), note = false) }
 
-    @Test fun prettifyWaitsForTheAiThenItsReadingIsTheTaskOnAdd() = runTest {
-        val ai = Ai(AiPrettify.Success(tidy)).apply { gate = CompletableDeferred() }
+    @Test fun tidyWaitsForTheAiThenItsReadingIsTheTaskOnAdd() = runTest {
+        val ai = Ai(AiTidy.Success(tidy)).apply { gate = CompletableDeferred() }
         val (model, messages) = model(ai)
-        assertTrue(model.uiState.value.prettifyReady)
-        model.write(written).onAction(CaptureAction.Prettify(written, rules))
+        assertTrue(model.uiState.value.tidyReady)
+        model.write(written).onAction(CaptureAction.Tidy(written, rules))
         runCurrent()
-        assertEquals(written, model.uiState.value.prettifying)
-        assertFalse(model.uiState.value.prettifyInCloud)
+        assertEquals(written, model.uiState.value.tidying)
+        assertFalse(model.uiState.value.tidyInCloud)
         assertEquals(written, model.draft.text.text)
         ai.gate!!.complete(Unit)
         runCurrent()
-        assertNull(model.uiState.value.prettifying)
+        assertNull(model.uiState.value.tidying)
         // in Add's words, to be changed as any task: what both read stays as it was written
         assertEquals("Ritira il pane domani alle 7", model.draft.text.text)
         assertEquals(written, model.draft.asWritten?.text?.text)
         val toast = messages.current.value!!
-        assertEquals("Prettified" to "As written", toast.text to toast.action)
+        assertEquals("Tidied" to "As written", toast.text to toast.action)
         // nothing is saved until it is sent, and Undo is a step back
         assertTrue(tasks.tasks.value.isEmpty())
         model.draft.undo(note = false, back = true)
         assertEquals(written, model.draft.text.text)
     }
 
-    @Test fun asWrittenPutsItBackAndPrettifyAgainNeedsNoAi() = runTest {
-        val ai = Ai(AiPrettify.Success(tidy.copy(time = LocalTime.of(19, 0))))
+    @Test fun asWrittenPutsItBackAndTidyAgainNeedsNoAi() = runTest {
+        val ai = Ai(AiTidy.Success(tidy.copy(time = LocalTime.of(19, 0))))
         val (model, messages) = model(ai)
-        model.write(written).onAction(CaptureAction.Prettify(written, rules))
+        model.write(written).onAction(CaptureAction.Tidy(written, rules))
         runCurrent()
         assertEquals("Ritira il pane domani at 19:00", model.draft.text.text)
-        // from the toast, or from Prettify on the bar
+        // from the toast, or from Tidy on the bar
         messages.act(messages.current.value!!.id)
         runCurrent()
         assertEquals(written, model.draft.text.text)
         assertNull(model.draft.asWritten)
-        model.onAction(CaptureAction.Prettify(written, rules))
+        model.onAction(CaptureAction.Tidy(written, rules))
         runCurrent()
         assertEquals("Ritira il pane domani at 19:00", model.draft.text.text)
         assertEquals(1, ai.asked.size)
         model.onAction(CaptureAction.AsWritten)
         assertEquals(written, model.draft.text.text)
         // emptied, nothing is as it was written any more
-        model.onAction(CaptureAction.Prettify(written, rules))
+        model.onAction(CaptureAction.Tidy(written, rules))
         runCurrent()
         model.draft.type(TextFieldValue(""), note = false)
         assertNull(model.draft.asWritten)
@@ -135,15 +135,15 @@ class PrettifyCaptureViewModelTest {
         val university = SpaceId("uni")
         val spaces = FakeSpaceRepository(listOf(Space("Home", 0, id = space), Space("University", 1, "The thesis comes first.", id = university)))
         val projects = FakeProjectRepository(listOf(Project(ProjectId("tesi"), university, "Tesi")))
-        val ai = Ai(AiPrettify.Success(TaskReading("Rivedi il capitolo 2 della tesi", deadline = today.plusDays(1), space = "University", project = "Tesi")))
+        val ai = Ai(AiTidy.Success(TaskReading("Rivedi il capitolo 2 della tesi", deadline = today.plusDays(1), space = "University", project = "Tesi")))
         val (model, messages) = model(ai, spaces, projects)
         val thesis = "rivedere il capitolo 2 della tesi entro venerdì"
-        model.write(thesis).onAction(CaptureAction.Prettify(thesis, Task(TaskId(""), space, "Rivedere il capitolo 2 della tesi", deadline = today.plusDays(1))))
+        model.write(thesis).onAction(CaptureAction.Tidy(thesis, Task(TaskId(""), space, "Rivedere il capitolo 2 della tesi", deadline = today.plusDays(1))))
         runCurrent()
         assertEquals("Rivedi il capitolo 2 della tesi entro venerdì", model.draft.text.text)
         assertEquals(university, model.uiState.value.space?.id)
         assertEquals(ProjectId("tesi"), model.draft.projectId)
-        assertEquals("Prettified · in University › Tesi", messages.current.value?.text)
+        assertEquals("Tidied · in University › Tesi", messages.current.value?.text)
         // back where it was written
         model.onAction(CaptureAction.AsWritten)
         runCurrent()
@@ -153,9 +153,9 @@ class PrettifyCaptureViewModelTest {
     }
 
     @Test fun wordsChangedWhileTheAiReadsThemAreTheUsers() = runTest {
-        val ai = Ai(AiPrettify.Success(tidy)).apply { gate = CompletableDeferred() }
+        val ai = Ai(AiTidy.Success(tidy)).apply { gate = CompletableDeferred() }
         val (model, _) = model(ai)
-        model.write(written).onAction(CaptureAction.Prettify(written, rules))
+        model.write(written).onAction(CaptureAction.Tidy(written, rules))
         runCurrent()
         model.write("$written e il latte")
         ai.gate!!.complete(Unit)
@@ -165,27 +165,27 @@ class PrettifyCaptureViewModelTest {
     }
 
     @Test fun cancellingTheWaitLeavesNothing() = runTest {
-        val ai = Ai(AiPrettify.Success(tidy)).apply { gate = CompletableDeferred() }
+        val ai = Ai(AiTidy.Success(tidy)).apply { gate = CompletableDeferred() }
         val (model, _) = model(ai)
-        model.write(written).onAction(CaptureAction.Prettify(written, rules))
+        model.write(written).onAction(CaptureAction.Tidy(written, rules))
         runCurrent()
-        model.onAction(CaptureAction.PrettifyDismissed)
+        model.onAction(CaptureAction.TidyDismissed)
         ai.gate!!.complete(Unit)
         runCurrent()
-        assertNull(model.uiState.value.prettifying)
+        assertNull(model.uiState.value.tidying)
         assertEquals(written, model.draft.text.text)
         assertNull(model.draft.asWritten)
     }
 
     @Test fun aProblemIsToldAndATaskAlreadyTidyToo() = runTest {
-        val ai = Ai(AiPrettify.KeyMissing)
+        val ai = Ai(AiTidy.KeyMissing)
         val (model, messages) = model(ai)
-        model.write(written).onAction(CaptureAction.Prettify(written, rules))
+        model.write(written).onAction(CaptureAction.Tidy(written, rules))
         runCurrent()
-        assertEquals(prettifyProblem(AiPrettify.KeyMissing), messages.current.value?.text)
+        assertEquals(tidyProblem(AiTidy.KeyMissing), messages.current.value?.text)
         assertNull(model.draft.asWritten)
-        ai.answer = AiPrettify.Success(Prettify.readingOf(rules))
-        model.onAction(CaptureAction.Prettify(written, rules))
+        ai.answer = AiTidy.Success(Tidy.readingOf(rules))
+        model.onAction(CaptureAction.Tidy(written, rules))
         runCurrent()
         assertEquals("Already tidy: the AI reads it as written", messages.current.value?.text)
         assertEquals(written, model.draft.text.text)
@@ -193,8 +193,8 @@ class PrettifyCaptureViewModelTest {
     }
 
     @Test fun asTasksAreSavedTheyAreTidiedWithUndo() = runTest {
-        settings.settings.value = settings.settings.value.copy(prettifyOnSave = true)
-        val ai = Ai(AiPrettify.Success(tidy))
+        settings.settings.value = settings.settings.value.copy(tidyOnSave = true)
+        val ai = Ai(AiTidy.Success(tidy))
         val (model, messages) = model(ai)
         model.onAction(CaptureAction.TaskWritten(rules, null, written = written))
         runCurrent()
@@ -204,7 +204,7 @@ class PrettifyCaptureViewModelTest {
         assertEquals(written, saved.source)
         assertEquals(written, ai.asked.single().written)
         val toast = messages.current.value!!
-        assertEquals("Prettified: Ritira il pane", toast.text)
+        assertEquals("Tidied: Ritira il pane", toast.text)
         assertEquals("Undo", toast.action)
         messages.act(toast.id)
         runCurrent()
@@ -212,11 +212,11 @@ class PrettifyCaptureViewModelTest {
     }
 
     @Test fun aTaskPutInAnotherSpaceAsItIsSavedSaysWhere() = runTest {
-        settings.settings.value = settings.settings.value.copy(prettifyOnSave = true, prettifyAiWins = true)
+        settings.settings.value = settings.settings.value.copy(tidyOnSave = true, tidyAiWins = true)
         val university = SpaceId("uni")
         val spaces = FakeSpaceRepository(listOf(Space("Home", 0, id = space), Space("University", 1, "The thesis comes first.", id = university)))
         val projects = FakeProjectRepository(listOf(Project(ProjectId("tesi"), university, "Tesi")))
-        val ai = Ai(AiPrettify.Success(TaskReading("Rivedi il capitolo 2 della tesi", space = "University", project = "Tesi")))
+        val ai = Ai(AiTidy.Success(TaskReading("Rivedi il capitolo 2 della tesi", space = "University", project = "Tesi")))
         val (model, messages) = model(ai, spaces, projects)
         val thesis = Task(TaskId(""), space, "Rivedere il capitolo 2 della tesi")
         model.onAction(CaptureAction.TaskWritten(thesis, null, written = "rivedere il capitolo 2 della tesi"))
@@ -226,7 +226,7 @@ class PrettifyCaptureViewModelTest {
         val saved = tasks.tasks.value.single()
         assertEquals(university to ProjectId("tesi"), saved.space to saved.projectId)
         val toast = messages.current.value!!
-        assertEquals("Prettified: Rivedi il capitolo 2 della tesi · in University", toast.text)
+        assertEquals("Tidied: Rivedi il capitolo 2 della tesi · in University", toast.text)
         // Undo puts it back where it was written
         messages.act(toast.id)
         runCurrent()
@@ -234,8 +234,8 @@ class PrettifyCaptureViewModelTest {
     }
 
     @Test fun heardTasksAreTidiedToo() = runTest {
-        settings.settings.value = settings.settings.value.copy(prettifyOnSave = true)
-        val ai = Ai(AiPrettify.Success(tidy))
+        settings.settings.value = settings.settings.value.copy(tidyOnSave = true)
+        val ai = Ai(AiTidy.Success(tidy))
         val (model, _) = model(ai)
         model.onAction(CaptureAction.TasksHeard(listOf(written)))
         runCurrent()
@@ -243,14 +243,14 @@ class PrettifyCaptureViewModelTest {
     }
 
     @Test fun whereTheyDisagreeTheRulesWinUnlessProfileSaysTheAi() = runTest {
-        settings.settings.value = settings.settings.value.copy(prettifyOnSave = true)
-        val ai = Ai(AiPrettify.Success(tidy.copy(time = LocalTime.of(19, 0))))
+        settings.settings.value = settings.settings.value.copy(tidyOnSave = true)
+        val ai = Ai(AiTidy.Success(tidy.copy(time = LocalTime.of(19, 0))))
         val (model, messages) = model(ai)
         model.onAction(CaptureAction.TaskWritten(rules, null, written = written))
         runCurrent()
         assertEquals(rules.copy(id = tasks.tasks.value.single().id), tasks.tasks.value.single())
         assertNull(messages.current.value)
-        settings.settings.value = settings.settings.value.copy(prettifyAiWins = true)
+        settings.settings.value = settings.settings.value.copy(tidyAiWins = true)
         model.onAction(CaptureAction.TaskWritten(rules, null, written = written))
         runCurrent()
         val tidied = tasks.tasks.value.first()
@@ -259,11 +259,11 @@ class PrettifyCaptureViewModelTest {
     }
 
     @Test fun notTidiedAgainNorWhenProfileSaysNo() = runTest {
-        val ai = Ai(AiPrettify.Success(tidy))
+        val ai = Ai(AiTidy.Success(tidy))
         val (model, _) = model(ai)
         model.onAction(CaptureAction.TaskWritten(rules, null, written = written))
         runCurrent()
-        settings.settings.value = settings.settings.value.copy(prettifyOnSave = true)
+        settings.settings.value = settings.settings.value.copy(tidyOnSave = true)
         model.onAction(CaptureAction.TaskWritten(rules.copy(title = "Ritira il pane"), null, written = written, tidied = true))
         runCurrent()
         assertTrue(ai.asked.isEmpty())
@@ -271,8 +271,8 @@ class PrettifyCaptureViewModelTest {
     }
 
     @Test fun aTaskChangedWhileTheAiReadsItStaysAsTheUserLeftIt() = runTest {
-        settings.settings.value = settings.settings.value.copy(prettifyOnSave = true)
-        val ai = Ai(AiPrettify.Success(tidy)).apply { gate = CompletableDeferred() }
+        settings.settings.value = settings.settings.value.copy(tidyOnSave = true)
+        val ai = Ai(AiTidy.Success(tidy)).apply { gate = CompletableDeferred() }
         val (model, messages) = model(ai)
         model.onAction(CaptureAction.TaskWritten(rules, null, written = written))
         runCurrent()
@@ -285,20 +285,20 @@ class PrettifyCaptureViewModelTest {
     }
 
     @Test fun onlyWhatCanBeSetRightIsToldAsTasksAreSaved() = runTest {
-        settings.settings.value = settings.settings.value.copy(prettifyOnSave = true)
-        val ai = Ai(AiPrettify.Offline)
+        settings.settings.value = settings.settings.value.copy(tidyOnSave = true)
+        val ai = Ai(AiTidy.Offline)
         val (model, messages) = model(ai)
         model.onAction(CaptureAction.TaskWritten(rules, null, written = written))
         runCurrent()
         assertNull(messages.current.value)
-        ai.answer = AiPrettify.KeyRejected
+        ai.answer = AiTidy.KeyRejected
         model.onAction(CaptureAction.TaskWritten(rules, null, written = written))
         runCurrent()
-        assertEquals("Not prettified. " + prettifyProblem(AiPrettify.KeyRejected), messages.current.value?.text)
+        assertEquals("Not tidied. " + tidyProblem(AiTidy.KeyRejected), messages.current.value?.text)
         assertEquals(listOf("Devo ritirare il pane", "Devo ritirare il pane"), tasks.tasks.value.map { it.title })
     }
 
-    private object Prettify {
-        fun readingOf(task: Task) = com.gabriele.pallino.logic.tasks.Prettified.readingOf(task)
+    private object Tidy {
+        fun readingOf(task: Task) = com.gabriele.pallino.logic.tasks.Tidied.readingOf(task)
     }
 }

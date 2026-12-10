@@ -14,7 +14,7 @@ import java.time.format.TextStyle
 import java.util.Locale
 
 /**
- * The AI's reading of [Prettified.written] written back in Add's words, to go in its field: the AI's title, the marks
+ * The AI's reading of [Tidied.written] written back in Add's words, to go in its field: the AI's title, the marks
  * the rules read where the AI agrees, as they were written ("domani alle 7"), and Add's own for what it reads otherwise,
  * as the bar's shortcuts write them ("tomorrow", "at 19:00", "by mon 17:00", "!!", "at Banca"). Then the task is
  * the AI's and stays editable like any other: the chips and the bar read it. Tags, people, durations, reminders and
@@ -23,9 +23,9 @@ import java.util.Locale
  *
  * The words are read back with the rules, as Add will read them: of the ways of putting them, the first read as the AI
  * read the task is the one given (a time after a deadline would be the deadline's, so it goes before). One that can't
- * be ([Prettified.ai]'s title says a date, say) is given all the same: the chips show what it is.
+ * be ([Tidied.ai]'s title says a date, say) is given all the same: the chips show what it is.
  */
-fun Prettified.textOnAdd(places: List<String> = emptyList(), now: LocalDateTime = LocalDateTime.now(), dayParts: DayParts = DayParts()): String {
+fun Tidied.textOnAdd(places: List<String> = emptyList(), now: LocalDateTime = LocalDateTime.now(), dayParts: DayParts = DayParts()): String {
     val before = TaskParse(written, places, now, dayParts)
     val today = now.toLocalDate()
     val d = disagreements
@@ -71,11 +71,11 @@ fun Prettified.textOnAdd(places: List<String> = emptyList(), now: LocalDateTime 
 }
 
 /** Whether [text], read by the rules, is the task as the AI read it: what it reads, and what the rules alone do. */
-private fun Prettified.readsAsAi(text: String, before: TaskParse, places: List<String>, now: LocalDateTime, dayParts: DayParts, moved: Boolean): Boolean {
+private fun Tidied.readsAsAi(text: String, before: TaskParse, places: List<String>, now: LocalDateTime, dayParts: DayParts, moved: Boolean): Boolean {
     val parse = TaskParse(text, places, now, dayParts)
     val task = parse.toTask(SpaceId(""))
     val was = before.toTask(SpaceId(""))
-    val read = Prettified.readingOf(task)
+    val read = Tidied.readingOf(task)
     val deadlineTime = ai.deadlineTime.takeIf { ai.deadline != null }
     val project = if (moved) null else before.projectToken
     return read.title == ai.title && read.day == ai.day && read.time == ai.time && read.deadline == ai.deadline &&

@@ -147,10 +147,10 @@ Preferences, space schedules and the trash stay on each phone.
 - Validate task extraction quality, peak memory and latency for Gemma 4 E2B and Qwen3 0.6B on a Pixel 10a;
   the local `AiProvider`/LiteRT-LM implementation exists, and Gemini 3.5 Flash-Lite with the user's key. Gemini Nano
   (AICore) remains future work; a choice of cloud model (3.8 Flash) if Flash-Lite falls short.
-- Prettify, next: a real handling of disagreements between the AI and the rules, field by field (today one of the two
+- Tidy, next: a real handling of disagreements between the AI and the rules, field by field (today one of the two
   readings wins whole: the AI's first on the card of Add, a tap from the rules'; Profile's for those saved), and the ones of the tasks tidied as they are saved, kept to
   be looked at later instead of being decided by Profile alone. An audio straight into a task, read by the AI.
-  Prettify on Pallino on the web. Its quality on the phone's small models, measured on a corpus as Extract's, now with
+  Tidy on Pallino on the web. Its quality on the phone's small models, measured on a corpus as Extract's, now with
   the spaces in the input too (their prompts make it longer). The space prompts for Extract and Focus as well.
 - Real voice input: Whisper on the phone for dictation and meetings.
 

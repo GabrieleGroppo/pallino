@@ -456,19 +456,19 @@ fun ProfileScreen(
             ) { change { s -> s.copy(extractionMode = it) } }
 
             Spacer(Modifier.height(8.dp))
-            Section("Prettify")
-            // Prettify on Add's bar is always there where AI is; this tidies every task as it is saved
+            Section("Tidy")
+            // Tidy on Add's bar is always there where AI is; this tidies every task as it is saved
             SettingSwitch(
-                "Prettify as tasks are saved",
+                "Tidy as tasks are saved",
                 "AI tidies each task written on Add once it is saved: “devo ritirare il pane domani alle 7” becomes “Ritira il pane”, tomorrow at 7. What you wrote stays on its page; Undo on the toast puts it back.",
-                settings.prettifyOnSave, icon = AppIcons.Sparkle,
-            ) { change { s -> s.copy(prettifyOnSave = it) } }
-            // only for the tasks tidied as they are saved: Prettify on Add shows the AI's reading first, the rules' a tap away
-            if (settings.prettifyOnSave) OptionsCard(
+                settings.tidyOnSave, icon = AppIcons.Sparkle,
+            ) { change { s -> s.copy(tidyOnSave = it) } }
+            // only for the tasks tidied as they are saved: Tidy on Add shows the AI's reading first, the rules' a tap away
+            if (settings.tidyOnSave) OptionsCard(
                 "When AI and rules disagree",
                 "The reading a task gets as it is saved. With Rules it stays as you wrote it.",
-                listOf(false to "Rules", true to "AI"), settings.prettifyAiWins,
-            ) { change { s -> s.copy(prettifyAiWins = it) } }
+                listOf(false to "Rules", true to "AI"), settings.tidyAiWins,
+            ) { change { s -> s.copy(tidyAiWins = it) } }
 
             Spacer(Modifier.height(8.dp))
             Section("AI")

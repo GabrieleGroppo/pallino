@@ -15,14 +15,14 @@ import com.gabriele.pallino.data.FakeNoteCursorRepository
 import com.gabriele.pallino.data.FakeNoteModeRepository
 import com.gabriele.pallino.data.ai.AiEngine
 import com.gabriele.pallino.data.ai.AiExtraction
-import com.gabriele.pallino.data.ai.AiPrettify
+import com.gabriele.pallino.data.ai.AiTidy
 import com.gabriele.pallino.data.ai.AiProvider
 import com.gabriele.pallino.data.ai.LocalModel
 import com.gabriele.pallino.data.ai.LocalModelRepository
 import com.gabriele.pallino.data.ai.ModelState
 import com.gabriele.pallino.data.ai.TaskExtractionRequest
-import com.gabriele.pallino.data.ai.TaskPrettifyProtocol
-import com.gabriele.pallino.data.ai.TaskPrettifyRequest
+import com.gabriele.pallino.data.ai.TaskTidyProtocol
+import com.gabriele.pallino.data.ai.TaskTidyRequest
 import com.gabriele.pallino.data.local.PallinoDatabase
 import com.gabriele.pallino.data.local.RoomStore
 import com.gabriele.pallino.ui.ShowMessages
@@ -41,7 +41,7 @@ import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
-class PrettifyScreenTest {
+class TidyScreenTest {
     @get:Rule val rule = createComposeRule()
 
     private val written = "rivedere il capitolo 2 della tesi entro venerdì"
@@ -49,10 +49,10 @@ class PrettifyScreenTest {
     /** Puts the thesis in University, its project Tesi, as the model would; through the protocol, as it checks. */
     private class Ai : AiProvider {
         override suspend fun extractTasks(engine: AiEngine, request: TaskExtractionRequest) = AiExtraction.Unavailable
-        override suspend fun prettifyTask(engine: AiEngine, request: TaskPrettifyRequest): AiPrettify {
+        override suspend fun tidyTask(engine: AiEngine, request: TaskTidyRequest): AiTidy {
             val reading = request.rules.copy(title = "Rivedi il capitolo 2 della tesi", space = "University", project = "Tesi")
-            val raw = "{\"version\":2," + TaskPrettifyProtocol.json(reading).drop(1)
-            return TaskPrettifyProtocol.parse(raw, request)?.let(AiPrettify::Success) ?: AiPrettify.InvalidResponse
+            val raw = "{\"version\":2," + TaskTidyProtocol.json(reading).drop(1)
+            return TaskTidyProtocol.parse(raw, request)?.let(AiTidy::Success) ?: AiTidy.InvalidResponse
         }
     }
 
@@ -80,7 +80,7 @@ class PrettifyScreenTest {
         }
         model = CaptureViewModel(
             container.tasks, container.notes, container.spaces, container.projects, container.places, container.settings,
-            container.messages, prettify = container.prettifyTask,
+            container.messages, tidy = container.tidyTask,
         )
         model.draft.text = TextFieldValue(written)
         val toaster = Toaster()
@@ -95,14 +95,14 @@ class PrettifyScreenTest {
     private fun waitDescribed(text: String) =
         rule.waitUntil(10_000) { rule.onAllNodesWithContentDescription(text).fetchSemanticsNodes().isNotEmpty() }
 
-    private fun prettify() {
-        waitDescribed("Prettify")
-        rule.onNodeWithContentDescription("Prettify").performClick()
+    private fun tidy() {
+        waitDescribed("Tidy")
+        rule.onNodeWithContentDescription("Tidy").performClick()
         waitDescribed("As written")
     }
 
     @Test fun theAisReadingIsWrittenOnAddInItsSpaceAndProjectAndSentAsItIs() {
-        prettify()
+        tidy()
         // the field says it in Add's words, its chips read it, and Add is in University, on Tesi
         assertEquals("Rivedi il capitolo 2 della tesi entro venerdì", model.draft.text.text)
         rule.waitUntil(5_000) { model.uiState.value.space?.name == "University" }
@@ -121,12 +121,12 @@ class PrettifyScreenTest {
     }
 
     @Test fun asWrittenOnTheBarPutsItBackWhereItWasWritten() {
-        prettify()
+        tidy()
         rule.waitUntil(5_000) { model.uiState.value.space?.name == "University" }
         rule.onNodeWithContentDescription("As written").performClick()
         rule.waitUntil(5_000) { model.uiState.value.space?.name == home }
         assertEquals(written, model.draft.text.text)
         assertNull(model.draft.projectId)
-        waitDescribed("Prettify")
+        waitDescribed("Tidy")
     }
 }

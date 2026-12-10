@@ -2,14 +2,14 @@ package com.gabriele.pallino.data.ai.remote
 
 import com.gabriele.pallino.data.ai.AiEngine
 import com.gabriele.pallino.data.ai.AiExtraction
-import com.gabriele.pallino.data.ai.AiPrettify
+import com.gabriele.pallino.data.ai.AiTidy
 import com.gabriele.pallino.data.ai.AiProvider
 import com.gabriele.pallino.data.ai.PhotoReading
 import com.gabriele.pallino.data.ai.PhotoTextProtocol
 import com.gabriele.pallino.data.ai.TaskExtractionProtocol
 import com.gabriele.pallino.data.ai.TaskExtractionRequest
-import com.gabriele.pallino.data.ai.TaskPrettifyProtocol
-import com.gabriele.pallino.data.ai.TaskPrettifyRequest
+import com.gabriele.pallino.data.ai.TaskTidyProtocol
+import com.gabriele.pallino.data.ai.TaskTidyRequest
 import com.gabriele.pallino.data.ai.local.AiKeyVault
 import com.gabriele.pallino.data.remote.HttpTransport
 import kotlinx.coroutines.CoroutineDispatcher
@@ -23,7 +23,7 @@ import org.json.JSONObject
  * [AiEngine.Cloud]: the steps the user delegated, on Gemini with their Google AI Studio key. Tasks come with every
  * field Pallino keeps ([TaskExtractionProtocol.Full]), the answer checked like the phone's. A photo goes as a JPEG
  * made by [photos] (reduced, without what its camera wrote in it), and its text comes back as Markdown. A task written
- * on Add is tidied with [TaskPrettifyProtocol], checked as on the phone.
+ * on Add is tidied with [TaskTidyProtocol], checked as on the phone.
  */
 class GeminiAiProvider internal constructor(
     private val vault: AiKeyVault,
@@ -50,22 +50,22 @@ class GeminiAiProvider internal constructor(
         }
     }
 
-    override suspend fun prettifyTask(engine: AiEngine, request: TaskPrettifyRequest): AiPrettify {
-        if (engine != AiEngine.Cloud) return AiPrettify.Unavailable
-        if (request.written.toByteArray(Charsets.UTF_8).size > TaskPrettifyProtocol.MAX_INPUT_BYTES) {
-            return AiPrettify.InputTooLong(TaskPrettifyProtocol.MAX_INPUT_BYTES)
+    override suspend fun tidyTask(engine: AiEngine, request: TaskTidyRequest): AiTidy {
+        if (engine != AiEngine.Cloud) return AiTidy.Unavailable
+        if (request.written.toByteArray(Charsets.UTF_8).size > TaskTidyProtocol.MAX_INPUT_BYTES) {
+            return AiTidy.InputTooLong(TaskTidyProtocol.MAX_INPUT_BYTES)
         }
-        val key = withContext(io) { vault.load() } ?: return AiPrettify.KeyMissing
+        val key = withContext(io) { vault.load() } ?: return AiTidy.KeyMissing
         // one task: little to think about, and the answer is wanted while Add is still open
-        val body = body(TaskPrettifyProtocol.SYSTEM, TaskPrettifyProtocol.input(request), MAX_PRETTIFY_OUTPUT_TOKENS, "LOW")
+        val body = body(TaskTidyProtocol.SYSTEM, TaskTidyProtocol.input(request), MAX_TIDY_OUTPUT_TOKENS, "LOW")
         return when (val reply = api.generate(key, body)) {
             is GeminiApi.Reply.Ok -> answer(reply.body)
-                ?.let { runCatching { AiPrettify.Success(TaskPrettifyProtocol.parse(it, request)) }.getOrNull() }
-                ?: AiPrettify.InvalidResponse
-            GeminiApi.Reply.KeyRejected -> AiPrettify.KeyRejected
-            GeminiApi.Reply.RateLimited -> AiPrettify.RateLimited
-            GeminiApi.Reply.Offline -> AiPrettify.Offline
-            is GeminiApi.Reply.Failed -> AiPrettify.Failed
+                ?.let { runCatching { AiTidy.Success(TaskTidyProtocol.parse(it, request)) }.getOrNull() }
+                ?: AiTidy.InvalidResponse
+            GeminiApi.Reply.KeyRejected -> AiTidy.KeyRejected
+            GeminiApi.Reply.RateLimited -> AiTidy.RateLimited
+            GeminiApi.Reply.Offline -> AiTidy.Offline
+            is GeminiApi.Reply.Failed -> AiTidy.Failed
         }
     }
 
@@ -143,7 +143,7 @@ class GeminiAiProvider internal constructor(
         /** 30 tasks with every field, and the thinking, which counts too. */
         const val MAX_OUTPUT_TOKENS = 16_384
         /** One task's reading, and a little thinking. */
-        const val MAX_PRETTIFY_OUTPUT_TOKENS = 2_048
+        const val MAX_TIDY_OUTPUT_TOKENS = 2_048
         /** A dense page of text, and the thinking. */
         const val MAX_PHOTO_OUTPUT_TOKENS = 8_192
         /** A JPEG of 2048 px is far less; past this a photo isn't sent. */

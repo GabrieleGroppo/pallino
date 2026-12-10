@@ -14,8 +14,8 @@ class RoutingAiProvider(
     override suspend fun extractTasks(engine: AiEngine, request: TaskExtractionRequest): AiExtraction =
         engineFor(engine)?.extractTasks(engine, request) ?: AiExtraction.Unavailable
 
-    override suspend fun prettifyTask(engine: AiEngine, request: TaskPrettifyRequest): AiPrettify =
-        engineFor(engine)?.prettifyTask(engine, request) ?: AiPrettify.Unavailable
+    override suspend fun tidyTask(engine: AiEngine, request: TaskTidyRequest): AiTidy =
+        engineFor(engine)?.tidyTask(engine, request) ?: AiTidy.Unavailable
 
     override suspend fun readPhoto(engine: AiEngine, photo: String): PhotoReading =
         (if (engine is AiEngine.OnDevice) photosOnDevice else cloud)?.readPhoto(engine, photo) ?: PhotoReading.Unavailable

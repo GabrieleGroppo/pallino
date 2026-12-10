@@ -14,17 +14,17 @@ import com.gabriele.pallino.data.TaskId
 import com.gabriele.pallino.data.ai.AiEngine
 import com.gabriele.pallino.data.ai.AiExtraction
 import com.gabriele.pallino.data.ai.AiKeyRepository
-import com.gabriele.pallino.data.ai.AiPrettify
+import com.gabriele.pallino.data.ai.AiTidy
 import com.gabriele.pallino.data.ai.AiProvider
 import com.gabriele.pallino.data.ai.AiStep
 import com.gabriele.pallino.data.ai.LocalModel
 import com.gabriele.pallino.data.ai.LocalModelRepository
 import com.gabriele.pallino.data.ai.ModelState
-import com.gabriele.pallino.data.ai.PrettifySpace
+import com.gabriele.pallino.data.ai.TidySpace
 import com.gabriele.pallino.data.ai.SaveAiKeyResult
 import com.gabriele.pallino.data.ai.SavedAiKey
 import com.gabriele.pallino.data.ai.TaskExtractionRequest
-import com.gabriele.pallino.data.ai.TaskPrettifyRequest
+import com.gabriele.pallino.data.ai.TaskTidyRequest
 import com.gabriele.pallino.data.ai.TaskReading
 import com.gabriele.pallino.data.settings.DayParts
 import java.time.Clock
@@ -37,7 +37,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Assert.*
 import org.junit.Test
 
-class PrettifyTaskTest {
+class TidyTaskTest {
     private val zone = ZoneId.of("Europe/Rome")
     private val today = LocalDate.of(2026, 12, 10)
     private val clock = Clock.fixed(today.atTime(10, 49).atZone(zone).toInstant(), zone)
@@ -45,10 +45,10 @@ class PrettifyTaskTest {
     private val rules = Task(TaskId("t"), SpaceId("home"), "Devo ritirare il pane", day = today.plusDays(1), time = "7:00 AM")
 
     /** Answers [answer]; keeps what it was asked, and where. */
-    private class Ai(var answer: AiPrettify) : AiProvider {
-        val asked = mutableListOf<Pair<AiEngine, TaskPrettifyRequest>>()
+    private class Ai(var answer: AiTidy) : AiProvider {
+        val asked = mutableListOf<Pair<AiEngine, TaskTidyRequest>>()
         override suspend fun extractTasks(engine: AiEngine, request: TaskExtractionRequest) = AiExtraction.Unavailable
-        override suspend fun prettifyTask(engine: AiEngine, request: TaskPrettifyRequest): AiPrettify = answer.also { asked += engine to request }
+        override suspend fun tidyTask(engine: AiEngine, request: TaskTidyRequest): AiTidy = answer.also { asked += engine to request }
     }
 
     private class Models(installed: Set<LocalModel> = emptySet()) : LocalModelRepository {
@@ -68,8 +68,8 @@ class PrettifyTaskTest {
 
     @Test fun theAiGetsWhatWasWrittenWhatTheRulesReadAndWhatResolvesIt() = runTest {
         settings.settings.value = settings.settings.value.copy(dayParts = DayParts(morning = LocalTime.of(9, 0)), localModel = LocalModel.Qwen3Small)
-        val ai = Ai(AiPrettify.Success(TaskReading("Ritira il pane", day = today.plusDays(1), time = LocalTime.of(7, 0))))
-        val result = PrettifyTask(settings, ai, clock)("devo ritirare il pane domani alle 7", rules, listOf("Forno"))
+        val ai = Ai(AiTidy.Success(TaskReading("Ritira il pane", day = today.plusDays(1), time = LocalTime.of(7, 0))))
+        val result = TidyTask(settings, ai, clock)("devo ritirare il pane domani alle 7", rules, listOf("Forno"))
         val (engine, request) = ai.asked.single()
         // on the phone, as the step isn't delegated
         assertEquals(AiEngine.OnDevice(LocalModel.Qwen3Small), engine)
@@ -79,63 +79,63 @@ class PrettifyTaskTest {
         assertEquals(zone, request.zone)
         assertEquals(listOf("Forno"), request.places)
         assertEquals(LocalTime.of(9, 0), request.morning)
-        val prettified = (result as PrettifyResult.Done).prettified
-        assertEquals("Ritira il pane", prettified.applyTo(rules, aiWins = false).title)
+        val tidied = (result as TidyResult.Done).tidied
+        assertEquals("Ritira il pane", tidied.applyTo(rules, aiWins = false).title)
     }
 
     @Test fun inTheCloudWhenTheStepIsDelegated() = runTest {
-        settings.settings.value = settings.settings.value.copy(cloudAiSteps = setOf(AiStep.TaskPrettify))
-        val ai = Ai(AiPrettify.KeyMissing)
-        val prettify = PrettifyTask(settings, ai, clock)
-        assertEquals(AiEngine.Cloud, prettify.engine())
-        assertEquals(PrettifyResult.Problem(AiPrettify.KeyMissing), prettify("devo ritirare il pane", rules))
+        settings.settings.value = settings.settings.value.copy(cloudAiSteps = setOf(AiStep.TaskTidy))
+        val ai = Ai(AiTidy.KeyMissing)
+        val tidy = TidyTask(settings, ai, clock)
+        assertEquals(AiEngine.Cloud, tidy.engine())
+        assertEquals(TidyResult.Problem(AiTidy.KeyMissing), tidy("devo ritirare il pane", rules))
         assertEquals(AiEngine.Cloud, ai.asked.single().first)
     }
 
     @Test fun asWhenItIsWrittenATimeAloneIsTodayAndARepeatStartsOnItsFirstDay() = runTest {
-        val ai = Ai(AiPrettify.Success(TaskReading("Chiama Luca", time = LocalTime.of(18, 0))))
-        val alone = PrettifyTask(settings, ai, clock)("chiama luca alle 18", rules.copy(title = "Chiama luca", day = today, time = "6:00 PM"))
-        assertEquals(today, (alone as PrettifyResult.Done).prettified.ai.day)
-        assertTrue(alone.prettified.disagreements.isEmpty())
+        val ai = Ai(AiTidy.Success(TaskReading("Chiama Luca", time = LocalTime.of(18, 0))))
+        val alone = TidyTask(settings, ai, clock)("chiama luca alle 18", rules.copy(title = "Chiama luca", day = today, time = "6:00 PM"))
+        assertEquals(today, (alone as TidyResult.Done).tidied.ai.day)
+        assertTrue(alone.tidied.disagreements.isEmpty())
         val gym = rules.copy(title = "Palestra", day = LocalDate.of(2026, 12, 14), time = "", recurrence = Recurrence(RepeatUnit.Week))
-        ai.answer = AiPrettify.Success(TaskReading("Vai in palestra"))
-        val repeat = PrettifyTask(settings, ai, clock)("devo andare in palestra ogni lunedì", gym)
-        assertEquals(gym.day, (repeat as PrettifyResult.Done).prettified.ai.day)
+        ai.answer = AiTidy.Success(TaskReading("Vai in palestra"))
+        val repeat = TidyTask(settings, ai, clock)("devo andare in palestra ogni lunedì", gym)
+        assertEquals(gym.day, (repeat as TidyResult.Done).tidied.ai.day)
     }
 
     @Test fun withoutAiNothingIsAsked() = runTest {
-        assertEquals(PrettifyResult.Problem(AiPrettify.Unavailable), PrettifyTask(settings, null, clock)("ritira il pane", rules))
-        assertFalse(PrettifyTask(settings, null, clock).observeReady().first())
+        assertEquals(TidyResult.Problem(AiTidy.Unavailable), TidyTask(settings, null, clock)("ritira il pane", rules))
+        assertFalse(TidyTask(settings, null, clock).observeReady().first())
     }
 
     @Test fun readyWithTheModelPickedOnThePhoneOrAKeyForTheCloud() = runTest {
-        val ai = Ai(AiPrettify.Failed)
+        val ai = Ai(AiTidy.Failed)
         settings.settings.value = settings.settings.value.copy(localModel = LocalModel.Qwen3Small)
         val models = Models(installed = setOf(LocalModel.Gemma4E2B))
         val key = Key()
-        val prettify = PrettifyTask(settings, ai, clock, models, key)
+        val tidy = TidyTask(settings, ai, clock, models, key)
         // the other model is there, not the one picked
-        assertFalse(prettify.observeReady().first())
+        assertFalse(tidy.observeReady().first())
         // the files are looked at first: Profile may never have been opened
         assertTrue(models.refreshed > 0)
         models.states.value = models.states.value + (LocalModel.Qwen3Small to ModelState(100, 100))
-        assertTrue(prettify.observeReady().first())
-        settings.settings.value = settings.settings.value.copy(cloudAiSteps = setOf(AiStep.TaskPrettify))
-        assertFalse(prettify.observeReady().first())
+        assertTrue(tidy.observeReady().first())
+        settings.settings.value = settings.settings.value.copy(cloudAiSteps = setOf(AiStep.TaskTidy))
+        assertFalse(tidy.observeReady().first())
         key.key.value = SavedAiKey("0042")
-        assertTrue(prettify.observeReady().first())
+        assertTrue(tidy.observeReady().first())
     }
 
     @Test fun onSaveOnlyWhenProfileSaysSoAndTheAiIsThere() = runTest {
-        val ai = Ai(AiPrettify.Failed)
-        val prettify = PrettifyTask(settings, ai, clock, Models(installed = setOf(LocalModel.Gemma4E2B)), Key())
-        assertFalse(prettify.onSave())
-        settings.settings.value = settings.settings.value.copy(prettifyOnSave = true)
-        assertTrue(prettify.onSave())
-        assertFalse(prettify.aiWins())
-        settings.settings.value = settings.settings.value.copy(prettifyAiWins = true)
-        assertTrue(prettify.aiWins())
-        assertFalse(PrettifyTask(settings, ai, clock, Models(), Key()).onSave())
+        val ai = Ai(AiTidy.Failed)
+        val tidy = TidyTask(settings, ai, clock, Models(installed = setOf(LocalModel.Gemma4E2B)), Key())
+        assertFalse(tidy.onSave())
+        settings.settings.value = settings.settings.value.copy(tidyOnSave = true)
+        assertTrue(tidy.onSave())
+        assertFalse(tidy.aiWins())
+        settings.settings.value = settings.settings.value.copy(tidyAiWins = true)
+        assertTrue(tidy.aiWins())
+        assertFalse(TidyTask(settings, ai, clock, Models(), Key()).onSave())
     }
 
     @Test fun theAiKnowsTheSpacesTheirPromptsAndProjectsAndPutsTheTaskInOne() = runTest {
@@ -146,19 +146,19 @@ class PrettifyTaskTest {
         val projects = FakeProjectRepository(listOf(Project(ProjectId("casa"), personal.id, "Casa"), thesis))
         val written = "rivedere il capitolo 2 della tesi"
         val task = Task(TaskId("t"), personal.id, "Rivedere il capitolo 2 della tesi", projectId = ProjectId("casa"))
-        val ai = Ai(AiPrettify.Success(TaskReading("Rivedi il capitolo 2 della tesi", space = "university", project = "tesi")))
-        val result = PrettifyTask(settings, ai, clock, spaces = spaces, projects = projects)(written, task)
+        val ai = Ai(AiTidy.Success(TaskReading("Rivedi il capitolo 2 della tesi", space = "university", project = "tesi")))
+        val result = TidyTask(settings, ai, clock, spaces = spaces, projects = projects)(written, task)
         val request = ai.asked.single().second
-        assertEquals(listOf(PrettifySpace("Personal", "Home and family.", listOf("Casa")), PrettifySpace("University", "The thesis comes first.", listOf("Tesi"))), request.spaces)
+        assertEquals(listOf(TidySpace("Personal", "Home and family.", listOf("Casa")), TidySpace("University", "The thesis comes first.", listOf("Tesi"))), request.spaces)
         // where the rules put it, by name
         assertEquals("Personal" to "Casa", request.rules.space to request.rules.project)
         // where the AI put it, as the space and project they are
-        val prettified = (result as PrettifyResult.Done).prettified
-        assertEquals(university.id to thesis.id, prettified.aiSpace to prettified.aiProject)
-        assertEquals(university.id to thesis.id, prettified.applyTo(task, aiWins = true).let { it.space to it.projectId })
+        val tidied = (result as TidyResult.Done).tidied
+        assertEquals(university.id to thesis.id, tidied.aiSpace to tidied.aiProject)
+        assertEquals(university.id to thesis.id, tidied.applyTo(task, aiWins = true).let { it.space to it.projectId })
 
         // an "&project" not made yet is the rules' project
-        PrettifyTask(settings, ai, clock, spaces = spaces, projects = projects)(written, task.copy(projectId = null), projectToken = "spesa")
+        TidyTask(settings, ai, clock, spaces = spaces, projects = projects)(written, task.copy(projectId = null), projectToken = "spesa")
         assertEquals("spesa", ai.asked.last().second.rules.project)
     }
 }

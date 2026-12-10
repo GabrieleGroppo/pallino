@@ -10,7 +10,7 @@ import java.time.LocalTime
 import org.junit.Assert.*
 import org.junit.Test
 
-class PrettifiedTextTest {
+class TidiedTextTest {
     // a Thursday
     private val now = LocalDateTime.of(2026, 12, 10, 10, 49)
     private val today = now.toLocalDate()
@@ -21,16 +21,16 @@ class PrettifiedTextTest {
     /** What the rules read in [written], as Add sends it to the AI: in Personal, with its "&project". */
     private fun rules(written: String, places: List<String> = emptyList()): TaskReading {
         val parse = TaskParse(written, places, now)
-        return Prettified.readingOf(parse.toTask(SpaceId("p"))).copy(space = "Personal", project = parse.projectToken)
+        return Tidied.readingOf(parse.toTask(SpaceId("p"))).copy(space = "Personal", project = parse.projectToken)
     }
 
     private fun text(written: String, ai: (TaskReading) -> TaskReading, places: List<String> = emptyList(), aiSpace: SpaceId? = null, aiProject: ProjectId? = null): String {
         val rules = rules(written, places)
-        return Prettified(written, rules, ai(rules), aiSpace, aiProject).textOnAdd(places, now)
+        return Tidied(written, rules, ai(rules), aiSpace, aiProject).textOnAdd(places, now)
     }
 
     /** [text] as the rules of Add read it again. */
-    private fun read(text: String, places: List<String> = emptyList()) = Prettified.readingOf(TaskParse(text, places, now).toTask(SpaceId("p")))
+    private fun read(text: String, places: List<String> = emptyList()) = Tidied.readingOf(TaskParse(text, places, now).toTask(SpaceId("p")))
 
     @Test fun whereTheyAgreeTheMarksStayAsTheyWereWrittenAfterTheAiTitle() {
         assertEquals("Ritira il pane domani alle 7", text("devo ritirare il pane domani alle 7", { it.copy(title = "Ritira il pane") }))

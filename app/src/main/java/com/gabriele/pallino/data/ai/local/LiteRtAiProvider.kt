@@ -4,13 +4,13 @@ import android.os.Build
 
 import com.gabriele.pallino.data.ai.AiEngine
 import com.gabriele.pallino.data.ai.AiExtraction
-import com.gabriele.pallino.data.ai.AiPrettify
+import com.gabriele.pallino.data.ai.AiTidy
 import com.gabriele.pallino.data.ai.AiProvider
 import com.gabriele.pallino.data.ai.LocalModel
 import com.gabriele.pallino.data.ai.TaskExtractionProtocol
 import com.gabriele.pallino.data.ai.TaskExtractionRequest
-import com.gabriele.pallino.data.ai.TaskPrettifyProtocol
-import com.gabriele.pallino.data.ai.TaskPrettifyRequest
+import com.gabriele.pallino.data.ai.TaskTidyProtocol
+import com.gabriele.pallino.data.ai.TaskTidyRequest
 import com.google.ai.edge.litertlm.Backend
 import com.google.ai.edge.litertlm.Contents
 import com.google.ai.edge.litertlm.ConversationConfig
@@ -52,17 +52,17 @@ class LiteRtAiProvider(
         }
     }
 
-    override suspend fun prettifyTask(engine: AiEngine, request: TaskPrettifyRequest): AiPrettify = withContext(worker) {
-        val model = (engine as? AiEngine.OnDevice)?.model ?: return@withContext AiPrettify.Unavailable
-        if (request.written.toByteArray(Charsets.UTF_8).size > TaskPrettifyProtocol.MAX_INPUT_BYTES) {
-            return@withContext AiPrettify.InputTooLong(TaskPrettifyProtocol.MAX_INPUT_BYTES)
+    override suspend fun tidyTask(engine: AiEngine, request: TaskTidyRequest): AiTidy = withContext(worker) {
+        val model = (engine as? AiEngine.OnDevice)?.model ?: return@withContext AiTidy.Unavailable
+        if (request.written.toByteArray(Charsets.UTF_8).size > TaskTidyProtocol.MAX_INPUT_BYTES) {
+            return@withContext AiTidy.InputTooLong(TaskTidyProtocol.MAX_INPUT_BYTES)
         }
-        val input = TaskPrettifyProtocol.input(request)
-        when (val answer = generate(model, TaskPrettifyProtocol.SYSTEM, input, TaskPrettifyProtocol.MAX_OUTPUT_TOKENS, TaskPrettifyProtocol.MAX_RESPONSE_CHARS)) {
-            is Answer.Text -> try { AiPrettify.Success(TaskPrettifyProtocol.parse(answer.text, request)) } catch (_: Exception) { AiPrettify.InvalidResponse }
-            Answer.ModelMissing -> AiPrettify.ModelMissing
-            Answer.Unavailable -> AiPrettify.Unavailable
-            Answer.Failed -> AiPrettify.Failed
+        val input = TaskTidyProtocol.input(request)
+        when (val answer = generate(model, TaskTidyProtocol.SYSTEM, input, TaskTidyProtocol.MAX_OUTPUT_TOKENS, TaskTidyProtocol.MAX_RESPONSE_CHARS)) {
+            is Answer.Text -> try { AiTidy.Success(TaskTidyProtocol.parse(answer.text, request)) } catch (_: Exception) { AiTidy.InvalidResponse }
+            Answer.ModelMissing -> AiTidy.ModelMissing
+            Answer.Unavailable -> AiTidy.Unavailable
+            Answer.Failed -> AiTidy.Failed
         }
     }
 

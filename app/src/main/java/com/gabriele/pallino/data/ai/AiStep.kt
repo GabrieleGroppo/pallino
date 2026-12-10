@@ -14,5 +14,5 @@ enum class AiStep {
      * A task written on Add, tidied: its title as an action ("devo ritirare il pane" is "Ritira il pane"), and what the
      * rules read in it checked against what was written.
      */
-    TaskPrettify,
+    TaskTidy,
 }
