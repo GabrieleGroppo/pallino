@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -96,15 +97,35 @@ internal fun EmbedPanel(
     fun done() {
         embed?.let { onDone(it, edit.result(), edit.info.text) }
     }
-    BackHandler(enabled = embed != null) { done() }
+    TopPanel(open = embed != null, h, onDismiss = ::done) {
+        PanelTop(shown, h, edit, onCopy = { onCopy(edit.result()) }, onDelete = { embed?.let(onDelete) }, onDone = ::done)
+        Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            key(shown) {
+                when (shown.kind) {
+                    EmbedKind.Table -> TableEditor(edit, h)
+                    else -> SourceEditor(shown, edit, h)
+                }
+            }
+        }
+    }
+}
+
+/**
+ * A panel coming down from the top of the page while [open], clear of the keyboard, over the page darkened: what a part
+ * of a note is edited in. Back and a tap under it close it ([onDismiss]). [content] is in a column as high as it
+ * needs, up to the room there is: a part that scrolls takes `weight(1f, fill = false)`.
+ */
+@Composable
+internal fun TopPanel(open: Boolean, h: Header, onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+    BackHandler(enabled = open, onBack = onDismiss)
     Box(Modifier.fillMaxSize()) {
-        AnimatedVisibility(embed != null, enter = fadeIn(), exit = fadeOut()) {
-            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.28f)).pointerInput(Unit) { detectTapGestures { done() } })
+        AnimatedVisibility(open, enter = fadeIn(), exit = fadeOut()) {
+            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.28f)).pointerInput(Unit) { detectTapGestures { onDismiss() } })
         }
         BoxWithConstraints(Modifier.fillMaxSize().imePadding()) {
             val most = maxHeight - 16.dp
             AnimatedVisibility(
-                embed != null,
+                open,
                 enter = slideInVertically { -it } + fadeIn(),
                 exit = slideOutVertically { -it } + fadeOut(),
                 modifier = Modifier.align(Alignment.TopCenter),
@@ -116,17 +137,7 @@ internal fun EmbedPanel(
                     contentColor = h.fg,
                     shadowElevation = 12.dp,
                 ) {
-                    Column(Modifier.statusBarsPadding().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp)) {
-                        PanelTop(shown, h, edit, onCopy = { onCopy(edit.result()) }, onDelete = { embed?.let(onDelete) }, onDone = ::done)
-                        Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            key(shown) {
-                                when (shown.kind) {
-                                    EmbedKind.Table -> TableEditor(edit, h)
-                                    else -> SourceEditor(shown, edit, h)
-                                }
-                            }
-                        }
-                    }
+                    Column(Modifier.statusBarsPadding().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp), content = content)
                 }
             }
         }

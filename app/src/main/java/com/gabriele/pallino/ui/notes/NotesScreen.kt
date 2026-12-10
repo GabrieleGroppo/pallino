@@ -92,6 +92,9 @@ import com.gabriele.pallino.logic.notes.rewritten
 import com.gabriele.pallino.logic.notes.formulaMarkdown
 import com.gabriele.pallino.logic.notes.formulaStarted
 import com.gabriele.pallino.logic.notes.LiveMarkdown
+import com.gabriele.pallino.logic.notes.NoteList
+import com.gabriele.pallino.logic.notes.NoteListItem
+import com.gabriele.pallino.logic.notes.withList
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import androidx.compose.runtime.snapshotFlow
@@ -686,6 +689,8 @@ fun NoteDetailScreen(
     var panelNew by remember(noteId) { mutableStateOf(false) }
     // the text was being written when the panel opened: writing goes on there after it
     var panelFromWriting by remember(noteId) { mutableStateOf(false) }
+    // the list open in its panel, from the button beside it
+    var listPanel by remember(noteId) { mutableStateOf<NoteList?>(null) }
     val copy = rememberCopier()
     val messages = LocalMessages.current
     // writing: the text has the focus, or a choice of its bar (tags, a date and its calendar) is open over it
@@ -764,6 +769,19 @@ fun NoteDetailScreen(
     }
 
     /** [e] taken away, with Undo; a formula just started, its "$$" only. */
+    /** [items], what a list's panel made of [list]: one step to undo; the cursor stays by the words it was by. */
+    fun fromListPanel(list: NoteList, items: List<NoteListItem>) {
+        listPanel = null
+        if (panelFromWriting) runCatching { bodyFocus.requestFocus() }
+        // the text changed under the panel: the list is not where it was
+        if (body.text.length < list.end || body.text.substring(list.start, list.end) != list.lines.joinToString("\n")) return
+        val next = withList(body.text, list, items)
+        if (next == body.text) return
+        val delta = next.length - body.text.length
+        fun moved(i: Int) = (if (i >= list.end) i + delta else if (i > list.start) list.start else i).coerceIn(0, next.length)
+        write(TextFieldValue(next, TextRange(moved(body.selection.start), moved(body.selection.end))), step = true)
+    }
+
     fun deleteEmbed(e: LiveMarkdown.Embed) {
         val before = body
         if (panelNew) fromNewFormula(e, null) else fromPanel(e, e.removed(body.text))
@@ -1118,6 +1136,14 @@ fun NoteDetailScreen(
                                     panel = e
                                 }, copy = copy)
                             },
+                            lists = remember(h) {
+                                ListActions(h) { list ->
+                                    panelFromWriting = bodyFocused
+                                    // the panel has nothing to write in: the text's keyboard goes
+                                    focusManager.clearFocus()
+                                    listPanel = list
+                                }
+                            },
                             startAt = state.cursor?.takeIf { it.item == null }?.offset,
                         )
                         // the cursor put back: focused there, which takes the page to it
@@ -1456,6 +1482,7 @@ fun NoteDetailScreen(
             onDelete = ::deleteEmbed,
             onCopy = copy,
         )
+        ListPanel(listPanel, h, onDone = ::fromListPanel)
     }
 }
 

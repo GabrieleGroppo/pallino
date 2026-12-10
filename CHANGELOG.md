@@ -18,6 +18,12 @@ Tests, docs, refactors and CI get no line.
 
 ## [Unreleased]
 
+### Added
+
+- A list in a note has a button beside it while the note is written: for to-dos it says how many are ticked ("2/5").
+  A tap opens the list in a panel from the top, where its items are ticked, moved by their handle with the items under
+  them, and all unticked at once with Uncheck all.
+
 ## [0.22.0] - 2026-12-02
 
 ### Added
