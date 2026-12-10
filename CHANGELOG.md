@@ -19,6 +19,8 @@ Tests, docs, refactors and CI get no line.
 
 ## [Unreleased]
 
+## [0.14.0] - 2026-12-11
+
 ### Added
 
 - The release stack serves pallino-web 17637d4. In the web app, Tidy, which the phone already has: a button by Add task
