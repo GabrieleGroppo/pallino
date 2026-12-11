@@ -114,12 +114,13 @@ class FakeNoteRepository(notes: List<Note> = emptyList()) : NoteRepository {
     override suspend fun commit(id: NoteId) = Unit
     override suspend fun archive(id: NoteId, archived: Boolean) = change(id) { it.copy(archived = archived && !it.isTemplate) }
     override suspend fun archive(ids: List<NoteId>, archived: Boolean) = ids.forEach { archive(it, archived) }
+    override suspend fun pin(ids: List<NoteId>, pinned: Boolean) = ids.forEach { id -> change(id) { it.copy(pinned = pinned && !it.isTemplate) } }
     override suspend fun delete(id: NoteId): Long? = notes.value.firstOrNull { it.id == id }?.let { notes.value -= it; 1L }
     override suspend fun delete(ids: List<NoteId>): List<Long> = ids.mapNotNull { delete(it) }
     override suspend fun merge(keepId: NoteId, otherId: NoteId): com.gabriele.pallino.data.notes.MergeResult? = null
     override suspend fun saveAsTemplate(id: NoteId) = notes.value.firstOrNull { it.id == id && !it.isTemplate }?.let { add(it.copy(type = NoteType.Template)) }
     override suspend fun useTemplate(id: NoteId) = notes.value.firstOrNull { it.id == id && it.isTemplate }?.let { add(it.copy(type = NoteType.Note)) }
-    override suspend fun toggleTodo(id: NoteId, line: Int) = change(id) { it.copy(body = com.gabriele.pallino.logic.toggleTodoLine(it.body, line)) }
+    override suspend fun toggleTodo(id: NoteId, line: Int) = change(id) { it.copy(body = com.gabriele.pallino.logic.notes.tickedTodo(it.body, line)) }
 }
 
 class FakeSpaceRepository(spaces: List<Space> = emptyList()) : SpaceRepository {

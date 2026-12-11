@@ -9,7 +9,11 @@ import com.gabriele.pallino.logic.notes.writtenText
 /** Empty is a deliberate 'no tags' choice; null means any. */
 const val NO_TAG = ""
 
-enum class NoteKind(val label: String) { Any("Any"), Text("Text notes"), Lists("Lists"), Bookmarks("Bookmarks") }
+/**
+ * What kind of note a filter shows. Lists have no kind of their own any more: a list is written in a note, and a note
+ * of type List (made before) counts as a text note. A filter saved with Lists reads as Any.
+ */
+enum class NoteKind(val label: String) { Any("Any"), Text("Text notes"), Bookmarks("Bookmarks") }
 enum class NotePin(val label: String) { Any("Any"), Pinned("Pinned"), Unpinned("Not pinned") }
 enum class NoteContent(val label: String) {
     Any("Any"), Checklist("With a checklist"), Open("With unchecked items"), Done("All items checked"), NoChecklist("No checklist");
@@ -55,11 +59,7 @@ data class NoteFilters(
 
     /** A note as a list reads it: its tags and to-dos are already worked out. */
     fun matches(note: NoteHeader): Boolean = !note.isTemplate &&
-        (kind == NoteKind.Any || note.type == when (kind) {
-            NoteKind.Lists -> NoteType.List
-            NoteKind.Bookmarks -> NoteType.Bookmark
-            else -> NoteType.Note
-        }) &&
+        (kind == NoteKind.Any || (kind == NoteKind.Bookmarks) == (note.type == NoteType.Bookmark)) &&
         (pin == NotePin.Any || note.pinned == (pin == NotePin.Pinned)) &&
         (project == null || (note.projectId?.value ?: NO_PROJECT) == project) &&
         (tag == null || if (tag == NO_TAG) note.filterTags.isEmpty() else note.filterTags.any { it.equals(tag, true) }) &&
@@ -67,11 +67,7 @@ data class NoteFilters(
 
     /** With [tags] ([filterTags]) and [stats] of [note] already read, or read only when they count. */
     fun matches(note: Note, tags: () -> List<String>, stats: () -> NoteStats): Boolean = !note.isTemplate &&
-        (kind == NoteKind.Any || note.type == when (kind) {
-            NoteKind.Lists -> NoteType.List
-            NoteKind.Bookmarks -> NoteType.Bookmark
-            else -> NoteType.Note
-        }) &&
+        (kind == NoteKind.Any || (kind == NoteKind.Bookmarks) == (note.type == NoteType.Bookmark)) &&
         (pin == NotePin.Any || note.pinned == (pin == NotePin.Pinned)) &&
         (project == null || (note.projectId?.value ?: NO_PROJECT) == project) &&
         (tag == null || if (tag == NO_TAG) tags().isEmpty() else tags().any { it.equals(tag, true) }) &&

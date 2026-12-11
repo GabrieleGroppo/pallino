@@ -93,7 +93,6 @@ internal fun quickToggleLabel(t: QuickToggle): String = when (t) {
 }
 
 internal fun quickToggleIcon(t: QuickToggle): ImageVector = when (t) {
-    QuickToggle.Style -> AppIcons.Bullets
     QuickToggle.Project -> AppIcons.Folder
     QuickToggle.Date -> AppIcons.Cal
     QuickToggle.Priority -> AppIcons.Flag
@@ -109,9 +108,8 @@ internal fun quickToggleIcon(t: QuickToggle): ImageVector = when (t) {
     QuickToggle.Photo -> AppIcons.PhotoText
 }
 
-/** The modes of Add that have [t]: a task all of the shortcuts, a note its few, a list Style and its title's. */
+/** The modes of Add that have [t]: a task all of the shortcuts, a note its few. */
 internal fun quickToggleModes(t: QuickToggle): Set<AddMode> = when (t) {
-    QuickToggle.Style -> setOf(AddMode.List)
     QuickToggle.Project, QuickToggle.Date, QuickToggle.Tags -> AddMode.entries.toSet()
     QuickToggle.Todo, QuickToggle.Template, QuickToggle.Photo -> setOf(AddMode.Note)
     else -> setOf(AddMode.Task)

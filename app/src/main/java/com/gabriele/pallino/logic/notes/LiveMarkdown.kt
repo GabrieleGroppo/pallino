@@ -20,6 +20,8 @@ class LiveMarkdown private constructor(
     val lines: List<Line>,
     val embeds: List<Embed>,
     private val swaps: List<Swap>,
+    /** Lines out of sight, with their line break: a list's [DONE_LAST], which its button says instead. */
+    private val hidden: List<IntRange> = emptyList(),
 ) {
     enum class Look { Bold, Italic, Underline, Strike, Highlight, Code, Tag, Link, Quote, Done, Faint, Mark }
 
@@ -113,6 +115,10 @@ class LiveMarkdown private constructor(
         if (before != text || before.length - after.length != 1 || cursor !in 0..after.length) return null
         // the character at [cursor] of [before] went, by Backspace or Delete
         if (!before.regionMatches(0, after, 0, cursor) || !before.regionMatches(cursor + 1, after, cursor, after.length - cursor)) return null
+        // a line out of sight, or the line break before it: the two lines seen join, as if it weren't there, and it goes
+        hidden.firstOrNull { cursor in it.first - 1..it.last }?.let { h ->
+            return if (h.first == 0) before to h.last + 1 else before.removeRange(h.first - 1, h.last + 1) to h.first - 1
+        }
         val e = embeds.firstOrNull { e ->
             e.drawn && if (e.block) cursor in e.start - 1..e.end else cursor in e.start until e.end
         } ?: return null
@@ -169,6 +175,7 @@ class LiveMarkdown private constructor(
         private val lines = ArrayList<Line>()
         private val swaps = ArrayList<Swap>()
         private val embeds = ArrayList<Embed>()
+        private val hidden = ArrayList<IntRange>()
         private val md = MarkdownText.of(text)
         private val refs = md.references
 
@@ -217,7 +224,12 @@ class LiveMarkdown private constructor(
                         i = last + 1
                         continue
                     }
-                    line(i, l, start)
+                    // the line that keeps a list's ticked at the bottom is out of sight, with its line break (the
+                    // list's button says it); on the cursor's line, as it is written
+                    if (!open && i < ls.lastIndex && '<' in l && isDoneLastLine(l) && isItemLine(ls[i + 1])) {
+                        swaps += Swap(start, start + l.length + 1, "")
+                        hidden += start..start + l.length
+                    } else line(i, l, start)
                 }
                 i++
             }
@@ -234,7 +246,7 @@ class LiveMarkdown private constructor(
             shown.append(text, last, text.length)
             // in the order they are written: the code blocks and formulas were found first
             embeds.sortBy { it.start }
-            return LiveMarkdown(text, shown.toString(), spans, lines, embeds, kept)
+            return LiveMarkdown(text, shown.toString(), spans, lines, embeds, kept, hidden)
         }
 
         /** Whether one of [lines] [from] to [to] is revealed. */

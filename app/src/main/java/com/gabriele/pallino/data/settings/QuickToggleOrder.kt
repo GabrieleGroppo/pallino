@@ -1,8 +1,11 @@
 package com.gabriele.pallino.data.settings
 
-/** A quick toggle on Add, above the navigation bar: Project and a list's Style, then one per shortcut that is typed. */
+/**
+ * A quick toggle on Add, above the navigation bar: Project, then one per shortcut that is typed. A list's Style went with
+ * Add's List mode: an order saved with it ("style") is read without it.
+ */
 enum class QuickToggle(val key: String) {
-    Style("style"), Project("project"), Date("date"), Priority("priority"), Reminder("reminder"), Deadline("deadline"),
+    Project("project"), Date("date"), Priority("priority"), Reminder("reminder"), Deadline("deadline"),
     Duration("duration"), Tags("tags"), Person("person"), Place("place"), Repeat("repeat"), Todo("todo"), Template("template"),
     /** A note's: the text of a photo, written where the cursor is. */
     Photo("photo");
@@ -30,7 +33,7 @@ data class QuickToggleOrder(val order: List<QuickToggle> = QuickToggle.entries) 
         return p.copy(order = p.order.toMutableList().apply { add(to, removeAt(from)) })
     }
 
-    /** "style,project,date,…", as saved. */
+    /** "project,date,…", as saved. */
     fun encode(): String = normalized().order.joinToString(",") { it.key }
 
     companion object {

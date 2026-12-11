@@ -50,9 +50,9 @@ Room (SQLite) sul telefono. La rete serve alle anteprime web dei bookmark, all'A
   nome) e le persone dello spazio il cui nome, o una sua parola, comincia con quello che è scritto; toccandone una si
   scrive il suo `@nome`. Nelle note `@` resta per le date e i template.
 - Pulsante unico: con testo diventa invio e salva il task nella lista Tasks.
-- **Clear**: quando c'è qualcosa di scritto, in basso a sinistra un pulsante svuota tutto (task, testo della nota o
-  lista col suo titolo, progetto scelto) per ripartire da capo senza tenere premuto Backspace; il toast ha *Undo*. Modalità e spazio restano.
-- Task / Note / List / Bookmark si sceglie con i pulsanti in alto (niente più doppio tap), con una vibrazione a ogni cambio come per
+- **Clear**: quando c'è qualcosa di scritto, in basso a sinistra un pulsante svuota tutto (task, testo della nota,
+  progetto scelto) per ripartire da capo senza tenere premuto Backspace; il toast ha *Undo*. Modalità e spazio restano.
+- Task / Note / Bookmark si sceglie con i pulsanti in alto (niente più doppio tap), con una vibrazione a ogni cambio come per
   lo spazio. Accanto, lo spazio ha la grafica
   delle altre schermate (come nella pagina di una task o di una nota): il pallino del suo colore e il nome, più le
   frecce che dicono che un tocco lo cambia. La sua pillola è alta quanto il selettore, e il modo scelto lo riempie
@@ -96,6 +96,22 @@ Room (SQLite) sul telefono. La rete serve alle anteprime web dei bookmark, all'A
   Blocchi di codice tra ```` ``` ```` (o `~~~`), con la lingua dopo i primi: in anteprima com'è scritto, in un riquadro
   che scorre di lato e si copia tenendo premuto; nella scheda le prime tre righe. Quello che c'è dentro non conta come
   tag, to-do, titolo o task, e Invio non continua le liste. Un blocco non ancora chiuso resta testo.
+- **Liste in una nota**: scrivendo in Live, accanto a ogni elenco con almeno due elementi o un to-do c'è una piccola
+  pillola a destra, sempre sulla prima riga della lista, così scrivendo non si sposta: per i to-do dice quanti sono
+  spuntati ("2/5", piena quando lo sono tutti), altrimenti è una maniglia. Un tocco apre la lista nel pannello che scende
+  dall'alto, come una tabella: un elemento per riga, da spuntare e da spostare con la sua maniglia (con TalkBack *Move
+  up* / *Move down*) insieme ai suoi sotto-elementi, che restano sotto di lui; i numeri si riscrivono nel nuovo ordine.
+  *Uncheck all* toglie tutte le spunte. **Checked to the bottom** fa della lista una lista della spesa: da allora un
+  to-do spuntato, ovunque lo si spunti (nel testo, col lucchetto, nel pannello), scende in fondo con i suoi
+  sotto-elementi, dopo quelli ancora da fare e prima di quelli già spuntati (un sotto-elemento dentro il suo gruppo); tolta
+  la spunta, torna ultimo tra quelli da fare. La lista lo ricorda in una riga sopra di sé, un commento
+  (`<!-- pallino: done-last -->`, `DONE_LAST` in `logic/notes/NoteLists.kt`), che non si vede: in Live sparisce col suo a
+  capo (scritta com'è solo sulla riga del cursore, o in Markdown) e a dirlo è una freccia ↓ sul pulsante della lista;
+  l'anteprima, le altre app e le versioni precedenti non la mostrano e lasciano la lista com'è. Backspace all'inizio del
+  primo elemento, o Canc alla fine della riga sopra, uniscono le due righe che si vedono e la riga nascosta va con loro.
+  Spegnere l'interruttore toglie la riga. Chiuso il pannello (la spunta, Indietro, un tocco sotto), la lista torna nel
+  testo com'è, un solo passo di *Undo*. Un elenco è fatto di righe di elementi una dopo l'altra (con le righe rientrate
+  che continuano un elemento); una riga vuota, un paragrafo o un blocco di codice lo chiudono (`logic/notes/NoteLists.kt`).
   Tabelle come su GitHub: `| A | B |`, sotto `|---|--:|` (`:-:` al centro, `--:` a destra), poi le righe; in anteprima
   l'intestazione in grassetto su una fascia sua, una linea tra le righe, celle con stili e link; una tabella stretta
   prende la larghezza della pagina, una larga scorre di lato. Nella scheda le prime righe.
@@ -154,9 +170,8 @@ Room (SQLite) sul telefono. La rete serve alle anteprime web dei bookmark, all'A
   menu **⋯** in alto (con Templates e Archive) ha **Import notes**, che aggiunge le note di un `.md`, di un `.pallino` o di uno zip (con le
   immagini) allo space mostrato.
 - **Preview** è un pulsante flottante sopra quello di invio, come Edit ↔ Preview nella pagina della nota: compare
-  quando c'è qualcosa di scritto e, acceso, diventa **Edit** per tornare a scrivere. Una lista non ne ha (il suo
-  editor la mostra già com'è).
-- **Project** (con *Style* per una lista) è una tile sotto il testo e nella riga sopra la tastiera. I menu aperti dalla
+  quando c'è qualcosa di scritto e, acceso, diventa **Edit** per tornare a scrivere.
+- **Project** è una tile sotto il testo e nella riga sopra la tastiera. I menu aperti dalla
   riga non chiudono la tastiera.
 - **Shortcuts**: accanto a Project, una tile per ogni scorciatoia che si scrive. In fondo alla pagina si vede
   solo la prima riga, due tile (Project e Date, o le prime due); tirando su quello spazio (o toccando la sua maniglia)
@@ -182,10 +197,10 @@ Room (SQLite) sul telefono. La rete serve alle anteprime web dei bookmark, all'A
   e non scrive niente.
 - Sono accese di default; si spengono dal Profilo → *Add* → **Quick toggles**, un foglio dal basso come quello della
   barra di navigazione con tre interruttori (*Under the text*, *Shortcuts*, *Above the keyboard*; *Reset* li riaccende).
-- **Quick toggle order** (Profilo → *Add*): l'ordine di tutte le tile, Project e Style compresi, con le frecce come per
+- **Quick toggle order** (Profilo → *Add*): l'ordine di tutte le tile, Project compreso, con le frecce come per
   la barra di navigazione; ogni modalità mostra le sue in quell'ordine, e le prime due che ha sono la riga sempre
-  visibile. In cima un'anteprima dice quali sono per Task, Note e List; *Reset* torna all'ordine di partenza (Style,
-  Project, Date, Priority, Reminder, Deadline, Duration, Tags, Person, Place, Repeat, To-do, Template).
+  visibile. In cima un'anteprima dice quali sono per Task, Note e Bookmark; *Reset* torna all'ordine di partenza
+  (Project, Date, Priority, Reminder, Deadline, Duration, Tags, Person, Place, Repeat, To-do, Template).
 - Scrivendo `at ` la riga sopra la tastiera propone i **known locations** del Profilo; un luogo noto è
   riconosciuto anche se ha più parole ("at the main library").
 - **Promemoria** con `;` (uno solo, senza chiusura): `;tomorrow morning` (domani alle 9), `;fri 18:00`, `;evening`,
@@ -412,17 +427,19 @@ formato) dal Profilo. Il Markdown non usa librerie: è un parser scritto apposta
 Ogni nota ha un **tipo**, salvato con lei nel database, nel backup e nel `.pallino`: `note` (testo), `list` o `template`. Un
 backup o un file senza tipo dà note di testo.
 
-**Liste**: la terza modalità di Add, *List* (icona a elenco puntato). Si scrive un elemento per riga: Invio passa al
-seguente, Backspace su un elemento vuoto lo toglie, l'ultima riga (*Add item*) è dove si scrive il prossimo. Ogni lista
-è tutta a **caselle** (spuntabili) o tutta a **puntini**: si sceglie dalla casella *Style* al posto di Preview, o sopra
-la tastiera. Un elemento può stare **sotto** quello sopra (un livello, come le subtask): *Indent* / *Outdent* sopra la
+**Liste**: Add non ha più una modalità *List*; una lista si scrive in una nota, dove ha il suo pulsante e il suo
+pannello (vedi sopra), e *Checked to the bottom* ne fa una lista della spesa. Una bozza di lista lasciata su Add da una
+versione precedente torna come nota: il titolo come intestazione, poi gli elementi. Una nota di tipo `list` già fatta,
+aperta, diventa una nota (e resta tale): il suo titolo diventa un'intestazione `# Titolo` sopra gli elementi, che il
+nome poi segue; un titolo preso dagli elementi non aggiunge niente (`listAsNote` in `logic/notes/NoteTitle.kt`). Quello
+che segue descrive la pagina di lista di prima, che non si apre più: un elemento per riga, Invio passa al seguente, Backspace su un elemento vuoto lo
+toglie, l'ultima riga (*Add item*) è dove si scrive il prossimo. Ogni lista è tutta a **caselle** (spuntabili) o tutta a
+**puntini**, scelti sopra la tastiera. Un elemento può stare **sotto** quello sopra (un livello, come le subtask): *Indent* / *Outdent* sopra la
 tastiera; Invio o Backspace su un sotto-elemento vuoto lo riportano fuori. Ogni elemento si **riordina** trascinandolo
 dalla maniglia a destra (con TalkBack: *Move up* / *Move down*); un elemento si porta dietro i suoi sotto-elementi.
 Il testo resta Markdown (`- [ ] latte`, `- latte`, due spazi davanti a un sotto-elemento), quindi anteprima, export ed
 *Extract tasks* lo leggono come sempre; il tipo `list` dice all'app di mostrarlo come lista. Senza titolo, una lista
 prende i suoi elementi principali separati da virgole ("latte, pane, uova"), con la stessa regola dei 25 caratteri.
-Passando da una modalità all'altra, quello che è scritto passa solo in una modalità ancora vuota: una task diventa il
-primo elemento, le righe di una nota diventano elementi. *Clear* svuota anche la lista, che resta nel suo stile.
 Nella pagina di una lista, *Edit* apre lo stesso editor a elementi, con stile e rientri nella riga sopra quella in
 fondo; il tipo non si cambia. In lettura i sotto-elementi sono rientrati (puntino vuoto se la lista è a puntini). Spuntando un
 elemento, va in fondo con i suoi sotto-elementi (un sotto-elemento scende dentro il suo gruppo); con elementi spuntati
@@ -463,8 +480,8 @@ vede in trasparenza quello che darebbe). Un `#tag` nel nome conta come uno nel t
 **titolo** sopra gli elementi, perché gli elementi da soli non dicono cos'è: si scrive lì, nella sua pagina e su Add,
 con i suoi `#tag`; lasciato vuoto si vede in trasparenza quello preso dagli elementi, che li segue. Le schede, le righe e
 la stampa lo mostrano, il Markdown esportato quando è scritto e non preso dagli elementi; per una lista il titolo è il nome, quindi nel suo menu non c'è Rename. Il dettaglio permette di spuntare i to-do,
-modificare (Edit ↔ Preview), fissare, archiviare ed eliminare: in alto *Pin*, *Archive* e il menu ⋯ con gli export e
-*Delete*. Sotto il testo c'è una sola riga, così il testo ha quasi tutta la
+modificare (Edit ↔ Preview), fissare, archiviare ed eliminare: in alto il lucchetto e il menu ⋯, che comincia con *Pin*
+(*Unpin*) e *Archive* (*Unarchive*) e ha gli export e *Delete*. Sotto il testo c'è una sola riga, così il testo ha quasi tutta la
 pagina: a sinistra il progetto (un chip con il suo menu, se lo spazio ha progetti), il menu ✦ *AI* (*Extract tasks* e
 *Merge*) e *N tasks* (e per una lista *Clear done*), chip che scorrono di lato quando non ci stanno; a destra, fermo,
 Edit ↔ Preview, solo icona (matita, occhio). In Edit, con la tastiera aperta, quello che si tocca scrivendo sale in una
@@ -484,13 +501,13 @@ cursore con un tocco o con la sua maniglia, come in ogni editor: la riga sale co
 `comfortableScroll` (`ui/notes`).
 
 **Selezione multipla**: in Notes e nell'archivio, una pressione lunga su una scheda la seleziona; da lì un tocco
-aggiunge o toglie altre schede. Al posto della navigazione compare una barra con il numero delle selezionate,
-*Archive* (*Unarchive* nell'archivio) e *Delete*; ✕ o Indietro chiudono la selezione. Conta solo ciò che si vede:
+aggiunge o toglie altre schede. Al posto della navigazione compare una barra con il numero delle selezionate, *Pin*
+(*Unpin* quando sono già tutte fissate; non nell'archivio), *Archive* (*Unarchive* nell'archivio) e *Delete*; ✕ o Indietro chiudono la selezione. Conta solo ciò che si vede:
 una nota nascosta da un filtro non viene toccata. *Delete* chiede conferma e ogni nota ha la sua voce nel cestino, da
 cui può tornare da sola; *Undo* nel messaggio le rimette tutte dov'erano.
 
 **Filtri delle note**: il pulsante **Filters** in Notes e nell'archivio apre un foglio come quello delle task.
-Si combinano **Type** (Any, Text notes, Lists), **Pinned** (Any, Pinned, Not pinned), **Project** (Any,
+Si combinano **Type** (Any, Text notes, Bookmarks; una lista fatta prima è una nota di testo, un filtro salvato con *Lists* vale Any), **Pinned** (Any, Pinned, Not pinned), **Project** (Any,
 No project e i progetti dello spazio selezionato), **Tags** (Any, No tags o un tag) e **Content** (Any,
 With a checklist, With unchecked items, All items checked, No checklist). Una lista a puntini non è una checklist;
 “All items checked” richiede almeno una casella. **Reset** toglie tutti i filtri, il bottone in fondo mostra
@@ -523,7 +540,7 @@ Il tipo `template` usa la colonna `type` già esistente: resta nel database, nei
 nel cestino e nell'export/import `.pallino` (anche nello zip); un `.md` è una normale nota Markdown.
 
 **Archivio**: una nota o una lista che non serve più ma non si vuole perdere si **archivia** dalla sua pagina
-(*Archive*, la scatola in alto): esce da Notes, si torna indietro e il toast ha *Undo*. L'archivio si apre dal menu **⋯** in
+(*Archive*, nel menu ⋯ in alto): esce da Notes, si torna indietro e il toast ha *Undo*. L'archivio si apre dal menu **⋯** in
 alto a destra in Notes → **Archive** (accanto, quante note ci sono): le note archiviate, per spazio, progetto e tag come in Notes, con il segno
 della scatola sulla scheda; la ✕ (o Indietro) torna a Notes, e una nota aperta da lì torna all'archivio. Nella sua pagina
 una nota archiviata dice "Archived" accanto allo spazio e si modifica come le altre; *Unarchive* la riporta in Notes. Una
@@ -650,10 +667,10 @@ contenuto) e *Save filter* li tiene con un nome; un tocco li applica o li toglie
 elimina (con Undo). Spazio e progetto non ne fanno parte, e un filtro su un tag che lì non c'è non si vede.
 In alto, accanto a ☰, **Search** e i **Filters** (in Notes anche ⋯ con Import, Templates e
 Archive); i chip sono le viste del web: *All*, *Today*, *Next 7 days*, *Assigned to me* in Tasks, *All*, *Notes*,
-*Lists*, *Bookmarks* in Notes. Scorrendo, il titolo grande sale e nella barra compare dove si è, come in *Small*
+*Bookmarks* in Notes. Scorrendo, il titolo grande sale e nella barra compare dove si è, come in *Small*
 (lo spazio o *All spaces*, e quante cose ci sono). In basso solo **Tasks**,
 **Focus** e **Timeline** (se non sono nascoste) e **Notes**: Add è il **+** sopra la lista, una pagina piena nel colore
-dello spazio che si chiude con la X o Back e torna dov'era; vuota, prende ciò che è mostrato (una nota da Notes, una lista da *Lists*,
+dello spazio che si chiude con la X o Back e torna dov'era; vuota, prende ciò che è mostrato (una nota da Notes,
 il progetto scelto nel menù). Il progetto sta nel riquadro *Project*, anche per le task (un `&progetto` scritto vince),
 e resta per quelle dopo. Lo spazio scelto è quello di ogni scheda, e anche di Add (che con *All spaces* tiene il suo
 ultimo): su Add si cambia con i pallini. Con Profilo → *Labs* → **Space dots (experimental)** i pallini ci sono anche

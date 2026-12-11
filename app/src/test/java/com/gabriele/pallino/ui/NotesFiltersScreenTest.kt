@@ -23,10 +23,10 @@ class NotesFiltersScreenTest {
         data.store.addNote(Note(NoteId(""), sid(0), "Thoughts", "Text"))
         rule.setContent { NotesScreen(data, onNav = {}, onOpenNote = {}) }
         rule.onNodeWithContentDescription("Filters").performClick()
-        rule.onNodeWithContentDescription("Type: Lists").performScrollTo().performClick()
+        rule.onNodeWithContentDescription("Type: Text notes").performScrollTo().performClick()
         rule.onNodeWithContentDescription("Pinned: Pinned").performScrollTo().performClick()
         rule.onNodeWithText("Show 1 note").performClick()
-        // lists show their titles; a note is called by its name
+        // a list made before counts as a text note
         rule.onNodeWithText("Shopping").assertExists()
         rule.onAllNodesWithText("Reading list").assertCountEquals(0)
         rule.onAllNodesWithContentDescription("Thoughts").assertCountEquals(0)

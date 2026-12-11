@@ -92,6 +92,10 @@ import com.gabriele.pallino.logic.notes.rewritten
 import com.gabriele.pallino.logic.notes.formulaMarkdown
 import com.gabriele.pallino.logic.notes.formulaStarted
 import com.gabriele.pallino.logic.notes.LiveMarkdown
+import com.gabriele.pallino.logic.notes.DONE_LAST
+import com.gabriele.pallino.logic.notes.NoteList
+import com.gabriele.pallino.logic.notes.NoteListItem
+import com.gabriele.pallino.logic.notes.withList
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import androidx.compose.runtime.snapshotFlow
@@ -392,7 +396,7 @@ fun NotesScreen(
                     // the menu picks the space and the project; here, what kind of note, with Add's icons
                     listOf(
                         Triple("All", NoteKind.Any, null), Triple("Notes", NoteKind.Text, AppIcons.NoteDoc),
-                        Triple("Lists", NoteKind.Lists, AppIcons.Bullets), Triple("Bookmarks", NoteKind.Bookmarks, AppIcons.Bookmark),
+                        Triple("Bookmarks", NoteKind.Bookmarks, AppIcons.Bookmark),
                     ).forEach { (name, kind, icon) ->
                         ScopeChip(name, filters.kind == kind, null, h.strong, h.onStrong, h, height = HeaderSizes.chip, icon = icon) {
                             onAction(NotesAction.FiltersChanged(filters.copy(kind = kind)))
@@ -503,7 +507,7 @@ fun NotesScreen(
             }
         } }
 
-        if (selecting) SelectionBar(state.selected.size, archive, onAction) else BottomNav(
+        if (selecting) SelectionBar(state.selected.size, archive, state.selectionPinned, onAction) else BottomNav(
             preferences = state.navigation,
             selected = NavTab.Notes,
             activeBg = sp?.container ?: Ink.NeutralContainer,
@@ -532,7 +536,7 @@ fun NotesScreen(
 
 /** What can be done to the selected notes, as tall as the navigation so the notes don't move; Back ends the selection. */
 @Composable
-private fun SelectionBar(count: Int, inArchive: Boolean, onAction: (NotesAction) -> Unit) {
+private fun SelectionBar(count: Int, inArchive: Boolean, allPinned: Boolean, onAction: (NotesAction) -> Unit) {
     var confirmDelete by remember { mutableStateOf(false) }
     BackHandler { onAction(NotesAction.SelectionCleared) }
     Row(
@@ -543,6 +547,11 @@ private fun SelectionBar(count: Int, inArchive: Boolean, onAction: (NotesAction)
         val fill = Ink.NeutralContainer
         RoundIconButton(AppIcons.Close, "Clear selection", { onAction(NotesAction.SelectionCleared) }, iconSize = 22.dp, background = fill, tint = Ink.Text)
         Text("$count selected", color = Ink.Text, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f).padding(start = 4.dp))
+        // an archived note isn't pinned while it is in the archive
+        if (!inArchive) RoundIconButton(
+            AppIcons.Pin, if (allPinned) "Unpin" else "Pin", { onAction(NotesAction.PinSelected) },
+            iconSize = 22.dp, background = if (allPinned) Ink.Text else fill, tint = if (allPinned) Ink.Surface else Ink.Text,
+        )
         RoundIconButton(
             AppIcons.Archive, if (inArchive) "Unarchive" else "Archive", { onAction(NotesAction.ArchiveSelected) },
             iconSize = 22.dp, background = fill, tint = Ink.Text,
@@ -686,6 +695,8 @@ fun NoteDetailScreen(
     var panelNew by remember(noteId) { mutableStateOf(false) }
     // the text was being written when the panel opened: writing goes on there after it
     var panelFromWriting by remember(noteId) { mutableStateOf(false) }
+    // the list open in its panel, from the button beside it
+    var listPanel by remember(noteId) { mutableStateOf<NoteList?>(null) }
     val copy = rememberCopier()
     val messages = LocalMessages.current
     // writing: the text has the focus, or a choice of its bar (tags, a date and its calendar) is open over it
@@ -764,6 +775,22 @@ fun NoteDetailScreen(
     }
 
     /** [e] taken away, with Undo; a formula just started, its "$$" only. */
+    /** [items], what a list's panel made of [list]: one step to undo; the cursor stays by the words it was by. */
+    fun fromListPanel(list: NoteList, items: List<NoteListItem>, doneLast: Boolean) {
+        listPanel = null
+        if (panelFromWriting) runCatching { bodyFocus.requestFocus() }
+        // the text changed under the panel: the list is not where it was
+        if (body.text.length < list.end || body.text.substring(list.start, list.end) != list.lines.joinToString("\n")) return
+        val next = withList(body.text, list, items, doneLast)
+        if (next == body.text) return
+        val delta = next.length - body.text.length
+        // a cursor in the list goes to its first item, past the line that keeps the ticked at the bottom
+        val from = list.markStart ?: list.start
+        val first = from + if (doneLast) DONE_LAST.length + 1 else 0
+        fun moved(i: Int) = (if (i >= list.end) i + delta else if (i >= from) first else i).coerceIn(0, next.length)
+        write(TextFieldValue(next, TextRange(moved(body.selection.start), moved(body.selection.end))), step = true)
+    }
+
     fun deleteEmbed(e: LiveMarkdown.Embed) {
         val before = body
         if (panelNew) fromNewFormula(e, null) else fromPanel(e, e.removed(body.text))
@@ -892,29 +919,7 @@ fun NoteDetailScreen(
                     background = if (editing) bar.fill else bar.strong,
                     tint = if (editing) bar.fg else bar.onStrong,
                 )
-                // an archived note isn't pinned while it is in the archive (its pin waits for it)
-                if (!note.archived && !note.isTemplate) {
-                    RoundIconButton(
-                        AppIcons.Pin,
-                        if (note.pinned) "Unpin" else "Pin",
-                        { onAction(NoteAction.TogglePin) },
-                        background = if (note.pinned) bar.strong else bar.fill,
-                        tint = if (note.pinned) bar.onStrong else bar.fg,
-                    )
-                }
                 val what = if (note.isTemplate) "Template" else if (isBookmark) "Bookmark" else if (isList) "List" else "Note"
-                if (!note.isTemplate) RoundIconButton(
-                    AppIcons.Archive,
-                    if (note.archived) "Unarchive" else "Archive",
-                    {
-                        if (editing) settle()
-                        onAction(NoteAction.Archive(!note.archived))
-                        // out of the way: back to where it was opened from, with Undo
-                        if (!note.archived) onBack()
-                    },
-                    background = if (note.archived) bar.strong else bar.fill,
-                    tint = if (note.archived) bar.onStrong else bar.fg,
-                )
                 Box {
                     RoundIconButton(AppIcons.More, "More: export, delete", {
                         if (editing) settle()
@@ -922,6 +927,27 @@ fun NoteDetailScreen(
                     }, background = bar.fill, tint = bar.fg)
                     DropdownMenu(expanded = moreMenu, onDismissRequest = { moreMenu = false }, containerColor = Ink.Elevated, shape = RoundedCornerShape(16.dp)) {
                         val current = { state.note }
+                        // pinned at the top of Notes; an archived note isn't pinned while it is in the archive (its pin
+                        // waits for it)
+                        if (!note.archived && !note.isTemplate) DropdownMenuItem(
+                            text = { Text(if (note.pinned) "Unpin" else "Pin", color = Ink.Text) },
+                            leadingIcon = { Icon(AppIcons.Pin, null, tint = Ink.Muted, modifier = Modifier.size(20.dp)) },
+                            onClick = {
+                                moreMenu = false
+                                onAction(NoteAction.TogglePin)
+                            },
+                        )
+                        if (!note.isTemplate) DropdownMenuItem(
+                            text = { Text(if (note.archived) "Unarchive" else "Archive", color = Ink.Text) },
+                            leadingIcon = { Icon(AppIcons.Archive, null, tint = Ink.Muted, modifier = Modifier.size(20.dp)) },
+                            onClick = {
+                                moreMenu = false
+                                onAction(NoteAction.Archive(!note.archived))
+                                // out of the way: back to where it was opened from, with Undo
+                                if (!note.archived) onBack()
+                            },
+                        )
+                        if (!note.isTemplate) HorizontalDivider(color = Ink.Line)
                         // how the note is shown: read (the lock), written rendered, written as Markdown
                         if (!isList) {
                             listOf(
@@ -1117,6 +1143,14 @@ fun NoteDetailScreen(
                                     if (e.kind == LiveMarkdown.EmbedKind.Table) focusManager.clearFocus()
                                     panel = e
                                 }, copy = copy)
+                            },
+                            lists = remember(h) {
+                                ListActions(h) { list ->
+                                    panelFromWriting = bodyFocused
+                                    // the panel has nothing to write in: the text's keyboard goes
+                                    focusManager.clearFocus()
+                                    listPanel = list
+                                }
                             },
                             startAt = state.cursor?.takeIf { it.item == null }?.offset,
                         )
@@ -1456,6 +1490,7 @@ fun NoteDetailScreen(
             onDelete = ::deleteEmbed,
             onCopy = copy,
         )
+        ListPanel(listPanel, h, onDone = ::fromListPanel)
     }
 }
 

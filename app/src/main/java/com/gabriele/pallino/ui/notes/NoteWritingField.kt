@@ -60,11 +60,12 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import com.gabriele.pallino.logic.notes.LiveMarkdown
 import com.gabriele.pallino.logic.notes.inPlainBlock
+import com.gabriele.pallino.logic.notes.noteLists
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.collectLatest
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.runtime.derivedStateOf
-import com.gabriele.pallino.logic.toggleTodoLine
+import com.gabriele.pallino.logic.notes.tickedTodo
 import com.gabriele.pallino.ui.WritingGutter
 import com.gabriele.pallino.ui.reachIntoMargin
 
@@ -108,6 +109,11 @@ internal fun NoteWritingField(
      * what that does. Null: they stay as they are written.
      */
     embeds: EmbedActions? = null,
+    /**
+     * With [markdown], a button beside each list (the to-dos ticked out of all, or a handle) that opens it in a panel of
+     * its own: what that does. Null: no buttons.
+     */
+    lists: ListActions? = null,
 ) {
     val scroll = rememberScrollState()
     var focused by remember { mutableStateOf(false) }
@@ -124,6 +130,7 @@ internal fun NoteWritingField(
         LiveMarkdown.lineOf(value.text, value.selection.min)..LiveMarkdown.lineOf(value.text, value.selection.max)
     } else null
     val density = LocalDensity.current
+    val measurer = rememberTextMeasurer()
     // the parts drawn whole: their formulas measured a few at a time, the room kept for each
     val book = if (embeds != null && markdown != null) rememberFormulaBook(markdown.text, textStyle.fontSize) else null
     val lineHeight = with(density) { textStyle.lineHeight.toPx() }
@@ -141,8 +148,16 @@ internal fun NoteWritingField(
         LiveMarkdown.of(value.text, revealed, sizes?.let { it::room }, touching).also { lastLive[0] = it }
     } else null
     val liveNow by rememberUpdatedState(live)
+    // the lists of the text, and their buttons where the text is laid out
+    val written = if (live != null && lists != null) remember(value.text) { noteLists(value.text) } else emptyList()
+    // the buttons drawn last stay while a key typed has not been laid out yet: they don't blink at each key
+    val lastButtons = remember { arrayOf<List<ListButton>>(emptyList()) }
+    val buttons = if (live != null && lists != null) remember(live, layout, written, measurer, density) {
+        (layout?.let { listButtons(live, it, written, measurer, density) } ?: lastButtons[0]).also { lastButtons[0] = it }
+    } else emptyList()
+    val buttonsNow by rememberUpdatedState(buttons)
+    val listsNow by rememberUpdatedState(lists)
     // a formula's room: the figure space kept for it, as wide as the formula
-    val measurer = rememberTextMeasurer()
     val keptWidth = remember(textStyle, measurer) { measurer.measure(LiveMarkdown.KEPT.toString(), textStyle).size.width.toFloat().coerceAtLeast(1f) }
     // in code and formulas, a keyboard that corrects nothing
     var plain by remember { mutableStateOf(false) }
@@ -260,7 +275,7 @@ internal fun NoteWritingField(
             visualTransformation = coloured,
             onValueChange = { v ->
                 // a key that would break a part drawn whole takes it all, or leaves it be
-                val kept = if (sizes != null) liveNow?.keptWhole(latest.text, v.text, v.selection.start) else null
+                val kept = liveNow?.keptWhole(latest.text, v.text, v.selection.start)
                 onValueChange(if (kept == null) v else TextFieldValue(kept.first, TextRange(kept.second)))
             },
             textStyle = textStyle,
@@ -297,12 +312,28 @@ internal fun NoteWritingField(
                                     val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
                                     val l = layout ?: return@awaitEachGesture
                                     val shown = liveNow ?: return@awaitEachGesture
+                                    // a list's button opens its panel
+                                    val listActions = listsNow
+                                    val button = if (listActions != null) listButtonAt(buttonsNow, down.position, this) else null
+                                    if (listActions != null && button != null) {
+                                        down.consume()
+                                        while (true) {
+                                            val event = awaitPointerEvent(PointerEventPass.Initial)
+                                            val c = event.changes.firstOrNull { it.id == down.id } ?: return@awaitEachGesture
+                                            if (!c.pressed) {
+                                                c.consume()
+                                                listActions.open(button.list)
+                                                return@awaitEachGesture
+                                            }
+                                            if ((c.position - down.position).getDistance() > viewConfiguration.touchSlop) return@awaitEachGesture
+                                        }
+                                    }
                                     val todo = todoAt(shown, l, down.position, this)
                                     if (todo != null) {
                                         down.consume()
                                         val up = waitForUpOrCancellation(PointerEventPass.Initial) ?: return@awaitEachGesture
                                         up.consume()
-                                        change(latest.copy(text = toggleTodoLine(latest.text, todo.index)))
+                                        change(latest.copy(text = tickedTodo(latest.text, todo.index)))
                                         return@awaitEachGesture
                                     }
                                     val s = sizes ?: return@awaitEachGesture
@@ -327,6 +358,7 @@ internal fun NoteWritingField(
                         if (live != null && sizes != null && book != null && embeds != null && l != null) {
                             EmbedLayer(live, l, window.first, window.second, sizes, book, embeds.h)
                         }
+                        if (lists != null && buttons.isNotEmpty()) ListButtonLayer(buttons, lists.h, lists.open)
                     }
                 }
             },

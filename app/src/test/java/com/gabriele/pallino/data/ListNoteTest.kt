@@ -27,6 +27,17 @@ class ListNoteTest {
     }
 
     @Test
+    fun toDosInAListThatKeepsTheTickedAtTheBottomGoThere() {
+        val s = editor()
+        val note = s.addNote(Note(NoteId(""), sid(0), "Shop", "Shop\n<!-- pallino: done-last -->\n- [ ] milk\n- [ ] bread\n- [x] eggs"))
+        s.toggleTodo(note.id, 2)
+        assertEquals("Shop\n<!-- pallino: done-last -->\n- [ ] bread\n- [x] milk\n- [x] eggs", s.note(note.id)!!.body)
+        // unticked, it goes back among the open ones (last of them)
+        s.toggleTodo(note.id, 4)
+        assertEquals("Shop\n<!-- pallino: done-last -->\n- [ ] bread\n- [ ] eggs\n- [x] milk", s.note(note.id)!!.body)
+    }
+
+    @Test
     fun extractingAListMakesSubtasksOfItsSubItems() {
         val s = editor()
         val list = s.addNote(
