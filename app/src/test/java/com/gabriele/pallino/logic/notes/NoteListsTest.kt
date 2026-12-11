@@ -1,6 +1,8 @@
 package com.gabriele.pallino.logic.notes
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Assert.assertNull
 import org.junit.Test
 
@@ -119,5 +121,73 @@ class NoteListsTest {
         assertEquals(2 to 1, list.todos to list.done)
         assertEquals("- [ ] milk\n- bread\n- [ ] eggs", withList(text, list, allUnticked(list.items)))
         assertEquals("- bread\n- [ ] milk\n- [x] eggs", text(movedItem(list.items, 0, down = true)!!))
+    }
+
+    @Test fun theLineAboveAListCanKeepItsTickedAtTheBottom() {
+        val text = "Shop\n<!-- pallino: done-last -->\n- [ ] milk\n- [ ] bread\n\n- [ ] other"
+        val (shop, other) = noteLists(text)
+        assertTrue(shop.doneLast)
+        assertEquals(text.indexOf("<!--"), shop.markStart)
+        assertFalse(other.doneLast)
+        // written any way, it is the same
+        assertTrue(noteLists("<!--Pallino: Done-Last-->\n- [ ] a").single().doneLast)
+        // not right above it, it isn't
+        assertFalse(noteLists("<!-- pallino: done-last -->\n\n- [ ] a").single().doneLast)
+    }
+
+    @Test fun aTickInAListThatKeepsThemAtTheBottomSendsItThere() {
+        val text = "<!-- pallino: done-last -->\n- [ ] milk\n  - [ ] whole\n  - [ ] skimmed\n- [ ] bread\n- [x] eggs\nAfter"
+        // milk goes down with what is under it, before eggs that was ticked already
+        assertEquals("<!-- pallino: done-last -->\n- [ ] bread\n- [x] milk\n  - [ ] whole\n  - [ ] skimmed\n- [x] eggs\nAfter", tickedTodo(text, 1))
+        // a sub-item goes down under its item
+        assertEquals("<!-- pallino: done-last -->\n- [ ] milk\n  - [ ] skimmed\n  - [x] whole\n- [ ] bread\n- [x] eggs\nAfter", tickedTodo(text, 2))
+        // unticked, it stays where it is
+        assertEquals(text.replace("[x] eggs", "[ ] eggs"), tickedTodo(text, 5))
+        // a list without the line is left in its order
+        val plain = "- [ ] a\n- [ ] b"
+        assertEquals("- [x] a\n- [ ] b", tickedTodo(plain, 0))
+    }
+
+    @Test fun numbersStayWhereTheyWereWhenTheTickedGoDown() {
+        val items = noteLists("1. [x] a\n2. [ ] b\n3. [ ] c").single().items
+        assertEquals("1. [ ] b\n2. [ ] c\n3. [x] a", text(doneLast(items)))
+    }
+
+    @Test fun thePanelWritesOrTakesAwayTheLine() {
+        val text = "Shop\n- [x] milk\n- [ ] bread"
+        val list = noteLists(text).single()
+        val on = withList(text, list, doneLast(list.items), doneLast = true)
+        assertEquals("Shop\n<!-- pallino: done-last -->\n- [ ] bread\n- [x] milk", on)
+        val again = noteLists(on).single()
+        assertEquals("Shop\n- [ ] bread\n- [x] milk", withList(on, again, again.items, doneLast = false))
+    }
+
+    @Test fun theLineIsNotATitle() {
+        assertEquals("milk, bread".substringBefore(","), com.gabriele.pallino.logic.noteTitleFrom("<!-- pallino: done-last -->\n- [ ] milk\n- [ ] bread"))
+    }
+
+    @Test fun liveHidesTheLineButWhereTheCursorIs() {
+        val text = "Shop\n<!-- pallino: done-last -->\n- [ ] milk"
+        // out of sight with its line break: the item comes right after the line above
+        val shown = LiveMarkdown.of(text).shown
+        assertFalse("<!--" in shown)
+        assertEquals(listOf("Shop", "milk"), shown.split("\n").map { it.substringAfterLast(' ') })
+        assertTrue("<!-- pallino: done-last -->" in LiveMarkdown.of(text, revealed = 1..1).shown)
+        // not above a list, it is a comment as any other
+        assertTrue("<!--" in LiveMarkdown.of("<!-- pallino: done-last -->\nwords").shown)
+    }
+
+    @Test fun deletingNextToTheHiddenLineJoinsTheLinesSeen() {
+        val text = "Shop\n<!-- pallino: done-last -->\n- [ ] milk"
+        val live = LiveMarkdown.of(text)
+        val lineBreak = text.indexOf("\n- [ ]")
+        // Backspace at the start of the first item
+        assertEquals("Shop- [ ] milk" to 4, live.keptWhole(text, text.removeRange(lineBreak, lineBreak + 1), lineBreak))
+        // Delete at the end of the line above
+        assertEquals("Shop- [ ] milk" to 4, live.keptWhole(text, text.removeRange(4, 5), 4))
+        // at the top of the text, nothing goes
+        val top = "<!-- pallino: done-last -->\n- [ ] milk"
+        val at = top.indexOf("\n")
+        assertEquals(top to at + 1, LiveMarkdown.of(top).keptWhole(top, top.removeRange(at, at + 1), at))
     }
 }

@@ -65,7 +65,7 @@ import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.collectLatest
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.runtime.derivedStateOf
-import com.gabriele.pallino.logic.toggleTodoLine
+import com.gabriele.pallino.logic.notes.tickedTodo
 import com.gabriele.pallino.ui.WritingGutter
 import com.gabriele.pallino.ui.reachIntoMargin
 
@@ -275,7 +275,7 @@ internal fun NoteWritingField(
             visualTransformation = coloured,
             onValueChange = { v ->
                 // a key that would break a part drawn whole takes it all, or leaves it be
-                val kept = if (sizes != null) liveNow?.keptWhole(latest.text, v.text, v.selection.start) else null
+                val kept = liveNow?.keptWhole(latest.text, v.text, v.selection.start)
                 onValueChange(if (kept == null) v else TextFieldValue(kept.first, TextRange(kept.second)))
             },
             textStyle = textStyle,
@@ -333,7 +333,7 @@ internal fun NoteWritingField(
                                         down.consume()
                                         val up = waitForUpOrCancellation(PointerEventPass.Initial) ?: return@awaitEachGesture
                                         up.consume()
-                                        change(latest.copy(text = toggleTodoLine(latest.text, todo.index)))
+                                        change(latest.copy(text = tickedTodo(latest.text, todo.index)))
                                         return@awaitEachGesture
                                     }
                                     val s = sizes ?: return@awaitEachGesture

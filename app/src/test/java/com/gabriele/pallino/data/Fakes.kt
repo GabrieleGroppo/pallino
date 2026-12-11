@@ -120,7 +120,7 @@ class FakeNoteRepository(notes: List<Note> = emptyList()) : NoteRepository {
     override suspend fun merge(keepId: NoteId, otherId: NoteId): com.gabriele.pallino.data.notes.MergeResult? = null
     override suspend fun saveAsTemplate(id: NoteId) = notes.value.firstOrNull { it.id == id && !it.isTemplate }?.let { add(it.copy(type = NoteType.Template)) }
     override suspend fun useTemplate(id: NoteId) = notes.value.firstOrNull { it.id == id && it.isTemplate }?.let { add(it.copy(type = NoteType.Note)) }
-    override suspend fun toggleTodo(id: NoteId, line: Int) = change(id) { it.copy(body = com.gabriele.pallino.logic.toggleTodoLine(it.body, line)) }
+    override suspend fun toggleTodo(id: NoteId, line: Int) = change(id) { it.copy(body = com.gabriele.pallino.logic.notes.tickedTodo(it.body, line)) }
 }
 
 class FakeSpaceRepository(spaces: List<Space> = emptyList()) : SpaceRepository {

@@ -63,7 +63,8 @@ internal fun listButtons(
         val height = ButtonHeight.toPx()
         lists.filter(::hasButton).map { list ->
             val count = if (list.todos > 0) "${list.done}/${list.todos}" else null
-            val w = (ButtonPad * 2 + ButtonIcon).toPx() + (count?.let { ButtonGap.toPx() + measurer.measure(it, CountStyle).size.width } ?: 0f)
+            val w = (ButtonPad * 2 + ButtonIcon).toPx() + (count?.let { ButtonGap.toPx() + measurer.measure(it, CountStyle).size.width } ?: 0f) +
+                (if (list.doneLast) (ButtonGap + ButtonIcon).toPx() else 0f)
             val line = layout.getLineForOffset(live.toShown(list.start).coerceIn(0, n))
             val middle = (layout.getLineTop(line) + layout.getLineBottom(line)) / 2
             ListButton(list, Rect(width - w, middle - height / 2, width, middle + height / 2), count)
@@ -95,7 +96,8 @@ internal fun ListButtonLayer(buttons: List<ListButton>, h: Header, onOpen: (Note
                     .padding(horizontal = ButtonPad)
                     .semantics {
                         role = Role.Button
-                        contentDescription = if (b.list.todos > 0) "List, ${b.list.done} of ${b.list.todos} done" else "Move the list's items"
+                        contentDescription = (if (b.list.todos > 0) "List, ${b.list.done} of ${b.list.todos} done" else "Move the list's items") +
+                            if (b.list.doneLast) ", checked to the bottom" else ""
                         onClick {
                             onOpen(b.list)
                             true
@@ -105,6 +107,8 @@ internal fun ListButtonLayer(buttons: List<ListButton>, h: Header, onOpen: (Note
                 horizontalArrangement = Arrangement.spacedBy(ButtonGap),
             ) {
                 val ink = if (all) h.onStrong else h.fg.copy(alpha = 0.75f)
+                // the ticked go to the bottom by themselves
+                if (b.list.doneLast) Icon(AppIcons.ArrowDown, null, tint = ink, modifier = Modifier.size(ButtonIcon))
                 Icon(if (b.count != null) AppIcons.ListCheck else AppIcons.Grip, null, tint = ink, modifier = Modifier.size(ButtonIcon))
                 b.count?.let { Text(it, style = CountStyle, color = ink, maxLines = 1, softWrap = false) }
             }

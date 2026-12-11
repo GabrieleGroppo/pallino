@@ -20,6 +20,13 @@ Tests, docs, refactors and CI get no line.
 
 ### Added
 
+- A list's panel has Checked to the bottom: from then on, a to-do ticked in that list goes to the bottom by itself (with
+  the items under it), as in a shopping list, wherever it is ticked; its button shows an arrow. The list keeps it in a
+  comment on the line above it (`<!-- pallino: done-last -->`), out of sight in Live (but on the cursor's line), the
+  preview, other apps and older versions.
+
+### Added
+
 - A list in a note has a button beside it while the note is written: for to-dos it says how many are ticked ("2/5").
   A tap opens the list in a panel from the top, where its items are ticked, moved by their handle with the items under
   them, and all unticked at once with Uncheck all.

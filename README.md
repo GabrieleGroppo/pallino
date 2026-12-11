@@ -101,7 +101,15 @@ Room (SQLite) sul telefono. La rete serve alle anteprime web dei bookmark, all'A
   spuntati ("2/5", piena quando lo sono tutti), altrimenti è una maniglia. Un tocco apre la lista nel pannello che scende
   dall'alto, come una tabella: un elemento per riga, da spuntare e da spostare con la sua maniglia (con TalkBack *Move
   up* / *Move down*) insieme ai suoi sotto-elementi, che restano sotto di lui; i numeri si riscrivono nel nuovo ordine.
-  *Uncheck all* toglie tutte le spunte. Chiuso il pannello (la spunta, Indietro, un tocco sotto), la lista torna nel
+  *Uncheck all* toglie tutte le spunte. **Checked to the bottom** fa della lista una lista della spesa: da allora un
+  to-do spuntato, ovunque lo si spunti (nel testo, col lucchetto, nel pannello), scende in fondo con i suoi
+  sotto-elementi, dopo quelli ancora da fare e prima di quelli già spuntati (un sotto-elemento dentro il suo gruppo); tolta
+  la spunta, torna ultimo tra quelli da fare. La lista lo ricorda in una riga sopra di sé, un commento
+  (`<!-- pallino: done-last -->`, `DONE_LAST` in `logic/notes/NoteLists.kt`), che non si vede: in Live sparisce col suo a
+  capo (scritta com'è solo sulla riga del cursore, o in Markdown) e a dirlo è una freccia ↓ sul pulsante della lista;
+  l'anteprima, le altre app e le versioni precedenti non la mostrano e lasciano la lista com'è. Backspace all'inizio del
+  primo elemento, o Canc alla fine della riga sopra, uniscono le due righe che si vedono e la riga nascosta va con loro.
+  Spegnere l'interruttore toglie la riga. Chiuso il pannello (la spunta, Indietro, un tocco sotto), la lista torna nel
   testo com'è, un solo passo di *Undo*. Un elenco è fatto di righe di elementi una dopo l'altra (con le righe rientrate
   che continuano un elemento); una riga vuota, un paragrafo o un blocco di codice lo chiudono (`logic/notes/NoteLists.kt`).
   Tabelle come su GitHub: `| A | B |`, sotto `|---|--:|` (`:-:` al centro, `--:` a destra), poi le righe; in anteprima

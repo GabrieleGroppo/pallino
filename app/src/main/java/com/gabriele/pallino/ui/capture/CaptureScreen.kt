@@ -166,7 +166,7 @@ import com.gabriele.pallino.ui.notes.PickerLayer
 import com.gabriele.pallino.ui.notes.NotePreview
 import com.gabriele.pallino.ui.notes.NoteText
 import com.gabriele.pallino.logic.listItems
-import com.gabriele.pallino.logic.toggleTodoLine
+import com.gabriele.pallino.logic.notes.tickedTodo
 import com.gabriele.pallino.logic.notes.startLine
 import androidx.compose.foundation.layout.RowScope
 import java.time.LocalDate
@@ -1093,7 +1093,7 @@ fun CaptureScreen(
                                 }
                             } else {
                                 NotePreview(body, h, Modifier.weight(1f).padding(top = 4.dp)) { line ->
-                                    state.body = state.body.withText(toggleTodoLine(state.body.text, line))
+                                    state.body = state.body.withText(tickedTodo(state.body.text, line))
                                 }
                             }
                         }
