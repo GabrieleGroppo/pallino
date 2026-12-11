@@ -12,10 +12,10 @@ beforeEach(() => {
 });
 
 describe('how a note is shown (NoteModeRepository)', () => {
-	it('is its kind’s until one is chosen: lists and bookmarks locked, the rest written, Live', () => {
+	it('is its kind’s until one is chosen: bookmarks locked, the rest written, Live (a list made before too, a note now)', () => {
 		expect(modeOf('note')).toEqual({ locked: false, writing: 'live' });
 		expect(modeOf('template')).toEqual({ locked: false, writing: 'live' });
-		expect(modeOf('list')).toEqual({ locked: true, writing: 'live' });
+		expect(modeOf('list')).toEqual({ locked: false, writing: 'live' });
 		expect(readMode('b', 'bookmark')).toEqual({ locked: true, writing: 'live' });
 	});
 
@@ -25,7 +25,7 @@ describe('how a note is shown (NoteModeRepository)', () => {
 		expect(readMode('a', 'note')).toEqual({ locked: false, writing: 'markdown' });
 		expect(readMode('b', 'note')).toEqual({ locked: true, writing: 'live' });
 		forgetModes('a');
-		expect(readMode('a', 'list')).toEqual({ locked: true, writing: 'live' });
+		expect(readMode('a', 'bookmark')).toEqual({ locked: true, writing: 'live' });
 		forgetModes();
 		expect(store.has(MODES_KEY)).toBe(false);
 	});
