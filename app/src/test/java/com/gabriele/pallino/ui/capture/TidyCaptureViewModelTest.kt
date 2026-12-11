@@ -73,7 +73,7 @@ class TidyCaptureViewModelTest {
         val model = CaptureViewModel(
             tasks, FakeNoteRepository(), spaces, projects, FakePlaceRepository(),
             settings, messages, tidy = TidyTask(settings, ai, clock, Installed(), spaces = spaces, projects = projects),
-            background = backgroundScope,
+            background = backgroundScope, clock = clock,
         )
         models.put("capture", model)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { model.uiState.collect() }

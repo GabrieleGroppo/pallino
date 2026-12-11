@@ -144,6 +144,8 @@ class CaptureViewModel(
      * comes all the same). The ViewModel's own when none is given.
      */
     private val background: CoroutineScope? = null,
+    /** What "today" and "tomorrow" are in tasks heard: the same day Tidy reads them on. */
+    private val clock: java.time.Clock = java.time.Clock.systemDefaultZone(),
 ) : ViewModel() {
     /** What is being written: here it outlasts the screen, which is built again when the phone turns. */
     val draft = CaptureState()
@@ -243,7 +245,7 @@ class CaptureViewModel(
                 is CaptureAction.NoteWritten -> saving.withLock { notes.add(action.note) }
                 is CaptureAction.TasksHeard -> s.space?.let { space ->
                     action.texts.forEach { text ->
-                        val parse = TaskParse(text, s.placeNames, dayParts = s.preferences.dayParts)
+                        val parse = TaskParse(text, s.placeNames, java.time.LocalDateTime.now(clock), s.preferences.dayParts)
                         tidyOnSave(save(withProject(parse.toTask(space.id), parse.projectToken)), text, s.placeNames)
                     }
                 }
