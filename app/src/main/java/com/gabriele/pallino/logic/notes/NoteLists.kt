@@ -5,8 +5,16 @@ package com.gabriele.pallino.logic.notes
  * with the items under it and the lines that go on with its words (indented, not items themselves). A blank line, a
  * line that is not an item, or a code block ends it. [items] are in the order they are written; [start] and [end]
  * (not included) are where it is in the text, without the line break after it.
+ *
+ * [markStart]: where the line right above it starts when that line is [DONE_LAST], which keeps its ticked items at the
+ * bottom (null without it). A comment, it isn't seen in the preview, nor by GitHub, Obsidian or older Pallinos.
  */
-data class NoteList(val start: Int, val end: Int, val firstLine: Int, val items: List<NoteListItem>) {
+data class NoteList(
+    val start: Int, val end: Int, val firstLine: Int, val items: List<NoteListItem>, val markStart: Int? = null,
+) {
+    /** Its ticked items go to the bottom by themselves ([DONE_LAST] above it). */
+    val doneLast: Boolean get() = markStart != null
+
     /** The to-dos among its items, at any depth, and how many of them are ticked. */
     val todos: Int get() = items.count { it.todo }
     val done: Int get() = items.count { it.done }
@@ -79,6 +87,9 @@ private fun indentOf(line: String): Int {
 /** What kind of mark an item's line has: its bullet ('-', '*', '+'), or for a number what follows it ('.', ')'). */
 private fun markKind(line: String): Char = itemRe.matchEntire(line)!!.groupValues[2].last()
 
+/** Whether [line] is an item of a list. */
+internal fun isItemLine(line: String) = isItem(line)
+
 private fun isItem(line: String) = itemRe.matches(line) && !ruleLineRe.matches(line)
 
 /** The lists written in [text], in the order they come. */
@@ -119,7 +130,8 @@ fun noteLists(text: String): List<NoteList> {
             } else break
         }
         val last = i - 1
-        out.add(NoteList(starts[first], starts[last] + lines[last].length, first, items))
+        val mark = (first - 1).takeIf { it >= 0 && !fenced[it] && doneLastRe.matches(lines[it]) }?.let { starts[it] }
+        out.add(NoteList(starts[first], starts[last] + lines[last].length, first, items, mark))
     }
     return out
 }
@@ -204,5 +216,52 @@ fun reordered(items: List<NoteListItem>, order: List<Int>): List<NoteListItem> {
 fun allUnticked(items: List<NoteListItem>): List<NoteListItem> = items.map { it.ticked(false) }
 
 /** [text] with [list] written as [items] are now; the rest of the text as it was. */
-fun withList(text: String, list: NoteList, items: List<NoteListItem>): String =
-    text.replaceRange(list.start, list.end, items.flatMap { it.lines }.joinToString("\n"))
+fun withList(text: String, list: NoteList, items: List<NoteListItem>, doneLast: Boolean = list.doneLast): String =
+    text.replaceRange(
+        list.markStart ?: list.start, list.end,
+        (if (doneLast) DONE_LAST + "\n" else "") + items.flatMap { it.lines }.joinToString("\n"),
+    )
+
+/**
+ * The line above a list that keeps its ticked items at the bottom, as a shopping list does: a Markdown comment, so the
+ * preview, other apps and older versions of Pallino show nothing (they leave the list as it is).
+ */
+const val DONE_LAST = "<!-- pallino: done-last -->"
+
+/** Whether [line] is [DONE_LAST], however its spaces and capitals are written. */
+internal fun isDoneLastLine(line: String) = doneLastRe.matches(line)
+
+private val doneLastRe = Regex("^\\s*<!--\\s*pallino:\\s*done-last\\s*-->\\s*$", RegexOption.IGNORE_CASE)
+
+/**
+ * [items] with the ticked ones at the bottom, each in the order it had: under each item, and in the list itself, those
+ * not ticked (or without a box) first. An item goes down with the items under it; numbers stay where they were.
+ */
+fun doneLast(items: List<NoteListItem>): List<NoteListItem> = reordered(items, doneLastOrder(items))
+
+/** The order of [doneLast]: for each place, the index the item there had. */
+fun doneLastOrder(items: List<NoteListItem>): List<Int> {
+    val parents = parentsOf(items)
+    val children = HashMap<Int, MutableList<Int>>()
+    items.indices.forEach { children.getOrPut(parents[it]) { mutableListOf() }.add(it) }
+    val order = ArrayList<Int>(items.size)
+    fun visit(parent: Int) {
+        children[parent]?.sortedBy { items[it].done }?.forEach {
+            order.add(it)
+            visit(it)
+        }
+    }
+    visit(-1)
+    return order
+}
+
+/**
+ * [text] with the box of the to-do on [line] ticked or unticked; in a list that keeps its ticked items at the bottom
+ * ([DONE_LAST]), they go there. A line without a box leaves the text as it was.
+ */
+fun tickedTodo(text: String, line: Int): String {
+    val ticked = com.gabriele.pallino.logic.toggleTodoLine(text, line)
+    if (ticked == text) return text
+    val list = noteLists(ticked).firstOrNull { it.doneLast && line in it.firstLine until it.firstLine + it.lines.size } ?: return ticked
+    return withList(ticked, list, doneLast(list.items))
+}

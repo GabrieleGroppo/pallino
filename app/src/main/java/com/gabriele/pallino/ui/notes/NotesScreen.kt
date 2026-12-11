@@ -92,6 +92,7 @@ import com.gabriele.pallino.logic.notes.rewritten
 import com.gabriele.pallino.logic.notes.formulaMarkdown
 import com.gabriele.pallino.logic.notes.formulaStarted
 import com.gabriele.pallino.logic.notes.LiveMarkdown
+import com.gabriele.pallino.logic.notes.DONE_LAST
 import com.gabriele.pallino.logic.notes.NoteList
 import com.gabriele.pallino.logic.notes.NoteListItem
 import com.gabriele.pallino.logic.notes.withList
@@ -775,15 +776,18 @@ fun NoteDetailScreen(
 
     /** [e] taken away, with Undo; a formula just started, its "$$" only. */
     /** [items], what a list's panel made of [list]: one step to undo; the cursor stays by the words it was by. */
-    fun fromListPanel(list: NoteList, items: List<NoteListItem>) {
+    fun fromListPanel(list: NoteList, items: List<NoteListItem>, doneLast: Boolean) {
         listPanel = null
         if (panelFromWriting) runCatching { bodyFocus.requestFocus() }
         // the text changed under the panel: the list is not where it was
         if (body.text.length < list.end || body.text.substring(list.start, list.end) != list.lines.joinToString("\n")) return
-        val next = withList(body.text, list, items)
+        val next = withList(body.text, list, items, doneLast)
         if (next == body.text) return
         val delta = next.length - body.text.length
-        fun moved(i: Int) = (if (i >= list.end) i + delta else if (i > list.start) list.start else i).coerceIn(0, next.length)
+        // a cursor in the list goes to its first item, past the line that keeps the ticked at the bottom
+        val from = list.markStart ?: list.start
+        val first = from + if (doneLast) DONE_LAST.length + 1 else 0
+        fun moved(i: Int) = (if (i >= list.end) i + delta else if (i >= from) first else i).coerceIn(0, next.length)
         write(TextFieldValue(next, TextRange(moved(body.selection.start), moved(body.selection.end))), step = true)
     }
 

@@ -48,7 +48,9 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import com.gabriele.pallino.logic.notes.NoteList
 import com.gabriele.pallino.logic.notes.NoteListItem
+import com.gabriele.pallino.logic.notes.DONE_LAST
 import com.gabriele.pallino.logic.notes.allUnticked
+import com.gabriele.pallino.logic.notes.doneLastOrder
 import com.gabriele.pallino.logic.notes.listMove
 import com.gabriele.pallino.logic.notes.reordered
 import com.gabriele.pallino.ui.AppIcons
@@ -57,18 +59,20 @@ import com.gabriele.pallino.ui.theme.Header
 
 /**
  * The panel of a list of a note ([list]; null: closed), coming down from the top of the page as a table's does: its
- * items in a row each, to tick and to move by their handle (with the items under them), and Uncheck all for its to-dos.
- * Closing it (its tick, Back, a tap under it) gives the items as they are now ([onDone]).
+ * items in a row each, to tick and to move by their handle (with the items under them), and for its to-dos Uncheck all
+ * and Checked to the bottom, which keeps the ticked ones there from then on (the list's [DONE_LAST] line). Closing it
+ * (its tick, Back, a tap under it) gives the items as they are now, and whether they keep the ticked at the bottom
+ * ([onDone]).
  */
 @Composable
-internal fun ListPanel(list: NoteList?, h: Header, onDone: (NoteList, List<NoteListItem>) -> Unit) {
+internal fun ListPanel(list: NoteList?, h: Header, onDone: (NoteList, List<NoteListItem>, Boolean) -> Unit) {
     // the last one opened, so that it goes away as it came
     var last by remember { mutableStateOf(list) }
     if (list != null) last = list
     val shown = last ?: return
     val edit = remember(shown) { ListPanelEdit(shown) }
     fun done() {
-        list?.let { onDone(it, edit.items()) }
+        list?.let { onDone(it, edit.items(), edit.doneLast) }
     }
     TopPanel(open = list != null, h, onDismiss = ::done) {
         Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -83,11 +87,14 @@ internal fun ListPanel(list: NoteList?, h: Header, onDone: (NoteList, List<NoteL
                 androidx.compose.runtime.key(row.id) { ListPanelRow(edit, row, h) }
             }
         }
-        if (edit.todos > 0) {
+        if (edit.todos > 0) Row(
+            Modifier.fillMaxWidth().padding(top = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
             val can = edit.done > 0
             Row(
                 Modifier
-                    .padding(top = 10.dp)
                     .widthIn(min = 48.dp)
                     .clip(RoundedCornerShape(20.dp))
                     .background(h.fill.copy(alpha = h.fill.alpha * if (can) 1f else 0.4f))
@@ -99,6 +106,20 @@ internal fun ListPanel(list: NoteList?, h: Header, onDone: (NoteList, List<NoteL
                 val alpha = if (can) 1f else 0.4f
                 Icon(AppIcons.Checkbox, null, tint = h.fg.copy(alpha = alpha), modifier = Modifier.size(16.dp))
                 Text("Uncheck all", color = h.fg.copy(alpha = alpha), fontSize = 14.sp)
+            }
+            // the ticked at the bottom, from now on: as a shopping list
+            Row(
+                Modifier
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(if (edit.doneLast) h.strong else h.fill)
+                    .toggleable(value = edit.doneLast, role = Role.Switch) { edit.keepDoneLast(it) }
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                val ink = if (edit.doneLast) h.onStrong else h.fg
+                Icon(AppIcons.ArrowDown, null, tint = ink, modifier = Modifier.size(16.dp))
+                Text("Checked to the bottom", color = ink, fontSize = 14.sp)
             }
         }
     }
@@ -117,12 +138,34 @@ private class ListPanelEdit(list: NoteList) {
 
     fun items(): List<NoteListItem> = rows.map { it.item }
 
+    /** The ticked items go to the bottom by themselves. */
+    var doneLast by mutableStateOf(list.doneLast)
+        private set
+
     fun toggle(row: Row) {
-        if (row.item.todo) row.item = row.item.ticked(!row.item.done)
+        if (!row.item.todo) return
+        row.item = row.item.ticked(!row.item.done)
+        if (doneLast) sinkDone()
     }
 
     fun untickAll() {
         allUnticked(items()).forEachIndexed { i, it -> rows[i].item = it }
+    }
+
+    fun keepDoneLast(on: Boolean) {
+        doneLast = on
+        if (on) sinkDone()
+    }
+
+    /** The ticked items at the bottom, the rows keeping their ids. */
+    private fun sinkDone() {
+        val order = doneLastOrder(items())
+        if (order == rows.indices.toList()) return
+        val sorted = reordered(items(), order)
+        val moved = order.map { rows[it] }
+        rows.clear()
+        rows.addAll(moved)
+        sorted.forEachIndexed { i, it -> rows[i].item = it }
     }
 
     /** While an item is dragged: the rows moving (the item and the ones under it), and how far from their place. */
