@@ -35,10 +35,11 @@ Stato, misure, differenze dal piano e dall'app Android (sessione di test dell'8 
   apre il suo menu, e muovendo il dito la si porta in un'altra colonna. Le frecce vanno su e giù per una colonna e da
   una colonna all'altra. Gli stessi filtri della lista; resta scelta sul computer. Una colonna disegna le prime schede
   e le altre man mano che la si scorre: 10.000 task restano rapide.
-- **Due sezioni**, Tasks e Notes. Le liste e i bookmark sono note, come sul telefono (una lista a caselle, a puntini o
-  numerata: si sceglie in Add e nel suo menu ⋯): le schede di Notes (*All*,
-  *Notes*, *Lists*, *Bookmarks*, con i conteggi) le filtrano; `/lists` e `/bookmarks` portano lì.
-- **Selettore degli spazi** (`S`): in cima alla barra laterale. La vista (Today, Lists, l'archivio…) resta cambiando
+- **Due sezioni**, Tasks e Notes. I bookmark sono note, come sul telefono: le schede di Notes (*All*, *Notes*,
+  *Bookmarks*, con i conteggi) li filtrano; `/bookmarks` porta lì. Le **liste** non sono più un tipo a sé: un elenco si
+  scrive in una nota (con il suo pulsante, sotto). Quelle fatte prima restano, fra le note, e si aprono come note: il
+  testo in Live, il titolo è il loro nome (⋯ → *Rename*); nei dati restano liste, per il telefono. `/lists` porta a Notes.
+- **Selettore degli spazi** (`S`): in cima alla barra laterale. La vista (Today, Bookmarks, l'archivio…) resta cambiando
   spazio; lo spazio scelto resta aprendo una nota o il Profilo, e al prossimo avvio. La cornice prende una sfumatura del
   suo colore. Nella barra i progetti dello spazio scelto lì; con *All spaces* ogni spazio con i suoi progetti sotto (si
   chiude con la sua freccia e resta chiuso), e l'elenco resta anche aprendone uno: il selettore cambia solo da sé.
@@ -80,15 +81,19 @@ Stato, misure, differenze dal piano e dall'app Android (sessione di test dell'8 
   su un tag che lì non c'è non si vede. Vanno nei backup, con quelli del telefono.
 - **Notes**: schede (Pinned e Others) o una nota per riga (*Grid | List*, sul telefono ⋯ → *Show as list*), filtri Pinned, With unchecked items, tag e checklist; la **nota** in una vista veloce sopra la lista (sul computer), a tutta pagina (*Quick view* o *Whole page* nella sua barra: le prossime si aprono così) o **due note affiancate** con la maniglia
   per ridimensionarle. Una nota è il suo testo, senza titolo sopra: il primo `# titolo` lo apre, nella scheda e nella
-  riga; il nome (del file, per Search e per le task) segue il testo finché ⋯ → *Rename* non gliene dà un altro. Una
-  lista ha il titolo sopra le voci. La nota si apre **già scritta come si vede** (*Live*): titoli, stili, link, punti,
+  riga; il nome (del file, per Search e per le task) segue il testo finché ⋯ → *Rename* non gliene dà un altro. La nota si apre **già scritta come si vede** (*Live*): titoli, stili, link, punti,
   citazioni, linee e to-do da spuntare; come in Obsidian, sulla riga del cursore si vedono deboli i segni che la
   formattano (`**`, `-`, `$`, i recinti ```` ``` ````, `$$`), altrove la riga è disegnata. Codice, diagrammi e formule si
   scrivono **lì dove sono**, coi loro segni (il clic mette il cursore dove si è cliccato, le frecce e Backspace ci
   entrano; sotto un `$$` la formula disegnata mentre si scrive); solo una **tabella** si apre nel suo editor che scende
-  dall'alto (righe, colonne, celle). Il
-  **lucchetto** in alto la lascia solo da leggere (l'anteprima, dove i to-do si spuntano ancora); ⋯ sceglie *Preview*,
-  *Live* o *Markdown* (com'è scritto), e la nota resta così in questo browser. Liste e bookmark si aprono chiusi. `E`
+  dall'alto (righe, colonne, celle). Accanto a ogni **elenco** (almeno due elementi o un to-do) c'è una pillola, a destra
+  della sua prima riga: per i to-do dice quanti sono spuntati ("2/5", piena quando lo sono tutti), altrimenti è una
+  maniglia. Un clic apre la lista nel pannello che scende dall'alto: un elemento per riga, da spuntare e da spostare con
+  la sua maniglia (trascinandola, o `↑`/`↓` su di lei) insieme ai suoi sotto-elementi; i numeri restano al loro posto;
+  *Uncheck all* toglie tutte le spunte. Chiuso (la spunta, `Esc`, un clic sotto) la lista torna nel testo, un solo passo
+  di `Ctrl Z`. In alto ci sono solo il
+  **lucchetto**, che la lascia solo da leggere (l'anteprima, dove i to-do si spuntano ancora), e ⋯: *Pin* e *Archive*
+  per primi, poi *Preview*, *Live* o *Markdown* (com'è scritto), e la nota resta così in questo browser. Liste e bookmark si aprono chiusi. `E`
   la apre per scrivere. Anteprima Markdown costruita come nodi DOM (mai HTML dal testo); **formule** `$…$` e `$$…$$`
   disegnate con KaTeX come sul telefono (caricato alla prima formula): come la libreria dell'app, anche una formula
   scritta a metà o con un comando sconosciuto si disegna, mai come errore; chimica con `\ce`; **diagrammi**
@@ -118,7 +123,7 @@ Stato, misure, differenze dal piano e dall'app Android (sessione di test dell'8 
   pallino che passa per i colori di tutti.
 - **Spaces** (`/spaces`, dalla matita nella barra o da *Manage spaces* nel selettore): gli spazi uno sotto l'altro; aprendone
   uno, nome, colore, cosa conta, progetti, persone, condivisione, ordine, cancellazione.
-- **Add** (`N`): task, nota, lista o bookmark, nello spazio e nel progetto mostrati; lo spazio si sceglie da un menu,
+- **Add** (`N`): task, nota o bookmark, nello spazio e nel progetto mostrati; lo spazio si sceglie da un menu,
   ognuno col suo colore. Quello che è scritto resta finché non lo salvi (anche chiudendo Add o ricaricando), **Clear**
   lo svuota. Ciò che legge in una task è colorato mentre si scrive (un giorno blu, una priorità rossa, un `#tag`
   viola…), e ciò che non sa leggere resta nel titolo, come sul telefono (`31/02`, `13pm`, `a@b.com`, `in the
@@ -127,9 +132,9 @@ Stato, misure, differenze dal piano e dall'app Android (sessione di test dell'8 
   aprono le loro scelte sopra la barra (*Remove* toglie ciò che è scritto) e scrivono nella task ciò che si
   scriverebbe; promemoria, durata, tag, persona e luogo vi iniziano il loro `;`, `~`, `#`, `@` o `at`, e le scelte
   seguono ciò che si scrive dopo, come scrivendoli a mano; *Undo* e *Redo*. Una nota si scrive con l'editor della sua
-  pagina (Live, la sua barra), senza titolo; una lista col suo titolo e lo stile nella barra. Suggerimenti
-  dopo `&` (progetti) e `@` (persone); `/` o `\` e il nome di uno spazio lo portano lì; `tt`, `nn`, `ll`, `bb` seguiti da
-  uno spazio ne fanno una task, una nota, una lista, un bookmark, con ciò che era scritto (`Backspace` subito dopo
+  pagina (Live, la sua barra), senza titolo. Suggerimenti
+  dopo `&` (progetti) e `@` (persone); `/` o `\` e il nome di uno spazio lo portano lì; `tt`, `nn`, `bb` seguiti da
+  uno spazio ne fanno una task, una nota, un bookmark, con ciò che era scritto (`Backspace` subito dopo
   rimette le lettere). La (i) in alto, o `Ctrl /`, apre la guida: la racconta Pallino, la mascotte. **Search** (`Ctrl K` o `/`): task e note, anche
   "due this week", "assigned to me", il nome di uno spazio; sotto ogni nota trovata, la riga dove compare la parola.
   Le note si cercano in un indice FTS5 (trigrammi: una parola si trova anche dentro un'altra, come sul telefono).
