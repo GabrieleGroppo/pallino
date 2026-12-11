@@ -216,7 +216,7 @@ class NotesViewModelTest {
     @Test fun aKeptFilterIsRenamedAndADeletedOneComesBackInItsPlace() = runTest {
         val model = model()
         act(model, NotesAction.FiltersChanged(NoteFilters(tag = "home")), NotesAction.FilterSaved("Home"))
-        act(model, NotesAction.FiltersChanged(NoteFilters(kind = NoteKind.Lists)), NotesAction.FilterSaved("Lists"))
+        act(model, NotesAction.FiltersChanged(NoteFilters(kind = NoteKind.Bookmarks)), NotesAction.FilterSaved("Lists"))
         val first = model.uiState.value.savedFilters.first()
         act(model, NotesAction.SavedFilterRenamed(first.id, "At home"))
         assertEquals(listOf("At home", "Lists"), model.names())

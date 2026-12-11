@@ -38,9 +38,9 @@ import com.gabriele.pallino.ui.capture.quickToggleLabel
 import com.gabriele.pallino.ui.capture.quickToggleModes
 import com.gabriele.pallino.ui.theme.Ink
 
-/** Whether [t] shows at all, with the switches of Quick toggles: Project and Style are "under the text", the rest shortcuts. */
+/** Whether [t] shows at all, with the switches of Quick toggles: Project is "under the text", the rest shortcuts. */
 private fun shown(t: QuickToggle, underText: Boolean, shortcuts: Boolean) =
-    if (t == QuickToggle.Project || t == QuickToggle.Style) underText else shortcuts
+    if (t == QuickToggle.Project) underText else shortcuts
 
 /** The row always shown on Add in [mode]: the first two toggles it has, in [order]. */
 internal fun firstRow(order: QuickToggleOrder, mode: AddMode, underText: Boolean = true, shortcuts: Boolean = true): List<QuickToggle> =

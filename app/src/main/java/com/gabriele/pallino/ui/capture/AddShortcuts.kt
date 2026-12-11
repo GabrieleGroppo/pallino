@@ -46,7 +46,7 @@ private val SPACES = Regex("\\s+")
 
 
 /** What a quick toggle for what is typed opens: a sheet from a tile, or its choices above a task's bar; they write it in the text. */
-internal enum class Shortcut { Date, Priority, Reminder, Deadline, Duration, Tags, Person, Place, Repeat, InsertDate, Template, ListStyle }
+internal enum class Shortcut { Date, Priority, Reminder, Deadline, Duration, Tags, Person, Place, Repeat, InsertDate, Template }
 
 /** What Repeat offers, as it is written. */
 private val REPEATS = listOf(
@@ -106,7 +106,6 @@ internal fun shortcutTiles(
             },
         ).toMap()
         AddMode.Bookmark -> mapOf(tagsTile(noteTags(state.body.text), open, opened), date)
-        AddMode.List -> mapOf(tagsTile(noteTags(state.title.text), open, opened), date)
     }
 }
 
@@ -122,7 +121,7 @@ private fun CaptureState.writeTask(s: String) {
 }
 
 /**
- * What [shortcut] offers, writing in what [state] holds (a task's text, a note's text, a list's title). [pickDay] and
+ * What [shortcut] offers, writing in what [state] holds (a task's text, a note's text). [pickDay] and
  * [pickTime] open the calendar and the clock, with what to do with the day or time picked; [close] closes what it is
  * shown in.
  */
@@ -135,18 +134,15 @@ internal fun shortcutContent(
 ): ShortcutContent {
     fun task(s: String) = state.writeTask(s)
     val days = listOf("Today" to "today", "Tomorrow" to "tomorrow")
-    // a note's text and a bookmark's notes, or a list's title: the same choices as on a note's page
+    // a note's text and a bookmark's notes: the same choices as on a note's page
     fun textChoice(c: TextChoice): ShortcutContent {
-        val list = mode == AddMode.List
         return textChoices(
-            c, if (list) state.title else state.body,
+            c, state.body,
             write = { v ->
-                if (list) state.title = v else {
-                    state.preview = false
-                    state.body = v
-                }
+                state.preview = false
+                state.body = v
             },
-            atEnd = list, spaceTags = ui.tags, templates = usableTemplates(ui), spaces = ui.spaces, clock = clock,
+            atEnd = false, spaceTags = ui.tags, templates = usableTemplates(ui), spaces = ui.spaces, clock = clock,
             pickDay = pickDay, close = close,
         )
     }
@@ -253,7 +249,6 @@ internal fun shortcutContent(
             )
         }
         // a list's ticks, dots or numbers
-        Shortcut.ListStyle -> listStyleChoices(state.list.style) { state.list.style = it }
         Shortcut.InsertDate -> textChoice(TextChoice.Date)
         Shortcut.Template -> textChoice(TextChoice.Template)
     }

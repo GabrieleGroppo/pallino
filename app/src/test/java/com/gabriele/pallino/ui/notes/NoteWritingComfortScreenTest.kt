@@ -211,28 +211,6 @@ class NoteWritingComfortScreenTest {
         rule.onNodeWithText("Paragraph 1 of the thesis notes.").assertIsDisplayed()
     }
 
-    @Test fun aListComesBackToItsItemComfortablyWithTheKeyboardAndInPreview() {
-        open(list, NoteType.List, kept = NoteCursor(2, item = 34))
-        // the preview starts from the item
-        rule.waitUntil(5_000) { rule.onAllNodesWithText("Item 35").fetchSemanticsNodes().isNotEmpty() }
-        rule.onNodeWithText("Item 35").assertIsDisplayed()
-        rule.startWriting()
-        rule.waitUntil(5_000) { runCatching { rule.onNodeWithText("Item 35").assertIsFocused() }.isSuccess }
-        fun assertItemComfortable(what: String) {
-            rule.waitForIdle()
-            val node = rule.onNodeWithText("Item 35").fetchSemanticsNode()
-            val itemTop = node.positionInRoot.y
-            val itemBottom = itemTop + node.size.height
-            val roomTop = bottom("Back")
-            val bar = rule.onNodeWithContentDescription("Style: Checks").fetchSemanticsNode().boundsInRoot.top
-            assertTrue("$what at $itemTop..$itemBottom, under $roomTop", itemTop >= roomTop)
-            assertTrue("$what at $itemTop..$itemBottom, above the bar at $bar", itemBottom <= bar)
-        }
-        assertItemComfortable("the item")
-        keyboardUp()
-        assertItemComfortable("with the keyboard, the item")
-    }
-
     @Test fun theKeyboardGoingDownLeavesTheLineInSight() {
         open(long, kept = NoteCursor(nearTheEnd))
         rule.startWriting()

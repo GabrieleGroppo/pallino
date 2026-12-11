@@ -17,7 +17,7 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class SavedNoteFiltersTest {
-    private val shopping = SavedNoteFilter("Shopping", NoteFilters(kind = NoteKind.Lists, tag = "shopping"), id = "1")
+    private val shopping = SavedNoteFilter("Shopping", NoteFilters(kind = NoteKind.Bookmarks, tag = "shopping"), id = "1")
     private val open = SavedNoteFilter("To finish", NoteFilters(pin = NotePin.Pinned, content = NoteContent.Open), id = "2")
     private val both = SavedNoteFilters().with(shopping).with(open)
 
@@ -32,6 +32,8 @@ class SavedNoteFiltersTest {
         // a kind of a later version counts as any; a filter with no name isn't one
         val read = SavedNoteFilters.read("""[{"id":"9","name":"New","kind":"Drawings","tag":"x"},{"id":"8","name":" "},3]""")
         assertEquals(listOf(SavedNoteFilter("New", NoteFilters(tag = "x"), id = "9")), read.all)
+        // Lists, gone when lists became a note's, counts as any too
+        assertEquals(NoteFilters(tag = "x"), SavedNoteFilters.read("""[{"id":"1","name":"Old","kind":"Lists","tag":"x"}]""").all.single().filters)
     }
 
     @Test fun theProjectIsNotKept() {

@@ -39,14 +39,13 @@ class QuickToggleOrderSheetTest {
         }
         // tasks, text notes and bookmarks start with Project and Date
         rule.onAllNodesWithText("Project · Date").assertCountEquals(3)
-        rule.onNodeWithContentDescription("Move Style up").assertIsNotEnabled()
+        rule.onNodeWithContentDescription("Move Project up").assertIsNotEnabled()
 
-        repeat(3) { rule.onNodeWithContentDescription("Move Priority up").performClick() }
+        repeat(2) { rule.onNodeWithContentDescription("Move Priority up").performClick() }
         assertEquals(QuickToggle.Priority, data.store.quickToggleOrder.order.first())
-        // a task shows Priority first; a note and a list don't have it
+        // a task shows Priority first; a note and a bookmark don't have it
         rule.onNodeWithText("Priority · Project").assertExists()
         rule.onAllNodesWithText("Project · Date").assertCountEquals(2)
-        rule.onNodeWithText("Style · Project").assertExists()
 
         rule.onNodeWithText("Reset").performClick()
         assertEquals(QuickToggleOrder(), data.store.quickToggleOrder)
@@ -58,11 +57,10 @@ class QuickToggleOrderSheetTest {
         val order = QuickToggleOrder(listOf(QuickToggle.Todo, QuickToggle.Repeat))
         assertEquals(listOf(QuickToggle.Repeat, QuickToggle.Project), firstRow(order, AddMode.Task))
         assertEquals(listOf(QuickToggle.Todo, QuickToggle.Project), firstRow(order, AddMode.Note))
-        assertEquals(listOf(QuickToggle.Style, QuickToggle.Project), firstRow(order, AddMode.List))
         assertEquals(listOf(QuickToggle.Project, QuickToggle.Date), firstRow(order, AddMode.Bookmark))
-        // Project and Style off: the shortcuts come up
+        // Project off: the shortcuts come up
         assertEquals(listOf(QuickToggle.Repeat, QuickToggle.Date), firstRow(order, AddMode.Task, underText = false))
-        assertEquals(emptyList<QuickToggle>(), firstRow(order, AddMode.List, underText = false, shortcuts = false))
-        assertEquals("To-do, Repeat, Style…", quickToggleOrderSummary(order))
+        assertEquals(emptyList<QuickToggle>(), firstRow(order, AddMode.Bookmark, underText = false, shortcuts = false))
+        assertEquals("To-do, Repeat, Project…", quickToggleOrderSummary(order))
     }
 }

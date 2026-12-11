@@ -18,14 +18,19 @@ Tests, docs, refactors and CI get no line.
 
 ## [Unreleased]
 
+### Breaking
+
+- Lists are a note's now. Add has no List mode any more, nor its Style toggle, and Notes has no Lists filter (one saved
+  with it shows every note): a list is written in a note, where it has its button and panel (Live), and Checked to the
+  bottom makes it a shopping list. A list made before opens as a note and is saved as one, its title a heading over its
+  items that its name then follows; a list left unsaved on Add comes back as a note the same way.
+
 ### Added
 
 - A list's panel has Checked to the bottom: from then on, a to-do ticked in that list goes to the bottom by itself (with
   the items under it), as in a shopping list, wherever it is ticked; its button shows an arrow. The list keeps it in a
   comment on the line above it (`<!-- pallino: done-last -->`), out of sight in Live (but on the cursor's line), the
   preview, other apps and older versions.
-
-### Added
 
 - A list in a note has a button beside it while the note is written: for to-dos it says how many are ticked ("2/5").
   A tap opens the list in a panel from the top, where its items are ticked, moved by their handle with the items under

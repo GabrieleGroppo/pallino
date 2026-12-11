@@ -92,11 +92,10 @@ class BookmarkMarkdownTest {
         assertEquals(note.body, restored.body)
     }
 
-    @Test fun bookmarksHaveTheirOwnFilterAlongsideTextAndLists() {
+    @Test fun bookmarksHaveTheirOwnFilterAlongsideText() {
         val note = Note(NoteId("b"), SpaceId("s"), "Saved", BookmarkMarkdown.write(page), type = NoteType.Bookmark)
         assertTrue(NoteFilters().matches(note))
         assertTrue(NoteFilters(kind = NoteKind.Bookmarks).matches(note))
-        assertFalse(NoteFilters(kind = NoteKind.Lists).matches(note))
         assertFalse(NoteFilters(kind = NoteKind.Text).matches(note))
         assertFalse(NoteFilters(kind = NoteKind.Bookmarks).matches(note.copy(type = NoteType.Note)))
     }

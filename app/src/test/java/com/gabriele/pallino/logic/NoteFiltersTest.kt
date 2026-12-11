@@ -11,10 +11,13 @@ import org.junit.Test
 class NoteFiltersTest {
     private val list = Note(NoteId("list"), sid(0), "Shopping", "- [ ] Milk\n- [x] Bread", pinned = true, tags = listOf("Home"), projectId = ProjectId("p"), type = NoteType.List)
 
-    @Test fun filtersCombineAndDistinguishNotesListsAndTemplates() {
-        val filters = NoteFilters(NoteKind.Lists, NotePin.Pinned, "p", "home", NoteContent.Open)
+    @Test fun filtersCombineAndDistinguishNotesBookmarksAndTemplates() {
+        val filters = NoteFilters(NoteKind.Text, NotePin.Pinned, "p", "home", NoteContent.Open)
+        // a list made when Notes had lists of their own is a text note
         assertTrue(filters.matches(list))
-        assertFalse(filters.matches(list.copy(type = NoteType.Note)))
+        assertTrue(filters.matches(list.copy(type = NoteType.Note)))
+        assertFalse(filters.matches(list.copy(type = NoteType.Bookmark)))
+        assertTrue(filters.copy(kind = NoteKind.Bookmarks).matches(list.copy(type = NoteType.Bookmark)))
         assertFalse(filters.matches(list.copy(pinned = false)))
         assertFalse(filters.matches(list.copy(projectId = null)))
         assertFalse(filters.matches(list.copy(tags = listOf("work"))))
@@ -42,10 +45,10 @@ class NoteFiltersTest {
     }
 
     @Test fun missingAndSpaceSpecificChoicesAreDiscardedButGenericOnesStay() {
-        val specific = NoteFilters(kind = NoteKind.Lists, project = "p", tag = "home")
+        val specific = NoteFilters(kind = NoteKind.Bookmarks, project = "p", tag = "home")
         assertEquals(specific, specific.keeping(listOf("p"), listOf("Home")))
-        assertEquals(NoteFilters(kind = NoteKind.Lists), specific.keeping(emptyList(), emptyList()))
-        assertEquals(NoteFilters(kind = NoteKind.Lists), specific.forOtherSpace())
+        assertEquals(NoteFilters(kind = NoteKind.Bookmarks), specific.keeping(emptyList(), emptyList()))
+        assertEquals(NoteFilters(kind = NoteKind.Bookmarks), specific.forOtherSpace())
         val generic = NoteFilters(project = NO_PROJECT, tag = NO_TAG, pin = NotePin.Pinned)
         assertEquals(generic, generic.forOtherSpace())
         assertEquals(generic.copy(project = null), generic.forOtherSpace(toAll = true))

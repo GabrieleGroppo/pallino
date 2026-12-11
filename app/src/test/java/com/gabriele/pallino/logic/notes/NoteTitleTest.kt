@@ -44,4 +44,18 @@ class NoteTitleTest {
         assertNull(titleHeadingLine(note("Buy bread", "Buy bread")))
         assertNull(titleHeadingLine(note("milk", "- milk", NoteType.List)))
     }
+
+    @Test fun aListBecomesANoteWithItsTitleAsAHeading() {
+        val named = listAsNote(note("Groceries", "- [ ] milk\n- [ ] bread", NoteType.List))
+        assertEquals(note("Groceries", "# Groceries\n\n- [ ] milk\n- [ ] bread"), named)
+        assertTrue(hasAutoTitle(named))
+        // a title taken from the items adds nothing: the name is taken from the text, as any note's
+        val untitled = listAsNote(note("milk, bread", "- [ ] milk\n- [ ] bread", NoteType.List))
+        assertEquals(NoteType.Note to "- [ ] milk\n- [ ] bread", untitled.type to untitled.body)
+        assertTrue(hasAutoTitle(untitled))
+        // a note stays as it is
+        val text = note("Plan", "Words")
+        assertEquals(text, listAsNote(text))
+    }
 }
+
