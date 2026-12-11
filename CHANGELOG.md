@@ -18,6 +18,8 @@ Tests, docs, refactors and CI get no line.
 
 ## [Unreleased]
 
+## [0.23.0] - 2026-12-11
+
 ### Breaking
 
 - Lists are a note's now. Add has no List mode any more, nor its Style toggle, and Notes has no Lists filter (one saved
