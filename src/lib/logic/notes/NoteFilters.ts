@@ -11,7 +11,8 @@ import type { NoteStats } from './noteStats';
 /** Empty is a deliberate "no tags" choice; null means any. */
 export const NO_TAG = '';
 
-export type NoteKind = 'Any' | 'Text' | 'Lists' | 'Bookmarks';
+/** What kind of notes: a list is a note (lists were a kind of their own, as on the phone). */
+export type NoteKind = 'Any' | 'Text' | 'Bookmarks';
 export type NotePin = 'Any' | 'Pinned' | 'Unpinned';
 export type NoteContent = 'Any' | 'Checklist' | 'Open' | 'Done' | 'NoChecklist';
 
@@ -54,8 +55,7 @@ export const NO_NOTE_FILTERS: NoteFilters = { kind: 'Any', pin: 'Any', project: 
 export function noteMatches(f: NoteFilters, note: NoteHeader, content: (note: NoteHeader) => boolean = () => true): boolean {
 	if (note.type === 'template') return false;
 	if (f.kind !== 'Any') {
-		const type = f.kind === 'Lists' ? 'list' : f.kind === 'Bookmarks' ? 'bookmark' : 'note';
-		if (note.type !== type) return false;
+		if (f.kind === 'Bookmarks' ? note.type !== 'bookmark' : note.type !== 'note' && note.type !== 'list') return false;
 	}
 	if (f.pin !== 'Any' && note.pinned !== (f.pin === 'Pinned')) return false;
 	if (f.project != null && (note.projectId ?? NO_PROJECT) !== f.project) return false;

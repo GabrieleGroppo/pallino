@@ -1,10 +1,13 @@
 import type { NoteId, ProjectId, SpaceId, TaskId } from '$lib/data/ids';
 
-/** The two sections of Pallino, each a route. Lists and bookmarks are kinds of notes: Notes' filter shows them. */
+/** The two sections of Pallino, each a route. Bookmarks are a kind of notes: Notes' filter shows them. */
 export type Section = 'tasks' | 'notes';
 
-/** What Notes shows: everything written, as on the phone, or one kind of it (its tabs). */
-export type NoteKind = 'all' | 'notes' | 'lists' | 'bookmarks';
+/**
+ * What Notes shows: everything written, as on the phone, or one kind of it (its tabs). Lists aren't a kind of their own
+ * any more: a list is written in a note, and the lists made before are among the notes.
+ */
+export type NoteKind = 'all' | 'notes' | 'bookmarks';
 
 /** What part of the data a list shows: everything, a space, a project of a space, or its inbox. */
 export interface Scope {
@@ -48,7 +51,7 @@ export function sectionOf(pathname: string): Section | null {
 /** The kind of notes [url] shows (its "kind"): everything, unless it says. */
 export function kindFrom(url: URL): NoteKind {
 	const kind = url.searchParams.get('kind');
-	return kind === 'notes' || kind === 'lists' || kind === 'bookmarks' ? kind : 'all';
+	return kind === 'notes' || kind === 'bookmarks' ? kind : 'all';
 }
 
 /** [kind] as an address has it: everything says nothing. */
@@ -56,7 +59,7 @@ export function kindParam(kind: NoteKind): string | null {
 	return kind === 'all' ? null : kind;
 }
 
-/** The place shown last on this computer ("tasks", "notes", or Notes on a kind: "lists", "bookmarks"). */
+/** The place shown last on this computer ("tasks", "notes", or Notes on a kind: "bookmarks"). */
 function lastPlace(): string {
 	try {
 		return localStorage.getItem(LAST_SECTION) ?? '';
@@ -74,7 +77,7 @@ export function lastSection(): Section {
 /** The kind of notes shown last, when the last section was Notes on one. */
 export function lastKind(): NoteKind {
 	const place = lastPlace();
-	return place === 'lists' || place === 'bookmarks' ? place : 'all';
+	return place === 'bookmarks' ? place : 'all';
 }
 
 /** The space chosen last on this computer, or null for all of them: Pallino opens in it, as the phone does. */
@@ -88,7 +91,7 @@ export function lastSpace(): SpaceId | null {
 
 export function rememberPlace(section: Section, kind: NoteKind, space: SpaceId | null) {
 	try {
-		localStorage.setItem(LAST_SECTION, section === 'notes' && (kind === 'lists' || kind === 'bookmarks') ? kind : section);
+		localStorage.setItem(LAST_SECTION, section === 'notes' && kind === 'bookmarks' ? kind : section);
 		if (space) localStorage.setItem(LAST_SPACE, space);
 		else localStorage.removeItem(LAST_SPACE);
 	} catch {

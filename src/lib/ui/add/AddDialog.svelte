@@ -18,8 +18,6 @@
 		type ModeWord
 	} from '$lib/logic/add/AddCommands';
 	import { bookmarkUrl, writeBookmark } from '$lib/logic/notes/bookmarks';
-	import { LIST_STYLES, listBody, listItems, type ListStyle } from '$lib/logic/notes/NoteLanguage';
-	import { LIST_STYLE_ICON, LIST_STYLE_LABEL } from '$lib/ui/notes/listStyles';
 	import { TaskParse, dateWordFor, personTokenAtCursor, prioLabel, projectSlug, projectTokenAtCursor, type TaskMark } from '$lib/logic/tasks/TaskLanguage';
 	import { durationLabel, durationSuggestions, durationToken } from '$lib/logic/tasks/durations';
 	import { reminderLabel, reminderSuggestions } from '$lib/logic/tasks/reminders';
@@ -64,7 +62,6 @@
 	const MODES: { id: Mode; label: string; icon: string }[] = [
 		{ id: 'task', label: 'Task', icon: 'taskCircle' },
 		{ id: 'note', label: 'Note', icon: 'notes' },
-		{ id: 'list', label: 'List', icon: 'lists' },
 		{ id: 'bookmark', label: 'Bookmark', icon: 'bookmark' }
 	];
 
@@ -75,8 +72,6 @@
 	let title = $state('');
 	let body = $state('');
 	let url = $state('');
-	/** How a list's items are written: ticks, dots or numbers (ListDraft.style); ticks to start with, as on the phone. */
-	let listStyleChosen = $state<ListStyle>('Checks');
 	let places = $state<string[]>([]);
 	let values = $state<Record<string, string>>({});
 
@@ -117,7 +112,6 @@
 		title: string;
 		body: string;
 		url: string;
-		listStyle?: ListStyle;
 	}
 	const hasWords = (d: Pick<Draft, 'text' | 'title' | 'body' | 'url'>) => [d.text, d.title, d.body, d.url].some((x) => x.trim() !== '');
 	let restored = false;
@@ -139,7 +133,7 @@
 
 	// written as it changes; an empty form leaves nothing behind
 	$effect(() => {
-		const d: Draft = { mode: current, space: spaceId, project: projectId, from, text, title, body, url, listStyle: listStyleChosen };
+		const d: Draft = { mode: current, space: spaceId, project: projectId, from, text, title, body, url };
 		if (!restored || saving) return;
 		try {
 			if (hasWords(d)) localStorage.setItem(DRAFT_KEY, JSON.stringify(d));
@@ -161,12 +155,12 @@
 				restored = true;
 				const d = readDraft();
 				if (d) {
-					current = d.mode;
+					// a list left in Add when Add still made them is a note now: its lines are its text
+					current = (d.mode as string) === 'list' ? 'note' : d.mode;
 					text = d.text;
 					title = d.title;
 					body = d.body;
 					url = d.url;
-					if (d.listStyle && LIST_STYLES.includes(d.listStyle)) listStyleChosen = d.listStyle;
 					spaceId = d.space;
 					projectId = d.project ?? null;
 					from = d.from ?? shown;
@@ -566,20 +560,7 @@
 			return;
 		}
 		let noteBody = body;
-		const type: NoteType = current === 'bookmark' ? 'bookmark' : current === 'list' ? 'list' : 'note';
-		if (current === 'list') {
-			// one item a line; one written further in is under the one above, as in the list's editor; each in the style
-			// chosen, whatever mark it was written with ("- milk", "1. milk", "- [x] milk" keeps its tick as a tick)
-			const lines = body
-				.split('\n')
-				.filter((l) => l.trim() !== '')
-				.map((l) => {
-					const item = l.trim();
-					const marked = /^([-*+] |\d+[.)]\s)/.test(item) ? item : `- ${item}`;
-					return (/^[ \t]/.test(l) ? '  ' : '') + marked;
-				});
-			noteBody = listBody(listItems(lines.join('\n')), listStyleChosen);
-		}
+		const type: NoteType = current === 'bookmark' ? 'bookmark' : 'note';
 		if (current === 'bookmark') {
 			const link = bookmarkUrl(url);
 			if (!link) return;
@@ -594,8 +575,8 @@
 		const n = await app.notes
 			.add({
 				space: space.id,
-				// a note is its text: its name is taken from it (since the phone's 0.20); a list has its title
-				title: current === 'list' ? kept.title : '',
+				// a note is its text: its name is taken from it (since the phone's 0.20)
+				title: '',
 				body: noteBody,
 				pinned: false,
 				projectId: project?.id ?? null,
@@ -1251,11 +1232,6 @@
 				<input class="big" bind:this={urlField} bind:value={url} autofocus aria-label="Link" placeholder="https://…" inputmode="url" {...field('url')} onkeydown={commandKey} />
 				<input class="line" bind:this={titleField} bind:value={title} aria-label="Title" placeholder="Title (the page's, if you leave it empty)" {...field('title')} onkeydown={commandKey} />
 				<textarea class="text" use:wrapMarks bind:value={body} rows="5" aria-label="Notes" placeholder="Your notes"></textarea>
-			{:else if current === 'list'}
-				<!-- a list keeps its title over its items, which alone don't say what it is -->
-				<!-- svelte-ignore a11y_autofocus -->
-				<input class="big" bind:this={titleField} bind:value={title} autofocus aria-label="Title" placeholder="List title" {...field('title')} onkeydown={commandKey} />
-				<textarea class="text" use:wrapMarks bind:value={body} rows="9" aria-label="Items" placeholder="One item per line"></textarea>
 			{:else}
 				<!-- a note is its text, written in the editor of its page (since the phone's 0.20), Live -->
 				<!-- Backspace right after "nn " gives the letters back to the task -->
@@ -1342,7 +1318,7 @@
 
 		<!-- one bar, with the project and what fits what is written, and the send button beside it -->
 		<div class="barrow">
-			<div class="bar" role="toolbar" aria-label={current === 'task' ? 'Task shortcuts' : current === 'list' ? 'List' : current === 'note' ? 'Note' : 'Bookmark'}>
+			<div class="bar" role="toolbar" aria-label={current === 'task' ? 'Task shortcuts' : current === 'note' ? 'Note' : 'Bookmark'}>
 				{#if projects.length > 0 || written}
 					<button
 						type="button"
@@ -1374,14 +1350,6 @@
 					<span class="gap"></span>
 					<button type="button" class="tool" aria-label="Undo" title="Undo" disabled={!canUndo} onmousedown={(e) => e.preventDefault()} onclick={undo}><Icon name="undo" size={18} /></button>
 					<button type="button" class="tool" aria-label="Redo" title="Redo" disabled={!canRedo} onmousedown={(e) => e.preventDefault()} onclick={redo}><Icon name="redo" size={18} /></button>
-				{:else if current === 'list'}
-					<div class="list-style" role="radiogroup" aria-label="List style">
-						{#each LIST_STYLES as st (st)}
-							<button type="button" class="tool" class:set={listStyleChosen === st} role="radio" aria-checked={listStyleChosen === st} onclick={() => (listStyleChosen = st)}
-								><Icon name={LIST_STYLE_ICON[st]} size={18} /><span class="value">{LIST_STYLE_LABEL[st]}</span></button
-							>
-						{/each}
-					</div>
 				{:else if current === 'note'}
 					<div class="format"><FormatBar state={formatting} busy={adding} oncommand={(c) => noteEditor?.format(c)} onpictures={addPictures} /></div>
 				{/if}
@@ -1924,10 +1892,6 @@
 		max-width: 160px;
 		overflow: hidden;
 		text-overflow: ellipsis;
-	}
-	.list-style {
-		display: flex;
-		gap: 4px;
 	}
 	.format {
 		min-width: 0;

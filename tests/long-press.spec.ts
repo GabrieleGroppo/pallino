@@ -90,7 +90,9 @@ test.describe('A long press on a phone', () => {
 		});
 		await expect(pane).toHaveCSS('background-color', backdrop);
 		await expect(pane).toHaveCSS('box-shadow', /rgb\(47, 95, 208\) 0px 4px 0px 0px inset|inset 0px 4px 0px 0px rgb\(47, 95, 208\)/);
-		await expect(pane.getByRole('button', { name: 'Unpin' })).toHaveCSS('background-color', 'rgb(47, 95, 208)');
+		// Pin is in ⋯ (0.23): the lock, lit when the note is only read, is in its colour as Pin was
+		await pane.getByRole('button', { name: 'Lock: read only' }).click();
+		await expect(pane.getByRole('button', { name: 'Unlock to write' })).toHaveCSS('background-color', 'rgb(47, 95, 208)');
 	});
 });
 

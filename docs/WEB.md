@@ -307,6 +307,28 @@ fatto, le misure delle soglie, e dove il codice si discosta dal piano, con il pe
   (`confetti.ts`) alla prima task fatta (`ui/components/celebrate.ts`), la Timeline quando la si sceglie. 194,2 KB.
 - Esclusi su richiesta: la pagina **Focus** e le funzioni **AI** (sul dispositivo e nel cloud), tranne **Tidy** (10 dicembre, sotto).
 
+## Le liste di una nota (11 dicembre 2026)
+
+Da Android `dev` (`2f2b15c`, dopo 0.22, non ancora in una release): `feature/list-tools` e `feature/note-actions-menu`.
+
+- **Il pulsante di un elenco** in Live (`ui/notes/live.ts`, `ListButtons`): una pillola alla fine della prima riga di
+  ogni elenco con almeno due elementi o un to-do ("2/5", o una maniglia), che resta lì mentre si scrive; la riga le
+  lascia posto (`padding-right`). Gli elenchi si rileggono da tutto il testo a ogni modifica
+  (`logic/notes/noteLists.ts`, porto di `NoteLists.kt`, con i suoi test), le pillole solo sulle righe in vista.
+- **Il pannello della lista** (`ui/notes/ListPanel.svelte`, caricato al primo uso) scende dall'alto come quello delle
+  tabelle: spunta, sposta un elemento con i suoi sotto-elementi trascinando la maniglia (o `↑`/`↓` su di lei, al posto
+  di *Move up*/*Move down* di TalkBack), *Uncheck all*. I numeri restano dove erano scritti (`reordered`). Chiuso, la
+  lista torna nel testo in un solo passo di Undo, solo se il testo sotto non è cambiato.
+- **Pin e Archive nel menu ⋯** della nota, per primi (Pin non per una nota archiviata, nessuno dei due per un
+  template); in alto restano il lucchetto e ⋯. Il *Pin* di più note selezionate del telefono qui non c'è: manca ancora
+  la selezione multipla (sotto, *Cosa c'è sul telefono e non qui*).
+- **Le liste non sono più un tipo** (richiesta, prima del telefono): Add non le fa più (né la scheda *List* né
+  `ll`), e Notes non ha più la scheda *Lists* (né `G` poi `L`); `/lists` e `?kind=lists` portano a Notes, un filtro
+  tenuto su *Lists* diventa *Notes*. Le liste che ci sono restano `type: list` nei dati, per il telefono, ma qui sono
+  note: contano fra le *Notes* e si aprono come una nota (Live, modalità e *Rename* nel ⋯, niente titolo sopra né stile
+  della lista); il loro titolo è il nome, come per una nota rinominata. Una bozza di lista rimasta in Add riapre come
+  nota.
+
 ## Tidy (10 dicembre 2026)
 
 Dal branch Android `claude/epic-carson-fmlywh` (fino a `867cfc7`, non ancora in una release): l'AI riordina una task
@@ -668,8 +690,6 @@ pagina, misure dei titoli e dello spazio fra i blocchi, conferma prima di elimin
 
 - **Il backup con le immagini**: sul telefono è uno zip con il `.json` e `img/`; qui è il solo `.json`, e le immagini
   vanno e tornano con le note nello `.zip` (o dall'account).
-- **Editor delle liste**: qui una lista si modifica come testo in CodeMirror; sul telefono ha l'editor a elementi
-  (stile caselle/puntini, *Indent*/*Outdent*, riordino trascinando, *Clear done*).
 - **Selezione multipla** in Notes e nell'archivio (archivia ed elimina più note).
 - **Extract tasks** con le regole (to-do aperte, righe con data o priorità) e *Merge* delle note simili.
 - **Add**: niente ricerca in cima; la barra delle scorciatoie e i suggerimenti dopo `&`, `@`, `/`, `;`, `~`, `#` e

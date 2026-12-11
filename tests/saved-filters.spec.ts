@@ -3,16 +3,16 @@ import { start, TODAY } from './helpers';
 
 const saved = (page: Page) => page.getByRole('group', { name: 'Saved filters' });
 
-/** Keeps the lists under a name, from the + of the filters kept. */
-async function keepLists(page: Page, name: string) {
+/** Keeps the bookmarks under a name, from the + of the filters kept. */
+async function keepBookmarks(page: Page, name: string) {
 	await saved(page).getByRole('button', { name: 'New filter' }).click();
 	const sheet = page.getByRole('dialog', { name: 'New filter' });
 	// with nothing chosen there is nothing to keep
 	await expect(sheet.getByRole('button', { name: 'Save filter' })).toBeDisabled();
-	await sheet.getByRole('radiogroup', { name: 'Type' }).getByRole('radio', { name: 'Lists' }).click();
+	await sheet.getByRole('radiogroup', { name: 'Type' }).getByRole('radio', { name: 'Bookmarks' }).click();
 	await sheet.getByRole('button', { name: 'Save filter' }).click();
 	const naming = page.getByRole('dialog', { name: 'Save filter' });
-	await expect(naming.getByLabel('Name')).toHaveValue('Lists');
+	await expect(naming.getByLabel('Name')).toHaveValue('Bookmarks');
 	await naming.getByLabel('Name').fill(name);
 	await naming.getByRole('button', { name: 'Save', exact: true }).click();
 	await expect(saved(page).getByRole('button', { name, exact: true })).toHaveAttribute('aria-pressed', 'true');
@@ -23,17 +23,17 @@ test.describe('The filters kept for Notes', () => {
 		await start(page);
 		await page.goto(`/notes?today=${TODAY}`);
 		await expect(page.locator('[data-note]').first()).toBeVisible();
-		await keepLists(page, 'My lists');
-		await expect(page).toHaveURL(/kind=lists/);
+		await keepBookmarks(page, 'My bookmarks');
+		await expect(page).toHaveURL(/kind=bookmarks/);
 
-		const chip = saved(page).getByRole('button', { name: 'My lists', exact: true });
+		const chip = saved(page).getByRole('button', { name: 'My bookmarks', exact: true });
 		await chip.click();
 		await expect(page).not.toHaveURL(/kind=/);
 		await expect(chip).toHaveAttribute('aria-pressed', 'false');
 
 		await page.reload();
 		await chip.click();
-		await expect(page).toHaveURL(/kind=lists/);
+		await expect(page).toHaveURL(/kind=bookmarks/);
 		await expect(chip).toHaveAttribute('aria-pressed', 'true');
 		// the archive and the templates have none
 		await page.goto('/notes?archived=1');
@@ -44,13 +44,13 @@ test.describe('The filters kept for Notes', () => {
 	test('the project shown stays, and the filter of a tag nothing here has isn’t shown', async ({ page }) => {
 		await start(page);
 		await page.goto('/notes');
-		await keepLists(page, 'My lists');
-		await saved(page).getByRole('button', { name: 'My lists', exact: true }).click();
+		await keepBookmarks(page, 'My bookmarks');
+		await saved(page).getByRole('button', { name: 'My bookmarks', exact: true }).click();
 		await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: /^Thesis/ }).click();
 		await expect(page).toHaveURL(/project=/);
 		const project = new URL(page.url()).searchParams.get('project');
-		await saved(page).getByRole('button', { name: 'My lists', exact: true }).click();
-		await expect(page).toHaveURL(/kind=lists/);
+		await saved(page).getByRole('button', { name: 'My bookmarks', exact: true }).click();
+		await expect(page).toHaveURL(/kind=bookmarks/);
 		expect(new URL(page.url()).searchParams.get('project')).toBe(project);
 
 		// a tag of one space: kept there, not shown in a space without it
@@ -72,15 +72,15 @@ test.describe('The filters kept for Notes', () => {
 		await page.goto('/notes');
 		await main.getByRole('link', { name: /^Empty one/ }).click();
 		await expect(page).toHaveURL(/\/notes\?space=/);
-		await expect(saved(page).getByRole('button', { name: 'My lists', exact: true })).toBeVisible();
+		await expect(saved(page).getByRole('button', { name: 'My bookmarks', exact: true })).toBeVisible();
 		await expect(saved(page).getByRole('button', { name: words, exact: true })).toHaveCount(0);
 	});
 
 	test('one is renamed, not to a name that is there, and deleted with Undo', async ({ page }) => {
 		await start(page);
 		await page.goto('/notes');
-		await keepLists(page, 'My lists');
-		await saved(page).getByRole('button', { name: 'My lists', exact: true }).click();
+		await keepBookmarks(page, 'My bookmarks');
+		await saved(page).getByRole('button', { name: 'My bookmarks', exact: true }).click();
 		await page.getByRole('button', { name: /^Pinned/ }).click();
 		await page.getByRole('button', { name: /^Filters/ }).click();
 		await page.getByRole('dialog', { name: 'Filters' }).getByRole('button', { name: 'Save filter' }).click();
@@ -90,7 +90,7 @@ test.describe('The filters kept for Notes', () => {
 		await page.getByRole('button', { name: 'Rename or delete “Pinned”' }).click();
 		await page.getByRole('menuitem', { name: 'Rename' }).click();
 		const naming = page.getByRole('dialog', { name: 'Rename filter' });
-		await naming.getByLabel('Name').fill('my LISTS');
+		await naming.getByLabel('Name').fill('my BOOKMARKS');
 		await expect(naming.getByText('Another filter has this name.')).toBeVisible();
 		await expect(naming.getByRole('button', { name: 'Save', exact: true })).toBeDisabled();
 		await naming.getByLabel('Name').fill('On top');
@@ -98,10 +98,10 @@ test.describe('The filters kept for Notes', () => {
 		await expect(saved(page).getByRole('button', { name: 'On top', exact: true })).toBeVisible();
 
 		// the one that isn't applied, with a right click
-		await saved(page).getByRole('button', { name: 'My lists', exact: true }).click({ button: 'right' });
+		await saved(page).getByRole('button', { name: 'My bookmarks', exact: true }).click({ button: 'right' });
 		await page.getByRole('menuitem', { name: 'Delete' }).click();
-		await expect(saved(page).getByRole('button', { name: 'My lists', exact: true })).toHaveCount(0);
+		await expect(saved(page).getByRole('button', { name: 'My bookmarks', exact: true })).toHaveCount(0);
 		await page.getByRole('button', { name: 'Undo' }).click();
-		await expect(saved(page).getByRole('button').first()).toHaveText(/My lists/);
+		await expect(saved(page).getByRole('button').first()).toHaveText(/My bookmarks/);
 	});
 });

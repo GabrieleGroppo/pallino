@@ -3,9 +3,8 @@
 	import { goto } from '$app/navigation';
 	import type { NoteId } from '$lib/data/ids';
 	import { bookmarkNotes, readBookmark } from '$lib/logic/notes/bookmarks';
-	import { LIST_STYLES, listStyle } from '$lib/logic/notes/NoteLanguage';
 	import { removed, rewritten, type Embed } from '$lib/logic/notes/liveMarkdown';
-	import { LIST_STYLE_ICON, LIST_STYLE_LABEL } from './listStyles';
+	import { linesOf, withList, type NoteList, type NoteListItem } from '$lib/logic/notes/noteLists';
 	import Icon from '$lib/ui/components/Icon.svelte';
 	import { shell } from '$lib/ui/context';
 	import { download } from '$lib/ui/download';
@@ -259,7 +258,11 @@
 	/** The part open in its editor. */
 	let panel = $state.raw<{ embed: Embed } | null>(null);
 	const live: LiveHandlers = {
-		open: (embed) => (panel = { embed })
+		open: (embed) => (panel = { embed }),
+		list: (list) => {
+			listFromWriting = writingNow;
+			listPanel = list;
+		}
 	};
 	/** What the part's editor wrote, in the text: one step for Ctrl Z, the cursor in the text again. */
 	function fromPanel(source: string | null, info = '') {
@@ -271,6 +274,23 @@
 		if (next === text) return editor.focus();
 		editor.edit(next);
 		if (source == null) toast('Deleted', () => editor?.edit(text));
+	}
+
+	// ---- a list, from the button beside it in Live, in its panel (ListPanel), coming down from the top ----
+	let listPanel = $state.raw<NoteList | null>(null);
+	/** The text was being written when the panel opened: the cursor goes back in it. */
+	let listFromWriting = false;
+	/** What the list's panel made of its items, in the text: one step for Ctrl Z, the cursor by the words it was by. */
+	function fromListPanel(items: NoteListItem[]) {
+		const list = listPanel;
+		listPanel = null;
+		if (!list || !editor) return;
+		const text = s.body;
+		// the text changed under the panel: the list is not where it was
+		const unchanged = text.length >= list.end && text.slice(list.start, list.end) === linesOf(list).join('\n');
+		const next = unchanged ? withList(text, list, items) : text;
+		if (next !== text) editor.edit(next, undefined, listFromWriting);
+		else if (listFromWriting) editor.focus();
 	}
 
 	// ---- where the note was left: it opens there, to read and to write (notePlace.ts) ----
@@ -404,10 +424,12 @@
 	}
 
 	const bookmark = $derived(s.note?.type === 'bookmark' ? readBookmark(s.body) : null);
-	/** A list has its title over its items, which alone don't say what it is; a note is its text. */
-	const titled = $derived(s.note?.type === 'list');
-	const KINDS = { note: 'note', list: 'list', bookmark: 'bookmark', template: 'template' } as const;
-	const hint = $derived(s.note?.type === 'list' ? '- [ ] One item per line' : 'Write in Markdown: # heading, - list, - [ ] to-do, **bold**, ==highlight==, #tag');
+	/*
+	 * A list made when lists were a kind of their own opens as a note: its text written in Live, its title its name
+	 * (⋯ → Rename), as a note renamed. It stays a list in the data, for the phone that still has them.
+	 */
+	const KINDS = { note: 'note', list: 'note', bookmark: 'bookmark', template: 'template' } as const;
+	const hint = 'Write in Markdown: # heading, - list, - [ ] to-do, **bold**, ==highlight==, #tag';
 	const MODES: { locked: boolean; writing: Writing; name: string; what: string; icon: 'lock' | 'eye' | 'edit' }[] = [
 		{ locked: true, writing: 'live', name: 'Preview', what: 'Read only, locked', icon: 'lock' },
 		{ locked: false, writing: 'live', name: 'Live', what: 'Markdown rendered as you write', icon: 'eye' },
@@ -453,9 +475,6 @@
 				title={editing ? 'Lock: read only' : 'Unlock to write (E)'}
 				onclick={() => choose(editing)}><Icon name={editing ? 'unlock' : 'lock'} size={split ? 18 : 20} /></button
 			>
-			<button class="round" class:on={s.note.pinned} aria-pressed={s.note.pinned} aria-label={s.note.pinned ? 'Unpin' : 'Pin'} title={s.note.pinned ? 'Unpin' : 'Pin'} onclick={() => vm.togglePin()}
-				><Icon name="pin" size={split ? 18 : 20} /></button
-			>
 			<div class="menu-wrap">
 				<button
 					class="round"
@@ -468,49 +487,47 @@
 				>
 				{#if menuOpen}
 					<div class="menu" role="menu">
-						{#if s.note.type !== 'list'}
-							<!-- how the note is shown: read (the lock), written rendered, written as Markdown -->
-							<div class="modes" role="group" aria-label="Show as">
-								{#each MODES as m (m.name)}
-									{@const on = m.locked ? !editing : editing && writing === m.writing}
-									<button role="menuitemradio" aria-checked={on} onclick={() => choose(m.locked, m.locked ? writing : m.writing)}
-										><Icon name={m.icon} size={18} /><span class="mode-words"><span class="mode-name">{m.name}</span><span class="mode-what">{m.what}</span></span
-										>{#if on}<Icon name="check" size={18} />{/if}</button
+						{#if s.note.type !== 'template'}
+							<!-- first, as on the phone (0.23): pinned at the top of Notes, or to the archive -->
+							<div class="first" role="group" aria-label="Pin and archive">
+								<!-- an archived note isn't pinned while it is in the archive (its pin waits for it) -->
+								{#if !s.note.archived}
+									<button
+										role="menuitem"
+										onclick={() => {
+											menuOpen = false;
+											vm.togglePin();
+										}}><Icon name="pin" size={18} />{s.note.pinned ? 'Unpin' : 'Pin'}</button
 									>
-								{/each}
+								{/if}
+								<button role="menuitem" onclick={() => { menuOpen = false; void vm.archive(!s.note!.archived); toast(s.note!.archived ? 'Back from the archive' : 'Archived'); }}
+									><Icon name="archive" size={18} />{s.note.archived ? 'Unarchive' : 'Archive'}</button
+								>
 							</div>
-							<!-- its name: the file it is saved as, what Search and its tasks call it; never over its text -->
-							<button
-								role="menuitem"
-								onclick={() => {
-									menuOpen = false;
-									renaming = true;
-								}}><Icon name="edit" size={18} />Rename</button
-							>
 						{/if}
+						<!-- how the note is shown: read (the lock), written rendered, written as Markdown -->
+						<div class="modes" role="group" aria-label="Show as">
+							{#each MODES as m (m.name)}
+								{@const on = m.locked ? !editing : editing && writing === m.writing}
+								<button role="menuitemradio" aria-checked={on} onclick={() => choose(m.locked, m.locked ? writing : m.writing)}
+									><Icon name={m.icon} size={18} /><span class="mode-words"><span class="mode-name">{m.name}</span><span class="mode-what">{m.what}</span></span
+									>{#if on}<Icon name="check" size={18} />{/if}</button
+								>
+							{/each}
+						</div>
+						<!-- its name: the file it is saved as, what Search and its tasks call it; never over its text -->
+						<button
+							role="menuitem"
+							onclick={() => {
+								menuOpen = false;
+								renaming = true;
+							}}><Icon name="edit" size={18} />Rename</button
+						>
 						{#if s.linkedTasks > 0}
 							<button role="menuitem" onclick={() => goto(`/tasks?note=${id}`)}><Icon name="tasks" size={18} />{s.linkedTasks} {s.linkedTasks === 1 ? 'task' : 'tasks'}</button>
 						{/if}
 						{#if s.note.type !== 'template'}
-							<button role="menuitem" onclick={() => { menuOpen = false; void vm.archive(!s.note!.archived); toast(s.note!.archived ? 'Back from the archive' : 'Archived'); }}
-								><Icon name="archive" size={18} />{s.note.archived ? 'Unarchive' : 'Archive'}</button
-							>
 							<button role="menuitem" onclick={saveAsTemplate}><Icon name="copy" size={18} />Save as template</button>
-						{/if}
-						{#if s.note.type === 'list' && s.body.trim() !== ''}
-							{@const style = listStyle(s.body)}
-							<div class="styles" role="group" aria-label="List style">
-								{#each LIST_STYLES as st (st)}
-									<button
-										role="menuitemradio"
-										aria-checked={style === st}
-										onclick={() => {
-											menuOpen = false;
-											void vm.setListStyle(st);
-										}}><Icon name={LIST_STYLE_ICON[st]} size={18} />{LIST_STYLE_LABEL[st]}</button
-									>
-								{/each}
-							</div>
 						{/if}
 						<button role="menuitem" onclick={() => exportAs('md')}><Icon name="download" size={18} />Save as Markdown</button>
 						<button role="menuitem" onclick={() => exportAs('pallino')}><Icon name="download" size={18} />Save as .pallino</button>
@@ -588,23 +605,8 @@
 			style:--pad-right={around ? `${around.right}px` : null}
 		>
 			{#if editing}
-				<!-- a list's title goes with the text: the two scroll together, the editor's text being as tall as it is -->
 				<div class="write" data-scroller>
-					{#if titled}
-						<div class="head">
-							<input
-								class="title-input"
-								value={s.title}
-								placeholder={s.autoTitle ? (s.note.title || 'Title') : 'Title'}
-								aria-label="Title"
-								oninput={(e) => vm.setTitle(e.currentTarget.value)}
-							/>
-							{@render edited()}
-							<div class="rule"></div>
-						</div>
-					{:else}
-						<div class="meta">{@render edited()}</div>
-					{/if}
+					<div class="meta">{@render edited()}</div>
 					<div
 						class="text"
 						onfocusin={() => (writingNow = true)}
@@ -612,7 +614,7 @@
 							// the text left (not for the bar over it, nor the part's editor): what is written settles
 							if (e.relatedTarget instanceof Node && e.currentTarget.closest('.pane')?.contains(e.relatedTarget)) return;
 							writingNow = false;
-							if (!panel) settle();
+							if (!panel && !listPanel) settle();
 						}}
 					>
 						<NoteEditor
@@ -639,14 +641,8 @@
 					ontodo={bookmark ? undefined : (line) => vm.toggleTodo(line)}
 				>
 					{#snippet head()}
-						<div class="head" class:bare={!titled && !bookmark}>
-							{#if titled}
-								<h1>{s.note?.title}</h1>
-								{@render edited()}
-								<div class="rule"></div>
-							{:else}
-								{@render edited()}
-							{/if}
+						<div class="head" class:bare={!bookmark}>
+							{@render edited()}
 							{#if bookmark}
 								<a class="bookmark" href={bookmark.url} target="_blank" rel="noopener noreferrer nofollow">
 									{#if bookmark.imageUrl}<img src={bookmark.imageUrl} alt="" referrerpolicy="no-referrer" />{/if}
@@ -686,6 +682,15 @@
 	{#await import('$lib/ui/notes/EmbedPanel.svelte') then { default: EmbedPanel }}
 		{#key panel}
 			<EmbedPanel embed={panel.embed} ondone={(source, info) => fromPanel(source, info)} ondelete={() => fromPanel(null)} />
+		{/key}
+	{/await}
+{/if}
+
+{#if listPanel}
+	<!-- a list's panel, loaded when one is opened -->
+	{#await import('$lib/ui/notes/ListPanel.svelte') then { default: ListPanel }}
+		{#key listPanel}
+			<ListPanel list={listPanel} ondone={fromListPanel} />
 		{/key}
 	{/await}
 {/if}
@@ -970,29 +975,16 @@
 	.menu button:hover {
 		background: var(--chip);
 	}
-	/* a list's style: its three choices on one row, the one it has lit */
-	.styles {
-		display: flex;
-		gap: 4px;
-		padding: 2px 0 6px;
-		margin-bottom: 4px;
-		border-bottom: 1px solid var(--line);
-	}
-	.menu .styles button {
-		flex: 1;
-		flex-direction: column;
-		gap: 4px;
-		padding: 8px 6px;
-		font-size: 13px;
-		text-align: center;
-	}
-	.menu .styles button[aria-checked='true'] {
-		background: var(--chip);
-		color: var(--accent);
-		font-weight: 600;
-	}
 	.menu .danger {
 		color: var(--danger);
+	}
+	/* Pin and Archive, first: a line under them */
+	.first {
+		display: flex;
+		flex-direction: column;
+		padding-bottom: 6px;
+		margin-bottom: 4px;
+		border-bottom: 1px solid var(--line);
 	}
 	/* how the note is shown: Preview, Live, Markdown, the one it is in ticked */
 	.modes {
@@ -1095,36 +1087,6 @@
 	}
 	.edge .page {
 		--column: 760px;
-	}
-	h1,
-	.title-input {
-		margin: 0;
-		font-size: 46px;
-		line-height: 1.1;
-		font-weight: 700;
-		letter-spacing: -0.8px;
-		overflow-wrap: anywhere;
-	}
-	.split h1,
-	.split .title-input {
-		font-size: 36px;
-		letter-spacing: -0.6px;
-	}
-	.title-input {
-		border: 0;
-		background: transparent;
-		color: #fff;
-		outline: none;
-		width: 100%;
-		padding: 0;
-	}
-	.title-input::placeholder {
-		color: rgba(255, 255, 255, 0.55);
-	}
-	.rule {
-		height: 1.5px;
-		background: rgba(255, 255, 255, 0.3);
-		flex: none;
 	}
 	.bookmark {
 		display: flex;
@@ -1358,20 +1320,8 @@
 		background: var(--main);
 	}
 	:global(:root[data-colour='low']) .sep,
-	:global(:root[data-colour='low']) .rule,
-	[data-quiet] .sep,
-	[data-quiet] .rule {
+	[data-quiet] .sep {
 		background: color-mix(in srgb, var(--text) 18%, transparent);
-	}
-	:global(:root[data-colour='low']) h1,
-	:global(:root[data-colour='low']) .title-input,
-	[data-quiet] h1,
-	[data-quiet] .title-input {
-		color: var(--ink);
-	}
-	:global(:root[data-colour='low']) .title-input::placeholder,
-	[data-quiet] .title-input::placeholder {
-		color: color-mix(in srgb, var(--ink) 55%, transparent);
 	}
 	:global(:root[data-colour='low']) .edited,
 	[data-quiet] .edited {
@@ -1412,11 +1362,6 @@
 		.meta,
 		.head.bare {
 			padding: 6px 0 8px;
-		}
-		h1,
-		.title-input {
-			font-size: 28px;
-			letter-spacing: -0.4px;
 		}
 		.foot {
 			left: 16px;

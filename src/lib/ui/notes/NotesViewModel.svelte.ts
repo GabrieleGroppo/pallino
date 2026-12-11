@@ -64,15 +64,15 @@ export interface NotesScroll {
 	measurements: unknown[];
 }
 
-const KIND: Record<NoteKind, NoteFilters['kind']> = { all: 'Any', notes: 'Text', lists: 'Lists', bookmarks: 'Bookmarks' };
+const KIND: Record<NoteKind, NoteFilters['kind']> = { all: 'Any', notes: 'Text', bookmarks: 'Bookmarks' };
 const NOUN: Record<NoteKind, [string, string]> = {
 	all: ['note', 'notes'],
 	notes: ['note', 'notes'],
-	lists: ['list', 'lists'],
 	bookmarks: ['bookmark', 'bookmarks']
 };
-const TYPE: Record<NoteFilters['kind'], NoteHeader['type'] | null> = { Any: null, Text: 'note', Lists: 'list', Bookmarks: 'bookmark' };
-const KIND_OF: Partial<Record<NoteHeader['type'], NoteKind>> = { note: 'notes', list: 'lists', bookmark: 'bookmarks' };
+// a list made when lists were a kind of their own is a note
+const TYPES: Record<NoteFilters['kind'], NoteHeader['type'][] | null> = { Any: null, Text: ['note', 'list'], Bookmarks: ['bookmark'] };
+const KIND_OF: Partial<Record<NoteHeader['type'], NoteKind>> = { note: 'notes', list: 'notes', bookmark: 'bookmarks' };
 
 /**
  * Notes, with its lists and bookmarks (ui/notes/NotesViewModel.kt): the cards of a scope, pinned ones first. The frame keeps
@@ -89,7 +89,7 @@ export class NotesViewModel {
 		spaces: new Map(),
 		projects: new Map(),
 		tags: [],
-		kinds: { all: 0, notes: 0, lists: 0, bookmarks: 0 },
+		kinds: { all: 0, notes: 0, bookmarks: 0 },
 		space: null,
 		quick: { pinned: false, open: false, archived: false, tag: null, content: 'Any' },
 		filters: NO_NOTE_FILTERS,
@@ -250,8 +250,8 @@ export class NotesViewModel {
 		const tags = new Map<string, string>();
 		/** Those of the other kinds too: a kept filter may be on another kind than the one shown. */
 		const everyTag = new Set<string>();
-		const type = templates ? 'template' : TYPE[filters.kind];
-		const kinds: Record<NoteKind, number> = { all: 0, notes: 0, lists: 0, bookmarks: 0 };
+		const types = templates ? ['template'] : TYPES[filters.kind];
+		const kinds: Record<NoteKind, number> = { all: 0, notes: 0, bookmarks: 0 };
 		for (const n of inScope) {
 			const of = KIND_OF[n.type];
 			// a template is not a note: the library counts its own
@@ -261,7 +261,7 @@ export class NotesViewModel {
 				kinds[of]++;
 			}
 			for (const t of n.filterTags) everyTag.add(t);
-			if (type == null || n.type === type) for (const t of n.filterTags) if (!tags.has(t.toLowerCase())) tags.set(t.toLowerCase(), t);
+			if (types == null || types.includes(n.type)) for (const t of n.filterTags) if (!tags.has(t.toLowerCase())) tags.set(t.toLowerCase(), t);
 		}
 		const [one, many] = templates ? ['template', 'templates'] : NOUN[this.kind];
 		const saved = this.saved.filter((f) => appliesHere(f, [...everyTag]));

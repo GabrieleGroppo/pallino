@@ -47,6 +47,7 @@
 		check: '<path d="M5 12l5 5 9-10"/>',
 		back: '<path d="M19 12H5M11 6l-6 6 6 6"/>',
 		more: '<path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3"/>',
+		grip: '<path d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01" stroke-width="3"/>',
 		sidePanel: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M14 4v16"/>',
 		centerPanel: '<rect x="3" y="4" width="18" height="16" rx="2"/><rect x="7" y="8" width="10" height="8" rx="1"/>',
 		board: '<rect x="3" y="4" width="5" height="16" rx="1.5"/><rect x="9.5" y="4" width="5" height="10" rx="1.5"/><rect x="16" y="4" width="5" height="13" rx="1.5"/>',
