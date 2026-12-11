@@ -396,7 +396,7 @@ fun NotesScreen(
                     // the menu picks the space and the project; here, what kind of note, with Add's icons
                     listOf(
                         Triple("All", NoteKind.Any, null), Triple("Notes", NoteKind.Text, AppIcons.NoteDoc),
-                        Triple("Lists", NoteKind.Lists, AppIcons.Bullets), Triple("Bookmarks", NoteKind.Bookmarks, AppIcons.Bookmark),
+                        Triple("Bookmarks", NoteKind.Bookmarks, AppIcons.Bookmark),
                     ).forEach { (name, kind, icon) ->
                         ScopeChip(name, filters.kind == kind, null, h.strong, h.onStrong, h, height = HeaderSizes.chip, icon = icon) {
                             onAction(NotesAction.FiltersChanged(filters.copy(kind = kind)))

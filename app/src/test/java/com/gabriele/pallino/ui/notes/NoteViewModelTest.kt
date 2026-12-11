@@ -169,22 +169,25 @@ class NoteViewModelTest {
         assertEquals("Market", notes.notes.value.single().title)
     }
 
-    /** A list has its title over its items: written there, with its #tags; emptied, it is taken from the items again. */
-    @Test fun aListsTitleIsWrittenOverItsItems() = runTest {
-        val list = dinner.copy(title = "milk", body = "- [ ] milk", type = NoteType.List, tags = emptyList())
+    /**
+     * A list (made when Notes had lists of their own) opens as a note and is saved as one: its title a heading over its
+     * items, which the name then follows.
+     */
+    @Test fun aListOpensAsANote() = runTest {
+        val list = dinner.copy(title = "Groceries #home", body = "- [ ] milk\n- [x] eggs", type = NoteType.List, tags = listOf("home"))
         val notes = FakeNoteRepository(listOf(list))
         val model = model(notes, compute = StandardTestDispatcher(testScheduler))
         runCurrent()
-        assertEquals("", model.uiState.value.shownTitle)
-        model.onAction(NoteAction.Edited("- [ ] milk\n- [ ] eggs", title = "Groceries #home"))
+        val shown = model.uiState.value.note!!
+        assertEquals(NoteType.Note to "# Groceries #home\n\n- [ ] milk\n- [x] eggs", shown.type to shown.body)
+        val saved = notes.notes.value.single()
+        assertEquals(shown.type to shown.body, saved.type to saved.body)
+        // the name is the heading's, and follows it; its #tag stays the note's, written in the heading
+        assertEquals(com.gabriele.pallino.logic.autoTitle(NoteType.Note, saved.body), saved.title)
+        assertEquals(listOf("home"), saved.tags)
+        model.onAction(NoteAction.Edited("# Market\n\n- [ ] milk"))
         model.onAction(NoteAction.SaveNow); runCurrent()
-        val titled = notes.notes.value.single()
-        assertEquals("Groceries #home" to listOf("home"), titled.title to titled.tags)
-        assertEquals("Groceries #home", model.uiState.value.shownTitle)
-        model.onAction(NoteAction.Edited("- [ ] milk\n- [ ] eggs", title = ""))
-        model.onAction(NoteAction.SaveNow); runCurrent()
-        val untitled = notes.notes.value.single()
-        assertEquals("milk, eggs" to emptyList<String>(), untitled.title to untitled.tags)
+        assertEquals("Market", notes.notes.value.single().title)
     }
 
     @Test fun pinningRightAfterWritingKeepsTheText() = runTest {
