@@ -11,7 +11,7 @@
 				['Ctrl K  or  /', 'Search'],
 				['S', 'Choose the space'],
 				['B', 'Collapse the sidebar, or keep it open'],
-				['G then T, N, L, B', 'Go to Tasks, Notes, Lists, Bookmarks'],
+				['G then T, N, B', 'Go to Tasks, Notes, Bookmarks'],
 				['G then D, F', 'Tasks as the timeline (the day), Pomodoro (the focus)'],
 				['G then P', 'Profile & settings'],
 				['?', 'These shortcuts']

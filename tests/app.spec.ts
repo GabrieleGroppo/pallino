@@ -298,10 +298,10 @@ test.describe('Tasks', () => {
 		await expect(add.getByRole('radio', { name: 'Task' })).toHaveAttribute('aria-checked', 'true');
 		await field.fill('Book the hall tomorrow');
 
-		// "ll ": a list; "tt ": a task again, with its title
+		// "bb ": a bookmark, the words its title; "tt ": a task again, with its title
 		await field.press('End');
-		await field.pressSequentially(' ll ');
-		await expect(add.getByRole('radio', { name: 'List' })).toHaveAttribute('aria-checked', 'true');
+		await field.pressSequentially(' bb ');
+		await expect(add.getByRole('radio', { name: 'Bookmark' })).toHaveAttribute('aria-checked', 'true');
 		const title = add.getByLabel('Title');
 		await expect(title).toHaveValue('Book the hall tomorrow');
 		await title.pressSequentially(' tt ');
@@ -452,18 +452,6 @@ test.describe('Notes', () => {
 		await expect(page.getByRole('article', { name: 'Documents' })).toBeVisible();
 		await page.goto('/notes');
 		await expect(page.getByRole('link', { name: 'Documents' })).toBeVisible();
-		// a list keeps its title over its items, and opens locked (the demo's notes are all notes: one is made)
-		await page.getByRole('button', { name: /^Add/ }).first().click();
-		const add = page.getByRole('dialog', { name: 'Add' });
-		await add.getByRole('radio', { name: 'List' }).click();
-		await add.getByLabel('Title').fill('Packing list');
-		await add.getByLabel('Items').fill('Passport\nCharger');
-		await add.getByRole('button', { name: 'Save' }).click();
-		await expect(add).toBeHidden();
-		await page.goto('/notes');
-		await page.getByRole('link', { name: /^Packing list/ }).click();
-		await expect(page.getByRole('heading', { name: 'Packing list' })).toBeVisible();
-		await expect(page.getByRole('button', { name: 'Unlock to write' })).toBeVisible();
 	});
 
 	test('ticks a to-do in the preview', async ({ page }) => {
@@ -594,8 +582,8 @@ test.describe('Notes, as on the phone', () => {
 
 		await page.keyboard.press('n');
 		const add = page.getByRole('dialog', { name: 'Add' });
-		await add.getByRole('radio', { name: 'List' }).click();
-		const text = add.getByLabel('Items');
+		await add.getByRole('radio', { name: 'Bookmark' }).click();
+		const text = add.getByLabel('Notes');
 		await text.fill('a formula x^2 here');
 		await text.evaluate((t: HTMLTextAreaElement) => t.setSelectionRange(10, 13));
 		await page.keyboard.type('$');
@@ -689,36 +677,15 @@ test.describe('Notes, as on the phone', () => {
 		await expect(text()).not.toContainText('Not finished');
 	});
 
-	test('a list from Add keeps its sub-items, and its card says how many are ticked', async ({ page }) => {
-		await start(page);
-		await page.keyboard.press('n');
-		const add = page.getByRole('dialog', { name: 'Add' });
-		await add.getByRole('radio', { name: 'List' }).click();
-		await add.getByLabel('Title').fill('Groceries');
-		await add.getByLabel('Items').fill('milk\n  oat milk\neggs');
-		await add.getByRole('button', { name: 'Save' }).click();
-		const list = page.getByRole('article', { name: 'Groceries' });
-		await list.getByRole('checkbox', { name: 'eggs' }).check();
-		await expect(list.locator('.item').filter({ hasText: 'oat milk' })).toHaveCSS('margin-left', '28px');
-		// a kind of notes: an address of before leads to it
-		await page.goto('/lists');
-		await expect(page).toHaveURL(/\/notes\?kind=lists/);
-		await expect(page.locator('[data-note]').filter({ hasText: 'Groceries' })).toContainText('1/3');
-	});
-
-	test('lists and bookmarks are notes, and the tabs filter them', async ({ page }) => {
+	test('bookmarks are notes, and the tabs filter them; lists are not a kind any more', async ({ page }) => {
 		await start(page);
 		const main = page.getByRole('navigation', { name: 'Main' });
 		// two sections, and no more
 		await expect(main.locator('.section')).toHaveCount(2);
 		await page.keyboard.press('n');
 		const add = page.getByRole('dialog', { name: 'Add' });
-		await add.getByRole('radio', { name: 'List' }).click();
-		await add.getByLabel('Title').fill('Groceries');
-		await add.getByLabel('Items').fill('milk');
-		await add.getByRole('button', { name: 'Save' }).click();
-		await expect(page.getByRole('article', { name: 'Groceries' })).toBeVisible();
-		await page.keyboard.press('n');
+		// a list is written in a note: Add makes none
+		await expect(add.getByRole('radio', { name: 'List' })).toHaveCount(0);
 		await add.getByRole('radio', { name: 'Bookmark' }).click();
 		await add.getByLabel('Link').fill('https://example.com/reading');
 		await add.getByLabel('Title').fill('Reading');
@@ -727,11 +694,9 @@ test.describe('Notes, as on the phone', () => {
 
 		await main.getByRole('link', { name: /^Notes/ }).click();
 		const views = page.getByRole('group', { name: 'Views' });
-		await expect(page.getByText('9 notes · all spaces')).toBeVisible();
-		await expect(page.locator('[data-note]')).toHaveCount(9);
-		await views.getByRole('button', { name: 'Lists' }).click();
-		await expect(page.locator('[data-note]')).toHaveCount(1);
-		await expect(page.locator('[data-note]')).toContainText('Groceries');
+		await expect(page.getByText('8 notes · all spaces')).toBeVisible();
+		await expect(page.locator('[data-note]')).toHaveCount(8);
+		await expect(views.getByRole('button', { name: 'Lists' })).toHaveCount(0);
 		await views.getByRole('button', { name: 'Bookmarks' }).click();
 		await expect(page.locator('[data-note]')).toHaveCount(1);
 		await expect(page.locator('[data-note]')).toContainText('Reading');
@@ -741,9 +706,11 @@ test.describe('Notes, as on the phone', () => {
 		await expect(views.getByRole('button', { name: 'Bookmarks' })).toHaveAttribute('aria-pressed', 'true');
 		await views.getByRole('button', { name: 'Notes' }).click();
 		await expect(page.locator('[data-note]')).toHaveCount(7);
-		await page.keyboard.press('g');
-		await page.keyboard.press('l');
-		await expect(views.getByRole('button', { name: 'Lists' })).toHaveAttribute('aria-pressed', 'true');
+		// an address of before, of a list or of Lists, leads to Notes
+		await page.goto('/lists');
+		await expect(page).toHaveURL(/\/notes$/);
+		await page.goto('/notes?kind=lists');
+		await expect(views.getByRole('button', { name: 'All' })).toHaveAttribute('aria-pressed', 'true');
 	});
 });
 
@@ -854,7 +821,9 @@ test.describe('Colour', () => {
 			return c;
 		});
 		await expect(pane).toHaveCSS('background-color', backdrop);
-		await expect(pane.getByRole('button', { name: 'Unpin' })).toHaveCSS('background-color', 'rgb(47, 95, 208)');
+		// Pin is in ⋯ (0.23): the lock, lit when the note is only read, is in its colour as Pin was
+		await pane.getByRole('button', { name: 'Lock: read only' }).click();
+		await expect(pane.getByRole('button', { name: 'Unlock to write' })).toHaveCSS('background-color', 'rgb(47, 95, 208)');
 		await page.goto('/profile');
 		const colour = page.getByRole('radiogroup', { name: 'Colour' });
 		await expect(colour.getByRole('radio', { name: 'Low' })).toHaveAttribute('aria-checked', 'true');

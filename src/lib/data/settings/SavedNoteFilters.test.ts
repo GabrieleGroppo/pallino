@@ -12,7 +12,7 @@ import {
 } from './SavedNoteFilters';
 
 const filter = (id: string, name: string, f: Partial<NoteFilters>): SavedNoteFilter => ({ id, name, filters: { ...NO_NOTE_FILTERS, ...f } });
-const shopping = filter('1', 'Shopping', { kind: 'Lists', tag: 'shopping' });
+const shopping = filter('1', 'Shopping', { kind: 'Text', tag: 'shopping' });
 const open = filter('2', 'To finish', { pin: 'Pinned', content: 'Open' });
 const both = withFilter(withFilter([], shopping), open);
 
@@ -29,6 +29,8 @@ describe('the filters kept for Notes', () => {
 		expect(readSavedFilters('{"id":"1"}')).toEqual([]);
 		// a kind of a later version counts as any; a filter with no name isn't one
 		expect(readSavedFilters('[{"id":"9","name":"New","kind":"Drawings","tag":"x"},{"id":"8","name":" "},3]')).toEqual([filter('9', 'New', { tag: 'x' })]);
+		// lists, a kind of their own once, are among the notes
+		expect(readSavedFilters('[{"id":"1","name":"Shopping","kind":"Lists","tag":"shopping"}]')).toEqual([shopping]);
 	});
 
 	it('don’t keep the project', () => {
@@ -61,7 +63,7 @@ describe('the filters kept for Notes', () => {
 	});
 
 	it('are called after what they let through, unless told', () => {
-		expect(suggestedName(shopping.filters)).toBe('Lists · #shopping');
+		expect(suggestedName(shopping.filters)).toBe('Notes · #shopping');
 		expect(suggestedName(open.filters)).toBe('Pinned · With unchecked items');
 		expect(suggestedName(NO_NOTE_FILTERS)).toBe('');
 	});

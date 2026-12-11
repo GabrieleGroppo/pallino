@@ -84,7 +84,7 @@
 
 	// ---- the filters kept: Notes' own, the archive and the templates have none ----
 	const keeps = $derived(!quick.templates && !quick.archived);
-	const KIND_PARAM: Record<NoteFilters['kind'], string | null> = { Any: null, Text: 'notes', Lists: 'lists', Bookmarks: 'bookmarks' };
+	const KIND_PARAM: Record<NoteFilters['kind'], string | null> = { Any: null, Text: 'notes', Bookmarks: 'bookmarks' };
 
 	/** Shows what [f] lets through, in the space and the project shown. */
 	function applyFilters(f: NoteFilters) {
@@ -333,11 +333,10 @@
 		creating = making;
 		filtersOpen = true;
 	}
-	const ADD_MODE = { all: 'note', notes: 'note', lists: 'list', bookmarks: 'bookmark' } as const;
+	const ADD_MODE = { all: 'note', notes: 'note', bookmarks: 'bookmark' } as const;
 	const KINDS: { id: NoteKind; label: string; icon: string }[] = [
 		{ id: 'all', label: 'All', icon: 'all' },
 		{ id: 'notes', label: 'Notes', icon: 'notes' },
-		{ id: 'lists', label: 'Lists', icon: 'lists' },
 		{ id: 'bookmarks', label: 'Bookmarks', icon: 'bookmark' }
 	];
 	/** The kind, the archive and the templates' library keep themselves through the filters: the address has them all. */
@@ -393,7 +392,7 @@
 	}
 </script>
 
-<svelte:head><title>{overNote?.title ?? (kind === 'lists' ? 'Lists' : kind === 'bookmarks' ? 'Bookmarks' : 'Notes')} · Pallino</title></svelte:head>
+<svelte:head><title>{overNote?.title ?? (kind === 'bookmarks' ? 'Bookmarks' : 'Notes')} · Pallino</title></svelte:head>
 
 {#snippet savedFilters()}
 	<SavedFilters

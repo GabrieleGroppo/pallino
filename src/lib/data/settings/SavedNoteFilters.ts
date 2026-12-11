@@ -46,7 +46,8 @@ export function encodeSavedFilters(all: SavedNoteFilters): string {
 	);
 }
 
-const KINDS: NoteKind[] = ['Any', 'Text', 'Lists', 'Bookmarks'];
+// a filter kept on lists, a kind of their own once, lets through the notes, where they are now
+const KINDS: NoteKind[] = ['Any', 'Text', 'Bookmarks'];
 const PINS: NotePin[] = ['Any', 'Pinned', 'Unpinned'];
 const CONTENTS = Object.keys(NOTE_CONTENT_LABELS) as NoteContent[];
 const oneOf = <T extends string>(choices: T[], v: unknown): T => choices.find((c) => c === v) ?? choices[0];
@@ -65,7 +66,7 @@ export function readSavedFilters(text: string | null | undefined): SavedNoteFilt
 		const o = v as Record<string, unknown>;
 		const filters: NoteFilters = {
 			...NO_NOTE_FILTERS,
-			kind: oneOf(KINDS, o.kind),
+			kind: o.kind === 'Lists' ? 'Text' : oneOf(KINDS, o.kind),
 			pin: oneOf(PINS, o.pin),
 			tag: typeof o.tag === 'string' ? o.tag : null,
 			content: oneOf(CONTENTS, o.content)
@@ -87,10 +88,10 @@ export function appliesHere(f: SavedNoteFilter, tags: string[]): boolean {
 	return tag == null || tag === NO_TAG || tags.some((t) => same(t, tag));
 }
 
-const KIND_NAMES: Record<NoteKind, string> = { Any: '', Text: 'Notes', Lists: 'Lists', Bookmarks: 'Bookmarks' };
+const KIND_NAMES: Record<NoteKind, string> = { Any: '', Text: 'Notes', Bookmarks: 'Bookmarks' };
 const PIN_NAMES: Record<NotePin, string> = { Any: '', Pinned: 'Pinned', Unpinned: 'Not pinned' };
 
-/** What a filter could be called, from what it lets through: "Lists · #shopping". */
+/** What a filter could be called, from what it lets through: "Notes · #shopping". */
 export function suggestedName(f: NoteFilters): string {
 	const tag = f.tag == null ? '' : f.tag === NO_TAG ? 'No tags' : `#${f.tag}`;
 	return [KIND_NAMES[f.kind], PIN_NAMES[f.pin], tag, f.content === 'Any' ? '' : NOTE_CONTENT_LABELS[f.content]].filter(Boolean).join(' · ');

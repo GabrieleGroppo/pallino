@@ -16,7 +16,6 @@
 	const KINDS: { mode: AddMode; label: string; icon: string }[] = [
 		{ mode: 'task', label: 'Task', icon: 'taskCircle' },
 		{ mode: 'note', label: 'Note', icon: 'notes' },
-		{ mode: 'list', label: 'List', icon: 'lists' },
 		{ mode: 'bookmark', label: 'Bookmark', icon: 'bookmark' }
 	];
 

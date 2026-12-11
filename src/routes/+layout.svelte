@@ -46,7 +46,7 @@
 	let toasts = $state.raw<Toast[]>([]);
 	let nextToast = 1;
 	let addOpen = $state(false);
-	let addMode = $state<'task' | 'note' | 'list' | 'bookmark' | null>(null);
+	let addMode = $state<'task' | 'note' | 'bookmark' | null>(null);
 	/** The day (and time) Add writes in a task, from the calendar; null for none. */
 	let addWhen = $state.raw<{ day: number; time?: number | null } | null>(null);
 	let searchOpen = $state(false);
@@ -225,7 +225,7 @@
 	function addHere() {
 		const kind = kindFrom(page.url);
 		addWhen = null;
-		addMode = section === 'tasks' ? 'task' : kind === 'lists' ? 'list' : kind === 'bookmarks' ? 'bookmark' : 'note';
+		addMode = section === 'tasks' ? 'task' : kind === 'bookmarks' ? 'bookmark' : 'note';
 		addOpen = true;
 	}
 
@@ -247,7 +247,7 @@
 		if (anyDialog || typing(e.target) || e.ctrlKey || e.metaKey || e.altKey) return;
 		if (pendingG) {
 			pendingG = false;
-			const to = { t: '/tasks', n: '/notes', l: '/notes?kind=lists', b: '/notes?kind=bookmarks', d: '/tasks?view=timeline', f: '/pomodoro', p: '/profile' }[e.key];
+			const to = { t: '/tasks', n: '/notes', b: '/notes?kind=bookmarks', d: '/tasks?view=timeline', f: '/pomodoro', p: '/profile' }[e.key];
 			if (to) {
 				e.preventDefault();
 				goto(to);

@@ -26,9 +26,9 @@ test.describe('On a phone', () => {
 		await page.getByRole('button', { name: 'Add', exact: true }).click();
 		await expect(add.getByRole('radio', { name: 'Note' })).toBeChecked();
 		await add.getByRole('button', { name: 'Close' }).click();
-		await page.getByRole('group', { name: 'Views' }).getByRole('button', { name: 'Lists' }).click();
+		await page.getByRole('group', { name: 'Views' }).getByRole('button', { name: 'Bookmarks' }).click();
 		await page.getByRole('button', { name: 'Add', exact: true }).click();
-		await expect(add.getByRole('radio', { name: 'List' })).toBeChecked();
+		await expect(add.getByRole('radio', { name: 'Bookmark' })).toBeChecked();
 	});
 
 	test('an added task can be undone from Add', async ({ page }) => {

@@ -2,15 +2,15 @@ import { personKey } from '$lib/data/spaces/Space';
 
 /*
  * What is typed on Add to steer Add itself, not the task or the note: a word that turns it into another kind
- * ("tt ", "nn ", "ll ", "bb "), and "/" or "\" followed by a space's name, which moves it to that space. Both are taken
+ * ("tt ", "nn ", "bb "), and "/" or "\" followed by a space's name, which moves it to that space. Both are taken
  * out of the text once they have done their job, so the task or the note never says them.
  */
 
 /** What Add writes. */
-export type AddMode = 'task' | 'note' | 'list' | 'bookmark';
+export type AddMode = 'task' | 'note' | 'bookmark';
 
 /** The word that turns Add into each kind, typed on its own and followed by a space. */
-export const MODE_WORDS: Record<AddMode, string> = { task: 'tt', note: 'nn', list: 'll', bookmark: 'bb' };
+export const MODE_WORDS: Record<AddMode, string> = { task: 'tt', note: 'nn', bookmark: 'bb' };
 
 const MODE_OF: Record<string, AddMode> = Object.fromEntries(Object.entries(MODE_WORDS).map(([m, w]) => [w, m as AddMode]));
 

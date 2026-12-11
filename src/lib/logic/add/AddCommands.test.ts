@@ -7,7 +7,8 @@ const at = (text: string) => text.length;
 describe('mode words', () => {
 	it('turn Add into a kind, on their own and followed by a space', () => {
 		expect(modeWordAt('nn ', 3)).toEqual({ mode: 'note', word: 'nn', text: '', cursor: 0 });
-		expect(modeWordAt('Buy milk ll ', at('Buy milk ll '))).toMatchObject({ mode: 'list', text: 'Buy milk ', cursor: 9 });
+		// lists are written in notes now: "ll" is two letters like any others
+		expect(modeWordAt('Buy milk ll ', at('Buy milk ll '))).toBeNull();
 		expect(modeWordAt('tt ', 3)?.mode).toBe('task');
 		expect(modeWordAt('https://pallino.app bb ', at('https://pallino.app bb '))).toMatchObject({ mode: 'bookmark', text: 'https://pallino.app ' });
 	});

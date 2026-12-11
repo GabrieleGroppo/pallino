@@ -18,9 +18,9 @@ export interface NoteMode {
 	writing: Writing;
 }
 
-/** A note never given a mode (NoteViewModel.kt, modeOf): lists and bookmarks open locked, the rest to be written, Live. */
+/** A note never given a mode (NoteViewModel.kt, modeOf): bookmarks open locked, the rest (a list too, now a note) to be written, Live. */
 export function modeOf(type: NoteType): NoteMode {
-	return { locked: type === 'list' || type === 'bookmark', writing: 'live' };
+	return { locked: type === 'bookmark', writing: 'live' };
 }
 
 type Stored = Record<string, [locked: 0 | 1, writing: 'l' | 'm', at: number]>;

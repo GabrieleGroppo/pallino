@@ -2,6 +2,8 @@ import { Facet, StateEffect, StateField, type EditorState, type Extension, type 
 import { Decoration, EditorView, ViewPlugin, WidgetType, keymap, type DecorationSet, type ViewUpdate } from '@codemirror/view';
 import { blockEmbed, liveBlocks, liveLine, tableOf, type Embed, type LiveBlock, type LiveLine } from '$lib/logic/notes/liveMarkdown';
 import { noteReferences } from '$lib/logic/notes/markdownBlocks';
+import { doneOf, hasButton, noteLists, todosOf, type NoteList } from '$lib/logic/notes/noteLists';
+import { PATHS } from '$lib/ui/components/Icon.svelte';
 import { inlinePlainText, inlineSegments, NO_REFERENCES, type References } from '$lib/logic/notes/markdownInline';
 import { build as buildInline } from './Inline.svelte';
 import { drawDiagram, lookOf } from './diagrams';
@@ -15,6 +17,8 @@ import { drawFormula } from './math';
  * "$") while the cursor is on their lines, as Obsidian does: a formula of its own lines is drawn under them as it is
  * written, and a click on one drawn puts the cursor in it. Tables are drawn whole, the cursor going over them, and a
  * click opens one in its editor (EmbedPanel); one being written stays as it is written until the cursor leaves it.
+ * A list has a button at the end of its first line (LiveLists.kt): its to-dos ticked out of all ("2/5"), or a handle;
+ * a click opens it in its panel (ListPanel), to tick, move and untick its items.
  *
  * Only the lines in sight are decorated, so a note of 150 KB types as a short one; the blocks are found in the whole
  * text, once for each change. What is drawn on lines of its own has no margin, only padding: CodeMirror measures a
@@ -25,6 +29,8 @@ import { drawFormula } from './math';
 export interface LiveHandlers {
 	/** A table drawn whole, clicked: to its editor. */
 	open(embed: Embed): void;
+	/** A list's button, clicked: the list in its panel. */
+	list?(list: NoteList): void;
 }
 
 export const liveHandlers = Facet.define<LiveHandlers, LiveHandlers | null>({ combine: (v) => v[0] ?? null });
@@ -661,6 +667,92 @@ const keepBlocks = keymap.of([
 	}
 ]);
 
+// ---- the buttons of the lists (LiveLists.kt) ----
+
+/** A list's button, at the end of its first line: the to-dos ticked out of all ([count]), or a handle. */
+class ListButtonWidget extends WidgetType {
+	constructor(
+		readonly count: string | null,
+		readonly all: boolean,
+		readonly label: string
+	) {
+		super();
+	}
+	eq(o: ListButtonWidget) {
+		return o.count === this.count && o.all === this.all && o.label === this.label;
+	}
+	toDOM(view: EditorView) {
+		const b = document.createElement('span');
+		b.className = 'cm-live-list' + (this.all ? ' all' : '');
+		b.setAttribute('role', 'button');
+		b.setAttribute('aria-label', this.label);
+		b.title = 'Open the list';
+		const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+		svg.setAttribute('viewBox', '0 0 24 24');
+		svg.setAttribute('aria-hidden', 'true');
+		// the paths are Icon.svelte's own constants, never text from a note
+		svg.innerHTML = PATHS[this.count != null ? 'listCheck' : 'grip'];
+		b.append(svg);
+		if (this.count != null) b.append(this.count);
+		// as high as the line's first row, the pill in its middle
+		const at = document.createElement('span');
+		at.className = 'cm-live-list-at';
+		at.contentEditable = 'false';
+		at.append(b);
+		b.addEventListener('mousedown', (e) => {
+			if (e.button !== 0) return;
+			e.preventDefault();
+			e.stopPropagation();
+			const line = view.state.doc.lineAt(view.posAtDOM(at)).number - 1;
+			const list = view.plugin(listPlugin)?.lists.find((l) => l.firstLine === line);
+			const open = view.state.facet(liveHandlers)?.list;
+			if (list && open) open(list);
+		});
+		return at;
+	}
+	ignoreEvent() {
+		return true;
+	}
+}
+
+const listedLine = Decoration.line({ class: 'cm-live-listed' });
+
+/** The buttons of the lists in sight; the lists are read again from the whole text at each change. */
+class ListButtons {
+	lists: NoteList[];
+	decorations: DecorationSet;
+
+	constructor(view: EditorView) {
+		this.lists = noteLists(view.state.doc.toString());
+		this.decorations = this.build(view);
+	}
+
+	update(u: ViewUpdate) {
+		if (u.docChanged) this.lists = noteLists(u.state.doc.toString());
+		if (u.docChanged || u.viewportChanged) this.decorations = this.build(u.view);
+	}
+
+	build(view: EditorView): DecorationSet {
+		const doc = view.state.doc;
+		const out: Range<Decoration>[] = [];
+		const ranges = view.visibleRanges;
+		for (const list of this.lists) {
+			if (!hasButton(list)) continue;
+			const line = doc.line(list.firstLine + 1);
+			if (!ranges.some((r) => line.from <= r.to && line.to >= r.from)) continue;
+			const todos = todosOf(list);
+			const done = doneOf(list);
+			const count = todos > 0 ? `${done}/${todos}` : null;
+			const label = todos > 0 ? `List, ${done} of ${todos} done` : 'Move the list’s items';
+			out.push(listedLine.range(line.from));
+			out.push(Decoration.widget({ widget: new ListButtonWidget(count, todos > 0 && done === todos, label), side: -1 }).range(line.from));
+		}
+		return Decoration.set(out, true);
+	}
+}
+
+const listPlugin = ViewPlugin.fromClass(ListButtons, { decorations: (v) => v.decorations });
+
 /** Draws the parts again: their look changed (the theme, the colour). */
 export function redrawLive(view: EditorView) {
 	view.dispatch({ effects: redraw.of(null) });
@@ -729,6 +821,30 @@ const theme = EditorView.baseTheme({
 		background:
 			"currentColor url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 12.5l4 4 8-9' fill='none' stroke='white' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E\") center / 100% no-repeat"
 	},
+	// a list's button, at the end of its first line: the line keeps room for it
+	'.cm-line.cm-live-listed': { position: 'relative', paddingRight: '5em' },
+	'.cm-live-list-at': { position: 'absolute', right: '0', top: '0', height: '1lh', display: 'flex', alignItems: 'center' },
+	'.cm-live-list': {
+		height: '24px',
+		boxSizing: 'border-box',
+		display: 'inline-flex',
+		alignItems: 'center',
+		gap: '4px',
+		padding: '0 8px',
+		borderRadius: '12px',
+		background: 'color-mix(in srgb, currentColor 10%, transparent)',
+		fontSize: '13px',
+		fontWeight: '600',
+		lineHeight: '1',
+		fontVariantNumeric: 'tabular-nums',
+		whiteSpace: 'nowrap',
+		cursor: 'pointer',
+		userSelect: 'none',
+		opacity: '0.85'
+	},
+	'.cm-live-list:hover': { background: 'color-mix(in srgb, currentColor 18%, transparent)', opacity: '1' },
+	'.cm-live-list svg': { width: '14px', height: '14px', fill: 'none', stroke: 'currentColor', strokeWidth: '2', strokeLinecap: 'round', strokeLinejoin: 'round' },
+	'.cm-live-list.all': { background: 'var(--accent, currentColor)', color: 'var(--on-accent, #fff)', opacity: '1' },
 	'.cm-live-formula': { cursor: 'text' },
 	'.cm-live-formula:not(.drawn), .cm-live-tex': { fontFamily: "ui-monospace, 'JetBrains Mono', 'DejaVu Sans Mono', monospace", fontSize: '0.88em' },
 	// padding, never a margin: CodeMirror measures what is drawn by its box (see the top)
@@ -781,5 +897,5 @@ const theme = EditorView.baseTheme({
 
 /** Live, with what it asks the page for. */
 export function live(handlers: LiveHandlers): Extension {
-	return [liveHandlers.of(handlers), focusField, focusTracker, blocksField, drawnField, livePlugin, keepBlocks, theme];
+	return [liveHandlers.of(handlers), focusField, focusTracker, blocksField, drawnField, livePlugin, ...(handlers.list ? [listPlugin] : []), keepBlocks, theme];
 }

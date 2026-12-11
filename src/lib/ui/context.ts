@@ -13,7 +13,7 @@ export interface Shell {
 	/** The model of Notes (lists and bookmarks too): one for the app's life, made the first time a list is shown. */
 	notesList(): NotesViewModel;
 	/** Add, in [mode]; with [when] a task on that day (at that time), as a day of the calendar clicked. */
-	openAdd(mode?: 'task' | 'note' | 'list' | 'bookmark', when?: { day: LocalDate; time?: LocalTime | null }): void;
+	openAdd(mode?: 'task' | 'note' | 'bookmark', when?: { day: LocalDate; time?: LocalTime | null }): void;
 	openSearch(text?: string): void;
 	openNewSpace(): void;
 	/** A message at the bottom, with an action ([undo], called [label], Undo unless told) when given. */
