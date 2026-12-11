@@ -82,20 +82,6 @@ class SpaceDotsScreenTest {
         assertEquals(sid(0), data.store.space)
     }
 
-    @Test fun onAddTheHandlesOfAListAreNotUnderTheDots() {
-        val data = TestData()
-        data.store.addSpace("Work", 0)
-        val draft = CaptureState().apply {
-            isNote = true
-            isList = true
-            list = ListDraft("- [ ] Milk\n- [ ] Bread")
-        }
-        rule.setContent { CaptureScreen(data, draft, Toaster()) }
-        val there = dots().fetchSemanticsNode().boundsInRoot
-        val handle = rule.onNodeWithContentDescription("Move Milk").fetchSemanticsNode().boundsInRoot
-        assertTrue("handle $handle under the dots $there", handle.right <= there.left)
-    }
-
     @Test fun theDotsAreAtTheMiddleOfTheScreenAndSlidingThemReachesTheFirstAndLastSpace() {
         val data = TestData()
         data.store.addSpace("Work", 0)

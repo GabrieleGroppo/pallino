@@ -64,6 +64,8 @@ object AppIcons {
     val Unlock = stroke("M7 11h10a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-6a2 2 0 0 1 2-2zM8 11V7a4 4 0 0 1 7.75-1.4", 2.4f)
     val ChevronUp = stroke("M6 15l6-6 6 6", 2.4f)
     val ChevronDown = stroke("M6 9l6 6 6-6", 2.4f)
+    /** Something goes down: a list's ticked items, to its bottom. */
+    val ArrowDown = stroke("M12 5v14M6 13l6 6 6-6", 2.4f)
     val ChevronRight = stroke("M9 6l6 6-6 6", 2.4f)
     val ChevronLeft = stroke("M15 6l-6 6 6 6", 2.4f)
     val Subtask = stroke("M5 4v9a3 3 0 0 0 3 3h11M15 12l4 4-4 4")

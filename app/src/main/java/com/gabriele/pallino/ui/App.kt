@@ -259,8 +259,8 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
     }
 
     /** Add has nothing written on it, and isn't listening: it can be set up afresh. */
-    fun nothingWritten() = capture.text.text.isBlank() && capture.title.text.isBlank() && capture.body.text.isBlank() &&
-        capture.list.body().isBlank() && capture.bookmarkUrl.text.isBlank() && !capture.listening
+    fun nothingWritten() = capture.text.text.isBlank() && capture.body.text.isBlank() &&
+        capture.bookmarkUrl.text.isBlank() && !capture.listening
 
     /**
      * The + over a list: Add as a page of its own, closed back to [from]. Empty, it takes what is shown there: a note (a
@@ -272,7 +272,6 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
             val notes = from == Screen.Notes
             val kind = if (notes) notesModel.uiState.value.filters.kind else NoteKind.Any
             capture.isNote = notes
-            capture.isList = notes && kind == NoteKind.Lists
             capture.isBookmark = notes && kind == NoteKind.Bookmarks
             capture.preview = false
             val project = when (from) {
@@ -294,7 +293,6 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
     fun openNewTask() {
         if (nothingWritten()) {
             capture.isNote = false
-            capture.isList = false
             capture.isBookmark = false
             capture.preview = false
             capture.projectId = null
@@ -353,7 +351,7 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
     }
     LaunchedEffect(open, app.isLoading, app.hasUser) {
         if (open != null && !app.isLoading && app.hasUser) {
-            val hasDraft = capture.text.text.isNotBlank() || capture.title.text.isNotBlank() || capture.body.text.isNotBlank() || capture.list.body().isNotBlank()
+            val hasDraft = capture.text.text.isNotBlank() || capture.body.text.isNotBlank()
             val overview = screen in setOf(Screen.Capture, Screen.Tasks, Screen.Notes, Screen.Focus, Screen.Timeline, Screen.Archive, Screen.Templates)
             when (open) {
                 Open.App -> if (overview && !hasDraft && !capture.listening) appModel.openApp()

@@ -7,24 +7,25 @@ class QuickToggleOrderTest {
     @Test fun theUsualOrderIsProjectThenTheShortcutsAsOnAdd() {
         val order = QuickToggleOrder.read(null).order
         assertEquals(QuickToggle.entries.toList(), order)
-        assertEquals(listOf(QuickToggle.Style, QuickToggle.Project, QuickToggle.Date, QuickToggle.Priority), order.take(4))
+        assertEquals(listOf(QuickToggle.Project, QuickToggle.Date, QuickToggle.Priority), order.take(3))
     }
 
     @Test fun aSavedOrderComesBackWithTheTogglesItDidNotKnow() {
         val saved = QuickToggleOrder(listOf(QuickToggle.Repeat, QuickToggle.Place)).encode()
-        assertEquals("repeat,place,style,project", saved.split(',').take(4).joinToString(","))
+        assertEquals("repeat,place,project,date", saved.split(',').take(4).joinToString(","))
         assertEquals(QuickToggleOrder.read(saved), QuickToggleOrder.read(saved).normalized())
-        // an older order without the newer toggles, and keys this version doesn't know
-        val read = QuickToggleOrder.read("todo, date,unknown,date").order
-        assertEquals(listOf(QuickToggle.Todo, QuickToggle.Date, QuickToggle.Style), read.take(3))
+        // an older order without the newer toggles, and keys this version doesn't know (a list's Style, gone with
+        // Add's List mode)
+        val read = QuickToggleOrder.read("todo, date,unknown,style,date").order
+        assertEquals(listOf(QuickToggle.Todo, QuickToggle.Date, QuickToggle.Project), read.take(3))
         assertEquals(QuickToggle.entries.size, read.size)
     }
 
     @Test fun aToggleMovesOnePlaceAndStaysAtTheEnds() {
         val order = QuickToggleOrder()
-        assertEquals(listOf(QuickToggle.Style, QuickToggle.Date, QuickToggle.Project), order.move(QuickToggle.Date, -1).order.take(3))
-        assertEquals(listOf(QuickToggle.Project, QuickToggle.Style), order.move(QuickToggle.Style, 1).order.take(2))
-        assertEquals(order, order.move(QuickToggle.Style, -1))
+        assertEquals(listOf(QuickToggle.Date, QuickToggle.Project, QuickToggle.Priority), order.move(QuickToggle.Date, -1).order.take(3))
+        assertEquals(listOf(QuickToggle.Date, QuickToggle.Project), order.move(QuickToggle.Project, 1).order.take(2))
+        assertEquals(order, order.move(QuickToggle.Project, -1))
         assertEquals(order, order.move(QuickToggle.entries.last(), 1))
     }
 }

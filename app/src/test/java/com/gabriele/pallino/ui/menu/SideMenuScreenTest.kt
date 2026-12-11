@@ -295,7 +295,7 @@ class SideMenuScreenTest {
         drag(0.5f, 0.4f, 0.5f, 0.75f)
         drag(0.5f, 0.12f, 0.5f, 0.6f)
         assertFalse(onSearch())
-        described("Archive")
+        described("More: export, delete")
         shows("Federated learning")
         back()
         described("Menu: spaces and projects")

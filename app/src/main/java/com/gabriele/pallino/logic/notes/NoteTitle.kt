@@ -27,3 +27,16 @@ fun titleHeadingLine(note: Note, fromText: String? = null): Int? {
     if (note.type == NoteType.List || note.title != (fromText ?: autoTitle(note.type, note.body))) return null
     return parseBlocks(note.body).firstOrNull { it.kind == BlockKind.H1 && noteTitleFrom("# " + it.text) == note.title }?.line
 }
+
+/**
+ * [note] as a note when it is a list (type List, made when Notes had lists of their own): its items as they are, under
+ * its title as a "# heading", which the note's name then follows. A title taken from the items adds no heading: the
+ * name is taken from the text, as any note's. Anything else is left as it is.
+ */
+fun listAsNote(note: Note): Note {
+    if (note.type != NoteType.List) return note
+    val title = note.title.trim()
+    val heading = title.isNotEmpty() && !hasAutoTitle(note)
+    val body = if (!heading) note.body else listOf("# $title", note.body.trim('\n')).filter { it.isNotBlank() }.joinToString("\n\n")
+    return note.copy(type = NoteType.Note, body = body, title = autoTitle(NoteType.Note, body))
+}

@@ -166,8 +166,7 @@ import com.gabriele.pallino.ui.notes.Pickers
 import com.gabriele.pallino.ui.notes.PickerLayer
 import com.gabriele.pallino.ui.notes.NotePreview
 import com.gabriele.pallino.ui.notes.NoteText
-import com.gabriele.pallino.logic.listItems
-import com.gabriele.pallino.logic.toggleTodoLine
+import com.gabriele.pallino.logic.notes.tickedTodo
 import com.gabriele.pallino.logic.notes.startLine
 import androidx.compose.foundation.layout.RowScope
 import java.time.LocalDate
@@ -177,22 +176,16 @@ import com.gabriele.pallino.logic.tasks.durationSuggestions
 import com.gabriele.pallino.logic.tasks.durationToken
 import com.gabriele.pallino.logic.tasks.durationTokenAtCursor
 import com.gabriele.pallino.logic.tasks.parseDuration
-import com.gabriele.pallino.ui.notes.ListEditor
-import com.gabriele.pallino.ui.notes.ListDraft
 import com.gabriele.pallino.ui.notes.EditHistory
 import com.gabriele.pallino.ui.notes.EditorBar
 import com.gabriele.pallino.ui.notes.FormatBar
 import com.gabriele.pallino.ui.notes.Group
 import com.gabriele.pallino.ui.notes.NoteWritingField
-import com.gabriele.pallino.logic.autoTitle
-import com.gabriele.pallino.ui.notes.ListTitleField
-import com.gabriele.pallino.ui.notes.TitleRule
 import com.gabriele.pallino.logic.notes.FormatCommand
 import com.gabriele.pallino.logic.notes.formatState
 import com.gabriele.pallino.logic.notes.formatText
 
 // compiled once, not at every call
-private val LEADING_HEADING = Regex("^#\\s+(.+)")
 private val LINE_MARKS = Regex("^[\\s>#*-]*(\\[[ xX]]\\s*)?")
 
 
@@ -202,16 +195,10 @@ private val LINE_MARKS = Regex("^[\\s>#*-]*(\\[[ xX]]\\s*)?")
  * screen being built again when the phone turns or the system's theme changes.
  */
 class CaptureState {
-    /** A note or a list (see [isList]); otherwise a task. */
+    /** A note (or with [isBookmark] a bookmark); otherwise a task. */
     var isNote by mutableStateOf(false)
-    /** With [isNote]: a list (a note of type List) instead of text. */
-    var isList by mutableStateOf(false)
     var isBookmark by mutableStateOf(false)
     var bookmarkUrl by mutableStateOf(TextFieldValue(""))
-    /** The list being written in List mode, under its [title]. */
-    var list by mutableStateOf(ListDraft())
-    /** The list's title; left empty, the list takes one from its items (listTitleFrom). A note has none. */
-    var title by mutableStateOf(TextFieldValue(""))
     /** What the task and the note's text were, for Undo and Redo on the bar over the keyboard, as on a note's page. */
     internal val taskHistory = EditHistory()
     internal val bodyHistory = EditHistory()
@@ -281,24 +268,22 @@ class CaptureState {
 
     /** What is worth finding again if the app is closed: what is written, and where. */
     fun saved() = CaptureDraft(
-        isNote = isNote, isList = isList, isBookmark = isBookmark, task = taskText.text, body = noteText.text, list = list.body(),
-        listTitle = title.text, bookmarkUrl = bookmarkUrl.text, project = projectId,
+        isNote = isNote, isBookmark = isBookmark, task = taskText.text, body = noteText.text,
+        bookmarkUrl = bookmarkUrl.text, project = projectId,
     )
 
     /**
-     * Add as [draft] left it. A title written by an earlier version, when it was a note's or a list's, isn't lost: a
-     * list's stays its title, a note's leads its text as a heading.
+     * Add as [draft] left it. A title written by an earlier version, when it was a note's, leads its text as a heading;
+     * a list written when Add had a List mode becomes a note's text: its title as a heading, then its items.
      */
     fun restore(draft: CaptureDraft) {
         isNote = draft.isNote
-        isList = draft.isList
         isBookmark = draft.isBookmark
-        val old = draft.title.trim()
         val inList = draft.isList && draft.isNote && !draft.isBookmark
+        val heading = (if (inList) draft.listTitle.ifEmpty { draft.title } else draft.title).trim()
+        val text = if (inList) draft.list else draft.body
         taskText = taskText.withText(draft.task)
-        noteText = noteText.withText(if (old.isEmpty() || inList) draft.body else listOf("# $old", draft.body.trim()).filter { it.isNotEmpty() }.joinToString("\n\n"))
-        title = title.withText(draft.listTitle.ifEmpty { if (inList) draft.title else "" })
-        list = ListDraft(draft.list)
+        noteText = noteText.withText(if (heading.isEmpty()) text else listOf("# $heading", text.trim()).filter { it.isNotEmpty() }.joinToString("\n\n"))
         bookmarkUrl = bookmarkUrl.withText(draft.bookmarkUrl)
         projectId = draft.project
         asWritten = null
@@ -306,15 +291,13 @@ class CaptureState {
         bodyHistory.clear()
     }
 
-    /** Nothing written any more: the mode stays, and a list its style. Undo and Redo start again. */
+    /** Nothing written any more: the mode stays. Undo and Redo start again. */
     fun emptied() {
         projectId = null
         asWritten = null
         taskText = TextFieldValue("")
         noteText = TextFieldValue("")
-        title = TextFieldValue("")
         bookmarkUrl = TextFieldValue("")
-        list = ListDraft(style = list.style)
         preview = false
         taskHistory.clear()
         bodyHistory.clear()
@@ -330,8 +313,8 @@ class CaptureState {
     }
 }
 
-/** What Add writes: a task, a note (text) or a list. */
-enum class AddMode { Task, Note, List, Bookmark }
+/** What Add writes: a task, a note or a bookmark. A list is a note's (Markdown, its button in Live). */
+enum class AddMode { Task, Note, Bookmark }
 
 internal fun TextFieldValue.withText(s: String) = TextFieldValue(s, TextRange(s.length))
 
@@ -402,7 +385,6 @@ fun CaptureScreen(
     }
     var bodyFocused by remember { mutableStateOf(false) }
     // a list's title, over its items
-    var titleFocused by remember { mutableStateOf(false) }
     val bodyFocus = remember { FocusRequester() }
     // the shortcut whose choices are open above a task's bar, and the one whose prefix (";", "~"…) was written for
     // them, while nothing is typed after it
@@ -444,30 +426,23 @@ fun CaptureScreen(
         }
     }
 
-    // a note or a list: no title (the name is taken from the text) and no microphone, and saved as notes
+    // a note: no title (the name is taken from the text) and no microphone
     val isNote = state.isNote
-    val isList = isNote && state.isList
     val isBookmark = isNote && state.isBookmark
     val bookmarkUrl = BookmarkMarkdown.url(state.bookmarkUrl.text)
     val webPreview = ui.bookmarkPreview.takeIf { ui.bookmarkUrl == bookmarkUrl }
     val bookmark = bookmarkUrl?.let { webPreview ?: BookmarkPreview(it, it) }
     val mode = when {
         !isNote -> AddMode.Task
-        isList -> AddMode.List
         isBookmark -> AddMode.Bookmark
         else -> AddMode.Note
     }
     val text = state.text.text
-    // a list's title: a note has none
-    val listTitle = if (isList) state.title.text else ""
     val body = state.body.text
-    val list = state.list
-    // what the note says: its text, or the list as Markdown
-    val noteText = if (isList) list.body() else body
     val listening = state.listening
     val locked = state.locked
 
-    val showKb = WindowInsets.isImeVisible && (taskFocused || titleFocused || bodyFocused) && !listening
+    val showKb = WindowInsets.isImeVisible && (taskFocused || bodyFocused) && !listening
     val haptic = LocalHapticFeedback.current
 
     val placeNames = ui.placeNames
@@ -475,8 +450,8 @@ fun CaptureScreen(
     val context = LocalContext.current
     // several tasks heard at once: picked on a sheet before they're added
     var heardTasks by remember { mutableStateOf<List<String>?>(null) }
-    val parse = remember(isNote, text, listTitle, noteText, placeNames, dayParts) {
-        TaskParse(if (isNote) "$listTitle $noteText".trim() else text, placeNames, dayParts = dayParts)
+    val parse = remember(isNote, text, body, placeNames, dayParts) {
+        TaskParse(if (isNote) body.trim() else text, placeNames, dayParts = dayParts)
     }
     val projectsHere = ui.projects
     // the project on the tile, for a task too: Add opened from a project starts in it
@@ -492,14 +467,12 @@ fun CaptureScreen(
         focusManager.clearFocus()
         keyboard?.hide()
         taskFocused = false
-        titleFocused = false
         bodyFocused = false
     }
 
     fun setMode(mode: AddMode) {
         val now = when {
             !state.isNote -> AddMode.Task
-            state.isList -> AddMode.List
             state.isBookmark -> AddMode.Bookmark
             else -> AddMode.Note
         }
@@ -507,32 +480,9 @@ fun CaptureScreen(
         clearFocus()
         // what is written goes on in the new mode, when that one is still empty
         val t = state.text.text.trim()
-        val written = state.list
         when (mode) {
-            AddMode.Task -> if (state.text.text.isBlank()) {
-                val first = if (now == AddMode.List) listItems(written.body()).firstOrNull()?.text.orEmpty() else firstLine(state.body.text)
-                val title = if (now == AddMode.List) state.title.text.trim() else ""
-                state.text = state.text.withText(listOf(title, first.trim()).filter { it.isNotEmpty() }.joinToString(" "))
-            }
-            // a list's title leads the note as its heading, and a note's heading is the list's title
-            AddMode.Note -> if (state.body.text.isBlank()) {
-                val from = if (now == AddMode.List) {
-                    listOf(state.title.text.trim().takeIf { it.isNotEmpty() }?.let { "# $it" }, written.body().takeIf { it.isNotBlank() })
-                        .filterNotNull().joinToString("\n\n")
-                } else t
-                if (from.isNotEmpty()) state.body = state.body.withText(from)
-            }
-            AddMode.List -> if (written.isEmpty) {
-                var from = if (now == AddMode.Note) state.body.text else t
-                if (now == AddMode.Note && state.title.text.isBlank()) {
-                    val lines = from.trimStart().lines()
-                    LEADING_HEADING.matchEntire(lines.first())?.let { m ->
-                        state.title = state.title.withText(m.groupValues[1].trim())
-                        from = lines.drop(1).joinToString("\n")
-                    }
-                }
-                if (from.isNotBlank()) state.list = ListDraft(from, written.style)
-            }
+            AddMode.Task -> if (state.text.text.isBlank()) state.text = state.text.withText(firstLine(state.body.text).trim())
+            AddMode.Note -> if (state.body.text.isBlank() && t.isNotEmpty()) state.body = state.body.withText(t)
             // a link written as a task or a note's text: its preview at once, as for one pasted
             AddMode.Bookmark -> if (state.bookmarkUrl.text.isBlank()) {
                 BookmarkMarkdown.url(t)?.let {
@@ -542,7 +492,6 @@ fun CaptureScreen(
             }
         }
         state.isNote = mode != AddMode.Task
-        state.isList = mode == AddMode.List
         state.isBookmark = mode == AddMode.Bookmark
         state.preview = false
     }
@@ -630,7 +579,7 @@ fun CaptureScreen(
         }
     }
 
-    val canAdd = if (isBookmark) bookmark != null else if (isNote) listTitle.isNotBlank() || noteText.isNotBlank() else text.isNotBlank()
+    val canAdd = if (isBookmark) bookmark != null else if (isNote) body.isNotBlank() else text.isNotBlank()
 
     // the task as the rules read it: an &project written in the task wins over the tile's
     fun rulesTask() = parse.toTask(idx).let { t -> if (parse.projectToken == null && chosenProject != null) t.copy(projectId = chosenProject.id) else t }
@@ -654,9 +603,8 @@ fun CaptureScreen(
             onAction(CaptureAction.NoteWritten(buildNote(idx, "", BookmarkMarkdown.write(bookmark, body), NoteType.Bookmark).copy(projectId = chosenProject?.id)))
         } else if (isNote) {
             // an &project written in the note wins over the one picked from the tile (it settles when the note is saved);
-            // a note's name is taken from its text (buildNote) and follows it until it is renamed; a list's title left
-            // empty is taken from its items
-            onAction(CaptureAction.NoteWritten(buildNote(idx, listTitle, noteText, if (isList) NoteType.List else NoteType.Note).copy(projectId = chosenProject?.id)))
+            // a note's name is taken from its text (buildNote) and follows it until it is renamed
+            onAction(CaptureAction.NoteWritten(buildNote(idx, "", body, NoteType.Note).copy(projectId = chosenProject?.id)))
         } else {
             // as the rules read it, and tidied once saved if Profile says so; tidied on Add already, it keeps
             // what was written before as its source, to be seen on its page
@@ -672,7 +620,6 @@ fun CaptureScreen(
         clearFocus()
         val message = when {
             isBookmark -> "Bookmark saved to "
-            isList -> "List saved to "
             isNote -> "Note saved to "
             else -> "Task added to "
         } + cur.name
@@ -681,26 +628,22 @@ fun CaptureScreen(
     }
 
     /**
-     * Clear: everything written on Add goes (the task, the note's text or the list and its title, the project picked for it), to
+     * Clear: everything written on Add goes (the task, the note's text, the project picked for it), to
      * start over without holding Backspace; Undo on the toast puts it back. The mode and the space stay.
      */
     fun clearAll() {
         val bookmarkUrl = state.bookmarkUrl
         val text = state.text
         val body = state.body
-        val title = state.title
         val project = state.projectId
         val preview = state.preview
-        val written = state.list
         state.emptied()
         toaster.show("Cleared", "Undo") {
             state.text = text
             state.body = body
-            state.title = title
             state.bookmarkUrl = bookmarkUrl
             state.projectId = project
             state.preview = preview
-            state.list = written
             toaster.show("Put back")
         }
     }
@@ -741,9 +684,7 @@ fun CaptureScreen(
     val activeField: TextFieldValue? = when {
         !showKb -> null
         !isNote && taskFocused -> state.text
-        isList && titleFocused -> state.title
-        // a list's items complete nothing for now
-        isNote && bodyFocused && !isList -> state.body
+        isNote && bodyFocused -> state.body
         else -> null
     }
     // a token completed from what it could be: the choices above a task's bar have done their part
@@ -819,7 +760,6 @@ fun CaptureScreen(
         val v = TextFieldValue(before + after, TextRange(before.length))
         when {
             !isNote -> state.text = v
-            isList && titleFocused -> state.title = v
             else -> state.body = v
         }
         typedDone()
@@ -942,7 +882,7 @@ fun CaptureScreen(
     )
     // a task's: its project and shortcuts, in the order of Profile
     val taskBarTiles = (shortcutMap + listOfNotNull(projectPill?.let { QuickToggle.Project to it })).let { byToggle -> order.mapNotNull { byToggle[it] } }
-    // a note's, a list's and a bookmark's: Project, then their tags, the date and a note's templates (a note's bar has
+    // a note's and a bookmark's: Project, then their tags, the date and a note's templates (a note's bar has
     // its to-do and the text of a photo already)
     val pageBarTiles = listOfNotNull(projectPill) +
         order.filter { it != QuickToggle.Todo && it != QuickToggle.Photo }.mapNotNull { shortcutMap[it] }
@@ -950,13 +890,8 @@ fun CaptureScreen(
     // ---------- feedback row ----------
     val chips: List<String> = when {
         isNote -> buildList {
-            if (isList) {
-                val n = listItems(noteText).size
-                if (n > 0) add("$n " + if (n == 1) "item" else "items")
-            } else {
-                if (stats.todos > 0) add("${stats.todos} " + if (stats.todos == 1) "to-do" else "to-dos")
-                if (stats.hasHeading) add("Headings")
-            }
+            if (stats.todos > 0) add("${stats.todos} " + if (stats.todos == 1) "to-do" else "to-dos")
+            if (stats.hasHeading) add("Headings")
             // a note's #tags stay in its text, where they already show: no chip for them
         }
         else -> parse.chips
@@ -965,12 +900,12 @@ fun CaptureScreen(
     val suggest: Pair<String, () -> Unit>? = when {
         listening -> null
         !isNote && (text.contains('\n') || text.length > 120) -> "Looks like a note · switch" to { setMode(AddMode.Note) }
-        isNote && !isList && !isBookmark && parse.dateSet && !body.contains('\n') && body.length < 90 -> "Looks like a task · switch" to { setMode(AddMode.Task) }
+        isNote && !isBookmark && parse.dateSet && !body.contains('\n') && body.length < 90 -> "Looks like a task · switch" to { setMode(AddMode.Task) }
         else -> null
     }
 
     // Values the long-lived gesture handlers read.
-    val hasText = if (isBookmark) state.bookmarkUrl.text.isNotEmpty() || body.isNotEmpty() else if (isNote) listTitle.isNotEmpty() || noteText.isNotEmpty() else text.isNotEmpty()
+    val hasText = if (isBookmark) state.bookmarkUrl.text.isNotEmpty() || body.isNotEmpty() else if (isNote) body.isNotEmpty() else text.isNotEmpty()
     val latestCanAdd by rememberUpdatedState(canAdd)
     val latestIsNote by rememberUpdatedState(isNote)
     val onAddAction by rememberUpdatedState({ add() })
@@ -1033,8 +968,7 @@ fun CaptureScreen(
                             .background(h.fill),
                     ) {
                         Segment("Task", AppIcons.TaskCircle, !isNote, h) { setMode(AddMode.Task) }
-                        Segment("Note", AppIcons.NoteDoc, isNote && !isList && !isBookmark, h) { setMode(AddMode.Note) }
-                        Segment("List", AppIcons.Bullets, isList, h) { setMode(AddMode.List) }
+                        Segment("Note", AppIcons.NoteDoc, isNote && !isBookmark, h) { setMode(AddMode.Note) }
                         Segment("Bookmark", AppIcons.Bookmark, isBookmark, h) { setMode(AddMode.Bookmark) }
                     }
                 }
@@ -1064,22 +998,8 @@ fun CaptureScreen(
                             onFocusChanged = { taskFocused = it },
                         )
                         // a note: no title, its text alone, as on its page; its name is taken from the text, and changed
-                        // from the note's menu. A list: its title over its items, as on its page; left empty, it is
-                        // taken from the items
+                        // from the note's menu
                         else -> Column(Modifier.fillMaxSize().padding(end = endPad)) {
-                            if (isList) {
-                                val fromItems = remember(noteText) { if (noteText.isBlank()) "" else autoTitle(NoteType.List, noteText) }
-                                ListTitleField(
-                                    state.title, fromItems, NoteText.title.copy(color = h.fg), h.fg,
-                                    modifier = Modifier.padding(top = 4.dp),
-                                    onFocusChanged = { titleFocused = it },
-                                    onNext = {
-                                        state.preview = false
-                                        list.focusEnd()
-                                    },
-                                ) { state.title = it }
-                                TitleRule(h.fg.copy(alpha = 0.28f), Modifier.padding(top = 8.dp))
-                            }
                             if (isBookmark) {
                                 BookmarkComposer(
                                     state.bookmarkUrl, { state.bookmarkUrl = it }, state.body, { state.body = it },
@@ -1088,17 +1008,6 @@ fun CaptureScreen(
                                     onPreview = { clearFocus(); onAction(CaptureAction.PreviewBookmark(state.bookmarkUrl.text)) },
                                     onUrlLeft = { onAction(CaptureAction.PreviewBookmark(state.bookmarkUrl.text, asked = false)) },
                                     modifier = Modifier.fillMaxWidth().weight(1f).padding(top = 4.dp),
-                                )
-                            } else if (isList) {
-                                ListEditor(
-                                    list, h,
-                                    // the list is read as it changes (noteText)
-                                    onChange = {},
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .weight(1f)
-                                        .padding(top = 6.dp)
-                                        .onFocusChanged { bodyFocused = it.hasFocus },
                                 )
                             } else if (!state.preview) {
                                 NoteWritingField(
@@ -1124,7 +1033,7 @@ fun CaptureScreen(
                                 }
                             } else {
                                 NotePreview(body, h, Modifier.weight(1f).padding(top = 4.dp)) { line ->
-                                    state.body = state.body.withText(toggleTodoLine(state.body.text, line))
+                                    state.body = state.body.withText(tickedTodo(state.body.text, line))
                                 }
                             }
                         }
@@ -1172,7 +1081,7 @@ fun CaptureScreen(
                         // Preview ↔ Edit floats over the writing, as on a note's page; a list has none (its editor
                         // already shows it as it is), nor has a task (what is read is coloured as it is typed)
                         Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            if (isNote && !isList && !isBookmark && (hasText || state.preview) && !listening && !state.transcribing) {
+                            if (isNote && !isBookmark && (hasText || state.preview) && !listening && !state.transcribing) {
                                 val on = state.preview
                                 Pill(
                                     onClick = { togglePreview() },
@@ -1357,8 +1266,6 @@ fun CaptureScreen(
                             tidied = tidied,
                             canTidy = (text.isNotBlank() || tidied) && !tidying,
                         )
-                        // its ticks or dots and the indent of the item being written, as on its page
-                        AddMode.List -> ListBar(list, pageBarTiles, h, styleOpen = barPanel == Shortcut.ListStyle, onStyle = { toggleBarPanel(Shortcut.ListStyle) })
                         // the formatting bar of a note's page, with Undo and Redo
                         AddMode.Note -> {
                             val formatting = remember(state.body.text, state.body.selection) { formatState(state.body.text, state.body.selection.min, state.body.selection.max) }
@@ -1388,9 +1295,8 @@ fun CaptureScreen(
                     val holdScale by animateFloatAsState(if (state.holding && !locked) 1.18f else 1f, label = "hold")
                     val aria = when {
                         listening -> if (locked) "Done" else "Release to finish"
-                        canAdd -> if (isBookmark) "Save bookmark" else if (isList) "Save list" else if (isNote) "Save note" else "Add task"
+                        canAdd -> if (isBookmark) "Save bookmark" else if (isNote) "Save note" else "Add task"
                         isBookmark -> "Save bookmark: enter a web address first"
-                        isList -> "Save list: write an item first"
                         isNote -> "Save note: write something first"
                         else -> "Hold to talk, tap for hands-free"
                     }

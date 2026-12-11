@@ -24,6 +24,7 @@ import com.gabriele.pallino.logic.stripProjects
 import com.gabriele.pallino.logic.focusContextOf
 import com.gabriele.pallino.logic.isYours
 import com.gabriele.pallino.logic.toggleTodoLine
+import com.gabriele.pallino.logic.notes.tickedTodo
 import com.gabriele.pallino.logic.sinkDone
 import com.gabriele.pallino.logic.timeOf
 import com.gabriele.pallino.data.tasks.Proposed
@@ -1401,9 +1402,9 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
     /** Ticks a to-do in a note's text; to-dos and tasks are independent. */
     fun toggleTodo(noteId: NoteId, line: Int) {
         val n = note(noteId) ?: return
-        val body = toggleTodoLine(n.body, line)
-        // in a list, a ticked item goes to the bottom
-        updateNote(n.copy(body = if (n.type == NoteType.List) sinkDone(body) else body))
+        // in a list note, a ticked item goes to the bottom; in a note, in a list that keeps them there (done-last)
+        val body = if (n.type == NoteType.List) sinkDone(toggleTodoLine(n.body, line)) else tickedTodo(n.body, line)
+        updateNote(n.copy(body = body))
     }
 
     /** Saves a change to a note; a title taken from its text, left as it was, is taken from the new text ([titleFollowingText]). */
@@ -1422,6 +1423,19 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
         notes.forEachIndexed { i, n ->
             if (n.id in wanted && !n.isTemplate && n.archived != archived) {
                 notes[i] = n.copy(archived = archived)
+                changed = true
+            }
+        }
+        if (changed) saveNotes()
+    }
+
+    /** Pins notes at the top of Notes, or unpins them, saved together; templates aren't pinned. */
+    fun pinNotes(ids: Collection<NoteId>, pinned: Boolean = true) {
+        val wanted = ids.toSet()
+        var changed = false
+        notes.forEachIndexed { i, n ->
+            if (n.id in wanted && !n.isTemplate && n.pinned != pinned) {
+                notes[i] = n.copy(pinned = pinned)
                 changed = true
             }
         }

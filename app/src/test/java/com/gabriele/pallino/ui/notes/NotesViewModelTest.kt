@@ -119,6 +119,34 @@ class NotesViewModelTest {
         assertFalse(archived(a) || archived(b))
     }
 
+    @Test fun pinningTheSelectedPinsThemOrUnpinsThemWhenTheyAllAre() = runTest {
+        fun pinned(id: NoteId) = notes.notes.value.first { it.id == id }.pinned
+        val model = model()
+        act(model, NotesAction.SelectionToggled(a), NotesAction.SelectionToggled(b), NotesAction.PinSelected)
+        assertTrue(pinned(a) && pinned(b))
+        assertTrue(model.selected().isEmpty())
+        assertEquals("2 notes pinned", messages.current.value?.text)
+        undo()
+        assertFalse(pinned(a) || pinned(b))
+        act(model, NotesAction.SelectionToggled(a), NotesAction.PinSelected)
+        act(model, NotesAction.SelectionToggled(a), NotesAction.PinSelected)
+        assertFalse(pinned(a))
+        assertEquals("1 note unpinned", messages.current.value?.text)
+    }
+
+    @Test fun pinningSomePinnedAndSomeNotPinsTheOthersAndUndoLeavesThePinnedAsTheyWere() = runTest {
+        fun pinned(id: NoteId) = notes.notes.value.first { it.id == id }.pinned
+        val model = model()
+        act(model, NotesAction.SelectionToggled(a), NotesAction.PinSelected)
+        assertTrue(pinned(a))
+        act(model, NotesAction.SelectionToggled(a), NotesAction.SelectionToggled(b), NotesAction.PinSelected)
+        assertTrue(pinned(a) && pinned(b))
+        assertEquals("1 note pinned", messages.current.value?.text)
+        undo()
+        assertTrue(pinned(a))
+        assertFalse(pinned(b))
+    }
+
     @Test fun inTheArchiveTheSelectedComeBackAndCanBeUndone() = runTest {
         val model = model(NotesMode.Archive)
         act(model, NotesAction.SelectionToggled(c), NotesAction.ArchiveSelected)
@@ -188,7 +216,7 @@ class NotesViewModelTest {
     @Test fun aKeptFilterIsRenamedAndADeletedOneComesBackInItsPlace() = runTest {
         val model = model()
         act(model, NotesAction.FiltersChanged(NoteFilters(tag = "home")), NotesAction.FilterSaved("Home"))
-        act(model, NotesAction.FiltersChanged(NoteFilters(kind = NoteKind.Lists)), NotesAction.FilterSaved("Lists"))
+        act(model, NotesAction.FiltersChanged(NoteFilters(kind = NoteKind.Bookmarks)), NotesAction.FilterSaved("Lists"))
         val first = model.uiState.value.savedFilters.first()
         act(model, NotesAction.SavedFilterRenamed(first.id, "At home"))
         assertEquals(listOf("At home", "Lists"), model.names())

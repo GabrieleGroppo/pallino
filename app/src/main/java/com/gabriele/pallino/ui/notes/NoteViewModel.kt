@@ -1,5 +1,6 @@
 package com.gabriele.pallino.ui.notes
 
+import com.gabriele.pallino.logic.notes.listAsNote
 import com.gabriele.pallino.data.settings.SettingsRepository
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -233,6 +234,11 @@ class NoteViewModel(
         viewModelScope.launch { draft.filterNotNull().debounce(SAVE_PAUSE_MS).collect { saveDraft() } }
         viewModelScope.launch { cursors?.read(id)?.let { kept -> if (cursor.value == null && lastCursor == null) cursor.value = kept } }
         viewModelScope.launch { modes?.read(id).let { kept -> if (chosen.value == null) chosen.value = Chosen(kept) } }
+        // a list opened becomes a note, once
+        viewModelScope.launch {
+            val n = notes.getNote(id) ?: return@launch
+            if (n.type == NoteType.List) notes.update(listAsNote(n))
+        }
         // the cursor too, after a pause
         viewModelScope.launch { cursorMoved.filterNotNull().debounce(SAVE_PAUSE_MS).collect { keepCursor(it) } }
     }
@@ -257,8 +263,12 @@ class NoteViewModel(
             withContext(compute) { similarNotes(n, others, limit = 50) }
         }
 
-    /** The note, read once for the page and for what its text gives. */
-    private val theNote = notes.observeNote(id).shareIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), replay = 1)
+    /**
+     * The note, read once for the page and for what its text gives. A list (type List, made when Notes had lists of
+     * their own) is shown as a note ([listAsNote]), and saved as one as soon as it is opened.
+     */
+    private val theNote = notes.observeNote(id).map { it?.let(::listAsNote) }
+        .shareIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), replay = 1)
 
     /**
      * What a long note's text gives ([FromText]), worked out apart, after the note is shown: reading the whole text

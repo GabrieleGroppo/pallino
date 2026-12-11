@@ -41,15 +41,4 @@ class NoteTagsTest {
         assertEquals(listOf("research", "draft"), saved.tags)
     }
 
-    @Test fun clearingDoneItemsTakesTheirTagsAndKeepsTheOthers() = runTest {
-        // a list of before: "groceries" kept apart from the text
-        val list = Note(NoteId("list"), PERSONAL, "Shopping", "- [ ] milk #dairy\n- [x] bread #bakery", tags = listOf("groceries", "dairy", "bakery"), type = NoteType.List)
-        val notes = FakeNoteRepository(listOf(list))
-        val model = model(notes, list.id)
-        model.onAction(NoteAction.ClearDone); runCurrent()
-        val saved = notes.notes.value.single()
-        assertEquals("- [ ] milk #dairy", saved.body)
-        assertEquals("Shopping #groceries", saved.title)
-        assertEquals(listOf("groceries", "dairy"), saved.tags)
-    }
 }
