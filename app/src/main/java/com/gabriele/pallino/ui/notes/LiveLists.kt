@@ -49,8 +49,9 @@ private val ButtonIcon = 14.dp
 private val ButtonGap = 4.dp
 
 /**
- * The buttons of [lists] in [layout] of [live]: at the end of the room the text has, on the list's first line, always
- * there, so that writing doesn't move them. Null when [layout] is not of [live] yet (a key typed, the text not laid out
+ * The buttons of [lists] in [layout] of [live]: at the end of the room the text has, on the list's first line, so that
+ * writing doesn't move them. When that line's words reach under the button (a long first item), it goes where it hides
+ * none: up on the line above the list if that one leaves it room, else on the list's first line that does. Null when [layout] is not of [live] yet (a key typed, the text not laid out
  * again): the buttons drawn last stay until it is.
  */
 internal fun listButtons(
@@ -65,7 +66,14 @@ internal fun listButtons(
             val count = if (list.todos > 0) "${list.done}/${list.todos}" else null
             val w = (ButtonPad * 2 + ButtonIcon).toPx() + (count?.let { ButtonGap.toPx() + measurer.measure(it, CountStyle).size.width } ?: 0f) +
                 (if (list.doneLast) (ButtonGap + ButtonIcon).toPx() else 0f)
-            val line = layout.getLineForOffset(live.toShown(list.start).coerceIn(0, n))
+            val first = layout.getLineForOffset(live.toShown(list.start).coerceIn(0, n))
+            val room = width - w - ButtonGap.toPx()
+            val last = layout.getLineForOffset(live.toShown(list.end).coerceIn(0, n)).coerceAtLeast(first)
+            val line = when {
+                layout.getLineRight(first) <= room -> first
+                first > 0 && layout.getLineRight(first - 1) <= room -> first - 1
+                else -> (first..last).firstOrNull { layout.getLineRight(it) <= room } ?: first
+            }
             val middle = (layout.getLineTop(line) + layout.getLineBottom(line)) / 2
             ListButton(list, Rect(width - w, middle - height / 2, width, middle + height / 2), count)
         }

@@ -77,6 +77,13 @@ fun withRefRetitled(body: String, id: TaskId, title: String): String {
     return lines.joinToString("\n")
 }
 
+/** [body] without the lines of task [id]: its blocks taken off the note, the task staying. */
+fun withoutRef(body: String, id: TaskId): String {
+    val gone = taskRefs(body).filter { it.id == id }.map { it.line }.toSet()
+    if (gone.isEmpty()) return body
+    return body.split('\n').filterIndexed { i, _ -> i !in gone }.joinToString("\n")
+}
+
 /** [body] with the lines of task [id] as plain to-dos again (the task is gone), ticked when it was [done]. */
 fun withRefUnlinked(body: String, id: TaskId, done: Boolean): String {
     val refs = taskRefs(body).filter { it.id == id }

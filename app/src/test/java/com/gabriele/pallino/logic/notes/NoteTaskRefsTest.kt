@@ -145,4 +145,11 @@ class NoteTaskRefsTest {
         assertEquals("[[ts:a1|One]]\n" to 14, caretOffTaskLines("[[ts:a1|One]]", 0))
         assertNull(caretOffTaskLines(text, 2))
     }
+
+    @Test
+    fun takingATaskOffTheNoteTakesOnlyItsLines() {
+        val body = "Plan\n[[ts:a1|Call Marco]]\n- [ ] milk\n[[ts:b2|Email Rossi]]\n[[ts:a1|Call Marco]]"
+        assertEquals("Plan\n- [ ] milk\n[[ts:b2|Email Rossi]]", withoutRef(body, TaskId("a1")))
+        assertEquals(body, withoutRef(body, TaskId("zz")))
+    }
 }

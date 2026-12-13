@@ -22,9 +22,10 @@ Tests, docs, refactors and CI get no line.
 
 - Tasks in notes, as blocks: a task can be a block of a note, on a line of its own and never in a list, drawn as the
   task itself: its round box ticks it, its title, day, deadline, priority and person are the task's as they are now,
-  and a tap opens it on the note to change it. In a note being written, the bar has Tasks, a button of its own: New
-  task (Add, in the note's space and project: the task saved is the note's, a block where the cursor was), Attach task
-  (a task there is already, searched among the open ones, goes where the cursor is) and Make task (the lines selected,
+  and a tap shows it on the note, in a panel coming down from the top as a list's does, with Edit, Open and Take off
+  the note (the task staying). In a note being written, the bar has Tasks, a button of its own: New task (Add, in
+  the note's space and project: the task saved is the note's, a block where the cursor was), Attach task (a task
+  there is already, searched among the open ones, goes where the cursor is) and Make task (the lines selected,
   or the cursor's, become tasks read as Add reads one, "call Marco friday" due friday, in the note's space and project,
   with its tags; a list they were in goes on around them). The same task can be in several notes, copied and pasted in
   Pallino too, and is ticked or renamed in all of them; deleted, its blocks are plain to-dos again. Backspace takes a
@@ -43,6 +44,9 @@ Tests, docs, refactors and CI get no line.
 
 ### Fixed
 
+- The button of a list in a note being written no longer hides the words of a long first item: it goes on the line
+  above the list, or on the first of the list with room for it.
+- A task's page says its date once: "Fri 18 Dec", not "Fri 18 Dec · Fri 18 Dec".
 - In a note being written, boxes, code blocks, tables and formulas don't blink at each key any more.
 
 ## [0.24.0] - 2026-12-13
