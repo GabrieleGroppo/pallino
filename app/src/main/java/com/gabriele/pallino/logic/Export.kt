@@ -11,6 +11,8 @@ import com.gabriele.pallino.data.NoteType
 import com.gabriele.pallino.data.Note
 import com.gabriele.pallino.data.ProjectId
 import com.gabriele.pallino.data.Task
+import com.gabriele.pallino.data.TaskId
+import com.gabriele.pallino.logic.notes.withRefsAsTodos
 import com.gabriele.pallino.logic.notes.hasAutoTitle
 import com.gabriele.pallino.logic.bookmarks.BookmarkMarkdown
 import java.io.ByteArrayOutputStream
@@ -42,6 +44,7 @@ enum class NoteFormat(val ext: String, val mime: String) {
  * only for a list (a note without it is text).
  */
 fun notePallino(note: Note, tasks: List<Task>, project: String? = null): String = buildString {
+    val done = tasks.associate { it.id to it.done }
     val linked = if (note.isTemplate) emptyList() else tasks.filter { it.noteId == note.id }
     append("---\n")
     append("Title: ").append(note.title.replace('\n', ' ')).append('\n')
@@ -50,7 +53,8 @@ fun notePallino(note: Note, tasks: List<Task>, project: String? = null): String 
     append("Tags: ").append(note.tags.joinToString(", ")).append('\n')
     append("Tasks: ").append(linked.joinToString(", ") { it.title }).append('\n')
     append("---\n\n")
-    append(note.body.trim()).append('\n')
+    // a task's line is the to-do it stands for: the file may go to a phone without the task
+    append(withRefsAsTodos(note.body, done::get).trim()).append('\n')
 }
 
 /**
@@ -58,8 +62,9 @@ fun notePallino(note: Note, tasks: List<Task>, project: String? = null): String 
  * its text: its name is the file's ([noteFileName]), and read back from it ([parseNoteMarkdown]). A list has one, over
  * its items: "# Title" when it was written apart, not when it is taken from the items.
  */
-fun noteMarkdown(note: Note): String {
-    val text = note.body.trim()
+fun noteMarkdown(note: Note, done: (TaskId) -> Boolean? = { null }): String {
+    // a task's line is the to-do it stands for, ticked when the task is done
+    val text = withRefsAsTodos(note.body, done).trim()
     val body = if (note.type == NoteType.Bookmark && BookmarkMarkdown.read(text) != null) {
         BookmarkMarkdown.withNotes(text, portableMarkdown(BookmarkMarkdown.notes(text)))
     } else portableMarkdown(text)
@@ -83,7 +88,8 @@ fun portableMarkdown(body: String): String = body
 
 /** The note in the chosen format. */
 fun noteExport(note: Note, tasks: List<Task>, project: String?, format: NoteFormat): String =
-    if (format == NoteFormat.Pallino) notePallino(note, tasks, project) else noteMarkdown(note)
+    if (format == NoteFormat.Pallino) notePallino(note, tasks, project)
+    else noteMarkdown(note, tasks.associate { it.id to it.done }::get)
 
 /** "Charity dinner – menu" → "charity-dinner-menu.md" (or .pallino). */
 fun noteFileName(note: Note, format: NoteFormat = NoteFormat.Markdown): String {

@@ -35,6 +35,7 @@ private fun StringBuilder.appendBlock(b: Block, refs: References, diagrams: Map<
         BlockKind.H2 -> append("<h2>").append(inline(b.text)).append("</h2>")
         BlockKind.H3 -> append("<h3>").append(inline(b.text)).append("</h3>")
         BlockKind.Paragraph -> append("<p>").append(inline(b.text).replace("\n", "<br>")).append("</p>")
+        BlockKind.Task -> append("<p class=\"item\">☐ ").append(inline(b.text)).append("</p>")
         BlockKind.Todo -> append("<p class=\"item\"$indent>").append(if (b.done) "☑ <s>" else "☐ ").append(inline(b.text)).append(if (b.done) "</s>" else "").append("</p>")
         BlockKind.Bullet -> append("<p class=\"item\"$indent>• ").append(inline(b.text)).append("</p>")
         BlockKind.Numbered -> append("<p class=\"item\"$indent>").append(esc(b.marker)).append(" ").append(inline(b.text)).append("</p>")

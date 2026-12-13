@@ -1,5 +1,6 @@
 package com.gabriele.pallino.ui.capture
 
+import com.gabriele.pallino.data.NoteId
 import com.gabriele.pallino.data.capture.CaptureDraft
 import com.gabriele.pallino.data.projects.MAX_PROJECTS
 import com.gabriele.pallino.ui.spaces.PROJECTS_FULL
@@ -155,6 +156,8 @@ import com.gabriele.pallino.logic.NoteStats
 import com.gabriele.pallino.logic.TaskParse
 import com.gabriele.pallino.logic.buildNote
 import com.gabriele.pallino.ui.notes.noteTextTyped
+import com.gabriele.pallino.ui.notes.NEW_NOTE_START
+import com.gabriele.pallino.ui.notes.noteTextEmpty
 import com.gabriele.pallino.ui.notes.MarkdownInk
 import com.gabriele.pallino.ui.notes.BarPanel
 import com.gabriele.pallino.ui.notes.PanelSurface
@@ -194,6 +197,9 @@ private val LINE_MARKS = Regex("^[\\s>#*-]*(\\[[ xX]]\\s*)?")
  * What is being written on Capture; [CaptureViewModel] keeps it, so it survives a trip to Search or Tasks, and the
  * screen being built again when the phone turns or the system's theme changes.
  */
+/** A note that Add makes a task for: the task's block goes on the line of place [at] of its text. */
+data class NoteTarget(val note: NoteId, val at: Int)
+
 class CaptureState {
     /** A note (or with [isBookmark] a bookmark); otherwise a task. */
     var isNote by mutableStateOf(false)
@@ -265,6 +271,11 @@ class CaptureState {
     var writeNow by mutableStateOf(false)
     /** Add was opened by the New task shortcut or widget: saving or closing it leaves the app, back to where the user was. */
     var fromOutside by mutableStateOf(false)
+    /**
+     * Add was opened from a note for a task of its own (its Lists → New task): the task saved belongs to it and is a
+     * block of it where its cursor was, and Add goes back to it.
+     */
+    var forNote by mutableStateOf<NoteTarget?>(null)
 
     /** What is worth finding again if the app is closed: what is written, and where. */
     fun saved() = CaptureDraft(
@@ -481,8 +492,10 @@ fun CaptureScreen(
         // what is written goes on in the new mode, when that one is still empty
         val t = state.text.text.trim()
         when (mode) {
-            AddMode.Task -> if (state.text.text.isBlank()) state.text = state.text.withText(firstLine(state.body.text).trim())
-            AddMode.Note -> if (state.body.text.isBlank() && t.isNotEmpty()) state.body = state.body.withText(t)
+            AddMode.Task -> if (state.text.text.isBlank() && !noteTextEmpty(state.body.text)) {
+                state.text = state.text.withText(firstLine(state.body.text).trim().removePrefix("#").trim())
+            }
+            AddMode.Note -> if (noteTextEmpty(state.body.text) && t.isNotEmpty()) state.body = state.body.withText(NEW_NOTE_START + t)
             // a link written as a task or a note's text: its preview at once, as for one pasted
             AddMode.Bookmark -> if (state.bookmarkUrl.text.isBlank()) {
                 BookmarkMarkdown.url(t)?.let {
@@ -579,7 +592,7 @@ fun CaptureScreen(
         }
     }
 
-    val canAdd = if (isBookmark) bookmark != null else if (isNote) body.isNotBlank() else text.isNotBlank()
+    val canAdd = if (isBookmark) bookmark != null else if (isNote) !noteTextEmpty(body) else text.isNotBlank()
 
     // the task as the rules read it: an &project written in the task wins over the tile's
     fun rulesTask() = parse.toTask(idx).let { t -> if (parse.projectToken == null && chosenProject != null) t.copy(projectId = chosenProject.id) else t }
@@ -610,10 +623,10 @@ fun CaptureScreen(
             // what was written before as its source, to be seen on its page
             val before = state.asWritten?.text?.text
             val task = rulesTask().let { t -> if (before != null && before != text) t.copy(source = before) else t }
-            onAction(CaptureAction.TaskWritten(task, parse.projectToken, written = text, tidied = before != null))
+            onAction(CaptureAction.TaskWritten(task, parse.projectToken, written = text, tidied = before != null, forNote = state.forNote))
         }
-        // the project stays for the next one, as the web app's Add keeps it
-        val keep = state.projectId
+        // the project stays for the next one, as the web app's Add keeps it; a task for a note is the note's only
+        val keep = state.projectId.takeIf { state.forNote == null }
         state.emptied()
         if (keep != null) state.projectId = keep
         onAction(CaptureAction.ClearBookmarkPreview)
@@ -905,7 +918,7 @@ fun CaptureScreen(
     }
 
     // Values the long-lived gesture handlers read.
-    val hasText = if (isBookmark) state.bookmarkUrl.text.isNotEmpty() || body.isNotEmpty() else if (isNote) body.isNotEmpty() else text.isNotEmpty()
+    val hasText = if (isBookmark) state.bookmarkUrl.text.isNotEmpty() || body.isNotEmpty() else if (isNote) !noteTextEmpty(body) else text.isNotEmpty()
     val latestCanAdd by rememberUpdatedState(canAdd)
     val latestIsNote by rememberUpdatedState(isNote)
     val onAddAction by rememberUpdatedState({ add() })
@@ -1020,7 +1033,11 @@ fun CaptureScreen(
                                     description = "Note Markdown",
                                     modifier = Modifier.fillMaxWidth().weight(1f).padding(top = 4.dp),
                                     focusRequester = bodyFocus,
-                                    onFocusChanged = { bodyFocused = it },
+                                    onFocusChanged = { focused ->
+                                        bodyFocused = focused
+                                        // a new note starts with its title: a heading, the cursor after it
+                                        if (focused && state.body.text.isEmpty()) state.type(TextFieldValue(NEW_NOTE_START, TextRange(NEW_NOTE_START.length)), note = true)
+                                    },
                                     markdown = MarkdownInk(h.fg, h.bg),
                                 )
                                 if (bodyFocused) NoteShortcuts(state.body, ui.notes, ui.spaces) { state.body = it }

@@ -48,7 +48,7 @@ import com.gabriele.pallino.ui.theme.Header
 import com.gabriele.pallino.ui.theme.Ink
 
 /** The lists that open from the bar. */
-private enum class FormatList { Heading, Lists, Marks, More }
+private enum class FormatList { Heading, Lists, Tasks, Marks, More }
 
 /** A choice in one of the bar's lists: [hint] is how it is written in Markdown. */
 private class Choice(
@@ -90,6 +90,14 @@ internal fun FormatBar(
     /** The templates, at the end of the bar ([templateOpen] while their choices are). */
     onTemplate: (() -> Unit)? = null,
     templateOpen: Boolean = false,
+    /**
+     * Tasks, a button of their own (none where a note's lines can't be tasks, a template): a new one for the note on Add
+     * ([onNewTask]), one there is already ([onAttachTask]), the lines selected or the cursor's made tasks ([onTask]);
+     * each written where the cursor is.
+     */
+    onTask: (() -> Unit)? = null,
+    onNewTask: (() -> Unit)? = null,
+    onAttachTask: (() -> Unit)? = null,
 ) {
     var open by remember { mutableStateOf<FormatList?>(null) }
     // not focusable, the lists don't get Back: it closes them here, before it leaves the note
@@ -111,6 +119,12 @@ internal fun FormatBar(
             Choice("To-do list", AppIcons.Checkbox, "- [ ]", line == LineKind.Todo, run = run(FormatCommand.Line(LineKind.Todo))),
             Choice("Bulleted list", AppIcons.Bullets, "-", line == LineKind.Bullet, run = run(FormatCommand.Line(LineKind.Bullet))),
             Choice("Numbered list", AppIcons.Numbers, "1.", line == LineKind.Number, run = run(FormatCommand.Line(LineKind.Number))),
+        )
+        // the note's tasks, blocks of their own: a new one on Add first, one there is already, lines made tasks
+        FormatList.Tasks -> listOfNotNull(
+            onNewTask?.let { new -> Choice("New task", AppIcons.Plus) { open = null; new() } },
+            onAttachTask?.let { attach -> Choice("Attach task", AppIcons.Link) { open = null; attach() } },
+            onTask?.let { task -> Choice("Make task", AppIcons.TaskCircle) { open = null; task() } },
         )
         FormatList.Marks -> listOf(
             Choice("Highlight", AppIcons.Highlighter, "==", mark(FormatMark.Highlight), run = run(FormatCommand.Mark(FormatMark.Highlight))),
@@ -141,6 +155,7 @@ internal fun FormatBar(
     val lit = mapOf(
         FormatList.Heading to (line == LineKind.H1 || line == LineKind.H2 || line == LineKind.H3),
         FormatList.Lists to (line == LineKind.Todo || line == LineKind.Bullet || line == LineKind.Number),
+        FormatList.Tasks to false,
         FormatList.Marks to listOf(FormatMark.Highlight, FormatMark.Underline, FormatMark.Strike, FormatMark.Code).any(::mark),
         FormatList.More to (line == LineKind.Quote),
     )
@@ -171,6 +186,7 @@ internal fun FormatBar(
         Group {
             Many(FormatList.Heading, "Heading", AppIcons.Heading)
             Many(FormatList.Lists, "Lists", AppIcons.Bullets)
+            if (onNewTask != null || onAttachTask != null || onTask != null) Many(FormatList.Tasks, "Tasks", AppIcons.TaskCircle)
             BarButton(AppIcons.Indent, "Indent", h, onClick = run(FormatCommand.Indent(more = true)))
             BarButton(AppIcons.Outdent, "Outdent", h, onClick = run(FormatCommand.Indent(more = false)))
         }

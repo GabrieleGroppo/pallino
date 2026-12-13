@@ -219,4 +219,34 @@ class NoteViewModelTest {
         assertEquals("Written right before Back", notes.notes.value.single().body)
         assertFalse(notes.notes.value.single().pinned)
     }
+
+    @Test fun linesMadeTasksAreTheNotesBlocksInItsSpaceWithItsTags() = runTest {
+        val tasks = FakeTaskRepository()
+        val tagged = dinner.copy(tags = listOf("party"))
+        val model = model(FakeNoteRepository(listOf(tagged)), tasks, StandardTestDispatcher(testScheduler))
+        runCurrent()
+        val text = "Menu\n- [ ] book the caterer\n- dessert"
+        val made = model.makeTasks(text, 1, 2)!!
+        val all = tasks.getTasks().associateBy { it.title }
+        assertEquals(setOf("Book the caterer", "Dessert"), all.keys)
+        assertTrue(all.values.all { it.noteId == dinner.id && it.space == PERSONAL && "party" in it.tags })
+        // the lines are the tasks' blocks, in the order they were written
+        val inOrder = listOf("Book the caterer", "Dessert").map { all.getValue(it) }
+        assertEquals("Menu\n" + inOrder.joinToString("\n") { "[[ts:${it.id.value}|${it.title}]]" }, made)
+        // a heading, or nothing: no task
+        assertEquals(null, model.makeTasks("# Menu", 0, 0))
+    }
+
+    @Test fun aTaskAttachedBelongsToTheNoteOnlyWhenItBelongedToNone() = runTest {
+        val free = Task(TaskId("free"), PERSONAL, "Buy candles")
+        val taken = Task(TaskId("taken"), PERSONAL, "Call the caterer", noteId = NoteId("other"))
+        val tasks = FakeTaskRepository(listOf(free, taken))
+        val model = model(FakeNoteRepository(listOf(dinner)), tasks, StandardTestDispatcher(testScheduler))
+        runCurrent()
+        model.onAction(NoteAction.TaskAttached(free.id))
+        model.onAction(NoteAction.TaskAttached(taken.id))
+        runCurrent()
+        assertEquals(dinner.id, tasks.getTask(free.id)!!.noteId)
+        assertEquals(NoteId("other"), tasks.getTask(taken.id)!!.noteId)
+    }
 }
