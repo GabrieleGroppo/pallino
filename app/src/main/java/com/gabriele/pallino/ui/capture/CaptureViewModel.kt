@@ -97,7 +97,11 @@ sealed interface CaptureAction {
      * A task written on Add; an "&project" in it is the project, made if the space doesn't have it. [written] is what
      * was typed; [tidied], that [task] is already what Tidy made of it, so it isn't tidied again as it is saved.
      */
-    data class TaskWritten(val task: Task, val projectToken: String?, val written: String? = null, val tidied: Boolean = false) : CaptureAction
+    data class TaskWritten(
+        val task: Task, val projectToken: String?, val written: String? = null, val tidied: Boolean = false,
+        /** Written for a note: the task is its, a block of it there. */
+        val forNote: NoteTarget? = null,
+    ) : CaptureAction
     /**
      * Tidy, on what is [written], read by the rules as [rules] (with [projectToken], the "&project" not made yet):
      * the AI's reading takes its place on Add, in the field ([textOnAdd]), and in the space and project the AI puts it
@@ -240,6 +244,7 @@ class CaptureViewModel(
                     tidyJob?.cancel()
                     tidying.value = Tidying()
                     val saved = saving.withLock { save(withProject(action.task, action.projectToken)) }
+                    action.forNote?.let { notes.addTaskBlock(it.note, it.at, saved.id) }
                     if (!action.tidied && action.written != null) tidyOnSave(saved, action.written, s.placeNames)
                 }
                 is CaptureAction.NoteWritten -> saving.withLock { notes.add(action.note) }

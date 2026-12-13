@@ -18,11 +18,32 @@ Tests, docs, refactors and CI get no line.
 
 ## [Unreleased]
 
+### Added
+
+- Tasks in notes, as blocks: a task can be a block of a note, on a line of its own and never in a list, drawn as the
+  task itself: its round box ticks it, its title, day, deadline, priority and person are the task's as they are now,
+  and a tap opens it on the note to change it. In a note being written, the bar has Tasks, a button of its own: New
+  task (Add, in the note's space and project: the task saved is the note's, a block where the cursor was), Attach task
+  (a task there is already, searched among the open ones, goes where the cursor is) and Make task (the lines selected,
+  or the cursor's, become tasks read as Add reads one, "call Marco friday" due friday, in the note's space and project,
+  with its tags; a list they were in goes on around them). The same task can be in several notes, copied and pasted in
+  Pallino too, and is ticked or renamed in all of them; deleted, its blocks are plain to-dos again. Backspace takes a
+  block away, the task staying, and the cursor never stops on one: writing goes on the line under it. In the text a
+  block is "[[ts:<id>|Title]]", the title kept for where the task isn't; copied to another app, shared or exported as
+  Markdown or .pallino, it is the to-do it stands for, "- [ ] Title".
+
 ### Changed
 
 - Pallino has a new icon, Pop: its thoughts jump around its head on three arcs, it looks up at the white dot with
   bigger, shining eyes and pink cheeks, on a night with a soft light. It is the launcher icon (themed icons too), the
   logo in the app, the New task widget and the notifications' icon.
+- A note written on Add starts with its title: the text opens on a heading ("# "), which alone is still nothing written.
+- A note read (locked) has more room: its lines a little more apart, a list's items too, and more where the text has an
+  empty line between two parts.
+
+### Fixed
+
+- In a note being written, boxes, code blocks, tables and formulas don't blink at each key any more.
 
 ## [0.24.0] - 2026-12-13
 

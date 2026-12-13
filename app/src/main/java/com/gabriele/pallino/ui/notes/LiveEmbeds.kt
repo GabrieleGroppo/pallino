@@ -69,6 +69,7 @@ internal class EmbedSizes(private val book: FormulaBook, private val density: De
                 val rows = tableOf(e.source)?.let { it.rows.size + 1 } ?: 1
                 (rows * 37).dp.roundToPx()
             }
+            EmbedKind.Task -> 56.dp.roundToPx()
             else -> (e.source.count { it == '\n' } + 1).let { (it * 20).dp.roundToPx() + 20.dp.roundToPx() }
         }
     }
@@ -169,7 +170,13 @@ internal fun EmbedLayer(
     val density = LocalDensity.current
     val gap = with(density) { 5.dp.toPx() }
     val md = remember { { s: String -> markdownText(s) } }
+    val tasks = LocalNoteTasks.current
+    // each part known by what it is and how many alike come before it, not by where it is: writing above it moves it,
+    // and it stays the same, drawn, rather than made again
+    val seen = HashMap<Triple<EmbedKind, String, String>, Int>()
     live.embeds.forEach { e ->
+        val same = Triple(e.kind, e.info, e.source)
+        val nth = seen.getOrDefault(same, 0).also { seen[same] = it + 1 }
         if (!e.drawn) return@forEach
         val rect = embedRect(live, layout, e, sizes) ?: return@forEach
         if (rect.bottom < from || rect.top > to) return@forEach
@@ -185,12 +192,12 @@ internal fun EmbedLayer(
             else -> null
         }
         if (!e.block || e.kind == EmbedKind.Math) {
-            if (formulaAt != null) key(e.kind, e.start, e.source) {
+            if (formulaAt != null) key(e.kind, e.info, e.source, nth) {
                 Box(Modifier.offset { formulaAt }) { book.Draw(e.source, inLine = e.kind == EmbedKind.Formula) }
             }
             return@forEach
         }
-        key(e.kind, e.start, e.source) {
+        key(e.kind, e.info, e.source, nth) {
             when (e.kind) {
                 else -> Box(
                     Modifier
@@ -199,6 +206,7 @@ internal fun EmbedLayer(
                         .onSizeChanged { sizes.drawnAt(e, it.height) },
                 ) {
                     when (e.kind) {
+                        EmbedKind.Task -> NoteTaskBlock(tasks?.tasks?.get(e.info), e.source, h)
                         EmbedKind.Code -> CodeBlock(e.source, h, copyShown = true)
                         EmbedKind.Diagram -> DiagramBlock(e.source, h)
                         else -> tableOf(e.source)?.let { TableBlock(it, h, md) }

@@ -22,6 +22,9 @@ object NoteText {
     }
     val body: TextStyle get() = TextStyle(fontFamily = NoteFamily, fontSize = 17.sp, lineHeight = 25.sp)
 
+    /** The text where it is read (locked), a little more open between its lines than where it is written. */
+    val reading: TextStyle get() = body.copy(lineHeight = 27.sp)
+
     /** "#": under the title, smaller than it. */
     val h1: TextStyle get() = TextStyle(fontFamily = NoteFamily, fontSize = 23.sp, fontWeight = FontWeight.Bold, lineHeight = 29.sp, letterSpacing = (-0.2).sp)
     val h2: TextStyle get() = TextStyle(fontFamily = NoteFamily, fontSize = 20.sp, fontWeight = FontWeight.Bold, lineHeight = 26.sp, letterSpacing = (-0.1).sp)

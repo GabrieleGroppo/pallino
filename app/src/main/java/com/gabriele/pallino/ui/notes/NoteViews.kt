@@ -125,7 +125,10 @@ fun NoteCard(
                     // nothing written yet: its name, faint, so the card isn't blank (a list's is its title, above)
                     if (!titled) Text(n.title, color = c.onCard.copy(alpha = 0.6f), fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(end = 18.dp))
                 } else Column(Modifier.padding(end = 18.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    blocks.forEach { b ->
+                    val tasks = LocalNoteTasks.current
+                    blocks.forEach { written ->
+                        // a task: its box and title as the task has them now
+                        val b = written.task?.let { id -> tasks?.tasks?.get(id)?.let { t -> written.copy(text = t.title, done = t.done) } } ?: written
                         // code as it is written, its first lines
                         if (b.kind == BlockKind.Rule) {
                             TitleRule(c.onCard.copy(alpha = 0.18f), Modifier.padding(vertical = 3.dp))
@@ -145,13 +148,17 @@ fun NoteCard(
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
                             when (b.kind) {
-                                BlockKind.Todo -> Box(
-                                    Modifier
-                                        .padding(top = 3.dp)
-                                        .size(12.dp)
-                                        .background(if (b.done) c.onCard else Color.Transparent, RoundedCornerShape(3.dp))
-                                        .border(1.5.dp, c.onCard, RoundedCornerShape(3.dp)),
-                                )
+                                BlockKind.Todo, BlockKind.Task -> {
+                                    // a task's box is round, as tasks are
+                                    val shape = if (b.kind == BlockKind.Task) RoundedCornerShape(50) else RoundedCornerShape(3.dp)
+                                    Box(
+                                        Modifier
+                                            .padding(top = 3.dp)
+                                            .size(12.dp)
+                                            .background(if (b.done) c.onCard else Color.Transparent, shape)
+                                            .border(1.5.dp, c.onCard, shape),
+                                    )
+                                }
                                 BlockKind.Bullet -> Text("•", color = c.onCard, fontSize = 13.sp)
                                 BlockKind.Numbered -> Text(b.marker, color = c.onCard, fontSize = 13.sp)
                                 // a quote's bar; a callout's in its kind's colour

@@ -11,6 +11,7 @@ import com.gabriele.pallino.data.Note
 import com.gabriele.pallino.data.NoteId
 import com.gabriele.pallino.data.NoteType
 import com.gabriele.pallino.data.SpaceId
+import com.gabriele.pallino.data.Task
 import com.gabriele.pallino.data.TaskId
 import com.gabriele.pallino.data.ThemeMode
 import com.gabriele.pallino.data.notes.NoteRepository
@@ -25,6 +26,8 @@ import com.gabriele.pallino.ui.common.Messages
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import java.time.Clock
 import java.time.LocalDateTime
@@ -68,6 +71,16 @@ class AppViewModel(
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AppUiState())
 
+    /** Every task by id: what the tasks written in notes show. */
+    val tasksById: StateFlow<Map<String, Task>> = tasks.observeTasks()
+        .map { all -> all.associateBy { it.id.value } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
+
+    /** Ticks or unticks a task from its block in a note (a habit moves to its next date). */
+    fun toggleTask(id: TaskId) {
+        viewModelScope.launch { tasks.toggle(id) }
+    }
+
     /** The app comes to the screen: the space schedules may pick the space shown. */
     suspend fun openApp() {
         settings.applyOpeningSpace()
@@ -87,6 +100,9 @@ class AppViewModel(
     /** A note from template [id]; null when it is gone. */
     suspend fun useTemplate(id: NoteId): NoteId? =
         notes.useTemplate(id)?.id?.also { messages.show("Note created from template") }
+
+    /** Note [id] as it is now, or null. */
+    suspend fun note(id: NoteId): Note? = notes.getNote(id)
 
     suspend fun isTemplate(id: NoteId): Boolean = notes.getNote(id)?.isTemplate == true
 
