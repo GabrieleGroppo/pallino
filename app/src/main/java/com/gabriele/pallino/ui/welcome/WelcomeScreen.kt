@@ -37,6 +37,10 @@ import com.gabriele.pallino.ui.profile.CloudSignInDialog
 import com.gabriele.pallino.ui.rememberExporter
 import com.gabriele.pallino.ui.theme.Appearance
 import com.gabriele.pallino.ui.theme.Brand
+import com.gabriele.pallino.ui.theme.DisplayFamily
+import com.gabriele.pallino.ui.PallinoLogo
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.geometry.Offset
 
 /** First launch, or after erasing this phone: choose Pallino Cloud or a local profile. */
 @Composable
@@ -81,11 +85,18 @@ fun WelcomeScreen(
     )
 
     Column(
-        Modifier.fillMaxSize().background(page).statusBarsPadding().navigationBarsPadding().imePadding()
+        Modifier.fillMaxSize().background(page)
+            // a soft glow from the top, as of light on the paper
+            .background(Brush.radialGradient(listOf(Color.White.copy(alpha = if (dark) 0.07f else 0.32f), Color.Transparent), center = Offset(0f, 0f), radius = 1400f))
+            .statusBarsPadding().navigationBarsPadding().imePadding()
             .verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 32.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
-        Text("Welcome to Pallino", color = ink, fontSize = 34.sp, lineHeight = 40.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.3).sp)
+        PallinoLogo(size = 56.dp, modifier = Modifier.clip(RoundedCornerShape(18.dp)))
+        Text(
+            "Welcome to Pallino", color = ink, fontSize = 40.sp, lineHeight = 44.sp, fontWeight = FontWeight.SemiBold,
+            fontFamily = DisplayFamily, letterSpacing = (-0.8).sp,
+        )
         Text("Tasks and notes, sorted by space. Choose how to start.", color = ink.copy(alpha = 0.85f), fontSize = 16.sp, lineHeight = 22.sp)
         Row(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             WelcomeModeCard(true, online, ink, fill, Modifier.weight(1f), animate = !connecting) { online = true }
@@ -154,7 +165,7 @@ private fun WelcomeModeCard(
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         WelcomeModeIllustration(online, ink, Modifier.fillMaxWidth().height(144.dp), animate)
-        Text(if (online) "Online" else "Offline", color = ink, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+        Text(if (online) "Online" else "Offline", color = ink, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, fontFamily = DisplayFamily)
         Text(if (online) "Pallino Cloud" else "On this phone", color = ink.copy(alpha = 0.8f), fontSize = 13.sp)
     }
 }

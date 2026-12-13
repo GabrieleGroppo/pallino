@@ -1,5 +1,6 @@
 package com.gabriele.pallino.ui.keys
 
+import com.gabriele.pallino.ui.pageSheet
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -122,8 +123,7 @@ fun ApiKeysScreen(state: ApiKeysUiState, onAction: (ApiKeysAction) -> Unit, onBa
             Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp))
-                .background(Ink.Surface)
+                .pageSheet()
                 .imePadding()
                 .verticalScroll(rememberScrollState())
                 .navigationBarsPadding()

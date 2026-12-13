@@ -35,6 +35,11 @@ Tests, docs, refactors and CI get no line.
 
 ### Changed
 
+- With all spaces shown, Tasks and Notes are titled "All spaces", as in the menu and as a space is titled with its name, instead of "All tasks" and "All notes".
+- A new look: warm colours from Pallino's beige and brown (paper in the light theme, cocoa in the dark one) in place of the cold grey, in dialogs, menus and switches too.
+- The big titles of Focus, Timeline, Tasks, Notes and the welcome screen are in a serif, and the app's text is in Inter.
+- The tabs at the bottom are Material 3's short navigation bar: lower, on the page's colour, with the tab shown in a pill that changes colour as you move; the + has a soft gradient and a shadow in its colour.
+- Chips, note cards and the pages under the headers have softer corners and a fine edge, so they stand out in the dark theme too.
 - Pallino has a new icon, Pop: its thoughts jump around its head on three arcs, it looks up at the white dot with
   bigger, shining eyes and pink cheeks, on a night with a soft light. It is the launcher icon (themed icons too), the
   logo in the app, the New task widget and the notifications' icon.

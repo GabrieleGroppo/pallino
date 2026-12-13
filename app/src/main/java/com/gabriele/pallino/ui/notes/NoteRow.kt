@@ -37,6 +37,7 @@ import com.gabriele.pallino.ui.AppIcons
 import com.gabriele.pallino.ui.theme.NoteFamily
 import com.gabriele.pallino.ui.theme.cardBg
 import com.gabriele.pallino.ui.theme.cardBrush
+import com.gabriele.pallino.ui.theme.cardEdge
 import com.gabriele.pallino.ui.theme.ink
 import com.gabriele.pallino.ui.theme.main
 import com.gabriele.pallino.ui.theme.onCard
@@ -56,13 +57,13 @@ fun NoteRow(
     val c = space
     val refs = remember(n.links) { if (n.links.isEmpty()) References.None else References(n.links) }
     val (lead, preview) = remember(n.blocks, n.bookmark) { rowLines(n) }
-    val shape = RoundedCornerShape(16.dp)
+    val shape = RoundedCornerShape(18.dp)
     Row(
         Modifier
             .fillMaxWidth()
             .clip(shape)
             .background(c.cardBrush)
-            .then(if (selected == true) Modifier.border(2.dp, c.onCard, shape) else Modifier)
+            .border(if (selected == true) 2.dp else 1.dp, if (selected == true) c.onCard else c.cardEdge, shape)
             .combinedClickable(
                 onClickLabel = when (selected) {
                     null -> "Open note"

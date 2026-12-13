@@ -1,5 +1,6 @@
 package com.gabriele.pallino.ui.notes
 
+import com.gabriele.pallino.ui.pageSheet
 import com.gabriele.pallino.logic.noteTags
 import com.gabriele.pallino.data.settings.QuickToggle
 import com.gabriele.pallino.ui.capture.quickToggleIcon
@@ -298,7 +299,7 @@ fun NotesScreen(
     val projectName = if (menu == null) null else projectFilter?.let { p ->
         if (p == NO_PROJECT) "Inbox" else spaceProjects.firstOrNull { it.id.value == p }?.name
     }
-    val title = if (templates) "Templates" else if (archive) "Archive" else projectName ?: sp?.name ?: "All notes"
+    val title = if (templates) "Templates" else if (archive) "Archive" else projectName ?: sp?.name ?: "All spaces"
     // a little lighter than the other buttons on a header, as the Filters one in Tasks
     val fill = if (Appearance.lowColour) h.fill else Color.White.copy(alpha = 0.2f)
     // in Notes the project is the menu's choice and the kind the chips', not filters
@@ -371,7 +372,7 @@ fun NotesScreen(
             val summary = "$count " + (if (templates) { if (count == 1) "template" else "templates" } else if (count == 1) "note" else "notes") +
                 (if (archive) " archived" else "") +
                 (activeTag?.let { if (it.isEmpty()) " without tags" else " tagged #$it" } ?: "") +
-                (if (menu == null) "" else if (sp == null) " · all spaces" else if (projectName != null) " · " + sp.name else "")
+                (if (menu == null) "" else if (sp == null) { if (projectName != null) " · all spaces" else "" } else if (projectName != null) " · " + sp.name else "")
             val place = BarPlace(
                 sp, state.spaces, "$count " + (if (count == 1) "note" else "notes") + (activeTag?.let { if (it.isEmpty()) " without tags" else " tagged #$it" } ?: ""),
                 projectName, inbox = projectFilter == NO_PROJECT,
@@ -472,8 +473,7 @@ fun NotesScreen(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp))
-                .background(Ink.Surface),
+                .pageSheet(),
             // in Notes, room for the + under the last card
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 20.dp, bottom = if (menu != null) 96.dp else 16.dp),
             verticalItemSpacing = if (rows) 8.dp else 10.dp,
@@ -550,7 +550,7 @@ private fun SelectionBar(count: Int, inArchive: Boolean, allPinned: Boolean, onA
     var confirmDelete by remember { mutableStateOf(false) }
     BackHandler { onAction(NotesAction.SelectionCleared) }
     Row(
-        Modifier.fillMaxWidth().background(Ink.Surface).navigationBarsPadding().height(80.dp).padding(horizontal = 16.dp),
+        Modifier.fillMaxWidth().background(Ink.Surface).navigationBarsPadding().height(NavBarHeight).padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {

@@ -71,6 +71,8 @@ class ColourAndSizeScreenTest {
         }
     }
 
+    /** [text] as a whole text, as the title of all spaces, not a part of the menu's "All spaces, 14 open". */
+    private fun showsTitle(text: String) = rule.waitUntil(10_000) { rule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
     private fun shows(text: String) = rule.waitUntil(10_000) { rule.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty() }
     /** A note's card, by its name (what TalkBack calls it: it isn't shown over the text). */
     private fun described(name: String) = rule.waitUntil(10_000) { rule.onAllNodesWithContentDescription(name).fetchSemanticsNodes().isNotEmpty() }
@@ -204,7 +206,7 @@ class ColourAndSizeScreenTest {
         rule.onNodeWithContentDescription("Menu: spaces and projects").performClick()
         rule.waitUntil(10_000) { rule.onAllNodesWithContentDescription("All spaces, ", substring = true).fetchSemanticsNodes().isNotEmpty() }
         rule.onNodeWithContentDescription("All spaces, ", substring = true).performClick()
-        shows("All tasks")
+        showsTitle("All spaces")
         shot("high_all_spaces_tasks")
         // a gradient through the spaces' colours from side to side, not the charcoal
         val left = pixel(3f, 4f)
@@ -234,7 +236,7 @@ class ColourAndSizeScreenTest {
                 assertEquals(Integer.toHexString(university.main.toArgb()), Integer.toHexString(pixel(200f, 6f)))
                 // …all the spaces' colours, from side to side, with All spaces
                 rule.onNodeWithContentDescription("All spaces, ", substring = true).performClick()
-                shows("All tasks")
+                showsTitle("All spaces")
                 rule.onNodeWithContentDescription("Menu: spaces and projects").performClick()
                 rule.waitUntil(10_000) { rule.onAllNodesWithContentDescription("All spaces, ", substring = true).fetchSemanticsNodes().isNotEmpty() }
                 rule.mainClock.advanceTimeBy(1_000)

@@ -1,5 +1,6 @@
 package com.gabriele.pallino.ui.spaces
 
+import com.gabriele.pallino.ui.pageSheet
 import com.gabriele.pallino.ui.common.rememberCollapsingHeaderState
 import com.gabriele.pallino.ui.common.collapsible
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -244,8 +245,7 @@ fun SpaceScreen(state: SpaceUiState, viewModel: SpaceViewModel, onBack: () -> Un
             Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp))
-                .background(Ink.Surface)
+                .pageSheet()
                 // outside the scroll: what can be seen ends at the keyboard, and the field being typed in comes into it
                 .imePadding()
                 .verticalScroll(rememberScrollState())

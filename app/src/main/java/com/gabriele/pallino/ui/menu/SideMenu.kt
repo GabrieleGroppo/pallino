@@ -39,6 +39,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
@@ -303,16 +305,19 @@ fun MenuBar(
     }
 }
 
-/** The + over a list: Add, in the colour of the space shown. */
+/**
+ * The + over a list: Add, in the colour of the space shown, lit from above (a soft gradient to a deeper tone) and
+ * with a shadow in its own colour, so it reads as the one thing to press.
+ */
 @Composable
 fun AddButton(color: Color, onColor: Color, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val shape = RoundedCornerShape(18.dp)
+    val shape = RoundedCornerShape(22.dp)
     Box(
         modifier
-            .size(60.dp)
-            .shadow(8.dp, shape)
+            .size(62.dp)
+            .shadow(14.dp, shape, ambientColor = color, spotColor = color)
             .clip(shape)
-            .background(color)
+            .background(Brush.linearGradient(listOf(lerp(color, Color.White, 0.14f), color, lerp(color, Color.Black, 0.12f))))
             .clickable(role = Role.Button, onClick = onClick)
             .semantics { contentDescription = "Add" },
         contentAlignment = Alignment.Center,
@@ -339,5 +344,5 @@ fun TopOnNewChoice(shown: Any?, toTop: suspend () -> Unit) {
 /** What an overview (Tasks, Notes, Focus, Timeline) does: opens the menu, Search, Add (a + on Tasks and Notes only). */
 class MenuActions(val onMenu: () -> Unit, val onSearch: () -> Unit, val onAdd: () -> Unit)
 
-/** The height of the navigation bar's items (Material's), above the phone's own bar: the + goes above it. */
-val NavBarHeight = 80.dp
+/** The height of the navigation bar (Material 3's short bar), above the phone's own bar: the + goes above it. */
+val NavBarHeight = 64.dp

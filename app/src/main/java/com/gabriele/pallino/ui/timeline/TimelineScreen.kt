@@ -1,5 +1,6 @@
 package com.gabriele.pallino.ui.timeline
 
+import com.gabriele.pallino.ui.pageSheet
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
@@ -168,8 +169,7 @@ fun TimelineScreen(
                 Modifier
                     .weight(1f)
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp))
-                    .background(Ink.Surface)
+                    .pageSheet()
                     .verticalScroll(rememberScrollState())
                     .padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 24.dp),
             ) {

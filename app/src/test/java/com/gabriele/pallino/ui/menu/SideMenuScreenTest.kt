@@ -81,6 +81,8 @@ class SideMenuScreenTest {
     private fun hasClickLabel(label: String) = SemanticsMatcher("tap: $label") { it.config.getOrNull(SemanticsActions.OnClick)?.label == label }
 
     /** The app reads its database off this thread, where the test rule doesn't wait for it. */
+    /** [text] as a whole text, as the title of all spaces, not a part of the menu's "All spaces, 14 open". */
+    private fun showsTitle(text: String) = rule.waitUntil(10_000) { rule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
     private fun shows(text: String) = rule.waitUntil(10_000) { rule.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty() }
     private fun described(text: String) =
         rule.waitUntil(10_000) { rule.onAllNodesWithContentDescription(text, substring = true).fetchSemanticsNodes().isNotEmpty() }
@@ -115,7 +117,7 @@ class SideMenuScreenTest {
         rule.onNodeWithContentDescription("Menu: spaces and projects").performClick()
         described("All spaces, ")
         rule.onNodeWithContentDescription("All spaces, ", substring = true).performClick()
-        shows("All tasks")
+        showsTitle("All spaces")
         shot("1_tasks_all")
         rule.onNodeWithContentDescription("Menu: spaces and projects").performClick()
         described("All spaces, ")
@@ -145,7 +147,7 @@ class SideMenuScreenTest {
         rule.onNodeWithContentDescription("All spaces, ", substring = true).performClick()
         saved { it.overviewSpace == null }
         assertNull(app.store.noteFilters.project)
-        shows("All notes")
+        showsTitle("All spaces")
     }
 
     @Test fun aSpaceFoldedAwayStaysFoldedTheNextTimeTheAppOpens() = withTheMenu { first ->
@@ -315,7 +317,7 @@ class SideMenuScreenTest {
         described("Menu: spaces and projects")
         rule.onNodeWithContentDescription("Menu: spaces and projects").performClick()
         rule.onNodeWithContentDescription("All spaces, ", substring = true).performClick()
-        shows("All tasks")
+        showsTitle("All spaces")
         drag(0.5f, 0.8f, 0.5f, 0.35f)
         drag(0.5f, 0.35f, 0.5f, 0.9f)
         assertFalse(onSearch())

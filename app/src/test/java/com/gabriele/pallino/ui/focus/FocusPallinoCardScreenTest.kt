@@ -47,7 +47,8 @@ class FocusPallinoCardScreenTest {
         rule.onNodeWithText("“Send the slides”, due tomorrow").assertExists()
         shot("focus")
         // the title goes up with the ranking; Pallino and Review today stay
-        rule.onNodeWithText("Book the dentist").performTouchInput { swipeUp() }
+        // on a task well inside the list: the last one is at its bottom edge, by the bar
+        rule.onNodeWithText("Call the bank").performTouchInput { swipeUp() }
         rule.onNodeWithText("A deadline is close").assertIsDisplayed()
         // where Focus is comes into the bar, as in Small
         rule.onNodeWithText("5 open, most important first").assertIsDisplayed()

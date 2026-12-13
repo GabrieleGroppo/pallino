@@ -206,4 +206,4 @@ class AppearanceTest {
     }
 }
 
-private val DarkSurfaceForTest = Color(0xFF131317)
+private val DarkSurfaceForTest = Color(0xFF16120F)

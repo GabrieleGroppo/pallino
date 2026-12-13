@@ -13,7 +13,7 @@ import com.gabriele.pallino.data.settings.NoteFont
 import com.gabriele.pallino.data.settings.UiSize
 
 /** The dark theme's page, which the spaces' dark tones are mixed with (declared before [Palettes], which uses it). */
-private val DarkSurface = Color(0xFF131317)
+private val DarkSurface = Color(0xFF16120F)
 
 /**
  * The tones a space is drawn with. [main] is the same in both themes; the dark theme's tones are mixed from it
@@ -94,7 +94,8 @@ object Appearance {
 }
 
 /**
- * The neutral colours, in the light theme or the dark one. What is drawn on a space colour (white text, white
+ * The neutral colours, in the light theme or the dark one: warm, from the brand's beige and brown (paper and cocoa)
+ * rather than a cold grey, so that the pages go with the dot and the icon. What is drawn on a space colour (white text, white
  * pills, the dark Focus and Profile headers) looks the same in both themes and doesn't come from here.
  */
 object Ink {
@@ -103,35 +104,35 @@ object Ink {
     private val you get() = Appearance.you
 
     /** The page: lists, sheets, the bar at the bottom. */
-    val Surface get() = you?.surface ?: if (dark) DarkSurface else Color.White
+    val Surface get() = you?.surface ?: if (dark) DarkSurface else Color(0xFFFFFCF8)
     /** What floats over the page: sheets, menus, cards on Search, the search field (lighter than the page in the dark). */
     val Elevated get() = you?.let { if (dark) it.surfaceContainerHigh else it.surfaceContainerLowest }
-        ?: if (dark) Color(0xFF1E1E24) else Color.White
-    val Text get() = you?.onSurface ?: if (dark) Color(0xFFEDEDF2) else Color(0xFF1B1B21)
-    val Muted get() = you?.onSurfaceVariant ?: if (dark) Color(0xFFB4B4C0) else Color(0xFF4A4A55)
-    val Faint get() = you?.let { lerp(it.onSurfaceVariant, it.outline, 0.5f) } ?: if (dark) Color(0xFF8E8E9B) else Color(0xFF6B6B76)
-    val Line get() = you?.surfaceContainerHighest ?: if (dark) Color(0xFF2C2C34) else Color(0xFFECECF1)
-    val Chip get() = you?.surfaceContainerHigh ?: if (dark) Color(0xFF25252C) else Color(0xFFF1F1F5)
+        ?: if (dark) Color(0xFF241E19) else Color.White
+    val Text get() = you?.onSurface ?: if (dark) Color(0xFFF4EDE5) else Color(0xFF221A13)
+    val Muted get() = you?.onSurfaceVariant ?: if (dark) Color(0xFFC4B8AB) else Color(0xFF584C41)
+    val Faint get() = you?.let { lerp(it.onSurfaceVariant, it.outline, 0.5f) } ?: if (dark) Color(0xFF9A8D80) else Color(0xFF74685C)
+    val Line get() = you?.surfaceContainerHighest ?: if (dark) Color(0xFF2E2620) else Color(0xFFEFE8DF)
+    val Chip get() = you?.surfaceContainerHigh ?: if (dark) Color(0xFF2B241E) else Color(0xFFF3EDE5)
     /** The outline of options that aren't chosen (3:1 on the page). */
-    val Outline get() = you?.outline ?: if (dark) Color(0xFF6E6E7A) else Color(0xFF8A8A96)
+    val Outline get() = you?.outline ?: if (dark) Color(0xFF7E7266) else Color(0xFF93877B)
     /** Sheet handles and light borders. */
-    val Handle get() = you?.outlineVariant ?: if (dark) Color(0xFF4A4A55) else Color(0xFFC9C9D1)
+    val Handle get() = you?.outlineVariant ?: if (dark) Color(0xFF4E443B) else Color(0xFFD3C8BB)
     /**
      * The header of Focus, Profile and "all spaces", with white on it: the same in both themes. With Material You
      * it is the wallpaper's main colour, in its light theme's tone (deep enough for white).
      */
-    val Neutral get() = Appearance.youLight?.primary ?: Color(0xFF2A2A33)
+    val Neutral get() = Appearance.youLight?.primary ?: Color(0xFF2B2019)
     /** The chosen tab and neutral chips on the page. */
-    val NeutralContainer get() = you?.secondaryContainer ?: if (dark) Color(0xFF34343D) else Color(0xFFE6E6EC)
+    val NeutralContainer get() = you?.secondaryContainer ?: if (dark) Color(0xFF3A3129) else Color(0xFFEDE4D8)
     /** Neutral controls on the page (a switch that is on, a chosen option): dark on light, light on dark… */
-    val Accent get() = you?.primary ?: if (dark) Color(0xFFE2E2E8) else Neutral
+    val Accent get() = you?.primary ?: if (dark) Color(0xFFE9D6BD) else Neutral
     /** …and what is written on them. */
-    val OnAccent get() = you?.onPrimary ?: if (dark) Color(0xFF1B1B21) else Color.White
+    val OnAccent get() = you?.onPrimary ?: if (dark) Color(0xFF2B2019) else Color.White
     /** The grey behind cards and sheets: Search, and the headers in low colour. */
     val Backdrop get() = you?.let { if (dark) it.surfaceContainerLowest else it.surfaceContainer }
-        ?: if (dark) Color(0xFF0D0D10) else Color(0xFFF6F6F9)
+        ?: if (dark) Color(0xFF110E0B) else Color(0xFFF4EEE6)
     /** Messages at the top and the locked microphone, with white on them in both themes. */
-    val Toast get() = Appearance.youLight?.inverseSurface ?: if (dark) Color(0xFF3A3A44) else Color(0xFF141418)
+    val Toast get() = Appearance.youLight?.inverseSurface ?: if (dark) Color(0xFF3D342C) else Color(0xFF1E1712)
     val Danger get() = you?.error ?: if (dark) Color(0xFFFF8A80) else Color(0xFFB3261E)
     /** The word pallino on sheets and pages (not on a space's header): the brand's brown, white in the dark. */
     val Wordmark get() = if (dark) Color.White else Brand.Brown

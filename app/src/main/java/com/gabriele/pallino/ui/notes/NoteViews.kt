@@ -94,9 +94,9 @@ fun NoteCard(
     Box(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
+            .clip(RoundedCornerShape(20.dp))
             .background(c.cardBrush)
-            .then(if (selected == true) Modifier.border(2.dp, c.onCard, RoundedCornerShape(18.dp)) else Modifier)
+            .border(if (selected == true) 2.dp else 1.dp, if (selected == true) c.onCard else c.cardEdge, RoundedCornerShape(20.dp))
             .combinedClickable(
                 onClickLabel = when (selected) {
                     null -> "Open note"

@@ -1,19 +1,25 @@
 package com.gabriele.pallino.ui.theme
 
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Shapes
+import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.dp
 import com.gabriele.pallino.data.Space
 import com.gabriele.pallino.data.settings.ColourMode
 
 /**
- * Material's colours, for what the app takes from it as is (dialogs, menus, text fields, switches). The light
- * theme keeps Material's defaults, as before the dark theme; the dark one takes its surfaces and text from [Ink].
- * With Material You they are the wallpaper's, as [Ink]'s.
+ * Material's colours, for what the app takes from it as is (dialogs, menus, text fields, switches): the warm page and
+ * text of [Ink] in both themes, with its cocoa (light) or beige (dark) as the main colour. With Material You they are
+ * the wallpaper's, as [Ink]'s. The text is in [UiFamily] and the corners rounder than Material's ([PallinoShapes]).
  */
 @Composable
 fun PallinoTheme(content: @Composable () -> Unit) {
@@ -22,8 +28,17 @@ fun PallinoTheme(content: @Composable () -> Unit) {
         you
     } else if (Appearance.dark) {
         darkColorScheme(
+            primary = Ink.Accent,
+            onPrimary = Ink.OnAccent,
+            primaryContainer = Ink.NeutralContainer,
+            onPrimaryContainer = Ink.Text,
+            secondary = Ink.Accent,
+            onSecondary = Ink.OnAccent,
+            secondaryContainer = Ink.NeutralContainer,
+            onSecondaryContainer = Ink.Text,
             background = Ink.Surface,
             surface = Ink.Surface,
+            surfaceVariant = Ink.Chip,
             surfaceContainerLowest = Ink.Surface,
             surfaceContainerLow = Ink.Elevated,
             surfaceContainer = Ink.Elevated,
@@ -37,10 +52,55 @@ fun PallinoTheme(content: @Composable () -> Unit) {
             error = Ink.Danger,
         )
     } else {
-        MaterialTheme.colorScheme
+        lightColorScheme(
+            primary = Ink.Accent,
+            onPrimary = Ink.OnAccent,
+            primaryContainer = Ink.NeutralContainer,
+            onPrimaryContainer = Ink.Text,
+            secondary = Ink.Accent,
+            onSecondary = Ink.OnAccent,
+            secondaryContainer = Ink.NeutralContainer,
+            onSecondaryContainer = Ink.Text,
+            background = Ink.Surface,
+            surface = Ink.Surface,
+            surfaceVariant = Ink.Chip,
+            surfaceContainerLowest = Color.White,
+            surfaceContainerLow = Ink.Surface,
+            surfaceContainer = Ink.Backdrop,
+            surfaceContainerHigh = Ink.Elevated,
+            surfaceContainerHighest = Ink.Chip,
+            onBackground = Ink.Text,
+            onSurface = Ink.Text,
+            onSurfaceVariant = Ink.Muted,
+            outline = Ink.Outline,
+            outlineVariant = Ink.Line,
+            error = Ink.Danger,
+        )
     }
-    MaterialTheme(colorScheme = colors, content = content)
+    MaterialTheme(colorScheme = colors, typography = PallinoTypography, shapes = PallinoShapes, content = content)
 }
+
+/** Material's type scale, in [UiFamily]; the display sizes, the big titles, in [DisplayFamily]. */
+private val PallinoTypography: Typography = Typography().run {
+    fun TextStyle.ui() = copy(fontFamily = UiFamily)
+    fun TextStyle.display() = copy(fontFamily = DisplayFamily)
+    Typography(
+        displayLarge = displayLarge.display(), displayMedium = displayMedium.display(), displaySmall = displaySmall.display(),
+        headlineLarge = headlineLarge.display(), headlineMedium = headlineMedium.ui(), headlineSmall = headlineSmall.ui(),
+        titleLarge = titleLarge.ui(), titleMedium = titleMedium.ui(), titleSmall = titleSmall.ui(),
+        bodyLarge = bodyLarge.ui(), bodyMedium = bodyMedium.ui(), bodySmall = bodySmall.ui(),
+        labelLarge = labelLarge.ui(), labelMedium = labelMedium.ui(), labelSmall = labelSmall.ui(),
+    )
+}
+
+/** Softer corners than Material's: menus and fields at 12, cards at 20, sheets and dialogs at 28. */
+private val PallinoShapes = Shapes(
+    extraSmall = RoundedCornerShape(8.dp),
+    small = RoundedCornerShape(12.dp),
+    medium = RoundedCornerShape(16.dp),
+    large = RoundedCornerShape(20.dp),
+    extraLarge = RoundedCornerShape(28.dp),
+)
 
 /**
  * The colours of a header: the top of a screen, drawn in a space's colour (or the charcoal of Focus and Profile)
@@ -150,6 +210,10 @@ val Space.cardBg: Color get() = if (Appearance.colour == ColourMode.Extra) conta
 /** What a card is painted with: [cardBg], or in extra high colour a soft gradient of the space's tint, to its fainter one. */
 val Space.cardBrush: Brush
     get() = if (Appearance.colour == ColourMode.Extra) Brush.linearGradient(listOf(container, lerp(container, bg, 0.6f))) else SolidColor(cardBg)
+
+/** The fine edge of a card: the space's ink, faint, on its tint in extra high colour; else a faint handle grey. */
+val Space.cardEdge: Color
+    get() = if (Appearance.colour == ColourMode.Extra) ink.copy(alpha = 0.12f) else Ink.Handle.copy(alpha = if (Appearance.dark) 0.35f else 0.55f)
 
 /** Text on [cardBg]. The space's name and dots keep the space's colour ([Space.ink]) in every mode. */
 val Space.onCard: Color get() = if (Appearance.colour == ColourMode.Extra) ink else Ink.Text

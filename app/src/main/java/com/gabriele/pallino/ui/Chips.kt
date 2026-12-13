@@ -47,6 +47,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
@@ -91,14 +92,17 @@ fun ScopeChip(
     name: String, on: Boolean, dot: Color?, strong: Color, onStrong: Color, h: Header, height: Dp = 44.dp, icon: ImageVector? = null,
     onClick: () -> Unit,
 ) {
-    val shape = RoundedCornerShape(22.dp)
+    val shape = RoundedCornerShape(height / 2)
     val fg = if (on) onStrong else h.fg
+    // not chosen: a soft fill of the header with a faint edge; chosen: the strong colour, raised a little
+    val back by animateColorAsState(if (on) strong else h.fill, tween(200), label = "chip")
     Row(
         Modifier
             .height(height)
+            .then(if (on) Modifier.shadow(6.dp, shape, ambientColor = strong, spotColor = strong) else Modifier)
             .clip(shape)
-            .background(if (on) strong else Color.Transparent)
-            .border(1.dp, if (on) strong else h.line, shape)
+            .background(back)
+            .border(1.dp, if (on) strong else h.line.copy(alpha = 0.35f), shape)
             .clickable(role = Role.Button, onClick = onClick)
             .semantics { contentDescription = if (on) "$name, selected" else name }
             .padding(horizontal = if (icon != null) 14.dp else 18.dp),
@@ -134,9 +138,9 @@ fun <T> FilterChoices(title: String, choices: List<Pair<String, T>>, selected: T
                 Box(
                     Modifier
                         .height(44.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(if (on) accent else Color.Transparent)
-                        .border(1.dp, if (on) accent else Ink.Outline, RoundedCornerShape(12.dp))
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(if (on) accent else Ink.Chip)
+                        .border(1.dp, if (on) accent else Ink.Outline.copy(alpha = 0.3f), RoundedCornerShape(14.dp))
                         .clickable(role = Role.Button) { onPick(v) }
                         .semantics { contentDescription = "$title: " + if (on) "$n, selected" else n }
                         .padding(horizontal = 18.dp),

@@ -1,5 +1,6 @@
 package com.gabriele.pallino.ui.tasks
 
+import com.gabriele.pallino.ui.pageSheet
 import com.gabriele.pallino.ui.common.rememberCollapsingHeaderState
 import com.gabriele.pallino.ui.common.collapsible
 import com.gabriele.pallino.ui.common.HoldPageGestures
@@ -180,9 +181,10 @@ fun TasksScreen(
     val projectName = filters.project?.let { p ->
         if (p == NO_PROJECT) "Inbox" else spaceProjects.firstOrNull { it.id.value == p }?.name
     }
-    val title = projectName ?: sp?.name ?: "All tasks"
+    // all spaces is titled as in the menu, as a space is its name: the tab is already in the bar below
+    val title = projectName ?: sp?.name ?: "All spaces"
     val where = when {
-        sp == null -> " · all spaces"
+        sp == null -> if (projectName != null) " · all spaces" else ""
         projectName != null -> " · " + sp.name
         else -> ""
     }
@@ -273,8 +275,7 @@ fun TasksScreen(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
-                    .background(Ink.Surface, RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp))
-                    .clip(RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp)),
+                    .pageSheet(),
                 // room for the + under the last task
                 contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 96.dp),
             ) {
