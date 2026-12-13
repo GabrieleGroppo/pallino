@@ -55,6 +55,36 @@ class SideMenuViewModelTest {
         return model
     }
 
+    /** Kept as the phone keeps them, across ViewModels: as after the app is closed. */
+    private class Folds(var kept: Set<SpaceId> = emptySet()) : com.gabriele.pallino.data.spaces.FoldedSpacesRepository {
+        override suspend fun read() = kept
+        override suspend fun write(folded: Set<SpaceId>) { kept = folded }
+    }
+
+    @Test fun theSpacesFoldedAwayStaySoTheNextTimeTheAppOpens() = runTest {
+        val r = Repositories()
+        val folds = Folds()
+        fun TestScope.open() = SideMenuViewModel(r.tasks, r.notes, r.spaces, r.projects, r.settings, UnconfinedTestDispatcher(testScheduler), folds).also {
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { it.uiState.collect {} }
+            runCurrent()
+        }
+        val menu = open()
+        assertTrue(menu.uiState.value.folded.isEmpty())
+        menu.onAction(SideMenuAction.Folded(UNIVERSITY, folded = true))
+        menu.onAction(SideMenuAction.Folded(PERSONAL, folded = true))
+        menu.onAction(SideMenuAction.Folded(PERSONAL, folded = false))
+        runCurrent()
+        assertEquals(setOf(UNIVERSITY), menu.uiState.value.folded)
+        assertEquals(setOf(UNIVERSITY), folds.kept)
+        // the app opened again: the menu as it was left; a space gone since is forgotten at the next fold
+        assertEquals(setOf(UNIVERSITY), open().uiState.value.folded)
+        folds.kept = setOf(UNIVERSITY, SpaceId("gone"))
+        val again = open()
+        again.onAction(SideMenuAction.Folded(PERSONAL, folded = true))
+        runCurrent()
+        assertEquals(setOf(UNIVERSITY, PERSONAL), folds.kept)
+    }
+
     @Test fun theSheetBehindTheLogoCountsEverythingOnTheDevice() = runTest {
         val counts = model(Repositories()).uiState.value.counts
         assertEquals(DataCounts(openTasks = 6, doneTasks = 1, notes = 3, archived = 1, templates = 1, spaces = 2, projects = 3), counts)

@@ -4,6 +4,7 @@ import com.gabriele.pallino.data.calendar.local.PhoneCalendarRepository
 import com.gabriele.pallino.data.capture.local.FileCaptureDraftRepository
 import com.gabriele.pallino.data.notes.local.FileNoteCursorRepository
 import com.gabriele.pallino.data.notes.local.FileNoteModeRepository
+import com.gabriele.pallino.data.spaces.local.FileFoldedSpacesRepository
 import com.gabriele.pallino.background.AttachmentCleanupWorker
 import com.gabriele.pallino.data.attachments.local.LocalAttachmentRepository
 import com.gabriele.pallino.data.diagrams.local.WebViewDiagramRenderer
@@ -117,6 +118,7 @@ open class PallinoApp : Application(), androidx.work.Configuration.Provider {
         AppContainer(data, account, models, ai, GoogleAiKeyRepository(aiKeys, aiTransport), contentSync = contentSync, sharing = sharing, noteVersions = versions, scheduler = syncScheduler, push = push, network = NetworkMonitor(this).changes(), drafts = FileCaptureDraftRepository(File(noBackupFilesDir, "add-draft.json")),
             noteCursors = FileNoteCursorRepository(File(noBackupFilesDir, "note-cursors.json")),
             noteModes = FileNoteModeRepository(File(noBackupFilesDir, "note-modes.json")),
+            foldedSpaces = FileFoldedSpacesRepository(File(noBackupFilesDir, "menu-folded-spaces.json")),
             attachments = attachments, blobs = blobs, blobScheduler = blobScheduler, keys = keys,
             pomodoro = FilePomodoroRepository(File(noBackupFilesDir, "pomodoro.json")),
             diagrams = WebViewDiagramRenderer(this), calendars = PhoneCalendarRepository(this)).also { c ->

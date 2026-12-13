@@ -18,6 +18,30 @@ Tests, docs, refactors and CI get no line.
 
 ## [Unreleased]
 
+## [0.24.0] - 2026-12-13
+
+### Added
+
+- Tidy: on Add, where AI is ready (the model picked is on the phone, or a Google AI Studio key for Tidy in
+  the cloud), the bar of a task has Tidy. The AI gets what is written and what Add read in it, and gives the task
+  its title as an action ("devo ritirare il pane domani alle 7" becomes "Ritira il pane"), with its own reading of the
+  day, time, deadline, priority and place. Pallino thinks while it works, then the AI's reading becomes the task on
+  Add: the field says it in Add's words ("Ritira il pane domani alle 7", "Compra il regalo by mon"), so its chips
+  and the bar's shortcuts show it and change it as any task, and Undo is a step back. The toast and Tidy on the
+  bar, lit, say As written, which puts the task back as it was written. The task gets one reading whole, never half of
+  each ("per lunedì" is a day for the rules and may be a deadline for the AI).
+- Profile → Tidy → Tidy as tasks are saved: every task written or dictated on Add is tidied once it is saved,
+  with Undo on the toast; where the AI and the rules disagree, it gets the reading picked there (Rules, as before, or
+  AI).
+- Tidy knows your spaces: their prompts and their projects. It puts a task in the project it is about, and in
+  another space when it clearly belongs there ("rivedere il capitolo 2 della tesi" written in Personal goes to
+  University, in Tesi): Add itself goes to that space, with the project on its tile, and As written takes it back
+  where it was written; the toast of a task tidied as it is saved says which space it went to. With Tidy in the
+  cloud, the names, prompts and projects of the spaces go to Google AI Studio with the task.
+- A tidied task's page shows what was written, in Written as.
+- The side menu opens as it was left: a space folded away with its arrow stays folded the next time the app opens
+  (kept on the phone, not in backups nor in Pallino Cloud).
+
 ## [0.23.0] - 2026-12-11
 
 ### Breaking

@@ -31,7 +31,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -110,10 +109,8 @@ fun SideMenuSheet(
     val spectrum = if (shown == null && !quiet) allSpacesBackground(state.spaces.map { it.space }) else null
     val chosen = if (quiet) h.fill else Color.White.copy(alpha = 0.16f)
     val project = state.project(section)
-    // the spaces folded away, kept while the app is open
-    var closed by rememberSaveable(stateSaver = listSaver<Set<SpaceId>, String>({ it.map(SpaceId::value) }, { it.map(::SpaceId).toSet() })) {
-        mutableStateOf(emptySet())
-    }
+    // the spaces folded away, as the menu was left: the app closed since or not
+    val closed = state.folded
     var aboutOpen by rememberSaveable { mutableStateOf(false) }
     if (aboutOpen) PallinoInfoSheet(state.counts) { aboutOpen = false }
     fun pick(space: SpaceId?, project: String? = null) {
@@ -179,7 +176,7 @@ fun SideMenuSheet(
                             Modifier
                                 .size(36.dp)
                                 .clip(CircleShape)
-                                .clickable(role = Role.Button) { closed = if (open) closed + id else closed - id }
+                                .clickable(role = Role.Button) { onAction(SideMenuAction.Folded(id, folded = open)) }
                                 .semantics { contentDescription = (if (open) "Close " else "Open ") + s.space.name },
                             contentAlignment = Alignment.Center,
                         ) {

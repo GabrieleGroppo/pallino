@@ -16,12 +16,14 @@ import com.gabriele.pallino.data.projects.ProjectRepository
 import com.gabriele.pallino.data.settings.AppSettings
 import com.gabriele.pallino.data.settings.SettingsRepository
 import com.gabriele.pallino.data.settings.TasksPreferences
+import com.gabriele.pallino.data.spaces.FoldedSpacesRepository
 import com.gabriele.pallino.data.spaces.SpaceRepository
 import com.gabriele.pallino.data.tasks.TaskRepository
 import com.gabriele.pallino.logic.NO_PROJECT
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
@@ -64,6 +66,8 @@ data class SideMenuUiState(
     val initials: String = "",
     /** Everything, for the sheet behind the logo. */
     val counts: DataCounts = DataCounts(),
+    /** The spaces folded away, with their Inbox and projects: as the menu was left, the app closed since or not. */
+    val folded: Set<SpaceId> = emptySet(),
 ) {
     fun project(section: MenuSection) = if (section == MenuSection.Tasks) taskProject else noteProject
 }
@@ -71,6 +75,8 @@ data class SideMenuUiState(
 sealed interface SideMenuAction {
     /** A space (null: all of them) and, in it, a project: an id, [NO_PROJECT] for its Inbox, or null for all of it. */
     data class Picked(val space: SpaceId?, val project: String? = null) : SideMenuAction
+    /** A space folded away ([folded]) with its arrow, or opened again. */
+    data class Folded(val space: SpaceId, val folded: Boolean) : SideMenuAction
 }
 
 /**
@@ -84,12 +90,25 @@ class SideMenuViewModel(
     projects: ProjectRepository,
     private val settings: SettingsRepository,
     compute: CoroutineDispatcher,
+    /** Where the spaces folded away are kept; none, and they open again with the app. */
+    private val folds: FoldedSpacesRepository? = null,
 ) : ViewModel() {
     private val content = combine(tasks.observeTasks(), notes.observeNoteHeaders(), spaces.observeSpaces(), projects.observeProjects(), ::Content)
 
+    /** The spaces folded away; as they were left once read, unless one is folded or opened before. */
+    private val folded = MutableStateFlow<Set<SpaceId>>(emptySet())
+    private var foldedTouched = false
+
+    init {
+        if (folds != null) viewModelScope.launch {
+            val kept = folds.read()
+            if (!foldedTouched) folded.value = kept
+        }
+    }
+
     val uiState: StateFlow<SideMenuUiState> = combine(
-        content, settings.observeTasksPreferences(), settings.observeNotesPreferences(), settings.observeSettings(),
-    ) { c, taskPrefs, notePrefs, s -> state(c, taskPrefs, notePrefs.filters.project, s) }
+        content, settings.observeTasksPreferences(), settings.observeNotesPreferences(), settings.observeSettings(), folded,
+    ) { c, taskPrefs, notePrefs, s, f -> state(c, taskPrefs, notePrefs.filters.project, s).copy(folded = f) }
         .flowOn(compute)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SideMenuUiState())
 
@@ -131,13 +150,25 @@ class SideMenuViewModel(
     fun onAction(action: SideMenuAction) {
         when (action) {
             is SideMenuAction.Picked -> viewModelScope.launch { settings.showInOverviews(action.space, action.project) }
+            is SideMenuAction.Folded -> {
+                foldedTouched = true
+                // the spaces gone since aren't kept
+                val known = uiState.value.spaces.map { it.space.id }.toSet()
+                val next = (if (action.folded) folded.value + action.space else folded.value - action.space)
+                    .filterTo(mutableSetOf()) { known.isEmpty() || it in known }
+                folded.value = next
+                folds?.let { viewModelScope.launch { it.write(next) } }
+            }
         }
     }
 
     companion object {
         fun factory(container: AppContainer) = viewModelFactory {
             initializer {
-                SideMenuViewModel(container.tasks, container.notes, container.spaces, container.projects, container.settings, Dispatchers.Default)
+                SideMenuViewModel(
+                    container.tasks, container.notes, container.spaces, container.projects, container.settings, Dispatchers.Default,
+                    container.foldedSpaces,
+                )
             }
         }
     }

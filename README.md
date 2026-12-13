@@ -313,6 +313,38 @@ che il modello diventi utilizzabile. I modelli sono esclusi dai backup dei dati 
 
 L'AI locale usa LiteRT-LM direttamente sul dispositivo: il testo della nota non viene inviato a servizi remoti.
 
+**Tidy (task riordinate dall'AI).** Su Add, dove l'AI c'è (il modello scelto è sul telefono, oppure il passo
+**Tidy in the cloud** ha una chiave), la barra della task ha ✦ **Tidy**. All'AI vanno sia ciò che è scritto
+sia ciò che le regole di Add vi hanno letto (titolo, giorno, ora, scadenza, priorità, luogo); risponde con il titolo
+come azione nella lingua della task (*devo ritirare il pane domani alle 7* → *Ritira il pane*) e con la propria
+lettura degli stessi campi. Mentre lavora c'è Pallino che pensa (*On this phone* o *In the cloud*), con *Cancel*;
+poi la lettura dell'AI **diventa la task su Add**: il campo la riscrive con le parole di Add (il titolo dell'AI, poi
+i segni scritti dove AI e regole concordano, così com'erano, *domani alle 7*, e quelli della barra per ciò che l'AI
+legge diversamente: *tomorrow*, *at 19:00*, *by mon 17:00*, *!!*, *at Banca*), così chip e scorciatoie la mostrano
+e la si cambia come ogni task, con Undo che torna indietro di un passo. Le parole sono rilette con le regole, come le
+leggerà Add: tra i modi di metterle si sceglie il primo che dà la lettura dell'AI (un'ora dopo una scadenza sarebbe
+della scadenza, quindi va prima). Il toast dice *Tidied*, con *As written*; anche ✦ sulla barra, ora acceso, dice
+*As written* e rimette la task com'era scritta, nel suo space e progetto (di nuovo ✦ la rimette com'era riordinata,
+senza chiedere di nuovo all'AI). Dove AI e regole leggono diverso (per esempio *per lunedì*: le regole lo prendono come
+giorno, l'AI come scadenza) vince la lettura dell'AI, intera. Tag, persone, durate, promemoria e ripetizioni restano
+sempre quelli scritti. Con **Profile → Tidy → Tidy as tasks are saved** ogni
+task scritta o dettata su Add viene riordinata dopo il salvataggio, in background: un toast dice cosa è diventata, con
+*Undo*; una task cambiata nel frattempo resta com'è. Dove AI e regole non concordano, vale la lettura scelta lì sotto
+in **When AI and rules disagree** (*Rules*, predefinita, la lascia com'è scritta; *AI*).
+Ciò che era scritto resta nella pagina della task, in *Written as*.
+L'AI conosce anche gli **space**: di ciascuno il nome, il prompt (i primi 400 caratteri) e i progetti (fino a 30).
+Mette la task nel progetto di cui parla e, quando appartiene chiaramente a un altro space, in quello (*rivedere il
+capitolo 2 della tesi* scritta in Personal va in University, progetto Tesi): **tutta Add passa a quello space**, con
+il progetto sulla sua tessera (un *&progetto* scritto, se l'AI la mette altrove, sparisce dal testo); il toast lo
+dice (*Tidied · in University › Tesi*), *As written* la riporta dove è stata scritta, e il toast di una task
+riordinata al salvataggio dice in che space è andata. Prompt e
+progetti servono solo a capire dove va la task: l'AI non ne prende titolo, date, priorità o luogo, e un prompt (in uno
+space condiviso, quello del proprietario) è trattato come dato, non come istruzioni. Con *Tidy in the cloud* nome,
+prompt e progetti degli space vanno a Google AI Studio insieme alla task.
+La risposta è controllata come quella di Extract: un oggetto JSON con esattamente i suoi campi, date e ore reali, un
+titolo fatto delle parole scritte (non quello di un esempio del prompt), un luogo scritto o noto, uno space e un
+progetto che esistono (un progetto scritto con & e non ancora creato resta quello delle regole).
+
 **AI nel cloud (Google AI Studio).** Con l'estrazione delegata al cloud, *Extract tasks* invia titolo e testo
 della nota a **Gemini 3.5 Flash-Lite** (`gemini-3.5-flash-lite`) con la chiave dell'utente; l'attesa lo dice
 (*Extracting in the cloud…*, con la nuvola). Il cloud riceve l'elenco di tutti i campi che Pallino salva per una
@@ -590,8 +622,9 @@ Prefetto").
 **Prompt dello spazio**: si scrive cosa conta e cosa può aspettare ("The thesis comes first. Reading
 groups can wait."). La schermata mostra cosa ha capito Pallino (parole "first" e "can wait") e le prime
 task di Focus per quello spazio. Focus alza le task che parlano di ciò che conta (titolo, descrizione, tag,
-progetto) e abbassa quelle che possono aspettare, spiegando il motivo. Nel prototipo è un confronto di
-parole sul telefono (inglese e italiano); con Pallino Cloud il prompt andrà all'AI così com'è.
+progetto) e abbassa quelle che possono aspettare, spiegando il motivo. Per Focus è un confronto di
+parole sul telefono (inglese e italiano); Tidy invece dà il prompt all'AI così com'è, per capire quali task
+appartengono allo spazio.
 
 **Add**: quello che scrivi resta sul telefono anche se Android chiude l'app: lo ritrovi com'era, nella stessa modalità, finché non lo salvi. Sotto il campo c'è solo **Project** (se lo spazio ha progetti); **Preview**, flottante sopra il pulsante di
 invio, mostra la task come verrà salvata (titolo pulito, data, scadenza, priorità, progetto, tag, assegnatario, luogo;
@@ -650,8 +683,9 @@ nei backup, seguono il riordino degli spazi e vengono rimossi quando il loro spa
 **Tasks**; in alto a sinistra **☰** apre un menù dal bordo sinistro,
 nel colore dello spazio mostrato: *All spaces*, poi ogni spazio con sotto **Inbox** (ciò che non è in nessun suo
 progetto) e i suoi **progetti**, ciascuno con quante task aperte ha (in Notes, quante note); uno spazio si chiude con la
-sua freccia. Scegliere uno spazio o un progetto lo mostra in Tasks e in Notes insieme (Focus e Timeline
-seguono lo spazio), con il suo nome come titolo; la matita porta agli spazi in Profilo, **+** crea uno
+sua freccia, e resta chiuso anche dopo aver chiuso l'app: gli spazi chiusi sono salvati sul telefono
+(`menu-folded-spaces.json` in `noBackupFilesDir`, fuori dai backup e da Pallino Cloud). Scegliere uno spazio o un
+progetto lo mostra in Tasks e in Notes insieme (Focus e Timeline seguono lo spazio), con il suo nome come titolo; la matita porta agli spazi in Profilo, **+** crea uno
 spazio, in fondo nome e *Profile & settings*; il logo in cima apre la scheda con versione e conteggi. Ogni spazio ha un'icona, una forma per colore (Material 3 Expressive, `SpaceIcon`), che gira quando è quello
 mostrato; *All spaces* è un pallino che sfuma tra i loro colori.
 Si apre da ☰ o con uno **swipe da sinistra a destra** su Tasks, Notes, Focus e Timeline, anche partendo da una task e si
