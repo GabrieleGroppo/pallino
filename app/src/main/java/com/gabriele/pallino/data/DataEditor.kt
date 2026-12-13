@@ -133,6 +133,8 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
     private var extractionModeState = ExtractionMode.Rules
     private var localModelState = LocalModel.Gemma4E2B
     private var cloudAiStepsState = emptySet<AiStep>()
+    private var tidyOnSaveState = false
+    private var tidyAiWinsState = false
     private var dayPartsState = DayParts()
     private var pomodoroState = PomodoroLengths()
     private var autoBackupState = true
@@ -430,6 +432,14 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
         get() = cloudAiStepsState
         set(value) { cloudAiStepsState = value; persistence?.setSetting("aiCloudSteps", encodeAiSteps(value)) }
 
+    /** Tasks written on Add tidied by AI once saved; and whether the AI's reading wins where it differs from the rules'. */
+    var tidyOnSave: Boolean
+        get() = tidyOnSaveState
+        set(value) { tidyOnSaveState = value; persistence?.setSetting("tidyOnSave", value.toString()) }
+    var tidyAiWins: Boolean
+        get() = tidyAiWinsState
+        set(value) { tidyAiWinsState = value; persistence?.setSetting("tidyAiWins", value.toString()) }
+
     /** The times of "tomorrow morning", "this afternoon", "domani sera" in a task written with no time. */
     var dayParts: DayParts
         get() = dayPartsState
@@ -715,6 +725,8 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
         localModelState = LocalModel.entries.firstOrNull { it.name == get("localModel") } ?: LocalModel.Gemma4E2B
         // a step a later version added is skipped: it stays on the phone
         cloudAiStepsState = get("aiCloudSteps").orEmpty().split(',').mapNotNull { name -> AiStep.entries.firstOrNull { it.name == name } }.toSet()
+        tidyOnSaveState = get("tidyOnSave") == "true"
+        tidyAiWinsState = get("tidyAiWins") == "true"
         dayPartsState = DayParts.read(get("dayParts"))
         pomodoroState = PomodoroLengths.read(get("pomodoro"))
         swipeLeftState = SwipeAction.entries.firstOrNull { it.name == get("swipeLeft") } ?: SwipeAction.Snooze
@@ -795,6 +807,8 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
         put("extractionMode", extractionModeState.name)
         put("localModel", localModelState.name)
         put("aiCloudSteps", encodeAiSteps(cloudAiStepsState))
+        put("tidyOnSave", tidyOnSaveState.toString())
+        put("tidyAiWins", tidyAiWinsState.toString())
         put("dayParts", dayPartsState.encode())
         put("pomodoro", pomodoroState.encode())
         put("swipeLeft", swipeLeftState.name)

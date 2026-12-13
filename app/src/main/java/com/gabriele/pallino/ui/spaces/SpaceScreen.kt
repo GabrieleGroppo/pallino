@@ -282,7 +282,7 @@ fun SpaceScreen(state: SpaceUiState, viewModel: SpaceViewModel, onBack: () -> Un
             Spacer(Modifier.height(8.dp))
             SectionTitle("Prompt")
             Text(
-                "Tell Pallino what matters in ${(if (isNew) name else space.name).trim().ifEmpty { "this space" }}: what comes first and what can wait. Focus ranks this space's tasks with it.",
+                "Tell Pallino what matters in ${(if (isNew) name else space.name).trim().ifEmpty { "this space" }}: what comes first and what can wait. Focus ranks this space's tasks with it, and Tidy reads it to tell which tasks belong here.",
                 color = Ink.Muted, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.padding(horizontal = 4.dp),
             )
             OutlinedTextField(
@@ -329,7 +329,7 @@ fun SpaceScreen(state: SpaceUiState, viewModel: SpaceViewModel, onBack: () -> Un
                 }
             }
             Text(
-                "For now the prompt is read on the phone, by matching words. A future AI will read it as written.",
+                "Focus reads the prompt on the phone, by matching words; Tidy gives it to the AI as written.",
                 color = Ink.Faint, fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.padding(horizontal = 4.dp),
             )
 

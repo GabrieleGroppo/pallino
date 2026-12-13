@@ -30,7 +30,9 @@ internal fun BarTile(t: Tile, h: Header) = WithMenu(t, Modifier, keepKeyboard = 
 
 /**
  * Writing a task: the bar a note has over the keyboard, with the task's shortcuts instead of the formatting ([tiles],
- * in the order set in Profile, each opening its choices above the bar), then Undo and Redo.
+ * in the order set in Profile, each opening its choices above the bar), then Undo and Redo. Tidy comes first
+ * where AI can tidy the task ([onTidy]), lit while it does ([tidyOn]) and once the task is what it made of it
+ * ([tidied]): then it says As written, the way back.
  */
 @Composable
 internal fun TaskBar(
@@ -41,7 +43,14 @@ internal fun TaskBar(
     onUndo: () -> Unit,
     onRedo: () -> Unit,
     modifier: Modifier = Modifier,
+    onTidy: (() -> Unit)? = null,
+    tidyOn: Boolean = false,
+    tidied: Boolean = false,
+    canTidy: Boolean = true,
 ) = EditorBar(h, "Task shortcuts", modifier) {
+    if (onTidy != null) Group {
+        BarButton(AppIcons.Sparkle, if (tidied) "As written" else "Tidy", h, on = tidyOn || tidied, enabled = canTidy, onClick = onTidy)
+    }
     if (tiles.isNotEmpty()) Group { tiles.forEach { BarTile(it, h) } }
     Group {
         BarButton(AppIcons.Undo, "Undo", h, enabled = canUndo, onClick = onUndo)

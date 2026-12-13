@@ -12,4 +12,11 @@ interface AiProvider {
      * (the language models on the phone) says [PhotoReading.Unavailable].
      */
     suspend fun readPhoto(engine: AiEngine, photo: String): PhotoReading = PhotoReading.Unavailable
+
+    /**
+     * A task as written on Add, tidied: its title as an action, with the day, time, deadline, priority and place the
+     * engine reads in it, given what the rules read ([TaskTidyRequest.rules]). An engine that can't says
+     * [AiTidy.Unavailable].
+     */
+    suspend fun tidyTask(engine: AiEngine, request: TaskTidyRequest): AiTidy = AiTidy.Unavailable
 }
