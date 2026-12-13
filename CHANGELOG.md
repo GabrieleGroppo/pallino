@@ -18,6 +18,8 @@ Tests, docs, refactors and CI get no line.
 
 ## [Unreleased]
 
+## [0.24.0] - 2026-12-13
+
 ### Added
 
 - Tidy: on Add, where AI is ready (the model picked is on the phone, or a Google AI Studio key for Tidy in
