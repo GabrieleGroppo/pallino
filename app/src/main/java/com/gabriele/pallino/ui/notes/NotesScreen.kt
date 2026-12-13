@@ -115,6 +115,7 @@ import com.gabriele.pallino.logic.notes.taskRefOf
 import com.gabriele.pallino.logic.notes.taskRefLine
 import com.gabriele.pallino.logic.notes.taskRefs
 import com.gabriele.pallino.logic.notes.withTaskBlockAt
+import com.gabriele.pallino.logic.notes.withoutRef
 import com.gabriele.pallino.ui.tasks.TaskPicker
 import com.gabriele.pallino.ui.tasks.TaskEditor
 import androidx.compose.runtime.key
@@ -822,11 +823,12 @@ fun NoteDetailScreen(
     }
 
     // the lines selected, or the cursor's, made tasks; on a task's line, its task opened; a task is opened on the note,
-    // in its editor, the note staying where it is
+    // shown in the panel from the top, the note staying where it is: Edit there opens its editor
     val appTasks = LocalNoteTasks.current
+    var taskShown by remember(noteId) { mutableStateOf<String?>(null) }
     var taskEditing by remember(noteId) { mutableStateOf<String?>(null) }
     val noteTasks = remember(appTasks) {
-        appTasks?.opening { id -> if (appTasks.tasks[id] != null) taskEditing = id else toaster.show("That task isn’t here any more") }
+        appTasks?.opening { id -> if (appTasks.tasks[id] != null) taskShown = id else toaster.show("That task isn’t here any more") }
     }
     var makingTasks by remember(noteId) { mutableStateOf(false) }
     // a task there is already, being chosen to go where the cursor is
@@ -1578,6 +1580,29 @@ fun NoteDetailScreen(
             onCopy = copy,
         )
         ListPanel(listPanel, h, onDone = ::fromListPanel)
+        NoteTaskPanel(
+            taskShown?.let { appTasks?.tasks?.get(it) }, state.spaces, state.allProjects, h,
+            onToggle = { appTasks?.toggle(it.id.value) },
+            onEdit = {
+                taskShown = null
+                taskEditing = it.id.value
+            },
+            onOpen = {
+                taskShown = null
+                appTasks?.open(it.id.value)
+            },
+            onRemove = { t ->
+                taskShown = null
+                val before = body
+                val next = withoutRef(before.text, t.id)
+                if (next != before.text) {
+                    val at = before.selection.start.coerceAtMost(next.length)
+                    write(TextFieldValue(next, TextRange(at)), step = true)
+                    messages?.show("Taken off the note", "Undo") { write(before, step = true) }
+                }
+            },
+            onDismiss = { taskShown = null },
+        )
         if (attaching != null) {
             // the open tasks, the note's space's first and the soonest first, but those in the note already
             val inNote = remember(body.text) { taskRefs(body.text).map { it.id }.toSet() }

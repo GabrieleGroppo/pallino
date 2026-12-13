@@ -239,7 +239,7 @@ fun TaskScreen(
         ) {
             // no date, no "When"
             t.day?.let { day ->
-                Detail(AppIcons.Cal, "When", dayLabel(day, LocalToday.current).let { d -> val offset = daysFrom(LocalToday.current, day); if (offset > 1 || offset < 0) "$d · ${dateLabel(day)}" else d } + if (t.time.isNotEmpty()) ", ${t.time}" else "")
+                Detail(AppIcons.Cal, "When", dayLabel(day, LocalToday.current).let { d -> if (daysFrom(LocalToday.current, day) < 0) "$d · ${dateLabel(day)}" else d } + if (t.time.isNotEmpty()) ", ${t.time}" else "")
             }
             t.duration?.let { Detail(AppIcons.Hourglass, "Duration", durationLabel(it)) }
             if (status == TaskStatus.InProgress) Detail(AppIcons.InProgress, "Status", if (onItsOwn) "In progress since ${t.time}" else "In progress")
