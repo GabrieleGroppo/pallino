@@ -2,7 +2,7 @@
 
 A good looking task app.
 
-Icona **Notte** da [pallino-icon](pallino-icon/README.md), nel launcher Android (anche con icone a tema),
+Icona **Pop** da [pallino-icon](pallino-icon/README.md), nel launcher Android (anche con icone a tema),
 nella barra di stato delle notifiche (la versione monocromatica) e nel logo dentro l’app.
 
 ## Beta offline per Android (Kotlin + Jetpack Compose)

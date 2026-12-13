@@ -18,6 +18,12 @@ Tests, docs, refactors and CI get no line.
 
 ## [Unreleased]
 
+### Changed
+
+- Pallino has a new icon, Pop: its thoughts jump around its head on three arcs, it looks up at the white dot with
+  bigger, shining eyes and pink cheeks, on a night with a soft light. It is the launcher icon (themed icons too), the
+  logo in the app, the New task widget and the notifications' icon.
+
 ## [0.24.0] - 2026-12-13
 
 ### Added
