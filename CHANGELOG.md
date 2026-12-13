@@ -38,6 +38,8 @@ Tests, docs, refactors and CI get no line.
 - Pallino has a new icon, Pop: its thoughts jump around its head on three arcs, it looks up at the white dot with
   bigger, shining eyes and pink cheeks, on a night with a soft light. It is the launcher icon (themed icons too), the
   logo in the app, the New task widget and the notifications' icon.
+- Pallino itself looks as in the new icon wherever it shows up: in Focus with its moods, in the celebrations, while
+  AI works and on the welcome screen.
 - A note written on Add starts with its title: the text opens on a heading ("# "), which alone is still nothing written.
 - A note read (locked) has more room: its lines a little more apart, a list's items too, and more where the text has an
   empty line between two parts.

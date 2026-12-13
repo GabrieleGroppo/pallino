@@ -24,6 +24,8 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.currentStateAsState
 import com.gabriele.pallino.R
 import com.gabriele.pallino.ui.AppIcons
+import com.gabriele.pallino.ui.common.DOTS
+import com.gabriele.pallino.ui.common.DOT_COUNT
 
 /** The same mascot on both choices; only the online one sends its dots up into a cloud. */
 @Composable
@@ -49,17 +51,14 @@ internal fun WelcomeModeIllustration(online: Boolean, ink: Color, modifier: Modi
                         val progress = ((flight?.value ?: 0.35f) + i / 5f) % 1f
                         val x = 60f + (i - 2) * 9f * (1f - progress)
                         val alpha = (progress / 0.15f).coerceAtMost(1f) * ((1f - progress) / 0.22f).coerceAtMost(1f)
-                        dot(x, 64f - progress * 37f, (3.6f - i * 0.35f) * (1f - progress * 0.35f), alpha)
+                        dot(x, 69f - progress * 37f, (3.6f - i * 0.35f) * (1f - progress * 0.35f), alpha)
                     }
                 } else {
-                    dot(60f, 47f, 9f)
-                    dot(42f, 52f, 5f, 0.8f)
-                    dot(78f, 52f, 5f, 0.8f)
-                    dot(50f, 30f, 4f, 0.8f)
-                    dot(32f, 36f, 3.5f, 0.6f)
-                    dot(88f, 36f, 3.5f, 0.6f)
-                    dot(70f, 27f, 3f, 0.6f)
-                    dot(60f, 17f, 2.5f, 0.4f)
+                    // the icon's thoughts (DOTS), a little fainter than the white one
+                    for (i in 0 until DOT_COUNT) {
+                        val b = i * 4
+                        dot(DOTS[b], DOTS[b + 1], DOTS[b + 2], if (i == 0) 1f else DOTS[b + 3] * 0.8f)
+                    }
                 }
             }
         }
