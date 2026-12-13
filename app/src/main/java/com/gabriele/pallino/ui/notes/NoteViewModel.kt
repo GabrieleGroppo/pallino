@@ -77,6 +77,15 @@ import com.gabriele.pallino.data.attachments.Picture
 import com.gabriele.pallino.data.attachments.AttachmentRepository
 import com.gabriele.pallino.logic.NoteFormat
 import com.gabriele.pallino.logic.notesZip
+import com.gabriele.pallino.data.Task
+import com.gabriele.pallino.data.TaskId
+import com.gabriele.pallino.logic.TaskParse
+import com.gabriele.pallino.logic.plainText
+import com.gabriele.pallino.logic.notes.taskLinesIn
+import com.gabriele.pallino.logic.notes.withTaskLines
+import com.gabriele.pallino.data.capTags
+import java.time.Clock
+import java.time.LocalDateTime
 
 data class NoteUiState(
     val isLoading: Boolean = true,
@@ -87,6 +96,8 @@ data class NoteUiState(
     val spaces: List<Space> = emptyList(),
     /** The projects of the note's space. */
     val projects: List<Project> = emptyList(),
+    /** Every space's projects: where a task in the note can go, from its editor. */
+    val allProjects: List<Project> = emptyList(),
     /** How many tasks are attached to the note. */
     val linkedTasks: Int = 0,
     /**
@@ -158,6 +169,10 @@ sealed interface NoteAction {
     data class ProposalEdited(val index: Int, val proposal: Proposed) : NoteAction
     data object CandidatesDismissed : NoteAction
     data class CreateTasks(val picked: List<Int>) : NoteAction
+    /** A task in the note was changed in its editor, opened on the note. */
+    data class TaskEdited(val task: Task) : NoteAction
+    /** A task there was already was put in the note: one that belonged to no note belongs to this one now. */
+    data class TaskAttached(val task: TaskId) : NoteAction
 }
 
 /**
@@ -200,6 +215,8 @@ class NoteViewModel(
     private val cursors: NoteCursorRepository? = null,
     /** How each note is shown; none where a test doesn't need it. */
     private val modes: NoteModeRepository? = null,
+    /** The app's clock: "friday" in a line made a task is from today. */
+    private val clock: Clock = Clock.systemDefaultZone(),
 ) : ViewModel() {
     private data class Review(
         val source: Note? = null, val proposals: List<Proposed>? = null,
@@ -329,7 +346,7 @@ class NoteViewModel(
         val (proposed, knownPlaces, alike, templates, long) = a
         if (note == null) NoteUiState(isLoading = false) else NoteUiState(
             isLoading = false, note = note, space = spaceList.firstOrNull { it.id == note.space }, spaces = spaceList,
-            projects = projectList.filter { it.space == note.space }, linkedTasks = taskItems.count { it.noteId == id },
+            projects = projectList.filter { it.space == note.space }, allProjects = projectList, linkedTasks = taskItems.count { it.noteId == id },
             similar = alike, templates = templates, tags = a.tags, candidates = proposed.proposals,
             extracting = proposed.busy, extractingInCloud = proposed.busy && proposed.inCloud, extractionProblem = proposed.problem,
             extractionStale = proposed.source != null && proposed.source != note, placeNames = knownPlaces, pictures = a.pictures,
@@ -429,6 +446,11 @@ class NoteViewModel(
             }
             is NoteAction.ProjectPicked -> afterSaving { n -> notes.update(n.copy(projectId = action.project)) }
             is NoteAction.TodoToggled -> afterSaving { notes.toggleTodo(id, action.line) }
+            is NoteAction.TaskEdited -> appScope.launch { tasks.update(action.task) }
+            is NoteAction.TaskAttached -> appScope.launch {
+                val t = tasks.getTask(action.task) ?: return@launch
+                if (t.noteId == null && note?.isTemplate == false) tasks.update(t.copy(noteId = id))
+            }
             NoteAction.ClearDone -> afterSaving { n ->
                 // the tags of the items taken away leave with them; those kept apart by older versions are written first
                 val shown = withTagsWritten(n)
@@ -548,6 +570,34 @@ class NoteViewModel(
         return notesZip(listOf(n), tasks.getTasks(), format, { project }) { pictures[it] }
     }
 
+    /**
+     * Tasks made from the lines [fromLine] to [toLine] of [text] (the note as it is being written), each read as Add
+     * reads a task ("call Marco friday !1"): in the note's space and project, linked to it, done when its to-do was
+     * ticked. Returns [text] with those lines as the tasks' lines ("- [[ts:<id>|Call Marco]]"), to write in the note;
+     * null when no line could be a task. A template makes none: its lines are copied into new notes.
+     */
+    suspend fun makeTasks(text: String, fromLine: Int, toLine: Int): String? {
+        val n = note ?: return null
+        if (n.isTemplate) return null
+        val lines = taskLinesIn(text, fromLine, toLine)
+        if (lines.isEmpty()) return null
+        val parts = settings.getSettings().dayParts
+        val now = LocalDateTime.now(clock)
+        val made = lines.associate { l ->
+            val parse = TaskParse(plainText(l.words), placeNames.value, now, parts)
+            val parsed = parse.toTask(n.space)
+            // the note's space, project and tags, after the line's own tags
+            val task = parsed.copy(
+                id = TaskId.new(), noteId = id, projectId = n.projectId, done = l.done, source = l.words,
+                tags = capTags(parsed.tags + n.tags),
+            )
+            val saved = tasks.add(task)
+            l.line to (saved.id to saved.title)
+        }
+        messages.show(if (made.size == 1) "Task made: “${made.values.first().second}”" else "${made.size} tasks made")
+        return withTaskLines(text, lines, made)
+    }
+
     /** A template made from this note, to open; null for a template. */
     suspend fun saveAsTemplate(): Note? = settled()?.takeUnless { it.isTemplate }?.let { notes.saveAsTemplate(id) }
 
@@ -584,7 +634,7 @@ class NoteViewModel(
                     id, container.notes, container.tasks, container.spaces, container.projects, container.places, container.settings,
                     container.trash,
                     container.messages, container.appScope, container.extractNoteTasks, compute, container.attachments, container.blobs,
-                    container.readPhotoText, container.noteCursors, container.noteModes,
+                    container.readPhotoText, container.noteCursors, container.noteModes, container.clock,
                 )
             }
         }

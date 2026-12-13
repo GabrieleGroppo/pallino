@@ -2,6 +2,7 @@ package com.gabriele.pallino.data.notes
 
 import com.gabriele.pallino.data.Note
 import com.gabriele.pallino.data.NoteId
+import com.gabriele.pallino.data.TaskId
 import com.gabriele.pallino.data.NoteType
 import com.gabriele.pallino.data.ProjectId
 import com.gabriele.pallino.data.SpaceId
@@ -95,4 +96,10 @@ interface NoteRepository {
 
     /** Ticks or unticks the to-do on [line] of a note's text; in a list, a ticked item goes to the bottom. */
     suspend fun toggleTodo(id: NoteId, line: Int)
+
+    /**
+     * Writes the block of [task] in note [id], on the line of place [at] of its text (that line when it is empty, else
+     * under it); the task, made for the note on Add, belongs to it and takes its tags too.
+     */
+    suspend fun addTaskBlock(id: NoteId, at: Int, task: TaskId)
 }

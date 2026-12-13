@@ -2,6 +2,11 @@ package com.gabriele.pallino.ui
 
 import com.gabriele.pallino.data.settings.ColourMode
 import com.gabriele.pallino.ui.notes.NoteRoute
+import com.gabriele.pallino.ui.capture.CaptureAction
+import com.gabriele.pallino.ui.capture.NoteTarget
+import com.gabriele.pallino.ui.notes.LocalNoteTasks
+import com.gabriele.pallino.ui.notes.NoteTasks
+import com.gabriele.pallino.ui.notes.TaskClips
 import com.gabriele.pallino.ui.notes.NoteViewModel
 import com.gabriele.pallino.ui.notes.NotesMode
 import com.gabriele.pallino.ui.notes.NotesRoute
@@ -259,7 +264,7 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
     }
 
     /** Add has nothing written on it, and isn't listening: it can be set up afresh. */
-    fun nothingWritten() = capture.text.text.isBlank() && capture.body.text.isBlank() &&
+    fun nothingWritten() = capture.text.text.isBlank() && com.gabriele.pallino.ui.notes.noteTextEmpty(capture.body.text) &&
         capture.bookmarkUrl.text.isBlank() && !capture.listening
 
     /**
@@ -284,6 +289,27 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
         tasksNoteFilter = null
         addBack = from
         screen = Screen.Capture
+    }
+
+    /**
+     * A note's New task: Add for a task in the note's space and project, with the keyboard up; saved, the task is the
+     * note's, a block of it where its cursor was ([at]), and Add goes back to the note.
+     */
+    fun openAddForNote(id: NoteId, at: Int) {
+        scope.launch {
+            val n = appModel.note(id) ?: return@launch
+            captureModel.onAction(CaptureAction.SpacePicked(n.space))
+            capture.isNote = false
+            capture.isBookmark = false
+            capture.preview = false
+            capture.projectId = n.projectId
+            capture.forNote = NoteTarget(id, at)
+            capture.writeNow = true
+            capture.fromOutside = false
+            tasksNoteFilter = null
+            addBack = Screen.Note
+            screen = Screen.Capture
+        }
     }
 
     /**
@@ -485,7 +511,14 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
     val pictureFiles = remember(container) { container.attachments?.let { PictureFiles(it::location, it::thumbnail) } }
     // where Focus's Pallino is, for the rockets of the tasks done
     val stage = remember { CelebrationStage() }
+    // the tasks written in notes: drawn as they are, ticked or opened from there; one clipboard of them for the app
+    val tasksById by appModel.tasksById.collectAsStateWithLifecycle()
+    val taskClips = remember { TaskClips() }
+    val noteTasks = remember(tasksById) {
+        NoteTasks(tasksById, toggle = { appModel.toggleTask(TaskId(it)) }, open = { id -> openTaskFrom(screen, TaskId(id)) }, clips = taskClips)
+    }
     CompositionLocalProvider(
+        LocalNoteTasks provides noteTasks,
         LocalClock provides container.clock, LocalToday provides today, LocalMessages provides container.messages,
         LocalPictureFiles provides pictureFiles, LocalPageGestures provides gestures, LocalDiagrams provides container.diagrams,
         LocalCelebrationStage provides stage,
@@ -517,8 +550,16 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
                     viewModel = captureModel,
                     state = capture,
                     toaster = toaster,
-                    onClose = { if (capture.fromOutside) leaveAdd() else screen = addBack },
+                    onClose = {
+                        capture.forNote = null
+                        if (capture.fromOutside) leaveAdd() else screen = addBack
+                    },
                     onSaved = { message ->
+                        // a note's task, saved: back to the note, which has it
+                        if (capture.forNote != null) {
+                            capture.forNote = null
+                            screen = addBack
+                        }
                         if (capture.fromOutside) {
                             // the app's own toast goes with it: the system's stays over the home screen
                             android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_SHORT).show()
@@ -620,6 +661,7 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
                     toaster = toaster,
                     history = if (versionsAvailable) NoteHistoryViewModel.factory(container, openNote) else null,
                     onBack = { screen = noteBack },
+                    onNewTask = ::openAddForNote,
                     onOpenTasksForNote = { id ->
                         tasksNoteFilter = id
                         screen = Screen.Tasks

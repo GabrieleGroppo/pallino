@@ -57,6 +57,12 @@ private fun plainLineEnds(new: TextFieldValue): TextFieldValue {
 /** What a note's text field keeps of a change: plain line ends, [linkPasted] and [continueLists]. */
 fun noteTextTyped(old: TextFieldValue, new: TextFieldValue): TextFieldValue = continueLists(old, linkPasted(old, plainLineEnds(new)))
 
+/** What a new note's text starts with on Add: its title, a heading, the cursor after it. */
+const val NEW_NOTE_START = "# "
+
+/** Whether a note's text on Add has nothing written in it: blank, or the heading it starts with ([NEW_NOTE_START]) alone. */
+fun noteTextEmpty(text: String): Boolean = text.isBlank() || text.trim() == "#"
+
 /**
  * A web address pasted over selected words links them: "the docs" selected, "https://…" pasted, and the text has
  * "[the docs](https://…)", with the cursor after it. Anything else typed or pasted stays as it is.

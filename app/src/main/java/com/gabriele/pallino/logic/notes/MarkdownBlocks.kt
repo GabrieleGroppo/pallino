@@ -9,7 +9,7 @@ package com.gabriele.pallino.logic.notes
  *
  * H3 is "###" and the smaller ones, down to "######" (its [Block.level] says which: 0 to 3).
  */
-enum class BlockKind { H1, H2, H3, Todo, Bullet, Numbered, Quote, Paragraph, Code, Math, Rule, Table, Image }
+enum class BlockKind { H1, H2, H3, Todo, Bullet, Numbered, Quote, Paragraph, Code, Math, Rule, Table, Image, Task }
 
 /**
  * [marker] is the number for a numbered item ("3." or "3)"), or a code block's language ("kotlin"). [level] is how far
@@ -27,6 +27,8 @@ data class Block(
     val level: Int = 0,
     val table: MarkdownTable? = null,
     val callout: Callout? = null,
+    /** A task ([TaskRef], kind Task): its id; [text] the title its line keeps. Whether it is done is the task's. */
+    val task: String? = null,
 )
 
 /**
@@ -237,6 +239,8 @@ private fun lineBlock(l: String, i: Int): Block? {
     }
     // before the lists: "- - -" and "* * *" are rules
     if (ruleLineRe.matches(l)) return Block(BlockKind.Rule, "", i)
+    // a task: a block of its own, never in a list
+    taskRefOf(l, i)?.let { return Block(BlockKind.Task, it.title, i, task = it.id.value) }
     todoLineRe.matchEntire(l)?.let { return Block(BlockKind.Todo, it.groupValues[2], i, done = it.groupValues[1].lowercase() == "x", level = listLevel(l)) }
     bulletLineRe.matchEntire(l)?.let { return Block(BlockKind.Bullet, it.groupValues[1], i, level = listLevel(l)) }
     numberedLineRe.matchEntire(l)?.let { return Block(BlockKind.Numbered, it.groupValues[3], i, marker = it.groupValues[1] + it.groupValues[2], level = listLevel(l)) }

@@ -46,6 +46,11 @@ import java.util.Locale
 import com.gabriele.pallino.data.calendar.CalendarId
 import org.json.JSONArray
 import com.gabriele.pallino.logic.notes.writtenText
+import com.gabriele.pallino.logic.notes.TASK_REF_OPEN
+import com.gabriele.pallino.logic.notes.taskRefOf
+import com.gabriele.pallino.logic.notes.withRefRetitled
+import com.gabriele.pallino.logic.notes.withRefUnlinked
+import com.gabriele.pallino.logic.notes.withTaskBlockAt
 
 // compiled once, not at every call
 private val SPACES = Regex("\\s+")
@@ -976,6 +981,50 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
     }
 
     private fun saveNotes() = persistence?.saveNotes(notes.toList())
+
+    // ---------------------------------------------------------------- tasks in notes
+
+    /**
+     * Writes the block of [taskId] in note [noteId], on the line of place [at] of its text; the task, made for the note,
+     * belongs to it and takes its tags after its own.
+     */
+    fun addTaskBlock(noteId: NoteId, at: Int, taskId: TaskId) {
+        val n = note(noteId) ?: return
+        val i = tasks.indexOfFirst { it.id == taskId }
+        if (i < 0 || n.isTemplate) return
+        val t = tasks[i]
+        tasks[i] = t.copy(noteId = noteId, tags = capTags(t.tags + n.tags))
+        saveTasks()
+        updateNote(n.copy(body = withTaskBlockAt(n.body, at, t.id, t.title).first))
+    }
+
+    /** The notes with a block of task [id] in them, with their index. */
+    private fun notesWithTask(id: TaskId): List<Int> {
+        val mark = TASK_REF_OPEN + id.value + "|"
+        return notes.indices.filter { mark in notes[it].body }
+    }
+
+    /** The blocks of task [id] keep its new [title], for where the task isn't: the notes saved. */
+    private fun retitleTaskBlocks(id: TaskId, title: String) {
+        val changed = notesWithTask(id).filter { i ->
+            val n = notes[i]
+            val body = withRefRetitled(n.body, id, title)
+            (body != n.body).also { if (it) notes[i] = n.copy(body = body) }
+        }
+        if (changed.isNotEmpty()) saveNotes()
+    }
+
+    /** The blocks of tasks [gone] (deleted) are plain to-dos again, ticked when the task was done: the notes saved. */
+    private fun unlinkTaskBlocks(gone: Collection<Task>) {
+        var changed = false
+        gone.forEach { t ->
+            notesWithTask(t.id).forEach { i ->
+                notes[i] = notes[i].copy(body = withRefUnlinked(notes[i].body, t.id, t.done))
+                changed = true
+            }
+        }
+        if (changed) saveNotes()
+    }
     private fun saveSpaces() = persistence?.saveSpaces(spaces.toList())
     private fun saveProjects() = persistence?.saveProjects(projects.toList())
     private fun savePlaces() = persistence?.savePlaces(places.toList())
@@ -1399,9 +1448,17 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
         saveTasks()
     }
 
-    /** Ticks a to-do in a note's text; to-dos and tasks are independent. */
+    /**
+     * Ticks a to-do in a note's text; to-dos and tasks are independent. A task's block ticks its task; one whose task
+     * isn't here any more becomes the to-do it reads as, ticked.
+     */
     fun toggleTodo(noteId: NoteId, line: Int) {
         val n = note(noteId) ?: return
+        val ref = n.body.split('\n').getOrNull(line)?.let { taskRefOf(it, line) }
+        if (ref != null) {
+            if (task(ref.id) != null) toggleTask(ref.id) else updateNote(n.copy(body = withRefUnlinked(n.body, ref.id, done = true)))
+            return
+        }
         // in a list note, a ticked item goes to the bottom; in a note, in a list that keeps them there (done-last)
         val body = if (n.type == NoteType.List) sinkDone(toggleTodoLine(n.body, line)) else tickedTodo(n.body, line)
         updateNote(n.copy(body = body))
@@ -1517,6 +1574,8 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
             val edited = if (dated.started && before.started && movedLater(before, dated)) dated.copy(started = false) else dated
             val now = fit(knowWho(edited))
             tasks[i] = now
+            // renamed: its blocks in the notes say it too
+            if (now.title != before.title) retitleTaskBlocks(now.id, now.title)
             if (now.projectId != before.projectId) {
                 tasks.forEachIndexed { j, c ->
                     if (c.parentId == now.id && c.space == now.space && c.projectId == before.projectId) tasks[j] = c.copy(projectId = now.projectId)
@@ -1608,7 +1667,7 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
             val i = tasks.indexOfFirst { it.id == id }
             if (i < 0) return@mapNotNull null
             val t = tasks[i]
-            intoTrash(Trashed("Task “${t.title}”", tasks = listOf(t), taskIndex = i)).also { tasks.removeAt(i) }
+            intoTrash(Trashed("Task “${t.title}”", tasks = listOf(t), taskIndex = i)).also { tasks.removeAt(i); unlinkTaskBlocks(listOf(t)) }
         }
         if (entries.isEmpty()) return entries
         saveTrash()
@@ -1623,6 +1682,7 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
         val t = tasks[i]
         val entry = toTrash(Trashed("Task “${t.title}”", tasks = listOf(t), taskIndex = i))
         tasks.removeAt(i)
+        unlinkTaskBlocks(listOf(t))
         saveTasks()
         return entry
     }
@@ -1860,6 +1920,7 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
             ),
         )
         tasks.removeAll { it.id in ids }
+        unlinkTaskBlocks(gone)
         saveTasks()
         return entry
     }
@@ -1871,6 +1932,7 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
         val entry = toTrash(Trashed("Task “${t.title}”", tasks = listOf(t), taskIndex = tasks.indexOf(t), relinks = relinks))
         tasks.forEachIndexed { i, c -> if (c.parentId == id) tasks[i] = c.copy(parentId = t.parentId) }
         tasks.removeAll { it.id == id }
+        unlinkTaskBlocks(listOf(t))
         saveTasks()
         return entry
     }

@@ -1,5 +1,10 @@
 package com.gabriele.pallino.ui.notes
 
+import android.annotation.SuppressLint
+import com.gabriele.pallino.logic.notes.caretOffTaskLines
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.AndroidClipboard
+import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -139,6 +144,8 @@ internal fun NoteWritingField(
     // the selection: a formula in a line it takes in is written out, the others stay drawn
     val touching = if (revealed != null) value.selection.min..value.selection.max else null
     val lastLive = remember { arrayOfNulls<LiveMarkdown>(1) }
+    // the text rendered and its layout, the last time they went together: where the parts drawn whole are
+    val lastDrawn = remember { arrayOfNulls<Pair<LiveMarkdown, TextLayoutResult>>(1) }
     // the formula touched, by the rendering of this same text: read again only when it changes, not at each move
     val touched = remember(value.text, touching) {
         lastLive[0]?.takeIf { it.text == value.text && touching != null }?.embeds
@@ -148,6 +155,8 @@ internal fun NoteWritingField(
         LiveMarkdown.of(value.text, revealed, sizes?.let { it::room }, touching).also { lastLive[0] = it }
     } else null
     val liveNow by rememberUpdatedState(live)
+    // the tasks drawn in the text: a tap on one's box ticks it, on the rest opens it
+    val tasksNow by rememberUpdatedState(LocalNoteTasks.current)
     // the lists of the text, and their buttons where the text is laid out
     val written = if (live != null && lists != null) remember(value.text) { noteLists(value.text) } else emptyList()
     // the buttons drawn last stay while a key typed has not been laid out yet: they don't blink at each key
@@ -234,6 +243,20 @@ internal fun NoteWritingField(
         scroll.scrollTo(y.toInt().coerceIn(0, scroll.maxValue))
     }
     val change by rememberUpdatedState(onValueChange)
+    /**
+     * [v] with its cursor off the tasks drawn whole, which have nothing written in them: on a line where words go (the
+     * text gets an empty one after a task that ends it). As it is when tasks aren't drawn whole, or words are selected.
+     */
+    fun offTasks(v: TextFieldValue): TextFieldValue {
+        if (markdown == null || embeds == null || !v.selection.collapsed) return v
+        val (text, at) = caretOffTaskLines(v.text, v.selection.start) ?: return v
+        return v.copy(text = text, selection = TextRange(at))
+    }
+    // the cursor put on a task by the page (a task just made there, the note opened where it was left): off it too
+    if (focused) LaunchedEffect(value.text, value.selection) {
+        val off = offTasks(value)
+        if (off != value) change(off)
+    }
     fun writeAtTheEnd() {
         change(latest.copy(selection = TextRange(latest.text.length)))
         runCatching { focusRequester.requestFocus() }
@@ -268,7 +291,12 @@ internal fun NoteWritingField(
                 (at - scroll.viewportSize).toFloat() to (at + 2 * scroll.viewportSize + step).toFloat()
             }
         }
+        // copied or cut, a task goes to other apps as the to-do it stands for, and comes back as the task
+        val system = LocalClipboard.current
+        @SuppressLint("VisibleForTests")
+        val clipboard = remember(system) { (system as? AndroidClipboard)?.let { TasksClipboard(it) { tasksNow } } ?: system }
         PlainKeyboard(plain) {
+        CompositionLocalProvider(LocalClipboard provides clipboard) {
         BasicTextField(
             value = value,
             onTextLayout = { layout = it },
@@ -276,7 +304,7 @@ internal fun NoteWritingField(
             onValueChange = { v ->
                 // a key that would break a part drawn whole takes it all, or leaves it be
                 val kept = liveNow?.keptWhole(latest.text, v.text, v.selection.start)
-                onValueChange(if (kept == null) v else TextFieldValue(kept.first, TextRange(kept.second)))
+                onValueChange(offTasks(if (kept == null) v else TextFieldValue(kept.first, TextRange(kept.second))))
             },
             textStyle = textStyle,
             cursorBrush = SolidColor(cursor),
@@ -300,7 +328,12 @@ internal fun NoteWritingField(
                             .drawBehind {
                                 layout?.let { l ->
                                     marks.forEach { drawMark(l, it, markPad) }
-                                    if (live != null && markdown != null) drawLiveMarkdown(live, l, markdown)
+                                    // a key typed is laid out a frame later: until then, as the last layout drew it
+                                    if (live != null && markdown != null) {
+                                        val drawn = if (l.layoutInput.text.text == live.shown) (live to l).also { lastDrawn[0] = it }
+                                        else lastDrawn[0] ?: (live to l)
+                                        drawLiveMarkdown(drawn.first, drawn.second, markdown)
+                                    }
                                 }
                             }
                             // a tap on a to-do's box ticks it, and leaves the cursor where it is; one on a part drawn
@@ -345,7 +378,15 @@ internal fun NoteWritingField(
                                         val c = event.changes.firstOrNull { it.id == down.id } ?: return@awaitEachGesture
                                         if (!c.pressed) {
                                             c.consume()
-                                            if (copy) actions.copy(embed.source) else actions.open(embed)
+                                            if (embed.kind == LiveMarkdown.EmbedKind.Task) {
+                                                val box = embedRect(shown, l, embed, s)?.let { r -> down.position.x < r.left + TaskBoxReach.toPx() } == true
+                                                val tasks = tasksNow
+                                                when {
+                                                    tasks == null -> {}
+                                                    box && tasks.doneOf(embed.info) != null -> tasks.toggle(embed.info)
+                                                    else -> tasks.open(embed.info)
+                                                }
+                                            } else if (copy) actions.copy(embed.source) else actions.open(embed)
                                             return@awaitEachGesture
                                         }
                                         if ((c.position - down.position).getDistance() > viewConfiguration.touchSlop) return@awaitEachGesture
@@ -356,13 +397,18 @@ internal fun NoteWritingField(
                         inner()
                         val l = layout
                         if (live != null && sizes != null && book != null && embeds != null && l != null) {
-                            EmbedLayer(live, l, window.first, window.second, sizes, book, embeds.h)
+                            // a key typed is drawn a frame later: until then the parts drawn whole stay where the last
+                            // layout put them, rather than going for a frame and coming back (a blink at each key)
+                            val drawn = if (l.layoutInput.text.text == live.shown) (live to l).also { lastDrawn[0] = it }
+                            else lastDrawn[0] ?: (live to l)
+                            EmbedLayer(drawn.first, drawn.second, window.first, window.second, sizes, book, embeds.h)
                         }
                         if (lists != null && buttons.isNotEmpty()) ListButtonLayer(buttons, lists.h, lists.open)
                     }
                 }
             },
         )
+        }
         }
         // room under the text, enough for its last line to go up where writing is comfortable (comfortableScroll)
         val under = with(LocalDensity.current) { (scroll.viewportSize * 0.45f).toDp() }

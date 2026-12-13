@@ -111,6 +111,14 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextRange
 import com.gabriele.pallino.logic.notes.FormatCommand
 import com.gabriele.pallino.logic.notes.formatState
+import com.gabriele.pallino.logic.notes.taskRefOf
+import com.gabriele.pallino.logic.notes.taskRefLine
+import com.gabriele.pallino.logic.notes.taskRefs
+import com.gabriele.pallino.logic.notes.withTaskBlockAt
+import com.gabriele.pallino.ui.tasks.TaskPicker
+import com.gabriele.pallino.ui.tasks.TaskEditor
+import androidx.compose.runtime.key
+import androidx.compose.runtime.CompositionLocalProvider
 import com.gabriele.pallino.logic.notes.formatText
 import com.gabriele.pallino.logic.notes.insertPhotoText
 import androidx.compose.ui.text.TextStyle
@@ -137,6 +145,7 @@ import com.gabriele.pallino.data.NoteId
 import com.gabriele.pallino.data.TRASH_DAYS
 import com.gabriele.pallino.logic.whenLabel
 import com.gabriele.pallino.data.Task
+import com.gabriele.pallino.data.TaskId
 import com.gabriele.pallino.logic.deadlineLabel
 import com.gabriele.pallino.logic.dayLabel
 import com.gabriele.pallino.logic.NoteFilters
@@ -593,6 +602,8 @@ fun NoteRoute(
     onOpenNote: (NoteId) -> Unit = {},
     initialEditing: Boolean = false,
     onUseTemplate: (NoteId) -> Unit = {},
+    /** Add, for a new task of the note: its block goes at the place of its text given. */
+    onNewTask: (NoteId, Int) -> Unit = { _, _ -> },
     /** The note's history on Pallino Cloud, when the server keeps it. */
     history: ViewModelProvider.Factory? = null,
 ) = EntryScope("note:${noteId.value}") {
@@ -610,6 +621,12 @@ fun NoteRoute(
             scope.launch { viewModel.saveAsTemplate()?.let { template -> toaster.show("Template saved", "Open") { onOpenNote(template.id) } } }
         },
         pallinoFile = viewModel::pallino,
+        makeTasks = viewModel::makeTasks,
+        onNewTask = { at ->
+            // what is written is saved before Add opens, its block going where the cursor is
+            viewModel.onAction(NoteAction.SaveNow)
+            onNewTask(noteId, at)
+        },
         addPicture = viewModel::addPicture,
         readPhoto = viewModel::readPhoto,
         noteZip = viewModel::noteZip,
@@ -639,6 +656,13 @@ fun NoteDetailScreen(
     onMerge: (other: Note, keepCurrent: Boolean) -> Unit = { _, _ -> },
     /** The note as a .pallino file, with the titles of its tasks: made when it is saved. */
     pallinoFile: suspend () -> String? = { null },
+    /**
+     * Tasks made from lines of the text being written (its first and last line): the text with those lines as tasks,
+     * or null when none could be one.
+     */
+    makeTasks: suspend (String, Int, Int) -> String? = { _, _, _ -> null },
+    /** Add, for a new task of the note, its block to go at place [Int] of the text. */
+    onNewTask: (Int) -> Unit = {},
     /** Keeps a picked picture and gives the line that shows it ("![](img/…)"), or null. */
     addPicture: suspend (String) -> String? = { null },
     /** The text of a picked photo, to write at the cursor, or null (the user has been told why). */
@@ -795,6 +819,64 @@ fun NoteDetailScreen(
         val before = body
         if (panelNew) fromNewFormula(e, null) else fromPanel(e, e.removed(body.text))
         messages?.show("Deleted", "Undo") { write(before, step = true) }
+    }
+
+    // the lines selected, or the cursor's, made tasks; on a task's line, its task opened; a task is opened on the note,
+    // in its editor, the note staying where it is
+    val appTasks = LocalNoteTasks.current
+    var taskEditing by remember(noteId) { mutableStateOf<String?>(null) }
+    val noteTasks = remember(appTasks) {
+        appTasks?.opening { id -> if (appTasks.tasks[id] != null) taskEditing = id else toaster.show("That task isn’t here any more") }
+    }
+    var makingTasks by remember(noteId) { mutableStateOf(false) }
+    // a task there is already, being chosen to go where the cursor is
+    var attaching by remember(noteId) { mutableStateOf<Int?>(null) }
+    fun attachTask(id: TaskId) {
+        val at = attaching ?: return
+        attaching = null
+        val t = appTasks?.tasks?.get(id.value) ?: return
+        val (text, end) = withTaskBlockAt(body.text, at, t.id, t.title)
+        write(TextFieldValue(text, TextRange(end)), step = true)
+        onAction(NoteAction.TaskAttached(t.id))
+        runCatching { bodyFocus.requestFocus() }
+    }
+    fun taskLineAtCursor(): String? {
+        val text = body.text
+        val at = body.selection.min.coerceIn(0, text.length)
+        val start = text.lastIndexOf('\n', at - 1) + 1
+        val end = text.indexOf('\n', at).let { if (it < 0) text.length else it }
+        return taskRefOf(text.substring(start, end))?.id?.value
+    }
+    fun taskCommand() {
+        taskLineAtCursor()?.let { id ->
+            noteTasks?.open(id)
+            return
+        }
+        if (makingTasks) return
+        val before = body
+        val from = LiveMarkdown.lineOf(before.text, before.selection.min)
+        val to = LiveMarkdown.lineOf(before.text, before.selection.max)
+        makingTasks = true
+        scope.launch {
+            val made = try { makeTasks(before.text, from, to) } finally { makingTasks = false }
+            if (made == null) {
+                toaster.show("Write something to do on the line first")
+                return@launch
+            }
+            // written meanwhile: the new lines go in all the same, where they were
+            val base = body.text
+            val next = if (base == before.text) made else {
+                val mine = made.split('\n')
+                val theirs = base.split('\n').toMutableList()
+                (from..to).forEach { i -> if (i in theirs.indices && i in mine.indices && taskRefOf(mine[i]) != null) theirs[i] = mine[i] }
+                theirs.joinToString("\n")
+            }
+            // the cursor at the end of the last line made a task
+            val lines = next.split('\n')
+            val end = lines.take(to + 1).sumOf { it.length + 1 } - 1
+            write(TextFieldValue(next, TextRange(end.coerceIn(0, next.length))), step = true)
+            runCatching { bodyFocus.requestFocus() }
+        }
     }
 
     /** What the bar asks for, where the cursor is in the text, which has the focus then. */
@@ -995,7 +1077,7 @@ fun NoteDetailScreen(
                             leadingIcon = { Icon(AppIcons.Export, null, tint = Ink.Muted, modifier = Modifier.size(20.dp)) },
                             onClick = {
                                 moreMenu = false
-                                current()?.let { exporter.share(it.title, noteMarkdown(it)) }
+                                current()?.let { exporter.share(it.title, noteMarkdown(it) { id -> noteTasks?.doneOf(id.value) }) }
                             },
                         )
                         DropdownMenuItem(
@@ -1112,6 +1194,7 @@ fun NoteDetailScreen(
                         }
                         ListEditor(draft, h, onChange = { setBody(it) }, modifier = Modifier.fillMaxWidth().weight(1f))
                     } else {
+                        CompositionLocalProvider(LocalNoteTasks provides noteTasks) {
                         NoteWritingField(
                             value = body,
                             onValueChange = { v ->
@@ -1154,6 +1237,7 @@ fun NoteDetailScreen(
                             },
                             startAt = state.cursor?.takeIf { it.item == null }?.offset,
                         )
+                        }
                         // the cursor put back: focused there, which takes the page to it
                         LaunchedEffect(restoring) {
                             if (restoring) {
@@ -1174,7 +1258,7 @@ fun NoteDetailScreen(
                                 onAction(NoteAction.TodoToggled(line + BookmarkMarkdown.notesLine(shown.body)))
                             }
                         }
-                    } else NotePreview(
+                    } else CompositionLocalProvider(LocalNoteTasks provides noteTasks) { NotePreview(
                         shown.body, h, Modifier.weight(1f), pictures = state.pictures,
                         // a list's title, over its items and scrolling with them
                         header = if (isList) {
@@ -1182,7 +1266,7 @@ fun NoteDetailScreen(
                         } else null,
                         // from where the cursor was: written in just now, or left last time
                         startLine = previewFrom ?: state.cursor?.let { cursorLine(shown.body, it) },
-                    ) { line -> onAction(NoteAction.TodoToggled(line)) }
+                    ) { line -> onAction(NoteAction.TodoToggled(line)) } }
                 }
 
                 // what to do with the note: take a list's ticked items away (with Undo), make tasks from it, open its tasks
@@ -1344,6 +1428,9 @@ fun NoteDetailScreen(
                                 onDate = { toggle(TextChoice.Date) },
                                 onTemplate = { toggle(TextChoice.Template) }.takeIf { state.templates.isNotEmpty() },
                                 templateOpen = choice == TextChoice.Template,
+                                onTask = if (note.isTemplate || isBookmark) null else ::taskCommand,
+                                onNewTask = if (note.isTemplate || isBookmark) null else ({ onNewTask(body.selection.max) }),
+                                onAttachTask = if (note.isTemplate || isBookmark) null else ({ attaching = body.selection.max }),
                             )
                         }
                     }
@@ -1491,6 +1578,36 @@ fun NoteDetailScreen(
             onCopy = copy,
         )
         ListPanel(listPanel, h, onDone = ::fromListPanel)
+        if (attaching != null) {
+            // the open tasks, the note's space's first and the soonest first, but those in the note already
+            val inNote = remember(body.text) { taskRefs(body.text).map { it.id }.toSet() }
+            val candidates = remember(appTasks, inNote) {
+                appTasks?.tasks?.values.orEmpty().filter { !it.done && it.id !in inNote }
+                    .sortedWith(compareBy<Task>({ it.space != note.space }, { it.day == null }, { it.day }, { it.title.lowercase() }))
+            }
+            TaskPicker(
+                title = "Attach task", subtitle = "Open tasks, ${c.name}'s first: the one picked goes where the cursor is",
+                tasks = candidates, current = null, space = c, onPick = ::attachTask, onDismiss = { attaching = null }, searchable = true,
+            )
+        }
+        val editingTask = taskEditing?.let { appTasks?.tasks?.get(it) }
+        if (editingTask != null) {
+            BackHandler { taskEditing = null }
+            key(editingTask.id) {
+                TaskEditor(
+                    task = editingTask,
+                    projects = state.allProjects,
+                    places = state.placeNames,
+                    onSave = {
+                        onAction(NoteAction.TaskEdited(it))
+                        taskEditing = null
+                    },
+                    onCancel = { taskEditing = null },
+                    spaces = state.spaces,
+                    now = java.time.LocalDateTime.now(LocalClock.current),
+                )
+            }
+        }
     }
 }
 

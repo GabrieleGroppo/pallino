@@ -597,10 +597,18 @@ private fun LinkRow(icon: ImageVector, label: String, tint: Color, onClick: () -
     }
 }
 
-/** Bottom sheet to choose a task, for parent ↔ subtask links. */
+/**
+ * Bottom sheet to choose a task: for parent ↔ subtask links, or one to put in a note. With [searchable], a field over the
+ * tasks keeps those whose title has what is written in it.
+ */
 @Composable
-private fun TaskPicker(title: String, subtitle: String, tasks: List<Task>, current: TaskId?, space: Space, onPick: (TaskId) -> Unit, onDismiss: () -> Unit) {
+internal fun TaskPicker(
+    title: String, subtitle: String, tasks: List<Task>, current: TaskId?, space: Space, onPick: (TaskId) -> Unit, onDismiss: () -> Unit,
+    searchable: Boolean = false,
+) {
     val c = space
+    var query by remember { mutableStateOf("") }
+    val shown = remember(tasks, query) { if (query.isBlank()) tasks else tasks.filter { it.title.contains(query.trim(), ignoreCase = true) } }
     BackHandler(onBack = onDismiss)
     Box(Modifier.fillMaxSize()) {
         Box(
@@ -622,9 +630,23 @@ private fun TaskPicker(title: String, subtitle: String, tasks: List<Task>, curre
             Box(Modifier.align(Alignment.CenterHorizontally).size(width = 32.dp, height = 4.dp).background(Ink.Handle, RoundedCornerShape(2.dp)))
             Text(title, color = Ink.Text, fontSize = 22.sp, fontWeight = FontWeight.Medium)
             Text(subtitle, color = Ink.Muted, fontSize = 14.sp)
-            if (tasks.isEmpty()) Text("No task fits here yet.", color = Ink.Text, fontSize = 15.sp, modifier = Modifier.padding(vertical = 16.dp))
+            if (searchable) BasicTextField(
+                query, { query = it },
+                singleLine = true,
+                textStyle = androidx.compose.ui.text.TextStyle(color = Ink.Text, fontSize = 16.sp),
+                cursorBrush = androidx.compose.ui.graphics.SolidColor(Ink.Text),
+                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Ink.Chip).padding(14.dp)
+                    .semantics { contentDescription = "Search tasks" },
+                decorationBox = { inner ->
+                    Box {
+                        if (query.isEmpty()) Text("Search tasks", color = Ink.Muted, fontSize = 16.sp)
+                        inner()
+                    }
+                },
+            )
+            if (shown.isEmpty()) Text("No task fits here yet.", color = Ink.Text, fontSize = 15.sp, modifier = Modifier.padding(vertical = 16.dp))
             Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                tasks.forEach { task ->
+                shown.forEach { task ->
                     val on = task.id == current
                     Row(
                         Modifier
