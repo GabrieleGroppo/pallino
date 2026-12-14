@@ -50,6 +50,8 @@ Tests, docs, refactors and CI get no line.
   above the list, or on the first of the list with room for it.
 - A task's page says its date once: "Fri 18 Dec", not "Fri 18 Dec · Fri 18 Dec".
 - In a note being written, boxes, code blocks, tables and formulas don't blink at each key any more.
+- Back from a task opened in a note, and then from the note, leads out to the notes again. A note opened from its
+  task's page left the two pages going back to each other, and the note could no longer be left.
 
 ## [0.24.0] - 2026-12-13
 
