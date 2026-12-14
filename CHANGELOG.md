@@ -18,6 +18,8 @@ Tests, docs, refactors and CI get no line.
 
 ## [Unreleased]
 
+## [0.25.0] - 2026-12-14
+
 ### Breaking
 
 - Labs: the space schedules are gone, and with them the space Pallino learned to open at an hour. The app opens on
