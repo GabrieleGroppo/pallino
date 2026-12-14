@@ -87,6 +87,5 @@ with their ViewModel.
 2. App behaviour or UI changed: check the flow on the Pixel 10 emulator (AVD `Pixel_10`) with the
    `test-devices` skill, as `AGENTS.md` asks, and report build, device and test data left.
 3. A phase step finished: add its record to `docs/MVVM.md` like the Search one (what moved, tests, device
-   check). User-visible changes also go in `README.md`; `docs/BACKLOG.md` loses what was built.
-4. One commit per feature or fix, with the user's Git identity (`git config user.name`/`user.email`) and no
-   AI co-author lines.
+   check). User-visible changes also go in `docs/FEATURES.md`; `docs/BACKLOG.md` loses what was built.
+4. One commit per feature or fix.

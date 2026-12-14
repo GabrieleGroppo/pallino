@@ -17,7 +17,7 @@ in poi è testo), `- [ ]`, `-`/`*`, `1.`, `>` riga per riga, un solo livello di 
 
 Il Markdown resta testo: **nessun cambio a Room, backup, `.pallino`, export o sync**. In Modifica si scrive il
 sorgente; l'Anteprima e le card mostrano il risultato. Nessun pulsante né testo d'aiuto nuovo (Minimal UI): la
-sintassi va nel README (riga "Note in Markdown").
+sintassi va in [FEATURES.md](FEATURES.md) (riga "Note in Markdown").
 
 ## Decisioni
 
@@ -31,7 +31,7 @@ sintassi va nel README (riga "Note in Markdown").
 - **Esclusi apposta**: titoli Setext (`Titolo` + `===`/`---` sotto: mentre si scrive, `---` trasformerebbe la riga
   sopra; `---` resta una linea), codice rientrato di 4 spazi (si confonde con i sotto-elementi; solo blocchi
   ```` ``` ````), HTML (resta testo, tranne i commenti), unione delle righe in paragrafi (in Pallino ogni riga resta
-  com'è scritta). `_x_` resta sottolineato (altrove è corsivo): differenza citata nel README.
+  com'è scritta). `_x_` resta sottolineato (altrove è corsivo): differenza citata in FEATURES.md.
 - **Regola comune**: tutto ciò che legge il testo ignora l'interno di codice, formule e indirizzi web: #tag,
   &progetto (`?&ref=x` in un URL diventerebbe il progetto "ref" e verrebbe tolto dal testo; `&x` in un blocco di
   codice C pure), titolo automatico, Extract tasks, conteggi dei to-do, `continueLists`, `mergeNotes` (le righe di

@@ -1,7 +1,5 @@
 # Working preferences
 
-- Use the user's configured Git identity for every commit. Check `git config user.name` and
-  `git config user.email` before committing; never use a ChatGPT/Codex identity or add AI co-authors.
 - For changes to app behaviour or UI, also test the relevant flow on an Android emulator whenever
   one is available. Read `.claude/skills/test-devices/SKILL.md` for the project's device workflow.
   Use only one emulator per change: the user's preferred Pixel 10 (AVD `Pixel_10`). Do not repeat routine checks on
