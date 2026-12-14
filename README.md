@@ -507,8 +507,9 @@ si sposta solo con un trascinamento ben orizzontale (uno in diagonale fa scorrer
 larghezza lo sfondo si colora, con una vibrazione: lasciando lì l'azione parte e la riga torna al suo posto. Un colpetto
 veloce che si ferma prima non fa niente. Con TalkBack l'azione è nel menu delle azioni della riga.
 
-**Notes** mostra in cima le note fissate (*Pinned*), separate dalle altre (*Others*). In elenco le schede hanno
-la stessa altezza. Le prime tre righe sono per l'anteprima, con l'inizio in grassetto. L'ultima riga raccoglie la
+**Notes** mostra in cima le note fissate, riconoscibili dalla puntina. In griglia e in elenco le schede hanno
+altezza variabile e spaziatura uniforme anche dopo l'ultima nota fissata. In elenco l'anteprima occupa
+fino a tre righe e inizia in grassetto. L'ultima riga raccoglie la
 posizione della nota, i tag, il conteggio delle voci spuntate nelle liste e, quando disponibile, la data di creazione.
 Anche in griglia la data compare accanto ai tag.
 Dal ⋯ di Notes **Show as grid** le mostra come schede in due colonne, **Show as list** torna alle righe. La scelta vale anche per Archive e Templates e si salva come `notesLayout` (`grid`, `list`; senza scelta, `list`; `NoteRow` in `ui/notes`). In fondo a una scheda o a una
@@ -709,8 +710,8 @@ le altre scelte; *Save filter* in fondo tiene con un nome quelli scelti, un tocc
 una pressione lunga lo rinomina o lo elimina (con Undo). Spazio e progetto non ne fanno parte, e un filtro su un tag che
 lì non c'è non si vede. La barra mostra i filtri attivi o il nome del filtro salvato applicato.
 In alto, accanto a ☰, **Search** e i **Filters** (in Notes anche ⋯ con Import, Templates e
-Archive); i chip sono le viste del web: *All*, *Today*, *Next 7 days*, *Assigned to me* in Tasks. Notes ha invece due **tab**, *Notes* (note e liste) e
-*Bookmarks*. Il segmento attivo usa gli stessi colori della selezione nella barra in basso.
+Archive). Le chip di Tasks mostrano *All*, *Today*, *Next 7 days* e *Assigned to me*.
+In Notes le due chip *Notes* (note e liste) e *Bookmarks* hanno le stesse icone di Add e mantengono filtri separati.
 In basso solo **Tasks**,
 **Focus** e **Timeline** (se non sono nascoste) e **Notes**: Add è il **+** sopra la lista, una pagina piena nel colore
 dello spazio che si chiude con la X o Back e torna dov'era; vuota, prende ciò che è mostrato (una nota da Notes,

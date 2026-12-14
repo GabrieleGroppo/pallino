@@ -18,6 +18,8 @@ Tests, docs, refactors and CI get no line.
 
 ## [Unreleased]
 
+## [0.27.0] - 2026-12-14
+
 ### Added
 
 - The eye on Timeline shows the day across all spaces and remembers your choice across tabs and app restarts.
@@ -30,9 +32,9 @@ Tests, docs, refactors and CI get no line.
   or a calendar event. The bar no longer repeats the date shown in the calendar.
 - Focus follows the project or Inbox picked in the menu, including Review today and Pallino's mood. The bar shows
   the selection without the “Ranked by importance” subtitle.
-- The Notes and Bookmarks switch lines up with the cards on phones and uses the selection colours of the bottom bar.
-- Notes in list view have the same height, with up to three lines of text and one line for tags and details.
-  The creation date appears beside the tags in both list and grid views when available.
+- Notes and Bookmarks have separate chips with the same icons as Add. Each keeps its own filters.
+- Note cards fit their contents and keep the same spacing after the last pinned note in both list and grid views.
+  Pins replace section headings. The creation date appears beside the tags when available.
 
 ### Fixed
 
