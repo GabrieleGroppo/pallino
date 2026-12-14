@@ -508,8 +508,8 @@ larghezza lo sfondo si colora, con una vibrazione: lasciando lì l'azione parte 
 veloce che si ferma prima non fa niente. Con TalkBack l'azione è nel menu delle azioni della riga.
 
 **Notes** mostra in cima le note fissate, riconoscibili dalla puntina. In griglia e in elenco le schede hanno
-altezza variabile e spaziatura uniforme anche dopo l'ultima nota fissata. In elenco l'anteprima inizia
-in grassetto. L'ultima riga raccoglie la
+altezza variabile e spaziatura uniforme anche dopo l'ultima nota fissata. In elenco l'anteprima occupa
+fino a tre righe e inizia in grassetto. L'ultima riga raccoglie la
 posizione della nota, i tag, il conteggio delle voci spuntate nelle liste e, quando disponibile, la data di creazione.
 Anche in griglia la data compare accanto ai tag.
 Dal ⋯ di Notes **Show as grid** le mostra come schede in due colonne, **Show as list** torna alle righe. La scelta vale anche per Archive e Templates e si salva come `notesLayout` (`grid`, `list`; senza scelta, `list`; `NoteRow` in `ui/notes`). In fondo a una scheda o a una

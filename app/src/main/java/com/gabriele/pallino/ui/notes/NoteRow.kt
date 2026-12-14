@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -21,6 +22,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.selected as isSelected
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -62,6 +64,8 @@ fun NoteRow(
         preview.isNotBlank() -> 2
         else -> 3
     }
+    // At most three lines across both blocks, with no reserved space for a shorter note.
+    val previewLimit = with(LocalDensity.current) { 20.sp.toDp() * 3 + 3.dp }
     val shape = RoundedCornerShape(18.dp)
     Row(
         Modifier
@@ -99,7 +103,7 @@ fun NoteRow(
             Modifier.weight(1f).then(if (n.type == NoteType.List) Modifier else Modifier.semantics { contentDescription = n.title }),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Column(Modifier.heightIn(max = previewLimit), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     // nothing written yet: its name, faint
                     Text(
