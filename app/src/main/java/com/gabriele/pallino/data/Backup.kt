@@ -78,9 +78,11 @@ object Backup {
         .put("type", n.type.key).put("archived", n.archived)
         .apply { n.createdAt?.let { put("createdAt", it.toString()) } }
 
+    /** The icon only when there is one: an earlier version reads the rest as before. */
     fun projectJson(p: Project): JSONObject = JSONObject().put("id", p.id.value).put("space", p.space.value).put("name", p.name)
+        .apply { if (p.icon.isNotEmpty()) put("icon", p.icon) }
 
-    fun projectFrom(o: JSONObject) = Project(ProjectId(o.getString("id")), SpaceId(o.getString("space")), o.getString("name"))
+    fun projectFrom(o: JSONObject) = Project(ProjectId(o.getString("id")), SpaceId(o.getString("space")), o.getString("name"), o.optString("icon"))
 
     private fun strings(a: JSONArray?) = (0 until (a?.length() ?: 0)).map { a!!.getString(it) }
     private fun JSONObject.stringOrNull(key: String) = if (!has(key) || isNull(key)) null else getString(key)

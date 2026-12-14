@@ -1,5 +1,6 @@
 package com.gabriele.pallino.data.local
 
+import com.gabriele.pallino.logic.projects.ProjectIconKeys
 import android.content.Context
 import androidx.room.AutoMigration
 import androidx.room.Database
@@ -29,8 +30,8 @@ import androidx.sqlite.db.SupportSQLiteDatabase
     // the notes (attachments, note_attachments); 12: spaces shared between accounts (space_sync.role, membership_id,
     // owner, members) and the projects the account refused (project_sync.error); 13: the notes on the account (note_sync);
     // 14: the tasks on the account (task_sync) and when a task last changed (tasks.updated_at); 15: the pictures of the
-    // notes in the spaces on the account (blob_sync)
-    version = 15,
+    // notes in the spaces on the account (blob_sync); 16: the icon of a project (projects.icon)
+    version = 16,
     exportSchema = true,
     autoMigrations = [
         AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4),
@@ -38,6 +39,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         AutoMigration(from = 7, to = 8), AutoMigration(from = 8, to = 9, spec = PallinoDatabase.SpreadOrderKeys::class),
         AutoMigration(from = 10, to = 11), AutoMigration(from = 11, to = 12), AutoMigration(from = 12, to = 13),
         AutoMigration(from = 13, to = 14), AutoMigration(from = 14, to = 15),
+        AutoMigration(from = 15, to = 16, spec = PallinoDatabase.SuggestProjectIcons::class),
     ],
 )
 abstract class PallinoDatabase : RoomDatabase() {
@@ -48,6 +50,16 @@ abstract class PallinoDatabase : RoomDatabase() {
         override fun onPostMigrate(db: SupportSQLiteDatabase) {
             db.execSQL("UPDATE notes SET position = position * $ORDER_STEP")
             db.execSQL("UPDATE tasks SET position = position * $ORDER_STEP")
+        }
+    }
+
+    /** 15 → 16: the projects there are get the icon their name suggests, as a new one does; none for the others. */
+    class SuggestProjectIcons : AutoMigrationSpec {
+        override fun onPostMigrate(db: SupportSQLiteDatabase) {
+            val icons = db.query("SELECT id, name FROM projects").use { c ->
+                buildList { while (c.moveToNext()) ProjectIconKeys.suggest(c.getString(1))?.let { add(c.getString(0) to it) } }
+            }
+            icons.forEach { (id, icon) -> db.execSQL("UPDATE projects SET icon = ? WHERE id = ?", arrayOf<Any>(icon, id)) }
         }
     }
 

@@ -1,5 +1,8 @@
 package com.gabriele.pallino.ui.spaces
 
+import com.gabriele.pallino.logic.projects.ProjectIconKeys
+import com.gabriele.pallino.ui.projects.ProjectIconGrid
+import com.gabriele.pallino.ui.projects.ProjectIcons
 import com.gabriele.pallino.ui.pageSheet
 import com.gabriele.pallino.ui.common.rememberCollapsingHeaderState
 import com.gabriele.pallino.ui.common.collapsible
@@ -356,12 +359,14 @@ fun SpaceScreen(state: SpaceUiState, viewModel: SpaceViewModel, onBack: () -> Un
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(16.dp))
                         .background(Ink.Chip)
-                        .clickable(onClickLabel = "Rename project") { renaming = p }
+                        .clickable(onClickLabel = "Change project") { renaming = p }
                         .padding(start = 14.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    Icon(AppIcons.Folder, null, tint = space.main, modifier = Modifier.size(20.dp))
+                    Box(Modifier.size(36.dp).background(space.main.copy(alpha = 0.14f), CircleShape), contentAlignment = Alignment.Center) {
+                        Icon(ProjectIcons.of(p), null, tint = space.main, modifier = Modifier.size(20.dp))
+                    }
                     Column(Modifier.weight(1f)) {
                         Text(p.name, color = Ink.Text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
                         Text("$pt open tasks · $pn " + if (pn == 1) "note" else "notes", color = Ink.Muted, fontSize = 13.sp)
@@ -588,20 +593,26 @@ fun SpaceScreen(state: SpaceUiState, viewModel: SpaceViewModel, onBack: () -> Un
 
     renaming?.let { p ->
         var text by remember(p.id) { mutableStateOf(p.name) }
+        var icon by remember(p.id) { mutableStateOf(p.icon) }
         val taken = state.projectTaken(text, except = p.id)
         AlertDialog(
             onDismissRequest = { renaming = null },
-            title = { Text("Rename project") },
+            title = { Text("Project") },
             text = {
-                OutlinedTextField(
-                    value = text, onValueChange = { text = it }, singleLine = true, isError = taken,
-                    supportingText = if (taken) ({ Text("“${text.trim()}” is already a project here") }) else null,
-                    modifier = Modifier.fillMaxWidth(),
-                )
+                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    OutlinedTextField(
+                        value = text, onValueChange = { text = it }, singleLine = true, isError = taken, label = { Text("Name") },
+                        supportingText = if (taken) ({ Text("“${text.trim()}” is already a project here") }) else null,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Text("Icon", color = Ink.Muted, fontSize = 14.sp)
+                    ProjectIconGrid(icon, space.main, { icon = it }, suggested = ProjectIconKeys.suggest(text))
+                }
             },
             confirmButton = {
                 TextButton(enabled = text.isNotBlank() && !taken, onClick = {
-                    act(SpaceAction.ProjectRenamed(p.id, text))
+                    if (text.trim() != p.name) act(SpaceAction.ProjectRenamed(p.id, text))
+                    if (icon != p.icon) act(SpaceAction.ProjectIconChanged(p.id, icon))
                     renaming = null
                 }) { Text("Save") }
             },

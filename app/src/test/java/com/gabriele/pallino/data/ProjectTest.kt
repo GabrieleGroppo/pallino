@@ -30,6 +30,23 @@ class ProjectTest {
     }
 
     @Test
+    fun aNewProjectHasTheIconItsNameSuggestsAndTheUserCanChangeIt() {
+        val s = demoStore()
+        val exams = s.addProject(sid(1), "Esami di stato")
+        assertEquals("school", exams.icon)
+        assertEquals("", s.addProject(sid(1), "Misc").icon) // nothing suggested: the folder
+        assertTrue(s.setProjectIcon(exams.id, "book"))
+        assertEquals("book", s.project(exams.id)!!.icon)
+        assertTrue(s.setProjectIcon(exams.id, ""))
+        assertEquals("", s.project(exams.id)!!.icon)
+        assertFalse(s.setProjectIcon(ProjectId("nowhere"), "book"))
+        // a rename keeps it
+        s.setProjectIcon(exams.id, "trophy")
+        s.renameProject(exams.id, "State exams")
+        assertEquals("trophy", s.project(exams.id)!!.icon)
+    }
+
+    @Test
     fun renamingToANameInUseIsRefused() {
         val s = demoStore()
         assertFalse(s.renameProject(PROJECT_EXAMS, "thesis"))

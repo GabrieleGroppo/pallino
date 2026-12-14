@@ -185,6 +185,10 @@ class FakeProjectRepository(projects: List<Project> = emptyList()) : ProjectRepo
         projects.value = projects.value.map { if (it.id == id) it.copy(name = name.trim()) else it }
         return true
     }
+    override suspend fun setIcon(id: ProjectId, icon: String): Boolean {
+        projects.value = projects.value.map { if (it.id == id) it.copy(icon = icon) else it }
+        return true
+    }
     override suspend fun delete(id: ProjectId): Long? { projects.value = projects.value.filterNot { it.id == id }; return 1L }
 }
 

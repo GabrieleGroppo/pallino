@@ -9,6 +9,7 @@ import com.gabriele.pallino.data.tasks.TaskStatus
 import com.gabriele.pallino.logic.DayFilter
 import com.gabriele.pallino.logic.NO_PRIORITY
 import com.gabriele.pallino.logic.NoteFilters
+import com.gabriele.pallino.logic.projects.ProjectIconKeys
 import com.gabriele.pallino.logic.NoteKind
 import com.gabriele.pallino.logic.NotePin
 import com.gabriele.pallino.logic.NoteContent
@@ -894,7 +895,7 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
             val space = spaceOf.getValue(p.space)
             val here = projects.firstOrNull { it.id == p.id && it.space == space }
                 ?: projects.firstOrNull { it.space == space && sameProjectName(it.name, p.name) }
-                ?: Project(p.id.takeIf { id -> projects.none { it.id == id } } ?: ProjectId.new(), space, p.name.trim()).also { projects += it }
+                ?: Project(p.id.takeIf { id -> projects.none { it.id == id } } ?: ProjectId.new(), space, p.name.trim(), p.icon).also { projects += it }
             p.id to here.id
         }
         b.places.filter { p -> places.none { it.name.equals(p.name, ignoreCase = true) } }
@@ -1184,7 +1185,8 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
     /** Adds a project to [space]; names are unique in a space, so one it already has by that name is returned instead. */
     fun addProject(space: SpaceId, name: String): Project {
         projectsIn(space).firstOrNull { sameProjectName(it.name, name) }?.let { return it }
-        val p = Project(ProjectId.new(), space, name.trim())
+        // the icon its name suggests, if any ("Exams" a graduation cap); the user can change it
+        val p = Project(ProjectId.new(), space, name.trim(), ProjectIconKeys.suggest(name).orEmpty())
         projects.add(p)
         saveProjects()
         return p
@@ -1195,6 +1197,15 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
         val i = projects.indexOfFirst { it.id == id }
         if (i < 0 || name.isBlank() || projectNameTaken(projects[i].space, name, except = id)) return false
         projects[i] = projects[i].copy(name = name.trim())
+        saveProjects()
+        return true
+    }
+
+    /** The project's icon, by its key; empty for none. False when there is no such project. */
+    fun setProjectIcon(id: ProjectId, icon: String): Boolean {
+        val i = projects.indexOfFirst { it.id == id }
+        if (i < 0) return false
+        projects[i] = projects[i].copy(icon = icon)
         saveProjects()
         return true
     }
@@ -1320,7 +1331,8 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
         notes.forEachIndexed { i, n -> if (n.projectId == id || n.projectId in replaced) notes[i] = n.copy(projectId = id, space = space) }
         projects.removeAll { it.id in replaced }
         val index = projects.indexOfFirst { it.id == id }
-        val project = Project(id, space, name)
+        // the account keeps only the name: the icon chosen here stays
+        val project = Project(id, space, name, projects.getOrNull(index)?.icon.orEmpty())
         if (index < 0) projects.add(project) else projects[index] = project
         saveProjects()
         saveTasks()

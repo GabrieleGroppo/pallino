@@ -1,5 +1,6 @@
 package com.gabriele.pallino.ui.capture
 
+import com.gabriele.pallino.ui.projects.ProjectIcons
 import com.gabriele.pallino.data.NoteId
 import com.gabriele.pallino.data.capture.CaptureDraft
 import com.gabriele.pallino.data.projects.MAX_PROJECTS
@@ -685,7 +686,7 @@ fun CaptureScreen(
     val projectMenu = buildList {
         add(MenuEntry.Header("Project in ${cur.name}"))
         projectsHere.forEach { p ->
-            add(MenuEntry.Item(p.name, AppIcons.Folder, selected = projectNow?.id == p.id) { pickProject(p) })
+            add(MenuEntry.Item(p.name, ProjectIcons.of(p), selected = projectNow?.id == p.id) { pickProject(p) })
         }
         if (projectLabel != null) {
             add(MenuEntry.Divider)
@@ -874,7 +875,7 @@ fun CaptureScreen(
     // Preview floats over the writing, next to the send button, as on its page ----------
     // Project only when the space has projects, or one is being written
     val projectPill = if (projectsHere.isEmpty() && projectLabel == null) null else
-        Tile("Project", AppIcons.Folder, projectLabel != null, sub = projectLabel ?: "None", menu = projectMenu, onClick = {})
+        Tile("Project", ProjectIcons.of(projectNow), projectLabel != null, sub = projectLabel ?: "None", menu = projectMenu, onClick = {})
     // one for each shortcut that is typed (tomorrow, !!!, #tag…), in the order set in Profile
     val today = LocalToday.current
     val clock = LocalClock.current
@@ -1142,7 +1143,7 @@ fun CaptureScreen(
                         projectSuggestions.forEach { p ->
                             Pill(onClick = { completeProject(p.name) }, background = cur.container, startPad = 12.dp, endPad = 14.dp,
                                 modifier = Modifier.semantics { contentDescription = "Project ${p.name}" }) {
-                                Icon(AppIcons.Folder, null, tint = cur.ink, modifier = Modifier.size(18.dp))
+                                Icon(ProjectIcons.of(p), null, tint = cur.ink, modifier = Modifier.size(18.dp))
                                 Text(p.name, color = cur.ink, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1)
                             }
                         }

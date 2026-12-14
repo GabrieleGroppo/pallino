@@ -1,5 +1,6 @@
 package com.gabriele.pallino.ui.menu
 
+import com.gabriele.pallino.ui.projects.ProjectIcons
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
@@ -198,7 +199,7 @@ fun SideMenuSheet(
                         s.projects.forEach { p ->
                             MenuEntry(
                                 p.project.name, p.count.of(section), state.space == id && project == p.project.id.value, h, chosen, indent = true,
-                                lead = { Icon(AppIcons.Folder, null, tint = h.fg.copy(alpha = 0.85f), modifier = Modifier.size(18.dp)) },
+                                lead = { Icon(ProjectIcons.of(p.project), null, tint = h.fg.copy(alpha = 0.85f), modifier = Modifier.size(18.dp)) },
                             ) { pick(id, p.project.id.value) }
                         }
                     }

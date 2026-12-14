@@ -1,5 +1,6 @@
 package com.gabriele.pallino.ui.timeline
 
+import com.gabriele.pallino.ui.projects.ProjectIcons
 import com.gabriele.pallino.ui.pageSheet
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
@@ -308,7 +309,7 @@ private fun Where(t: Task, c: Space, state: TimelineUiState, elsewhere: Boolean 
         }
         if (!elsewhere) t.projectId?.let(state.projectNames::get)?.let { p ->
             Meta {
-                Icon(AppIcons.Folder, null, tint = c.ink, modifier = Modifier.size(14.dp))
+                Icon(ProjectIcons.of(t.projectId?.let(state.projectIcons::get)), null, tint = c.ink, modifier = Modifier.size(14.dp))
                 Text(p, color = c.ink, fontSize = 13.sp, fontWeight = FontWeight.Medium)
             }
         }

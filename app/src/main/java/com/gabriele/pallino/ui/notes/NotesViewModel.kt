@@ -58,6 +58,8 @@ data class NotesUiState(
     val projects: List<Project> = emptyList(),
     /** Every project's name, for what a card says of where its note is. */
     val projectNames: Map<ProjectId, String> = emptyMap(),
+    /** The key of each project's icon ([com.gabriele.pallino.data.Project.icon]), as [projectNames] its name. */
+    val projectIcons: Map<ProjectId, String> = emptyMap(),
     /** The tags of what is shown before filtering, most used first. */
     val tags: List<String> = emptyList(),
     /** The filters as they apply here (a project or a tag no longer here counts as any). */
@@ -187,6 +189,7 @@ class NotesViewModel(
         return NotesUiState(
             isLoading = false, mode = mode, spaces = spaceList, space = space,
             newTemplateSpace = scope ?: prefs.currentSpace, projects = spaceProjects, projectNames = projectList.associate { it.id to it.name },
+            projectIcons = projectList.associate { it.id to it.icon },
             tags = tags, filters = filters,
             projectFilter = projectFilter, activeTag = activeTag, pinned = pinned,
             savedFilters = prefs.savedFilters.all.filter { it.filters.keeping(emptyList(), tags) == it.filters },

@@ -18,6 +18,16 @@ import org.robolectric.annotation.Config
 @Config(sdk = [35])
 class BackupTest {
     @Test
+    fun aBackupKeepsTheIconAndOneWithoutItStillReads() {
+        val p = Project(ProjectId("p1"), sid(0), "Thesis", "book")
+        assertEquals(p, Backup.projectFrom(Backup.projectJson(p)))
+        // without an icon the JSON is the one earlier versions wrote, and read
+        val plain = Backup.projectJson(p.copy(icon = ""))
+        assertFalse(plain.has("icon"))
+        assertEquals(p.copy(icon = ""), Backup.projectFrom(org.json.JSONObject("""{"id":"p1","space":"${sid(0).value}","name":"Thesis"}""")))
+    }
+
+    @Test
     fun aBackupSaysWhenItWasMadeByTheAppsClock() {
         val clock = java.time.Clock.fixed(java.time.Instant.parse("2026-01-02T03:04:05Z"), java.time.ZoneOffset.UTC)
         val written = Backup.write(editor(clock = clock))

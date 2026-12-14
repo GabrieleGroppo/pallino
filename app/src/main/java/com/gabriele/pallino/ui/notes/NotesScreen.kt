@@ -1,5 +1,6 @@
 package com.gabriele.pallino.ui.notes
 
+import com.gabriele.pallino.ui.projects.ProjectIcons
 import com.gabriele.pallino.ui.pageSheet
 import com.gabriele.pallino.logic.noteTags
 import com.gabriele.pallino.data.settings.QuickToggle
@@ -376,6 +377,7 @@ fun NotesScreen(
             val place = BarPlace(
                 sp, state.spaces, "$count " + (if (count == 1) "note" else "notes") + (activeTag?.let { if (it.isEmpty()) " without tags" else " tagged #$it" } ?: ""),
                 projectName, inbox = projectFilter == NO_PROJECT,
+                projectIcon = spaceProjects.firstOrNull { it.id.value == projectFilter }?.icon.orEmpty(),
             )
             if (menu != null) MenuBar(h, title, collapsing.collapsed, menu.onMenu, menu.onSearch, place = place) {
                 if (!selecting) {
@@ -499,8 +501,9 @@ fun NotesScreen(
                     val press = selectCard?.let { press -> { press(n.id) } }
                     // in a space its name goes without saying, and so does the project chosen
                     val project = if (projectFilter == null) n.project?.let(state.projectNames::get) else null
-                    if (rows) NoteRow(n, space, selected, press, showSpace = sp == null, project = project) { openCard(n.id) }
-                    else NoteCard(n, space, selected, press, showSpace = sp == null, project = project) { openCard(n.id) }
+                    val projectIcon = ProjectIcons.of(n.project?.let(state.projectIcons::get))
+                    if (rows) NoteRow(n, space, selected, press, showSpace = sp == null, project = project, projectIcon = projectIcon) { openCard(n.id) }
+                    else NoteCard(n, space, selected, press, showSpace = sp == null, project = project, projectIcon = projectIcon) { openCard(n.id) }
                 }
             }
             if (pinned.isNotEmpty()) {
@@ -1456,7 +1459,7 @@ fun NoteDetailScreen(
                                 // a long name is cut, so the chips after it stay near
                                 modifier = Modifier.widthIn(max = 160.dp).semantics { contentDescription = "Project: ${current?.name ?: "none"}. Change" },
                             ) {
-                                Icon(AppIcons.Folder, null, tint = h.fg, modifier = Modifier.size(16.dp))
+                                Icon(ProjectIcons.of(current), null, tint = h.fg, modifier = Modifier.size(16.dp))
                                 Text(
                                     current?.name ?: "Project",
                                     color = h.fg.copy(alpha = if (current == null) 0.8f else 1f),
@@ -1470,7 +1473,7 @@ fun NoteDetailScreen(
                                     val on = note.projectId == p?.id
                                     DropdownMenuItem(
                                         text = { Text(p?.name ?: "No project", color = Ink.Text, fontWeight = if (on) FontWeight.Bold else null) },
-                                        leadingIcon = { Icon(if (p != null) AppIcons.Folder else AppIcons.Close, null, tint = Ink.Muted, modifier = Modifier.size(20.dp)) },
+                                        leadingIcon = { Icon(if (p != null) ProjectIcons.of(p) else AppIcons.Close, null, tint = Ink.Muted, modifier = Modifier.size(20.dp)) },
                                         trailingIcon = if (on) ({ Icon(AppIcons.Check, null, tint = Ink.Text, modifier = Modifier.size(18.dp)) }) else null,
                                         onClick = {
                                             projectMenu = false

@@ -1,5 +1,7 @@
 package com.gabriele.pallino.ui.tasks
 
+import androidx.compose.ui.graphics.vector.ImageVector
+import com.gabriele.pallino.ui.projects.ProjectIcons
 import com.gabriele.pallino.ui.pageSheet
 import com.gabriele.pallino.ui.common.rememberCollapsingHeaderState
 import com.gabriele.pallino.ui.common.collapsible
@@ -227,7 +229,10 @@ fun TasksScreen(
                 val small = Appearance.compact
                 MenuBar(
                     h, title, collapsing.collapsed, menu.onMenu, menu.onSearch,
-                    place = BarPlace(sp, state.spaces, "$openCount open", projectName, inbox = filters.project == NO_PROJECT),
+                    place = BarPlace(
+                        sp, state.spaces, "$openCount open", projectName, inbox = filters.project == NO_PROJECT,
+                        projectIcon = spaceProjects.firstOrNull { it.id.value == filters.project }?.icon.orEmpty(),
+                    ),
                 ) { filtersButton() }
                 if (!small || filterNoteTitle != null) Row(
                     Modifier.collapsible(collapsing).padding(start = 24.dp, end = 20.dp, top = HeaderSizes.titleTop),
@@ -309,6 +314,7 @@ fun TasksScreen(
                                 t, space,
                                 showSpace = scope == null && parent?.space != t.space,
                                 project = if (filters.project == null && (parent == null || parent.projectId != t.projectId)) t.projectId?.let(state.projectNames::get) else null,
+                                projectIcon = ProjectIcons.of(t.projectId?.let(state.projectIcons::get)),
                                 level = level,
                                 parentTitle = if (level == 0) byId[t.parentId]?.title else null,
                                 showDay = level > 0 && t.day != day && t.day != null,
@@ -453,6 +459,7 @@ private fun TaskRow(
     c: Space,
     showSpace: Boolean,
     project: String?,
+    projectIcon: ImageVector,
     level: Int,
     parentTitle: String?,
     showDay: Boolean,
@@ -519,7 +526,7 @@ private fun TaskRow(
                             }
                         }
                         if (project != null) Meta {
-                            Icon(AppIcons.Folder, null, tint = c.ink, modifier = Modifier.size(14.dp))
+                            Icon(projectIcon, null, tint = c.ink, modifier = Modifier.size(14.dp))
                             Text(project, color = c.ink, fontSize = 13.sp, fontWeight = FontWeight.Medium)
                         }
                         if (parentTitle != null) Meta(said = "Subtask of “$parentTitle”") {

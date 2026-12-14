@@ -20,6 +20,10 @@ Tests, docs, refactors and CI get no line.
 
 ### Added
 
+- Projects have an icon, in place of the folder wherever a project shows (the side menu, the rows of tasks and notes,
+  Add, the editors, a task's page): a new project gets the one its name suggests, in English or Italian ("Exams",
+  "Tesi" a graduation cap, "Viaggio" a plane), and in the space's settings a tap on a project changes it, or takes it
+  away, among 24. It stays on the phone and in backups; Pallino Cloud keeps only the name, as before.
 - Tasks in notes, as blocks: a task can be a block of a note, on a line of its own and never in a list, drawn as the
   task itself: its round box ticks it, its title, day, deadline, priority and person are the task's as they are now,
   and a tap shows it on the note, in a panel coming down from the top as a list's does, with Edit, Open and Take off
@@ -35,6 +39,8 @@ Tests, docs, refactors and CI get no line.
 
 ### Changed
 
+- The database goes from version 15 to 16 (a project's icon), migrated automatically as the app starts. Backups keep
+  the icon in a field of their own, which earlier versions leave aside.
 - With all spaces shown, Tasks and Notes are titled "All spaces", as in the menu and as a space is titled with its name, instead of "All tasks" and "All notes".
 - A new look: warm colours from Pallino's beige and brown (paper in the light theme, cocoa in the dark one) in place of the cold grey, in dialogs, menus and switches too.
 - The big titles of Focus, Timeline, Tasks, Notes and the welcome screen are in a serif, and the app's text is in Inter.

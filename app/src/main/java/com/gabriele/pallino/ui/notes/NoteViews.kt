@@ -1,5 +1,6 @@
 package com.gabriele.pallino.ui.notes
 
+import androidx.compose.ui.graphics.vector.ImageVector
 import com.gabriele.pallino.ui.theme.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -83,7 +84,7 @@ fun TitleRule(color: Color, modifier: Modifier = Modifier) {
 @Composable
 fun NoteCard(
     n: NoteCardUi, space: Space, selected: Boolean? = null, onLongClick: (() -> Unit)? = null,
-    showSpace: Boolean = true, project: String? = null, onClick: () -> Unit,
+    showSpace: Boolean = true, project: String? = null, projectIcon: ImageVector = AppIcons.Folder, onClick: () -> Unit,
 ) {
     val c = space
     val bookmark = n.bookmark
@@ -203,7 +204,7 @@ fun NoteCard(
             if (showSpace || project != null || progress != null) {
                 Spacer(Modifier.height(10.dp))
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    NotePlace(c, showSpace, project, Modifier.weight(1f))
+                    NotePlace(c, showSpace, project, Modifier.weight(1f), projectIcon)
                     progress?.let { (done, all) ->
                         Text("$done/$all", color = c.onCard.copy(alpha = 0.8f), fontSize = 12.sp, fontWeight = FontWeight.Medium)
                     }
@@ -230,7 +231,7 @@ fun NoteCard(
  * [modifier] is the text's.
  */
 @Composable
-internal fun RowScope.NotePlace(c: Space, showSpace: Boolean, project: String?, modifier: Modifier = Modifier) {
+internal fun RowScope.NotePlace(c: Space, showSpace: Boolean, project: String?, modifier: Modifier = Modifier, projectIcon: ImageVector = AppIcons.Folder) {
     if (showSpace) {
         Box(Modifier.size(8.dp).background(c.main, CircleShape))
         Text(
@@ -238,7 +239,7 @@ internal fun RowScope.NotePlace(c: Space, showSpace: Boolean, project: String?, 
             maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = modifier,
         )
     } else if (project != null) {
-        Icon(AppIcons.Folder, null, tint = c.ink, modifier = Modifier.size(13.dp))
+        Icon(projectIcon, null, tint = c.ink, modifier = Modifier.size(13.dp))
         Text(project, color = c.ink, fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = modifier)
     } else {
         Spacer(modifier)

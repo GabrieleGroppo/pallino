@@ -133,9 +133,9 @@ fun Space.toRows(position: Int) = SpaceRows(
 
 fun SpaceRows.toModel() = Space(space.name, space.palette, space.prompt, people.map { Person(it.name, it.role) }, SpaceId(space.id))
 
-fun Project.toEntity(position: Int) = ProjectEntity(id.value, space.value, position, name)
+fun Project.toEntity(position: Int) = ProjectEntity(id.value, space.value, position, name, icon)
 
-fun ProjectEntity.toModel() = Project(ProjectId(id), SpaceId(spaceId), name)
+fun ProjectEntity.toModel() = Project(ProjectId(id), SpaceId(spaceId), name, icon)
 
 fun Place.toEntity(position: Int) = PlaceEntity(id.value, position, name)
 

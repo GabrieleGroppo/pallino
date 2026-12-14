@@ -1,5 +1,6 @@
 package com.gabriele.pallino.ui.notes
 
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -52,7 +53,7 @@ import java.net.URI
 @Composable
 fun NoteRow(
     n: NoteCardUi, space: Space, selected: Boolean? = null, onLongClick: (() -> Unit)? = null,
-    showSpace: Boolean = true, project: String? = null, onClick: () -> Unit,
+    showSpace: Boolean = true, project: String? = null, projectIcon: ImageVector = AppIcons.Folder, onClick: () -> Unit,
 ) {
     val c = space
     val refs = remember(n.links) { if (n.links.isEmpty()) References.None else References(n.links) }
@@ -116,7 +117,7 @@ fun NoteRow(
                 Modifier.padding(top = 3.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                NotePlace(c, showSpace, project, Modifier.weight(1f, fill = false))
+                NotePlace(c, showSpace, project, Modifier.weight(1f, fill = false), projectIcon)
                 Text(
                     n.tags.joinToString(" ") { "#$it" }, color = c.onCard.copy(alpha = 0.8f), fontSize = 12.sp, fontWeight = FontWeight.Bold,
                     maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
