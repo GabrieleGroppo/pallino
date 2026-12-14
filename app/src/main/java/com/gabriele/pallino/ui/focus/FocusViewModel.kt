@@ -8,6 +8,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.gabriele.pallino.AppContainer
 import com.gabriele.pallino.data.NavigationPreferences
+import com.gabriele.pallino.data.Project
 import com.gabriele.pallino.data.Space
 import com.gabriele.pallino.data.SpaceId
 import com.gabriele.pallino.data.Task
@@ -19,6 +20,7 @@ import com.gabriele.pallino.data.tasks.TaskRepository
 import com.gabriele.pallino.data.time.TodayRepository
 import com.gabriele.pallino.data.trash.TrashRepository
 import com.gabriele.pallino.logic.FocusContext
+import com.gabriele.pallino.logic.NO_PROJECT
 import com.gabriele.pallino.logic.Ranked
 import com.gabriele.pallino.logic.focusContextOf
 import com.gabriele.pallino.logic.rankAll
@@ -43,6 +45,8 @@ data class FocusUiState(
     val spaces: List<Space> = emptyList(),
     /** The space every overview shows (null: all). */
     val space: Space? = null,
+    val project: Project? = null,
+    val inbox: Boolean = false,
     /** The open tasks you can do, most important first. */
     val ranked: List<Ranked> = emptyList(),
     /** Those due today or overdue, for the review. */
@@ -80,19 +84,28 @@ class FocusViewModel(
     private val celebrations: Celebrations? = null,
 ) : ViewModel() {
     private val lists = combine(tasks.observeTasks(), spaces.observeSpaces(), projects.observeProjects(), today.observeToday(), today.observeNow()) {
-        taskList, spaceList, projectList, day, now -> Lists(taskList, spaceList, focusContextOf(spaceList, projectList, now), day)
+        taskList, spaceList, projectList, day, now -> Lists(taskList, spaceList, projectList, focusContextOf(spaceList, projectList, now), day)
     }
 
-    private data class Lists(val tasks: List<Task>, val spaces: List<Space>, val context: FocusContext, val today: LocalDate)
+    private data class Lists(
+        val tasks: List<Task>, val spaces: List<Space>, val projects: List<Project>, val context: FocusContext, val today: LocalDate,
+    )
 
     val uiState: StateFlow<FocusUiState> = combine(
         lists, settings.observeTasksPreferences(), othersTasks?.invoke() ?: flowOf(OthersTasks()), celebrations?.lastDone ?: flowOf(null),
     ) { l, prefs, others, lastDone ->
         val space = l.spaces.firstOrNull { it.id == prefs.space }
-        // what is someone else's isn't yours to do
-        val ranked = rankAll(l.tasks.filter { (space == null || it.space == space.id) && !others.hides(it) }, l.context)
+        val project = l.projects.firstOrNull { it.space == space?.id && it.id.value == prefs.filters.project }
+        val inbox = space != null && prefs.filters.project == NO_PROJECT
+        // Rank before narrowing to the project so an open subtask elsewhere still keeps its parent out.
+        val open = rankAll(l.tasks.filter { (space == null || it.space == space.id) && !others.hides(it) }, l.context)
+        val ranked = when {
+            inbox -> open.filter { it.task.projectId == null }
+            project != null -> open.filter { it.task.projectId == project.id }
+            else -> open
+        }
         FocusUiState(
-            isLoading = false, spaces = l.spaces, space = space, ranked = ranked,
+            isLoading = false, spaces = l.spaces, space = space, project = project, inbox = inbox, ranked = ranked,
             todayQueue = ranked.filter { r -> r.task.day?.let { !it.isAfter(l.today) } == true }, tasks = l.tasks,
             context = l.context, today = l.today,
             navigation = prefs.navigation, spaceDots = prefs.spaceDots,

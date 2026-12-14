@@ -30,12 +30,12 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-/** What the side menu counts beside each entry: the open tasks (on Tasks and Focus), or the notes (on Notes). */
-enum class MenuSection { Tasks, Notes }
+/** Timeline counts tasks like Tasks and Focus, but picking there also switches off its eye. */
+enum class MenuSection { Tasks, Notes, Timeline }
 
 /** How many open tasks and how many notes (not archived, not templates) an entry of the side menu holds. */
 data class MenuCount(val tasks: Int = 0, val notes: Int = 0) {
-    fun of(section: MenuSection) = if (section == MenuSection.Tasks) tasks else notes
+    fun of(section: MenuSection) = if (section == MenuSection.Notes) notes else tasks
 }
 
 /** A project of a space, as the side menu lists it. */
@@ -69,12 +69,12 @@ data class SideMenuUiState(
     /** The spaces folded away, with their Inbox and projects: as the menu was left, the app closed since or not. */
     val folded: Set<SpaceId> = emptySet(),
 ) {
-    fun project(section: MenuSection) = if (section == MenuSection.Tasks) taskProject else noteProject
+    fun project(section: MenuSection) = if (section == MenuSection.Notes) noteProject else taskProject
 }
 
 sealed interface SideMenuAction {
     /** A space (null: all of them) and, in it, a project: an id, [NO_PROJECT] for its Inbox, or null for all of it. */
-    data class Picked(val space: SpaceId?, val project: String? = null) : SideMenuAction
+    data class Picked(val space: SpaceId?, val project: String? = null, val fromTimeline: Boolean = false) : SideMenuAction
     /** A space folded away ([folded]) with its arrow, or opened again. */
     data class Folded(val space: SpaceId, val folded: Boolean) : SideMenuAction
 }
@@ -149,7 +149,7 @@ class SideMenuViewModel(
 
     fun onAction(action: SideMenuAction) {
         when (action) {
-            is SideMenuAction.Picked -> viewModelScope.launch { settings.showInOverviews(action.space, action.project) }
+            is SideMenuAction.Picked -> viewModelScope.launch { settings.showInOverviews(action.space, action.project, action.fromTimeline) }
             is SideMenuAction.Folded -> {
                 foldedTouched = true
                 // the spaces gone since aren't kept

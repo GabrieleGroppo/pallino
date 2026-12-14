@@ -207,8 +207,8 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
      * The side menu's choice: [space] in every overview (null: all of them) and, in it, only what is in [project]
      * (`NO_PROJECT`: in none of its projects; null: all), for tasks and notes alike.
      */
-    fun showInOverviews(space: SpaceId?, project: String?) {
-        selectSpaceScope(space)
+    fun showInOverviews(space: SpaceId?, project: String?, fromTimeline: Boolean = false) {
+        selectSpaceScope(space, fromTimeline)
         val chosen = project.takeIf { overviewSpaceState != null }
         if (taskFiltersState.project != chosen) taskFilters = taskFiltersState.copy(project = chosen)
         if (noteFiltersState.project != chosen) noteFilters = noteFiltersState.copy(project = chosen)
@@ -226,7 +226,9 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
         }
 
     /** Shows [id] in every overview (null: all of them); Add takes it too, or keeps its last one. */
-    fun selectSpaceScope(id: SpaceId?) {
+    fun selectSpaceScope(id: SpaceId?, fromTimeline: Boolean = false) {
+        // A choice made on Timeline itself puts the selected space or project back in view.
+        if (fromTimeline && timelineShowAll) timelineShowAll = false
         val chosen = id?.takeIf { spaceOf(it) != null }
         if (chosen != overviewSpaceState) {
             taskFilters = taskFiltersState.forOtherSpace(toAll = chosen == null)
@@ -318,6 +320,16 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
         set(v) {
             notesLayoutState = v
             persistence?.setSetting("notesLayout", v.key)
+        }
+
+    private var timelineShowAllState = false
+
+    /** The eye on Timeline shows every space independently of the other tabs. */
+    var timelineShowAll: Boolean
+        get() = timelineShowAllState
+        set(v) {
+            timelineShowAllState = v
+            persistence?.setSetting("timelineShowAll", v.toString())
         }
 
     private var timelineCalendarsState: Set<CalendarId> = emptySet()
@@ -705,6 +717,7 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
         quickToggleOrderState = QuickToggleOrder.read(get("quickToggleOrder"))
         themeState = ThemeMode.entries.firstOrNull { it.name.equals(get("theme"), ignoreCase = true) } ?: ThemeMode.System
         notesLayoutState = NotesLayout.read(get("notesLayout"))
+        timelineShowAllState = get("timelineShowAll") == "true"
         timelineCalendarsState = readCalendars(get("timelineCalendars"))
         othersTasksState = get("othersTasks") == "true"
         // Pallino in extra high colour, chosen before themes took the colour, is Fireworks
@@ -788,6 +801,7 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
         put("colour", appThemeState.colour.key)
         put("lowColour", (appThemeState.colour == ColourMode.Low).toString())
         put("notesLayout", notesLayoutState.key)
+        put("timelineShowAll", timelineShowAllState.toString())
         put("timelineCalendars", encodeCalendars(timelineCalendarsState))
         put("othersTasks", othersTasksState.toString())
         put("appTheme", appThemeState.key)

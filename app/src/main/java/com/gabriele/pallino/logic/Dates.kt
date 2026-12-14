@@ -9,8 +9,17 @@ import java.time.temporal.ChronoUnit
 import java.util.Locale
 
 private val dayFormat = DateTimeFormatter.ofPattern("EEE d MMM", Locale.ENGLISH)
+private val shortDayFormat = DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH)
 private val yearDayFormat = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH)
 private val clockFormat = DateTimeFormatter.ofPattern("h:mm a", Locale.ENGLISH)
+
+/** Compact creation date for a note in the list or grid. */
+fun noteDateLabel(day: LocalDate, today: LocalDate): String = when (val age = daysFrom(day, today)) {
+    0 -> "Today"
+    1 -> "Yesterday"
+    in 2..6 -> "$age days ago"
+    else -> day.format(if (day.year == today.year) shortDayFormat else yearDayFormat)
+}
 
 /**
  * When something was made, in [zone]: "Created today, 2:07 PM", "Created yesterday, 9:15 AM", "Created Thu 5 Nov,

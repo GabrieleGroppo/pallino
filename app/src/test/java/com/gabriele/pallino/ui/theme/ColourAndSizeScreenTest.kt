@@ -5,6 +5,7 @@ import com.gabriele.pallino.data.TASKS_FIRST
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
@@ -20,6 +21,8 @@ import androidx.test.core.app.ApplicationProvider
 import com.gabriele.pallino.MainActivity
 import com.gabriele.pallino.PallinoApp
 import com.gabriele.pallino.data.DataEditor
+import com.gabriele.pallino.data.Note
+import com.gabriele.pallino.data.NoteId
 import com.gabriele.pallino.data.UNIVERSITY
 import com.gabriele.pallino.data.demoStore
 import com.gabriele.pallino.data.local.RoomPersistence
@@ -128,13 +131,13 @@ class ColourAndSizeScreenTest {
         assertEquals("true", app.store.settingsSnapshot()["lowColour"])
     }
 
-    @Test fun theBarSaysTheSpaceAndTheProjectAndTheTitleThePage() = withTheApp {
+    @Test fun theBarSaysTheSpaceAndTheProjectWithNoBigTitle() = withTheApp {
         onTasks()
         choose { it.copy(appTheme = AppTheme.Fireworks) }
         until { Appearance.colour == ColourMode.Extra }
-        // the space beside ☰, the page under it, as "Tasks" is in the navigation bar too
+        // the space beside ☰ is the title: no big one under it, the page is said by the navigation bar only
         rule.onAllNodesWithText("University").onFirst().assertExists()
-        rule.onAllNodesWithText("Tasks").assertCountEquals(2)
+        rule.onAllNodesWithText("Tasks").assertCountEquals(1)
         rule.onNodeWithContentDescription("Menu: spaces and projects").performClick()
         rule.waitUntil(10_000) { rule.onAllNodesWithContentDescription("Exams, ", substring = true).fetchSemanticsNodes().isNotEmpty() }
         rule.onNodeWithContentDescription("Exams, ", substring = true).performClick()
@@ -148,16 +151,41 @@ class ColourAndSizeScreenTest {
 
     @Test fun notesShowAsAListUnlessCardsAreChosenFromTheMoreMenu() = withTheApp {
         onTasks()
+        app.store.addNote(Note(NoteId(""), UNIVERSITY, "Library", "Return the library books\n\n#reading", pinned = true))
+        app.store.addNote(Note(NoteId(""), UNIVERSITY, "Lab", "Meet the research group in the lab to plan next month's experiments and order supplies.\n\n#research"))
         rule.onNodeWithText("Notes").performClick()
         described("Thesis ideas")
+        described("Lab")
         assertEquals(NotesLayout.List, app.store.notesLayout) // the default
         rule.waitForIdle()
         shot("notes_list_low")
-        // a row is as wide as the page: the two notes are one above the other, not side by side
+        val notes = rule.onAllNodesWithText("Notes").onFirst()
+        val bookmarks = rule.onNodeWithText("Bookmarks")
+        notes.assertIsSelected()
+        bookmarks.performClick()
+        until { rule.onAllNodesWithContentDescription("Thesis ideas").fetchSemanticsNodes().isEmpty() }
+        bookmarks.assertIsSelected()
+        shot("bookmarks_low")
+        notes.performClick()
+        described("Thesis ideas")
+        // The two chips start at the cards' edge. The gap stays the same after the last pin.
         val density = app.resources.displayMetrics.density
+        val library = rule.onNodeWithContentDescription("Library").fetchSemanticsNode().boundsInRoot
         val thesis = rule.onNodeWithContentDescription("Thesis ideas").fetchSemanticsNode().boundsInRoot
+        val lab = rule.onNodeWithContentDescription("Lab").fetchSemanticsNode().boundsInRoot
         val algo = rule.onNodeWithContentDescription("Algorithms – midterm topics").fetchSemanticsNode().boundsInRoot
-        assertTrue("thesis $thesis, algorithms $algo", algo.top > thesis.bottom && (algo.left - thesis.left) / density < 4f)
+        val notesChip = notes.fetchSemanticsNode().boundsInRoot
+        val bookmarksChip = bookmarks.fetchSemanticsNode().boundsInRoot
+        assertEquals(thesis.left, notesChip.left, 1f)
+        assertEquals(8f, (bookmarksChip.left - notesChip.right) / density, 1f)
+        assertTrue(bookmarksChip.right < thesis.right)
+        assertTrue(library.height < thesis.height)
+        assertEquals(8f, (thesis.top - library.bottom) / density, 1f)
+        assertEquals(8f, (lab.top - thesis.bottom) / density, 1f)
+        assertEquals(8f, (algo.top - lab.bottom) / density, 1f)
+        rule.onAllNodesWithText("Today").assertCountEquals(2)
+        rule.onAllNodesWithText("Pinned").assertCountEquals(0)
+        rule.onAllNodesWithText("Others").assertCountEquals(0)
         choose { it.copy(appTheme = AppTheme.Fireworks) }
         until { Appearance.colour == ColourMode.Extra }
         shot("notes_list_fireworks")
@@ -169,6 +197,16 @@ class ColourAndSizeScreenTest {
         rule.onNodeWithContentDescription("More: import, templates, archive").performClick()
         rule.onNodeWithText("Show as grid").performClick()
         saved { it.notesLayout == NotesLayout.Grid }
+        rule.onAllNodesWithText("Today").assertCountEquals(2)
+        rule.onAllNodesWithText("Pinned").assertCountEquals(0)
+        rule.onAllNodesWithText("Others").assertCountEquals(0)
+        val left = rule.onNodeWithContentDescription("Library").fetchSemanticsNode().boundsInRoot
+        val right = rule.onNodeWithContentDescription("Thesis ideas").fetchSemanticsNode().boundsInRoot
+        val next = rule.onNodeWithContentDescription("Lab").fetchSemanticsNode().boundsInRoot
+        assertEquals(10f, (right.left - left.right) / density, 1f)
+        assertEquals(left.top, right.top, 1f)
+        assertEquals(10f, (next.top - minOf(left.bottom, right.bottom)) / density, 1f)
+        shot("notes_grid")
     }
 
     /** The colour of the screen at [xDp], [yDp] from its top left. */

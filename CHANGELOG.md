@@ -18,6 +18,28 @@ Tests, docs, refactors and CI get no line.
 
 ## [Unreleased]
 
+## [0.27.0] - 2026-12-14
+
+### Added
+
+- The eye on Timeline shows the day across all spaces and remembers your choice across tabs and app restarts.
+  Tap it again to return to the menu selection.
+
+### Changed
+
+- Tasks, Notes, Focus and Timeline leave more room for content by keeping page names in the bottom bar.
+- Timeline follows the selected project or Inbox. Other timed tasks stay faint unless they conflict with the selection
+  or a calendar event. The bar no longer repeats the date shown in the calendar.
+- Focus follows the project or Inbox picked in the menu, including Review today and Pallino's mood. The bar shows
+  the selection without the “Ranked by importance” subtitle.
+- Notes and Bookmarks have separate chips with the same icons as Add. Each keeps its own filters.
+- Note cards fit their contents and keep the same spacing after the last pinned note in both list and grid views.
+  Pins replace section headings. The creation date appears beside the tags when available.
+
+### Fixed
+
+- On launch, Pallino stays on screen until the first tab is ready, so an empty All spaces no longer flashes up.
+
 ## [0.26.0] - 2026-12-14
 
 ### Breaking

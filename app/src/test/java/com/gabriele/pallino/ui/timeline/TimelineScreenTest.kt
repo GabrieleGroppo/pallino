@@ -45,9 +45,10 @@ class TimelineScreenTest {
     @Test fun theDayReadsFromTheTopDown() {
         val actions = mutableListOf<TimelineAction>()
         rule.setContent { PallinoTheme { TimelineScreen(TimelineSamples.state(day.atTime(11, 40)), actions::add, onNav = {}, menu = menu) } }
-        // the page in the big title, the day beside the space in the bar, and no counts
-        rule.onAllNodesWithText("Timeline").onFirst().assertExists()
-        rule.onNodeWithText("Today · Wed 25 Nov · 7 h 5 min planned").assertExists()
+        // The calendar already shows the day. The bar keeps just the planned time.
+        rule.onNodeWithText("7 h 5 min planned").assertExists()
+        rule.onNodeWithText("Wed 25 Nov", substring = true).assertDoesNotExist()
+        rule.onNodeWithContentDescription("Show all spaces on Timeline").assertDoesNotExist()
         // why each task with no time is today's
         rule.onNodeWithText("Overdue · Mon 23 Nov").assertExists()
         rule.onNodeWithText("Deadline today, 5:00 PM").assertExists()
@@ -73,6 +74,7 @@ class TimelineScreenTest {
     @Test fun anotherDayHasNoNowNorWhatIsLeftBehind() {
         rule.setContent { PallinoTheme { TimelineScreen(TimelineSamples.state(day.atTime(11, 40), day.plusDays(1)), {}, onNav = {}, menu = menu) } }
         rule.onNodeWithText("Board meeting").assertExists()
+        rule.onNodeWithText("1 h 30 min planned").assertExists()
         rule.onNodeWithText("Pay the rent").assertDoesNotExist()
         rule.onNodeWithContentDescription("Now, 11:40 AM").assertDoesNotExist()
     }

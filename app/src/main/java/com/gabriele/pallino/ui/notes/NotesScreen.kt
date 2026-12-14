@@ -151,7 +151,6 @@ import com.gabriele.pallino.logic.deadlineLabel
 import com.gabriele.pallino.logic.dayLabel
 import com.gabriele.pallino.logic.NoteFilters
 import com.gabriele.pallino.logic.NoteKind
-import com.gabriele.pallino.logic.notesTab
 import com.gabriele.pallino.logic.NO_PROJECT
 import com.gabriele.pallino.logic.filterTags
 import com.gabriele.pallino.logic.extractTasks
@@ -162,6 +161,7 @@ import com.gabriele.pallino.logic.autoTitle
 import java.time.LocalDate
 import java.time.ZoneId
 import com.gabriele.pallino.logic.createdLabel
+import com.gabriele.pallino.logic.noteDateLabel
 import com.gabriele.pallino.logic.notes.titleFollowingText
 import com.gabriele.pallino.logic.clearDone
 import com.gabriele.pallino.logic.ListStyle
@@ -275,6 +275,7 @@ fun NotesScreen(
     val sp = state.space
     val scope = sp?.id // null: all spaces
     val h = sp?.header ?: NeutralHeader
+    val sideMargin = 16.dp
     val main by animateColorAsState(h.bg, tween(300), label = "scope")
     val spaceProjects = state.projects
     val tagsHere = state.tags
@@ -389,13 +390,12 @@ fun NotesScreen(
                     moreButton()
                 }
             }
-            Row(
-                Modifier.collapsible(collapsing).padding(start = 24.dp, end = 20.dp, top = if (menu != null) HeaderSizes.titleTop else 16.dp),
+            // with the menu, where it is is the bar's title; the archive and the templates, without one, have their own
+            if (menu == null) Row(
+                Modifier.collapsible(collapsing).padding(start = 24.dp, end = 20.dp, top = 16.dp),
                 verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                // with the menu the space is in the bar: the big title says the page, Notes or Bookmarks as the tab
-                val page = if (notesTab(filters.kind) == NoteKind.Bookmarks) "Bookmarks" else "Notes"
-                OverviewTitle(if (menu != null) page else title, h, if (menu != null) "" else summary, Modifier.weight(1f))
+                OverviewTitle(title, h, summary, Modifier.weight(1f))
                 if (archive && !selecting) filtersButton()
                 if (templates) {
                     RoundIconButton(AppIcons.Plus, "New template", { state.newTemplateSpace?.let(onCreateTemplate) }, iconSize = 22.dp, background = fill, tint = h.fg)
@@ -407,7 +407,10 @@ fun NotesScreen(
             if (menu != null) {
                 // the menu picks the space and the project; here, notes or bookmarks: two tabs, one always shown, each
                 // with its own filters (those kept are in the sheet)
-                NoteKindTabs(filters.kind, h, Modifier.padding(top = HeaderSizes.chipsTop, bottom = HeaderSizes.chipsBottom)) { kind ->
+                NoteKindTabs(
+                    filters.kind, h,
+                    modifier = Modifier.padding(start = sideMargin, end = sideMargin, top = HeaderSizes.chipsTop, bottom = HeaderSizes.chipsBottom),
+                ) { kind ->
                     onAction(NotesAction.TabPicked(kind))
                 }
             } else Row(
@@ -470,7 +473,7 @@ fun NotesScreen(
                 .fillMaxWidth()
                 .pageSheet(),
             // in Notes, room for the + under the last card
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 20.dp, bottom = if (menu != null) 96.dp else 16.dp),
+            contentPadding = PaddingValues(start = sideMargin, end = sideMargin, top = 20.dp, bottom = if (menu != null) 96.dp else 16.dp),
             verticalItemSpacing = if (rows) 8.dp else 10.dp,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
@@ -495,22 +498,14 @@ fun NotesScreen(
                     // in a space its name goes without saying, and so does the project chosen
                     val project = if (projectFilter == null) n.project?.let(state.projectNames::get) else null
                     val projectIcon = ProjectIcons.of(n.project?.let(state.projectIcons::get))
-                    if (rows) NoteRow(n, space, selected, press, showSpace = sp == null, project = project, projectIcon = projectIcon) { openCard(n.id) }
-                    else NoteCard(n, space, selected, press, showSpace = sp == null, project = project, projectIcon = projectIcon) { openCard(n.id) }
+                    val date = n.createdAt?.let { noteDateLabel(it.atZone(LocalClock.current.zone).toLocalDate(), LocalToday.current) }
+                    if (rows) NoteRow(n, space, selected, press, showSpace = sp == null, project = project, projectIcon = projectIcon, date = date) { openCard(n.id) }
+                    else NoteCard(n, space, selected, press, showSpace = sp == null, project = project, projectIcon = projectIcon, date = date) { openCard(n.id) }
                 }
             }
-            if (pinned.isNotEmpty()) {
-                item(key = "pinned", contentType = "title", span = StaggeredGridItemSpan.FullLine) {
-                    Text("Pinned", color = Ink.Text, fontSize = 14.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 4.dp, end = 4.dp, bottom = 2.dp))
-                }
-                cards(pinned)
-            }
-            if (others.isNotEmpty()) {
-                if (pinned.isNotEmpty()) item(key = "others", contentType = "title", span = StaggeredGridItemSpan.FullLine) {
-                    Text("Others", color = Ink.Text, fontSize = 14.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 18.dp, bottom = 2.dp))
-                }
-                cards(others)
-            }
+            // Pins come first and keep their icon. Both columns continue straight into the other notes.
+            cards(pinned)
+            cards(others)
         } }
 
         if (selecting) SelectionBar(state.selected.size, archive, state.selectionPinned, onAction) else BottomNav(

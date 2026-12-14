@@ -117,7 +117,7 @@ fun SideMenuSheet(
     var aboutOpen by rememberSaveable { mutableStateOf(false) }
     if (aboutOpen) PallinoInfoSheet(state.counts) { aboutOpen = false }
     fun pick(space: SpaceId?, project: String? = null) {
-        onAction(SideMenuAction.Picked(space, project))
+        onAction(SideMenuAction.Picked(space, project, fromTimeline = section == MenuSection.Timeline))
         onClose()
     }
 

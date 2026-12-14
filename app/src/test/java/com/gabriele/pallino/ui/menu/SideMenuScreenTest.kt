@@ -4,6 +4,7 @@ import com.gabriele.pallino.data.TASKS_FIRST
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
@@ -16,6 +17,7 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.performScrollTo
@@ -50,6 +52,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.io.File
+import java.time.Duration
 
 /** The real app and its side menu, on the demo's data. */
 @RunWith(RobolectricTestRunner::class)
@@ -80,9 +83,10 @@ class SideMenuScreenTest {
     /** What a tap does, as TalkBack says it. */
     private fun hasClickLabel(label: String) = SemanticsMatcher("tap: $label") { it.config.getOrNull(SemanticsActions.OnClick)?.label == label }
 
-    /** The app reads its database off this thread, where the test rule doesn't wait for it. */
-    /** [text] as a whole text, as the title of all spaces, not a part of the menu's "All spaces, 14 open". */
-    private fun showsTitle(text: String) = rule.waitUntil(10_000) { rule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
+    /** Wait for the bar to reflect the choice. The drawer and individual tasks can already say "Exams". */
+    private fun showsTitle(text: String) = rule.waitUntil(10_000) {
+        rule.onAllNodes(hasText(text) and SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)).fetchSemanticsNodes().isNotEmpty()
+    }
     /** Tasks of University is up, and Search isn't over it: one of its tasks, without a project, is shown. */
     private fun onTasks() = rule.waitUntil(10_000) {
         rule.onAllNodesWithText("Prepare slides for the reading group").fetchSemanticsNodes().isNotEmpty() && !onSearch()
@@ -152,6 +156,57 @@ class SideMenuScreenTest {
         saved { it.overviewSpace == null }
         assertNull(app.store.noteFilters.project)
         showsTitle("All spaces")
+    }
+
+    @Test fun timelineFollowsTheMenuAndTheEyeShowsAllWithoutChangingTheProject() = withTheMenu {
+        onTasks()
+        rule.onNodeWithText("Timeline").performClick()
+        described("Show all spaces on Timeline")
+        rule.onNodeWithContentDescription("Menu: spaces and projects").performClick()
+        described("Exams, ")
+        rule.onNodeWithContentDescription("Exams, ", substring = true).performClick()
+        showsTitle("Exams")
+        rule.onNodeWithText("Chapters 6–7").assertExists()
+        rule.onNodeWithText("Choose the vegetarian main").assertDoesNotExist()
+        rule.onNodeWithText("Call the dentist").assertExists()
+        rule.onNodeWithContentDescription("Complete: Call the dentist", substring = true).assertDoesNotExist()
+        shot("timeline_project")
+
+        rule.onNodeWithContentDescription("Show all spaces on Timeline").performClick()
+        described("Restore menu selection")
+        showsTitle("All spaces")
+        rule.onNodeWithText("Choose the vegetarian main").assertExists()
+        rule.onNodeWithContentDescription("Complete: Call the dentist", substring = true).assertExists()
+        assertEquals(PROJECT_EXAMS.value, app.store.taskFilters.project)
+        shot("timeline_eye")
+        rule.onNodeWithText("Tasks").performClick()
+        showsTitle("Exams")
+        rule.onNodeWithText("Timeline").performClick()
+        described("Restore menu selection")
+        showsTitle("All spaces")
+        rule.onNodeWithContentDescription("Restore menu selection").performClick()
+        showsTitle("Exams")
+        rule.onNodeWithText("Choose the vegetarian main").assertDoesNotExist()
+
+        // A task outside Exams starts before the assignment and runs into it.
+        runBlocking {
+            val tasks = app.container.tasks
+            val call = tasks.getTasks().single { it.title == "Call the dentist" }
+            tasks.update(call.copy(time = "8:45 PM", duration = Duration.ofMinutes(30)))
+        }
+        shows("Overlaps")
+        rule.onNodeWithContentDescription("Complete: Call the dentist", substring = true).assertDoesNotExist()
+        shot("timeline_conflict")
+
+        rule.onNodeWithContentDescription("Show all spaces on Timeline").performClick()
+        described("Restore menu selection")
+        rule.onNodeWithContentDescription("Menu: spaces and projects").performClick()
+        described("Inbox, ")
+        rule.onAllNodesWithContentDescription("Inbox, ", substring = true)[0].performClick()
+        showsTitle("Inbox")
+        rule.onNodeWithText("Chapters 6–7").assertDoesNotExist()
+        rule.onNodeWithText("Submit Machine Learning assignment").assertExists()
+        shot("timeline_inbox")
     }
 
     @Test fun aSpaceFoldedAwayStaysFoldedTheNextTimeTheAppOpens() = withTheMenu { first ->

@@ -36,6 +36,9 @@ class RoomRepositoriesTest {
         val task = container.tasks.add(Task(TaskId.new(), space.id, "Room task"))
         val note = container.notes.add(Note(NoteId.new(), space.id, "Room note", "Kept"))
         container.settings.recordSearch("shared")
+        assertFalse(container.settings.observeTasksPreferences().first().timelineShowAll)
+        container.settings.setTimelineShowAll(true)
+        container.settings.showInOverviews(space.id, null)
         val seen = container.observeSearchData().first { it.tasks.isNotEmpty() && it.notes.isNotEmpty() && it.preferences.recentSearches.isNotEmpty() }
         assertEquals(listOf(task), seen.tasks)
         assertEquals(listOf(note), seen.notes)
@@ -54,6 +57,9 @@ class RoomRepositoriesTest {
         assertEquals("Edited", again.tasks.observeTasks().first().single().title)
         assertEquals(listOf(note), again.notes.observeNotes().first())
         assertEquals(listOf("shared"), again.settings.observeSearchPreferences().first().recentSearches)
+        assertTrue(again.settings.observeTasksPreferences().first().timelineShowAll)
+        again.settings.showInOverviews(space.id, null, fromTimeline = true)
+        assertFalse(again.settings.observeTasksPreferences().first().timelineShowAll)
     }
 
     @Test fun theRepositoriesWaitUntilTheDatabaseIsOpen() = runBlocking {

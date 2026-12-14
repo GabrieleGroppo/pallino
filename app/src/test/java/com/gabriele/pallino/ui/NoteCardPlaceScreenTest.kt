@@ -2,13 +2,18 @@ package com.gabriele.pallino.ui
 
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.text.TextLayoutResult
 import com.gabriele.pallino.data.*
 import com.gabriele.pallino.data.settings.NotesLayout
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 /** What a note's card and row say of where it is: the space only where the page shows all of them. */
 @RunWith(RobolectricTestRunner::class)
@@ -29,6 +34,30 @@ class NoteCardPlaceScreenTest {
     private fun cardsSay(vararg places: String, absent: List<String>) {
         places.forEach { rule.onNodeWithText(it).assertExists() }
         absent.forEach { rule.onAllNodesWithText(it).assertCountEquals(0) }
+    }
+
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Test fun listNotesWrapAndShareThreeLinesBetweenTheLeadAndPreview() {
+        val data = TestData()
+        val single = "A long note with only one paragraph. ".repeat(15).trim()
+        val lead = "A long opening paragraph. ".repeat(15).trim()
+        val preview = "The next paragraph. ".repeat(15).trim()
+        data.store.apply {
+            notesLayout = NotesLayout.List
+            addNote(Note(NoteId(""), sid(0), "Single", single))
+            addNote(Note(NoteId(""), sid(0), "Multiple", "$lead\n\n$preview"))
+        }
+        rule.setContent { NotesScreen(data, onNav = {}, onOpenNote = {}) }
+        fun checkLines(text: String, lines: Int) {
+            val node = rule.onNodeWithText(text, useUnmergedTree = true).fetchSemanticsNode()
+            val layouts = mutableListOf<TextLayoutResult>()
+            node.config[SemanticsActions.GetTextLayoutResult].action!!.invoke(layouts)
+            assertEquals(lines, layouts.single().lineCount)
+            assertTrue(layouts.single().isLineEllipsized(lines - 1))
+        }
+        checkLines(single, 3)
+        checkLines(lead, 2)
+        checkLines(preview, 1)
     }
 
     @Test fun inASpaceACardSaysItsProjectNotTheSpace() {

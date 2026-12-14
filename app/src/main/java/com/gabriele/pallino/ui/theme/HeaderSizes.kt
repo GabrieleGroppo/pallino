@@ -21,10 +21,6 @@ object HeaderSizes {
     /** A second row of chips (projects, tags, saved filters), and the room between rows. */
     val smallChip: Dp = 34.dp
     val rowGap: Dp = 8.dp
-    /** The tabs of Notes: the room above and below their names, their text and icon. */
-    val tabPadding: Dp = 10.dp
-    val tabText: TextUnit = 15.sp
-    val tabIcon: Dp = 18.dp
     /** The title of an open task. */
     val taskTitle: TextUnit = 26.sp
     val taskTitleLine: TextUnit = 32.sp

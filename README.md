@@ -225,8 +225,8 @@ senza quelle fatte nel frattempo); *Back to Focus* le lascia lì, ancora per ogg
 riga che dice come sta e perché; sotto, nella stessa card, il pulsante *Review today* con quante task ci sono per oggi
 (senza task per oggi non c'è). La card resta in alto quando la classifica scorre. È **felice** per 10 minuti dopo una task fatta (ovunque, non solo in Focus) e quando
 non resta niente; **preoccupato** se una scadenza è entro due giorni (dice quale) o se una o due task sono in ritardo;
-**triste** con tre task in ritardo o più (giorno o scadenza passati). Conta le task che Focus mostra, quindi lo spazio
-scelto e senza quelle degli altri. Occhi e bocca cambiano con l'umore; ogni tanto sbatte le palpebre e si guarda
+**triste** con tre task in ritardo o più (giorno o scadenza passati). La classifica, l'umore e *Review today* seguono
+lo spazio e il progetto scelti nel menu. Con *Inbox* contano solo le task senza progetto. Occhi e bocca cambiano con l'umore; ogni tanto sbatte le palpebre e si guarda
 intorno, se è preoccupato suda, se è triste gli scende una lacrima; salta a ogni task fatta e quando lo tocchi. Tra un
 gesto e l'altro non disegna niente, e con le animazioni del telefono spente sta fermo. In Focus il toast con *Undo* sta
 in basso, sopra la barra, per non coprirlo.
@@ -256,10 +256,15 @@ minuto con gli allarmi esatti; senza, o con le notifiche spente, la pagina lo di
 un pomodoro è in corso, il pomodoro in Focus mostra il tempo che resta. Le durate sono preferenze (vanno nei backup); il
 pomodoro in corso resta sul telefono (non va nei backup né in Pallino Cloud).
 
-**Timeline** (sperimentale; la linea con i blocchi): la giornata dall'alto verso il basso, nello spazio scelto nel menù o
-in tutti insieme. Con uno spazio scelto, le task con un'ora degli altri restano sulla linea, sottili e sbiadite e senza
-cerchio (un tocco le apre): il loro tempo è occupato, quindi il tempo libero è lo stesso in ogni spazio; non sono invece
-in Anytime, nel riepilogo e nei punti dei giorni, e due di loro che si sovrappongono non lo dicono.
+**Timeline** (sperimentale) mostra la giornata nello spazio, nel progetto o nell’*Inbox* scelto nel menù.
+**Anytime**, la durata pianificata e i punti dei giorni seguono la selezione. Degli altri progetti e spazi restano
+sulla linea solo le task con un orario, così il tempo occupato resta visibile. I blocchi sono più chiari e sottili.
+Se si sovrappongono a una task della selezione o a un evento del calendario, tornano a pieno colore con l’avviso
+*Overlaps*. Un tocco li apre. Per spuntarli direttamente dalla linea, tocca prima l’**occhio** nella barra in alto.
+L’occhio mostra gli impegni di tutti gli spazi per il giorno selezionato, anche quelli senza orario.
+La scelta resta memorizzata quando cambi scheda o chiudi l’app. Un altro tocco sull’occhio riporta Timeline
+alla selezione del menù, anche se nel frattempo l’hai cambiata da un’altra scheda. Scegliere uno spazio,
+un progetto o *Inbox* direttamente in Timeline disattiva l’occhio.
 In alto **Anytime**: le task del giorno senza ora e, oggi, quelle rimaste indietro (*Overdue*, con il loro giorno) e quelle
 senza giorno la cui scadenza è oggi o è passata; prima le rimaste indietro, poi le scadenze, poi le altre per priorità,
 le fatte in fondo. Sotto, la **timeline**: le task con un'ora, dalla prima, ognuna una pillola del colore del suo spazio
@@ -267,7 +272,7 @@ le fatte in fondo. Sotto, la **timeline**: le task con un'ora, dalla prima, ognu
 sinistra l'ora d'inizio e, se il blocco è abbastanza lungo, quella di fine. Tra due task il **tempo libero** (da un quarto
 d'ora in su), oggi la linea rossa di **Now**; una task in corso si riempie man mano e dice quanto manca ("Now · 50 min
 left"); una che comincia prima che finisca quella sopra dice *Overlaps*. Un tocco apre la task, il cerchio la spunta (con
-Undo): le fatte restano al loro posto, barrate. In cima il riepilogo ("7 to do, 1 done · 4 h 15 min planned") e la
+Undo): le fatte restano al loro posto, barrate. In cima il riepilogo ("4 h 15 min planned") e la
 **settimana** del giorno mostrato, da lunedì a domenica, con un punto dove c'è qualcosa da fare e oggi cerchiato:
 toccando un giorno si vede il suo piano, anche di un giorno passato (ciò che c'era quel giorno, le fatte barrate); uno
 swipe la porta alla settimana prima o dopo. Sotto, una **maniglia**: tirata giù (o toccata) apre il **mese**, con le frecce
@@ -502,7 +507,12 @@ si sposta solo con un trascinamento ben orizzontale (uno in diagonale fa scorrer
 larghezza lo sfondo si colora, con una vibrazione: lasciando lì l'azione parte e la riga torna al suo posto. Un colpetto
 veloce che si ferma prima non fa niente. Con TalkBack l'azione è nel menu delle azioni della riga.
 
-**Notes**: le note per spazio, fissate in cima, una per riga a tutta larghezza (il default): la prima riga del testo in grassetto, senza icone davanti (un cerchio solo mentre si seleziona), quello che segue su due righe al più (un to-do col suo cerchio o la spunta, un'immagine, un diagramma o una formula detti in una parola), lo spazio, i tag e quante voci di una lista sono spuntate. Dal ⋯ di Notes **Show as grid** le mostra come schede in due colonne, **Show as list** torna alle righe. La scelta vale anche per Archive e Templates e si salva come `notesLayout` (`grid`, `list`; senza scelta, `list`; `NoteRow` in `ui/notes`). In fondo a una scheda o a una
+**Notes** mostra in cima le note fissate, riconoscibili dalla puntina. In griglia e in elenco le schede hanno
+altezza variabile e spaziatura uniforme anche dopo l'ultima nota fissata. In elenco l'anteprima occupa
+fino a tre righe e inizia in grassetto. L'ultima riga raccoglie la
+posizione della nota, i tag, il conteggio delle voci spuntate nelle liste e, quando disponibile, la data di creazione.
+Anche in griglia la data compare accanto ai tag.
+Dal ⋯ di Notes **Show as grid** le mostra come schede in due colonne, **Show as list** torna alle righe. La scelta vale anche per Archive e Templates e si salva come `notesLayout` (`grid`, `list`; senza scelta, `list`; `NoteRow` in `ui/notes`). In fondo a una scheda o a una
 riga c'è dove sta la nota (`NotePlace`): dentro uno spazio il suo progetto con la cartella (niente se non ne ha, e
 niente dentro un progetto, che la pagina dice già), con All spaces lo spazio e il progetto ("University · Thesis").
 **Le note non hanno titolo**: una nota (come un bookmark) è il suo testo, nella sua pagina, su Add, nelle schede e
@@ -676,13 +686,15 @@ oggi), e non ha preferenze, quindi importarlo tiene il tuo nome e le tue imposta
 a quello che c'è: i suoi spazi si uniscono a quelli con lo stesso nome. Nei test è lo stesso contenuto (`DemoData.kt`); `DemoFileTest` controlla che file e
 test coincidano, e lo riscrive con `WRITE_DEMO=1`.
 
-**Menù laterale**: è il modo di muoversi tra spazi e progetti, come nella versione web sul telefono. L'app si apre su
-**Tasks**; in alto a sinistra **☰** apre un menù dal bordo sinistro,
+**Avvio**. Pallino resta al centro dello schermo finché la prima scheda della barra in basso ha caricato i dati.
+Se la scheda è vuota, si apre comunque appena termina la lettura.
+
+**Menù laterale**. Per passare da uno spazio o progetto all'altro, **☰** in alto a sinistra apre un menu dal bordo sinistro,
 nel colore dello spazio mostrato: *All spaces*, poi ogni spazio con sotto **Inbox** (ciò che non è in nessun suo
 progetto) e i suoi **progetti**, ciascuno con quante task aperte ha (in Notes, quante note); uno spazio si chiude con la
 sua freccia, e resta chiuso anche dopo aver chiuso l'app: gli spazi chiusi sono salvati sul telefono
-(`menu-folded-spaces.json` in `noBackupFilesDir`, fuori dai backup e da Pallino Cloud). Scegliere uno spazio o un
-progetto lo mostra in Tasks e in Notes insieme (Focus e Timeline seguono lo spazio), con il suo nome come titolo; la matita porta agli spazi in Profilo, **+** crea uno
+(`menu-folded-spaces.json` in `noBackupFilesDir`, fuori dai backup e da Pallino Cloud). Tasks, Notes, Focus e Timeline mostrano lo spazio e il
+progetto scelti nel menu. La matita porta agli spazi in Profilo, **+** crea uno
 spazio, in fondo nome e *Profile & settings*; il logo in cima apre la scheda con versione e conteggi. Ogni spazio ha un'icona, una forma per colore (Material 3 Expressive, `SpaceIcon`), che gira quando è quello
 mostrato; *All spaces* è un pallino che sfuma tra i loro colori.
 Si apre da ☰ o con uno **swipe da sinistra a destra** su Tasks, Notes, Focus e Timeline, anche partendo da una task e si
@@ -696,12 +708,11 @@ in alto.
 In Notes l'intestazione ha solo titolo e tab: i **filtri salvati** sono in cima al foglio **Filters**, sotto *Saved*, come
 le altre scelte; *Save filter* in fondo tiene con un nome quelli scelti, un tocco su un salvato lo applica o lo toglie,
 una pressione lunga lo rinomina o lo elimina (con Undo). Spazio e progetto non ne fanno parte, e un filtro su un tag che
-lì non c'è non si vede. Sotto il titolo (in Small nella barra) c'è ciò che è filtrato: *7 notes · Pinned · #dinner*, o il
-nome del filtro salvato applicato.
+lì non c'è non si vede. La barra mostra i filtri attivi o il nome del filtro salvato applicato.
 In alto, accanto a ☰, **Search** e i **Filters** (in Notes anche ⋯ con Import, Templates e
-Archive); i chip sono le viste del web: *All*, *Today*, *Next 7 days*, *Assigned to me* in Tasks. Notes ha invece due **tab**, *Notes* (note e liste) e
-*Bookmarks*, una sempre attiva (si apre su Notes; `NoteKindTabs`), con i filtri salvati nel foglio dei filtri. Scorrendo, il titolo grande sale e nella barra compare dove si è, come in *Small*
-(lo spazio o *All spaces*, e quante cose ci sono). In basso solo **Tasks**,
+Archive). Le chip di Tasks mostrano *All*, *Today*, *Next 7 days* e *Assigned to me*.
+In Notes le due chip *Notes* (note e liste) e *Bookmarks* hanno le stesse icone di Add e mantengono filtri separati.
+In basso solo **Tasks**,
 **Focus** e **Timeline** (se non sono nascoste) e **Notes**: Add è il **+** sopra la lista, una pagina piena nel colore
 dello spazio che si chiude con la X o Back e torna dov'era; vuota, prende ciò che è mostrato (una nota da Notes,
 il progetto scelto nel menù). Il progetto sta nel riquadro *Project*, anche per le task (un `&progetto` scritto vince),
@@ -734,13 +745,9 @@ Pallino con Extra high trova Fireworks, chi era in High torna ai colori normali.
 colori dell'intestazione da `Header` (`Space.header`, `NeutralHeader`) e la nota aperta da `Space.noteHeader` (il testo)
 e `Space.noteBarHeader` (la riga in alto), così le modalità stanno in un posto solo.
 
-**La cima delle schermate** è una sola, non si sceglie più (fino alla 0.25 c'era *Size*, Standard o Small). Su Tasks,
-Notes, Focus e Timeline la barra in alto, accanto a ☰, dice dove si è: l'icona e il nome dello spazio (o di tutti), e
-sotto il progetto scelto nel menu (con la cartella, o Inbox) e cosa si vede, non quante cose ("Ranked by importance",
-il filtro di Notes, su Timeline il giorno). Sotto, il titolo grande dice la pagina: Focus, Timeline, Tasks, Notes o
-Bookmarks secondo la tab; scorrendo la lista sale e lascia la barra. Le misure sono in `HeaderSizes` (`ui/theme`), la
-barra in `MenuBar` e `BarPlace` (`ui/menu`), il titolo grande in `OverviewTitle` (`ui/common`; Archive e Templates,
-senza barra, tengono il loro titolo). Il vecchio `size` salvato viene ignorato.
+**La barra in alto** mostra accanto a ☰ l'icona e il nome dello spazio o *All spaces*. In Tasks, Notes, Focus e Timeline
+sotto compare il progetto scelto o *Inbox*. In Timeline la data si vede nel calendario sotto la barra. Il nome della pagina resta nella
+barra in basso. Archive e Templates conservano il titolo grande. Il vecchio `size` salvato viene ignorato.
 
 **Temi**: Profilo → *Appearance* → *Theme*, quattro schede con l'anteprima di ciascuno (un titolo nel suo font, i suoi
 colori), sopra *Light or dark*, che vale per tutti. Un tema decide i colori neutri (pagine, fogli, menu, schede, testo,
