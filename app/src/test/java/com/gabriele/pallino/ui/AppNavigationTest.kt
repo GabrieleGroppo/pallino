@@ -73,4 +73,89 @@ class AppNavigationTest {
         nav.backFromSearch(Screen.Focus)
         assertEquals(Screen.Focus, nav.screen)
     }
+
+    private fun at() = listOf(nav.screen, if (nav.screen == Screen.Note) nav.openNote else nav.openTask)
+
+    @Test fun theNoteATaskWasOpenedFromLeadsOutAgain() {
+        nav.showNote(Screen.Notes, NoteId("n"))
+        nav.showTask(Screen.Note, TaskId("t"))
+        nav.showNote(Screen.Task, NoteId("n")) // the task's page names its note: the one it was opened from
+        assertEquals(listOf(Screen.Note, NoteId("n")), at())
+        nav.backFromNote()
+        assertEquals(Screen.Notes, nav.screen)
+    }
+
+    @Test fun backFromATaskReachedFromANoteGoesToTheNoteAndThenOut() {
+        nav.showNote(Screen.Notes, NoteId("n"))
+        nav.showTask(Screen.Note, TaskId("t"))
+        nav.backFromTask()
+        assertEquals(listOf(Screen.Note, NoteId("n")), at())
+        nav.backFromNote()
+        assertEquals(Screen.Notes, nav.screen)
+    }
+
+    @Test fun notesAndTasksOpenedFromEachOtherUnwindTheWayTheyWereOpened() {
+        nav.showNote(Screen.Notes, NoteId("a"))
+        nav.showTask(Screen.Note, TaskId("t"))
+        nav.showNote(Screen.Task, NoteId("b")) // another note the task is in
+        nav.showTask(Screen.Note, TaskId("u"))
+        nav.backFromTask()
+        assertEquals(listOf(Screen.Note, NoteId("b")), at())
+        nav.backFromNote()
+        assertEquals(listOf(Screen.Task, TaskId("t")), at())
+        nav.backFromTask()
+        assertEquals(listOf(Screen.Note, NoteId("a")), at())
+        nav.backFromNote()
+        assertEquals(Screen.Notes, nav.screen)
+    }
+
+    @Test fun aSubtaskOpenedOnTheWayIsWalkedBackBeforeTheNote() {
+        nav.showNote(Screen.Notes, NoteId("n"))
+        nav.showTask(Screen.Note, TaskId("t"))
+        nav.taskTrail.add(nav.openTask)
+        nav.openTask = TaskId("sub")
+        nav.backFromTask()
+        assertEquals(listOf(Screen.Task, TaskId("t")), at())
+        nav.backFromTask()
+        assertEquals(listOf(Screen.Note, NoteId("n")), at())
+    }
+
+    @Test fun aNoteLinkedFromANoteKeepsTheWayBackThroughTheTask() {
+        nav.showNote(Screen.Notes, NoteId("a"))
+        nav.showTask(Screen.Note, TaskId("t"))
+        nav.showNote(Screen.Task, NoteId("b"))
+        nav.showNoteInstead(NoteId("c"))
+        nav.backFromNote()
+        assertEquals(listOf(Screen.Task, TaskId("t")), at())
+        nav.backFromTask()
+        assertEquals(listOf(Screen.Note, NoteId("a")), at())
+        nav.backFromNote()
+        assertEquals(Screen.Notes, nav.screen)
+    }
+
+    @Test fun searchOverANoteFromATaskStillLeadsOut() {
+        nav.showNote(Screen.Notes, NoteId("a"))
+        nav.showTask(Screen.Note, TaskId("t"))
+        nav.showNote(Screen.Task, NoteId("b"))
+        nav.openSearch()
+        nav.showNote(Screen.Search, NoteId("c"))
+        nav.backFromNote()
+        nav.backFromSearch(Screen.Tasks)
+        assertEquals(listOf(Screen.Note, NoteId("b")), at())
+        nav.backFromNote()
+        nav.backFromTask()
+        nav.backFromNote()
+        assertEquals(Screen.Notes, nav.screen)
+    }
+
+    @Test fun aSecondBackForTheSameStepDoesNothing() {
+        nav.showNote(Screen.Notes, NoteId("n"))
+        nav.showTask(Screen.Note, TaskId("t"))
+        nav.backFromTask()
+        nav.backFromTask() // the task's page, closing, asks again
+        assertEquals(listOf(Screen.Note, NoteId("n")), at())
+        nav.backFromNote()
+        nav.backFromNote()
+        assertEquals(Screen.Notes, nav.screen)
+    }
 }

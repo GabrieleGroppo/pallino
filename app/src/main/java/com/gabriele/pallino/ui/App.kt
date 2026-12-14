@@ -224,9 +224,7 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
     var openNote by navigation::openNote
     var noteStartEditing by navigation::noteStartEditing
     var tasksNoteFilter by navigation::tasksNoteFilter
-    var noteBack by navigation::noteBack
     var openTask by navigation::openTask
-    var taskBack by navigation::taskBack
     val taskTrail = navigation.taskTrail
     var openSpace by navigation::openSpace
     var addBack by navigation::addBack
@@ -235,9 +233,7 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
     val drawer = rememberDrawerState(DrawerValue.Closed)
     val gestures = remember { PageGestures() }
 
-    fun taskBackStep() {
-        if (taskTrail.isNotEmpty()) openTask = taskTrail.removeAt(taskTrail.lastIndex) else screen = taskBack
-    }
+    fun taskBackStep() = navigation.backFromTask()
 
     fun nav(tab: NavTab) {
         tasksNoteFilter = null
@@ -249,19 +245,9 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
         navigation.openSearch()
     }
 
-    fun openNoteFrom(from: Screen, id: NoteId, edit: Boolean = false) {
-        openNote = id
-        noteStartEditing = edit
-        noteBack = from
-        screen = Screen.Note
-    }
+    fun openNoteFrom(from: Screen, id: NoteId, edit: Boolean = false) = navigation.showNote(from, id, edit)
 
-    fun openTaskFrom(from: Screen, id: TaskId) {
-        taskTrail.clear()
-        openTask = id
-        taskBack = from
-        screen = Screen.Task
-    }
+    fun openTaskFrom(from: Screen, id: TaskId) = navigation.showTask(from, id)
 
     /** Add has nothing written on it, and isn't listening: it can be set up afresh. */
     fun nothingWritten() = capture.text.text.isBlank() && com.gabriele.pallino.ui.notes.noteTextEmpty(capture.body.text) &&
@@ -473,7 +459,7 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
     // Back ends on the first tab of the bar (navigation.home), from where it leaves the app
     BackHandler(enabled = app.hasUser && (screen != navigation.home || tasksNoteFilter != null)) {
         when (screen) {
-            Screen.Note -> screen = noteBack
+            Screen.Note -> navigation.backFromNote()
             Screen.Search -> navigation.backFromSearch(navigation.home)
             Screen.Task -> taskBackStep()
             // with the tasks of one note shown: back to the note
@@ -660,13 +646,13 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
                     noteId = openNote,
                     toaster = toaster,
                     history = if (versionsAvailable) NoteHistoryViewModel.factory(container, openNote) else null,
-                    onBack = { screen = noteBack },
+                    onBack = navigation::backFromNote,
                     onNewTask = ::openAddForNote,
                     onOpenTasksForNote = { id ->
                         tasksNoteFilter = id
                         screen = Screen.Tasks
                     },
-                    onOpenNote = { id -> scope.launch { openNoteFrom(if (appModel.isTemplate(id)) Screen.Templates else noteBack, id) } },
+                    onOpenNote = { id -> scope.launch { if (appModel.isTemplate(id)) openNoteFrom(Screen.Templates, id) else navigation.showNoteInstead(id) } },
                     initialEditing = noteStartEditing,
                     onUseTemplate = { id ->
                         scope.launch { appModel.useTemplate(id)?.let { created -> openNoteFrom(Screen.Notes, created, edit = true) } }
