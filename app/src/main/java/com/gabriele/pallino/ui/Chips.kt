@@ -34,6 +34,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -90,7 +91,7 @@ import java.time.temporal.ChronoUnit
 @Composable
 fun ScopeChip(
     name: String, on: Boolean, dot: Color?, strong: Color, onStrong: Color, h: Header, height: Dp = 44.dp, icon: ImageVector? = null,
-    onClick: () -> Unit,
+    asTab: Boolean = false, onClick: () -> Unit,
 ) {
     val shape = RoundedCornerShape(height / 2)
     val fg = if (on) onStrong else h.fg
@@ -103,8 +104,11 @@ fun ScopeChip(
             .clip(shape)
             .background(back)
             .border(1.dp, if (on) strong else h.line.copy(alpha = 0.35f), shape)
-            .clickable(role = Role.Button, onClick = onClick)
-            .semantics { contentDescription = if (on) "$name, selected" else name }
+            .then(
+                if (asTab) Modifier.selectable(on, role = Role.Tab, onClick = onClick)
+                else Modifier.clickable(role = Role.Button, onClick = onClick)
+                    .semantics { contentDescription = if (on) "$name, selected" else name }
+            )
             .padding(horizontal = if (icon != null) 14.dp else 18.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(if (icon != null) 6.dp else 8.dp),

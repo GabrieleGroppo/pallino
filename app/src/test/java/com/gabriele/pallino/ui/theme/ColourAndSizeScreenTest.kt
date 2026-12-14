@@ -184,22 +184,24 @@ class ColourAndSizeScreenTest {
         shot("bookmarks_low")
         notes.performClick()
         described("Thesis ideas")
-        // The tabs and rows share their edges. Pins have a wider gap only after the last one.
+        // The two chips start at the cards' edge. The gap stays the same after the last pin.
         val density = app.resources.displayMetrics.density
         val library = rule.onNodeWithContentDescription("Library").fetchSemanticsNode().boundsInRoot
         val thesis = rule.onNodeWithContentDescription("Thesis ideas").fetchSemanticsNode().boundsInRoot
         val lab = rule.onNodeWithContentDescription("Lab").fetchSemanticsNode().boundsInRoot
         val algo = rule.onNodeWithContentDescription("Algorithms – midterm topics").fetchSemanticsNode().boundsInRoot
-        assertEquals(thesis.left, notes.fetchSemanticsNode().boundsInRoot.left, 1f)
-        assertEquals(thesis.right, bookmarks.fetchSemanticsNode().boundsInRoot.right, 1f)
-        listOf(library, lab, algo).forEach { assertEquals(thesis.height, it.height, 1f) }
+        val notesChip = notes.fetchSemanticsNode().boundsInRoot
+        val bookmarksChip = bookmarks.fetchSemanticsNode().boundsInRoot
+        assertEquals(thesis.left, notesChip.left, 1f)
+        assertEquals(8f, (bookmarksChip.left - notesChip.right) / density, 1f)
+        assertTrue(bookmarksChip.right < thesis.right)
+        assertTrue(library.height < thesis.height)
         assertEquals(8f, (thesis.top - library.bottom) / density, 1f)
-        val others = rule.onNodeWithText("Others").fetchSemanticsNode().boundsInRoot
-        assertEquals(24f, (others.top - thesis.bottom) / density, 1f)
-        assertTrue(lab.top > others.bottom)
+        assertEquals(8f, (lab.top - thesis.bottom) / density, 1f)
         assertEquals(8f, (algo.top - lab.bottom) / density, 1f)
         rule.onAllNodesWithText("Today").assertCountEquals(2)
-        rule.onNodeWithText("Pinned").assertExists()
+        rule.onAllNodesWithText("Pinned").assertCountEquals(0)
+        rule.onAllNodesWithText("Others").assertCountEquals(0)
         choose { it.copy(appTheme = AppTheme.Fireworks) }
         until { Appearance.colour == ColourMode.Extra }
         shot("notes_list_fireworks")
@@ -212,6 +214,14 @@ class ColourAndSizeScreenTest {
         rule.onNodeWithText("Show as grid").performClick()
         saved { it.notesLayout == NotesLayout.Grid }
         rule.onAllNodesWithText("Today").assertCountEquals(2)
+        rule.onAllNodesWithText("Pinned").assertCountEquals(0)
+        rule.onAllNodesWithText("Others").assertCountEquals(0)
+        val left = rule.onNodeWithContentDescription("Library").fetchSemanticsNode().boundsInRoot
+        val right = rule.onNodeWithContentDescription("Thesis ideas").fetchSemanticsNode().boundsInRoot
+        val next = rule.onNodeWithContentDescription("Lab").fetchSemanticsNode().boundsInRoot
+        assertEquals(10f, (right.left - left.right) / density, 1f)
+        assertEquals(left.top, right.top, 1f)
+        assertEquals(10f, (next.top - minOf(left.bottom, right.bottom)) / density, 1f)
         shot("notes_grid")
     }
 

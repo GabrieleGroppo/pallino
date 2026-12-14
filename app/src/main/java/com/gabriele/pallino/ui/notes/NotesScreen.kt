@@ -275,8 +275,6 @@ fun NotesScreen(
     val sp = state.space
     val scope = sp?.id // null: all spaces
     val h = sp?.header ?: NeutralHeader
-    val activeBg = sp?.container ?: Ink.NeutralContainer
-    val activeFg = sp?.ink ?: Ink.Text
     val sideMargin = 16.dp
     val main by animateColorAsState(h.bg, tween(300), label = "scope")
     val spaceProjects = state.projects
@@ -410,10 +408,8 @@ fun NotesScreen(
                 // the menu picks the space and the project; here, notes or bookmarks: two tabs, one always shown, each
                 // with its own filters (those kept are in the sheet)
                 NoteKindTabs(
-                    filters.kind, activeBg, activeFg, inactiveFg = h.fg,
-                    modifier = Modifier.align(Alignment.CenterHorizontally)
-                        .padding(start = sideMargin, end = sideMargin, top = HeaderSizes.chipsTop, bottom = HeaderSizes.chipsBottom)
-                        .widthIn(max = 480.dp).fillMaxWidth(),
+                    filters.kind, h,
+                    modifier = Modifier.padding(start = sideMargin, end = sideMargin, top = HeaderSizes.chipsTop, bottom = HeaderSizes.chipsBottom),
                 ) { kind ->
                     onAction(NotesAction.TabPicked(kind))
                 }
@@ -469,7 +465,6 @@ fun NotesScreen(
         // only the cards in sight are made: a space with hundreds of notes opens as one with a few
         // as cards in two columns, or one note per row (⋯ → Show as list)
         val rows = state.layout == NotesLayout.List
-        val cardGap = if (rows) 8.dp else 10.dp
         ProvideFormulaMeasurer { LazyVerticalStaggeredGrid(
             columns = StaggeredGridCells.Fixed(if (rows) 1 else 2),
             state = grid,
@@ -479,7 +474,7 @@ fun NotesScreen(
                 .pageSheet(),
             // in Notes, room for the + under the last card
             contentPadding = PaddingValues(start = sideMargin, end = sideMargin, top = 20.dp, bottom = if (menu != null) 96.dp else 16.dp),
-            verticalItemSpacing = cardGap,
+            verticalItemSpacing = if (rows) 8.dp else 10.dp,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             if (!state.isLoading && count == 0) item(key = "empty", contentType = "text", span = StaggeredGridItemSpan.FullLine) {
@@ -508,25 +503,16 @@ fun NotesScreen(
                     else NoteCard(n, space, selected, press, showSpace = sp == null, project = project, projectIcon = projectIcon, date = date) { openCard(n.id) }
                 }
             }
-            if (pinned.isNotEmpty()) {
-                item(key = "pinned", contentType = "title", span = StaggeredGridItemSpan.FullLine) {
-                    Text("Pinned", color = Ink.Text, fontSize = 14.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 4.dp, end = 4.dp, bottom = 2.dp))
-                }
-                cards(pinned)
-            }
-            if (others.isNotEmpty()) {
-                if (pinned.isNotEmpty()) item(key = "others", contentType = "title", span = StaggeredGridItemSpan.FullLine) {
-                    Text("Others", color = Ink.Text, fontSize = 14.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 24.dp - cardGap, bottom = 2.dp))
-                }
-                cards(others)
-            }
+            // Pins come first and keep their icon. Both columns continue straight into the other notes.
+            cards(pinned)
+            cards(others)
         } }
 
         if (selecting) SelectionBar(state.selected.size, archive, state.selectionPinned, onAction) else BottomNav(
             preferences = state.navigation,
             selected = NavTab.Notes,
-            activeBg = activeBg,
-            activeFg = activeFg,
+            activeBg = sp?.container ?: Ink.NeutralContainer,
+            activeFg = sp?.ink ?: Ink.Text,
             onSelect = onNav,
             modifier = Modifier.fillMaxWidth(),
         )
