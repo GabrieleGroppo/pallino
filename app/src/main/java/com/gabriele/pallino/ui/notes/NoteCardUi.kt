@@ -12,6 +12,7 @@ import com.gabriele.pallino.logic.notes.Block
 import com.gabriele.pallino.logic.notes.cardBlocks
 import com.gabriele.pallino.logic.notes.noteHeader
 import com.gabriele.pallino.logic.notes.noteReferences
+import java.time.Instant
 
 /**
  * What a note's card shows, made ready from the note off the main thread ([noteCardUi]): the card draws it and reads
@@ -37,6 +38,7 @@ data class NoteCardUi(
     val progress: Pair<Int, Int>? = null,
     /** A bookmark's site: shown instead of the blocks. */
     val bookmark: BookmarkPreview? = null,
+    val createdAt: Instant? = null,
 ) {
     val isTemplate: Boolean get() = type == NoteType.Template
 }
@@ -53,7 +55,7 @@ fun noteCardUi(n: NoteHeader): NoteCardUi {
         links = if (bookmark != null) emptyMap() else noteReferences(n.preview).links,
         tags = n.filterTags,
         progress = if (n.type == NoteType.List && (n.todoTotal > 0 || n.preview.isBlank())) n.todoDone to n.todoTotal else null,
-        bookmark = bookmark,
+        bookmark = bookmark, createdAt = n.createdAt,
     )
 }
 

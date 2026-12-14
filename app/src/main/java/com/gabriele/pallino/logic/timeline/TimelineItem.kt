@@ -22,9 +22,8 @@ sealed interface TimelineItem {
     }
 
     /**
-     * [task] at [start], for [minutes]. [overlaps] when it starts before the task or the event above has ended.
-     * [elsewhere] when it is of another space than the one the plan is for: not part of the plan, but its time is taken
-     * all the same.
+     * [task] at [start], for [minutes]. [overlaps] when it starts during a task or event. A block outside the
+     * selection ([elsewhere]) also warns when it runs into a later task in the selection or a calendar event.
      */
     data class Block(
         val task: Task,

@@ -8,6 +8,8 @@ import com.gabriele.pallino.data.FakeTaskRepository
 import com.gabriele.pallino.data.FakeTodayRepository
 import com.gabriele.pallino.data.FakeTrashRepository
 import com.gabriele.pallino.data.ME
+import com.gabriele.pallino.data.Project
+import com.gabriele.pallino.data.ProjectId
 import com.gabriele.pallino.data.Space
 import com.gabriele.pallino.data.SpaceId
 import com.gabriele.pallino.data.Task
@@ -16,6 +18,7 @@ import com.gabriele.pallino.data.sharing.SpaceMember
 import com.gabriele.pallino.data.sharing.SpaceRole
 import com.gabriele.pallino.data.sharing.SpaceSharing
 import com.gabriele.pallino.data.tid
+import com.gabriele.pallino.logic.NO_PROJECT
 import com.gabriele.pallino.logic.tasks.ObserveOthersTasks
 import com.gabriele.pallino.logic.focus.Mood
 import com.gabriele.pallino.ui.common.Celebrations
@@ -59,6 +62,7 @@ class FocusViewModelTest {
         ),
     )
     private val settings = FakeSettingsRepository()
+    private val projects = FakeProjectRepository()
     private val sharing = FakeSharingRepository().apply {
         spaces.value = mapOf(club to SpaceSharing(SpaceRole.Member, "m3", "bea", listOf(SpaceMember("m4", "Bea", SpaceRole.Owner), SpaceMember("m3", "Ada", SpaceRole.Member))))
     }
@@ -67,13 +71,43 @@ class FocusViewModelTest {
 
     private fun TestScope.model(): FocusViewModel {
         val model = FocusViewModel(
-            tasks, spaces, FakeProjectRepository(), settings, FakeTodayRepository(day), FakeTrashRepository(), Messages(backgroundScope),
+            tasks, spaces, projects, settings, FakeTodayRepository(day), FakeTrashRepository(), Messages(backgroundScope),
             ObserveOthersTasks(spaces, sharing, settings), celebrations,
         )
         models.put("focus", model)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { model.uiState.collect {} }
         runCurrent()
         return model
+    }
+
+    @Test fun rankingReviewAndMoodFollowTheProjectInboxAndWholeSpace() = runTest {
+        val project = Project(ProjectId("repairs"), home, "Repairs")
+        projects.projects.value = listOf(project)
+        tasks.tasks.value += Task(tid(6), home, "Fix tap", day = day.minusDays(1), projectId = project.id)
+        val model = model()
+        settings.showInOverviews(home, project.id.value)
+        runCurrent()
+        with(model.uiState.value) {
+            assertEquals(project, this.project)
+            assertEquals(listOf(tid(6)), ranked.map { it.task.id })
+            assertEquals(ranked, todayQueue)
+            assertEquals(1, pallino.overdue)
+        }
+        settings.showInOverviews(home, NO_PROJECT)
+        runCurrent()
+        with(model.uiState.value) {
+            assertEquals(true, inbox)
+            assertEquals(setOf(tid(1), tid(3)), ranked.map { it.task.id }.toSet())
+            assertEquals(ranked, todayQueue)
+            assertEquals(0, pallino.overdue)
+        }
+        settings.showInOverviews(home, null)
+        runCurrent()
+        assertEquals(3, model.uiState.value.ranked.size)
+        settings.showInOverviews(club, project.id.value)
+        runCurrent()
+        assertNull(model.uiState.value.project)
+        assertEquals(listOf(tid(5)), model.uiState.value.ranked.map { it.task.id })
     }
 
     @Test fun tasksOfOthersAreLeftOutAndTheOwnerCanHaveThemBack() = runTest {

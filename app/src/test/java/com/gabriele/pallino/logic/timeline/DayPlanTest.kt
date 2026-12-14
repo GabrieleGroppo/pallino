@@ -1,5 +1,6 @@
 package com.gabriele.pallino.logic.timeline
 
+import com.gabriele.pallino.data.ProjectId
 import com.gabriele.pallino.data.Task
 import com.gabriele.pallino.data.calendar.CalendarEvent
 import com.gabriele.pallino.data.calendar.CalendarId
@@ -161,12 +162,37 @@ class DayPlanTest {
             task(3, "Haircut", tomorrow, "11:30 AM", 60, space = 1),
             task(4, "Lab", tomorrow, "12:00 PM", 60),
         )
-        // the dentist is over the lecture, the lab over the haircut; the haircut over the dentist is Personal's matter
+        // The dentist starts in the lecture. The haircut runs into the lab, so it stands out too.
         assertEquals(
-            listOf("09:00 Lecture 120m", "10:00 Dentist 120m overlaps elsewhere", "11:30 Haircut 60m elsewhere", "12:00 Lab 60m overlaps"),
+            listOf("09:00 Lecture 120m", "10:00 Dentist 120m overlaps elsewhere", "11:30 Haircut 60m overlaps elsewhere", "12:00 Lab 60m overlaps"),
             planDay(tasks, tomorrow, at(8), sid(0)).lines(),
         )
         assertEquals(3, planDay(tasks, tomorrow, at(8)).blocks.count { it.overlaps })
+    }
+
+    @Test
+    fun otherProjectsKeepOnlyTheirTimedTasksAndStandOutForConflictsOnEitherSide() {
+        val thesis = ProjectId("thesis")
+        val other = ProjectId("exams")
+        val tasks = listOf(
+            task(1, "Early", time = "8:00 AM", minutes = 60),
+            task(2, "Lecture", time = "8:30 AM", minutes = 60).copy(projectId = other),
+            task(3, "Write", time = "9:00 AM", minutes = 60).copy(projectId = thesis),
+            task(4, "Call", time = "9:45 AM", minutes = 15).copy(projectId = other),
+            task(5, "After", time = "10:00 AM", minutes = 30),
+            task(6, "Read").copy(projectId = thesis),
+            task(7, "Revise").copy(projectId = other),
+            task(8, "Earlier", day = today.minusDays(1), time = "8:00 AM"),
+            task(9, "Coincident", time = "2:00 PM"),
+            task(10, "Meet", time = "2:00 PM").copy(projectId = thesis),
+        )
+        val plan = planDay(tasks, today, at(7), sid(0), project = thesis.value)
+        assertEquals(listOf("Read"), plan.anytime.map { it.title })
+        assertEquals(listOf("Lecture", "Call", "Coincident"), plan.blocks.filter { it.elsewhere && it.overlaps }.map { it.task.title })
+        assertEquals(listOf("Early", "After"), plan.blocks.filter { it.elsewhere && !it.overlaps }.map { it.task.title })
+        assertEquals(60, plan.plannedMinutes)
+        assertEquals(3, plan.open)
+        assertEquals(planDay(tasks, today, at(7)).timeline.filterIsInstance<TimelineItem.Free>(), plan.timeline.filterIsInstance<TimelineItem.Free>())
     }
 
     @Test
@@ -192,6 +218,18 @@ class DayPlanTest {
     private val work = CalendarId("com.google|ada@example.com|ada@example.com")
     private fun event(title: String, start: LocalDateTime, end: LocalDateTime, allDay: Boolean = false) =
         CalendarEvent(title, work, title, start, end, allDay)
+
+    @Test
+    fun anOutsideTaskCanClashWithACalendarEventButNotAnotherOutsideTask() {
+        val tasks = listOf(
+            task(1, "Early", time = "9:00 AM", minutes = 60, space = 1),
+            task(2, "Lecture", time = "9:30 AM", minutes = 60, space = 1),
+            task(3, "Call", time = "10:30 AM", space = 1),
+        )
+        val plan = planDay(tasks, today, at(8), sid(0), events = listOf(event("Seminar", at(10), at(11))))
+        assertTrue(plan.isEmpty)
+        assertEquals(listOf("Lecture", "Call"), plan.blocks.filter { it.overlaps }.map { it.task.title })
+    }
 
     @Test
     fun eventsTakeTheirTimeOnTheLineButAreNotToDo() {

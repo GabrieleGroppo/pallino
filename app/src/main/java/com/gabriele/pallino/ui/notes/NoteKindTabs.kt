@@ -1,19 +1,15 @@
 package com.gabriele.pallino.ui.notes
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.PrimaryTabRow
-import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRowDefaults
-import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -21,47 +17,35 @@ import androidx.compose.ui.unit.dp
 import com.gabriele.pallino.logic.NoteKind
 import com.gabriele.pallino.logic.notesTab
 import com.gabriele.pallino.ui.AppIcons
-import com.gabriele.pallino.ui.theme.Header
 import com.gabriele.pallino.ui.theme.HeaderSizes
 
-/**
- * The two tabs of Notes on its header [h]: the notes (text and lists) and the bookmarks, one always shown ([notesTab]
- * of [kind]), underlined in the header's strong colour.
- */
+/** Notes and Bookmarks share the selection colours of the bottom navigation bar. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun NoteKindTabs(kind: NoteKind, h: Header, modifier: Modifier = Modifier, onPick: (NoteKind) -> Unit) {
+fun NoteKindTabs(
+    kind: NoteKind, activeBg: Color, activeFg: Color, inactiveFg: Color,
+    modifier: Modifier = Modifier, onPick: (NoteKind) -> Unit,
+) {
     val tabs = listOf(Triple("Notes", NoteKind.Text, AppIcons.NoteDoc), Triple("Bookmarks", NoteKind.Bookmarks, AppIcons.Bookmark))
-    val shown = tabs.indexOfFirst { it.second == notesTab(kind) }
-    PrimaryTabRow(
-        selectedTabIndex = shown,
-        modifier = modifier.fillMaxWidth().padding(horizontal = 12.dp),
-        containerColor = Color.Transparent,
-        contentColor = h.fg,
-        indicator = {
-            TabRowDefaults.PrimaryIndicator(
-                Modifier.tabIndicatorOffset(shown, matchContentSize = true), width = androidx.compose.ui.unit.Dp.Unspecified,
-                height = 3.dp, color = h.accent,
-            )
-        },
-        // no line under the tabs: the page below, with its rounded corners, already parts them from the notes
-        divider = {},
-    ) {
+    val shown = notesTab(kind)
+    val colors = SegmentedButtonDefaults.colors(
+        activeContainerColor = activeBg, activeContentColor = activeFg, activeBorderColor = activeBg,
+        inactiveContainerColor = Color.Transparent, inactiveContentColor = inactiveFg, inactiveBorderColor = inactiveFg.copy(alpha = 0.3f),
+    )
+    SingleChoiceSegmentedButtonRow(modifier) {
         tabs.forEachIndexed { i, (name, k, icon) ->
-            val on = i == shown
-            Tab(
+            val on = k == shown
+            SegmentedButton(
                 selected = on,
                 onClick = { if (!on) onPick(k) },
-                selectedContentColor = h.title,
-                unselectedContentColor = h.fg.copy(alpha = 0.7f),
+                shape = SegmentedButtonDefaults.itemShape(i, tabs.size),
+                colors = colors,
+                // its own icon rather than the tick, on both: which one is chosen is in the colour
+                icon = { Icon(icon, null, modifier = Modifier.size(HeaderSizes.tabIcon)) },
+                contentPadding = PaddingValues(horizontal = 14.dp),
+                modifier = Modifier.height(HeaderSizes.smallChip),
             ) {
-                Row(
-                    Modifier.padding(vertical = HeaderSizes.tabPadding),
-                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Icon(icon, null, modifier = Modifier.size(HeaderSizes.tabIcon))
-                    Text(name, fontSize = HeaderSizes.tabText, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium)
-                }
+                Text(name, fontSize = HeaderSizes.tabText, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium)
             }
         }
     }
