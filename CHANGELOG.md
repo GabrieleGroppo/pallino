@@ -18,6 +18,17 @@ Tests, docs, refactors and CI get no line.
 
 ## [Unreleased]
 
+## [0.25.1] - 2026-12-14
+
+### Fixed
+
+- On Add, "@" names a person only with nothing before it: "email a@b.com about invoice" keeps the address whole in
+  its title, where it was "Email a .com about invoice" for someone called B.
+- On Add, "next monday" is the Monday after today, a week on when today is Monday, and leaves no "next" in the title;
+  "lunedì prossimo" and "il prossimo lunedì" too, and "settimana prossima" is next week as "prossima settimana" is.
+- On Add, a day that doesn't exist, "31/02" or "32/13", stays in the title, as an hour that doesn't exist does,
+  instead of making the task today's; "29/02" is the next one there is.
+
 ## [0.25.0] - 2026-12-14
 
 ### Breaking

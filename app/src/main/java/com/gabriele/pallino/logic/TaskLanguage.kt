@@ -53,7 +53,7 @@ class TaskParse(
 
     private val reminderMatches = REMINDER.findAll(lowNoRepeat).toList()
     private val lowNoReminders = reminderMatches.fold(lowNoRepeat) { acc, m -> acc.replaceRange(m.range, " ".repeat(m.value.length)) }
-    private val deadlineMatch = DEADLINE.find(lowNoReminders)
+    private val deadlineMatch = DEADLINE.findAll(lowNoReminders).firstOrNull { dayWordExists(it.groupValues[1]) }
     private val deadlineTime: String? = deadlineMatch?.groupValues?.let { g ->
         val part = dayPartOf(g[2]) ?: dayPartOf(g[1])
         val t = if (g[1].isNotEmpty()) g.subList(3, 7) else g.subList(7, 11)
@@ -64,7 +64,8 @@ class TaskParse(
         }
     }
     private val lowNoDeadline = deadlineMatch?.let { lowNoReminders.replaceRange(it.range, " ".repeat(it.value.length)) } ?: lowNoReminders
-    private val dateMatch = DATE.find(lowNoDeadline)
+    // a day that exists: "31/02" stays in the title, as "17:75" does
+    private val dateMatch = DATE.findAll(lowNoDeadline).firstOrNull { dayWordExists(it.groupValues[1]) }
     /**
      * A part of the day right after the day or the repeat ("tomorrow morning", "ogni lunedì sera"), or with no day,
      * one of today ("this afternoon", "stamattina"). Group 1 is its word; 2 is "stamattina" or "stamani".
@@ -282,9 +283,17 @@ class TaskParse(
     )
 
     companion object {
-        const val DW = "today|tonight|tomorrow|next week|mon(?:day)?|tue(?:s(?:day)?)?|wed(?:nesday)?|thu(?:r(?:s(?:day)?)?)?|fri(?:day)?|sat(?:urday)?|sun(?:day)?" +
-            "|oggi|stasera|stanotte|dopodomani|domani|(?:la\\s+)?prossima\\s+settimana|settimana\\s+prossima" +
-            "|luned[iì]|marted[iì]|mercoled[iì]|gioved[iì]|venerd[iì]|sabato|domenica"
+        private const val WEEKDAY_EN = "mon(?:day)?|tue(?:s(?:day)?)?|wed(?:nesday)?|thu(?:r(?:s(?:day)?)?)?|fri(?:day)?|sat(?:urday)?|sun(?:day)?"
+        private const val WEEKDAY_IT = "luned[iì]|marted[iì]|mercoled[iì]|gioved[iì]|venerd[iì]|sabato|domenica"
+
+        /**
+         * The words of a day. "next monday", "lunedì prossimo" and "il prossimo lunedì" come before the weekday alone,
+         * so the whole of them is the day: never today, the one after it ([dayOffset]).
+         */
+        const val DW = "today|tonight|tomorrow|next week|next\\s+(?:$WEEKDAY_EN)" +
+            "|(?:il\\s+|la\\s+)?prossim[oa]\\s+(?:$WEEKDAY_IT)|(?:$WEEKDAY_IT)\\s+prossim[oa]" +
+            "|$WEEKDAY_EN|oggi|stasera|stanotte|dopodomani|domani|(?:la\\s+)?prossima\\s+settimana|settimana\\s+prossima" +
+            "|$WEEKDAY_IT"
 
         /** Word edges that know accented letters ("venerdì"): \\b only knows a-z. */
         const val WB = "(?<![\\p{L}\\p{N}])"
@@ -328,7 +337,8 @@ class TaskParse(
         private val PRIORITY = Regex("(?<!\\S)(!{1,3})(?!\\S)")
         private val PROJECT = Regex(PROJECT_RE)
         private val TAG = Regex("#([\\w-]+)")
-        private val WHO = Regex("@([\\p{L}\\p{N}_]+)")
+        // "@" with nothing before it: "a@b.com" is an address, not a person
+        private val WHO = Regex("(?<!\\S)@([\\p{L}\\p{N}_]+)")
         private val LOCATION = Regex("\\b(?:at|in)\\s+(?!\\d|today|tomorrow|tonight)(?:the\\s+)?([a-z][\\w'-]*)", RegexOption.IGNORE_CASE)
         private val STARTING = Regex("$WB(?:starting|from|a partire da|da)\\s+$")
         private val AT_BEFORE = Regex("\\bat\\s+$")
@@ -452,11 +462,12 @@ private val weekdayWord = Regex("^(?:mon|tue|wed|thu|fri|sat|sun|luned|marted|me
 private val SPACES = Regex("\\s+")
 private val HOUR_MINUTES = Regex("(\\d{1,2}):(\\d{2})")
 private val DAY_MONTH = Regex("(\\d{1,2})/(\\d{1,2})")
+private val NEXT_WORD = Regex("^next\\s+|^(?:il\\s+|la\\s+)?prossim[oa]\\s+|\\s+prossim[oa]$")
 private val TIME_WRITTEN = Regex("(\\d{1,2})(?::(\\d{2}))?\\s?(am|pm)?")
 private val PLACE_AT_CURSOR = Regex("(?i)\\b(?:at|in)\\s+(?:the\\s+)?((?:[\\p{L}][\\p{L}\\p{N}' -]*)?)$")
 private val REMINDER_AT_CURSOR = Regex("(?<!\\S);\\S*(?:\\s+\\S+){0,2}\\s+(?:at\\s+\\S*)?$")
 private val PROJECT_AT_CURSOR = Regex("(?<![\\p{L}\\p{N}&])&([\\p{L}\\p{N}_-]*)$")
-private val PERSON_AT_CURSOR = Regex("(?<![\\p{L}\\p{N}_@])@([\\p{L}\\p{N}_]*)$")
+private val PERSON_AT_CURSOR = Regex("(?<!\\S)@([\\p{L}\\p{N}_]*)$")
 private val TAG_AT_CURSOR = Regex("(?<![\\w#-])#([\\w-]*)$")
 
 /**
@@ -483,18 +494,16 @@ fun dayOffset(word: String, today: LocalDate = LocalDate.now()): Int {
         w in setOf("today", "tonight", "oggi", "stasera", "stanotte") -> return 0
         w == "tomorrow" || w == "domani" -> return 1
         w == "dopodomani" -> return 2
-        w == "next week" || w.endsWith("settimana") -> return 7
+        w == "next week" || w.contains("settimana") -> return 7
     }
     DAY_MONTH.matchEntire(w)?.let { m ->
-        val d = m.groupValues[1].toInt()
-        val mo = m.groupValues[2].toInt()
-        return runCatching {
-            var date = LocalDate.of(today.year, mo, d)
-            if (date.isBefore(today)) date = date.plusYears(1)
-            (date.toEpochDay() - today.toEpochDay()).toInt()
-        }.getOrDefault(0)
+        val date = dayMonthDate(m.groupValues[1].toInt(), m.groupValues[2].toInt(), today) ?: return 0
+        return (date.toEpochDay() - today.toEpochDay()).toInt()
     }
-    val dow = when (w.take(3)) {
+    // "next monday", "lunedì prossimo": the weekday after today, a week on when today is that day
+    val next = NEXT_WORD.find(w)
+    val day = if (next == null) w else w.removeRange(next.range).trim()
+    val dow = when (day.take(3)) {
         "mon", "lun" -> DayOfWeek.MONDAY
         "tue", "mar" -> DayOfWeek.TUESDAY
         "wed", "mer" -> DayOfWeek.WEDNESDAY
@@ -504,8 +513,21 @@ fun dayOffset(word: String, today: LocalDate = LocalDate.now()): Int {
         "sun", "dom" -> DayOfWeek.SUNDAY
         else -> return 0
     }
-    return (dow.value - today.dayOfWeek.value + 7) % 7
+    val ahead = (dow.value - today.dayOfWeek.value + 7) % 7
+    return if (next != null && ahead == 0) 7 else ahead
 }
+
+/** False only for a day and month that no year has ("31/02", "12/31"); any other day word is true. */
+fun dayWordExists(word: String): Boolean {
+    val m = DAY_MONTH.matchEntire(word.trim()) ?: return true
+    return dayMonthDate(m.groupValues[1].toInt(), m.groupValues[2].toInt(), LocalDate.now()) != null
+}
+
+/** The first [day]/[month] from [today] on: this year's, or the next year that has it ("29/02"); null if none. */
+private fun dayMonthDate(day: Int, month: Int, today: LocalDate): LocalDate? =
+    (today.year..today.year + 4).firstNotNullOfOrNull { y ->
+        runCatching { LocalDate.of(y, month, day) }.getOrNull()?.takeUnless { it.isBefore(today) }
+    }
 
 /** "5pm" → "5:00 PM", "17:30" → "5:30 PM". */
 fun formatTime(raw: String): String {

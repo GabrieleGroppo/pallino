@@ -17,11 +17,13 @@ Room (SQLite) sul telefono. La rete serve alle anteprime web dei bookmark, all'A
 **Capture**
 - Campo task con riconoscimento del linguaggio naturale (in inglese e in italiano):
   `tomorrow 5pm`, `by friday`, `!!!` / `!!` / `!` (urgente / alta / media, da soli), `#tag`,
-  `&progetto`, `@nome`, `at luogo`, `~1h30` (quanto dura). I chip sotto il campo e i tile si accendono man mano che scrivi.
-  In italiano: `domani`, `dopodomani`, `stasera`, `lunedì`…`domenica` (anche senza accento), `la prossima settimana`,
+  `&progetto`, `@nome` (con niente prima della `@`: `a@b.com` resta un indirizzo), `at luogo`, `~1h30` (quanto dura),
+  `next monday` (il lunedì dopo oggi: di lunedì, quello della settimana dopo). I chip sotto il campo e i tile si accendono man mano che scrivi.
+  In italiano: `domani`, `dopodomani`, `stasera`, `lunedì`…`domenica` (anche senza accento), `lunedì prossimo` / `il prossimo lunedì`,
+  `la prossima settimana`,
   `alle 17`, `alle ore 18.30`, `alle 5 di pomeriggio` (un'ora da 1 a 6 da sola è di pomeriggio: `alle 5` sono le 17),
   `entro venerdì` / `scadenza venerdì`, i luoghi noti con `a`, `al`, `alla`, `all'`, `in`, `presso`; e i promemoria:
-  `;domani mattina`, `;stasera`, `;venerdì alle 18`. Un orario che non esiste (`17:75`, `25:00`) resta nel titolo.
+  `;domani mattina`, `;stasera`, `;venerdì alle 18`. Un orario o un giorno che non esiste (`17:75`, `25:00`, `31/02`) resta nel titolo.
   L'interfaccia resta in inglese.
 - **Parti del giorno**: `domani mattina` / `tomorrow morning`, `venerdì pomeriggio` / `friday afternoon`,
   `domani sera` / `tomorrow evening` danno alla task l'ora della parte del giorno: 10:00, 16:00 e 21:00 di default,
