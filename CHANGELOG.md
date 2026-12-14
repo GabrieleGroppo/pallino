@@ -18,6 +18,8 @@ Tests, docs, refactors and CI get no line.
 
 ## [Unreleased]
 
+## [0.26.0] - 2026-12-14
+
 ### Breaking
 
 - Size is gone from Profile, and Small with it: the top of the screens is one, a little more compact than Standard
