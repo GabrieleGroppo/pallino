@@ -1,7 +1,7 @@
 # Verifica dell'estrazione locale
 
 Implementazione: LiteRT-LM 0.19.0, protocollo di estrazione v1. Il catalogo con revisioni, dimensioni e
-SHA-256 è in `app/src/main/java/com/gabriele/pallino/data/ai/local/ModelCatalog.kt`.
+SHA-256 è in `app/src/main/java/me/pallino/data/ai/local/ModelCatalog.kt`.
 Fonti: [API Kotlin LiteRT-LM](https://github.com/google-ai-edge/LiteRT-LM/blob/v0.19.0/docs/api/kotlin/getting_started.md),
 [Gemma 4](https://developers.google.com/edge/litert-lm/models/gemma-4),
 [catalogo Gemma](https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm),

@@ -8,7 +8,7 @@ plugins {
  * the heavy notes of demo/pallino-heavy.json imported: see BENCHMARK.md in this folder.
  */
 android {
-    namespace = "com.gabriele.pallino.benchmark"
+    namespace = "me.pallino.benchmark"
     compileSdk = 37
 
     defaultConfig {

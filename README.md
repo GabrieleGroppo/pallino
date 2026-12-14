@@ -1014,8 +1014,8 @@ utente in `~/.sonar/pallino-token`. Le versioni delle dipendenze sono in `gradle
 Serve un JDK 25 (quello di Android Studio, che usano anche gli script e la CI) e l'Android SDK (API 35, build tools 36).
 
 L'identità Android (`applicationId`) è **`it.gabrielegroppo.pallino`**: usare questo package nella registrazione
-Android di Firebase. Il codice Kotlin e il namespace restano `com.gabriele.pallino`. Le vecchie build
-`com.gabriele.taskapp` e `com.gabriele.pallino` sono app distinte: per trasferire task, note e preferenze esportare
+Android di Firebase. Il codice Kotlin e il namespace sono `me.pallino`. Le vecchie build
+`com.gabriele.taskapp` e `me.pallino` sono app distinte: per trasferire task, note e preferenze esportare
 un backup dalla vecchia app e ripristinarlo nella nuova. Le installazioni possono coesistere; la nuova non legge
 automaticamente i dati privati delle precedenti.
 

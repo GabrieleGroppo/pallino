@@ -41,10 +41,6 @@
             android:name=".MainActivity"
             android:exported="true"
             android:windowSoftInputMode="adjustResize">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
             <!-- an invitation to a shared space on this build's Pallino Cloud (PUBLIC_URL/invite#secret): asks whether to join.
                  From Android 12 a link opens the app only once the server proves the domain (/.well-known/assetlinks.json);
                  until then: Profile, Join a shared space, or the app's "Open supported links" setting -->
@@ -70,6 +66,17 @@
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>
+        <!-- the launcher's icon, under the activity's name from before the package was me.pallino: an icon on the home
+             screen and a pinned New task shortcut name it, and would go if it changed -->
+        <activity-alias
+            android:name="com.gabriele.pallino.MainActivity"
+            android:targetActivity=".MainActivity"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
 
         <activity
             android:name=".ShareBookmarkActivity"
@@ -84,8 +91,9 @@
             </intent-filter>
         </activity>
 
-        <!-- the New task widget: exported so the launcher can place it -->
-        <receiver android:name=".NewTaskWidget" android:exported="true" android:label="@string/new_task">
+        <!-- the New task widget: exported so the launcher can place it. Under its name from before the package was
+             me.pallino (OldNames.kt): the widgets already on a home screen name it, and would go if it changed -->
+        <receiver android:name="com.gabriele.pallino.NewTaskWidget" android:exported="true" android:label="@string/new_task">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>

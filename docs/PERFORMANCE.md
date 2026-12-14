@@ -102,7 +102,7 @@ la nota è a schermo (`NoteViewModel`).
 
 - **Bloccante:** sì. Senza una nota pesante uguale per tutti non si può dire se un punto ha funzionato.
 - **Dipende da:** niente. **Sblocca:** la verifica di tutti i punti.
-- **File nuovi:** `app/src/test/java/com/gabriele/pallino/logic/notes/HeavyNotes.kt`, `demo/pallino-heavy.json`.
+- **File nuovi:** `app/src/test/java/me/pallino/logic/notes/HeavyNotes.kt`, `demo/pallino-heavy.json`.
 
 **Cosa fare.**
 
