@@ -6,6 +6,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasAnyChild
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
@@ -78,6 +79,11 @@ class ColourAndSizeScreenTest {
     /** [text] as a whole text, as the title of all spaces, not a part of the menu's "All spaces, 14 open". */
     private fun showsTitle(text: String) = rule.waitUntil(10_000) { rule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
     private fun shows(text: String) = rule.waitUntil(10_000) { rule.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty() }
+    /** The theme [name] in Profile: the page scrolled down to the themes, then their row sideways to it. */
+    private fun pickTheme(name: String) {
+        rule.onNode(hasAnyChild(hasText(name))).performScrollTo()
+        rule.onNodeWithText(name).performScrollTo().performClick()
+    }
     /** A note's card, by its name (what TalkBack calls it: it isn't shown over the text). */
     private fun described(name: String) = rule.waitUntil(10_000) { rule.onAllNodesWithContentDescription(name).fetchSemanticsNodes().isNotEmpty() }
 
@@ -112,6 +118,16 @@ class ColourAndSizeScreenTest {
     /** Tasks of University is up: one of its tasks, without a project, is shown. */
     private fun onTasks() = shows("Prepare slides for the reading group")
 
+    @Test fun profileChoosesDraculaAtTheEndOfTheThemesRow() = withTheApp {
+        onTasks()
+        rule.onNodeWithContentDescription("Menu: spaces and projects").performClick()
+        rule.onNodeWithText("Profile & settings").performClick()
+        // the last of the row, reached by scrolling it sideways
+        pickTheme("Dracula")
+        saved { it.appTheme == AppTheme.Dracula && it.colour == ColourMode.Low }
+        until { DisplayFamily == CodeFamily } // its titles in JetBrains Mono
+    }
+
     @Test fun profileChoosesFireworksForAllTheColours() = withTheApp {
         onTasks()
         assertEquals(ColourMode.Low, app.store.colour)
@@ -120,13 +136,13 @@ class ColourAndSizeScreenTest {
         shows("Fireworks")
         // no choice of colour of its own any more: the theme is it
         rule.onAllNodesWithText("Extra high").assertCountEquals(0)
-        rule.onNodeWithText("Fireworks").performScrollTo().performClick()
+        pickTheme("Fireworks")
         saved { it.appTheme == AppTheme.Fireworks && it.colour == ColourMode.Extra }
         assertEquals("extra", app.store.settingsSnapshot()["colour"]) // for a version before themes took the colour
         // one size only: no choice of it
         rule.onAllNodesWithText("Size").assertCountEquals(0)
         shot("profile_choices")
-        rule.onNodeWithText("Pallino").performScrollTo().performClick()
+        pickTheme("Pallino")
         saved { it.colour == ColourMode.Low }
         assertEquals("true", app.store.settingsSnapshot()["lowColour"])
     }

@@ -18,6 +18,11 @@ Tests, docs, refactors and CI get no line.
 
 ## [Unreleased]
 
+### Added
+
+- A Dracula theme in Profile: Dracula's dark greys and purple, Alucard's cream in light, and titles in JetBrains Mono.
+  The themes row scrolls sideways when they don't all fit.
+
 ## [0.27.0] - 2026-12-14
 
 ### Added

@@ -2,6 +2,7 @@ package com.gabriele.pallino.ui.profile
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,6 +12,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
@@ -34,7 +36,8 @@ import com.gabriele.pallino.ui.theme.uiFamily
 
 /**
  * The themes in Profile, each a small page of itself (in light or dark, as the app is now): a title in its typeface,
- * a line and a chip in its colours; [current] ringed. [themes] are the ones the phone can show.
+ * a line and a chip in its colours; [current] ringed. [themes] are the ones the phone can show, in a row that scrolls
+ * sideways when they don't fit.
  */
 @Composable
 internal fun ThemePicker(themes: List<AppTheme>, current: AppTheme, onPick: (AppTheme) -> Unit) {
@@ -53,13 +56,13 @@ internal fun ThemePicker(themes: List<AppTheme>, current: AppTheme, onPick: (App
                 color = Ink.Muted, fontSize = 13.sp, lineHeight = 18.sp,
             )
         }
-        Row(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).selectableGroup(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             themes.forEach { theme ->
                 val on = theme == current
                 val p = theme.preview(Appearance.dark)
                 val shape = RoundedCornerShape(16.dp)
                 Column(
-                    Modifier.weight(1f).clip(shape).selectable(selected = on, role = Role.RadioButton) { onPick(theme) },
+                    Modifier.width(84.dp).clip(shape).selectable(selected = on, role = Role.RadioButton) { onPick(theme) },
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {

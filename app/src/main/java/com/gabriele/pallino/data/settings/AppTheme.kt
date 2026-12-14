@@ -16,7 +16,9 @@ enum class AppTheme(val key: String, val colour: ColourMode = ColourMode.Low) {
      * Pallino with every space's colour let loose: headers in it, notes, their cards and an open note on its tint (what
      * extra high colour was).
      */
-    Fireworks("fireworks", ColourMode.Extra);
+    Fireworks("fireworks", ColourMode.Extra),
+    /** Dracula's night of greys and purple, with its light twin Alucard; JetBrains Mono titles, Inter. */
+    Dracula("dracula");
 
     companion object {
         val Default = Pallino

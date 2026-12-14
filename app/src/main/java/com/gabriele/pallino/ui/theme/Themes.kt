@@ -54,6 +54,7 @@ val AppTheme.style: ThemeStyle
         AppTheme.Typewriter -> TypewriterStyle
         AppTheme.MaterialYou -> MaterialYouStyle
         AppTheme.Fireworks -> FireworksStyle
+        AppTheme.Dracula -> DraculaStyle
     }
 
 /** The header of Focus, Profile and "all spaces" in the theme, with white on it in both light and dark. */
@@ -91,6 +92,23 @@ private val TypewriterDark = Neutrals(
     backdrop = Color(0xFF0C0C0C), toast = Color(0xFF333333), danger = Color(0xFFFF8A80),
 )
 
+// Dracula's palette (draculatheme.com; MIT, its notice in assets/licenses/themes): the background, the current line,
+// its foreground, its comments' blue-grey and the purple, lightened or darkened only where a text has to reach its contrast
+private val DraculaDark = Neutrals(
+    surface = Color(0xFF282A36), elevated = Color(0xFF343746), text = Color(0xFFF8F8F2), muted = Color(0xFFC3C8E0),
+    faint = Color(0xFF9AA4CC), line = Color(0xFF343746), chip = Color(0xFF383A4A), outline = Color(0xFF7A84AE),
+    handle = Color(0xFF44475A), neutralContainer = Color(0xFF44475A), accent = Color(0xFFBD93F9), onAccent = Color(0xFF191A21),
+    backdrop = Color(0xFF21222C), toast = Color(0xFF44475A), danger = Color(0xFFFF8F8F),
+)
+
+// Alucard, Dracula's light twin: its cream page and ink, with a deeper purple
+private val DraculaLight = Neutrals(
+    surface = Color(0xFFFFFBEB), elevated = Color.White, text = Color(0xFF1F1F1F), muted = Color(0xFF4F4A35),
+    faint = Color(0xFF635D44), line = Color(0xFFEDE8D2), chip = Color(0xFFF2EED9), outline = Color(0xFF8C8670),
+    handle = Color(0xFFCFCFDE), neutralContainer = Color(0xFFE6E2CC), accent = Color(0xFF5235B0), onAccent = Color.White,
+    backdrop = Color(0xFFF5F0DA), toast = Color(0xFF2B2D3A), danger = Color(0xFFB3261E),
+)
+
 /** The app's own text (not notes) in the theme. */
 val AppTheme.uiFamily: FontFamily get() = style.uiFamily
 
@@ -118,6 +136,12 @@ private val MaterialYouStyle = PallinoStyle.copy(label = "Material You")
 // Pallino with the spaces' colours let loose (AppTheme.colour): a pink, a sunny chip and a blue header in its preview
 private val FireworksStyle = PallinoStyle.copy(
     label = "Fireworks", previewChip = Color(0xFFFFD166), previewAccent = Color(0xFFEF476F), previewHeader = Color(0xFF118AB2),
+)
+
+// Dracula's current line behind its headers, a pink chip in its preview
+private val DraculaStyle = ThemeStyle(
+    "Dracula", DraculaLight, DraculaDark, Color(0xFF44475A),
+    uiFamily = InterFamily, displayFamily = CodeFamily, noteFamily = InterFamily, previewChip = Color(0xFFFF79C6),
 )
 
 /** What a theme's preview in Profile is drawn with: its page, text, chip and main colour, light or [dark]. */
