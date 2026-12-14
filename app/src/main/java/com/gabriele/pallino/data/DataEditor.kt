@@ -39,7 +39,6 @@ import com.gabriele.pallino.data.settings.DayParts
 import com.gabriele.pallino.data.settings.PomodoroLengths
 import com.gabriele.pallino.data.settings.NoteFont
 import com.gabriele.pallino.data.settings.ColourMode
-import com.gabriele.pallino.data.settings.UiSize
 import com.gabriele.pallino.data.settings.NotesLayout
 import com.gabriele.pallino.data.settings.QuickToggleOrder
 import com.gabriele.pallino.data.settings.SavedNoteFilters
@@ -310,7 +309,6 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
     /** How much of the spaces' colours the app shows: as its theme does (Fireworks, all of them). */
     val colour: ColourMode get() = appThemeState.colour
 
-    private var sizeState = UiSize.Standard
 
     private var notesLayoutState = NotesLayout.Default
 
@@ -347,14 +345,6 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
         set(v) {
             othersTasksState = v
             persistence?.setSetting("othersTasks", v.toString())
-        }
-
-    /** Standard or small tops of the screens; the UI applies it. */
-    var size: UiSize
-        get() = sizeState
-        set(v) {
-            sizeState = v
-            persistence?.setSetting("size", v.key)
         }
 
     private var appThemeState = AppTheme.Default
@@ -714,7 +704,6 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
         showShortcutTilesState = get("shortcutTiles") != "false"
         quickToggleOrderState = QuickToggleOrder.read(get("quickToggleOrder"))
         themeState = ThemeMode.entries.firstOrNull { it.name.equals(get("theme"), ignoreCase = true) } ?: ThemeMode.System
-        sizeState = UiSize.read(get("size"))
         notesLayoutState = NotesLayout.read(get("notesLayout"))
         timelineCalendarsState = readCalendars(get("timelineCalendars"))
         othersTasksState = get("othersTasks") == "true"
@@ -798,7 +787,6 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
         put("theme", themeState.name.lowercase())
         put("colour", appThemeState.colour.key)
         put("lowColour", (appThemeState.colour == ColourMode.Low).toString())
-        put("size", sizeState.key)
         put("notesLayout", notesLayoutState.key)
         put("timelineCalendars", encodeCalendars(timelineCalendarsState))
         put("othersTasks", othersTasksState.toString())

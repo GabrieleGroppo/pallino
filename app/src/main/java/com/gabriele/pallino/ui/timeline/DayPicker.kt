@@ -157,8 +157,7 @@ internal fun TodayButton(today: LocalDate, background: Color, tint: Color, onCli
 /** Monday to Sunday, a week a page. */
 @Composable
 private fun Week(pager: PagerState, shown: LocalDate, today: LocalDate, openOn: (LocalDate) -> Int, h: Header, onPick: (LocalDate) -> Unit) {
-    val small = Appearance.compact
-    HorizontalPager(pager, Modifier.fillMaxWidth().padding(top = if (small) 10.dp else 16.dp), key = { it }) { page ->
+    HorizontalPager(pager, Modifier.fillMaxWidth().padding(top = 12.dp), key = { it }) { page ->
         val monday = weekOf(page)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             (0L..6L).map(monday::plusDays).forEach { d ->
@@ -171,7 +170,7 @@ private fun Week(pager: PagerState, shown: LocalDate, today: LocalDate, openOn: 
                         .background(if (on) h.strong else Color.Transparent)
                         .then(if (d == today && !on) Modifier.border(1.5.dp, h.fg.copy(alpha = 0.5f), RoundedCornerShape(18.dp)) else Modifier)
                         .clickable(role = Role.Tab, onClickLabel = "Show ${dateLabel(d)}") { onPick(d) }
-                        .padding(vertical = if (small) 5.dp else 8.dp)
+                        .padding(vertical = 7.dp)
                         // the days gone by, quieter
                         .alpha(if (d.isBefore(today) && !on) 0.6f else 1f),
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -192,9 +191,8 @@ private fun Month(
     pager: PagerState, shown: LocalDate, today: LocalDate, openOn: (LocalDate) -> Int, h: Header, onPick: (LocalDate) -> Unit,
     onMove: (Int) -> Unit,
 ) {
-    val small = Appearance.compact
-    val cell: Dp = if (small) 36.dp else 42.dp
-    Column(Modifier.fillMaxWidth().padding(top = if (small) 6.dp else 10.dp)) {
+    val cell: Dp = 42.dp
+    Column(Modifier.fillMaxWidth().padding(top = 10.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Arrow(AppIcons.ChevronLeft, "Previous month", h) { onMove(-1) }
             val month = monthOf(pager.currentPage)

@@ -27,9 +27,9 @@ import com.gabriele.pallino.ui.spaces.SpaceIcon
 import com.gabriele.pallino.ui.theme.Header
 
 /**
- * Where an overview is, as the bar of the small size says it: the [space] shown (null for all of them, [spaces]), the
- * [project] picked in the menu if any ([inbox] when it is the space's Inbox), and a word on what is there ([detail]:
- * "7 open", "2 notes", "Today · 3 to do").
+ * Where an overview is, in its bar: the [space] shown (null for all of them, [spaces]), the [project] picked in the
+ * menu if any ([inbox] when it is the space's Inbox), and a word on what is there, not how many ([detail]: "Ranked by
+ * importance", "#thesis", "Mon 14 Dec"; empty, nothing).
  */
 @Immutable
 data class BarPlace(
@@ -59,7 +59,7 @@ internal fun BarPlaceTitle(place: BarPlace, h: Header, modifier: Modifier = Modi
                 place.space?.name ?: "All spaces", color = h.title, fontSize = 19.sp, lineHeight = 23.sp, fontWeight = FontWeight.Bold,
                 letterSpacing = (-0.2).sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            if (place.project != null || place.detail.isNotEmpty()) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 if (place.project != null) {
                     Icon(if (place.inbox) AppIcons.Inbox else ProjectIcons.of(place.projectIcon), null, tint = h.title, modifier = Modifier.size(13.dp))
                 }
@@ -67,7 +67,7 @@ internal fun BarPlaceTitle(place: BarPlace, h: Header, modifier: Modifier = Modi
                     buildAnnotatedString {
                         if (place.project != null) {
                             withStyle(SpanStyle(color = h.title, fontWeight = FontWeight.SemiBold)) { append(place.project) }
-                            append(" · ")
+                            if (place.detail.isNotEmpty()) append(" · ")
                         }
                         append(place.detail)
                     },

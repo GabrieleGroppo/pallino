@@ -734,14 +734,13 @@ Pallino con Extra high trova Fireworks, chi era in High torna ai colori normali.
 colori dell'intestazione da `Header` (`Space.header`, `NeutralHeader`) e la nota aperta da `Space.noteHeader` (il testo)
 e `Space.noteBarHeader` (la riga in alto), così le modalità stanno in un posto solo.
 
-**Size: Standard, Small**: Profilo → *Appearance* → *Size*. **Small** compatta la cima delle schermate: su Tasks,
-Notes, Focus e Timeline il titolo grande non c'è più, e nella barra in alto, accanto a ☰, c'è dove si è: l'icona e il
-nome dello spazio (o di tutti), e sotto il progetto scelto nel menu (con la cartella, o Inbox) e quante cose ci sono
-("4 open", "2 notes", su Timeline il giorno). Il nome della pagina è già nella barra di navigazione. Le chip sono più
-basse e vicine, e il titolo di una nota aperta e di una task è più piccolo; il testo delle note e i pulsanti restano
-come sono. Le misure sono in `HeaderSizes` (`ui/theme`), la barra in `MenuBar` e `BarPlace` (`ui/menu`), il titolo
-grande in `OverviewTitle` (`ui/common`; Archive e Templates, senza barra, lo tengono più piccolo). Si salva come
-`size` (`standard`, `small`).
+**La cima delle schermate** è una sola, non si sceglie più (fino alla 0.25 c'era *Size*, Standard o Small). Su Tasks,
+Notes, Focus e Timeline la barra in alto, accanto a ☰, dice dove si è: l'icona e il nome dello spazio (o di tutti), e
+sotto il progetto scelto nel menu (con la cartella, o Inbox) e cosa si vede, non quante cose ("Ranked by importance",
+il filtro di Notes, su Timeline il giorno). Sotto, il titolo grande dice la pagina: Focus, Timeline, Tasks, Notes o
+Bookmarks secondo la tab; scorrendo la lista sale e lascia la barra. Le misure sono in `HeaderSizes` (`ui/theme`), la
+barra in `MenuBar` e `BarPlace` (`ui/menu`), il titolo grande in `OverviewTitle` (`ui/common`; Archive e Templates,
+senza barra, tengono il loro titolo). Il vecchio `size` salvato viene ignorato.
 
 **Temi**: Profilo → *Appearance* → *Theme*, quattro schede con l'anteprima di ciascuno (un titolo nel suo font, i suoi
 colori), sopra *Light or dark*, che vale per tutti. Un tema decide i colori neutri (pagine, fogli, menu, schede, testo,

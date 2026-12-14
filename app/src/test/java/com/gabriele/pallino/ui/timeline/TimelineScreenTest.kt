@@ -14,6 +14,7 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -44,8 +45,9 @@ class TimelineScreenTest {
     @Test fun theDayReadsFromTheTopDown() {
         val actions = mutableListOf<TimelineAction>()
         rule.setContent { PallinoTheme { TimelineScreen(TimelineSamples.state(day.atTime(11, 40)), actions::add, onNav = {}, menu = menu) } }
-        rule.onNodeWithText("Today").assertExists()
-        rule.onNodeWithText("Wed 25 Nov · 10 to do, 1 done · 7 h 5 min planned").assertExists()
+        // the page in the big title, the day beside the space in the bar, and no counts
+        rule.onAllNodesWithText("Timeline").onFirst().assertExists()
+        rule.onNodeWithText("Today · Wed 25 Nov · 7 h 5 min planned").assertExists()
         // why each task with no time is today's
         rule.onNodeWithText("Overdue · Mon 23 Nov").assertExists()
         rule.onNodeWithText("Deadline today, 5:00 PM").assertExists()
@@ -70,7 +72,6 @@ class TimelineScreenTest {
 
     @Test fun anotherDayHasNoNowNorWhatIsLeftBehind() {
         rule.setContent { PallinoTheme { TimelineScreen(TimelineSamples.state(day.atTime(11, 40), day.plusDays(1)), {}, onNav = {}, menu = menu) } }
-        rule.onNodeWithText("Tomorrow").assertExists()
         rule.onNodeWithText("Board meeting").assertExists()
         rule.onNodeWithText("Pay the rent").assertDoesNotExist()
         rule.onNodeWithContentDescription("Now, 11:40 AM").assertDoesNotExist()
@@ -98,8 +99,8 @@ class TimelineScreenTest {
                 )
             }
         }
-        // the header counts the space's own
-        rule.onNodeWithText("Wed 25 Nov · 2 to do · 1 h 30 min planned").assertExists()
+        // the header says the space
+        rule.onAllNodesWithText("University").onFirst().assertExists()
         rule.onNodeWithContentDescription("In progress. Complete: Write chapter 3").assertExists()
         rule.onNodeWithText("Pay the rent").assertDoesNotExist()
         // lunch is there, with the free time before it, and opens; it has no ring
@@ -135,12 +136,10 @@ class TimelineScreenTest {
     @Test fun anEmptyDaySaysHowToFillIt() {
         rule.setContent { PallinoTheme { TimelineScreen(TimelineSamples.state(day.atTime(11, 40), day.plusDays(4)), {}, onNav = {}, menu = menu) } }
         rule.onNodeWithText("Nothing to do on this day.", substring = true).assertExists()
-        rule.onNodeWithText("Nothing planned", substring = true).assertExists()
     }
 
     @Test fun theEventsOfTheCalendarsAreOnTheLineAndAllDayOnesAbove() {
         rule.setContent { PallinoTheme { TimelineScreen(TimelineSamples.state(day.atTime(11, 40), events = TimelineSamples.events), {}, onNav = {}, menu = menu) } }
-        rule.onNodeWithText("Wed 25 Nov · 10 to do, 1 done · 7 h 5 min planned · 2 events").assertExists()
         rule.onNodeWithText("All day").assertExists()
         rule.onNodeWithText("University closed").assertExists()
         rule.onNodeWithText("Work · Until Thu 26 Nov").assertExists()

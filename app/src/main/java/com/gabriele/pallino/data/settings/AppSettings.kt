@@ -16,8 +16,6 @@ data class AppSettings(
     val firstName: String = "",
     val lastName: String = "",
     val theme: ThemeMode = ThemeMode.System,
-    /** Standard, or small: the top of the screens takes less room. */
-    val size: UiSize = UiSize.Standard,
     /** The theme: its colours and typefaces (Material You takes the colours from the phone's wallpaper). */
     val appTheme: AppTheme = AppTheme.Default,
     /** The typeface of notes. */

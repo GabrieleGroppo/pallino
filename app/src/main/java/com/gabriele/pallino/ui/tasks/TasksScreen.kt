@@ -185,11 +185,6 @@ fun TasksScreen(
     }
     // all spaces is titled as in the menu, as a space is its name: the tab is already in the bar below
     val title = projectName ?: sp?.name ?: "All spaces"
-    val where = when {
-        sp == null -> if (projectName != null) " · all spaces" else ""
-        projectName != null -> " · " + sp.name
-        else -> ""
-    }
     val filtersButton: @Composable () -> Unit = {
         Box {
             RoundIconButton(
@@ -225,21 +220,20 @@ fun TasksScreen(
         Column(Modifier.fillMaxSize().nestedScroll(collapsing.connection)) {
             // header
             Column(Modifier.statusBarsPadding()) {
-                // small, the title is in the bar: only the note's filter, if any, is under it
-                val small = Appearance.compact
+                // where it is in the bar; under it the page, and the note's filter, if any
                 MenuBar(
                     h, title, collapsing.collapsed, menu.onMenu, menu.onSearch,
                     place = BarPlace(
-                        sp, state.spaces, "$openCount open", projectName, inbox = filters.project == NO_PROJECT,
+                        sp, state.spaces, "", projectName, inbox = filters.project == NO_PROJECT,
                         projectIcon = spaceProjects.firstOrNull { it.id.value == filters.project }?.icon.orEmpty(),
                     ),
                 ) { filtersButton() }
-                if (!small || filterNoteTitle != null) Row(
+                Row(
                     Modifier.collapsible(collapsing).padding(start = 24.dp, end = 20.dp, top = HeaderSizes.titleTop),
                     verticalAlignment = Alignment.Top,
                 ) {
                     Column(Modifier.weight(1f)) {
-                        if (!small) OverviewTitle(title, h, "$openCount open$where")
+                        OverviewTitle("Tasks", h, "")
                         if (filterNoteTitle != null) {
                             Pill(
                                 onClick = onClearNoteFilter,
@@ -247,7 +241,7 @@ fun TasksScreen(
                                 height = 36.dp,
                                 startPad = 12.dp,
                                 endPad = 10.dp,
-                                modifier = Modifier.padding(top = if (small) 8.dp else 10.dp).semantics { contentDescription = "Showing tasks of “$filterNoteTitle”. Tap to show all" },
+                                modifier = Modifier.padding(top = 10.dp).semantics { contentDescription = "Showing tasks of “$filterNoteTitle”. Tap to show all" },
                             ) {
                                 Icon(AppIcons.NoteDoc, null, tint = Ink.Text, modifier = Modifier.size(16.dp))
                                 Text(filterNoteTitle, color = Ink.Text, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1)

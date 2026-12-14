@@ -14,12 +14,8 @@ import com.gabriele.pallino.ui.theme.NoteFamily
  * The colour is the page's: `copy(color = …)`.
  */
 object NoteText {
-    /** Smaller with the small size (Profile → Size), for more of the text. */
-    val title: TextStyle get() = if (Appearance.compact) {
-        TextStyle(fontFamily = NoteFamily, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, lineHeight = 27.sp, letterSpacing = (-0.2).sp)
-    } else {
+    val title: TextStyle get() =
         TextStyle(fontFamily = NoteFamily, fontSize = 26.sp, fontWeight = FontWeight.SemiBold, lineHeight = 32.sp, letterSpacing = (-0.3).sp)
-    }
     val body: TextStyle get() = TextStyle(fontFamily = NoteFamily, fontSize = 17.sp, lineHeight = 25.sp)
 
     /** The text where it is read (locked), a little more open between its lines than where it is written. */

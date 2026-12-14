@@ -18,6 +18,19 @@ Tests, docs, refactors and CI get no line.
 
 ## [Unreleased]
 
+### Breaking
+
+- Size is gone from Profile, and Small with it: the top of the screens is one, a little more compact than Standard
+  was. Who had Small finds this one, with the big titles back.
+
+### Changed
+
+- At the top of Tasks, Notes, Focus and Timeline the bar always says where you are, the space and the project, and
+  the big title under it the page: Focus, Timeline, Tasks, Notes, or Bookmarks on their tab. No counts there any
+  more ("7 open", "12 notes", "5 to do, 1 done"): Timeline's bar says the day shown instead.
+- Pallino on Focus is out of its square and of the card: beside it one line says why it feels as it does ("A deadline
+  is close"), without the task's name, which is first in the list under it, and Review today under that.
+
 ## [0.25.1] - 2026-12-14
 
 ### Fixed

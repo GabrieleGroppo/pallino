@@ -44,14 +44,14 @@ class FocusPallinoCardScreenTest {
     @Test fun underPallinoReviewTodaySaysHowManyAndStartsTheReview() {
         rule.setContent { FocusScreen(week(), Toaster(), onNav = {}) }
         rule.onNodeWithText("A deadline is close").assertExists()
-        rule.onNodeWithText("“Send the slides”, due tomorrow").assertExists()
+        rule.onAllNodesWithText("Send the slides", substring = true).assertCountEquals(1) // in the list only, not on the card
         shot("focus")
         // the title goes up with the ranking; Pallino and Review today stay
         // on a task well inside the list: the last one is at its bottom edge, by the bar
         rule.onNodeWithText("Call the bank").performTouchInput { swipeUp() }
         rule.onNodeWithText("A deadline is close").assertIsDisplayed()
         // where Focus is comes into the bar, as in Small
-        rule.onNodeWithText("5 open, most important first").assertIsDisplayed()
+        rule.onNodeWithText("Ranked by importance").assertIsDisplayed() // where Focus is, in the bar
         shot("focus-scrolled")
         rule.onNodeWithText("Review today").assertIsDisplayed().performClick()
         rule.onNodeWithText("1 of 3").assertExists()
