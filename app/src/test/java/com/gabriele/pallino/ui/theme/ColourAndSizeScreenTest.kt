@@ -168,14 +168,17 @@ class ColourAndSizeScreenTest {
         shot("bookmarks_low")
         notes.performClick()
         described("Thesis ideas")
-        // The tabs and rows share their edges. Pins have a wider gap only after the last one.
+        // The two chips sit apart, starting at the cards' edge. Pins have a wider gap only after the last one.
         val density = app.resources.displayMetrics.density
         val library = rule.onNodeWithContentDescription("Library").fetchSemanticsNode().boundsInRoot
         val thesis = rule.onNodeWithContentDescription("Thesis ideas").fetchSemanticsNode().boundsInRoot
         val lab = rule.onNodeWithContentDescription("Lab").fetchSemanticsNode().boundsInRoot
         val algo = rule.onNodeWithContentDescription("Algorithms – midterm topics").fetchSemanticsNode().boundsInRoot
-        assertEquals(thesis.left, notes.fetchSemanticsNode().boundsInRoot.left, 1f)
-        assertEquals(thesis.right, bookmarks.fetchSemanticsNode().boundsInRoot.right, 1f)
+        val notesChip = notes.fetchSemanticsNode().boundsInRoot
+        val bookmarksChip = bookmarks.fetchSemanticsNode().boundsInRoot
+        assertEquals(thesis.left, notesChip.left, 1f)
+        assertEquals(8f, (bookmarksChip.left - notesChip.right) / density, 1f)
+        assertTrue(bookmarksChip.right < thesis.right)
         listOf(library, lab, algo).forEach { assertEquals(thesis.height, it.height, 1f) }
         assertEquals(8f, (thesis.top - library.bottom) / density, 1f)
         val others = rule.onNodeWithText("Others").fetchSemanticsNode().boundsInRoot

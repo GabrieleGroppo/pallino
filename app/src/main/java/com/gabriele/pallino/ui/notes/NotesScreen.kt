@@ -275,8 +275,6 @@ fun NotesScreen(
     val sp = state.space
     val scope = sp?.id // null: all spaces
     val h = sp?.header ?: NeutralHeader
-    val activeBg = sp?.container ?: Ink.NeutralContainer
-    val activeFg = sp?.ink ?: Ink.Text
     val sideMargin = 16.dp
     val main by animateColorAsState(h.bg, tween(300), label = "scope")
     val spaceProjects = state.projects
@@ -410,10 +408,8 @@ fun NotesScreen(
                 // the menu picks the space and the project; here, notes or bookmarks: two tabs, one always shown, each
                 // with its own filters (those kept are in the sheet)
                 NoteKindTabs(
-                    filters.kind, activeBg, activeFg, inactiveFg = h.fg,
-                    modifier = Modifier.align(Alignment.CenterHorizontally)
-                        .padding(start = sideMargin, end = sideMargin, top = HeaderSizes.chipsTop, bottom = HeaderSizes.chipsBottom)
-                        .widthIn(max = 480.dp).fillMaxWidth(),
+                    filters.kind, h,
+                    modifier = Modifier.padding(start = sideMargin, end = sideMargin, top = HeaderSizes.chipsTop, bottom = HeaderSizes.chipsBottom),
                 ) { kind ->
                     onAction(NotesAction.TabPicked(kind))
                 }
@@ -525,8 +521,8 @@ fun NotesScreen(
         if (selecting) SelectionBar(state.selected.size, archive, state.selectionPinned, onAction) else BottomNav(
             preferences = state.navigation,
             selected = NavTab.Notes,
-            activeBg = activeBg,
-            activeFg = activeFg,
+            activeBg = sp?.container ?: Ink.NeutralContainer,
+            activeFg = sp?.ink ?: Ink.Text,
             onSelect = onNav,
             modifier = Modifier.fillMaxWidth(),
         )
