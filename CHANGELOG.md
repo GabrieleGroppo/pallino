@@ -18,6 +18,8 @@ Tests, docs, refactors and CI get no line.
 
 ## [Unreleased]
 
+## [0.27.0] - 2026-12-14
+
 ### Added
 
 - The eye on Timeline shows the day across all spaces and remembers your choice across tabs and app restarts.
