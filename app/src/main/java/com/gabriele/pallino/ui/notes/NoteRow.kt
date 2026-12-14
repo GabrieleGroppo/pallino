@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -22,7 +21,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.selected as isSelected
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -45,7 +43,7 @@ import com.gabriele.pallino.ui.theme.onCard
 import java.net.URI
 
 /**
- * A note in list view shows up to three lines of text, starting in bold, then its place and tags.
+ * The row grows with the note's opening text and, when available, its place, tags and date.
  * [selected] is null unless notes are being selected.
  */
 @OptIn(ExperimentalFoundationApi::class)
@@ -64,8 +62,6 @@ fun NoteRow(
         preview.isNotBlank() -> 2
         else -> 3
     }
-    val textHeight = with(LocalDensity.current) { 20.sp.toDp() * 3 + 3.dp }
-    val footerHeight = with(LocalDensity.current) { 18.sp.toDp().coerceAtLeast(14.dp) }
     val shape = RoundedCornerShape(18.dp)
     Row(
         Modifier
@@ -103,8 +99,7 @@ fun NoteRow(
             Modifier.weight(1f).then(if (n.type == NoteType.List) Modifier else Modifier.semantics { contentDescription = n.title }),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            // Reserve three lines even for short notes, scaling with the reader's font size.
-            Column(Modifier.height(textHeight), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     // nothing written yet: its name, faint
                     Text(
@@ -124,8 +119,8 @@ fun NoteRow(
                     fontFamily = NoteFamily, maxLines = 2, overflow = TextOverflow.Ellipsis,
                 )
             }
-            Row(
-                Modifier.fillMaxWidth().height(footerHeight),
+            if (showSpace || project != null || n.tags.isNotEmpty() || n.progress != null || date != null) Row(
+                Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {

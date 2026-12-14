@@ -33,8 +33,8 @@ Tests, docs, refactors and CI get no line.
 - Focus follows the project or Inbox picked in the menu, including Review today and Pallino's mood. The bar shows
   the selection without the “Ranked by importance” subtitle.
 - Notes and Bookmarks have separate chips with the same icons as Add. Each keeps its own filters.
-- Notes in list view have the same height, with up to three lines of text and one line for tags and details.
-  The creation date appears beside the tags in both list and grid views when available.
+- Note cards fit their contents and keep the same spacing after the last pinned note in both list and grid views.
+  Pins replace section headings. The creation date appears beside the tags when available.
 
 ### Fixed
 
