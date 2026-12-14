@@ -46,7 +46,7 @@ require(firebaseConfig == null || firebaseClient != null) {
 fun firebaseValue(value: Any?) = "\"" + (value?.toString() ?: "").replace("\\", "\\\\").replace("\"", "\\\"") + "\""
 
 android {
-    namespace = "com.gabriele.pallino"
+    namespace = "me.pallino"
     compileSdk = 37
 
     defaultConfig {

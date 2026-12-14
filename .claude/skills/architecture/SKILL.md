@@ -21,7 +21,7 @@ Read the reference for the part you're touching:
 
 ## Where things go
 
-Layer first, then domain (`notes`, `tasks`, `spaces`, `settings`, `search`…), under `com.gabriele.pallino`:
+Layer first, then domain (`notes`, `tasks`, `spaces`, `settings`, `search`…), under `me.pallino`:
 
 | Package | Holds | May import |
 |---------|-------|------------|

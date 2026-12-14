@@ -8,7 +8,7 @@ structural equality, in its state. Both are to be removed in phase 1 of `docs/MV
 
 `ui/<domain>/<Screen>ViewModel.kt`: `<Screen>UiState`, `<Screen>Action`, the ViewModel and its factory.
 `ui/<domain>/<Screen>Screen.kt`: `<Screen>Route`, `<Screen>Screen` and its private composables.
-Tests: `app/src/test/java/com/gabriele/pallino/ui/<domain>/<Screen>ViewModelTest.kt` and `<Screen>ScreenTest.kt`.
+Tests: `app/src/test/java/me/pallino/ui/<domain>/<Screen>ViewModelTest.kt` and `<Screen>ScreenTest.kt`.
 
 ## State and actions
 
