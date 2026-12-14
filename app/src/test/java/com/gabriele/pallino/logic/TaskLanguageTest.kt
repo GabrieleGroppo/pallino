@@ -19,6 +19,60 @@ class TaskLanguageTest {
     }
 
     @Test
+    fun personOnlyWithNothingBeforeTheAt() {
+        assertEquals("luca", TaskParse("Call @luca").who)
+        assertEquals("luca", TaskParse("@luca call the caterer").who)
+        // an email address is no one: it stays in the title, whole
+        val email = TaskParse("email a@b.com about invoice")
+        assertNull(email.who)
+        assertEquals("Email a@b.com about invoice", email.toTask(sid(0)).title)
+        assertEquals("anna", TaskParse("Write to a@b.com @anna").who)
+        assertNull(personTokenAtCursor("Write to a@b", 12))
+        assertEquals("an", personTokenAtCursor("Write to @an", 12))
+    }
+
+    @Test
+    fun nextWeekdayIsTheWholeDayAndNeverToday() {
+        val monday = java.time.LocalDateTime.of(2026, 12, 14, 9, 0)
+        val wednesday = monday.plusDays(2)
+        val t = TaskParse("Pay rent next monday", now = monday).toTask(sid(0))
+        assertEquals("Pay rent", t.title)
+        assertEquals(monday.toLocalDate().plusDays(7), t.day)
+        // the coming one when today is another day
+        assertEquals(wednesday.toLocalDate().plusDays(5), TaskParse("Pay rent next monday", now = wednesday).toTask(sid(0)).day)
+        assertEquals(7, dayOffset("next monday", monday.toLocalDate()))
+        assertEquals(4, dayOffset("next fri", monday.toLocalDate()))
+        // a weekday alone is still today's
+        assertEquals(monday.toLocalDate(), TaskParse("Pay rent monday", now = monday).toTask(sid(0)).day)
+        // in Italian, both ways round
+        for (written in listOf("Pagare l'affitto lunedì prossimo", "Pagare l'affitto il prossimo lunedì")) {
+            val it = TaskParse(written, now = monday).toTask(sid(0))
+            assertEquals(written, "Pagare l'affitto", it.title)
+            assertEquals(written, monday.toLocalDate().plusDays(7), it.day)
+        }
+        assertEquals(7, dayOffset("settimana prossima", monday.toLocalDate()))
+        // a deadline too
+        assertEquals(monday.toLocalDate().plusDays(4), TaskParse("Report by next friday", now = monday).toTask(sid(0)).deadline)
+    }
+
+    @Test
+    fun aDayThatDoesNotExistStaysInTheTitle() {
+        val now = java.time.LocalDateTime.of(2026, 12, 14, 9, 0)
+        for (written in listOf("Pay 31/02", "Pay 32/13", "Pay 31/04")) {
+            val p = TaskParse(written, now = now)
+            assertFalse(written, p.dateSet)
+            assertEquals(written, written, p.toTask(sid(0)).title)
+            assertNull(written, p.toTask(sid(0)).day)
+        }
+        assertFalse(TaskParse("Pay by 30/02", now = now).deadlineSet)
+        // one that exists is read as before; 29/02 is the next year that has it
+        assertEquals(java.time.LocalDate.of(2027, 2, 28), TaskParse("Pay 28/02", now = now).toTask(sid(0)).day)
+        assertEquals(java.time.LocalDate.of(2028, 2, 29), TaskParse("Pay 29/02", now = now).toTask(sid(0)).day)
+        // a valid day after an impossible one is still found
+        assertEquals(java.time.LocalDate.of(2027, 1, 5), TaskParse("Move 31/02 to 5/1", now = now).toTask(sid(0)).day)
+    }
+
+    @Test
     fun timeAndRemoval() {
         assertEquals("Call the notary tomorrow by friday !!! #docs at 9am", TaskParse(text).withTime("9am"))
         val cleared = TaskParse(text).withoutDate()
