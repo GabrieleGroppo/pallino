@@ -239,15 +239,20 @@ class FakeSettingsRepository(search: SearchPreferences = SearchPreferences()) : 
     val tasksPreferences = MutableStateFlow(com.gabriele.pallino.data.settings.TasksPreferences())
     override fun observeTasksPreferences() = tasksPreferences
     override suspend fun setTaskFilters(filters: com.gabriele.pallino.logic.TaskFilters) { tasksPreferences.value = tasksPreferences.value.copy(filters = filters) }
-    override suspend fun showInOverviews(space: SpaceId?, project: String?) {
+    override suspend fun setTimelineShowAll(enabled: Boolean) {
+        tasksPreferences.value = tasksPreferences.value.copy(timelineShowAll = enabled)
+    }
+    override suspend fun showInOverviews(space: SpaceId?, project: String?, fromTimeline: Boolean) {
         val chosen = project.takeIf { space != null }
-        tasksPreferences.value = tasksPreferences.value.let { it.copy(space = space, filters = it.filters.copy(project = chosen)) }
+        tasksPreferences.value = tasksPreferences.value.let {
+            it.copy(space = space, filters = it.filters.copy(project = chosen), timelineShowAll = it.timelineShowAll && !fromTimeline)
+        }
         notesPreferences.value = notesPreferences.value.let { it.copy(space = space, filters = it.filters.copy(project = chosen)) }
     }
     val notesPreferences = MutableStateFlow(com.gabriele.pallino.data.settings.NotesPreferences())
     override fun observeNotesPreferences() = notesPreferences
-    override suspend fun showSpace(space: SpaceId?) {
-        tasksPreferences.value = tasksPreferences.value.copy(space = space)
+    override suspend fun showSpace(space: SpaceId?, fromTimeline: Boolean) {
+        tasksPreferences.value = tasksPreferences.value.let { it.copy(space = space, timelineShowAll = it.timelineShowAll && !fromTimeline) }
         notesPreferences.value = notesPreferences.value.copy(space = space)
     }
     override suspend fun setNoteFilters(filters: com.gabriele.pallino.logic.NoteFilters) { notesPreferences.value = notesPreferences.value.copy(filters = filters) }

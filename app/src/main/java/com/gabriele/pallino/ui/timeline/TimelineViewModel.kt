@@ -20,6 +20,7 @@ import com.gabriele.pallino.data.settings.SettingsRepository
 import com.gabriele.pallino.data.spaces.SpaceRepository
 import com.gabriele.pallino.data.tasks.TaskRepository
 import com.gabriele.pallino.data.time.TodayRepository
+import com.gabriele.pallino.logic.NO_PROJECT
 import com.gabriele.pallino.logic.tasks.ObserveOthersTasks
 import com.gabriele.pallino.logic.tasks.OthersTasks
 import com.gabriele.pallino.logic.tasks.descendantsOf
@@ -29,6 +30,7 @@ import com.gabriele.pallino.logic.timeline.openByDay
 import com.gabriele.pallino.logic.timeline.planDay
 import com.gabriele.pallino.ui.common.Celebrations
 import com.gabriele.pallino.ui.common.Messages
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -49,11 +51,15 @@ data class TimelineUiState(
     val today: LocalDate = LocalDate.now(),
     /** The time it is, to the minute: where Now goes, and which task is going on. */
     val now: LocalDateTime = today.atStartOfDay(),
-    /** The space every overview shows (null: all). */
+    /** The space, project or Inbox shown on the line. */
     val space: Space? = null,
-    /** The day shown and its plan, for [space]. */
+    val project: Project? = null,
+    val inbox: Boolean = false,
+    /** The eye is on and there is a menu selection to return to. */
+    val showingAll: Boolean = false,
+    /** The day shown and its plan, for the current selection. */
     val plan: DayPlan = DayPlan(today),
-    /** How many open tasks each day has that has some, in [space]: the dots of the week and of the month. */
+    /** The open tasks in the selection, for the dots of the week and of the month. */
     val open: Map<LocalDate, Int> = emptyMap(),
     val spaces: Map<SpaceId, Space> = emptyMap(),
     val projectNames: Map<ProjectId, String> = emptyMap(),
@@ -68,12 +74,14 @@ data class TimelineUiState(
     val spaceDots: Boolean = false,
 )
 
-/** The open tasks of [day], in the space shown: a dot under it when there are some. */
+/** The open tasks of [day] in the selection: a dot under it when there are some. */
 fun TimelineUiState.openOn(day: LocalDate): Int = open[day] ?: 0
 
 sealed interface TimelineAction {
     /** A space picked on the dots (Labs), shown in every overview. */
     data class SpacePicked(val space: SpaceId) : TimelineAction
+    /** Look at every space on Timeline alone, or return to the menu selection. */
+    data class ShowAll(val enabled: Boolean) : TimelineAction
     /** Shows [day]'s plan, gone by or to come (today's again with today). */
     data class DayPicked(val day: LocalDate) : TimelineAction
     /** Ticks a task, with Undo; or unticks it. */
@@ -83,7 +91,7 @@ sealed interface TimelineAction {
 }
 
 /**
- * Timeline: what there is to do on a day, in the space the menu shows or in all of them, from the top of the day down,
+ * Timeline: what there is to do on a day, in the menu selection or across all spaces, from the top of the day down,
  * with the events of the phone's calendars chosen in Profile.
  */
 class TimelineViewModel(
@@ -127,17 +135,24 @@ class TimelineViewModel(
                 }
             }
 
-    val uiState: StateFlow<TimelineUiState> = combine(base, picked, settings.observeTasksPreferences(), shownCalendars, othersTasks?.invoke() ?: flowOf(OthersTasks())) { b, day, prefs, cal, others ->
+    val uiState: StateFlow<TimelineUiState> = combine(
+        base, picked, settings.observeTasksPreferences(), shownCalendars, othersTasks?.invoke() ?: flowOf(OthersTasks()),
+    ) { b, day, prefs, cal, others ->
         val now = b.now
         val shown = shownDay(day, b.today)
         val byId = b.tasks.associateBy { it.id }
-        val space = b.spaces.firstOrNull { it.id == prefs.space }
+        val selected = b.spaces.firstOrNull { it.id == prefs.space }
+        val space = selected.takeUnless { prefs.timelineShowAll }
+        val project = b.projects.firstOrNull { it.space == space?.id && it.id.value == prefs.filters.project }
+        val inbox = space != null && prefs.filters.project == NO_PROJECT
+        val filter = if (inbox) NO_PROJECT else project?.id?.value
         // someone else's time is theirs: neither in the plan nor taking time on the line
         val mine = b.tasks.filterNot(others::hides)
-        val plan = planDay(mine, shown, now, space?.id, cal.events)
+        val plan = planDay(mine, shown, now, space?.id, cal.events, filter)
         TimelineUiState(
             isLoading = false, today = b.today, now = now, space = space, plan = plan,
-            open = openByDay(mine, now, space?.id),
+            project = project, inbox = inbox, showingAll = prefs.timelineShowAll && selected != null,
+            open = openByDay(mine, now, space?.id, filter),
             spaces = b.spaces.associateBy { it.id }, projectNames = b.projects.associate { it.id to it.name },
             projectIcons = b.projects.associate { it.id to it.icon },
             parentTitles = plan.tasks.mapNotNull { t -> t.parentId?.let(byId::get)?.let { t.id to it.title } }.toMap(),
@@ -148,7 +163,16 @@ class TimelineViewModel(
 
     fun onAction(action: TimelineAction) {
         when (action) {
-            is TimelineAction.SpacePicked -> viewModelScope.launch { settings.showSpace(action.space) }
+            is TimelineAction.SpacePicked -> viewModelScope.launch { settings.showSpace(action.space, fromTimeline = true) }
+            is TimelineAction.ShowAll -> viewModelScope.launch {
+                try {
+                    settings.setTimelineShowAll(action.enabled)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    messages.show("Couldn’t save the Timeline view")
+                }
+            }
             is TimelineAction.DayPicked -> {
                 val today = uiState.value.today
                 picked.value = action.day.takeIf { it != today }?.let { Picked(it, today) }

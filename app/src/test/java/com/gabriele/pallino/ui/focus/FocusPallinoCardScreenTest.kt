@@ -46,15 +46,28 @@ class FocusPallinoCardScreenTest {
         rule.onNodeWithText("A deadline is close").assertExists()
         rule.onAllNodesWithText("Send the slides", substring = true).assertCountEquals(1) // in the list only, not on the card
         shot("focus")
-        // the title goes up with the ranking; Pallino and Review today stay
+        // Pallino and Review today stay as the ranking scrolls
         // on a task well inside the list: the last one is at its bottom edge, by the bar
         rule.onNodeWithText("Call the bank").performTouchInput { swipeUp() }
         rule.onNodeWithText("A deadline is close").assertIsDisplayed()
-        // where Focus is comes into the bar, as in Small
-        rule.onNodeWithText("Ranked by importance").assertIsDisplayed() // where Focus is, in the bar
+        rule.onNodeWithText("Ranked by importance", substring = true).assertDoesNotExist()
         shot("focus-scrolled")
         rule.onNodeWithText("Review today").assertIsDisplayed().performClick()
         rule.onNodeWithText("1 of 3").assertExists()
+    }
+
+    @Test fun focusShowsTheProjectAndReviewsOnlyItsTasks() {
+        val data = week()
+        val project = data.store.addProject(sid(0), "Conference")
+        data.store.addTask(Task(tid(0), sid(0), "Reserve hall", day = inDays(0), projectId = project.id))
+        data.store.showInOverviews(sid(0), project.id.value)
+        rule.setContent { FocusScreen(data, Toaster(), onNav = {}) }
+        rule.onNodeWithText("Conference").assertIsDisplayed()
+        rule.onNodeWithText("Reserve hall").assertIsDisplayed()
+        rule.onNodeWithText("Call the bank").assertDoesNotExist()
+        shot("focus-project")
+        rule.onNodeWithText("Review today").performClick()
+        rule.onNodeWithText("1 of 1").assertExists()
     }
 
     @Test fun withNothingForTodayThereIsNoReviewButton() {

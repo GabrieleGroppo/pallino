@@ -94,6 +94,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -113,6 +114,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -129,6 +132,7 @@ import com.gabriele.pallino.data.TaskId
 import com.gabriele.pallino.notify.Notifier
 import com.gabriele.pallino.notify.ReminderAlarms
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.rememberCoroutineScope
 import java.time.LocalDateTime
@@ -136,6 +140,9 @@ import com.gabriele.pallino.ui.common.LocalMessages
 import com.gabriele.pallino.ui.common.CelebrationLayer
 import com.gabriele.pallino.ui.common.CelebrationStage
 import com.gabriele.pallino.ui.common.LocalCelebrationStage
+import com.gabriele.pallino.ui.common.Mascot
+import com.gabriele.pallino.ui.common.PallinoMascot
+import com.gabriele.pallino.logic.focus.Mood
 import com.gabriele.pallino.ui.notes.PictureFiles
 import com.gabriele.pallino.ui.notes.LocalPictureFiles
 import com.gabriele.pallino.ui.notes.LocalDiagrams
@@ -351,18 +358,14 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
     // a reminder's notification was tapped: its task's page, with Back going to Add
     // (named apart from openTask above: the same name hid it, and a tapped reminder never opened its task)
     var reviewNow by remember { mutableStateOf(false) }
-    // the app was started by New task (the shortcut or the widget): nothing is drawn until Add is there, so the screen
-    // the app opens on isn't seen for a moment first
-    var startingNewTask by remember { mutableStateOf(open == Open.NewTask) }
+    var launching by remember { mutableStateOf(true) }
     // the first tab of the bar: the app opened after it was closed starts there, and Back ends there. Before what the
     // app was opened for (below), which may open another page
-    LaunchedEffect(app.isLoading, app.firstTab) {
-        if (!app.isLoading) navigation.start(screenOf(app.firstTab))
-    }
-    LaunchedEffect(open, app.isLoading, app.hasUser) {
-        if (open != null && !app.isLoading && app.hasUser) {
-            val hasDraft = capture.text.text.isNotBlank() || capture.body.text.isNotBlank()
-            val overview = screen in setOf(Screen.Capture, Screen.Tasks, Screen.Notes, Screen.Focus, Screen.Timeline, Screen.Archive, Screen.Templates)
+    LaunchedEffect(open, app.isLoading, app.firstTab, app.hasUser) {
+        if (app.isLoading) return@LaunchedEffect
+        navigation.start(screenOf(app.firstTab))
+        if (!app.hasUser) return@LaunchedEffect
+        if (open != null) {
             when (open) {
                 Open.App -> Unit
                 Open.NewTask -> openNewTask()
@@ -377,9 +380,22 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
                 }
                 Open.Pomodoro -> if (pomodoroModel != null) screen = Screen.Pomodoro
             }
-            startingNewTask = false
-            onOpened()
         }
+        // Subscribe only to the initial destination. Its StateFlow keeps this first result for the route,
+        // including a genuinely empty list. Later navigation and refreshes never bring the mascot back.
+        if (launching) {
+            when (screen) {
+                Screen.Tasks -> tasksModel.uiState.first { !it.isLoading }
+                Screen.Notes -> notesModel.uiState.first { !it.isLoading }
+                Screen.Focus -> focusModel.uiState.first { !it.isLoading }
+                Screen.Timeline -> timelineModel.uiState.first { !it.isLoading }
+                Screen.Capture -> captureModel.uiState.first { !it.isLoading }
+                Screen.Pomodoro -> pomodoroModel?.uiState?.first { !it.isLoading }
+                else -> Unit
+            }
+            launching = false
+        }
+        if (open != null) onOpened()
     }
 
     // Reminders need notifications: the first time one is set (a task with a time, or ";…"), the app asks.
@@ -504,13 +520,25 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
         LocalCelebrationStage provides stage,
     ) {
     Box(Modifier.fillMaxSize().background(Ink.Surface)) {
-        if (app.isLoading || (startingNewTask && app.hasUser)) Unit else if (!app.hasUser) WelcomeRoute(WelcomeViewModel.factory(container, BuildConfig.CLOUD_URL), toaster) else SideMenuHost(
+        if (app.isLoading || (launching && app.hasUser)) {
+            Box(Modifier.fillMaxSize().background(Brand.Beige), contentAlignment = Alignment.Center) {
+                PallinoMascot(
+                    Mood.Calm,
+                    Modifier.size(144.dp).background(Mascot.Night, CircleShape).padding(10.dp)
+                        .semantics { contentDescription = "Loading Pallino" },
+                )
+            }
+        } else if (!app.hasUser) WelcomeRoute(WelcomeViewModel.factory(container, BuildConfig.CLOUD_URL), toaster) else SideMenuHost(
             drawer = drawer,
             swipe = !gestures.held && screen in MENU_SCREENS,
             menu = {
                 SideMenuRoute(
                     sideMenuModel,
-                    section = if (screen == Screen.Notes) MenuSection.Notes else MenuSection.Tasks,
+                    section = when (screen) {
+                        Screen.Notes -> MenuSection.Notes
+                        Screen.Timeline -> MenuSection.Timeline
+                        else -> MenuSection.Tasks
+                    },
                     onClose = { scope.launch { drawer.close() } },
                     onOpenProfile = { screen = Screen.Profile },
                     onManageSpaces = { screen = Screen.Profile },

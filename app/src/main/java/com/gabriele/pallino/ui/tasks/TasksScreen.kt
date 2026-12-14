@@ -6,7 +6,6 @@ import com.gabriele.pallino.ui.pageSheet
 import com.gabriele.pallino.ui.common.rememberCollapsingHeaderState
 import com.gabriele.pallino.ui.common.collapsible
 import com.gabriele.pallino.ui.common.HoldPageGestures
-import com.gabriele.pallino.ui.common.OverviewTitle
 import com.gabriele.pallino.ui.menu.AddButton
 import com.gabriele.pallino.ui.menu.MenuActions
 import com.gabriele.pallino.ui.menu.MenuBar
@@ -220,7 +219,7 @@ fun TasksScreen(
         Column(Modifier.fillMaxSize().nestedScroll(collapsing.connection)) {
             // header
             Column(Modifier.statusBarsPadding()) {
-                // where it is in the bar; under it the page, and the note's filter, if any
+                // where it is is the bar's title, the page in the navigation: under it only the note's filter, if any
                 MenuBar(
                     h, title, collapsing.collapsed, menu.onMenu, menu.onSearch,
                     place = BarPlace(
@@ -228,12 +227,11 @@ fun TasksScreen(
                         projectIcon = spaceProjects.firstOrNull { it.id.value == filters.project }?.icon.orEmpty(),
                     ),
                 ) { filtersButton() }
-                Row(
+                if (filterNoteTitle != null) Row(
                     Modifier.collapsible(collapsing).padding(start = 24.dp, end = 20.dp, top = HeaderSizes.titleTop),
                     verticalAlignment = Alignment.Top,
                 ) {
                     Column(Modifier.weight(1f)) {
-                        OverviewTitle("Tasks", h, "")
                         if (filterNoteTitle != null) {
                             Pill(
                                 onClick = onClearNoteFilter,

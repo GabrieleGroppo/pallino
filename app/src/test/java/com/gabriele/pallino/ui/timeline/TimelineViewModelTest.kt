@@ -13,6 +13,7 @@ import com.gabriele.pallino.data.calendar.CalendarEvent
 import com.gabriele.pallino.data.calendar.CalendarId
 import com.gabriele.pallino.data.calendar.PhoneCalendar
 import com.gabriele.pallino.data.tid
+import com.gabriele.pallino.logic.NO_PROJECT
 import com.gabriele.pallino.logic.tasks.ObserveOthersTasks
 import com.gabriele.pallino.logic.timeline.TimelineItem
 import com.gabriele.pallino.ui.common.Messages
@@ -104,11 +105,11 @@ class TimelineViewModelTest {
         val model = model(r)
         assertNull(model.uiState.value.space)
         val all = model.uiState.value.plan.timeline
-        r.settings.showInOverviews(TimelineSamples.university.id, TimelineSamples.thesis.id.value)
+        r.settings.showInOverviews(TimelineSamples.university.id, null)
         runCurrent()
         var s = model.uiState.value
         assertEquals(TimelineSamples.university, s.space)
-        // the space's own tasks, whatever its project; the others only take their time
+        // the whole space, with the others only taking their time
         assertEquals(listOf(tid(10), tid(2)), s.plan.tasks.map { it.id })
         assertEquals(listOf(tid(1), tid(3), tid(4), tid(5), tid(6), tid(7), tid(8)), s.plan.blocks.filter { it.elsewhere }.map { it.task.id })
         assertEquals(all.filter { it !is TimelineItem.Block }, s.plan.timeline.filter { it !is TimelineItem.Block })
@@ -124,6 +125,87 @@ class TimelineViewModelTest {
         s = model.uiState.value
         assertNull(s.space)
         assertEquals(all, s.plan.timeline)
+    }
+
+    @Test fun theProjectAndInboxNarrowThePlanAndDotsButKeepTheOtherBlocks() = runTest {
+        val r = Repositories(day)
+        val model = model(r)
+        val all = model.uiState.value.plan
+        r.settings.showInOverviews(TimelineSamples.university.id, TimelineSamples.thesis.id.value)
+        runCurrent()
+        var s = model.uiState.value
+        assertEquals(TimelineSamples.thesis, s.project)
+        assertFalse(s.inbox)
+        assertEquals(listOf(tid(2)), s.plan.tasks.map { it.id })
+        assertEquals(90, s.plan.plannedMinutes)
+        assertEquals(mapOf(day to 1), s.open)
+        assertEquals(all.blocks.map { it.task.id }, s.plan.blocks.map { it.task.id })
+
+        r.settings.showInOverviews(TimelineSamples.university.id, NO_PROJECT)
+        runCurrent()
+        s = model.uiState.value
+        assertTrue(s.inbox)
+        assertNull(s.project)
+        assertEquals(listOf(tid(10)), s.plan.anytime.map { it.id })
+        assertTrue(s.plan.blocks.all { it.elsewhere })
+        assertEquals(0, s.plan.plannedMinutes)
+        assertEquals(mapOf(day to 1, day.plusDays(2) to 1), s.open)
+
+        // A project removed while Timeline is open falls back to the whole space.
+        r.settings.showInOverviews(TimelineSamples.university.id, TimelineSamples.thesis.id.value)
+        runCurrent()
+        r.projects.projects.value = emptyList()
+        runCurrent()
+        assertNull(model.uiState.value.project)
+        assertEquals(listOf(tid(10), tid(2)), model.uiState.value.plan.tasks.map { it.id })
+    }
+
+    @Test fun theEyeShowsEverySpaceOnThePickedDayWithoutChangingTheMenu() = runTest {
+        val r = Repositories(day)
+        r.settings.showInOverviews(TimelineSamples.university.id, TimelineSamples.thesis.id.value)
+        val model = model(r)
+        val tomorrow = day.plusDays(1)
+        model.onAction(TimelineAction.DayPicked(tomorrow))
+        runCurrent()
+        val filtered = model.uiState.value
+        assertTrue(filtered.plan.isEmpty)
+        model.onAction(TimelineAction.ShowAll(true))
+        runCurrent()
+        val all = model.uiState.value
+        assertTrue(all.showingAll)
+        assertNull(all.space)
+        assertNull(all.project)
+        assertEquals(tomorrow, all.plan.day)
+        assertEquals(listOf(tid(14), tid(13)), all.plan.tasks.map { it.id })
+        assertEquals(2, all.openOn(tomorrow))
+        assertEquals(TimelineSamples.university.id, r.settings.tasksPreferences.value.space)
+        assertEquals(TimelineSamples.thesis.id.value, r.settings.tasksPreferences.value.filters.project)
+        model.onAction(TimelineAction.ShowAll(false))
+        runCurrent()
+        assertEquals(filtered, model.uiState.value)
+        model.onAction(TimelineAction.ShowAll(true))
+        model.onAction(TimelineAction.SpacePicked(TimelineSamples.rotaract.id))
+        runCurrent()
+        assertFalse(model.uiState.value.showingAll)
+        assertEquals(TimelineSamples.rotaract, model.uiState.value.space)
+    }
+
+    @Test fun aNewTimelineRestoresTheEyeAndCanReturnToTheLatestMenuChoice() = runTest {
+        val r = Repositories(day)
+        r.settings.showInOverviews(TimelineSamples.university.id, TimelineSamples.thesis.id.value)
+        val first = model(r)
+        first.onAction(TimelineAction.ShowAll(true))
+        runCurrent()
+        r.settings.showInOverviews(TimelineSamples.personal.id, NO_PROJECT)
+        val reopened = model(r)
+        assertTrue(reopened.uiState.value.showingAll)
+        assertNull(reopened.uiState.value.space)
+        reopened.onAction(TimelineAction.ShowAll(false))
+        runCurrent()
+        val filtered = model(r).uiState.value
+        assertFalse(filtered.showingAll)
+        assertTrue(filtered.inbox)
+        assertEquals(TimelineSamples.personal, filtered.space)
     }
 
     @Test fun tickingStaysOnTheTimelineWithUndo() = runTest {

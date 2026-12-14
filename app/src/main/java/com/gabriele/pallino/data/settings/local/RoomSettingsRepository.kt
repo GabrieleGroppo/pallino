@@ -31,7 +31,7 @@ class RoomSettingsRepository(private val data: RoomStore) : SettingsRepository {
         )
     }
 
-    override suspend fun showSpace(space: SpaceId?) = data.edit { selectSpaceScope(space) }
+    override suspend fun showSpace(space: SpaceId?, fromTimeline: Boolean) = data.edit { selectSpaceScope(space, fromTimeline) }
 
     override suspend fun setNoteFilters(filters: NoteFilters) = data.edit { noteFilters = filters }
 
@@ -46,13 +46,16 @@ class RoomSettingsRepository(private val data: RoomStore) : SettingsRepository {
         TasksPreferences(
             space = overviewSpace, filters = taskFilters,
             swipeLeft = swipeLeft, reminderLead = reminderLead,
-            initials = initials, navigation = navigation, spaceDots = spaceDots,
+            initials = initials, navigation = navigation, spaceDots = spaceDots, timelineShowAll = timelineShowAll,
         )
     }
 
     override suspend fun setTaskFilters(filters: TaskFilters) = data.edit { taskFilters = filters }
 
-    override suspend fun showInOverviews(space: SpaceId?, project: String?) = data.edit { showInOverviews(space, project) }
+    override suspend fun setTimelineShowAll(enabled: Boolean) = data.edit { timelineShowAll = enabled }
+
+    override suspend fun showInOverviews(space: SpaceId?, project: String?, fromTimeline: Boolean) =
+        data.edit { showInOverviews(space, project, fromTimeline) }
 
     override fun observeCapturePreferences(): Flow<CapturePreferences> = data.observe {
         CapturePreferences(

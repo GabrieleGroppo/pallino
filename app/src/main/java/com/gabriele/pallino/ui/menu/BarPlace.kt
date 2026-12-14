@@ -28,8 +28,7 @@ import com.gabriele.pallino.ui.theme.Header
 
 /**
  * Where an overview is, in its bar: the [space] shown (null for all of them, [spaces]), the [project] picked in the
- * menu if any ([inbox] when it is the space's Inbox), and a word on what is there, not how many ([detail]: "Ranked by
- * importance", "#thesis", "Mon 14 Dec"; empty, nothing).
+ * menu if any ([inbox] when it is the space's Inbox), and optional [detail] such as "#thesis" or "Mon 14 Dec".
  */
 @Immutable
 data class BarPlace(

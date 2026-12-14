@@ -4,13 +4,12 @@ import com.gabriele.pallino.ui.pageSheet
 import com.gabriele.pallino.ui.menu.MenuActions
 import com.gabriele.pallino.ui.menu.MenuBar
 import com.gabriele.pallino.ui.menu.BarPlace
+import com.gabriele.pallino.ui.menu.TopOnNewChoice
 import com.gabriele.pallino.ui.spaces.SpaceRail
 import com.gabriele.pallino.ui.spaces.allSpacesBackground
 
 import com.gabriele.pallino.ui.common.rememberCollapsingHeaderState
-import com.gabriele.pallino.ui.common.collapsible
 import com.gabriele.pallino.ui.common.HoldPageGestures
-import com.gabriele.pallino.ui.common.OverviewTitle
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import java.time.LocalDate
 import com.gabriele.pallino.ui.*
@@ -156,8 +155,14 @@ private fun FocusList(
     val today = state.todayQueue.size
 
     val h = selectedSpace?.header ?: NeutralHeader
-    val place = BarPlace(selectedSpace, state.spaces, "Ranked by importance")
-    // scrolling the ranking takes the title up; Pallino, with Review today, stays
+    val place = BarPlace(
+        selectedSpace, state.spaces, detail = "",
+        project = if (state.inbox) "Inbox" else state.project?.name,
+        inbox = state.inbox, projectIcon = state.project?.icon.orEmpty(),
+    )
+    val scroll = rememberScrollState()
+    TopOnNewChoice(Triple(selectedSpace?.id, state.project?.id, state.inbox)) { scroll.scrollTo(0) }
+    // The space and project stay above Pallino as the ranking scrolls.
     val collapsing = rememberCollapsingHeaderState()
     Box(Modifier.fillMaxSize()) {
     // all the spaces: their colours behind the header, in Fireworks
@@ -170,11 +175,9 @@ private fun FocusList(
             })
         }
         Column(
-            Modifier.padding(start = 24.dp, end = 20.dp, top = HeaderSizes.titleTop, bottom = 16.dp),
+            Modifier.padding(start = 24.dp, end = 20.dp, top = 12.dp, bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp),
         ) {
-            // the space is in the bar, the big title says the page
-            OverviewTitle("Focus", h, "", Modifier.collapsible(collapsing))
             // Pallino, and beside it why it feels so with Review today (Tinder style) under: it stays as the ranking scrolls
             PallinoCard(state.pallino, h, forToday = today, onReview = onReview)
         }
@@ -184,7 +187,7 @@ private fun FocusList(
                 .weight(1f)
                 .fillMaxWidth()
                 .pageSheet()
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(scroll)
                 .padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 16.dp),
         ) {
             if (ranked.isEmpty()) {

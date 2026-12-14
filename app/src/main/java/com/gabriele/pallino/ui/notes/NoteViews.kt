@@ -84,7 +84,8 @@ fun TitleRule(color: Color, modifier: Modifier = Modifier) {
 @Composable
 fun NoteCard(
     n: NoteCardUi, space: Space, selected: Boolean? = null, onLongClick: (() -> Unit)? = null,
-    showSpace: Boolean = true, project: String? = null, projectIcon: ImageVector = AppIcons.Folder, onClick: () -> Unit,
+    showSpace: Boolean = true, project: String? = null, projectIcon: ImageVector = AppIcons.Folder,
+    date: String? = null, onClick: () -> Unit,
 ) {
     val c = space
     val bookmark = n.bookmark
@@ -190,7 +191,7 @@ fun NoteCard(
                     }
                 }
             }
-            if (tags.isNotEmpty()) {
+            if (tags.isNotEmpty() || date != null) {
                 Spacer(Modifier.height(8.dp))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     tags.forEach { t ->
@@ -199,6 +200,7 @@ fun NoteCard(
                             modifier = Modifier.background(Ink.Surface.copy(alpha = 0.6f), RoundedCornerShape(8.dp)).padding(horizontal = 6.dp, vertical = 2.dp),
                         )
                     }
+                    if (date != null) NoteDate(date, c, Modifier.align(Alignment.CenterVertically))
                 }
             }
             if (showSpace || project != null || progress != null) {
@@ -225,6 +227,12 @@ fun NoteCard(
     }
 }
 
+@Composable
+internal fun NoteDate(date: String, space: Space, modifier: Modifier = Modifier) {
+    Text(date, color = space.onCard.copy(alpha = 0.65f), fontSize = 12.sp, lineHeight = 16.sp,
+        maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = modifier)
+}
+
 /**
  * Where a note is, at the bottom of its card or row: its space's dot and name, with its [project] after it; or, where
  * the page is in that space already ([showSpace] false), the project alone with its folder, and nothing without one.
@@ -235,12 +243,12 @@ internal fun RowScope.NotePlace(c: Space, showSpace: Boolean, project: String?, 
     if (showSpace) {
         Box(Modifier.size(8.dp).background(c.main, CircleShape))
         Text(
-            if (project != null) "${c.name} · $project" else c.name, color = c.ink, fontSize = 12.sp, fontWeight = FontWeight.Medium,
+            if (project != null) "${c.name} · $project" else c.name, color = c.ink, fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.Medium,
             maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = modifier,
         )
     } else if (project != null) {
         Icon(projectIcon, null, tint = c.ink, modifier = Modifier.size(13.dp))
-        Text(project, color = c.ink, fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = modifier)
+        Text(project, color = c.ink, fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = modifier)
     } else {
         Spacer(modifier)
     }

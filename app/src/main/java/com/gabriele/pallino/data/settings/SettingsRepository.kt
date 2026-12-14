@@ -46,6 +46,8 @@ data class TasksPreferences(
     val navigation: NavigationPreferences = NavigationPreferences(),
     /** Labs: the dots of the spaces at the right edge, on Tasks, Focus and Timeline. */
     val spaceDots: Boolean = false,
+    /** The eye on Timeline shows all spaces, keeping the shared selection for the other tabs. */
+    val timelineShowAll: Boolean = false,
 )
 
 /** What Add needs: the space being written to ([currentSpace]), the quick toggles shown, the language of dictation and who the user is. */
@@ -76,9 +78,9 @@ interface SettingsRepository {
 
     /**
      * Shows [space] in every overview (null: all of them). A project or a tag chosen in the filters belongs to the space
-     * it was picked in, so it goes back to any.
+     * it was picked in, so it goes back to any. A pick [fromTimeline] also turns its eye off.
      */
-    suspend fun showSpace(space: SpaceId?)
+    suspend fun showSpace(space: SpaceId?, fromTimeline: Boolean = false)
 
     suspend fun setNoteFilters(filters: NoteFilters)
 
@@ -98,11 +100,13 @@ interface SettingsRepository {
 
     suspend fun setTaskFilters(filters: TaskFilters)
 
+    suspend fun setTimelineShowAll(enabled: Boolean)
+
     /**
      * The side menu's choice: [space] in every overview (null: all), and in it only the tasks and notes of [project]
-     * (an id, `NO_PROJECT` for those in none, or null for all).
+     * (an id, `NO_PROJECT` for those in none, or null for all). A pick [fromTimeline] also turns its eye off.
      */
-    suspend fun showInOverviews(space: SpaceId?, project: String?)
+    suspend fun showInOverviews(space: SpaceId?, project: String?, fromTimeline: Boolean = false)
 
     fun observeCapturePreferences(): Flow<CapturePreferences>
 
