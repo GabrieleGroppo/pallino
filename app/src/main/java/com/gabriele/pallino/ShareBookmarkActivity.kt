@@ -40,7 +40,7 @@ class ShareBookmarkActivity : ComponentActivity() {
             if (!state.isLoading) {
                 Appearance.theme = state.theme
                 Appearance.colour = state.colour
-                Appearance.materialYou = state.materialYou
+                Appearance.appTheme = state.appTheme
             }
             // the page is in the space's colour, as Add's header: dark icons only on the light grey of low colour
             SideEffect {

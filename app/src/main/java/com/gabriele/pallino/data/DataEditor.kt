@@ -1,5 +1,6 @@
 package com.gabriele.pallino.data
 
+import com.gabriele.pallino.data.settings.AppTheme
 import com.gabriele.pallino.data.ai.AiStep
 import com.gabriele.pallino.data.projects.MAX_PROJECTS
 import com.gabriele.pallino.data.spaces.MAX_PEOPLE
@@ -388,14 +389,15 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
             persistence?.setSetting("size", v.key)
         }
 
-    private var materialYouState = false
+    private var appThemeState = AppTheme.Default
 
-    /** Neutral colours from the phone's wallpaper (Android 12 and later); the UI applies it. */
-    var materialYou: Boolean
-        get() = materialYouState
+    /** The theme ([AppTheme]); the UI applies it. "materialYou" is still written, for the versions before themes. */
+    var appTheme: AppTheme
+        get() = appThemeState
         set(v) {
-            materialYouState = v
-            persistence?.setSetting("materialYou", v.toString())
+            appThemeState = v
+            persistence?.setSetting("appTheme", v.key)
+            persistence?.setSetting("materialYou", (v == AppTheme.MaterialYou).toString())
         }
 
     /**
@@ -722,7 +724,7 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
         notesLayoutState = NotesLayout.read(get("notesLayout"))
         timelineCalendarsState = readCalendars(get("timelineCalendars"))
         othersTasksState = get("othersTasks") == "true"
-        materialYouState = get("materialYou") == "true"
+        appThemeState = AppTheme.read(get("appTheme"), materialYou = get("materialYou") == "true")
         noteFontState = NoteFont.read(get("noteFont"))
         reminderLeadState = get("reminderLead").let { if (it == "off") null else it?.toIntOrNull() ?: 0 }
         summaryAtState = get("summary")?.let { runCatching { LocalTime.parse(it) }.getOrNull() }
@@ -805,7 +807,8 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
         put("notesLayout", notesLayoutState.key)
         put("timelineCalendars", encodeCalendars(timelineCalendarsState))
         put("othersTasks", othersTasksState.toString())
-        put("materialYou", materialYouState.toString())
+        put("appTheme", appThemeState.key)
+        put("materialYou", (appThemeState == AppTheme.MaterialYou).toString())
         put("noteFont", noteFontState.key)
         put("reminderLead", reminderLeadState?.toString() ?: "off")
         put("summary", summaryAtState?.toString() ?: "off")

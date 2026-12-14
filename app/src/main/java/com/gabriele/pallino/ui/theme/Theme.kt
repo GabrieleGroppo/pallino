@@ -7,6 +7,7 @@ import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -14,12 +15,13 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import com.gabriele.pallino.data.Space
+import com.gabriele.pallino.data.settings.AppTheme
 import com.gabriele.pallino.data.settings.ColourMode
 
 /**
  * Material's colours, for what the app takes from it as is (dialogs, menus, text fields, switches): the warm page and
  * text of [Ink] in both themes, with its cocoa (light) or beige (dark) as the main colour. With Material You they are
- * the wallpaper's, as [Ink]'s. The text is in [UiFamily] and the corners rounder than Material's ([PallinoShapes]).
+ * the wallpaper's, as [Ink]'s. The text is in the theme's [UiFamily] and the corners rounder than Material's ([PallinoShapes]).
  */
 @Composable
 fun PallinoTheme(content: @Composable () -> Unit) {
@@ -64,7 +66,7 @@ fun PallinoTheme(content: @Composable () -> Unit) {
             background = Ink.Surface,
             surface = Ink.Surface,
             surfaceVariant = Ink.Chip,
-            surfaceContainerLowest = Color.White,
+            surfaceContainerLowest = Ink.Elevated,
             surfaceContainerLow = Ink.Surface,
             surfaceContainer = Ink.Backdrop,
             surfaceContainerHigh = Ink.Elevated,
@@ -77,13 +79,17 @@ fun PallinoTheme(content: @Composable () -> Unit) {
             error = Ink.Danger,
         )
     }
-    MaterialTheme(colorScheme = colors, typography = PallinoTypography, shapes = PallinoShapes, content = content)
+    val theme = Appearance.appTheme
+    val typography = remember(theme) { typography(theme) }
+    MaterialTheme(colorScheme = colors, typography = typography, shapes = PallinoShapes, content = content)
 }
 
-/** Material's type scale, in [UiFamily]; the display sizes, the big titles, in [DisplayFamily]. */
-private val PallinoTypography: Typography = Typography().run {
-    fun TextStyle.ui() = copy(fontFamily = UiFamily)
-    fun TextStyle.display() = copy(fontFamily = DisplayFamily)
+/** Material's type scale, in the theme's [uiFamily]; the display sizes, the big titles, in its [displayFamily]. */
+private fun typography(theme: AppTheme): Typography = Typography().run {
+    val uiFamily = theme.uiFamily
+    val displayFamily = theme.displayFamily
+    fun TextStyle.ui() = copy(fontFamily = uiFamily)
+    fun TextStyle.display() = copy(fontFamily = displayFamily)
     Typography(
         displayLarge = displayLarge.display(), displayMedium = displayMedium.display(), displaySmall = displaySmall.display(),
         headlineLarge = headlineLarge.display(), headlineMedium = headlineMedium.ui(), headlineSmall = headlineSmall.ui(),

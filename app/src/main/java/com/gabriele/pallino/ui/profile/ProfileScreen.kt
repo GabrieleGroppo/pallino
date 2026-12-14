@@ -1,5 +1,6 @@
 package com.gabriele.pallino.ui.profile
 
+import com.gabriele.pallino.data.settings.AppTheme
 import com.gabriele.pallino.ui.pageSheet
 import com.gabriele.pallino.ui.common.rememberCollapsingHeaderState
 import com.gabriele.pallino.ui.common.collapsible
@@ -393,15 +394,20 @@ fun ProfileScreen(
 
             Spacer(Modifier.height(8.dp))
             Section("Appearance")
+            // Material You only where the phone has the wallpaper's colours (Android 12 and later)
+            ThemePicker(
+                AppTheme.entries.filter { it != AppTheme.MaterialYou || WallpaperColours.supported },
+                settings.appTheme,
+            ) { change { s -> s.copy(appTheme = it) } }
             OptionsCard(
-                "Theme",
-                "Light or dark lists, sheets and menus; headers keep their space's colour. System follows the phone.",
+                "Light or dark",
+                "Light or dark lists, sheets and menus, in every theme; headers keep their space's colour. System follows the phone.",
                 listOf(ThemeMode.System to "System", ThemeMode.Light to "Light", ThemeMode.Dark to "Dark"),
                 settings.theme,
             ) { change { s -> s.copy(theme = it) } }
             OptionsCard(
                 "Note font",
-                "The title and text of notes, written and read. Code is always in JetBrains Mono.",
+                "The title and text of notes, written and read. Theme's: the theme's own (Inter, or iA Writer Quattro in Typewriter). Code is always in JetBrains Mono.",
                 NoteFont.entries.map { it to it.label },
                 settings.noteFont,
                 wrap = true,
@@ -420,14 +426,6 @@ fun ProfileScreen(
                 listOf(UiSize.Standard to "Standard", UiSize.Small to "Small"),
                 settings.size,
             ) { change { s -> s.copy(size = it) } }
-            // the wallpaper's colours exist from Android 12: before it the switch would do nothing, so it isn't shown
-            if (WallpaperColours.supported) {
-                SettingSwitch(
-                    "Material You",
-                    "Lists, sheets, menus and the Focus and Profile header take their colours from your wallpaper. Spaces keep their own.",
-                    settings.materialYou,
-                ) { change { s -> s.copy(materialYou = it) } }
-            }
 
             Spacer(Modifier.height(8.dp))
             Section("Navigation")

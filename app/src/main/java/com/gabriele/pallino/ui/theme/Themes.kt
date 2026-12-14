@@ -1,0 +1,109 @@
+package com.gabriele.pallino.ui.theme
+
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontFamily
+import com.gabriele.pallino.data.settings.AppTheme
+
+/**
+ * A theme's neutral colours in one of light and dark: what [Ink] gives when Material You doesn't. Text, muted and faint
+ * stay at 4.5:1 or more on [surface] and [chip]; [outline] at 3:1 (checked in AppearanceTest for every theme).
+ */
+data class Neutrals(
+    val surface: Color,
+    val elevated: Color,
+    val text: Color,
+    val muted: Color,
+    val faint: Color,
+    val line: Color,
+    val chip: Color,
+    val outline: Color,
+    val handle: Color,
+    val neutralContainer: Color,
+    val accent: Color,
+    val onAccent: Color,
+    val backdrop: Color,
+    val toast: Color,
+    val danger: Color,
+)
+
+/** The header of Focus, Profile and "all spaces" in the theme, with white on it in both light and dark. */
+val AppTheme.neutralHeader: Color
+    get() = when (this) {
+        AppTheme.Typewriter -> Color(0xFF1B1B1B)
+        AppTheme.Pallino, AppTheme.MaterialYou -> Color(0xFF2B2019)
+    }
+
+/** The theme's neutrals, light or [dark]. Material You falls back on Pallino's where the phone has no wallpaper colours. */
+fun AppTheme.neutrals(dark: Boolean): Neutrals = when (this) {
+    AppTheme.Typewriter -> if (dark) TypewriterDark else TypewriterLight
+    AppTheme.Pallino, AppTheme.MaterialYou -> if (dark) PallinoDark else PallinoLight
+}
+
+private val PallinoLight = Neutrals(
+    surface = Color(0xFFFFFCF8), elevated = Color.White, text = Color(0xFF221A13), muted = Color(0xFF584C41),
+    faint = Color(0xFF74685C), line = Color(0xFFEFE8DF), chip = Color(0xFFF3EDE5), outline = Color(0xFF93877B),
+    handle = Color(0xFFD3C8BB), neutralContainer = Color(0xFFEDE4D8), accent = Color(0xFF2B2019), onAccent = Color.White,
+    backdrop = Color(0xFFF4EEE6), toast = Color(0xFF1E1712), danger = Color(0xFFB3261E),
+)
+
+private val PallinoDark = Neutrals(
+    surface = Color(0xFF16120F), elevated = Color(0xFF241E19), text = Color(0xFFF4EDE5), muted = Color(0xFFC4B8AB),
+    faint = Color(0xFF9A8D80), line = Color(0xFF2E2620), chip = Color(0xFF2B241E), outline = Color(0xFF7E7266),
+    handle = Color(0xFF4E443B), neutralContainer = Color(0xFF3A3129), accent = Color(0xFFE9D6BD), onAccent = Color(0xFF2B2019),
+    backdrop = Color(0xFF110E0B), toast = Color(0xFF3D342C), danger = Color(0xFFFF8A80),
+)
+
+// paper and ink: no warmth and no tint, the page a little off white as a sheet of paper
+private val TypewriterLight = Neutrals(
+    surface = Color(0xFFFBFBF8), elevated = Color.White, text = Color(0xFF141414), muted = Color(0xFF474747),
+    faint = Color(0xFF666666), line = Color(0xFFE7E7E2), chip = Color(0xFFF0F0EB), outline = Color(0xFF8A8A86),
+    handle = Color(0xFFCFCFCA), neutralContainer = Color(0xFFE3E3DE), accent = Color(0xFF1B1B1B), onAccent = Color.White,
+    backdrop = Color(0xFFF2F2EE), toast = Color(0xFF1B1B1B), danger = Color(0xFFB3261E),
+)
+
+private val TypewriterDark = Neutrals(
+    surface = Color(0xFF121212), elevated = Color(0xFF1E1E1E), text = Color(0xFFEDEDEA), muted = Color(0xFFBDBDB9),
+    faint = Color(0xFF8F8F8B), line = Color(0xFF2A2A2A), chip = Color(0xFF232323), outline = Color(0xFF777773),
+    handle = Color(0xFF474745), neutralContainer = Color(0xFF333333), accent = Color(0xFFEDEDEA), onAccent = Color(0xFF141414),
+    backdrop = Color(0xFF0C0C0C), toast = Color(0xFF333333), danger = Color(0xFFFF8A80),
+)
+
+/** The app's own text (not notes) in the theme. */
+val AppTheme.uiFamily: FontFamily
+    get() = when (this) {
+        AppTheme.Typewriter -> QuattroFamily
+        AppTheme.Pallino, AppTheme.MaterialYou -> InterFamily
+    }
+
+/** The big titles of the overviews and of the welcome screen in the theme. */
+val AppTheme.displayFamily: FontFamily
+    get() = when (this) {
+        AppTheme.Typewriter -> QuattroFamily
+        AppTheme.Pallino, AppTheme.MaterialYou -> LiterataFamily
+    }
+
+/** Notes in the theme, unless another typeface is chosen for them. */
+val AppTheme.noteFamily: FontFamily
+    get() = when (this) {
+        AppTheme.Typewriter -> QuattroFamily
+        AppTheme.Pallino, AppTheme.MaterialYou -> InterFamily
+    }
+
+/** The theme's name in Profile. */
+val AppTheme.label: String
+    get() = when (this) {
+        AppTheme.Pallino -> "Pallino"
+        AppTheme.Typewriter -> "Typewriter"
+        AppTheme.MaterialYou -> "Material You"
+    }
+
+/** What a theme's preview in Profile is drawn with: its page, text, chip and main colour, light or [dark]. */
+data class ThemePreview(val surface: Color, val text: Color, val chip: Color, val accent: Color, val header: Color)
+
+/** [ThemePreview] of the theme, whichever is chosen now; Material You with the wallpaper's colours, if the phone has some. */
+fun AppTheme.preview(dark: Boolean): ThemePreview {
+    val you = Appearance.wallpaper?.takeIf { this == AppTheme.MaterialYou }?.let { if (dark) it.dark else it.light }
+    if (you != null) return ThemePreview(you.surface, you.onSurface, you.surfaceContainerHigh, you.primary, Appearance.wallpaper!!.light.primary)
+    val n = neutrals(dark)
+    return ThemePreview(n.surface, n.text, n.chip, n.accent, neutralHeader)
+}

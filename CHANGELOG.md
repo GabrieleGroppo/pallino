@@ -20,6 +20,9 @@ Tests, docs, refactors and CI get no line.
 
 ### Added
 
+- Themes, in Profile → Appearance, each shown as a small page of itself: Pallino (paper and cocoa, serif titles and
+  Inter), Typewriter (paper and ink, all in iA Writer Quattro) and Material You (the wallpaper's colours, from
+  Android 12). A theme sets the app's colours and typefaces, in light and dark alike; spaces keep their colours.
 - Projects have an icon, in place of the folder wherever a project shows (the side menu, the rows of tasks and notes,
   Add, the editors, a task's page): a new project gets the one its name suggests, in English or Italian ("Exams",
   "Tesi" a graduation cap, "Viaggio" a plane), and in the space's settings a tap on a project changes it, or takes it
@@ -39,6 +42,9 @@ Tests, docs, refactors and CI get no line.
 
 ### Changed
 
+- Material You is one of the themes instead of a switch: who had it on finds it chosen. Light or dark is a choice of
+  its own, for every theme.
+- Notes are in the theme's typeface ("Theme's", the new default) unless another is chosen for them; one chosen before stays.
 - The database goes from version 15 to 16 (a project's icon), migrated automatically as the app starts. Backups keep
   the icon in a field of their own, which earlier versions leave aside.
 - With all spaces shown, Tasks and Notes are titled "All spaces", as in the menu and as a space is titled with its name, instead of "All tasks" and "All notes".

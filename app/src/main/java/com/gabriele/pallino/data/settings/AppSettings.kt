@@ -21,8 +21,8 @@ data class AppSettings(
     val colour: ColourMode = ColourMode.Default,
     /** Standard, or small: the top of the screens takes less room. */
     val size: UiSize = UiSize.Standard,
-    /** Material You: the lists, sheets and menus take their colours from the phone's wallpaper (Android 12 and later). */
-    val materialYou: Boolean = false,
+    /** The theme: its colours and typefaces (Material You takes the colours from the phone's wallpaper). */
+    val appTheme: AppTheme = AppTheme.Default,
     /** The typeface of notes. */
     val noteFont: NoteFont = NoteFont.Default,
     val swipeLeft: SwipeAction = SwipeAction.Snooze,

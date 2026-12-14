@@ -2,6 +2,8 @@ package com.gabriele.pallino.ui.theme
 
 import com.gabriele.pallino.data.*
 import com.gabriele.pallino.data.settings.ColourMode
+import com.gabriele.pallino.data.settings.AppTheme
+import com.gabriele.pallino.data.settings.NoteFont
 
 import com.gabriele.pallino.ui.theme.*
 import androidx.compose.material3.darkColorScheme
@@ -21,7 +23,7 @@ class AppearanceTest {
         Appearance.theme = ThemeMode.System
         Appearance.systemDark = false
         Appearance.colour = ColourMode.High
-        Appearance.materialYou = false
+        Appearance.appTheme = AppTheme.Pallino
         Appearance.wallpaper = null
     }
 
@@ -42,7 +44,8 @@ class AppearanceTest {
     }
 
     @Test
-    fun textReadsOnEveryNeutralInBothThemes() {
+    fun textReadsOnEveryNeutralInBothThemes() = AppTheme.entries.forEach { theme ->
+        Appearance.appTheme = theme
         for (dark in listOf(false, true)) {
             Appearance.theme = if (dark) ThemeMode.Dark else ThemeMode.Light
             for (bg in listOf(Ink.Surface, Ink.Elevated, Ink.Chip, Ink.Backdrop)) {
@@ -55,8 +58,27 @@ class AppearanceTest {
             assertTrue("Wordmark, dark=$dark", contrast(Ink.Wordmark, Ink.Elevated) >= 4.5f)
             assertTrue("OnAccent, dark=$dark", contrast(Ink.OnAccent, Ink.Accent) >= 7f)
             assertTrue("Accent on the page, dark=$dark", contrast(Ink.Accent, Ink.Surface) >= 3f)
-            assertTrue("Outline, dark=$dark", contrast(Ink.Outline, Ink.Surface) >= 3f)
+            assertTrue("Outline, $theme dark=$dark", contrast(Ink.Outline, Ink.Surface) >= 3f)
+            assertTrue("white on the neutral header, $theme dark=$dark", contrast(Color.White, Ink.Neutral) >= 7f)
+            assertTrue("white on a message, $theme dark=$dark", contrast(Color.White, Ink.Toast) >= 7f)
         }
+    }
+
+    @Test
+    fun eachThemeHasItsTypefacesAndNotesFollowItUnlessAnotherIsChosen() {
+        Appearance.noteFont = NoteFont.Theme
+        Appearance.appTheme = AppTheme.Typewriter
+        assertEquals(QuattroFamily, UiFamily)
+        assertEquals(QuattroFamily, DisplayFamily)
+        assertEquals(QuattroFamily, NoteFamily)
+        Appearance.appTheme = AppTheme.Pallino
+        assertEquals(InterFamily, UiFamily)
+        assertEquals(LiterataFamily, DisplayFamily)
+        assertEquals(InterFamily, NoteFamily)
+        Appearance.noteFont = NoteFont.Literata
+        Appearance.appTheme = AppTheme.Typewriter
+        assertEquals(LiterataFamily, NoteFamily) // the font chosen for the notes stays
+        Appearance.noteFont = NoteFont.Theme
     }
 
     @Test
@@ -168,7 +190,7 @@ class AppearanceTest {
     @Test
     fun materialYouTakesTheWallpapersColoursOnlyWhenOnAndAvailable() {
         val before = Ink.Surface
-        Appearance.materialYou = true // a phone before Android 12: no wallpaper colours, nothing changes
+        Appearance.appTheme = AppTheme.MaterialYou // a phone before Android 12: no wallpaper colours, nothing changes
         assertEquals(before, Ink.Surface)
         Appearance.wallpaper = wallpaper
         assertEquals(wallpaper.light.surface, Ink.Surface)
@@ -176,14 +198,14 @@ class AppearanceTest {
         Appearance.theme = ThemeMode.Dark
         assertEquals(wallpaper.dark.surface, Ink.Surface)
         assertEquals(wallpaper.light.primary, Ink.Neutral) // the header with white on it is the same in both themes
-        Appearance.materialYou = false
+        Appearance.appTheme = AppTheme.Pallino
         assertEquals(DarkSurfaceForTest, Ink.Surface)
     }
 
     @Test
     fun textReadsOnTheWallpapersColoursInBothThemes() {
         Appearance.wallpaper = wallpaper
-        Appearance.materialYou = true
+        Appearance.appTheme = AppTheme.MaterialYou
         for (dark in listOf(false, true)) {
             Appearance.theme = if (dark) ThemeMode.Dark else ThemeMode.Light
             for (bg in listOf(Ink.Surface, Ink.Elevated, Ink.Chip, Ink.Backdrop, Ink.NeutralContainer)) {

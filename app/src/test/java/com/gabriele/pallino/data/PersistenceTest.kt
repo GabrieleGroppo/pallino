@@ -1,5 +1,6 @@
 package com.gabriele.pallino.data
 
+import com.gabriele.pallino.data.settings.AppTheme
 import com.gabriele.pallino.ui.theme.*
 import android.content.ContentValues
 import android.content.Context
@@ -299,7 +300,8 @@ class PersistenceTest {
         try {
             val a = editor(db())
             assertEquals(ThemeMode.System, a.theme)
-            assertEquals(NoteFont.Inter, a.noteFont)
+            assertEquals(NoteFont.Theme, a.noteFont)
+            assertEquals(AppTheme.Pallino, a.appTheme)
             a.theme = ThemeMode.Dark
             assertEquals(ColourMode.Low, a.colour) // low colour until another is chosen
             assertEquals(UiSize.Standard, a.size)
@@ -312,7 +314,7 @@ class PersistenceTest {
             a.timelineCalendars = calendars
             assertFalse(a.othersTasks)
             a.othersTasks = true
-            a.materialYou = true
+            a.appTheme = AppTheme.MaterialYou
             a.noteFont = NoteFont.Literata
             Appearance.theme = ThemeMode.System // as if the app had been closed
             Appearance.colour = ColourMode.Low
@@ -330,8 +332,9 @@ class PersistenceTest {
             assertEquals("[\"LOCAL|Phone|#3\",\"com.google|ada@example.com|ada@example.com\"]", b.settingsSnapshot()["timelineCalendars"])
             assertTrue(b.othersTasks)
             assertEquals("true", b.settingsSnapshot()["othersTasks"])
-            assertTrue(b.materialYou)
-            assertEquals("true", b.settingsSnapshot()["materialYou"])
+            assertEquals(AppTheme.MaterialYou, b.appTheme)
+            assertEquals("you", b.settingsSnapshot()["appTheme"])
+            assertEquals("true", b.settingsSnapshot()["materialYou"]) // what a version before themes reads
             assertEquals(NoteFont.Literata, b.noteFont)
             assertEquals("literata", b.settingsSnapshot()["noteFont"])
             b.eraseAll()
@@ -341,8 +344,8 @@ class PersistenceTest {
             assertEquals(NotesLayout.Grid, b.notesLayout)
             assertTrue(b.timelineCalendars.isEmpty())
             assertFalse(b.othersTasks)
-            assertFalse(b.materialYou)
-            assertEquals(NoteFont.Inter, b.noteFont)
+            assertEquals(AppTheme.Pallino, b.appTheme)
+            assertEquals(NoteFont.Theme, b.noteFont)
         } finally {
             Appearance.theme = ThemeMode.System
             Appearance.colour = ColourMode.Low

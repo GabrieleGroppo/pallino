@@ -755,17 +755,25 @@ come sono. Le misure sono in `HeaderSizes` (`ui/theme`), la barra in `MenuBar` e
 grande in `OverviewTitle` (`ui/common`; Archive e Templates, senza barra, lo tengono più piccolo). Si salva come
 `size` (`standard`, `small`).
 
-**Material You**: Profilo → *Appearance* → *Material You* (solo da Android 12, prima l'interruttore non c'è).
-Pagine, fogli, menu, schede, testo e controlli neutri prendono i colori dello sfondo del telefono, nel tema chiaro o
-scuro; l'intestazione di Focus e Profilo diventa il colore principale dello sfondo, con il bianco sopra. Gli spazi
-tengono i loro colori. Nel codice `WallpaperColours` legge i colori all'apertura (cambiare sfondo ricrea l'attività)
-e `Ink` li usa al posto dei propri finché l'interruttore è acceso; spento, tutto torna come prima. La scelta è salvata
-nel database e nel backup.
+**Temi**: Profilo → *Appearance* → *Theme*, tre schede con l'anteprima di ciascuno (un titolo nel suo font, i suoi
+colori), sopra *Light or dark*, che vale per tutti. Un tema decide i colori neutri (pagine, fogli, menu, schede, testo,
+controlli) e i font dell'app; gli spazi tengono i loro colori in ogni tema.
+- **Pallino** (il default): carta e cacao, dal beige e dal marrone del marchio; titoli in Literata, testo in Inter.
+- **Typewriter**: carta e inchiostro, quasi bianco e nero; tutta l'app in iA Writer Quattro.
+- **Material You** (solo da Android 12, prima la scheda non c'è): pagine, fogli, menu e controlli neutri prendono i
+  colori dello sfondo del telefono; l'intestazione di Focus e Profilo diventa il suo colore principale, con il bianco
+  sopra; i font sono quelli di Pallino. `WallpaperColours` legge i colori all'apertura (cambiare sfondo ricrea l'attività).
 
-**Font delle note**: Profilo → *Appearance* → *Note font*: **Inter** (il default), **Atkinson Hyperlegible**,
+Nel codice `AppTheme` (`data/settings`) è la scelta, `ui/theme/Themes.kt` i colori (`Neutrals`, chiari e scuri) e i
+font di ciascuno, che `Ink`, `UiFamily`, `DisplayFamily` e la tipografia di Material leggono. Si salva come
+`appTheme` (`pallino`, `typewriter`, `you`), nel database e nel backup; si scrive ancora anche `materialYou`, che
+leggono le versioni di prima dei temi, e chi aveva acceso quell'interruttore si ritrova nel tema Material You.
+
+**Font delle note**: Profilo → *Appearance* → *Note font*: **Theme's** (il default: quello del tema, Inter o in
+Typewriter iA Writer Quattro), **Inter**, **Atkinson Hyperlegible**,
 **Literata** (serif da lettura), **iA Writer Quattro** o **System** (quello del telefono, com'era prima). Vale per il
-titolo e il testo delle note, nell'editor, nell'anteprima e nelle schede; il resto dell'app resta col font del
-telefono. Ogni nome nel Profilo è scritto nel suo font. Il codice è sempre in **JetBrains Mono**. I font sono inclusi
+titolo e il testo delle note, nell'editor, nell'anteprima e nelle schede; il resto dell'app ha il font del tema.
+Un font scelto per le note resta cambiando tema. Ogni nome nel Profilo è scritto nel suo font. Il codice è sempre in **JetBrains Mono**. I font sono inclusi
 nell'app (licenza SIL OFL 1.1, testi in `app/src/main/assets/licenses/fonts`): circa 2,6 MB, Inter e Literata
 ridotti all'alfabeto latino, al greco e ai simboli comuni (il resto lo disegna il font del telefono). I titoli delle
 note scendono di un gradino alla volta sotto il titolo: `#` 23, `##` 20, `###` 18, da `####` in giù come il testo ma
@@ -816,7 +824,7 @@ stile Tinder) su quello che resta di oggi.
 Android, senza permessi; si salva quadrata e piccola sul telefono, non va nei backup; dal cerchio la si cambia o
 toglie), nome e cognome (toccandoli si apre la pagina **Profilo**, dove si cambiano e si salvano con *Save*), numeri di
 task e note, riepilogo per spazio, **Known locations** (luoghi riconosciuti dopo `at`), **Reminders**, **Appearance**
-(tema, Colour, Size e Material You), i quick toggles di Add, **Pallino Cloud**, **Labs** (la provetta accanto al titolo della sezione: Space
+(tema, chiaro o scuro, Colour e Size), i quick toggles di Add, **Pallino Cloud**, **Labs** (la provetta accanto al titolo della sezione: Space
 schedule e Space dots), e in fondo la versione installata
 ("X.Y.Z+build.N", per esempio "0.15.0+build.130").
 
@@ -897,7 +905,7 @@ Sezione **Data**:
 - *Erase all data*: cancella task, note e preferenze di questo telefono, esce da Pallino Cloud (l'account resta) e
   riporta alla schermata di benvenuto.
 
-Tutte le preferenze (utente, spazio, quick toggles, tema, Colour, Size, Material You, spazio e filtri di Tasks, filtri salvati di Notes) sono salvate nel database.
+Tutte le preferenze (utente, spazio, quick toggles, tema, chiaro o scuro, Colour, Size, spazio e filtri di Tasks, filtri salvati di Notes) sono salvate nel database.
 
 **Voce** (solo per le task: il dettato delle note non è ancora pronto, e in modalità Note il microfono non c'è):
 tieni premuto il microfono e rilascia, oppure scorri in su per bloccarlo, o tocca una volta per la
