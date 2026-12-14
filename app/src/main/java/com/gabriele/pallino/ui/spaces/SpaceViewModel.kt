@@ -113,6 +113,8 @@ sealed interface SpaceAction {
     data class PersonRemoved(val name: String) : SpaceAction
     data class ProjectAdded(val name: String) : SpaceAction
     data class ProjectRenamed(val id: ProjectId, val name: String) : SpaceAction
+    /** The project's icon, by its key ([com.gabriele.pallino.logic.projects.ProjectIconKeys]); empty for none. */
+    data class ProjectIconChanged(val id: ProjectId, val icon: String) : SpaceAction
     /** Into the trash, with Undo. */
     data class ProjectDeleted(val id: ProjectId) : SpaceAction
 }
@@ -194,6 +196,7 @@ class SpaceViewModel(
                     }
                 }
                 is SpaceAction.ProjectRenamed -> projects.rename(action.id, action.name)
+                is SpaceAction.ProjectIconChanged -> projects.setIcon(action.id, action.icon)
                 is SpaceAction.ProjectDeleted -> {
                     val named = s.projects.firstOrNull { it.project.id == action.id }?.let { qualifiedProjectName(space.name, it.project.name) }
                     deleted(if (named == null) "Project deleted" else "$named deleted", projects.delete(action.id))

@@ -121,6 +121,8 @@ class FakeNoteRepository(notes: List<Note> = emptyList()) : NoteRepository {
     override suspend fun saveAsTemplate(id: NoteId) = notes.value.firstOrNull { it.id == id && !it.isTemplate }?.let { add(it.copy(type = NoteType.Template)) }
     override suspend fun useTemplate(id: NoteId) = notes.value.firstOrNull { it.id == id && it.isTemplate }?.let { add(it.copy(type = NoteType.Note)) }
     override suspend fun toggleTodo(id: NoteId, line: Int) = change(id) { it.copy(body = com.gabriele.pallino.logic.notes.tickedTodo(it.body, line)) }
+    override suspend fun addTaskBlock(id: NoteId, at: Int, task: TaskId) =
+        change(id) { it.copy(body = com.gabriele.pallino.logic.notes.withTaskBlockAt(it.body, at, task, "Task").first) }
 }
 
 class FakeSpaceRepository(spaces: List<Space> = emptyList()) : SpaceRepository {
@@ -181,6 +183,10 @@ class FakeProjectRepository(projects: List<Project> = emptyList()) : ProjectRepo
     }
     override suspend fun rename(id: ProjectId, name: String): Boolean {
         projects.value = projects.value.map { if (it.id == id) it.copy(name = name.trim()) else it }
+        return true
+    }
+    override suspend fun setIcon(id: ProjectId, icon: String): Boolean {
+        projects.value = projects.value.map { if (it.id == id) it.copy(icon = icon) else it }
         return true
     }
     override suspend fun delete(id: ProjectId): Long? { projects.value = projects.value.filterNot { it.id == id }; return 1L }
@@ -245,6 +251,16 @@ class FakeSettingsRepository(search: SearchPreferences = SearchPreferences()) : 
         notesPreferences.value = notesPreferences.value.copy(space = space)
     }
     override suspend fun setNoteFilters(filters: com.gabriele.pallino.logic.NoteFilters) { notesPreferences.value = notesPreferences.value.copy(filters = filters) }
+    /** The filters of the tab of Notes not shown, as [showNotesTab] keeps them. */
+    var otherNotesTab: com.gabriele.pallino.logic.NoteFilters? = null
+    override suspend fun showNotesTab(tab: com.gabriele.pallino.logic.NoteKind) {
+        val now = notesPreferences.value.filters
+        val to = com.gabriele.pallino.logic.notesTab(tab)
+        if (com.gabriele.pallino.logic.notesTab(now.kind) == to) return setNoteFilters(now.copy(kind = to))
+        val left = otherNotesTab
+        otherNotesTab = now.leaving
+        setNoteFilters(now.inTab(tab, left))
+    }
     override suspend fun setNotesLayout(layout: com.gabriele.pallino.data.settings.NotesLayout) { notesPreferences.value = notesPreferences.value.copy(layout = layout) }
     override suspend fun updateSavedNoteFilters(
         change: (com.gabriele.pallino.data.settings.SavedNoteFilters) -> com.gabriele.pallino.data.settings.SavedNoteFilters,
@@ -252,9 +268,9 @@ class FakeSettingsRepository(search: SearchPreferences = SearchPreferences()) : 
     val settings = MutableStateFlow(com.gabriele.pallino.data.settings.AppSettings())
     override fun observeSettings() = settings
     override suspend fun getSettings() = settings.value
-    /** The space [applyOpeningSpace] picks, as the schedules would. */
+    /** The space [openSpaceOf] opens, as a notification's task would. */
     var openingSpace: SpaceId? = null
-    override suspend fun applyOpeningSpace(task: TaskId?): SpaceId? = openingSpace
+    override suspend fun openSpaceOf(task: TaskId): SpaceId? = openingSpace
     override suspend fun updateSettings(change: (com.gabriele.pallino.data.settings.AppSettings) -> com.gabriele.pallino.data.settings.AppSettings) {
         settings.value = change(settings.value)
     }

@@ -184,12 +184,13 @@ class NoteWritingComfortScreenTest {
     }
 
     @Test fun nearTheEndThePreviewShowsTheCursorsBlockWithTheEndOfTheNote() {
-        open(long, kept = NoteCursor(nearTheEnd), locked = true)
-        rule.waitUntil(5_000) { rule.onAllNodesWithText("Paragraph 70 of the thesis notes.").fetchSemanticsNodes().isNotEmpty() }
-        rule.onNodeWithText("Paragraph 70 of the thesis notes.").assertIsDisplayed()
+        // read, the paragraphs have room between them: near the end is a few from the last
+        open(long, kept = NoteCursor(long.indexOf("Paragraph 76")), locked = true)
+        rule.waitUntil(5_000) { rule.onAllNodesWithText("Paragraph 76 of the thesis notes.").fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithText("Paragraph 76 of the thesis notes.").assertIsDisplayed()
         rule.onNodeWithText("Paragraph 80 of the thesis notes.").assertIsDisplayed()
         // as high as the end of the text lets it go: the paragraphs before it are in sight too
-        rule.onNodeWithText("Paragraph 66 of the thesis notes.").assertIsDisplayed()
+        rule.onNodeWithText("Paragraph 72 of the thesis notes.").assertIsDisplayed()
     }
 
     /** The block of the preview with [text] is in the upper half of the room, under the bar, with what comes before it above. */

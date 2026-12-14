@@ -101,7 +101,7 @@ class NoteExtractionTest {
                 try { awaitCancellation() } finally { cancelled = true }
             }
         }
-        val settings = FakeSettingsRepository().apply { this.settings.value = AppSettings(extractionMode = ExtractionMode.Ai) }
+        val settings = FakeSettingsRepository().apply { this.settings.value = AppSettings(aiMode = AiMode.OnDevice) }
         val tasks = FakeTaskRepository()
         val model = model(FakeNoteRepository(listOf(note)), tasks, settings, provider)
         model.onAction(NoteAction.ExtractTasks); runCurrent()
@@ -119,7 +119,7 @@ class NoteExtractionTest {
             override suspend fun extractTasks(engine: AiEngine, request: TaskExtractionRequest): AiExtraction = awaitCancellation()
         }
         val settings = FakeSettingsRepository().apply {
-            this.settings.value = AppSettings(extractionMode = ExtractionMode.Ai, cloudAiSteps = setOf(AiStep.TaskExtraction))
+            this.settings.value = AppSettings(aiMode = AiMode.Cloud)
         }
         val model = model(FakeNoteRepository(listOf(note)), FakeTaskRepository(), settings, provider)
         model.onAction(NoteAction.ExtractTasks); runCurrent()
@@ -128,7 +128,7 @@ class NoteExtractionTest {
         model.dismissExtraction(); runCurrent()
         assertFalse(model.uiState.value.extractingInCloud)
         // on the phone, or with the rules, it isn't the cloud
-        settings.settings.value = settings.settings.value.copy(cloudAiSteps = emptySet())
+        settings.settings.value = settings.settings.value.copy(aiMode = AiMode.OnDevice)
         model.onAction(NoteAction.ExtractTasks); runCurrent()
         assertTrue(model.uiState.value.extracting)
         assertFalse(model.uiState.value.extractingInCloud)
@@ -136,7 +136,7 @@ class NoteExtractionTest {
     }
 
     @Test fun missingModelIsRecoverableWithExplicitRules() = runTest {
-        val settings = FakeSettingsRepository().apply { this.settings.value = AppSettings(extractionMode = ExtractionMode.Ai) }
+        val settings = FakeSettingsRepository().apply { this.settings.value = AppSettings(aiMode = AiMode.OnDevice) }
         val model = model(FakeNoteRepository(listOf(note)), FakeTaskRepository(), settings)
         model.onAction(NoteAction.ExtractTasks); runCurrent()
         assertEquals(AiExtraction.Unavailable, model.uiState.value.extractionProblem)

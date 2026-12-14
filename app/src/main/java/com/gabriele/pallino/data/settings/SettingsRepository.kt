@@ -5,6 +5,7 @@ import com.gabriele.pallino.data.SpaceId
 import com.gabriele.pallino.data.TaskId
 import com.gabriele.pallino.data.SwipeAction
 import com.gabriele.pallino.logic.NoteFilters
+import com.gabriele.pallino.logic.NoteKind
 import com.gabriele.pallino.logic.TaskFilters
 import kotlinx.coroutines.flow.Flow
 
@@ -28,7 +29,7 @@ data class NotesPreferences(
     /** Labs: the dots of the spaces at the right edge. */
     val spaceDots: Boolean = false,
     /** Cards in two columns, or one note per row. */
-    val layout: NotesLayout = NotesLayout.Grid,
+    val layout: NotesLayout = NotesLayout.Default,
 )
 
 /**
@@ -81,6 +82,12 @@ interface SettingsRepository {
 
     suspend fun setNoteFilters(filters: NoteFilters)
 
+    /**
+     * Notes shows the tab of [tab], notes or bookmarks: each keeps filters of its own, and those of the tab left wait
+     * for it. The project, the menu's choice, stays.
+     */
+    suspend fun showNotesTab(tab: NoteKind)
+
     /** Notes, its archive and the templates as cards in two columns or one note per row. */
     suspend fun setNotesLayout(layout: NotesLayout)
 
@@ -107,11 +114,8 @@ interface SettingsRepository {
     /** The preferences as they are now, once: for an operation, not for a screen. */
     suspend fun getSettings(): AppSettings
 
-    /**
-     * The app is opened: Add and every overview go to the space a notification's
-     * [task] is in, or to the one the space schedules pick now. Returns that space, or null when none applies.
-     */
-    suspend fun applyOpeningSpace(task: TaskId? = null): SpaceId?
+    /** A notification's [task] was tapped: Add and every overview go to its space. Returns it, or null without the task. */
+    suspend fun openSpaceOf(task: TaskId): SpaceId?
 
     /**
      * Changes the preferences [change] changes; the rest stay as they are. Times of reminders and summaries set the

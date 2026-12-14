@@ -63,12 +63,12 @@ class NotesSelectionScreenTest {
 
     @Test fun theBarTakesTheNavigationsPlaceUntilTheSelectionEnds() {
         show()
-        rule.onNode(isSelectable() and hasText("Notes")).assertExists()
+        rule.onNode(isSelectable() and hasText("Timeline")).assertExists()
         longPress("Alpha")
-        rule.onAllNodes(isSelectable() and hasText("Notes")).assertCountEquals(0)
+        rule.onAllNodes(isSelectable() and hasText("Timeline")).assertCountEquals(0)
         rule.onAllNodesWithContentDescription("More: import, templates, archive").assertCountEquals(0)
         rule.onNodeWithContentDescription("Clear selection").performClick()
-        rule.onNode(isSelectable() and hasText("Notes")).assertExists()
+        rule.onNode(isSelectable() and hasText("Timeline")).assertExists()
         rule.onAllNodesWithText("1 selected").assertCountEquals(0)
         rule.onNodeWithContentDescription("Alpha").performClick()
         assertEquals(1, opened)
@@ -90,7 +90,7 @@ class NotesSelectionScreenTest {
         assertTrue(data.store.note(alpha.id)!!.archived && data.store.note(beta.id)!!.archived)
         assertFalse(data.store.note(gamma.id)!!.archived)
         rule.onAllNodesWithContentDescription("Alpha").assertCountEquals(0)
-        rule.onNode(isSelectable() and hasText("Notes")).assertExists()
+        rule.onNode(isSelectable() and hasText("Timeline")).assertExists()
         assertEquals("2 notes archived", toaster.message)
         toaster.action!!.second() // Undo
         rule.waitForIdle()
@@ -125,7 +125,7 @@ class NotesSelectionScreenTest {
         assertEquals(listOf("Gamma"), data.store.notes.map { it.title })
         assertEquals(2, data.store.trash.size)
         assertEquals("2 notes deleted", toaster.message)
-        rule.onNode(isSelectable() and hasText("Notes")).assertExists()
+        rule.onNode(isSelectable() and hasText("Timeline")).assertExists()
         toaster.action!!.second() // Undo
         rule.waitForIdle()
         assertEquals(3, data.store.notes.size)

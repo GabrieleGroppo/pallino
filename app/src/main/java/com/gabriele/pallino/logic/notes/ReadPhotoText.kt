@@ -11,12 +11,12 @@ private val TRAILING_SPACES = Regex("[ \\t]+\n")
 private val BLANK_RUNS = Regex("\n{3,}")
 
 /**
- * The text of a photo, for a note: on the phone, or with Gemini when the user delegated [AiStep.PhotoText] in Profile.
+ * The text of a photo, for a note: on the phone, or with Gemini when the user chose AI in the cloud in Profile.
  * Shared by the note's page (at the cursor), Notes (a new note) and Add (in the note being written).
  */
 class ReadPhotoText(private val settings: SettingsRepository, private val ai: AiProvider?) {
-    /** Where a photo goes now: the phone, or the cloud. */
-    suspend fun engine(): AiEngine = settings.getSettings().aiEngine(AiStep.PhotoText)
+    /** Where a photo goes now: the phone, or the cloud. With AI off it is read on the phone. */
+    suspend fun engine(): AiEngine = settings.getSettings().let { it.aiEngine(AiStep.PhotoText) ?: AiEngine.OnDevice(it.localModel) }
 
     suspend operator fun invoke(photo: String): PhotoReading = when (val read = ai?.readPhoto(engine(), photo) ?: PhotoReading.Unavailable) {
         is PhotoReading.Read -> photoNoteText(read.text).let { if (it.isEmpty()) PhotoReading.NoText else PhotoReading.Read(it) }

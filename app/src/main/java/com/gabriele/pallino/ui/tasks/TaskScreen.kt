@@ -1,5 +1,7 @@
 package com.gabriele.pallino.ui.tasks
 
+import com.gabriele.pallino.ui.projects.ProjectIcons
+import com.gabriele.pallino.ui.pageSheet
 import com.gabriele.pallino.ui.common.rememberCollapsingHeaderState
 import com.gabriele.pallino.ui.common.collapsible
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -230,8 +232,7 @@ fun TaskScreen(
             Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp))
-                .background(Ink.Surface)
+                .pageSheet()
                 .verticalScroll(rememberScrollState())
                 .navigationBarsPadding()
                 .padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 20.dp),
@@ -239,7 +240,7 @@ fun TaskScreen(
         ) {
             // no date, no "When"
             t.day?.let { day ->
-                Detail(AppIcons.Cal, "When", dayLabel(day, LocalToday.current).let { d -> val offset = daysFrom(LocalToday.current, day); if (offset > 1 || offset < 0) "$d · ${dateLabel(day)}" else d } + if (t.time.isNotEmpty()) ", ${t.time}" else "")
+                Detail(AppIcons.Cal, "When", dayLabel(day, LocalToday.current).let { d -> if (daysFrom(LocalToday.current, day) < 0) "$d · ${dateLabel(day)}" else d } + if (t.time.isNotEmpty()) ", ${t.time}" else "")
             }
             t.duration?.let { Detail(AppIcons.Hourglass, "Duration", durationLabel(it)) }
             if (status == TaskStatus.InProgress) Detail(AppIcons.InProgress, "Status", if (onItsOwn) "In progress since ${t.time}" else "In progress")
@@ -252,7 +253,7 @@ fun TaskScreen(
             val reminders = (t.reminders + listOfNotNull(state.reminderLead?.takeIf { t.day != null && t.time.isNotEmpty() }?.let { Reminder.Before(it) })).distinct()
             if (reminders.isNotEmpty()) Detail(AppIcons.Bell, "Reminders", reminders.joinToString(" · ") { reminderLabel(it) })
             if (t.prio < 4) Detail(AppIcons.FlagFilled, "Priority", prioLabel(t.prio))
-            project?.let { Detail(AppIcons.Folder, "Project", it.name) }
+            project?.let { Detail(ProjectIcons.of(it), "Project", it.name) }
             if (t.tags.isNotEmpty()) Detail(AppIcons.Tag, "Tags", t.tags.joinToString("  ") { "#$it" })
             if (t.who.isNotEmpty()) Detail(AppIcons.Person, "Assigned to", listOfNotNull(whoLabel(t.who), c.people.firstOrNull { it.name == t.who }?.role?.ifBlank { null }).joinToString(" · "))
             if (t.location.isNotEmpty()) Detail(AppIcons.Place, "Location", t.location)
@@ -597,10 +598,18 @@ private fun LinkRow(icon: ImageVector, label: String, tint: Color, onClick: () -
     }
 }
 
-/** Bottom sheet to choose a task, for parent ↔ subtask links. */
+/**
+ * Bottom sheet to choose a task: for parent ↔ subtask links, or one to put in a note. With [searchable], a field over the
+ * tasks keeps those whose title has what is written in it.
+ */
 @Composable
-private fun TaskPicker(title: String, subtitle: String, tasks: List<Task>, current: TaskId?, space: Space, onPick: (TaskId) -> Unit, onDismiss: () -> Unit) {
+internal fun TaskPicker(
+    title: String, subtitle: String, tasks: List<Task>, current: TaskId?, space: Space, onPick: (TaskId) -> Unit, onDismiss: () -> Unit,
+    searchable: Boolean = false,
+) {
     val c = space
+    var query by remember { mutableStateOf("") }
+    val shown = remember(tasks, query) { if (query.isBlank()) tasks else tasks.filter { it.title.contains(query.trim(), ignoreCase = true) } }
     BackHandler(onBack = onDismiss)
     Box(Modifier.fillMaxSize()) {
         Box(
@@ -622,9 +631,23 @@ private fun TaskPicker(title: String, subtitle: String, tasks: List<Task>, curre
             Box(Modifier.align(Alignment.CenterHorizontally).size(width = 32.dp, height = 4.dp).background(Ink.Handle, RoundedCornerShape(2.dp)))
             Text(title, color = Ink.Text, fontSize = 22.sp, fontWeight = FontWeight.Medium)
             Text(subtitle, color = Ink.Muted, fontSize = 14.sp)
-            if (tasks.isEmpty()) Text("No task fits here yet.", color = Ink.Text, fontSize = 15.sp, modifier = Modifier.padding(vertical = 16.dp))
+            if (searchable) BasicTextField(
+                query, { query = it },
+                singleLine = true,
+                textStyle = androidx.compose.ui.text.TextStyle(color = Ink.Text, fontSize = 16.sp),
+                cursorBrush = androidx.compose.ui.graphics.SolidColor(Ink.Text),
+                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Ink.Chip).padding(14.dp)
+                    .semantics { contentDescription = "Search tasks" },
+                decorationBox = { inner ->
+                    Box {
+                        if (query.isEmpty()) Text("Search tasks", color = Ink.Muted, fontSize = 16.sp)
+                        inner()
+                    }
+                },
+            )
+            if (shown.isEmpty()) Text("No task fits here yet.", color = Ink.Text, fontSize = 15.sp, modifier = Modifier.padding(vertical = 16.dp))
             Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                tasks.forEach { task ->
+                shown.forEach { task ->
                     val on = task.id == current
                     Row(
                         Modifier

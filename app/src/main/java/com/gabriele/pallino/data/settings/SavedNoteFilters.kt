@@ -29,25 +29,29 @@ data class SavedNoteFilters(val all: List<SavedNoteFilter> = emptyList()) {
     fun without(id: String): SavedNoteFilters = SavedNoteFilters(all.filter { it.id != id })
 
     /** As saved: a tag that is any is left out, "no tags" is an empty one. */
-    fun encode(): String = JSONArray(all.map { f ->
-        JSONObject().put("id", f.id).put("name", f.name).put("kind", f.filters.kind.name).put("pin", f.filters.pin.name)
-            .putOpt("tag", f.filters.tag).put("content", f.filters.content.name)
-    }).toString()
+    fun encode(): String = JSONArray(all.map { f -> encodeFilters(f.filters).put("id", f.id).put("name", f.name) }).toString()
 
     companion object {
         /** What [encode] wrote; a filter that can't be read is left out, a choice this version doesn't know counts as any. */
         fun read(text: String?): SavedNoteFilters = runCatching {
             val array = JSONArray(text.orEmpty())
             (0 until array.length()).mapNotNull(array::optJSONObject).fold(SavedNoteFilters()) { read, o ->
-                val filters = NoteFilters(
-                    kind = NoteKind.entries.firstOrNull { it.name == o.optString("kind") } ?: NoteKind.Any,
-                    pin = NotePin.entries.firstOrNull { it.name == o.optString("pin") } ?: NotePin.Any,
-                    tag = if (o.has("tag")) o.optString("tag") else null,
-                    content = NoteContent.entries.firstOrNull { it.name == o.optString("content") } ?: NoteContent.Any,
-                )
+                val filters = decodeFilters(o)
                 val id = o.optString("id").ifEmpty { UUID.randomUUID().toString() }
                 read.with(SavedNoteFilter(o.optString("name"), filters, id))
             }
         }.getOrDefault(SavedNoteFilters())
+
+        /** [filters] without the project, as a filter is kept: a tag that is any is left out, "no tags" is an empty one. */
+        fun encodeFilters(filters: NoteFilters): JSONObject = JSONObject().put("kind", filters.kind.name).put("pin", filters.pin.name)
+            .putOpt("tag", filters.tag).put("content", filters.content.name)
+
+        /** What [encodeFilters] wrote; a choice this version doesn't know counts as any. */
+        fun decodeFilters(o: JSONObject): NoteFilters = NoteFilters(
+            kind = NoteKind.entries.firstOrNull { it.name == o.optString("kind") } ?: NoteKind.Any,
+            pin = NotePin.entries.firstOrNull { it.name == o.optString("pin") } ?: NotePin.Any,
+            tag = if (o.has("tag")) o.optString("tag") else null,
+            content = NoteContent.entries.firstOrNull { it.name == o.optString("content") } ?: NoteContent.Any,
+        )
     }
 }

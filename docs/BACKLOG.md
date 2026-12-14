@@ -37,7 +37,7 @@ points 2, 3 and 8 below (sharing comes before notes) and the conflict copy of po
    pictures).
 10. Later: sign in with the username (the API has it), several accounts or servers on one phone, passkeys.
 
-Preferences, space schedules and the trash stay on each phone.
+Preferences and the trash stay on each phone.
 
 ## Technical, in order
 

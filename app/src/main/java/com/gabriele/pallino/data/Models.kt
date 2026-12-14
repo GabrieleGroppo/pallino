@@ -40,8 +40,12 @@ fun legacySpaces() = listOf(Space("University", 0), Space("Personal", 1), Space(
 /** A place the user goes often ("Home", "Main library"). Tasks name it with "at …". */
 data class Place(val id: PlaceId, val name: String)
 
-/** A project inside a space (no subprojects). Tasks and notes can belong to one. */
-data class Project(val id: ProjectId, val space: SpaceId, val name: String)
+/**
+ * A project inside a space (no subprojects). Tasks and notes can belong to one. [icon] is the key of the icon the user
+ * chose for it ("book", "code"…), empty for none; the UI draws it (`ui/projects/ProjectIcons`), a folder when it has none
+ * or doesn't know the key. It stays on this phone and in backups: Pallino Cloud keeps only the name.
+ */
+data class Project(val id: ProjectId, val space: SpaceId, val name: String, val icon: String = "")
 
 /**
  * Two project names are the same project when they differ only in case, spaces or punctuation, as "&" reads them

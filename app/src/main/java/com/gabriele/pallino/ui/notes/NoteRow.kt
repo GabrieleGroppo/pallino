@@ -1,5 +1,6 @@
 package com.gabriele.pallino.ui.notes
 
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -37,6 +38,7 @@ import com.gabriele.pallino.ui.AppIcons
 import com.gabriele.pallino.ui.theme.NoteFamily
 import com.gabriele.pallino.ui.theme.cardBg
 import com.gabriele.pallino.ui.theme.cardBrush
+import com.gabriele.pallino.ui.theme.cardEdge
 import com.gabriele.pallino.ui.theme.ink
 import com.gabriele.pallino.ui.theme.main
 import com.gabriele.pallino.ui.theme.onCard
@@ -51,18 +53,18 @@ import java.net.URI
 @Composable
 fun NoteRow(
     n: NoteCardUi, space: Space, selected: Boolean? = null, onLongClick: (() -> Unit)? = null,
-    showSpace: Boolean = true, project: String? = null, onClick: () -> Unit,
+    showSpace: Boolean = true, project: String? = null, projectIcon: ImageVector = AppIcons.Folder, onClick: () -> Unit,
 ) {
     val c = space
     val refs = remember(n.links) { if (n.links.isEmpty()) References.None else References(n.links) }
     val (lead, preview) = remember(n.blocks, n.bookmark) { rowLines(n) }
-    val shape = RoundedCornerShape(16.dp)
+    val shape = RoundedCornerShape(18.dp)
     Row(
         Modifier
             .fillMaxWidth()
             .clip(shape)
             .background(c.cardBrush)
-            .then(if (selected == true) Modifier.border(2.dp, c.onCard, shape) else Modifier)
+            .border(if (selected == true) 2.dp else 1.dp, if (selected == true) c.onCard else c.cardEdge, shape)
             .combinedClickable(
                 onClickLabel = when (selected) {
                     null -> "Open note"
@@ -74,19 +76,19 @@ fun NoteRow(
                 onClick = onClick,
             )
             .then(if (selected != null) Modifier.semantics { isSelected = selected } else Modifier)
-            .padding(start = 12.dp, end = 14.dp, top = 12.dp, bottom = 12.dp),
+            .padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.Top,
     ) {
-        // the kind, in the space's colour; the tick while selected
-        Box(
+        // no icon in front of a note: only while selecting, its round box, ticked when it is selected
+        if (selected != null) Box(
             Modifier
-                .size(36.dp)
-                .background(if (selected == true) c.onCard else TagBg, if (selected == true) CircleShape else RoundedCornerShape(11.dp)),
+                .padding(top = 1.dp)
+                .size(22.dp)
+                .then(if (selected) Modifier.background(c.onCard, CircleShape) else Modifier.border(2.dp, c.onCard.copy(alpha = 0.6f), CircleShape)),
             contentAlignment = Alignment.Center,
         ) {
-            if (selected == true) Icon(AppIcons.Check, null, tint = c.cardBg, modifier = Modifier.size(18.dp))
-            else Icon(kindIcon(n.type), null, tint = c.ink, modifier = Modifier.size(18.dp))
+            if (selected) Icon(AppIcons.Check, null, tint = c.cardBg, modifier = Modifier.size(14.dp))
         }
         // a note's name, never shown over its text, is what TalkBack calls it; a list's title is in the row
         Column(
@@ -102,7 +104,7 @@ fun NoteRow(
                     maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
                 )
                 when {
-                    n.isTemplate -> Unit // the kind's square says it
+                    n.isTemplate -> Unit // the Templates page says it
                     n.archived -> Icon(AppIcons.ArchiveSmall, "Archived", tint = c.onCard, modifier = Modifier.size(14.dp))
                     n.pinned -> Icon(AppIcons.PinSmall, "Pinned", tint = c.onCard, modifier = Modifier.size(14.dp))
                 }
@@ -115,7 +117,7 @@ fun NoteRow(
                 Modifier.padding(top = 3.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                NotePlace(c, showSpace, project, Modifier.weight(1f, fill = false))
+                NotePlace(c, showSpace, project, Modifier.weight(1f, fill = false), projectIcon)
                 Text(
                     n.tags.joinToString(" ") { "#$it" }, color = c.onCard.copy(alpha = 0.8f), fontSize = 12.sp, fontWeight = FontWeight.Bold,
                     maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
@@ -126,14 +128,6 @@ fun NoteRow(
             }
         }
     }
-}
-
-/** What kind of note it is, with Add's icons. */
-private fun kindIcon(type: NoteType) = when (type) {
-    NoteType.List -> AppIcons.Bullets
-    NoteType.Bookmark -> AppIcons.Bookmark
-    NoteType.Template -> AppIcons.Template
-    else -> AppIcons.NoteDoc
 }
 
 /**

@@ -19,12 +19,13 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.gabriele.pallino.ui.theme.Appearance
+import com.gabriele.pallino.ui.theme.DisplayFamily
 import com.gabriele.pallino.ui.theme.Header
 import com.gabriele.pallino.ui.theme.HeaderSizes
 
 /**
- * The big title of an overview (Tasks, Notes, Focus, Timeline) on its header [h], with [place] under it (the space
- * shown, on Focus and Timeline) and the [summary] ("7 open · all spaces"), after [summaryIcon] if any. Small
+ * The big title of an overview (Tasks, Notes, Focus, Timeline) on its header [h], in the serif of the titles, with [place] under it (the space
+ * shown, on Focus and Timeline) and the [summary] ("7 open · University"), after [summaryIcon] if any. Small
  * ([Appearance.compact]) the title is smaller and the place and the summary share one line under it.
  */
 @Composable
@@ -34,10 +35,10 @@ fun OverviewTitle(
     val small = Appearance.compact
     Column(modifier) {
         Text(
-            title, color = h.title, fontSize = HeaderSizes.title, lineHeight = HeaderSizes.titleLine, fontWeight = FontWeight.Bold,
-            letterSpacing = (if (small) -0.2 else -0.3).sp,
+            title, color = h.title, fontSize = HeaderSizes.title, lineHeight = HeaderSizes.titleLine, fontWeight = FontWeight.SemiBold,
+            fontFamily = DisplayFamily, letterSpacing = (if (small) -0.3 else -0.8).sp,
         )
-        if (place != null && !small) Text(place, color = h.title, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+        if (place != null && !small) Text(place, color = h.title, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 2.dp))
         Row(
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
             modifier = Modifier.padding(top = if (small) 1.dp else 2.dp),

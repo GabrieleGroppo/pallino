@@ -17,6 +17,7 @@ class RoomProjectRepository(private val data: RoomStore) : ProjectRepository {
     override suspend fun resolve(space: SpaceId, token: String) = data.edit { result(resolveProject(space, token)) }
     override suspend fun add(space: SpaceId, name: String) = data.edit { result(makeProject(space, name)) }
     override suspend fun rename(id: ProjectId, name: String) = data.edit { renameProject(id, name) }
+    override suspend fun setIcon(id: ProjectId, icon: String) = data.edit { setProjectIcon(id, icon) }
     override suspend fun delete(id: ProjectId) = data.edit { deleteProject(id) }
 
     private fun result(project: Project?) = project?.let(AddProjectResult::Added) ?: AddProjectResult.Full

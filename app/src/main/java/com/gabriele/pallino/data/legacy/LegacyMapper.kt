@@ -16,8 +16,6 @@ import com.gabriele.pallino.data.Trashed
 import com.gabriele.pallino.data.defaultSpaces
 import com.gabriele.pallino.data.legacySpaces
 import com.gabriele.pallino.data.sameSpaceName
-import org.json.JSONArray
-import org.json.JSONObject
 
 /**
  * Gives the old app's data ids: each space a new one, in its order; each task a new one, its subtasks, the trash
@@ -73,24 +71,10 @@ object LegacyMapper {
         return settings.toMutableMap().apply {
             this["space"]?.let { put("space", idAt(it) ?: spaces.first().id.value) }
             listOf("tasksSpace", "notesSpace").forEach { key -> this[key]?.let { put(key, idAt(it).orEmpty()) } }
-            this["spaceOpening"]?.let { put("spaceOpening", spaceOpening(it, spaces)) }
+            // the space schedules (Labs) are gone
+            remove("spaceOpening")
         }
     }
-
-    /** Space-opening rules and habits by space id; ones for a position that doesn't exist go. */
-    private fun spaceOpening(text: String, spaces: List<Space>): String = runCatching {
-        val o = JSONObject(text)
-        listOf("rules", "habits").forEach { key ->
-            val a = o.optJSONArray(key) ?: return@forEach
-            val kept = JSONArray()
-            (0 until a.length()).mapNotNull { a.optJSONObject(it) }.forEach { item ->
-                val id = spaces.getOrNull(item.optInt("space", -1))?.id ?: return@forEach
-                kept.put(item.put("space", id.value))
-            }
-            o.put(key, kept)
-        }
-        o.toString()
-    }.getOrDefault(text)
 
     /**
      * A trash entry with ids. Its spaces were positions among the ones of then ([LegacyTrashed.spaceNames]): the space

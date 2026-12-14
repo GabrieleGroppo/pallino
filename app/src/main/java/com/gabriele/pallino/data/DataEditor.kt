@@ -1,15 +1,18 @@
 package com.gabriele.pallino.data
 
+import com.gabriele.pallino.data.settings.AppTheme
 import com.gabriele.pallino.data.ai.AiStep
 import com.gabriele.pallino.data.projects.MAX_PROJECTS
 import com.gabriele.pallino.data.spaces.MAX_PEOPLE
 import com.gabriele.pallino.data.ai.LocalModel
-import com.gabriele.pallino.data.ai.ExtractionMode
+import com.gabriele.pallino.data.ai.AiMode
 import com.gabriele.pallino.data.tasks.TaskStatus
 import com.gabriele.pallino.logic.DayFilter
 import com.gabriele.pallino.logic.NO_PRIORITY
 import com.gabriele.pallino.logic.NoteFilters
+import com.gabriele.pallino.logic.projects.ProjectIconKeys
 import com.gabriele.pallino.logic.NoteKind
+import com.gabriele.pallino.logic.notesTab
 import com.gabriele.pallino.logic.NotePin
 import com.gabriele.pallino.logic.NoteContent
 import com.gabriele.pallino.logic.TaskFilters
@@ -45,7 +48,13 @@ import java.time.temporal.ChronoUnit
 import java.util.Locale
 import com.gabriele.pallino.data.calendar.CalendarId
 import org.json.JSONArray
+import org.json.JSONObject
 import com.gabriele.pallino.logic.notes.writtenText
+import com.gabriele.pallino.logic.notes.TASK_REF_OPEN
+import com.gabriele.pallino.logic.notes.taskRefOf
+import com.gabriele.pallino.logic.notes.withRefRetitled
+import com.gabriele.pallino.logic.notes.withRefUnlinked
+import com.gabriele.pallino.logic.notes.withTaskBlockAt
 
 // compiled once, not at every call
 private val SPACES = Regex("\\s+")
@@ -130,9 +139,8 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
     private var reminderLeadState: Int? = 0
     private var summaryAtState: LocalTime? = null
     private var eveningAtState: LocalTime? = null
-    private var extractionModeState = ExtractionMode.Rules
+    private var aiModeState = AiMode.Off
     private var localModelState = LocalModel.Gemma4E2B
-    private var cloudAiStepsState = emptySet<AiStep>()
     private var tidyOnSaveState = false
     private var tidyAiWinsState = false
     private var dayPartsState = DayParts()
@@ -142,8 +150,6 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
     private var pullToSearchState = true
     private var speechLanguageState = ""
     private var swipeLeftState = SwipeAction.Snooze
-    private var spaceOpeningState = SpaceOpeningPreferences()
-    private var applyingOpening = false
     private var recentSearchesState: List<String> = emptyList()
     val recentSearches: List<String> get() = recentSearchesState
 
@@ -166,6 +172,8 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
     private var navigationState = NavigationPreferences()
     private var noteFiltersState = NoteFilters()
     private var savedNoteFiltersState = SavedNoteFilters()
+    /** The filters of the tab of Notes not shown, as it was left (none yet: any). */
+    private var otherNotesTabState: NoteFilters? = null
     private var overviewSpaceState: SpaceId? = null
     private var taskFiltersState = TaskFilters()
 
@@ -181,32 +189,11 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
         persistence?.setSetting("space", spaceState.value)
     }
 
-    var spaceOpening: SpaceOpeningPreferences
-        get() = spaceOpeningState
-        set(v) {
-            spaceOpeningState = v.remap { it.takeIf { id -> spaceOf(id) != null } }
-            persistence?.setSetting("spaceOpening", spaceOpeningState.encode())
-        }
-
-    private fun recordSpaceChoice(id: SpaceId, now: LocalDateTime = LocalDateTime.now(clock)) {
-        if (!applyingOpening && spaceOf(id) != null) {
-            val updated = spaceOpeningState.record(id, now)
-            if (updated != spaceOpeningState) spaceOpening = updated
-        }
-    }
-
-    /** Notification target > explicit schedule > local habit classifier > unchanged last space. */
-    fun applyOpeningSpace(notificationTaskId: TaskId? = null, now: LocalDateTime = LocalDateTime.now(clock)): SpaceId? {
-        val notificationSpace = task(notificationTaskId)?.space
-        val chosen = notificationSpace ?: spaceOpeningState.choose(now, spaces.map { it.id }.toSet())
-        if (chosen != null && spaceOf(chosen) != null) {
-            applyingOpening = true
-            try { selectSpaceScope(chosen) } finally { applyingOpening = false }
-        }
-        // A task notification is explicit user intent. Predictions/rules do not train themselves.
-        if (notificationSpace != null) recordSpaceChoice(notificationSpace, now)
-        else if (chosen == null) recordSpaceChoice(space, now)
-        return chosen
+    /** A task's notification was tapped: Add and every overview go to its space. Returns it, or null without the task. */
+    fun openSpaceOf(taskId: TaskId): SpaceId? {
+        val space = task(taskId)?.space?.takeIf { spaceOf(it) != null } ?: return null
+        selectSpaceScope(space)
+        return space
     }
 
     /** Order and visibility of the primary navigation, shared by all screens and included in backups. */
@@ -245,13 +232,12 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
         if (chosen != overviewSpaceState) {
             taskFilters = taskFiltersState.forOtherSpace(toAll = chosen == null)
             noteFilters = noteFiltersState.forOtherSpace(toAll = chosen == null)
+            otherNotesTabState?.let { otherNotesTab = it.forOtherSpace(toAll = chosen == null) }
         }
         overviewSpace = chosen
         if (chosen != null) {
-            val changed = spaceState != chosen
             spaceState = chosen
             persistence?.setSetting("space", chosen.value)
-            if (changed) recordSpaceChoice(chosen)
         }
     }
 
@@ -321,23 +307,12 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
 
     private var legacyNameState: String? = null
 
-    private var colourState = ColourMode.Default
-
-    /**
-     * Low, high or extra high colour; the UI applies it. The switch of the versions before ("lowColour") is kept with
-     * it, so that one of them, or a backup read by one, still shows low or high colour.
-     */
-    var colour: ColourMode
-        get() = colourState
-        set(v) {
-            colourState = v
-            persistence?.setSetting("colour", v.key)
-            persistence?.setSetting("lowColour", (v == ColourMode.Low).toString())
-        }
+    /** How much of the spaces' colours the app shows: as its theme does (Fireworks, all of them). */
+    val colour: ColourMode get() = appThemeState.colour
 
     private var sizeState = UiSize.Standard
 
-    private var notesLayoutState = NotesLayout.Grid
+    private var notesLayoutState = NotesLayout.Default
 
     /** Notes as cards in two columns or one per row; the UI applies it. */
     var notesLayout: NotesLayout
@@ -382,14 +357,20 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
             persistence?.setSetting("size", v.key)
         }
 
-    private var materialYouState = false
+    private var appThemeState = AppTheme.Default
 
-    /** Neutral colours from the phone's wallpaper (Android 12 and later); the UI applies it. */
-    var materialYou: Boolean
-        get() = materialYouState
+    /**
+     * The theme ([AppTheme]); the UI applies it. "materialYou", and the colour ("colour", "lowColour") it shows, are
+     * still written, for the versions before themes.
+     */
+    var appTheme: AppTheme
+        get() = appThemeState
         set(v) {
-            materialYouState = v
-            persistence?.setSetting("materialYou", v.toString())
+            appThemeState = v
+            persistence?.setSetting("appTheme", v.key)
+            persistence?.setSetting("materialYou", (v == AppTheme.MaterialYou).toString())
+            persistence?.setSetting("colour", v.colour.key)
+            persistence?.setSetting("lowColour", (v.colour == ColourMode.Low).toString())
         }
 
     /**
@@ -419,18 +400,19 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
             persistence?.setSetting("evening", v?.toString() ?: "off")
         }
 
-    /** The extraction method and the local model selected in Profile. */
-    var extractionMode: ExtractionMode
-        get() = extractionModeState
-        set(value) { extractionModeState = value; persistence?.setSetting("extractionMode", value.name) }
+    /** AI off, on the phone or in the cloud, and the local model selected in Profile. */
+    var aiMode: AiMode
+        get() = aiModeState
+        set(value) {
+            aiModeState = value
+            persistence?.setSetting("aiMode", value.name)
+            // as earlier versions read it, for a backup restored there
+            persistence?.setSetting("extractionMode", if (value == AiMode.Off) "Rules" else "Ai")
+            persistence?.setSetting("aiCloudSteps", if (value == AiMode.Cloud) encodeAiSteps(AiStep.entries.toSet()) else "")
+        }
     var localModel: LocalModel
         get() = localModelState
         set(value) { localModelState = value; persistence?.setSetting("localModel", value.name) }
-
-    /** The AI steps delegated to the cloud, saved as their names ("TaskExtraction,…"). */
-    var cloudAiSteps: Set<AiStep>
-        get() = cloudAiStepsState
-        set(value) { cloudAiStepsState = value; persistence?.setSetting("aiCloudSteps", encodeAiSteps(value)) }
 
     /** Tasks written on Add tidied by AI once saved; and whether the AI's reading wins where it differs from the rules'. */
     var tidyOnSave: Boolean
@@ -527,6 +509,29 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
             savedNoteFiltersState = v
             persistence?.setSetting("savedNoteFilters", v.encode())
         }
+
+    /** The filters of the tab of Notes not shown, kept for when it is shown again. */
+    private var otherNotesTab: NoteFilters?
+        get() = otherNotesTabState
+        set(v) {
+            otherNotesTabState = v
+            persistence?.setSetting("notesOtherTab", v?.let(::encodeTabFilters).orEmpty())
+        }
+
+    /**
+     * Notes shows [tab] (bookmarks, or the notes for any other kind): each tab has filters of its own, those of the one
+     * left are kept for when it comes back. The project, the menu's choice, stays.
+     */
+    fun showNotesTab(tab: NoteKind) {
+        val now = noteFiltersState
+        if (notesTab(now.kind) == notesTab(tab)) {
+            if (now.kind != notesTab(tab)) noteFilters = now.copy(kind = notesTab(tab))
+            return
+        }
+        val left = otherNotesTabState
+        otherNotesTab = now.leaving
+        noteFilters = now.inTab(tab, left)
+    }
 
     private fun noteFilterSettings() = mapOf(
         "notesKind" to noteFiltersState.kind.name, "notesPin" to noteFiltersState.pin.name,
@@ -697,7 +702,6 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
 
     /** Reads every preference, in one reading of the saved ones (defaults where none is saved). */
     private fun loadSettings(get: (String) -> String? = persistence?.allSettings().orEmpty()::get) {
-        spaceOpeningState = SpaceOpeningPreferences.read(get("spaceOpening")).remap { it.takeIf { id -> spaceOf(id) != null } }
         navigationState = NavigationPreferences.read(get("navigationOrder"), get("navigationHidden"))
         recentSearchesState = readRecentSearches(get("recentSearches"))
         spaceState = get("space")?.let(::SpaceId)?.takeIf { spaceOf(it) != null } ?: spaces.first().id
@@ -710,22 +714,20 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
         showShortcutTilesState = get("shortcutTiles") != "false"
         quickToggleOrderState = QuickToggleOrder.read(get("quickToggleOrder"))
         themeState = ThemeMode.entries.firstOrNull { it.name.equals(get("theme"), ignoreCase = true) } ?: ThemeMode.System
-        // low colour unless high or extra high colour was chosen (or high colour, before the choice of three)
-        colourState = ColourMode.read(get("colour"), get("lowColour"))
         sizeState = UiSize.read(get("size"))
         notesLayoutState = NotesLayout.read(get("notesLayout"))
         timelineCalendarsState = readCalendars(get("timelineCalendars"))
         othersTasksState = get("othersTasks") == "true"
-        materialYouState = get("materialYou") == "true"
+        // Pallino in extra high colour, chosen before themes took the colour, is Fireworks
+        appThemeState = AppTheme.read(get("appTheme"), materialYou = get("materialYou") == "true", colour = get("colour"))
         noteFontState = NoteFont.read(get("noteFont"))
         reminderLeadState = get("reminderLead").let { if (it == "off") null else it?.toIntOrNull() ?: 0 }
         summaryAtState = get("summary")?.let { runCatching { LocalTime.parse(it) }.getOrNull() }
         eveningAtState = get("evening")?.let { runCatching { LocalTime.parse(it) }.getOrNull() }
-        extractionModeState = ExtractionMode.read(get("extractionMode"))
         localModelState = LocalModel.entries.firstOrNull { it.name == get("localModel") } ?: LocalModel.Gemma4E2B
-        // a step a later version added is skipped: it stays on the phone
-        cloudAiStepsState = get("aiCloudSteps").orEmpty().split(',').mapNotNull { name -> AiStep.entries.firstOrNull { it.name == name } }.toSet()
         tidyOnSaveState = get("tidyOnSave") == "true"
+        // one choice since 0.x: before it, read from the extraction mode and the steps sent to the cloud
+        aiModeState = AiMode.read(get("aiMode"), get("extractionMode"), get("aiCloudSteps"), tidyOnSaveState)
         tidyAiWinsState = get("tidyAiWins") == "true"
         dayPartsState = DayParts.read(get("dayParts"))
         pomodoroState = PomodoroLengths.read(get("pomodoro"))
@@ -741,6 +743,7 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
             content = NoteContent.entries.firstOrNull { it.name == get("notesContent") } ?: NoteContent.Any,
         )
         savedNoteFiltersState = SavedNoteFilters.read(get("savedNoteFilters"))
+        otherNotesTabState = decodeTabFilters(get("notesOtherTab"))
         overviewSpaceState = get("tasksSpace")?.takeIf { it.isNotEmpty() }?.let(::SpaceId)?.takeIf { spaceOf(it) != null }
         val none = TaskFilters()
         taskFiltersState = TaskFilters(
@@ -793,20 +796,23 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
         put("shortcutTiles", showShortcutTilesState.toString())
         put("quickToggleOrder", quickToggleOrderState.encode())
         put("theme", themeState.name.lowercase())
-        put("colour", colourState.key)
-        put("lowColour", (colourState == ColourMode.Low).toString())
+        put("colour", appThemeState.colour.key)
+        put("lowColour", (appThemeState.colour == ColourMode.Low).toString())
         put("size", sizeState.key)
         put("notesLayout", notesLayoutState.key)
         put("timelineCalendars", encodeCalendars(timelineCalendarsState))
         put("othersTasks", othersTasksState.toString())
-        put("materialYou", materialYouState.toString())
+        put("appTheme", appThemeState.key)
+        put("materialYou", (appThemeState == AppTheme.MaterialYou).toString())
         put("noteFont", noteFontState.key)
         put("reminderLead", reminderLeadState?.toString() ?: "off")
         put("summary", summaryAtState?.toString() ?: "off")
         put("evening", eveningAtState?.toString() ?: "off")
-        put("extractionMode", extractionModeState.name)
+        put("aiMode", aiModeState.name)
+        // as earlier versions read it, for a backup restored there
+        put("extractionMode", if (aiModeState == AiMode.Off) "Rules" else "Ai")
         put("localModel", localModelState.name)
-        put("aiCloudSteps", encodeAiSteps(cloudAiStepsState))
+        put("aiCloudSteps", if (aiModeState == AiMode.Cloud) encodeAiSteps(AiStep.entries.toSet()) else "")
         put("tidyOnSave", tidyOnSaveState.toString())
         put("tidyAiWins", tidyAiWinsState.toString())
         put("dayParts", dayPartsState.encode())
@@ -819,8 +825,8 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
         put("tasksSpace", overviewSpaceState?.value.orEmpty())
         putAll(noteFilterSettings())
         put("savedNoteFilters", savedNoteFiltersState.encode())
+        put("notesOtherTab", otherNotesTabState?.let(::encodeTabFilters).orEmpty())
         putAll(navigationState.settings())
-        put("spaceOpening", spaceOpeningState.encode())
         put("recentSearches", JSONArray(recentSearchesState).toString())
     }
 
@@ -889,7 +895,7 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
             val space = spaceOf.getValue(p.space)
             val here = projects.firstOrNull { it.id == p.id && it.space == space }
                 ?: projects.firstOrNull { it.space == space && sameProjectName(it.name, p.name) }
-                ?: Project(p.id.takeIf { id -> projects.none { it.id == id } } ?: ProjectId.new(), space, p.name.trim()).also { projects += it }
+                ?: Project(p.id.takeIf { id -> projects.none { it.id == id } } ?: ProjectId.new(), space, p.name.trim(), p.icon).also { projects += it }
             p.id to here.id
         }
         b.places.filter { p -> places.none { it.name.equals(p.name, ignoreCase = true) } }
@@ -976,6 +982,50 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
     }
 
     private fun saveNotes() = persistence?.saveNotes(notes.toList())
+
+    // ---------------------------------------------------------------- tasks in notes
+
+    /**
+     * Writes the block of [taskId] in note [noteId], on the line of place [at] of its text; the task, made for the note,
+     * belongs to it and takes its tags after its own.
+     */
+    fun addTaskBlock(noteId: NoteId, at: Int, taskId: TaskId) {
+        val n = note(noteId) ?: return
+        val i = tasks.indexOfFirst { it.id == taskId }
+        if (i < 0 || n.isTemplate) return
+        val t = tasks[i]
+        tasks[i] = t.copy(noteId = noteId, tags = capTags(t.tags + n.tags))
+        saveTasks()
+        updateNote(n.copy(body = withTaskBlockAt(n.body, at, t.id, t.title).first))
+    }
+
+    /** The notes with a block of task [id] in them, with their index. */
+    private fun notesWithTask(id: TaskId): List<Int> {
+        val mark = TASK_REF_OPEN + id.value + "|"
+        return notes.indices.filter { mark in notes[it].body }
+    }
+
+    /** The blocks of task [id] keep its new [title], for where the task isn't: the notes saved. */
+    private fun retitleTaskBlocks(id: TaskId, title: String) {
+        val changed = notesWithTask(id).filter { i ->
+            val n = notes[i]
+            val body = withRefRetitled(n.body, id, title)
+            (body != n.body).also { if (it) notes[i] = n.copy(body = body) }
+        }
+        if (changed.isNotEmpty()) saveNotes()
+    }
+
+    /** The blocks of tasks [gone] (deleted) are plain to-dos again, ticked when the task was done: the notes saved. */
+    private fun unlinkTaskBlocks(gone: Collection<Task>) {
+        var changed = false
+        gone.forEach { t ->
+            notesWithTask(t.id).forEach { i ->
+                notes[i] = notes[i].copy(body = withRefUnlinked(notes[i].body, t.id, t.done))
+                changed = true
+            }
+        }
+        if (changed) saveNotes()
+    }
     private fun saveSpaces() = persistence?.saveSpaces(spaces.toList())
     private fun saveProjects() = persistence?.saveProjects(projects.toList())
     private fun savePlaces() = persistence?.savePlaces(places.toList())
@@ -1110,7 +1160,6 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
         }
         projects.removeAll { it.space == id }
         spaces.removeAt(index)
-        spaceOpening = spaceOpeningState.remap { if (it == id) null else it }
         if (spaceState == id) {
             spaceState = moveTo ?: spaces.first().id
             persistence?.setSetting("space", spaceState.value)
@@ -1135,7 +1184,8 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
     /** Adds a project to [space]; names are unique in a space, so one it already has by that name is returned instead. */
     fun addProject(space: SpaceId, name: String): Project {
         projectsIn(space).firstOrNull { sameProjectName(it.name, name) }?.let { return it }
-        val p = Project(ProjectId.new(), space, name.trim())
+        // the icon its name suggests, if any ("Exams" a graduation cap); the user can change it
+        val p = Project(ProjectId.new(), space, name.trim(), ProjectIconKeys.suggest(name).orEmpty())
         projects.add(p)
         saveProjects()
         return p
@@ -1146,6 +1196,15 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
         val i = projects.indexOfFirst { it.id == id }
         if (i < 0 || name.isBlank() || projectNameTaken(projects[i].space, name, except = id)) return false
         projects[i] = projects[i].copy(name = name.trim())
+        saveProjects()
+        return true
+    }
+
+    /** The project's icon, by its key; empty for none. False when there is no such project. */
+    fun setProjectIcon(id: ProjectId, icon: String): Boolean {
+        val i = projects.indexOfFirst { it.id == id }
+        if (i < 0) return false
+        projects[i] = projects[i].copy(icon = icon)
         saveProjects()
         return true
     }
@@ -1271,7 +1330,8 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
         notes.forEachIndexed { i, n -> if (n.projectId == id || n.projectId in replaced) notes[i] = n.copy(projectId = id, space = space) }
         projects.removeAll { it.id in replaced }
         val index = projects.indexOfFirst { it.id == id }
-        val project = Project(id, space, name)
+        // the account keeps only the name: the icon chosen here stays
+        val project = Project(id, space, name, projects.getOrNull(index)?.icon.orEmpty())
         if (index < 0) projects.add(project) else projects[index] = project
         saveProjects()
         saveTasks()
@@ -1399,9 +1459,17 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
         saveTasks()
     }
 
-    /** Ticks a to-do in a note's text; to-dos and tasks are independent. */
+    /**
+     * Ticks a to-do in a note's text; to-dos and tasks are independent. A task's block ticks its task; one whose task
+     * isn't here any more becomes the to-do it reads as, ticked.
+     */
     fun toggleTodo(noteId: NoteId, line: Int) {
         val n = note(noteId) ?: return
+        val ref = n.body.split('\n').getOrNull(line)?.let { taskRefOf(it, line) }
+        if (ref != null) {
+            if (task(ref.id) != null) toggleTask(ref.id) else updateNote(n.copy(body = withRefUnlinked(n.body, ref.id, done = true)))
+            return
+        }
         // in a list note, a ticked item goes to the bottom; in a note, in a list that keeps them there (done-last)
         val body = if (n.type == NoteType.List) sinkDone(toggleTodoLine(n.body, line)) else tickedTodo(n.body, line)
         updateNote(n.copy(body = body))
@@ -1517,6 +1585,8 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
             val edited = if (dated.started && before.started && movedLater(before, dated)) dated.copy(started = false) else dated
             val now = fit(knowWho(edited))
             tasks[i] = now
+            // renamed: its blocks in the notes say it too
+            if (now.title != before.title) retitleTaskBlocks(now.id, now.title)
             if (now.projectId != before.projectId) {
                 tasks.forEachIndexed { j, c ->
                     if (c.parentId == now.id && c.space == now.space && c.projectId == before.projectId) tasks[j] = c.copy(projectId = now.projectId)
@@ -1608,7 +1678,7 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
             val i = tasks.indexOfFirst { it.id == id }
             if (i < 0) return@mapNotNull null
             val t = tasks[i]
-            intoTrash(Trashed("Task “${t.title}”", tasks = listOf(t), taskIndex = i)).also { tasks.removeAt(i) }
+            intoTrash(Trashed("Task “${t.title}”", tasks = listOf(t), taskIndex = i)).also { tasks.removeAt(i); unlinkTaskBlocks(listOf(t)) }
         }
         if (entries.isEmpty()) return entries
         saveTrash()
@@ -1623,6 +1693,7 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
         val t = tasks[i]
         val entry = toTrash(Trashed("Task “${t.title}”", tasks = listOf(t), taskIndex = i))
         tasks.removeAt(i)
+        unlinkTaskBlocks(listOf(t))
         saveTasks()
         return entry
     }
@@ -1860,6 +1931,7 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
             ),
         )
         tasks.removeAll { it.id in ids }
+        unlinkTaskBlocks(gone)
         saveTasks()
         return entry
     }
@@ -1871,6 +1943,7 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
         val entry = toTrash(Trashed("Task “${t.title}”", tasks = listOf(t), taskIndex = tasks.indexOf(t), relinks = relinks))
         tasks.forEachIndexed { i, c -> if (c.parentId == id) tasks[i] = c.copy(parentId = t.parentId) }
         tasks.removeAll { it.id == id }
+        unlinkTaskBlocks(listOf(t))
         saveTasks()
         return entry
     }
@@ -2004,6 +2077,13 @@ internal inline fun <T> MutableList<T>.changeFirst(match: (T) -> Boolean, change
     this[i] = change(this[i])
     return true
 }
+
+/** The filters of a tab of Notes as a setting: as a filter is kept ([SavedNoteFilters]), the project left out. */
+private fun encodeTabFilters(f: NoteFilters): String = SavedNoteFilters.encodeFilters(f).toString()
+
+/** What [encodeTabFilters] wrote; empty or unreadable is none. */
+private fun decodeTabFilters(text: String?): NoteFilters? =
+    text?.takeIf { it.isNotBlank() }?.let { runCatching { SavedNoteFilters.decodeFilters(JSONObject(it)) }.getOrNull() }
 
 /** In AiStep's order, so the same choice is always saved the same way. */
 private fun encodeAiSteps(steps: Set<AiStep>) = AiStep.entries.filter { it in steps }.joinToString(",") { it.name }

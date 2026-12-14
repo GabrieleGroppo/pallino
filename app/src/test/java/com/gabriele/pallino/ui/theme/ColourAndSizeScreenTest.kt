@@ -4,6 +4,7 @@ import com.gabriele.pallino.ui.notePageShown
 import com.gabriele.pallino.data.TASKS_FIRST
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
@@ -22,6 +23,7 @@ import com.gabriele.pallino.data.UNIVERSITY
 import com.gabriele.pallino.data.demoStore
 import com.gabriele.pallino.data.local.RoomPersistence
 import com.gabriele.pallino.data.settings.AppSettings
+import com.gabriele.pallino.data.settings.AppTheme
 import com.gabriele.pallino.data.settings.ColourMode
 import com.gabriele.pallino.data.settings.NotesLayout
 import com.gabriele.pallino.data.settings.UiSize
@@ -71,6 +73,8 @@ class ColourAndSizeScreenTest {
         }
     }
 
+    /** [text] as a whole text, as the title of all spaces, not a part of the menu's "All spaces, 14 open". */
+    private fun showsTitle(text: String) = rule.waitUntil(10_000) { rule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
     private fun shows(text: String) = rule.waitUntil(10_000) { rule.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty() }
     /** A note's card, by its name (what TalkBack calls it: it isn't shown over the text). */
     private fun described(name: String) = rule.waitUntil(10_000) { rule.onAllNodesWithContentDescription(name).fetchSemanticsNodes().isNotEmpty() }
@@ -110,21 +114,21 @@ class ColourAndSizeScreenTest {
         return node.boundsInRoot.top / density
     }
 
-    @Test fun profileChoosesLowHighOrExtraHighColourAndTheSize() = withTheApp {
+    @Test fun profileChoosesFireworksForAllTheColoursAndTheSize() = withTheApp {
         shows("7 open")
         assertEquals(ColourMode.Low, app.store.colour)
         rule.onNodeWithContentDescription("Menu: spaces and projects").performClick()
         rule.onNodeWithText("Profile & settings").performClick()
-        shows("Extra high")
-        rule.onNodeWithText("Extra high").performScrollTo().performClick()
-        saved { it.colour == ColourMode.Extra }
-        assertEquals("false", app.store.settingsSnapshot()["lowColour"]) // high colour, for a version before the choice
-        rule.onNodeWithText("High").performScrollTo().performClick()
-        saved { it.colour == ColourMode.High }
+        shows("Fireworks")
+        // no choice of colour of its own any more: the theme is it
+        rule.onAllNodesWithText("Extra high").assertCountEquals(0)
+        rule.onNodeWithText("Fireworks").performScrollTo().performClick()
+        saved { it.appTheme == AppTheme.Fireworks && it.colour == ColourMode.Extra }
+        assertEquals("extra", app.store.settingsSnapshot()["colour"]) // for a version before themes took the colour
         rule.onNodeWithText("Small").performScrollTo().performClick()
         saved { it.size == UiSize.Small }
         shot("profile_choices")
-        rule.onNodeWithText("Low").performScrollTo().performClick()
+        rule.onNodeWithText("Pallino").performScrollTo().performClick()
         saved { it.colour == ColourMode.Low }
         assertEquals("true", app.store.settingsSnapshot()["lowColour"])
     }
@@ -141,7 +145,7 @@ class ColourAndSizeScreenTest {
 
     @Test fun smallSaysTheSpaceAndTheProjectInTheBar() = withTheApp {
         shows("7 open")
-        choose { it.copy(size = UiSize.Small, colour = ColourMode.High) }
+        choose { it.copy(size = UiSize.Small, appTheme = AppTheme.Fireworks) }
         until { Appearance.compact }
         rule.onNode(hasText("University") and hasText("7 open", substring = true)).assertExists()
         rule.onNodeWithContentDescription("Menu: spaces and projects").performClick()
@@ -155,13 +159,11 @@ class ColourAndSizeScreenTest {
         shot("high_small_5_notes_project")
     }
 
-    @Test fun notesShowAsAListFromTheMoreMenuAndBackAsCards() = withTheApp {
+    @Test fun notesShowAsAListUnlessCardsAreChosenFromTheMoreMenu() = withTheApp {
         shows("7 open")
         rule.onNodeWithText("Notes").performClick()
         described("Thesis ideas")
-        rule.onNodeWithContentDescription("More: import, templates, archive").performClick()
-        rule.onNodeWithText("Show as list").performClick()
-        saved { it.notesLayout == NotesLayout.List }
+        assertEquals(NotesLayout.List, app.store.notesLayout) // the default
         rule.waitForIdle()
         shot("notes_list_low")
         // a row is as wide as the page: the two notes are one above the other, not side by side
@@ -169,9 +171,9 @@ class ColourAndSizeScreenTest {
         val thesis = rule.onNodeWithContentDescription("Thesis ideas").fetchSemanticsNode().boundsInRoot
         val algo = rule.onNodeWithContentDescription("Algorithms – midterm topics").fetchSemanticsNode().boundsInRoot
         assertTrue("thesis $thesis, algorithms $algo", algo.top > thesis.bottom && (algo.left - thesis.left) / density < 4f)
-        choose { it.copy(colour = ColourMode.High) }
-        until { Appearance.colour == ColourMode.High }
-        shot("notes_list_high")
+        choose { it.copy(appTheme = AppTheme.Fireworks) }
+        until { Appearance.colour == ColourMode.Extra }
+        shot("notes_list_fireworks")
         rule.onNodeWithContentDescription("Thesis ideas").performClick()
         rule.waitUntil(10_000) { rule.notePageShown() }
         assertEquals(NotesLayout.List, app.store.notesLayout) // a note opened from the list leaves it a list
@@ -197,14 +199,14 @@ class ColourAndSizeScreenTest {
         return colour
     }
 
-    @Test fun allSpacesInHighColourHasTheSpacesColoursBehindTheHeader() = withTheApp {
+    @Test fun allSpacesInFireworksHasTheSpacesColoursBehindTheHeader() = withTheApp {
         shows("7 open")
-        choose { it.copy(colour = ColourMode.High) }
-        until { Appearance.colour == ColourMode.High }
+        choose { it.copy(appTheme = AppTheme.Fireworks) }
+        until { Appearance.colour == ColourMode.Extra }
         rule.onNodeWithContentDescription("Menu: spaces and projects").performClick()
         rule.waitUntil(10_000) { rule.onAllNodesWithContentDescription("All spaces, ", substring = true).fetchSemanticsNodes().isNotEmpty() }
         rule.onNodeWithContentDescription("All spaces, ", substring = true).performClick()
-        shows("All tasks")
+        showsTitle("All spaces")
         shot("high_all_spaces_tasks")
         // a gradient through the spaces' colours from side to side, not the charcoal
         val left = pixel(3f, 4f)
@@ -212,29 +214,27 @@ class ColourAndSizeScreenTest {
         val charcoal = Ink.Neutral.toArgb()
         assertTrue("left ${Integer.toHexString(left)}, right ${Integer.toHexString(right)}", left != right && left != charcoal && right != charcoal)
         // in low colour it is grey, as before
-        choose { it.copy(colour = ColourMode.Low) }
+        choose { it.copy(appTheme = AppTheme.Pallino) }
         until { Appearance.lowColour }
         assertEquals(pixel(3f, 4f), pixel(-3f, 4f))
     }
 
-    @Test fun theSideMenuIsOnTheGreyInHighColourAndOnTheColourShownInExtraHigh() = withTheApp {
+    @Test fun theSideMenuInFireworksIsOnTheColourShown() = withTheApp {
         shows("7 open")
         val university = app.store.spaces.first { it.id == UNIVERSITY }
-        for (colour in listOf(ColourMode.High, ColourMode.Extra)) {
-            choose { it.copy(colour = colour) }
-            until { Appearance.colour == colour }
+        run {
+            choose { it.copy(appTheme = AppTheme.Fireworks) }
+            until { Appearance.colour == ColourMode.Extra }
             rule.onNodeWithContentDescription("Menu: spaces and projects").performClick()
             rule.waitUntil(10_000) { rule.onAllNodesWithContentDescription("All spaces, ", substring = true).fetchSemanticsNodes().isNotEmpty() }
             rule.mainClock.advanceTimeBy(1_000) // the drawer all the way in
-            shot("menu_${colour.key}")
-            if (colour == ColourMode.High) {
-                assertEquals(Integer.toHexString(Ink.Backdrop.toArgb()), Integer.toHexString(pixel(200f, 6f)))
-            } else {
+            shot("menu_extra")
+            run {
                 // University's colour while it is shown…
                 assertEquals(Integer.toHexString(university.main.toArgb()), Integer.toHexString(pixel(200f, 6f)))
                 // …all the spaces' colours, from side to side, with All spaces
                 rule.onNodeWithContentDescription("All spaces, ", substring = true).performClick()
-                shows("All tasks")
+                showsTitle("All spaces")
                 rule.onNodeWithContentDescription("Menu: spaces and projects").performClick()
                 rule.waitUntil(10_000) { rule.onAllNodesWithContentDescription("All spaces, ", substring = true).fetchSemanticsNodes().isNotEmpty() }
                 rule.mainClock.advanceTimeBy(1_000)
@@ -251,7 +251,7 @@ class ColourAndSizeScreenTest {
     @Test fun eachColourAndSizeOnTasksNotesAndANote() = withTheApp { scenario ->
         shows("7 open")
         for (size in UiSize.entries) for (colour in ColourMode.entries) {
-            choose { it.copy(colour = colour, size = size) }
+            choose { it.copy(appTheme = if (colour == ColourMode.Extra) AppTheme.Fireworks else AppTheme.Pallino, size = size) }
             until { Appearance.colour == colour && Appearance.size == size }
             val name = "${colour.key}_${size.key}"
             rule.onNodeWithText("Tasks").performClick()

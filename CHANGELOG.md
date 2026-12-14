@@ -18,6 +18,79 @@ Tests, docs, refactors and CI get no line.
 
 ## [Unreleased]
 
+## [0.25.0] - 2026-12-14
+
+### Breaking
+
+- Labs: the space schedules are gone, and with them the space Pallino learned to open at an hour. The app opens on
+  the space last shown; a task's notification still opens its space.
+- High colour is gone, and Colour with it: extra high colour is a theme of its own, Fireworks. Who had Pallino in extra
+  high colour finds Fireworks chosen; who had high colour, the grey headers.
+- AI is one choice in Profile, Off, Local or Cloud, for Extract, Tidy and the text of photos alike, in place of the
+  extraction mode and a cloud switch for each step. Who had a step in the cloud finds Cloud; who used AI on the phone,
+  Local; the others, Off. With AI off, Tidy isn't on Add and photos are read on the phone.
+
+### Added
+
+- Themes, in Profile → Appearance, each shown as a small page of itself: Pallino (paper and cocoa, serif titles and
+  Inter), Typewriter (paper and ink, all in iA Writer Quattro) and Material You (the wallpaper's colours, from
+  Android 12). A theme sets the app's colours and typefaces, in light and dark alike; spaces keep their colours.
+  Fireworks is Pallino with every space's colour let loose: headers in it, notes, their cards and an open note on its tint.
+- Projects have an icon, in place of the folder wherever a project shows (the side menu, the rows of tasks and notes,
+  Add, the editors, a task's page): a new project gets the one its name suggests, in English or Italian ("Exams",
+  "Tesi" a graduation cap, "Viaggio" a plane), and in the space's settings a tap on a project changes it, or takes it
+  away, among 24. It stays on the phone and in backups; Pallino Cloud keeps only the name, as before.
+- Tasks in notes, as blocks: a task can be a block of a note, on a line of its own and never in a list, drawn as the
+  task itself: its round box ticks it, its title, day, deadline, priority and person are the task's as they are now,
+  and a tap shows it on the note, in a panel coming down from the top as a list's does, with Edit, Open and Take off
+  the note (the task staying). In a note being written, the bar has Tasks, a button of its own: New task (Add, in
+  the note's space and project: the task saved is the note's, a block where the cursor was), Attach task (a task
+  there is already, searched among the open ones, goes where the cursor is) and Make task (the lines selected,
+  or the cursor's, become tasks read as Add reads one, "call Marco friday" due friday, in the note's space and project,
+  with its tags; a list they were in goes on around them). The same task can be in several notes, copied and pasted in
+  Pallino too, and is ticked or renamed in all of them; deleted, its blocks are plain to-dos again. Backspace takes a
+  block away, the task staying, and the cursor never stops on one: writing goes on the line under it. In the text a
+  block is "[[ts:<id>|Title]]", the title kept for where the task isn't; copied to another app, shared or exported as
+  Markdown or .pallino, it is the to-do it stands for, "- [ ] Title".
+
+### Changed
+
+- Notes show one note per row unless the grid is chosen (⋯ → Show as grid), and a row has no icon in front of it.
+- Notes has two tabs, Notes (notes and lists) and Bookmarks, in place of the All, Notes and Bookmarks chips; it opens on
+  Notes. Each tab has filters of its own, kept as it was left when the other is shown: its own tags, its saved filters
+  (those saved before are in Notes), and no checklists to filter bookmarks by. The project chosen in the menu stays
+  across them. In Small the tabs take less room.
+- The saved filters are at the top of the sheet of filters, as its other choices, instead of chips under the header:
+  the header has only the title and the tabs, and says under the title what is filtered ("7 notes · Pinned", or the
+  saved filter's name).
+- Material You is one of the themes instead of a switch: who had it on finds it chosen. Light or dark is a choice of
+  its own, for every theme.
+- Notes are in the theme's typeface ("Theme's", the new default) unless another is chosen for them; one chosen before stays.
+- The database goes from version 15 to 16 (a project's icon), migrated automatically as the app starts. Backups keep
+  the icon in a field of their own, which earlier versions leave aside.
+- With all spaces shown, Tasks and Notes are titled "All spaces", as in the menu and as a space is titled with its name, instead of "All tasks" and "All notes".
+- A new look: warm colours from Pallino's beige and brown (paper in the light theme, cocoa in the dark one) in place of the cold grey, in dialogs, menus and switches too.
+- The big titles of Focus, Timeline, Tasks, Notes and the welcome screen are in a serif, and the app's text is in Inter.
+- The tabs at the bottom are Material 3's short navigation bar: lower, on the page's colour, with the tab shown in a pill that changes colour as you move; the + has a soft gradient and a shadow in its colour.
+- Chips, note cards and the pages under the headers have softer corners and a fine edge, so they stand out in the dark theme too.
+- Pallino has a new icon, Pop: its thoughts jump around its head on three arcs, it looks up at the white dot with
+  bigger, shining eyes and pink cheeks, on a night with a soft light. It is the launcher icon (themed icons too), the
+  logo in the app, the New task widget and the notifications' icon.
+- Pallino itself looks as in the new icon wherever it shows up: in Focus with its moods, in the celebrations, while
+  AI works and on the welcome screen.
+- A note written on Add starts with its title: the text opens on a heading ("# "), which alone is still nothing written.
+- A note read (locked) has more room: its lines a little more apart, a list's items too, and more where the text has an
+  empty line between two parts.
+
+### Fixed
+
+- The button of a list in a note being written no longer hides the words of a long first item: it goes on the line
+  above the list, or on the first of the list with room for it.
+- A task's page says its date once: "Fri 18 Dec", not "Fri 18 Dec · Fri 18 Dec".
+- In a note being written, boxes, code blocks, tables and formulas don't blink at each key any more.
+- Back from a task opened in a note, and then from the note, leads out to the notes again. A note opened from its
+  task's page left the two pages going back to each other, and the note could no longer be left.
+
 ## [0.24.0] - 2026-12-13
 
 ### Added

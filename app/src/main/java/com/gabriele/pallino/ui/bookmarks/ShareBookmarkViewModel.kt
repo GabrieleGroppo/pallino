@@ -1,5 +1,6 @@
 package com.gabriele.pallino.ui.bookmarks
 
+import com.gabriele.pallino.data.settings.AppTheme
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.createSavedStateHandle
@@ -40,7 +41,7 @@ data class ShareBookmarkUiState(
     val error: String? = null,
     val theme: ThemeMode = ThemeMode.System,
     val colour: ColourMode = ColourMode.Default,
-    val materialYou: Boolean = false,
+    val appTheme: AppTheme = AppTheme.Default,
 ) {
     val space: Space? get() = spaces.firstOrNull { it.id == spaceId }
     val spaceProjects: List<Project> get() = projects.filter { it.space == spaceId }
@@ -87,7 +88,7 @@ class ShareBookmarkViewModel(
             combine(spaces.observeSpaces(), settings.observeSettings(), projects.observeProjects(), ::Triple).collect { (available, preferences, all) ->
                 val selected = state.value.spaceId ?: available.firstOrNull { it.id == preferences.currentSpace }?.id ?: available.firstOrNull()?.id
                 state.update {
-                    it.copy(isLoading = false, spaces = available, spaceId = selected, projects = all, theme = preferences.theme, colour = preferences.colour, materialYou = preferences.materialYou)
+                    it.copy(isLoading = false, spaces = available, spaceId = selected, projects = all, theme = preferences.theme, colour = preferences.colour, appTheme = preferences.appTheme)
                 }
                 rememberDraft()
             }

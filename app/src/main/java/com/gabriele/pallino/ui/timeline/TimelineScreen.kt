@@ -1,5 +1,7 @@
 package com.gabriele.pallino.ui.timeline
 
+import com.gabriele.pallino.ui.projects.ProjectIcons
+import com.gabriele.pallino.ui.pageSheet
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
@@ -137,7 +139,7 @@ fun TimelineScreen(
     val day = plan.day
     val collapsing = rememberCollapsingHeaderState()
     val context = LocalContext.current
-    // all the spaces: their colours behind the header, in high colour
+    // all the spaces: their colours behind the header, in Fireworks
     val spectrum = if (selectedSpace == null) allSpacesBackground(state.spaces.values.toList()) else null
     Box(Modifier.fillMaxSize().then(if (spectrum != null) Modifier.background(spectrum) else Modifier.background(h.bg))) {
         Column(Modifier.fillMaxSize().nestedScroll(collapsing.connection)) {
@@ -168,8 +170,7 @@ fun TimelineScreen(
                 Modifier
                     .weight(1f)
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp))
-                    .background(Ink.Surface)
+                    .pageSheet()
                     .verticalScroll(rememberScrollState())
                     .padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 24.dp),
             ) {
@@ -308,7 +309,7 @@ private fun Where(t: Task, c: Space, state: TimelineUiState, elsewhere: Boolean 
         }
         if (!elsewhere) t.projectId?.let(state.projectNames::get)?.let { p ->
             Meta {
-                Icon(AppIcons.Folder, null, tint = c.ink, modifier = Modifier.size(14.dp))
+                Icon(ProjectIcons.of(t.projectId?.let(state.projectIcons::get)), null, tint = c.ink, modifier = Modifier.size(14.dp))
                 Text(p, color = c.ink, fontSize = 13.sp, fontWeight = FontWeight.Medium)
             }
         }

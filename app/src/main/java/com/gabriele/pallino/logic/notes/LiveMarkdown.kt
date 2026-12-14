@@ -40,13 +40,14 @@ class LiveMarkdown private constructor(
         val at: List<Int> = emptyList(), val done: Boolean = false,
     )
 
-    enum class EmbedKind { Code, Diagram, Math, Table, Formula }
+    enum class EmbedKind { Code, Diagram, Math, Table, Formula, Task }
 
     /**
      * A part of the text drawn whole: a code block, a diagram (a code block in "mermaid"), a formula on lines of its own
      * ([EmbedKind.Math]), a table, or a formula in a line. It is from [start] to [end] (not included) of the written text,
      * what it holds ([source]: the code, the LaTeX, the table's lines) from [innerStart] to [innerEnd]; [info] is a code
-     * block's language. [drawn]: out of sight, on the room kept for it, which a place inside it can't be in.
+     * block's language. [drawn]: out of sight, on the room kept for it, which a place inside it can't be in. A task
+     * ([TaskRef]) is its whole line: [info] its id, [source] the title the line keeps.
      */
     data class Embed(
         val kind: EmbedKind, val start: Int, val end: Int, val innerStart: Int, val innerEnd: Int, val source: String,
@@ -112,6 +113,7 @@ class LiveMarkdown private constructor(
      * break. The text and the cursor then; null when it touched nothing drawn whole.
      */
     fun keptWhole(before: String, after: String, cursor: Int): Pair<String, Int>? {
+        if (before == text && after.length > before.length) return typedByTask(before, after, cursor)
         if (before != text || before.length - after.length != 1 || cursor !in 0..after.length) return null
         // the character at [cursor] of [before] went, by Backspace or Delete
         if (!before.regionMatches(0, after, 0, cursor) || !before.regionMatches(cursor + 1, after, cursor, after.length - cursor)) return null
@@ -119,11 +121,42 @@ class LiveMarkdown private constructor(
         hidden.firstOrNull { cursor in it.first - 1..it.last }?.let { h ->
             return if (h.first == 0) before to h.last + 1 else before.removeRange(h.first - 1, h.last + 1) to h.first - 1
         }
+        // a task's block goes whole, with its line, by Backspace right after it too (from the line under it): the task stays
+        embeds.firstOrNull { it.drawn && it.kind == EmbedKind.Task && cursor in it.start..it.end }?.let { t ->
+            return when {
+                t.end < before.length -> before.removeRange(t.start, t.end + 1) to t.start
+                t.start > 0 -> before.removeRange(t.start - 1, t.end) to t.start - 1
+                else -> before.removeRange(t.start, t.end) to t.start
+            }
+        }
         val e = embeds.firstOrNull { e ->
             e.drawn && if (e.block) cursor in e.start - 1..e.end else cursor in e.start until e.end
         } ?: return null
         return if (e.block) before to (if (cursor == e.end) cursor + 1 else cursor)
         else before.removeRange(e.start, e.end) to e.start
+    }
+
+    /**
+     * Words typed right after a task's block, or right before it, on its line: they would break its line, so they go
+     * on a line of their own, under it or over it. A line break there is only a line break. The text and the cursor
+     * then; null for anything else.
+     */
+    private fun typedByTask(before: String, after: String, cursor: Int): Pair<String, Int>? {
+        val d = after.length - before.length
+        val at = cursor - d
+        if (at < 0 || cursor > after.length) return null
+        if (!after.regionMatches(0, before, 0, at) || !after.regionMatches(cursor, before, at, before.length - at)) return null
+        val typed = after.substring(at, cursor)
+        val tasks = embeds.filter { it.drawn && it.kind == EmbedKind.Task }
+        tasks.firstOrNull { it.end == at }?.let {
+            if (typed.startsWith('\n')) return null
+            return before.substring(0, at) + "\n" + typed + before.substring(at) to at + 1 + typed.length
+        }
+        tasks.firstOrNull { it.start == at }?.let {
+            if (typed.endsWith('\n')) return null
+            return before.substring(0, at) + typed + "\n" + before.substring(at) to at + typed.length
+        }
+        return null
     }
 
     companion object {
@@ -268,6 +301,18 @@ class LiveMarkdown private constructor(
             return true
         }
 
+        /** The task [e], drawn whole wherever the UI keeps room for it, as nothing in it is written in place. */
+        private fun task(e: Embed): Boolean {
+            val lines = room?.invoke(e) ?: 0
+            if (lines <= 0) {
+                embeds += e
+                return false
+            }
+            embeds += e.copy(drawn = true)
+            swaps += Swap(e.start, e.end, blockRoom(lines), whole = true)
+            return true
+        }
+
         /** The code block, diagram or formula of [f], closed; whether it is drawn whole. */
         private fun fence(f: Fence, ls: List<String>, at: IntArray): Boolean {
             val start = at[f.open]
@@ -310,6 +355,11 @@ class LiveMarkdown private constructor(
         /** Line [i], [l], which starts at [base] of the text. */
         private fun line(i: Int, l: String, base: Int) {
             if (l.isBlank()) return
+            // a task: drawn whole, the cursor on its line too, where the UI keeps room for it
+            if (TASK_REF_OPEN in l) taskRefOf(l, i)?.let { r ->
+                val e = Embed(EmbedKind.Task, base, base + l.length, base, base + l.length, r.title, r.id.value)
+                if (task(e)) return
+            }
             // what only says where a link goes, and comments, are faint
             if (isLinkDefinition(l)) return style(base, base + l.length, Look.Faint)
             if (ruleLineRe.matches(l)) {

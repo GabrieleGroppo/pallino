@@ -1,5 +1,6 @@
 package com.gabriele.pallino.data
 
+import com.gabriele.pallino.data.settings.AppTheme
 import com.gabriele.pallino.ui.theme.*
 import android.content.ContentValues
 import android.content.Context
@@ -299,50 +300,53 @@ class PersistenceTest {
         try {
             val a = editor(db())
             assertEquals(ThemeMode.System, a.theme)
-            assertEquals(NoteFont.Inter, a.noteFont)
+            assertEquals(NoteFont.Theme, a.noteFont)
+            assertEquals(AppTheme.Pallino, a.appTheme)
             a.theme = ThemeMode.Dark
-            assertEquals(ColourMode.Low, a.colour) // low colour until another is chosen
+            assertEquals(ColourMode.Low, a.colour) // low colour unless the theme is Fireworks
             assertEquals(UiSize.Standard, a.size)
-            a.colour = ColourMode.Extra
+            a.appTheme = AppTheme.Fireworks
+            assertEquals(ColourMode.Extra, a.colour)
             a.size = UiSize.Small
-            assertEquals(NotesLayout.Grid, a.notesLayout)
-            a.notesLayout = NotesLayout.List
+            assertEquals(NotesLayout.List, a.notesLayout)
+            a.notesLayout = NotesLayout.Grid
             assertTrue(a.timelineCalendars.isEmpty())
             val calendars = setOf(CalendarId("com.google|ada@example.com|ada@example.com"), CalendarId("LOCAL|Phone|#3"))
             a.timelineCalendars = calendars
             assertFalse(a.othersTasks)
             a.othersTasks = true
-            a.materialYou = true
+            a.appTheme = AppTheme.MaterialYou
             a.noteFont = NoteFont.Literata
             Appearance.theme = ThemeMode.System // as if the app had been closed
             Appearance.colour = ColourMode.Low
             val b = editor(db())
             assertEquals(ThemeMode.Dark, b.theme)
-            assertEquals(ColourMode.Extra, b.colour)
+            assertEquals(ColourMode.Low, b.colour) // Material You, chosen after Fireworks
             assertEquals(UiSize.Small, b.size)
             assertEquals("dark", b.settingsSnapshot()["theme"]) // so it's in the backup too
-            assertEquals("extra", b.settingsSnapshot()["colour"])
-            assertEquals("false", b.settingsSnapshot()["lowColour"]) // what a version before the choice of three reads
+            assertEquals("low", b.settingsSnapshot()["colour"]) // what a version before themes took the colour reads
+            assertEquals("true", b.settingsSnapshot()["lowColour"])
             assertEquals("small", b.settingsSnapshot()["size"])
-            assertEquals(NotesLayout.List, b.notesLayout)
-            assertEquals("list", b.settingsSnapshot()["notesLayout"])
+            assertEquals(NotesLayout.Grid, b.notesLayout)
+            assertEquals("grid", b.settingsSnapshot()["notesLayout"])
             assertEquals(calendars, b.timelineCalendars)
             assertEquals("[\"LOCAL|Phone|#3\",\"com.google|ada@example.com|ada@example.com\"]", b.settingsSnapshot()["timelineCalendars"])
             assertTrue(b.othersTasks)
             assertEquals("true", b.settingsSnapshot()["othersTasks"])
-            assertTrue(b.materialYou)
-            assertEquals("true", b.settingsSnapshot()["materialYou"])
+            assertEquals(AppTheme.MaterialYou, b.appTheme)
+            assertEquals("you", b.settingsSnapshot()["appTheme"])
+            assertEquals("true", b.settingsSnapshot()["materialYou"]) // what a version before themes reads
             assertEquals(NoteFont.Literata, b.noteFont)
             assertEquals("literata", b.settingsSnapshot()["noteFont"])
             b.eraseAll()
             assertEquals(ThemeMode.System, b.theme)
             assertEquals(ColourMode.Low, b.colour)
             assertEquals(UiSize.Standard, b.size)
-            assertEquals(NotesLayout.Grid, b.notesLayout)
+            assertEquals(NotesLayout.List, b.notesLayout)
             assertTrue(b.timelineCalendars.isEmpty())
             assertFalse(b.othersTasks)
-            assertFalse(b.materialYou)
-            assertEquals(NoteFont.Inter, b.noteFont)
+            assertEquals(AppTheme.Pallino, b.appTheme)
+            assertEquals(NoteFont.Theme, b.noteFont)
         } finally {
             Appearance.theme = ThemeMode.System
             Appearance.colour = ColourMode.Low

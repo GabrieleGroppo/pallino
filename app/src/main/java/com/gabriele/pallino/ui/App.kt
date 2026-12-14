@@ -2,6 +2,11 @@ package com.gabriele.pallino.ui
 
 import com.gabriele.pallino.data.settings.ColourMode
 import com.gabriele.pallino.ui.notes.NoteRoute
+import com.gabriele.pallino.ui.capture.CaptureAction
+import com.gabriele.pallino.ui.capture.NoteTarget
+import com.gabriele.pallino.ui.notes.LocalNoteTasks
+import com.gabriele.pallino.ui.notes.NoteTasks
+import com.gabriele.pallino.ui.notes.TaskClips
 import com.gabriele.pallino.ui.notes.NoteViewModel
 import com.gabriele.pallino.ui.notes.NotesMode
 import com.gabriele.pallino.ui.notes.NotesRoute
@@ -191,12 +196,12 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
     val appModel: AppViewModel = viewModel(factory = AppViewModel.factory(container))
     val app by appModel.uiState.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
-    // the theme, the colour, the size and Material You chosen in Profile: set before the screens below read them, so none draws with the old
+    // the theme, light or dark, the colour, the size and the note font chosen in Profile: set before the screens below read them, so none draws with the old
     if (!app.isLoading) {
         if (Appearance.theme != app.theme) Appearance.theme = app.theme
         if (Appearance.colour != app.colour) Appearance.colour = app.colour
         if (Appearance.size != app.size) Appearance.size = app.size
-        if (Appearance.materialYou != app.materialYou) Appearance.materialYou = app.materialYou
+        if (Appearance.appTheme != app.appTheme) Appearance.appTheme = app.appTheme
         if (Appearance.noteFont != app.noteFont) Appearance.noteFont = app.noteFont
     }
     val search: SearchViewModel = viewModel(factory = SearchViewModel.factory(container))
@@ -219,9 +224,7 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
     var openNote by navigation::openNote
     var noteStartEditing by navigation::noteStartEditing
     var tasksNoteFilter by navigation::tasksNoteFilter
-    var noteBack by navigation::noteBack
     var openTask by navigation::openTask
-    var taskBack by navigation::taskBack
     val taskTrail = navigation.taskTrail
     var openSpace by navigation::openSpace
     var addBack by navigation::addBack
@@ -230,9 +233,7 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
     val drawer = rememberDrawerState(DrawerValue.Closed)
     val gestures = remember { PageGestures() }
 
-    fun taskBackStep() {
-        if (taskTrail.isNotEmpty()) openTask = taskTrail.removeAt(taskTrail.lastIndex) else screen = taskBack
-    }
+    fun taskBackStep() = navigation.backFromTask()
 
     fun nav(tab: NavTab) {
         tasksNoteFilter = null
@@ -244,22 +245,12 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
         navigation.openSearch()
     }
 
-    fun openNoteFrom(from: Screen, id: NoteId, edit: Boolean = false) {
-        openNote = id
-        noteStartEditing = edit
-        noteBack = from
-        screen = Screen.Note
-    }
+    fun openNoteFrom(from: Screen, id: NoteId, edit: Boolean = false) = navigation.showNote(from, id, edit)
 
-    fun openTaskFrom(from: Screen, id: TaskId) {
-        taskTrail.clear()
-        openTask = id
-        taskBack = from
-        screen = Screen.Task
-    }
+    fun openTaskFrom(from: Screen, id: TaskId) = navigation.showTask(from, id)
 
     /** Add has nothing written on it, and isn't listening: it can be set up afresh. */
-    fun nothingWritten() = capture.text.text.isBlank() && capture.body.text.isBlank() &&
+    fun nothingWritten() = capture.text.text.isBlank() && com.gabriele.pallino.ui.notes.noteTextEmpty(capture.body.text) &&
         capture.bookmarkUrl.text.isBlank() && !capture.listening
 
     /**
@@ -284,6 +275,27 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
         tasksNoteFilter = null
         addBack = from
         screen = Screen.Capture
+    }
+
+    /**
+     * A note's New task: Add for a task in the note's space and project, with the keyboard up; saved, the task is the
+     * note's, a block of it where its cursor was ([at]), and Add goes back to the note.
+     */
+    fun openAddForNote(id: NoteId, at: Int) {
+        scope.launch {
+            val n = appModel.note(id) ?: return@launch
+            captureModel.onAction(CaptureAction.SpacePicked(n.space))
+            capture.isNote = false
+            capture.isBookmark = false
+            capture.preview = false
+            capture.projectId = n.projectId
+            capture.forNote = NoteTarget(id, at)
+            capture.writeNow = true
+            capture.fromOutside = false
+            tasksNoteFilter = null
+            addBack = Screen.Note
+            screen = Screen.Capture
+        }
     }
 
     /**
@@ -325,10 +337,9 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
     // header in low colour; the navigation bar sits on the page, so it follows the theme.
     val view = LocalView.current
     val dark = Appearance.dark
-    // a note in extra high colour is on its space's pale tint up to the top; the side menu in high colour is on the grey
+    // a note in Fireworks is on its space's pale tint up to the top
     val lightTop = Appearance.lowColour || !app.hasUser || screen == Screen.Search ||
-        (screen == Screen.Note && Appearance.colour == ColourMode.Extra) ||
-        (drawer.targetValue == DrawerValue.Open && Appearance.colour == ColourMode.High)
+        (screen == Screen.Note && Appearance.colour == ColourMode.Extra)
     if (!view.isInEditMode) {
         SideEffect {
             val window = (view.context as Activity).window
@@ -354,12 +365,8 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
             val hasDraft = capture.text.text.isNotBlank() || capture.body.text.isNotBlank()
             val overview = screen in setOf(Screen.Capture, Screen.Tasks, Screen.Notes, Screen.Focus, Screen.Timeline, Screen.Archive, Screen.Templates)
             when (open) {
-                Open.App -> if (overview && !hasDraft && !capture.listening) appModel.openApp()
-                // the space the app opens in, as for the app's icon, then Add
-                Open.NewTask -> {
-                    if (overview && !hasDraft && !capture.listening) appModel.openApp()
-                    openNewTask()
-                }
+                Open.App -> Unit
+                Open.NewTask -> openNewTask()
                 is Open.Task -> if (appModel.openTask(open.id)) openTaskFrom(Screen.Tasks, open.id)
                 Open.Tasks -> {
                     tasksNoteFilter = null
@@ -447,7 +454,7 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
     // Back ends on the first tab of the bar (navigation.home), from where it leaves the app
     BackHandler(enabled = app.hasUser && (screen != navigation.home || tasksNoteFilter != null)) {
         when (screen) {
-            Screen.Note -> screen = noteBack
+            Screen.Note -> navigation.backFromNote()
             Screen.Search -> navigation.backFromSearch(navigation.home)
             Screen.Task -> taskBackStep()
             // with the tasks of one note shown: back to the note
@@ -485,7 +492,14 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
     val pictureFiles = remember(container) { container.attachments?.let { PictureFiles(it::location, it::thumbnail) } }
     // where Focus's Pallino is, for the rockets of the tasks done
     val stage = remember { CelebrationStage() }
+    // the tasks written in notes: drawn as they are, ticked or opened from there; one clipboard of them for the app
+    val tasksById by appModel.tasksById.collectAsStateWithLifecycle()
+    val taskClips = remember { TaskClips() }
+    val noteTasks = remember(tasksById) {
+        NoteTasks(tasksById, toggle = { appModel.toggleTask(TaskId(it)) }, open = { id -> openTaskFrom(screen, TaskId(id)) }, clips = taskClips)
+    }
     CompositionLocalProvider(
+        LocalNoteTasks provides noteTasks,
         LocalClock provides container.clock, LocalToday provides today, LocalMessages provides container.messages,
         LocalPictureFiles provides pictureFiles, LocalPageGestures provides gestures, LocalDiagrams provides container.diagrams,
         LocalCelebrationStage provides stage,
@@ -517,8 +531,16 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
                     viewModel = captureModel,
                     state = capture,
                     toaster = toaster,
-                    onClose = { if (capture.fromOutside) leaveAdd() else screen = addBack },
+                    onClose = {
+                        capture.forNote = null
+                        if (capture.fromOutside) leaveAdd() else screen = addBack
+                    },
                     onSaved = { message ->
+                        // a note's task, saved: back to the note, which has it
+                        if (capture.forNote != null) {
+                            capture.forNote = null
+                            screen = addBack
+                        }
                         if (capture.fromOutside) {
                             // the app's own toast goes with it: the system's stays over the home screen
                             android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_SHORT).show()
@@ -619,12 +641,13 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
                     noteId = openNote,
                     toaster = toaster,
                     history = if (versionsAvailable) NoteHistoryViewModel.factory(container, openNote) else null,
-                    onBack = { screen = noteBack },
+                    onBack = navigation::backFromNote,
+                    onNewTask = ::openAddForNote,
                     onOpenTasksForNote = { id ->
                         tasksNoteFilter = id
                         screen = Screen.Tasks
                     },
-                    onOpenNote = { id -> scope.launch { openNoteFrom(if (appModel.isTemplate(id)) Screen.Templates else noteBack, id) } },
+                    onOpenNote = { id -> scope.launch { if (appModel.isTemplate(id)) openNoteFrom(Screen.Templates, id) else navigation.showNoteInstead(id) } },
                     initialEditing = noteStartEditing,
                     onUseTemplate = { id ->
                         scope.launch { appModel.useTemplate(id)?.let { created -> openNoteFrom(Screen.Notes, created, edit = true) } }

@@ -14,6 +14,9 @@ const val NO_TAG = ""
  * of type List (made before) counts as a text note. A filter saved with Lists reads as Any.
  */
 enum class NoteKind(val label: String) { Any("Any"), Text("Text notes"), Bookmarks("Bookmarks") }
+/** The tab of Notes [kind] is shown in: bookmarks, or the notes (text and lists) for any other. */
+fun notesTab(kind: NoteKind): NoteKind = if (kind == NoteKind.Bookmarks) NoteKind.Bookmarks else NoteKind.Text
+
 enum class NotePin(val label: String) { Any("Any"), Pinned("Pinned"), Unpinned("Not pinned") }
 enum class NoteContent(val label: String) {
     Any("Any"), Checklist("With a checklist"), Open("With unchecked items"), Done("All items checked"), NoChecklist("No checklist");
@@ -74,6 +77,18 @@ data class NoteFilters(
         content.matches(stats)
 
     val any: Boolean get() = this != NoteFilters()
+
+    /** Something is chosen besides the tab of Notes ([kind]) and the project, which the menu picks. */
+    val anyInTab: Boolean get() = copy(kind = NoteKind.Any, project = null).any
+
+    /**
+     * Notes showing [tab] in place of the tab these filters are of: [left] are the filters [tab] had when it was left
+     * (none yet: any), the project stays the one shown. What these were goes back with [leaving].
+     */
+    fun inTab(tab: NoteKind, left: NoteFilters?): NoteFilters = (left ?: NoteFilters()).copy(kind = notesTab(tab), project = project)
+
+    /** These filters as their tab keeps them while the other is shown: without the project, which the menu picks. */
+    val leaving: NoteFilters get() = copy(kind = notesTab(kind), project = null)
     /** On All ([toAll]) the projects aren't shown to be picked, so "no project" goes back to any too. */
     fun forOtherSpace(toAll: Boolean = false) = copy(project = project.takeIf { it == NO_PROJECT && !toAll }, tag = tag.takeIf { it == NO_TAG })
     fun keeping(projects: List<String>, tags: List<String>) = copy(

@@ -30,6 +30,8 @@ import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.ui.unit.Dp
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.key
@@ -183,6 +185,21 @@ fun NotePreview(
     val md = remember(openLink, refs) { { s: String -> markdownText(s, openLink, refs) } }
     val blocks = remember(read, titleLine) { read?.blocks.orEmpty().filterNot { it.block.line == titleLine } }
     val nothing = read != null && read.blocks.isEmpty()
+    // the room above each block, as the text has it: lines of a paragraph close, a list's items a little apart, more
+    // where an empty line is written (another paragraph, another part); the first block none
+    val gaps = remember(blocks, body) {
+        val lines = body.split('\n')
+        blocks.mapIndexed { i, s ->
+            val b = s.block
+            val before = blocks.getOrNull(i - 1)?.block
+            when {
+                before == null -> if (header != null) BLOCK_GAP else 0.dp
+                b.line > 0 && lines.getOrNull(b.line - 1)?.isBlank() == true -> PARAGRAPH_GAP
+                b.kind in LIST_BLOCKS && before.kind in LIST_BLOCKS -> ITEM_GAP
+                else -> BLOCK_GAP
+            }
+        }
+    }
     // the typeface of notes for all that is written in it
     ProvideTextStyle(NoteText.body) {
         ProvideFormulaMeasurer {
@@ -200,14 +217,18 @@ fun NotePreview(
                 val shown = list.layoutInfo.visibleItemsInfo.firstOrNull { it.index == index } ?: return@LaunchedEffect
                 list.scrollBy(shown.offset - list.layoutInfo.viewportSize.height / 3f)
             }
-            if (scrollable) LazyColumn(modifier.fillMaxWidth(), state = list, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            if (scrollable) LazyColumn(modifier.fillMaxWidth(), state = list) {
                 if (header != null) item(key = "header", contentType = "header") { header() }
                 if (nothing) item(key = "nothing") { Text("Nothing to preview yet.", color = h.fg) }
-                items(blocks, key = { it.block.line }, contentType = { it.block.kind }) { PreviewBlock(it, h, md, pictures, onToggle) }
-            } else Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                itemsIndexed(blocks, key = { _, it -> it.block.line }, contentType = { _, it -> it.block.kind }) { i, it ->
+                    Box(Modifier.padding(top = gaps.getOrElse(i) { BLOCK_GAP })) { PreviewBlock(it, h, md, pictures, onToggle) }
+                }
+            } else Column(modifier.fillMaxWidth()) {
                 header?.invoke()
                 if (nothing) Text("Nothing to preview yet.", color = h.fg)
-                blocks.forEach { key(it.block.line) { PreviewBlock(it, h, md, pictures, onToggle) } }
+                blocks.forEachIndexed { i, it ->
+                    key(it.block.line) { Box(Modifier.padding(top = gaps.getOrElse(i) { BLOCK_GAP })) { PreviewBlock(it, h, md, pictures, onToggle) } }
+                }
             }
         }
     }
@@ -227,6 +248,12 @@ private fun PreviewBlock(shown: Shown, h: Header, md: (String) -> AnnotatedStrin
         BlockKind.Rule -> TitleRule(h.fg.copy(alpha = 0.28f), Modifier.padding(vertical = 8.dp))
         BlockKind.Table -> b.table?.let { TableBlock(it, h, md) }
         BlockKind.Quote -> if (b.callout != null) CalloutBlock(b, b.callout, md) else QuoteBlock(b, h, md)
+        // a task: drawn as the task it is, its box ticking it and the rest opening it
+        BlockKind.Task -> {
+            val tasks = LocalNoteTasks.current
+            val id = b.task.orEmpty()
+            NoteTaskBlock(tasks?.tasks?.get(id), b.text, h, onToggle = tasks?.let { { it.toggle(id) } }, onOpen = tasks?.let { { it.open(id) } })
+        }
         else -> TextBlock(b, h, md, onToggle)
     }
 }
@@ -272,7 +299,7 @@ private fun TextBlock(b: Block, h: Header, md: (String) -> AnnotatedString, onTo
             else -> {}
         }
         val style = when (heading) {
-            0 -> NoteText.body
+            0 -> NoteText.reading
             1 -> NoteText.h1
             2 -> NoteText.h2
             3 -> NoteText.h3
@@ -457,3 +484,14 @@ internal fun CodeBlock(
         }
     }
 }
+
+/** Between two blocks of a note read: two lines of a paragraph, a quote after a line… */
+private val BLOCK_GAP: Dp = 6.dp
+
+/** Between two items of a list, a little more, so each reads apart. */
+private val ITEM_GAP: Dp = 8.dp
+
+/** Where the text has an empty line: another paragraph, another part. */
+private val PARAGRAPH_GAP: Dp = 12.dp
+
+private val LIST_BLOCKS = setOf(BlockKind.Todo, BlockKind.Bullet, BlockKind.Numbered)

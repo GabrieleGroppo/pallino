@@ -51,6 +51,94 @@ class AppNavigation {
     }
 
     /**
+     * A note's or a task's page left for the other (a task opened from a note, a note from a task's page), with what
+     * Back to it needs: the page opened takes the place of the one it was opened from, which keeps only one way back.
+     */
+    private class Crossing(
+        val screen: Screen, val note: NoteId, val noteBack: Screen, val task: TaskId, val taskBack: Screen, val taskTrail: List<TaskId>,
+    )
+
+    /** The notes and tasks left for each other, the last one on top: Back walks them the way they were opened. */
+    private val crossings = ArrayDeque<Crossing>()
+
+    private fun crossing() = Crossing(screen, openNote, noteBack, openTask, taskBack, taskTrail.toList())
+
+    /** Back to the note or task page the shown one was opened from, as it was. */
+    private fun backAcross() {
+        val from = crossings.removeLast()
+        openNote = from.note
+        noteStartEditing = false
+        noteBack = from.noteBack
+        openTask = from.task
+        taskBack = from.taskBack
+        taskTrail.clear()
+        taskTrail.addAll(from.taskTrail)
+        screen = from.screen
+    }
+
+    /** Only a note's or a task's page, or Search over one, can lead back across: anywhere else the way starts anew. */
+    private fun startAnewFrom(from: Screen) {
+        if (from != Screen.Note && from != Screen.Task && from != Screen.Search) crossings.clear()
+    }
+
+    /**
+     * Opens note [id] from the page [from]. From a task's page, the note that task was opened from is gone back to,
+     * as Back would: opened again on top, the two pages would lead back to each other, never out.
+     */
+    fun showNote(from: Screen, id: NoteId, edit: Boolean = false) {
+        startAnewFrom(from)
+        if (from == Screen.Task) {
+            val top = crossings.lastOrNull()
+            if (taskBack == Screen.Note && top?.screen == Screen.Note && top.note == id && !edit) return backAcross()
+            crossings.addLast(crossing())
+        }
+        openNote = id
+        noteStartEditing = edit
+        noteBack = from
+        screen = Screen.Note
+    }
+
+    /** A note linked from the one shown takes its place, with its way back. */
+    fun showNoteInstead(id: NoteId) {
+        openNote = id
+        noteStartEditing = false
+        screen = Screen.Note
+    }
+
+    /** Opens task [id] from the page [from]; from a note opened from that task's page, goes back to it. */
+    fun showTask(from: Screen, id: TaskId) {
+        startAnewFrom(from)
+        if (from == Screen.Note) {
+            val top = crossings.lastOrNull()
+            if (noteBack == Screen.Task && top?.screen == Screen.Task && top.task == id) return backAcross()
+            crossings.addLast(crossing())
+        }
+        taskTrail.clear()
+        openTask = id
+        taskBack = from
+        screen = Screen.Task
+    }
+
+    /** Back from a note's page; on another page already (a second Back for the same step), does nothing. */
+    fun backFromNote() {
+        if (screen != Screen.Note) return
+        if (noteBack == Screen.Task && crossings.isNotEmpty()) backAcross() else screen = noteBack
+    }
+
+    /**
+     * Back from a task's page: its parent or subtask it was opened from, else the page it was opened from. On another
+     * page already, does nothing: the task's page, closing, can ask for the Back that took it away.
+     */
+    fun backFromTask() {
+        if (screen != Screen.Task) return
+        when {
+            taskTrail.isNotEmpty() -> openTask = taskTrail.removeAt(taskTrail.lastIndex)
+            taskBack == Screen.Note && crossings.isNotEmpty() -> backAcross()
+            else -> screen = taskBack
+        }
+    }
+
+    /**
      * A page Search was opened from, with what Back from it needs: Search opens other notes and tasks, which take the
      * place of the ones it was opened over.
      */

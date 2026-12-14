@@ -4,7 +4,7 @@ import com.gabriele.pallino.data.FakeSettingsRepository
 import com.gabriele.pallino.data.ai.AiEngine
 import com.gabriele.pallino.data.ai.AiExtraction
 import com.gabriele.pallino.data.ai.AiProvider
-import com.gabriele.pallino.data.ai.AiStep
+import com.gabriele.pallino.data.ai.AiMode
 import com.gabriele.pallino.data.ai.PhotoReading
 import com.gabriele.pallino.data.ai.TaskExtractionRequest
 import kotlinx.coroutines.test.runTest
@@ -21,17 +21,17 @@ class ReadPhotoTextTest {
     }
 
     @Test
-    fun onThePhoneUnlessTheStepIsDelegated() = runTest {
+    fun onThePhoneUnlessAiIsInTheCloud() = runTest {
         val settings = FakeSettingsRepository()
         val reader = Reader(PhotoReading.Read("Ciao"))
         val read = ReadPhotoText(settings, reader)
         assertEquals(PhotoReading.Read("Ciao"), read("content://a"))
         assertTrue(reader.asked.single().first is AiEngine.OnDevice)
-        // delegating task extraction doesn't send photos
-        settings.settings.value = settings.settings.value.copy(cloudAiSteps = setOf(AiStep.TaskExtraction))
+        // AI on the phone: the photo stays there too
+        settings.settings.value = settings.settings.value.copy(aiMode = AiMode.OnDevice)
         read("content://b")
         assertTrue(reader.asked.last().first is AiEngine.OnDevice)
-        settings.settings.value = settings.settings.value.copy(cloudAiSteps = setOf(AiStep.PhotoText))
+        settings.settings.value = settings.settings.value.copy(aiMode = AiMode.Cloud)
         read("content://c")
         assertEquals(AiEngine.Cloud to "content://c", reader.asked.last())
     }

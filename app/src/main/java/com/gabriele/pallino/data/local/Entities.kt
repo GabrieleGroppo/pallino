@@ -65,6 +65,8 @@ data class ProjectEntity(
     @ColumnInfo(name = "space_id") val spaceId: String,
     val position: Int,
     val name: String,
+    /** The key of the project's icon, empty for none (version 16). */
+    @ColumnInfo(defaultValue = "") val icon: String = "",
 )
 
 @Entity(tableName = "places")

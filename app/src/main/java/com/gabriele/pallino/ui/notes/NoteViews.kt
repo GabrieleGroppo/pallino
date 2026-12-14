@@ -1,5 +1,6 @@
 package com.gabriele.pallino.ui.notes
 
+import androidx.compose.ui.graphics.vector.ImageVector
 import com.gabriele.pallino.ui.theme.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -83,7 +84,7 @@ fun TitleRule(color: Color, modifier: Modifier = Modifier) {
 @Composable
 fun NoteCard(
     n: NoteCardUi, space: Space, selected: Boolean? = null, onLongClick: (() -> Unit)? = null,
-    showSpace: Boolean = true, project: String? = null, onClick: () -> Unit,
+    showSpace: Boolean = true, project: String? = null, projectIcon: ImageVector = AppIcons.Folder, onClick: () -> Unit,
 ) {
     val c = space
     val bookmark = n.bookmark
@@ -94,9 +95,9 @@ fun NoteCard(
     Box(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
+            .clip(RoundedCornerShape(20.dp))
             .background(c.cardBrush)
-            .then(if (selected == true) Modifier.border(2.dp, c.onCard, RoundedCornerShape(18.dp)) else Modifier)
+            .border(if (selected == true) 2.dp else 1.dp, if (selected == true) c.onCard else c.cardEdge, RoundedCornerShape(20.dp))
             .combinedClickable(
                 onClickLabel = when (selected) {
                     null -> "Open note"
@@ -125,7 +126,10 @@ fun NoteCard(
                     // nothing written yet: its name, faint, so the card isn't blank (a list's is its title, above)
                     if (!titled) Text(n.title, color = c.onCard.copy(alpha = 0.6f), fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(end = 18.dp))
                 } else Column(Modifier.padding(end = 18.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    blocks.forEach { b ->
+                    val tasks = LocalNoteTasks.current
+                    blocks.forEach { written ->
+                        // a task: its box and title as the task has them now
+                        val b = written.task?.let { id -> tasks?.tasks?.get(id)?.let { t -> written.copy(text = t.title, done = t.done) } } ?: written
                         // code as it is written, its first lines
                         if (b.kind == BlockKind.Rule) {
                             TitleRule(c.onCard.copy(alpha = 0.18f), Modifier.padding(vertical = 3.dp))
@@ -145,13 +149,17 @@ fun NoteCard(
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
                             when (b.kind) {
-                                BlockKind.Todo -> Box(
-                                    Modifier
-                                        .padding(top = 3.dp)
-                                        .size(12.dp)
-                                        .background(if (b.done) c.onCard else Color.Transparent, RoundedCornerShape(3.dp))
-                                        .border(1.5.dp, c.onCard, RoundedCornerShape(3.dp)),
-                                )
+                                BlockKind.Todo, BlockKind.Task -> {
+                                    // a task's box is round, as tasks are
+                                    val shape = if (b.kind == BlockKind.Task) RoundedCornerShape(50) else RoundedCornerShape(3.dp)
+                                    Box(
+                                        Modifier
+                                            .padding(top = 3.dp)
+                                            .size(12.dp)
+                                            .background(if (b.done) c.onCard else Color.Transparent, shape)
+                                            .border(1.5.dp, c.onCard, shape),
+                                    )
+                                }
                                 BlockKind.Bullet -> Text("•", color = c.onCard, fontSize = 13.sp)
                                 BlockKind.Numbered -> Text(b.marker, color = c.onCard, fontSize = 13.sp)
                                 // a quote's bar; a callout's in its kind's colour
@@ -196,7 +204,7 @@ fun NoteCard(
             if (showSpace || project != null || progress != null) {
                 Spacer(Modifier.height(10.dp))
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    NotePlace(c, showSpace, project, Modifier.weight(1f))
+                    NotePlace(c, showSpace, project, Modifier.weight(1f), projectIcon)
                     progress?.let { (done, all) ->
                         Text("$done/$all", color = c.onCard.copy(alpha = 0.8f), fontSize = 12.sp, fontWeight = FontWeight.Medium)
                     }
@@ -223,7 +231,7 @@ fun NoteCard(
  * [modifier] is the text's.
  */
 @Composable
-internal fun RowScope.NotePlace(c: Space, showSpace: Boolean, project: String?, modifier: Modifier = Modifier) {
+internal fun RowScope.NotePlace(c: Space, showSpace: Boolean, project: String?, modifier: Modifier = Modifier, projectIcon: ImageVector = AppIcons.Folder) {
     if (showSpace) {
         Box(Modifier.size(8.dp).background(c.main, CircleShape))
         Text(
@@ -231,7 +239,7 @@ internal fun RowScope.NotePlace(c: Space, showSpace: Boolean, project: String?, 
             maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = modifier,
         )
     } else if (project != null) {
-        Icon(AppIcons.Folder, null, tint = c.ink, modifier = Modifier.size(13.dp))
+        Icon(projectIcon, null, tint = c.ink, modifier = Modifier.size(13.dp))
         Text(project, color = c.ink, fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = modifier)
     } else {
         Spacer(modifier)

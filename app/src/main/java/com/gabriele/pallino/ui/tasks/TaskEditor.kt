@@ -1,5 +1,6 @@
 package com.gabriele.pallino.ui.tasks
 
+import com.gabriele.pallino.ui.projects.ProjectIcons
 import com.gabriele.pallino.ui.theme.*
 import com.gabriele.pallino.ui.common.HoldPageGestures
 import androidx.activity.compose.BackHandler
@@ -216,7 +217,7 @@ fun TaskEditor(
                 Field("Project") {
                     Choice("None", projectId == null, c.main) { projectId = null }
                     inSpace.forEach { p ->
-                        Choice(p.name, projectId == p.id, c.main, icon = AppIcons.Folder) { projectId = p.id }
+                        Choice(p.name, projectId == p.id, c.main, icon = ProjectIcons.of(p)) { projectId = p.id }
                     }
                 }
             }

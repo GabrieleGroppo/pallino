@@ -1,5 +1,6 @@
 package com.gabriele.pallino.ui.bookmarks
 
+import com.gabriele.pallino.ui.projects.ProjectIcons
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -143,14 +144,14 @@ private fun ProjectPill(state: ShareBookmarkUiState, h: Header, onAction: (Share
     val menu = buildList {
         add(MenuEntry.Header("Project in ${state.space?.name.orEmpty()}"))
         state.spaceProjects.forEach { p ->
-            add(MenuEntry.Item(p.name, AppIcons.Folder, selected = p.id == project?.id) { onAction(ShareBookmarkAction.ProjectPicked(p.id)) })
+            add(MenuEntry.Item(p.name, ProjectIcons.of(p), selected = p.id == project?.id) { onAction(ShareBookmarkAction.ProjectPicked(p.id)) })
         }
         if (project != null) {
             add(MenuEntry.Divider)
             add(MenuEntry.Item("No project", AppIcons.Close) { onAction(ShareBookmarkAction.ProjectPicked(null)) })
         }
     }
-    val tile = Tile(project?.name ?: "Project", AppIcons.Folder, project != null, menu = menu, onClick = {})
+    val tile = Tile(project?.name ?: "Project", ProjectIcons.of(project), project != null, menu = menu, onClick = {})
     WithMenu(tile, modifier) { open ->
         Pill(
             onClick = { if (!state.saving) open() }, background = if (project != null) h.strong else h.fill,
@@ -158,7 +159,7 @@ private fun ProjectPill(state: ShareBookmarkUiState, h: Header, onAction: (Share
             modifier = Modifier.semantics { contentDescription = "Project: ${project?.name ?: "none"}. Change" },
         ) {
             val fg = if (project != null) h.onStrong else h.fg
-            Icon(AppIcons.Folder, null, tint = fg, modifier = Modifier.size(16.dp))
+            Icon(ProjectIcons.of(project), null, tint = fg, modifier = Modifier.size(16.dp))
             Text(
                 project?.name ?: "Project", color = fg, fontSize = 14.sp, fontWeight = FontWeight.Medium,
                 maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false),

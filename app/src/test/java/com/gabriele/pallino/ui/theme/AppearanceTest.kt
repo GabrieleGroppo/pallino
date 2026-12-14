@@ -2,6 +2,8 @@ package com.gabriele.pallino.ui.theme
 
 import com.gabriele.pallino.data.*
 import com.gabriele.pallino.data.settings.ColourMode
+import com.gabriele.pallino.data.settings.AppTheme
+import com.gabriele.pallino.data.settings.NoteFont
 
 import com.gabriele.pallino.ui.theme.*
 import androidx.compose.material3.darkColorScheme
@@ -20,8 +22,8 @@ class AppearanceTest {
     fun backToDefaults() {
         Appearance.theme = ThemeMode.System
         Appearance.systemDark = false
-        Appearance.colour = ColourMode.High
-        Appearance.materialYou = false
+        Appearance.colour = ColourMode.Low
+        Appearance.appTheme = AppTheme.Pallino
         Appearance.wallpaper = null
     }
 
@@ -42,7 +44,8 @@ class AppearanceTest {
     }
 
     @Test
-    fun textReadsOnEveryNeutralInBothThemes() {
+    fun textReadsOnEveryNeutralInBothThemes() = AppTheme.entries.forEach { theme ->
+        Appearance.appTheme = theme
         for (dark in listOf(false, true)) {
             Appearance.theme = if (dark) ThemeMode.Dark else ThemeMode.Light
             for (bg in listOf(Ink.Surface, Ink.Elevated, Ink.Chip, Ink.Backdrop)) {
@@ -55,8 +58,27 @@ class AppearanceTest {
             assertTrue("Wordmark, dark=$dark", contrast(Ink.Wordmark, Ink.Elevated) >= 4.5f)
             assertTrue("OnAccent, dark=$dark", contrast(Ink.OnAccent, Ink.Accent) >= 7f)
             assertTrue("Accent on the page, dark=$dark", contrast(Ink.Accent, Ink.Surface) >= 3f)
-            assertTrue("Outline, dark=$dark", contrast(Ink.Outline, Ink.Surface) >= 3f)
+            assertTrue("Outline, $theme dark=$dark", contrast(Ink.Outline, Ink.Surface) >= 3f)
+            assertTrue("white on the neutral header, $theme dark=$dark", contrast(Color.White, Ink.Neutral) >= 7f)
+            assertTrue("white on a message, $theme dark=$dark", contrast(Color.White, Ink.Toast) >= 7f)
         }
+    }
+
+    @Test
+    fun eachThemeHasItsTypefacesAndNotesFollowItUnlessAnotherIsChosen() {
+        Appearance.noteFont = NoteFont.Theme
+        Appearance.appTheme = AppTheme.Typewriter
+        assertEquals(QuattroFamily, UiFamily)
+        assertEquals(QuattroFamily, DisplayFamily)
+        assertEquals(QuattroFamily, NoteFamily)
+        Appearance.appTheme = AppTheme.Pallino
+        assertEquals(InterFamily, UiFamily)
+        assertEquals(LiterataFamily, DisplayFamily)
+        assertEquals(InterFamily, NoteFamily)
+        Appearance.noteFont = NoteFont.Literata
+        Appearance.appTheme = AppTheme.Typewriter
+        assertEquals(LiterataFamily, NoteFamily) // the font chosen for the notes stays
+        Appearance.noteFont = NoteFont.Theme
     }
 
     @Test
@@ -79,35 +101,26 @@ class AppearanceTest {
     @Test
     fun headersKeepTheirColoursUnlessLowColour() {
         val s = Space("S", 0)
-        assertEquals(s.main, s.header.bg) // as before low colour: the space's colour with white on it
+        Appearance.colour = ColourMode.Extra
+        assertEquals(s.main, s.header.bg) // Fireworks: the space's colour with white on it
         assertEquals(Color.White, s.header.fg)
         assertEquals(s.dark, s.header.onStrong)
         assertEquals(Ink.Neutral, NeutralHeader.bg)
-        Appearance.colour = ColourMode.Extra
-        assertEquals(s.main, s.header.bg)
         Appearance.colour = ColourMode.Low
         assertEquals(Ink.Backdrop, s.header.bg)
         assertEquals(s.main, s.header.strong) // the main button keeps the colour
     }
 
     @Test
-    fun anOpenNoteIsNeutralInHighColourAndOnItsTintInExtraHighWithItsTopRowInTheSpacesColour() {
+    fun anOpenNoteIsNeutralUnlessFireworksPutsItOnItsTint() {
         val s = Space("S", 2)
-        // high colour, as on the web: the header in the space's colour; the note on the grey, its top row on the colour
-        Appearance.colour = ColourMode.High
-        assertEquals(s.main, s.header.bg)
-        assertEquals(Ink.Backdrop, s.noteHeader.bg)
-        assertEquals(SolidColor(Ink.Backdrop), s.noteBackground)
-        assertEquals(s.ink, s.noteHeader.title)
-        assertEquals(s.main, s.noteHeader.strong) // Edit keeps the colour
-        assertEquals(s.main, s.noteBarHeader.bg)
-        assertEquals(Color.White, s.noteBarHeader.fg)
-        // extra high colour: all the note, its top row too, on a soft gradient of its tint, with its ink
+        // Fireworks: the header in the space's colour, all the note, its top row too, on a soft gradient of its tint, with its ink
         Appearance.colour = ColourMode.Extra
         assertEquals(s.container, s.noteHeader.bg)
         assertEquals(s.ink, s.noteHeader.fg)
         assertTrue(s.noteBackground !is SolidColor)
         assertEquals(s.noteHeader, s.noteBarHeader) // its top row on the tint too
+        assertEquals(s.main, s.header.bg)
         // low colour: all of it on the grey
         Appearance.colour = ColourMode.Low
         assertEquals(Ink.Backdrop, s.noteHeader.bg)
@@ -117,12 +130,10 @@ class AppearanceTest {
     @Test
     fun noteCardsAreNeutralUnlessExtraHighColourGivesThemTheirTint() {
         val s = Space("S", 3)
-        for (colour in listOf(ColourMode.Low, ColourMode.High)) {
-            Appearance.colour = colour
-            assertEquals(Ink.Chip, s.cardBg)
-            assertEquals(SolidColor(Ink.Chip), s.cardBrush)
-            assertEquals(Ink.Text, s.onCard)
-        }
+        Appearance.colour = ColourMode.Low
+        assertEquals(Ink.Chip, s.cardBg)
+        assertEquals(SolidColor(Ink.Chip), s.cardBrush)
+        assertEquals(Ink.Text, s.onCard)
         Appearance.colour = ColourMode.Extra
         assertEquals(s.container, s.cardBg)
         assertTrue(s.cardBrush !is SolidColor)
@@ -168,7 +179,7 @@ class AppearanceTest {
     @Test
     fun materialYouTakesTheWallpapersColoursOnlyWhenOnAndAvailable() {
         val before = Ink.Surface
-        Appearance.materialYou = true // a phone before Android 12: no wallpaper colours, nothing changes
+        Appearance.appTheme = AppTheme.MaterialYou // a phone before Android 12: no wallpaper colours, nothing changes
         assertEquals(before, Ink.Surface)
         Appearance.wallpaper = wallpaper
         assertEquals(wallpaper.light.surface, Ink.Surface)
@@ -176,14 +187,14 @@ class AppearanceTest {
         Appearance.theme = ThemeMode.Dark
         assertEquals(wallpaper.dark.surface, Ink.Surface)
         assertEquals(wallpaper.light.primary, Ink.Neutral) // the header with white on it is the same in both themes
-        Appearance.materialYou = false
+        Appearance.appTheme = AppTheme.Pallino
         assertEquals(DarkSurfaceForTest, Ink.Surface)
     }
 
     @Test
     fun textReadsOnTheWallpapersColoursInBothThemes() {
         Appearance.wallpaper = wallpaper
-        Appearance.materialYou = true
+        Appearance.appTheme = AppTheme.MaterialYou
         for (dark in listOf(false, true)) {
             Appearance.theme = if (dark) ThemeMode.Dark else ThemeMode.Light
             for (bg in listOf(Ink.Surface, Ink.Elevated, Ink.Chip, Ink.Backdrop, Ink.NeutralContainer)) {
@@ -206,4 +217,4 @@ class AppearanceTest {
     }
 }
 
-private val DarkSurfaceForTest = Color(0xFF131317)
+private val DarkSurfaceForTest = Color(0xFF16120F)

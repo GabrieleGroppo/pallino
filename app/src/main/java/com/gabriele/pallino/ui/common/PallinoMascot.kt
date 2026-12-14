@@ -40,34 +40,39 @@ internal object Mascot {
     /** The icon's night, and the eyes and mouth. */
     val Night = Color(0xFF3B2F25)
     val Head = Color(0xFFCBAE8B)
+    /** The head's shadow, low on the right, and the light on its cut. */
+    val Shade = Color(0xFFB5946F)
+    val Light = Color(0xFFDCC4A4)
     /** The different dot. */
     val Dot = Color.White
+    /** The white dot's own shadow, under it. */
+    val DotShade = Color(0xFFEFE5D8)
     val Blush = Color(0xFFE8927C)
     val Drop = Color(0xFF8CCBEB)
     val Tongue = Color(0xFFD8705F)
 }
 
 /**
- * The thoughts above the head, as in pallino-icon/svg/icon.svg (a 120 × 120 box): x, y, radius and alpha of each; the
- * first is the white one.
+ * The thoughts above the head, as in pallino-icon/svg/icon.svg (the icon Pop, a 120 × 120 box): x, y, radius and
+ * alpha of each, on three arcs around the head; the first is the white one.
  */
 internal val DOTS = floatArrayOf(
-    60f, 47f, 9f, 1f,
-    42f, 52f, 5f, 1f,
-    78f, 52f, 5f, 1f,
-    50f, 30f, 4f, 1f,
-    32f, 36f, 3.5f, 0.7f,
-    88f, 36f, 3.5f, 0.7f,
-    70f, 27f, 3f, 0.7f,
-    60f, 17f, 2.5f, 0.5f,
+    60f, 40f, 10.5f, 1f,
+    38.81f, 55.73f, 5.2f, 1f,
+    81.19f, 55.73f, 5.2f, 1f,
+    30.84f, 44.22f, 3.9f, 0.85f,
+    89.16f, 44.22f, 3.9f, 0.85f,
+    41.9f, 26.35f, 3.1f, 0.7f,
+    78.1f, 26.35f, 3.1f, 0.7f,
+    60f, 16f, 2.5f, 0.55f,
 )
 internal const val DOT_COUNT = 8
 
 /**
  * A face of Pallino's, in the units of the icon's 120 × 120 box. The mouth goes from corner to corner ([mouthWidth]
  * either side of the middle, [mouthLift] up) by an upper and a lower lip bulging up and down; [mouthFill] 0 leaves it
- * hollow, the icon's ring. [eyeSmile] pushes the cheeks up into the eyes; brows show with [browAlpha], their inner ends
- * [browTilt] up.
+ * hollow, 1 fills it as in the icon. [eyeSmile] pushes the cheeks up into the eyes; brows show with [browAlpha], their
+ * inner ends [browTilt] up.
  */
 internal data class Face(
     val mouthWidth: Float, val mouthLift: Float, val upperLip: Float, val lowerLip: Float, val mouthFill: Float,
@@ -80,8 +85,8 @@ internal data class Face(
     val dotsAlpha: Float,
 )
 
-/** The icon's face: eyes wide open, a round mouth. */
-internal val CalmFace = Face(3.2f, 0f, 3.2f, 3.2f, 0f, 1f, 1f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 1f)
+/** The icon's face: eyes wide open, looking up at the white dot, a small round mouth, open. */
+internal val CalmFace = Face(1.65f, 0f, 2.25f, 2.25f, 1f, 1f, 1f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 1f)
 internal val HappyFace = Face(7f, 2.2f, -1.2f, 6.5f, 1f, 1f, 1f, 1f, 0f, 0f, 0f, -0.3f, 1f, -2f, 1f)
 internal val WorriedFace = Face(3.4f, -0.6f, 1.4f, 2f, 1f, 1.12f, 1f, 0f, 1f, 1f, 0f, 0f, 0f, 0f, 0.85f)
 internal val SadFace = Face(5f, -2.6f, 2.4f, -1f, 1f, 0.95f, 0.72f, 0f, 0.7f, 1f, 0f, 1.3f, 0f, 5f, 0.5f)
@@ -106,10 +111,20 @@ internal fun mix(a: Face, b: Face, t: Float): Face = if (t <= 0f) a else if (t >
 
 /** The paths Pallino is drawn with, made once: a frame only resets the mouth's. */
 internal class MascotPaths {
-    /** M32 68 A28 28 0 0 0 88 68 Z, the icon's half dot. */
+    /** The icon's half dot: centre (60, 73), radius 28.5, its corners rounded by 2.6. */
     val head = Path().apply {
-        moveTo(88f, 68f)
-        arcTo(Rect(32f, 40f, 88f, 96f), 0f, 180f, false)
+        moveTo(34.1f, 73f)
+        lineTo(85.9f, 73f)
+        quadraticTo(88.5f, 73f, 88.38f, 75.6f)
+        arcTo(Rect(31.5f, 44.5f, 88.5f, 101.5f), 5.23f, 169.54f, false)
+        quadraticTo(31.5f, 73f, 34.1f, 73f)
+        close()
+    }
+    /** The white dot's shadow: the bottom of the dot (60, 40, 10.5) out of a larger circle. */
+    val dotShade = Path().apply {
+        moveTo(50.23f, 43.78f)
+        arcTo(Rect(49.5f, 29.5f, 70.5f, 50.5f), 158.84f, -137.68f, false)
+        arcTo(Rect(46.88f, 21.9f, 73.12f, 48.14f), 41.88f, 96.24f, false)
         close()
     }
     val mouth = Path()
@@ -125,6 +140,11 @@ internal class MascotPaths {
 
 private val MouthStroke = Stroke(width = 2.5f, cap = StrokeCap.Round, join = StrokeJoin.Round)
 private val EYES = floatArrayOf(50f, 70f)
+/** Where the eyes, the mouth and the cheeks are in the icon Pop. */
+private const val EYE_Y = 80.5f
+private const val MOUTH_Y = 92.5f
+private const val CHEEK_Y = 89.4f
+private val CHEEKS = floatArrayOf(42.8f, 77.2f)
 
 /**
  * Pallino in the square at [topLeft], [side] wide: the official mascot with [face], blinking ([blink] 1: shut),
@@ -147,38 +167,49 @@ internal fun DrawScope.drawPallino(
             if (s <= 0.01f) continue
             val b = i * 4
             // the thoughts are a little behind a hop
-            drawCircle(
-                if (i == 0) Mascot.Dot else Mascot.Head, DOTS[b + 2] * s, Offset(DOTS[b], DOTS[b + 1] + face.dotsDrop + lift * 0.75f),
-                alpha = DOTS[b + 3] * face.dotsAlpha,
-            )
+            val at = Offset(DOTS[b], DOTS[b + 1] + face.dotsDrop + lift * 0.75f)
+            drawCircle(if (i == 0) Mascot.Dot else Mascot.Head, DOTS[b + 2] * s, at, alpha = DOTS[b + 3] * face.dotsAlpha)
+            if (i == 0) withTransform({
+                translate(at.x - DOTS[0], at.y - DOTS[1])
+                scale(s, s, pivot = Offset(DOTS[0], DOTS[1]))
+            }) { drawPath(paths.dotShade, Mascot.DotShade, alpha = face.dotsAlpha) }
         }
         withTransform({
             translate(0f, lift)
-            scale(1f - stretch * 0.5f, 1f + stretch, pivot = Offset(60f, 96f))
+            scale(1f - stretch * 0.5f, 1f + stretch, pivot = Offset(60f, 101.5f))
         }) { drawFace(paths, face, blink, gaze, sweat, tear) }
     }
 }
 
 private fun DrawScope.drawFace(paths: MascotPaths, face: Face, blink: Float, gaze: Offset, sweat: Float, tear: Float) {
     drawPath(paths.head, Mascot.Head)
-    val r = 3.5f * face.eyeSize
+    clipPath(paths.head) {
+        // the shadow, low on the right: the head again, a little up and left, over it
+        drawRect(Mascot.Shade, Offset(31f, 73f), Size(58f, 29f))
+        drawCircle(Mascot.Head, 28f, Offset(58f, 69.4f))
+        drawRect(Mascot.Light, Offset(31f, 73f), Size(58f, 1.73f), alpha = 0.75f)
+    }
+    val r = 3.6f * face.eyeSize
+    val ry = 4.2f * face.eyeSize
     val open = (face.eyeOpen * (1f - blink)).coerceAtLeast(0.1f)
     val gx = face.gazeX + gaze.x
     val gy = face.gazeY + gaze.y
     for (ex in EYES) {
         val cx = ex + gx
-        val cy = 78f + gy
-        drawOval(Mascot.Night, Offset(cx - r, cy - r * open), Size(2 * r, 2 * r * open))
+        val cy = EYE_Y + gy
+        drawOval(Mascot.Night, Offset(cx - r, cy - ry * open), Size(2 * r, 2 * ry * open))
+        // the shine, while the eye is open and not smiling
+        val shine = ((open - 0.6f) / 0.4f).coerceIn(0f, 1f) * (1f - face.eyeSmile).coerceIn(0f, 1f)
+        if (shine > 0.01f) drawCircle(Mascot.Dot, 1.25f * face.eyeSize, Offset(cx + 1.3f, cy - 1.6f * open), alpha = shine)
         // happy: the cheeks push the eyes up into arches
         if (face.eyeSmile > 0.01f) drawCircle(Mascot.Head, r * 1.3f, Offset(cx, cy + r * (2.35f - 1.35f * face.eyeSmile)))
     }
-    if (face.blush > 0.01f) {
-        drawCircle(Mascot.Blush, 3.6f, Offset(42.5f, 86f), alpha = 0.55f * face.blush)
-        drawCircle(Mascot.Blush, 3.6f, Offset(77.5f, 86f), alpha = 0.55f * face.blush)
-    }
+    // the cheeks are always pink; happy, they glow wider
+    val cheek = Size(6.8f, 4.6f) * (1f + 0.25f * face.blush)
+    for (x in CHEEKS) drawOval(Mascot.Blush, Offset(x - cheek.width / 2, CHEEK_Y - cheek.height / 2), cheek, alpha = 0.55f)
     if (face.browAlpha > 0.01f) {
-        val y = 71.6f + gy * 0.4f
-        val t = face.browTilt * 1.4f
+        val y = 74.6f + gy * 0.4f
+        val t = face.browTilt
         val brow = Mascot.Night.copy(alpha = face.browAlpha)
         drawLine(brow, Offset(45.5f + gx, y + t), Offset(54.5f + gx, y - t), strokeWidth = 1.8f, cap = StrokeCap.Round)
         drawLine(brow, Offset(65.5f + gx, y - t), Offset(74.5f + gx, y + t), strokeWidth = 1.8f, cap = StrokeCap.Round)
@@ -186,7 +217,7 @@ private fun DrawScope.drawFace(paths: MascotPaths, face: Face, blink: Float, gaz
     val m = paths.mouth
     m.reset()
     val w = face.mouthWidth
-    val cy = 88f - face.mouthLift
+    val cy = MOUTH_Y - face.mouthLift
     val left = 60f - w * 0.75f
     val right = 60f + w * 0.75f
     m.moveTo(60f - w, cy)
@@ -199,10 +230,10 @@ private fun DrawScope.drawFace(paths: MascotPaths, face: Face, blink: Float, gaz
         if (tongue > 0.01f) clipPath(m) { drawCircle(Mascot.Tongue, 3.4f, Offset(60f, cy + face.lowerLip + 2f), alpha = tongue) }
     }
     drawPath(m, Mascot.Night, style = MouthStroke)
-    if (sweat > 0f && sweat < 1f) translate(85f - sweat * 1.5f, 70f + sweat * 9f) {
+    if (sweat > 0f && sweat < 1f) translate(86f - sweat * 1.5f, 75f + sweat * 9f) {
         drawPath(paths.drop, Mascot.Drop, alpha = sin(PI.toFloat() * sweat))
     }
-    if (tear > 0f && tear < 1f) translate(48.5f + gx, 83f + gy + tear * 9f) {
+    if (tear > 0f && tear < 1f) translate(48.5f + gx, 86.5f + gy + tear * 9f) {
         drawPath(paths.drop, Mascot.Drop, alpha = sin(PI.toFloat() * tear))
     }
 }
