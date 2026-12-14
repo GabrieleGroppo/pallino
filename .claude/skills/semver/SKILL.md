@@ -132,7 +132,7 @@ When a change can't follow these steps, it's Breaking. Say so before writing it:
   the next version.
 - **`CHANGELOG.md`.** Its `[X.Y.Z] - date` section is the version's description, and the GitHub Release `vX.Y.Z`
   shows it.
-- **Other docs.** README's information-sheet example shows the format of the installed version. Historical mentions
+- **Other docs.** `docs/FEATURES.md`'s information-sheet example shows the format of the installed version. Historical mentions
   stay as they are, such as which version the screenshots were taken with, or BETA.md's status line.
 
 On `dev`, `versionName` is the last release's (it comes back with the merge of the release). Dev builds are told

@@ -62,7 +62,7 @@ internal fun ThemePicker(themes: List<AppTheme>, current: AppTheme, onPick: (App
                 val p = theme.preview(Appearance.dark)
                 val shape = RoundedCornerShape(16.dp)
                 Column(
-                    Modifier.width(84.dp).clip(shape).selectable(selected = on, role = Role.RadioButton) { onPick(theme) },
+                    Modifier.width(92.dp).clip(shape).selectable(selected = on, role = Role.RadioButton) { onPick(theme) },
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {

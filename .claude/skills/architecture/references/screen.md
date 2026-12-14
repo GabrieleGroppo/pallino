@@ -92,7 +92,7 @@ fun NotesRoute(viewModel: NotesViewModel, toaster: Toaster, onOpenNote: (NoteId)
 - `ui/App.kt` creates the ViewModel with `viewModel(factory = …)` from `PallinoApp` and swaps the old
   `XScreen(store = store, …)` call for the Route.
 - Keep the look as it is and the UI minimal: no always-visible help text or hint paragraphs; explanations go in
-  `README.md`. Compact controls (chips, icon buttons with a content description).
+  `docs/FEATURES.md`. Compact controls (chips, icon buttons with a content description).
 
 ## Tests
 
