@@ -151,6 +151,7 @@ import com.gabriele.pallino.logic.deadlineLabel
 import com.gabriele.pallino.logic.dayLabel
 import com.gabriele.pallino.logic.NoteFilters
 import com.gabriele.pallino.logic.NoteKind
+import com.gabriele.pallino.logic.notesTab
 import com.gabriele.pallino.logic.NO_PROJECT
 import com.gabriele.pallino.logic.filterTags
 import com.gabriele.pallino.logic.extractTasks
@@ -371,11 +372,14 @@ fun NotesScreen(
             val tagged = if (menu != null) "" else activeTag?.let { if (it.isEmpty()) " without tags" else " tagged #$it" } ?: ""
             val filtered = if (menu == null || !filters.anyInTab) "" else
                 " · " + (state.appliedFilter?.name ?: filters.copy(kind = NoteKind.Any, project = null).suggestedName())
-            val summary = "$count " + (if (templates) { if (count == 1) "template" else "templates" } else if (count == 1) "note" else "notes") +
-                (if (archive) " archived" else "") + tagged + filtered +
-                (if (menu == null) "" else if (sp == null) { if (projectName != null) " · all spaces" else "" } else if (projectName != null) " · " + sp.name else "")
+            // under the title what is shown, not how many: the tag, the filter, a project's space (none, no line)
+            val summary = listOfNotNull(
+                if (menu != null) null else activeTag?.let { if (it.isEmpty()) "Without tags" else "Tagged #$it" },
+                if (menu == null || !filters.anyInTab) null else state.appliedFilter?.name ?: filters.copy(kind = NoteKind.Any, project = null).suggestedName(),
+                if (menu == null || projectName == null) null else sp?.name ?: "All spaces",
+            ).joinToString(" · ")
             val place = BarPlace(
-                sp, state.spaces, "$count " + (if (count == 1) "note" else "notes") + tagged + filtered,
+                sp, state.spaces, (tagged + filtered).removePrefix(" · ").trim(),
                 projectName, inbox = projectFilter == NO_PROJECT,
                 projectIcon = spaceProjects.firstOrNull { it.id.value == projectFilter }?.icon.orEmpty(),
             )
@@ -385,12 +389,13 @@ fun NotesScreen(
                     moreButton()
                 }
             }
-            // small, the title is in the bar (the archive and the templates, without one, keep it here, smaller)
-            if (menu == null || !Appearance.compact) Row(
+            Row(
                 Modifier.collapsible(collapsing).padding(start = 24.dp, end = 20.dp, top = if (menu != null) HeaderSizes.titleTop else 16.dp),
                 verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                OverviewTitle(title, h, summary, Modifier.weight(1f))
+                // with the menu the space is in the bar: the big title says the page, Notes or Bookmarks as the tab
+                val page = if (notesTab(filters.kind) == NoteKind.Bookmarks) "Bookmarks" else "Notes"
+                OverviewTitle(if (menu != null) page else title, h, if (menu != null) "" else summary, Modifier.weight(1f))
                 if (archive && !selecting) filtersButton()
                 if (templates) {
                     RoundIconButton(AppIcons.Plus, "New template", { state.newTemplateSpace?.let(onCreateTemplate) }, iconSize = 22.dp, background = fill, tint = h.fg)
@@ -968,13 +973,12 @@ fun NoteDetailScreen(
     val h = c.noteHeader
     val bar = c.noteBarHeader
     val titleInk = h.fg
-    val small = Appearance.compact
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().background(c.noteBackground)) {
             Row(
                 Modifier
                     .statusBarsPadding()
-                    .padding(start = 20.dp, end = 20.dp, top = if (small) 10.dp else 16.dp, bottom = 0.dp),
+                    .padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 0.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
@@ -1154,8 +1158,8 @@ fun NoteDetailScreen(
                     // the background behind it all goes on, unbroken
                     .navigationBarsPadding()
                     .imePadding()
-                    .padding(start = 20.dp, end = 20.dp, top = if (small) 8.dp else 12.dp, bottom = 20.dp),
-                verticalArrangement = Arrangement.spacedBy(if (small) 8.dp else 12.dp),
+                    .padding(start = 20.dp, end = 20.dp, top = 10.dp, bottom = 20.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
 
                 if (note.isTemplate) {

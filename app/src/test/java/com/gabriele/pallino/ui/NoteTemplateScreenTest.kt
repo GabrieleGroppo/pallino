@@ -46,11 +46,11 @@ class NoteTemplateScreenTest {
         rule.onNodeWithText("Import notes").assertExists()
         rule.onNodeWithText("Archive").assertExists()
         rule.onNodeWithText("Templates").performClick()
-        rule.onNodeWithText("1 template").assertExists()
+        rule.onAllNodesWithText("1 template").assertCountEquals(0) // no count under the title
         rule.onNodeWithContentDescription("Meeting template").assertExists()
         rule.onAllNodesWithContentDescription("An ordinary note").assertCountEquals(0)
         rule.onNodeWithContentDescription("Work").performClick()
-        rule.onNodeWithText("0 templates").assertExists()
+        rule.onAllNodesWithContentDescription("Meeting template").assertCountEquals(0)
         rule.onNodeWithContentDescription("New template").performClick()
         assertEquals(work, createdIn)
         rule.onNodeWithContentDescription("Close templates").performClick()

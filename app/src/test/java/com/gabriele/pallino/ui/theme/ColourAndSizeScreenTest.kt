@@ -10,6 +10,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -26,7 +27,6 @@ import com.gabriele.pallino.data.settings.AppSettings
 import com.gabriele.pallino.data.settings.AppTheme
 import com.gabriele.pallino.data.settings.ColourMode
 import com.gabriele.pallino.data.settings.NotesLayout
-import com.gabriele.pallino.data.settings.UiSize
 import com.gabriele.pallino.data.store
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -55,7 +55,6 @@ class ColourAndSizeScreenTest {
     @After
     fun backToDefaults() {
         Appearance.colour = ColourMode.Default
-        Appearance.size = UiSize.Standard
     }
 
     private fun withTheApp(test: (ActivityScenario<MainActivity>) -> Unit) {
@@ -107,15 +106,11 @@ class ColourAndSizeScreenTest {
     /** As Profile does it: the screens hear of it. */
     private fun choose(change: (AppSettings) -> AppSettings) = runBlocking { app.container.settings.updateSettings(change) }
 
-    /** Where the line under the big title of Tasks starts, in dp from the top of the screen. */
-    private fun summaryTop(): Float {
-        val node = rule.onAllNodesWithText("7 open", substring = true).fetchSemanticsNodes().first()
-        val density = app.resources.displayMetrics.density
-        return node.boundsInRoot.top / density
-    }
+    /** Tasks of University is up: one of its tasks, without a project, is shown. */
+    private fun onTasks() = shows("Prepare slides for the reading group")
 
-    @Test fun profileChoosesFireworksForAllTheColoursAndTheSize() = withTheApp {
-        shows("7 open")
+    @Test fun profileChoosesFireworksForAllTheColours() = withTheApp {
+        onTasks()
         assertEquals(ColourMode.Low, app.store.colour)
         rule.onNodeWithContentDescription("Menu: spaces and projects").performClick()
         rule.onNodeWithText("Profile & settings").performClick()
@@ -125,42 +120,34 @@ class ColourAndSizeScreenTest {
         rule.onNodeWithText("Fireworks").performScrollTo().performClick()
         saved { it.appTheme == AppTheme.Fireworks && it.colour == ColourMode.Extra }
         assertEquals("extra", app.store.settingsSnapshot()["colour"]) // for a version before themes took the colour
-        rule.onNodeWithText("Small").performScrollTo().performClick()
-        saved { it.size == UiSize.Small }
+        // one size only: no choice of it
+        rule.onAllNodesWithText("Size").assertCountEquals(0)
         shot("profile_choices")
         rule.onNodeWithText("Pallino").performScrollTo().performClick()
         saved { it.colour == ColourMode.Low }
         assertEquals("true", app.store.settingsSnapshot()["lowColour"])
     }
 
-    @Test fun smallTakesTheTitleUpForMoreOfTheList() = withTheApp {
-        shows("7 open")
-        val standard = summaryTop()
-        choose { it.copy(size = UiSize.Small) }
-        until { Appearance.compact }
-        val small = summaryTop()
-        // no big title: where the page is goes in the bar, beside ☰
-        assertTrue("standard $standard, small $small", small < standard - 40f)
-    }
-
-    @Test fun smallSaysTheSpaceAndTheProjectInTheBar() = withTheApp {
-        shows("7 open")
-        choose { it.copy(size = UiSize.Small, appTheme = AppTheme.Fireworks) }
-        until { Appearance.compact }
-        rule.onNode(hasText("University") and hasText("7 open", substring = true)).assertExists()
+    @Test fun theBarSaysTheSpaceAndTheProjectAndTheTitleThePage() = withTheApp {
+        onTasks()
+        choose { it.copy(appTheme = AppTheme.Fireworks) }
+        until { Appearance.colour == ColourMode.Extra }
+        // the space beside ☰, the page under it, as "Tasks" is in the navigation bar too
+        rule.onAllNodesWithText("University").onFirst().assertExists()
+        rule.onAllNodesWithText("Tasks").assertCountEquals(2)
         rule.onNodeWithContentDescription("Menu: spaces and projects").performClick()
         rule.waitUntil(10_000) { rule.onAllNodesWithContentDescription("Exams, ", substring = true).fetchSemanticsNodes().isNotEmpty() }
         rule.onNodeWithContentDescription("Exams, ", substring = true).performClick()
         until { rule.onAllNodes(hasText("University") and hasText("Exams", substring = true)).fetchSemanticsNodes().isNotEmpty() }
-        shot("high_small_4_project")
+        shot("high_4_project")
         rule.onNodeWithText("Notes").performClick()
         described("Algorithms – midterm topics")
         rule.onNode(hasText("University") and hasText("Exams", substring = true)).assertExists()
-        shot("high_small_5_notes_project")
+        shot("high_5_notes_project")
     }
 
     @Test fun notesShowAsAListUnlessCardsAreChosenFromTheMoreMenu() = withTheApp {
-        shows("7 open")
+        onTasks()
         rule.onNodeWithText("Notes").performClick()
         described("Thesis ideas")
         assertEquals(NotesLayout.List, app.store.notesLayout) // the default
@@ -200,7 +187,7 @@ class ColourAndSizeScreenTest {
     }
 
     @Test fun allSpacesInFireworksHasTheSpacesColoursBehindTheHeader() = withTheApp {
-        shows("7 open")
+        onTasks()
         choose { it.copy(appTheme = AppTheme.Fireworks) }
         until { Appearance.colour == ColourMode.Extra }
         rule.onNodeWithContentDescription("Menu: spaces and projects").performClick()
@@ -220,7 +207,7 @@ class ColourAndSizeScreenTest {
     }
 
     @Test fun theSideMenuInFireworksIsOnTheColourShown() = withTheApp {
-        shows("7 open")
+        onTasks()
         val university = app.store.spaces.first { it.id == UNIVERSITY }
         run {
             choose { it.copy(appTheme = AppTheme.Fireworks) }
@@ -248,14 +235,13 @@ class ColourAndSizeScreenTest {
         }
     }
 
-    @Test fun eachColourAndSizeOnTasksNotesAndANote() = withTheApp { scenario ->
-        shows("7 open")
-        for (size in UiSize.entries) for (colour in ColourMode.entries) {
-            choose { it.copy(appTheme = if (colour == ColourMode.Extra) AppTheme.Fireworks else AppTheme.Pallino, size = size) }
-            until { Appearance.colour == colour && Appearance.size == size }
-            val name = "${colour.key}_${size.key}"
-            rule.onNodeWithText("Tasks").performClick()
-            shows("7 open")
+    @Test fun eachColourOnTasksNotesAndANote() = withTheApp { scenario ->
+        onTasks()
+        for (colour in ColourMode.entries) {
+            choose { it.copy(appTheme = if (colour == ColourMode.Extra) AppTheme.Fireworks else AppTheme.Pallino) }
+            until { Appearance.colour == colour }
+            val name = colour.key
+            onTasks()
             shot("${name}_1_tasks")
             rule.onNodeWithText("Notes").performClick()
             described("Thesis ideas")
@@ -265,6 +251,7 @@ class ColourAndSizeScreenTest {
             shot("${name}_3_note")
             scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
             described("Thesis ideas")
+            rule.onNodeWithText("Tasks").performClick() // from Notes, only the navigation's
         }
     }
 }

@@ -196,11 +196,10 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
     val appModel: AppViewModel = viewModel(factory = AppViewModel.factory(container))
     val app by appModel.uiState.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
-    // the theme, light or dark, the colour, the size and the note font chosen in Profile: set before the screens below read them, so none draws with the old
+    // the theme, light or dark, the colour and the note font chosen in Profile: set before the screens below read them, so none draws with the old
     if (!app.isLoading) {
         if (Appearance.theme != app.theme) Appearance.theme = app.theme
         if (Appearance.colour != app.colour) Appearance.colour = app.colour
-        if (Appearance.size != app.size) Appearance.size = app.size
         if (Appearance.appTheme != app.appTheme) Appearance.appTheme = app.appTheme
         if (Appearance.noteFont != app.noteFont) Appearance.noteFont = app.noteFont
     }

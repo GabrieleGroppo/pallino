@@ -48,7 +48,7 @@ class ArchiveScreenTest {
         archive = true
         rule.waitForIdle()
         rule.onNodeWithText("Archive").assertExists()
-        rule.onNodeWithText("1 note archived").assertExists()
+        rule.onAllNodesWithText("1 note archived").assertCountEquals(0) // no count under the title
         rule.onNodeWithContentDescription("Algorithms – midterm topics").assertExists()
         rule.onAllNodesWithContentDescription("Thesis ideas").assertCountEquals(0)
         rule.onAllNodesWithContentDescription("Archived").assertCountEquals(1) // the mark on its card

@@ -19,7 +19,6 @@ import com.gabriele.pallino.logic.TaskFilters
 import com.gabriele.pallino.logic.extractTasks
 import com.gabriele.pallino.data.settings.ColourMode
 import com.gabriele.pallino.data.settings.NoteFont
-import com.gabriele.pallino.data.settings.UiSize
 import com.gabriele.pallino.data.settings.NotesLayout
 import com.gabriele.pallino.data.calendar.CalendarId
 import org.junit.Assert.assertEquals
@@ -304,10 +303,8 @@ class PersistenceTest {
             assertEquals(AppTheme.Pallino, a.appTheme)
             a.theme = ThemeMode.Dark
             assertEquals(ColourMode.Low, a.colour) // low colour unless the theme is Fireworks
-            assertEquals(UiSize.Standard, a.size)
             a.appTheme = AppTheme.Fireworks
             assertEquals(ColourMode.Extra, a.colour)
-            a.size = UiSize.Small
             assertEquals(NotesLayout.List, a.notesLayout)
             a.notesLayout = NotesLayout.Grid
             assertTrue(a.timelineCalendars.isEmpty())
@@ -322,11 +319,10 @@ class PersistenceTest {
             val b = editor(db())
             assertEquals(ThemeMode.Dark, b.theme)
             assertEquals(ColourMode.Low, b.colour) // Material You, chosen after Fireworks
-            assertEquals(UiSize.Small, b.size)
             assertEquals("dark", b.settingsSnapshot()["theme"]) // so it's in the backup too
             assertEquals("low", b.settingsSnapshot()["colour"]) // what a version before themes took the colour reads
             assertEquals("true", b.settingsSnapshot()["lowColour"])
-            assertEquals("small", b.settingsSnapshot()["size"])
+            assertNull(b.settingsSnapshot()["size"]) // Small is gone: the size is no longer kept
             assertEquals(NotesLayout.Grid, b.notesLayout)
             assertEquals("grid", b.settingsSnapshot()["notesLayout"])
             assertEquals(calendars, b.timelineCalendars)
@@ -341,7 +337,6 @@ class PersistenceTest {
             b.eraseAll()
             assertEquals(ThemeMode.System, b.theme)
             assertEquals(ColourMode.Low, b.colour)
-            assertEquals(UiSize.Standard, b.size)
             assertEquals(NotesLayout.List, b.notesLayout)
             assertTrue(b.timelineCalendars.isEmpty())
             assertFalse(b.othersTasks)

@@ -11,7 +11,6 @@ import com.gabriele.pallino.data.ThemeMode
 import com.gabriele.pallino.data.settings.AppTheme
 import com.gabriele.pallino.data.settings.ColourMode
 import com.gabriele.pallino.data.settings.NoteFont
-import com.gabriele.pallino.data.settings.UiSize
 
 /** The dark theme's page, which the spaces' dark tones are mixed with (declared before [Palettes], which uses it). */
 private val DarkSurface = Color(0xFF16120F)
@@ -69,9 +68,6 @@ object Appearance {
     var colour by mutableStateOf(ColourMode.Default)
     /** Low colour: neutral headers, with a space's colour for its name, dots and main buttons. */
     val lowColour: Boolean get() = colour == ColourMode.Low
-    /** Standard or small tops of the screens ([UiSize]): [Sizes] reads it. */
-    var size by mutableStateOf(UiSize.Standard)
-    val compact: Boolean get() = size == UiSize.Small
     /** The theme ([AppTheme]): [Ink]'s colours and the typefaces. */
     var appTheme by mutableStateOf(AppTheme.Default)
     /** The Material You theme: the neutral colours ([Ink]) come from the phone's wallpaper, when it has some ([wallpaper]). */

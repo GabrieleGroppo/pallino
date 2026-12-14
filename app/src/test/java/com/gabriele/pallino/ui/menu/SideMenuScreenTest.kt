@@ -83,6 +83,10 @@ class SideMenuScreenTest {
     /** The app reads its database off this thread, where the test rule doesn't wait for it. */
     /** [text] as a whole text, as the title of all spaces, not a part of the menu's "All spaces, 14 open". */
     private fun showsTitle(text: String) = rule.waitUntil(10_000) { rule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
+    /** Tasks of University is up, and Search isn't over it: one of its tasks, without a project, is shown. */
+    private fun onTasks() = rule.waitUntil(10_000) {
+        rule.onAllNodesWithText("Prepare slides for the reading group").fetchSemanticsNodes().isNotEmpty() && !onSearch()
+    }
     private fun shows(text: String) = rule.waitUntil(10_000) { rule.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty() }
     private fun described(text: String) =
         rule.waitUntil(10_000) { rule.onAllNodesWithContentDescription(text, substring = true).fetchSemanticsNodes().isNotEmpty() }
@@ -112,7 +116,7 @@ class SideMenuScreenTest {
     }
 
     @Test fun theAppOpensOnTasksAndTheMenuPicksASpaceAndAProject() = withTheMenu { scenario ->
-        shows("7 open")
+        onTasks()
         shot("0_tasks_university")
         rule.onNodeWithContentDescription("Menu: spaces and projects").performClick()
         described("All spaces, ")
@@ -126,7 +130,7 @@ class SideMenuScreenTest {
         saved { it.overviewSpace == UNIVERSITY }
         assertEquals(PROJECT_EXAMS.value, app.store.taskFilters.project)
         assertEquals(PROJECT_EXAMS.value, app.store.noteFilters.project)
-        shows("open · University")
+        showsTitle("Exams")
         shot("3_tasks_exams")
 
         // Notes shows the same space and project, and counts its notes in the menu
@@ -170,7 +174,7 @@ class SideMenuScreenTest {
     }
 
     @Test fun theLogoInTheMenuOpensAboutPallinoAndAddsLogoOpensNothing() = withTheMenu {
-        shows("7 open")
+        onTasks()
         rule.onNodeWithContentDescription("Menu: spaces and projects").performClick()
         described("All spaces, ")
         rule.onNode(hasClickLabel("About Pallino")).performClick()
@@ -227,9 +231,9 @@ class SideMenuScreenTest {
     }
 
     @Test fun focusHasTheTomatoInTheBarJustLeftOfSearchAndNoPlus() = withTheMenu {
-        shows("7 open")
+        onTasks()
         rule.onNodeWithText("Focus").performClick()
-        shows("ranked by importance")
+        described("Pomodoro")
         shot("11_focus")
         rule.onAllNodesWithContentDescription("Add").assertCountEquals(0)
         val tomato = rule.onNodeWithContentDescription("Pomodoro").fetchSemanticsNode().boundsInRoot
@@ -247,7 +251,7 @@ class SideMenuScreenTest {
         rule.onNodeWithContentDescription("Exams, ", substring = true).performClick()
         saved { it.taskFilters.project == PROJECT_EXAMS.value }
         // the list shows the project: the + takes it from there
-        shows("open · University")
+        showsTitle("Exams")
         rule.onNodeWithContentDescription("Add").performClick()
         described("Close Add")
         // the project is on the tile, not written in the task
@@ -278,15 +282,15 @@ class SideMenuScreenTest {
 
     @Test fun aPullDownAtTheTopOpensSearchAndBackReturnsToThePage() = withTheMenu { scenario ->
         fun back() = scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
-        shows("7 open")
+        onTasks()
         drag(0.5f, 0.4f, 0.5f, 0.7f) // the list
         described("Search notes and tasks")
         back()
-        shows("7 open")
+        onTasks()
         drag(0.5f, 0.15f, 0.5f, 0.4f) // the header, which doesn't scroll
         described("Search notes and tasks")
         back()
-        shows("7 open")
+        onTasks()
 
         // not on a note's page, where pulling down is reading or writing: Back from it still goes to Notes
         rule.onNodeWithText("Notes").performClick()
@@ -304,11 +308,11 @@ class SideMenuScreenTest {
     }
 
     @Test fun turnedOffInProfileAPullDownOpensNothingAndSearchIsStillAtTheTop() = withTheMenu(pullToSearch = false) {
-        shows("7 open")
+        onTasks()
         drag(0.5f, 0.4f, 0.5f, 0.7f) // the list
         drag(0.5f, 0.15f, 0.5f, 0.4f) // the header
         assertFalse(onSearch())
-        shows("7 open")
+        onTasks()
         rule.onAllNodesWithContentDescription("Search")[0].performClick()
         described("Search notes and tasks")
     }
@@ -324,7 +328,7 @@ class SideMenuScreenTest {
     }
 
     @Test fun nothingOpensWhileTheFiltersAreOpen() = withTheMenu {
-        shows("7 open")
+        onTasks()
         rule.onNodeWithContentDescription("Filters").performClick()
         shows("Hide completed")
         drag(0.5f, 0.55f, 0.5f, 0.85f)
@@ -335,7 +339,7 @@ class SideMenuScreenTest {
     }
 
     @Test fun aSwipeToTheRightOpensTheMenuAlsoFromATask() = withTheMenu {
-        shows("7 open")
+        onTasks()
         val task = app.store.tasks.first { it.title == "Submit Machine Learning assignment" }
         assertFalse(menuOpen())
         rule.onNodeWithText(task.title).performTouchInput { swipe(centerLeft, Offset(width * 2f, centerY), durationMillis = 300) }
@@ -369,9 +373,9 @@ class SideMenuScreenTest {
         // naming it is left out: a dialog with a text field never lets Robolectric rest (Material's alone either)
         rule.onNodeWithText("Show 1 note").performClick()
         // under the title, what is filtered
-        shows("1 note · #thesis")
+        showsTitle("#thesis")
         app.store.apply { savedNoteFilters = savedNoteFilters.with(SavedNoteFilter("For the thesis", noteFilters)) }
-        shows("1 note · For the thesis")
+        showsTitle("For the thesis")
         rule.onNodeWithContentDescription("Filters (active)").performClick()
         described("Filter For the thesis, selected")
         rule.onNodeWithContentDescription("Filter For the thesis, selected").performClick()
