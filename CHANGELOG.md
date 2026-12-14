@@ -20,6 +20,8 @@ Tests, docs, refactors and CI get no line.
 
 ### Added
 
+- A Dracula theme in Profile: Dracula's dark greys and purple, Alucard's cream in light, and titles in JetBrains Mono.
+  The themes row scrolls sideways when they don't all fit.
 - The eye on Timeline shows the day across all spaces and remembers your choice across tabs and app restarts.
   Tap it again to return to the menu selection.
 

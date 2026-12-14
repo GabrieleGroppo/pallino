@@ -75,6 +75,10 @@ class AppearanceTest {
         assertEquals(InterFamily, UiFamily)
         assertEquals(LiterataFamily, DisplayFamily)
         assertEquals(InterFamily, NoteFamily)
+        Appearance.appTheme = AppTheme.Dracula
+        assertEquals(InterFamily, UiFamily)
+        assertEquals(CodeFamily, DisplayFamily)
+        assertEquals(InterFamily, NoteFamily)
         Appearance.noteFont = NoteFont.Literata
         Appearance.appTheme = AppTheme.Typewriter
         assertEquals(LiterataFamily, NoteFamily) // the font chosen for the notes stays
