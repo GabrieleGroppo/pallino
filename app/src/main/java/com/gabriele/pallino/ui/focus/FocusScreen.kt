@@ -160,7 +160,7 @@ private fun FocusList(
     // scrolling the ranking takes the title up; Pallino, with Review today, stays
     val collapsing = rememberCollapsingHeaderState()
     Box(Modifier.fillMaxSize()) {
-    // all the spaces: their colours behind the header, in high colour
+    // all the spaces: their colours behind the header, in Fireworks
     val spectrum = if (selectedSpace == null) allSpacesBackground(state.spaces) else null
     Column(Modifier.fillMaxSize().then(if (spectrum != null) Modifier.background(spectrum) else Modifier.background(h.bg)).nestedScroll(collapsing.connection)) {
         Box(Modifier.statusBarsPadding()) {

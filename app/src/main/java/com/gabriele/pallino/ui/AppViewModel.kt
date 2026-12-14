@@ -82,15 +82,10 @@ class AppViewModel(
         viewModelScope.launch { tasks.toggle(id) }
     }
 
-    /** The app comes to the screen: the space schedules may pick the space shown. */
-    suspend fun openApp() {
-        settings.applyOpeningSpace()
-    }
-
     /** A reminder was tapped: its task's space is opened; false when the task is gone. */
     suspend fun openTask(id: TaskId): Boolean {
         if (tasks.getTask(id) == null) return false
-        settings.applyOpeningSpace(id)
+        settings.openSpaceOf(id)
         return true
     }
 

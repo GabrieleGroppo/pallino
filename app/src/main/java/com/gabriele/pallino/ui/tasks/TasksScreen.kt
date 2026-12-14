@@ -219,7 +219,7 @@ fun TasksScreen(
     val list = rememberLazyListState()
     HoldPageGestures(sheet)
     TopOnNewChoice(scope to filters.project) { list.scrollToItem(0) }
-    // all the spaces: their colours behind the header, in high colour
+    // all the spaces: their colours behind the header, in Fireworks
     val spectrum = if (sp == null) allSpacesBackground(state.spaces) else null
     Box(Modifier.fillMaxSize().then(if (spectrum != null) Modifier.background(spectrum) else Modifier.background(main))) {
         Column(Modifier.fillMaxSize().nestedScroll(collapsing.connection)) {

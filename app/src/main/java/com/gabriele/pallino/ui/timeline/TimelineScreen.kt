@@ -139,7 +139,7 @@ fun TimelineScreen(
     val day = plan.day
     val collapsing = rememberCollapsingHeaderState()
     val context = LocalContext.current
-    // all the spaces: their colours behind the header, in high colour
+    // all the spaces: their colours behind the header, in Fireworks
     val spectrum = if (selectedSpace == null) allSpacesBackground(state.spaces.values.toList()) else null
     Box(Modifier.fillMaxSize().then(if (spectrum != null) Modifier.background(spectrum) else Modifier.background(h.bg))) {
         Column(Modifier.fillMaxSize().nestedScroll(collapsing.connection)) {

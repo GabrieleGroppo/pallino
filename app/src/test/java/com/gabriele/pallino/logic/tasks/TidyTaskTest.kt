@@ -17,6 +17,7 @@ import com.gabriele.pallino.data.ai.AiKeyRepository
 import com.gabriele.pallino.data.ai.AiTidy
 import com.gabriele.pallino.data.ai.AiProvider
 import com.gabriele.pallino.data.ai.AiStep
+import com.gabriele.pallino.data.ai.AiMode
 import com.gabriele.pallino.data.ai.LocalModel
 import com.gabriele.pallino.data.ai.LocalModelRepository
 import com.gabriele.pallino.data.ai.ModelState
@@ -26,6 +27,7 @@ import com.gabriele.pallino.data.ai.SavedAiKey
 import com.gabriele.pallino.data.ai.TaskExtractionRequest
 import com.gabriele.pallino.data.ai.TaskTidyRequest
 import com.gabriele.pallino.data.ai.TaskReading
+import com.gabriele.pallino.data.settings.AppSettings
 import com.gabriele.pallino.data.settings.DayParts
 import java.time.Clock
 import java.time.LocalDate
@@ -41,7 +43,7 @@ class TidyTaskTest {
     private val zone = ZoneId.of("Europe/Rome")
     private val today = LocalDate.of(2026, 12, 10)
     private val clock = Clock.fixed(today.atTime(10, 49).atZone(zone).toInstant(), zone)
-    private val settings = FakeSettingsRepository()
+    private val settings = FakeSettingsRepository().apply { settings.value = AppSettings(aiMode = AiMode.OnDevice) }
     private val rules = Task(TaskId("t"), SpaceId("home"), "Devo ritirare il pane", day = today.plusDays(1), time = "7:00 AM")
 
     /** Answers [answer]; keeps what it was asked, and where. */
@@ -84,7 +86,7 @@ class TidyTaskTest {
     }
 
     @Test fun inTheCloudWhenTheStepIsDelegated() = runTest {
-        settings.settings.value = settings.settings.value.copy(cloudAiSteps = setOf(AiStep.TaskTidy))
+        settings.settings.value = settings.settings.value.copy(aiMode = AiMode.Cloud)
         val ai = Ai(AiTidy.KeyMissing)
         val tidy = TidyTask(settings, ai, clock)
         assertEquals(AiEngine.Cloud, tidy.engine())
@@ -120,10 +122,15 @@ class TidyTaskTest {
         assertTrue(models.refreshed > 0)
         models.states.value = models.states.value + (LocalModel.Qwen3Small to ModelState(100, 100))
         assertTrue(tidy.observeReady().first())
-        settings.settings.value = settings.settings.value.copy(cloudAiSteps = setOf(AiStep.TaskTidy))
+        settings.settings.value = settings.settings.value.copy(aiMode = AiMode.Cloud)
         assertFalse(tidy.observeReady().first())
         key.key.value = SavedAiKey("0042")
         assertTrue(tidy.observeReady().first())
+        // AI off in Profile: never, and nothing is asked
+        settings.settings.value = settings.settings.value.copy(aiMode = AiMode.Off)
+        assertFalse(tidy.observeReady().first())
+        assertEquals(TidyResult.Problem(AiTidy.Unavailable), tidy("ritira il pane", rules))
+        assertTrue(ai.asked.isEmpty())
     }
 
     @Test fun onSaveOnlyWhenProfileSaysSoAndTheAiIsThere() = runTest {

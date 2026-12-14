@@ -65,7 +65,7 @@ val Space.pale get() = tones.container
 object Appearance {
     var theme by mutableStateOf(ThemeMode.System)
     var systemDark by mutableStateOf(false)
-    /** Low, high or extra high colour ([ColourMode]); low unless another is chosen. */
+    /** Low colour, or all of it in Fireworks ([ColourMode]), as the theme says. */
     var colour by mutableStateOf(ColourMode.Default)
     /** Low colour: neutral headers, with a space's colour for its name, dots and main buttons. */
     val lowColour: Boolean get() = colour == ColourMode.Low

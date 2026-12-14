@@ -49,7 +49,7 @@ internal fun ThemePicker(themes: List<AppTheme>, current: AppTheme, onPick: (App
         Column {
             Text("Theme", color = Ink.Text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
             Text(
-                "The app's colours and typefaces. Material You takes the colours from your wallpaper; spaces keep their own.",
+                "The app's colours and typefaces. Material You takes the colours from your wallpaper; Fireworks puts every space's colour on its headers, cards and notes.",
                 color = Ink.Muted, fontSize = 13.sp, lineHeight = 18.sp,
             )
         }

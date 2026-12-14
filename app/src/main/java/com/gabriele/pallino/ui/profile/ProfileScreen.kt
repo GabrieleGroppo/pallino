@@ -7,12 +7,9 @@ import com.gabriele.pallino.ui.common.collapsible
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import com.gabriele.pallino.ui.ai.LocalModelsCard
 import com.gabriele.pallino.data.ai.LocalModel
-import com.gabriele.pallino.data.ai.AiStep
-import com.gabriele.pallino.data.ai.ExtractionMode
+import com.gabriele.pallino.data.ai.AiMode
 import com.gabriele.pallino.ui.ai.AiKeyDialog
 import com.gabriele.pallino.ui.ai.CLOUD_MODEL_NAME
-import com.gabriele.pallino.ui.ai.cloudSwitchDescription
-import com.gabriele.pallino.ui.ai.cloudSwitchTitle
 import com.gabriele.pallino.ui.ai.displayName
 import com.gabriele.pallino.data.settings.DayParts
 import com.gabriele.pallino.data.settings.DayPart
@@ -108,7 +105,6 @@ import com.gabriele.pallino.logic.speechLanguageName
 import com.gabriele.pallino.voice.phoneLocales
 import com.gabriele.pallino.data.ThemeMode
 import com.gabriele.pallino.data.settings.NoteFont
-import com.gabriele.pallino.data.settings.ColourMode
 import com.gabriele.pallino.data.settings.UiSize
 import com.gabriele.pallino.data.Place
 import com.gabriele.pallino.data.SpaceId
@@ -156,7 +152,6 @@ fun ProfileScreen(
     var showTrash by remember { mutableStateOf(false) }
     var showAutoBackups by remember { mutableStateOf(false) }
     var showNavigation by remember { mutableStateOf(false) }
-    var showSpaceSchedules by remember { mutableStateOf(false) }
     var reordering by remember { mutableStateOf(false) }
     var exportNotes by remember { mutableStateOf(false) }
     var signingIn by remember { mutableStateOf(false) }
@@ -414,13 +409,6 @@ fun ProfileScreen(
                 fontOf = { it.family },
             ) { change { s -> s.copy(noteFont = it) } }
             OptionsCard(
-                "Colour",
-                "Low: grey headers, the space's colour on its name, dots and main buttons. High: headers in the space's colour, " +
-                    "an open note on the grey with an edge in it, as on the web. Extra high: the open note in the space's colour too.",
-                listOf(ColourMode.Low to "Low", ColourMode.High to "High", ColourMode.Extra to "Extra high"),
-                settings.colour,
-            ) { change { s -> s.copy(colour = it) } }
-            OptionsCard(
                 "Size",
                 "Small makes the titles at the top of the screens and of a note smaller, with the chips closer, so more of the lists and the text is seen.",
                 listOf(UiSize.Standard to "Standard", UiSize.Small to "Small"),
@@ -448,46 +436,43 @@ fun ProfileScreen(
             DayPartsCard(settings.dayParts) { change { s -> s.copy(dayParts = it) } }
 
             Spacer(Modifier.height(8.dp))
-            Section("Task extraction")
-            OptionsCard("Extraction mode", "All proposals are reviewed before any task is created.",
-                listOf(ExtractionMode.Rules to "Rules", ExtractionMode.Ai to "AI"), settings.extractionMode,
-            ) { change { s -> s.copy(extractionMode = it) } }
-
-            Spacer(Modifier.height(8.dp))
-            Section("Tidy")
+            Section("AI")
+            // one choice for all that AI does: Extract in a note, Tidy on Add, the text of a photo
+            OptionsCard(
+                "AI",
+                when (settings.aiMode) {
+                    AiMode.Off -> "Extract reads tasks with the rules of what you write, and Tidy isn't there. Photos are read on this phone."
+                    AiMode.OnDevice -> "On this phone, with the model below: the text of notes and tasks stays here."
+                    AiMode.Cloud -> "$CLOUD_MODEL_NAME with your Google AI Studio key: what is read leaves the phone, faster and more careful."
+                } + " What Extract proposes is always reviewed first.",
+                listOf(AiMode.Off to "Off", AiMode.OnDevice to "Local", AiMode.Cloud to "Cloud"), settings.aiMode,
+            ) { change { s -> s.copy(aiMode = it) } }
+            if (settings.aiMode == AiMode.Cloud) ActionRow(
+                AppIcons.Lock, "Google AI Studio key",
+                state.aiKey?.let { "$CLOUD_MODEL_NAME · key …${it.ending}" } ?: "Not set. Your own key, needed for AI in the cloud",
+            ) { editingAiKey = true }
+            if (settings.aiMode == AiMode.OnDevice) {
+                OptionsCard("Local model", "Only the selected model is loaded. Note text stays on this device.",
+                    LocalModel.entries.map { it to it.displayName() }, settings.localModel,
+                ) { change { s -> s.copy(localModel = it) } }
+                LocalModelsCard(state.models,
+                    onDownload = { viewModel.onAction(ProfileAction.DownloadModel(it)) },
+                    onCancel = { viewModel.onAction(ProfileAction.CancelModel(it)) },
+                    onRemove = { viewModel.onAction(ProfileAction.RemoveModel(it)) },
+                )
+            }
             // Tidy on Add's bar is always there where AI is; this tidies every task as it is saved
-            SettingSwitch(
+            if (settings.aiMode != AiMode.Off) SettingSwitch(
                 "Tidy as tasks are saved",
                 "AI tidies each task written on Add once it is saved: “devo ritirare il pane domani alle 7” becomes “Ritira il pane”, tomorrow at 7. What you wrote stays on its page; Undo on the toast puts it back.",
                 settings.tidyOnSave, icon = AppIcons.Sparkle,
             ) { change { s -> s.copy(tidyOnSave = it) } }
             // only for the tasks tidied as they are saved: Tidy on Add shows the AI's reading first, the rules' a tap away
-            if (settings.tidyOnSave) OptionsCard(
+            if (settings.aiMode != AiMode.Off && settings.tidyOnSave) OptionsCard(
                 "When AI and rules disagree",
                 "The reading a task gets as it is saved. With Rules it stays as you wrote it.",
                 listOf(false to "Rules", true to "AI"), settings.tidyAiWins,
             ) { change { s -> s.copy(tidyAiWins = it) } }
-
-            Spacer(Modifier.height(8.dp))
-            Section("AI")
-            // each step of AI processing runs on this phone unless its switch sends it to the cloud
-            AiStep.entries.forEach { step ->
-                SettingSwitch(step.cloudSwitchTitle(), step.cloudSwitchDescription(), step in settings.cloudAiSteps, icon = AppIcons.Cloud) { on ->
-                    change { s -> s.copy(cloudAiSteps = if (on) s.cloudAiSteps + step else s.cloudAiSteps - step) }
-                }
-            }
-            ActionRow(
-                AppIcons.Lock, "Google AI Studio key",
-                state.aiKey?.let { "$CLOUD_MODEL_NAME · key …${it.ending}" } ?: "Not set. Your own key, for the steps in the cloud",
-            ) { editingAiKey = true }
-            OptionsCard("Local model", "Only the selected model is loaded. Note text stays on this device.",
-                LocalModel.entries.map { it to it.displayName() }, settings.localModel,
-            ) { change { s -> s.copy(localModel = it) } }
-            LocalModelsCard(state.models,
-                onDownload = { viewModel.onAction(ProfileAction.DownloadModel(it)) },
-                onCancel = { viewModel.onAction(ProfileAction.CancelModel(it)) },
-                onRemove = { viewModel.onAction(ProfileAction.RemoveModel(it)) },
-            )
 
             Spacer(Modifier.height(8.dp))
             Section("Pallino Cloud")
@@ -563,12 +548,6 @@ fun ProfileScreen(
             // the test tube marks the whole section as experiments, not each card
             Section("Labs", icon = AppIcons.TestTube)
             SettingSwitch(
-                "Space schedule (experimental)",
-                "Open a space by weekday and time. Task notifications always take precedence.",
-                settings.spaceOpening.enabled,
-            ) { change { s -> s.copy(spaceOpening = s.spaceOpening.copy(enabled = it)) } }
-            ActionRow(AppIcons.Clock, "Configure space schedules", "${settings.spaceOpening.rules.size} schedules · optional local habit learning") { showSpaceSchedules = true }
-            SettingSwitch(
                 "Space dots (experimental)",
                 "The dots of Add on Tasks, Notes, Focus and Timeline too, at the right edge: a tap or a slide shows another space on every tab. All spaces is in the menu.",
                 settings.spaceDots,
@@ -603,11 +582,6 @@ fun ProfileScreen(
             onDelete = viewModel::deleteCloudAccount, onDone = { deletingCloudAccount = false },
         )
     }
-
-    if (showSpaceSchedules) SpaceSchedulesSheet(
-        settings.spaceOpening, state.spaces, settings.currentSpace ?: state.spaces.first().id, toaster,
-        onChange = { opening -> change { s -> s.copy(spaceOpening = opening) } }, onDismiss = { showSpaceSchedules = false },
-    )
 
     if (showNavigation) NavigationSettingsSheet(
         preferences = settings.navigation, onChange = { n -> change { s -> s.copy(navigation = n) } }, onDismiss = { showNavigation = false },

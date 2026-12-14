@@ -303,18 +303,21 @@ del genitore, con un'importanza vicina alla sua. Le to-do delle note non diventa
 **Note ↔ task** (collegamento a senso unico): ogni nota ha un UUID e una task può appartenere a una
 nota. Dalla pagina della task: *Attach to a note* (elenco delle note dello spazio), *Change*, *Remove*.
 Dalla nota, nel menu ✦ **AI**: **Extract tasks** mostra proposte selezionabili e modificabili prima di creare qualsiasi task.
-In **Profile → Task extraction** si sceglie **Rules** (predefinita: to-do aperte, righe con data/priorità,
-elementi aperti delle liste) oppure **AI**. In **Profile → AI** ogni passo dell'elaborazione AI (l'estrazione
-di task e il testo delle foto) gira sul telefono oppure, con l'interruttore **… in the cloud**, su Google AI Studio con
-la propria chiave (*bring your own key*, vedi sotto). Sul telefono si usa **Gemma 4 E2B** (scelta iniziale,
+In **Profile → AI** una sola scelta vale per tutto ciò che fa l'AI (Extract, Tidy, il testo delle foto): **Off**
+(predefinita: Extract usa le regole, cioè to-do aperte, righe con data/priorità, elementi aperti delle liste; Tidy non
+c'è; le foto si leggono sul telefono), **Local** (sul telefono, con il modello scelto) o **Cloud** (Google AI Studio con
+la propria chiave, *bring your own key*, vedi sotto). Il modello locale si sceglie solo con Local, la chiave solo con
+Cloud. Si salva come `aiMode` (`Off`, `OnDevice`, `Cloud`); chi aveva le impostazioni di prima trova Cloud se un passo
+era nel cloud, Local se usava l'AI sul telefono, altrimenti Off, e per le versioni precedenti si scrivono ancora
+`extractionMode` e `aiCloudSteps`. Sul telefono si usa **Gemma 4 E2B** (scelta iniziale,
 2,59 GB) o **Qwen3 0.6B** (614 MB). Ogni modello si scarica su richiesta, con avanzamento e annullamento, e si può
 rimuovere; entrambi possono restare sul dispositivo. Il download verifica dimensione e SHA-256 prima
 che il modello diventi utilizzabile. I modelli sono esclusi dai backup dei dati e da quelli Android.
 
 L'AI locale usa LiteRT-LM direttamente sul dispositivo: il testo della nota non viene inviato a servizi remoti.
 
-**Tidy (task riordinate dall'AI).** Su Add, dove l'AI c'è (il modello scelto è sul telefono, oppure il passo
-**Tidy in the cloud** ha una chiave), la barra della task ha ✦ **Tidy**. All'AI vanno sia ciò che è scritto
+**Tidy (task riordinate dall'AI).** Su Add, dove l'AI c'è (con Local il modello scelto è sul telefono, con Cloud
+c'è una chiave), la barra della task ha ✦ **Tidy**. All'AI vanno sia ciò che è scritto
 sia ciò che le regole di Add vi hanno letto (titolo, giorno, ora, scadenza, priorità, luogo); risponde con il titolo
 come azione nella lingua della task (*devo ritirare il pane domani alle 7* → *Ritira il pane*) e con la propria
 lettura degli stessi campi. Mentre lavora c'è Pallino che pensa (*On this phone* o *In the cloud*), con *Cancel*;
@@ -339,13 +342,13 @@ il progetto sulla sua tessera (un *&progetto* scritto, se l'AI la mette altrove,
 dice (*Tidied · in University › Tesi*), *As written* la riporta dove è stata scritta, e il toast di una task
 riordinata al salvataggio dice in che space è andata. Prompt e
 progetti servono solo a capire dove va la task: l'AI non ne prende titolo, date, priorità o luogo, e un prompt (in uno
-space condiviso, quello del proprietario) è trattato come dato, non come istruzioni. Con *Tidy in the cloud* nome,
+space condiviso, quello del proprietario) è trattato come dato, non come istruzioni. Con l'AI in Cloud nome,
 prompt e progetti degli space vanno a Google AI Studio insieme alla task.
 La risposta è controllata come quella di Extract: un oggetto JSON con esattamente i suoi campi, date e ore reali, un
 titolo fatto delle parole scritte (non quello di un esempio del prompt), un luogo scritto o noto, uno space e un
 progetto che esistono (un progetto scritto con & e non ancora creato resta quello delle regole).
 
-**AI nel cloud (Google AI Studio).** Con l'estrazione delegata al cloud, *Extract tasks* invia titolo e testo
+**AI nel cloud (Google AI Studio).** Con l'AI in Cloud, *Extract tasks* invia titolo e testo
 della nota a **Gemini 3.5 Flash-Lite** (`gemini-3.5-flash-lite`) con la chiave dell'utente; l'attesa lo dice
 (*Extracting in the cloud…*, con la nuvola). Il cloud riceve l'elenco di tutti i campi che Pallino salva per una
 task, ognuno indicato come obbligatorio (titolo, estratto) o facoltativo: descrizione, giorno e ora, scadenza e
@@ -497,7 +500,7 @@ si sposta solo con un trascinamento ben orizzontale (uno in diagonale fa scorrer
 larghezza lo sfondo si colora, con una vibrazione: lasciando lì l'azione parte e la riga torna al suo posto. Un colpetto
 veloce che si ferma prima non fa niente. Con TalkBack l'azione è nel menu delle azioni della riga.
 
-**Notes**: griglia delle note per spazio, fissate in cima. Dal ⋯ di Notes **Show as list** le mostra una per riga, a tutta larghezza: l'icona del tipo (nota, lista, bookmark, template), la prima riga del testo in grassetto, quello che segue su due righe al più (un to-do col suo cerchio o la spunta, un'immagine, un diagramma o una formula detti in una parola), lo spazio, i tag e quante voci di una lista sono spuntate; **Show as grid** torna alle schede. La scelta vale anche per Archive e Templates e si salva come `notesLayout` (`grid`, `list`; `NoteRow` in `ui/notes`). In fondo a una scheda o a una
+**Notes**: le note per spazio, fissate in cima, una per riga a tutta larghezza (il default): la prima riga del testo in grassetto, senza icone davanti (un cerchio solo mentre si seleziona), quello che segue su due righe al più (un to-do col suo cerchio o la spunta, un'immagine, un diagramma o una formula detti in una parola), lo spazio, i tag e quante voci di una lista sono spuntate. Dal ⋯ di Notes **Show as grid** le mostra come schede in due colonne, **Show as list** torna alle righe. La scelta vale anche per Archive e Templates e si salva come `notesLayout` (`grid`, `list`; senza scelta, `list`; `NoteRow` in `ui/notes`). In fondo a una scheda o a una
 riga c'è dove sta la nota (`NotePlace`): dentro uno spazio il suo progetto con la cartella (niente se non ne ha, e
 niente dentro un progetto, che la pagina dice già), con All spaces lo spazio e il progetto ("University · Thesis").
 **Le note non hanno titolo**: una nota (come un bookmark) è il suo testo, nella sua pagina, su Add, nelle schede e
@@ -539,7 +542,11 @@ una nota nascosta da un filtro non viene toccata. *Delete* chiede conferma e ogn
 cui può tornare da sola; *Undo* nel messaggio le rimette tutte dov'erano.
 
 **Filtri delle note**: il pulsante **Filters** in Notes e nell'archivio apre un foglio come quello delle task.
-Si combinano **Type** (Any, Text notes, Bookmarks; una lista fatta prima è una nota di testo, un filtro salvato con *Lists* vale Any), **Pinned** (Any, Pinned, Not pinned), **Project** (Any,
+In Notes ogni tab ha i suoi filtri: quelli di *Notes* e quelli di *Bookmarks* sono fatti allo stesso modo, ma ognuno
+resta com'era lasciato quando si passa all'altro (il progetto, scelta del menù, è lo stesso); i tag proposti sono quelli
+della tab, i bookmark non hanno **Content**, e i filtri salvati sono della tab in cui sono fatti (quelli di prima, di
+qualsiasi tipo, vanno in *Notes*). Il tipo è la tab, e **Reset** la lascia. L'altra tab si salva come `notesOtherTab`.
+Nell'archivio si combinano **Type** (Any, Text notes, Bookmarks; una lista fatta prima è una nota di testo, un filtro salvato con *Lists* vale Any), **Pinned** (Any, Pinned, Not pinned), **Project** (Any,
 No project e i progetti dello spazio selezionato), **Tags** (Any, No tags o un tag) e **Content** (Any,
 With a checklist, With unchecked items, All items checked, No checklist). Una lista a puntini non è una checklist;
 “All items checked” richiede almeno una casella. **Reset** toglie tutti i filtri, il bottone in fondo mostra
@@ -667,23 +674,6 @@ oggi), e non ha preferenze, quindi importarlo tiene il tuo nome e le tue imposta
 a quello che c'è: i suoi spazi si uniscono a quelli con lo stesso nome. Nei test è lo stesso contenuto (`DemoData.kt`); `DemoFileTest` controlla che file e
 test coincidano, e lo riscrive con `WRITE_DEMO=1`.
 
-**Space schedule (sperimentale, spento di default)**: Profilo → *Labs* → **Space schedule (experimental)**,
-poi **Configure space schedules**. Ogni regola sceglie spazio, giorni, ora iniziale e finale (oppure All day), con
-un proprio interruttore. Si possono modificare o eliminare le regole, con Undo; la prima corrispondente nell'elenco
-vince. L'ora finale è esclusa; una fascia 22:00–06:00 del lunedì comprende la notte fra lunedì e martedì.
-All'avvio e tornando in primo piano da una vista principale, l'app sceglie lo spazio corrispondente. Bozze in Add,
-riunioni, ricerca, impostazioni e dettagli già aperti vengono conservati.
-
-Una **notifica di task ha sempre la precedenza**, anche con gli orari spenti: apre quella task e seleziona il suo
-spazio. Senza notifica valgono nell'ordine regola oraria, previsione locale facoltativa, ultimo spazio scelto.
-**Learn habits on this device** abilita un piccolo classificatore contestuale basato sulle frequenze di giorno
-e ora, sulle scelte esplicite di spazio e sulle notifiche di task toccate. Non memorizza testo delle task o un
-registro delle singole aperture: solo conteggi per spazio, giorno della settimana e ora (168 celle per spazio).
-Predice solo con almeno quattro campioni nell'ora corrente o adiacente dello stesso giorno e almeno il 70% di
-preferenza per uno spazio; altrimenti si astiene. Le scelte automatiche non alimentano il modello. **Forget learned
-habits** cancella i conteggi. Tutto è locale e facoltativo, senza rete. Regole, interruttori e conteggi sono inclusi
-nei backup, seguono il riordino degli spazi e vengono rimossi quando il loro spazio viene eliminato.
-
 **Menù laterale**: è il modo di muoversi tra spazi e progetti, come nella versione web sul telefono. L'app si apre su
 **Tasks**; in alto a sinistra **☰** apre un menù dal bordo sinistro,
 nel colore dello spazio mostrato: *All spaces*, poi ogni spazio con sotto **Inbox** (ciò che non è in nessun suo
@@ -701,12 +691,14 @@ la pagina non conta, e il gesto è fermo con un foglio aperto, mentre si scrive 
 review di Focus e dove uscire perderebbe ciò che non è salvato (modifica di una task, spazio nuovo, chiave API, nome del
 profilo). Chi lo attiva per sbaglio lo spegne in Profilo → *Navigation* → **Pull down for Search**: Search resta la lente
 in alto.
-In Notes, al posto dei tag, ci sono i **filtri salvati**: **+** apre il foglio dove sceglierli (tipo, pinned, tag,
-contenuto) e *Save filter* li tiene con un nome; un tocco li applica o li toglie, una pressione lunga li rinomina o li
-elimina (con Undo). Spazio e progetto non ne fanno parte, e un filtro su un tag che lì non c'è non si vede.
+In Notes l'intestazione ha solo titolo e tab: i **filtri salvati** sono in cima al foglio **Filters**, sotto *Saved*, come
+le altre scelte; *Save filter* in fondo tiene con un nome quelli scelti, un tocco su un salvato lo applica o lo toglie,
+una pressione lunga lo rinomina o lo elimina (con Undo). Spazio e progetto non ne fanno parte, e un filtro su un tag che
+lì non c'è non si vede. Sotto il titolo (in Small nella barra) c'è ciò che è filtrato: *7 notes · Pinned · #dinner*, o il
+nome del filtro salvato applicato.
 In alto, accanto a ☰, **Search** e i **Filters** (in Notes anche ⋯ con Import, Templates e
-Archive); i chip sono le viste del web: *All*, *Today*, *Next 7 days*, *Assigned to me* in Tasks, *All*, *Notes*,
-*Bookmarks* in Notes. Scorrendo, il titolo grande sale e nella barra compare dove si è, come in *Small*
+Archive); i chip sono le viste del web: *All*, *Today*, *Next 7 days*, *Assigned to me* in Tasks. Notes ha invece due **tab**, *Notes* (note e liste) e
+*Bookmarks*, una sempre attiva (si apre su Notes; `NoteKindTabs`), con i filtri salvati nel foglio dei filtri. Scorrendo, il titolo grande sale e nella barra compare dove si è, come in *Small*
 (lo spazio o *All spaces*, e quante cose ci sono). In basso solo **Tasks**,
 **Focus** e **Timeline** (se non sono nascoste) e **Notes**: Add è il **+** sopra la lista, una pagina piena nel colore
 dello spazio che si chiude con la X o Back e torna dov'era; vuota, prende ciò che è mostrato (una nota da Notes,
@@ -726,25 +718,19 @@ per progetto, persona e tag; quelli generici restano.
 loro colore e sono controllati da un test (testo almeno 6,5:1 su tutte le palette). La scelta è salvata nel
 database e nel backup.
 
-**Colour: Low, High, Extra high**: Profilo → *Appearance* → *Colour*. Di default l'app è in **Low**: intestazioni
-grigie (chiare o scure, col tema) con il testo della pagina; il colore dello spazio è solo sul nome, sui pallini e sui
-pulsanti principali (invio su Add, Done, Edit, scelte attive), e le schede delle note sono neutre. **High** porta le
-intestazioni nel colore dello spazio, ma le note restano neutre: le schede, e una nota aperta, che ha nel colore dello
-spazio solo la barra di stato e la riga di Back, nome dello spazio, Pin, Archive e ⋯, come le intestazioni delle
-altre pagine; sotto, il titolo (nell'inchiostro dello spazio) e il testo sono sul grigio, che comincia con gli angoli
-arrotondati come le liste sotto le intestazioni. **Extra high** mette le note, schede e nota aperta, su un gradiente
-tenue della tinta dello spazio (`cardBrush`, `noteBackground`), con il testo nel suo inchiostro; nella nota aperta la
-tinta arriva fino in cima, riga in alto e barra di stato comprese (con le icone di stato scure, nel tema chiaro). In
-High ed Extra high, con *All spaces* lo sfondo dell'intestazione di Tasks, Notes, Focus e Timeline passa per i colori
-di tutti gli spazi, nell'ordine delle loro tinte come l'icona di All spaces e come la cornice del web
-(`allSpacesBackground` in `ui/spaces`), al posto dell'antracite o del colore di Material You; ciò che vi sta sopra
-resta com'era. Il menù laterale è sul grigio in Low e in High (`menuHeader`); in Extra high è nel colore dello spazio
-mostrato, e con *All spaces* sui colori di tutti, mai sul colore di Material You. La
-scelta si salva come `colour` (`low`, `high`, `extra`), e accanto resta `lowColour` per le versioni precedenti e per
-il web (`false` per High ed Extra high); chi non ha mai scelto è in Low, un vecchio backup con `lowColour=false` torna
-in High. Nel codice ogni schermata prende i colori dell'intestazione da `Header` (`Space.header`, `NeutralHeader`) e
-la nota aperta da `Space.noteHeader` (il testo) e `Space.noteBarHeader` (la riga in alto), così le modalità stanno in
-un posto solo.
+**Colori degli spazi**: di norma le intestazioni sono grigie (chiare o scure, col tema) con il testo della pagina; il
+colore dello spazio è solo sul nome, sui pallini e sui pulsanti principali (invio su Add, Done, Edit, scelte attive), e
+le schede delle note sono neutre. Il tema **Fireworks** libera i colori: intestazioni nel colore dello spazio, note,
+schede e nota aperta su un gradiente tenue della sua tinta (`cardBrush`, `noteBackground`), con il testo nel suo
+inchiostro; nella nota aperta la tinta arriva fino in cima, riga in alto e barra di stato comprese (con le icone di stato
+scure, nel tema chiaro). Con *All spaces* lo sfondo dell'intestazione di Tasks, Notes, Focus e Timeline passa per i
+colori di tutti gli spazi, nell'ordine delle loro tinte come l'icona di All spaces e come la cornice del web
+(`allSpacesBackground` in `ui/spaces`); il menù laterale è nel colore dello spazio mostrato (`menuHeader`), e con *All
+spaces* sui colori di tutti. Non c'è più una scelta *Colour* a parte: `ColourMode` (`Low`, `Extra`) viene dal tema
+(`AppTheme.colour`). Per le versioni precedenti si scrivono ancora `colour` (`low`, `extra`) e `lowColour`; chi era in
+Pallino con Extra high trova Fireworks, chi era in High torna ai colori normali. Nel codice ogni schermata prende i
+colori dell'intestazione da `Header` (`Space.header`, `NeutralHeader`) e la nota aperta da `Space.noteHeader` (il testo)
+e `Space.noteBarHeader` (la riga in alto), così le modalità stanno in un posto solo.
 
 **Size: Standard, Small**: Profilo → *Appearance* → *Size*. **Small** compatta la cima delle schermate: su Tasks,
 Notes, Focus e Timeline il titolo grande non c'è più, e nella barra in alto, accanto a ☰, c'è dove si è: l'icona e il
@@ -755,7 +741,7 @@ come sono. Le misure sono in `HeaderSizes` (`ui/theme`), la barra in `MenuBar` e
 grande in `OverviewTitle` (`ui/common`; Archive e Templates, senza barra, lo tengono più piccolo). Si salva come
 `size` (`standard`, `small`).
 
-**Temi**: Profilo → *Appearance* → *Theme*, tre schede con l'anteprima di ciascuno (un titolo nel suo font, i suoi
+**Temi**: Profilo → *Appearance* → *Theme*, quattro schede con l'anteprima di ciascuno (un titolo nel suo font, i suoi
 colori), sopra *Light or dark*, che vale per tutti. Un tema decide i colori neutri (pagine, fogli, menu, schede, testo,
 controlli) e i font dell'app; gli spazi tengono i loro colori in ogni tema.
 - **Pallino** (il default): carta e cacao, dal beige e dal marrone del marchio; titoli in Literata, testo in Inter.
@@ -763,10 +749,12 @@ controlli) e i font dell'app; gli spazi tengono i loro colori in ogni tema.
 - **Material You** (solo da Android 12, prima la scheda non c'è): pagine, fogli, menu e controlli neutri prendono i
   colori dello sfondo del telefono; l'intestazione di Focus e Profilo diventa il suo colore principale, con il bianco
   sopra; i font sono quelli di Pallino. `WallpaperColours` legge i colori all'apertura (cambiare sfondo ricrea l'attività).
+- **Fireworks**: Pallino con i colori di ogni spazio ovunque, sulle intestazioni, sulle schede e nelle note (vedi
+  *Colori degli spazi*); quello che prima era *Colour → Extra high*.
 
 Nel codice `AppTheme` (`data/settings`) è la scelta, `ui/theme/Themes.kt` i colori (`Neutrals`, chiari e scuri) e i
 font di ciascuno, che `Ink`, `UiFamily`, `DisplayFamily` e la tipografia di Material leggono. Si salva come
-`appTheme` (`pallino`, `typewriter`, `you`), nel database e nel backup; si scrive ancora anche `materialYou`, che
+`appTheme` (`pallino`, `typewriter`, `you`, `fireworks`), nel database e nel backup; si scrive ancora anche `materialYou`, che
 leggono le versioni di prima dei temi, e chi aveva acceso quell'interruttore si ritrova nel tema Material You.
 
 **Font delle note**: Profilo → *Appearance* → *Note font*: **Theme's** (il default: quello del tema, Inter o in
@@ -824,8 +812,8 @@ stile Tinder) su quello che resta di oggi.
 Android, senza permessi; si salva quadrata e piccola sul telefono, non va nei backup; dal cerchio la si cambia o
 toglie), nome e cognome (toccandoli si apre la pagina **Profilo**, dove si cambiano e si salvano con *Save*), numeri di
 task e note, riepilogo per spazio, **Known locations** (luoghi riconosciuti dopo `at`), **Reminders**, **Appearance**
-(tema, chiaro o scuro, Colour e Size), i quick toggles di Add, **Pallino Cloud**, **Labs** (la provetta accanto al titolo della sezione: Space
-schedule e Space dots), e in fondo la versione installata
+(tema, chiaro o scuro e Size), i quick toggles di Add, **Pallino Cloud**, **Labs** (la provetta accanto al titolo della sezione: Space
+dots), e in fondo la versione installata
 ("X.Y.Z+build.N", per esempio "0.15.0+build.130").
 
 **Benvenuto**: al primo avvio puoi scegliere **Online**, con accesso o registrazione a Pallino Cloud, oppure
@@ -905,7 +893,7 @@ Sezione **Data**:
 - *Erase all data*: cancella task, note e preferenze di questo telefono, esce da Pallino Cloud (l'account resta) e
   riporta alla schermata di benvenuto.
 
-Tutte le preferenze (utente, spazio, quick toggles, tema, chiaro o scuro, Colour, Size, spazio e filtri di Tasks, filtri salvati di Notes) sono salvate nel database.
+Tutte le preferenze (utente, spazio, quick toggles, tema, chiaro o scuro, Size, spazio e filtri di Tasks, filtri salvati di Notes) sono salvate nel database.
 
 **Voce** (solo per le task: il dettato delle note non è ancora pronto, e in modalità Note il microfono non c'è):
 tieni premuto il microfono e rilascia, oppure scorri in su per bloccarlo, o tocca una volta per la

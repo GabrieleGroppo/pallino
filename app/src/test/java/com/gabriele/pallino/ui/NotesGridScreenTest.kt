@@ -1,5 +1,6 @@
 package com.gabriele.pallino.ui
 
+import com.gabriele.pallino.data.settings.NotesLayout
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -39,6 +40,7 @@ class NotesGridScreenTest {
     private val data = TestData().also { d ->
         // a new note goes first: "Note 200" is at the top, "Note 1" at the bottom
         (1..200).forEach { n -> d.store.addNote(Note(NoteId(""), sid(0), "Note $n", "Words of note $n")) }
+        d.store.notesLayout = NotesLayout.Grid // the cards: a list is the default
     }
     private val model = data.container.let { c ->
         NotesViewModel(NotesMode.Notes, c.notes, c.spaces, c.projects, c.settings, c.trash, c.messages, c.appScope, SavedStateHandle(), Dispatchers.Unconfined)

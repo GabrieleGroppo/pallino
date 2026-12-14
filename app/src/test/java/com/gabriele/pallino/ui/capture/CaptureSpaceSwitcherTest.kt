@@ -16,8 +16,6 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import com.gabriele.pallino.PallinoApp
-import com.gabriele.pallino.data.SpaceOpeningPreferences
-import com.gabriele.pallino.data.SpaceSchedule
 import com.gabriele.pallino.data.store
 import com.gabriele.pallino.ui.Open
 import com.gabriele.pallino.ui.Pallino
@@ -28,7 +26,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
-import java.time.LocalDate
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], qualifiers = "w400dp-h900dp")
@@ -47,7 +44,7 @@ class CaptureSpaceSwitcherTest {
         app.store.navigation = TASKS_FIRST
         val name = "A space with a very long name that cannot fit on one line of the screen"
         val space = app.store.addSpace(name, 0)
-        app.store.spaceOpening = SpaceOpeningPreferences(enabled = true, rules = listOf(SpaceSchedule(space = space, days = setOf(LocalDate.now().dayOfWeek), allDay = true)))
+        app.store.space = space
         rule.setContent { Pallino(open = Open.App) }
         val switcher = "Switch space. Current: $name"
         rule.waitUntil(5_000) { app.store.space == space }

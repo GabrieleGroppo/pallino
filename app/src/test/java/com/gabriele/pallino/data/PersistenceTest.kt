@@ -303,12 +303,13 @@ class PersistenceTest {
             assertEquals(NoteFont.Theme, a.noteFont)
             assertEquals(AppTheme.Pallino, a.appTheme)
             a.theme = ThemeMode.Dark
-            assertEquals(ColourMode.Low, a.colour) // low colour until another is chosen
+            assertEquals(ColourMode.Low, a.colour) // low colour unless the theme is Fireworks
             assertEquals(UiSize.Standard, a.size)
-            a.colour = ColourMode.Extra
+            a.appTheme = AppTheme.Fireworks
+            assertEquals(ColourMode.Extra, a.colour)
             a.size = UiSize.Small
-            assertEquals(NotesLayout.Grid, a.notesLayout)
-            a.notesLayout = NotesLayout.List
+            assertEquals(NotesLayout.List, a.notesLayout)
+            a.notesLayout = NotesLayout.Grid
             assertTrue(a.timelineCalendars.isEmpty())
             val calendars = setOf(CalendarId("com.google|ada@example.com|ada@example.com"), CalendarId("LOCAL|Phone|#3"))
             a.timelineCalendars = calendars
@@ -320,14 +321,14 @@ class PersistenceTest {
             Appearance.colour = ColourMode.Low
             val b = editor(db())
             assertEquals(ThemeMode.Dark, b.theme)
-            assertEquals(ColourMode.Extra, b.colour)
+            assertEquals(ColourMode.Low, b.colour) // Material You, chosen after Fireworks
             assertEquals(UiSize.Small, b.size)
             assertEquals("dark", b.settingsSnapshot()["theme"]) // so it's in the backup too
-            assertEquals("extra", b.settingsSnapshot()["colour"])
-            assertEquals("false", b.settingsSnapshot()["lowColour"]) // what a version before the choice of three reads
+            assertEquals("low", b.settingsSnapshot()["colour"]) // what a version before themes took the colour reads
+            assertEquals("true", b.settingsSnapshot()["lowColour"])
             assertEquals("small", b.settingsSnapshot()["size"])
-            assertEquals(NotesLayout.List, b.notesLayout)
-            assertEquals("list", b.settingsSnapshot()["notesLayout"])
+            assertEquals(NotesLayout.Grid, b.notesLayout)
+            assertEquals("grid", b.settingsSnapshot()["notesLayout"])
             assertEquals(calendars, b.timelineCalendars)
             assertEquals("[\"LOCAL|Phone|#3\",\"com.google|ada@example.com|ada@example.com\"]", b.settingsSnapshot()["timelineCalendars"])
             assertTrue(b.othersTasks)
@@ -341,7 +342,7 @@ class PersistenceTest {
             assertEquals(ThemeMode.System, b.theme)
             assertEquals(ColourMode.Low, b.colour)
             assertEquals(UiSize.Standard, b.size)
-            assertEquals(NotesLayout.Grid, b.notesLayout)
+            assertEquals(NotesLayout.List, b.notesLayout)
             assertTrue(b.timelineCalendars.isEmpty())
             assertFalse(b.othersTasks)
             assertEquals(AppTheme.Pallino, b.appTheme)

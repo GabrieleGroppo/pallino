@@ -104,11 +104,11 @@ fun SideMenuSheet(
     onManageSpaces: () -> Unit,
     onNewSpace: () -> Unit,
 ) {
-    // the colour of what is shown only in extra high colour: in low and high colour the menu is on the grey
+    // the colour of what is shown only in Fireworks: in the other themes the menu is on the grey
     val quiet = Appearance.colour != ColourMode.Extra
     val shown = state.spaces.firstOrNull { it.space.id == state.space }?.space
     val h = shown?.menuHeader ?: NeutralMenuHeader
-    // all the spaces, in extra high colour: their colours, as behind the header of the page (never Material You's colour)
+    // all the spaces, in Fireworks: their colours, as behind the header of the page (never Material You's colour)
     val spectrum = if (shown == null && !quiet) allSpacesBackground(state.spaces.map { it.space }) else null
     val chosen = if (quiet) h.fill else Color.White.copy(alpha = 0.16f)
     val project = state.project(section)

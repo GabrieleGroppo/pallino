@@ -34,7 +34,7 @@ import com.gabriele.pallino.data.ThemeMode
 import com.gabriele.pallino.data.UNIVERSITY
 import com.gabriele.pallino.data.demoStore
 import com.gabriele.pallino.data.local.RoomPersistence
-import com.gabriele.pallino.data.settings.ColourMode
+import com.gabriele.pallino.data.settings.AppTheme
 import com.gabriele.pallino.data.settings.SavedNoteFilter
 import com.gabriele.pallino.data.store
 import com.gabriele.pallino.logic.NO_PROJECT
@@ -219,11 +219,11 @@ class SideMenuScreenTest {
         described("All spaces, ")
         shot("9_menu_low_colour")
         rule.onNodeWithContentDescription("Close the menu").performClick()
-        app.store.colour = ColourMode.High
+        app.store.appTheme = AppTheme.Fireworks
         rule.waitForIdle()
         rule.onNodeWithContentDescription("Menu: spaces and projects").performClick()
         described("All spaces, ")
-        shot("10_menu_high_colour")
+        shot("10_menu_fireworks")
     }
 
     @Test fun focusHasTheTomatoInTheBarJustLeftOfSearchAndNoPlus() = withTheMenu {
@@ -352,13 +352,14 @@ class SideMenuScreenTest {
         rule.waitUntil(5_000) { menuOpen() }
     }
 
-    @Test fun aFilterIsMadeFromThePlusAndAppliedWithATap() = withTheMenu {
+    @Test fun theFiltersKeptAreInTheSheetAndTheHeaderSaysWhatIsFiltered() = withTheMenu {
         described("Menu: spaces and projects")
         rule.onNodeWithText("Notes").performClick()
-        described("New filter")
-        // the tags aren't in the header any more
+        described("Filters")
+        // no chips under the tabs: neither the tags nor the filters kept
         rule.onAllNodesWithContentDescription("Filter by #", substring = true).assertCountEquals(0)
-        rule.onNodeWithContentDescription("New filter").performClick()
+        rule.onAllNodesWithContentDescription("New filter").assertCountEquals(0)
+        rule.onNodeWithContentDescription("Filters").performClick()
         shows("Save filter")
         rule.onNodeWithText("Save filter").assertIsNotEnabled()
         rule.onNodeWithContentDescription("Tags: #thesis").performScrollTo().performClick()
@@ -367,7 +368,11 @@ class SideMenuScreenTest {
         rule.waitUntil(10_000) { runCatching { rule.onNodeWithText("Save filter").assertIsEnabled() }.isSuccess }
         // naming it is left out: a dialog with a text field never lets Robolectric rest (Material's alone either)
         rule.onNodeWithText("Show 1 note").performClick()
+        // under the title, what is filtered
+        shows("1 note · #thesis")
         app.store.apply { savedNoteFilters = savedNoteFilters.with(SavedNoteFilter("For the thesis", noteFilters)) }
+        shows("1 note · For the thesis")
+        rule.onNodeWithContentDescription("Filters (active)").performClick()
         described("Filter For the thesis, selected")
         rule.onNodeWithContentDescription("Filter For the thesis, selected").performClick()
         saved { it.noteFilters.tag == null }

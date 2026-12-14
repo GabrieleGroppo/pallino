@@ -1,5 +1,7 @@
 package com.gabriele.pallino.ui.notes
 
+import com.gabriele.pallino.logic.NoteKind
+import com.gabriele.pallino.logic.notesTab
 import com.gabriele.pallino.logic.notes.ReadPhotoText
 import com.gabriele.pallino.data.ai.PhotoReading
 import com.gabriele.pallino.logic.buildNote
@@ -13,6 +15,7 @@ import com.gabriele.pallino.AppContainer
 import com.gabriele.pallino.data.NavigationPreferences
 import com.gabriele.pallino.data.Note
 import com.gabriele.pallino.data.NoteId
+import com.gabriele.pallino.data.NoteType
 import com.gabriele.pallino.data.Project
 import com.gabriele.pallino.data.ProjectId
 import com.gabriele.pallino.data.Space
@@ -60,14 +63,14 @@ data class NotesUiState(
     val projectNames: Map<ProjectId, String> = emptyMap(),
     /** The key of each project's icon ([com.gabriele.pallino.data.Project.icon]), as [projectNames] its name. */
     val projectIcons: Map<ProjectId, String> = emptyMap(),
-    /** The tags of what is shown before filtering, most used first. */
+    /** The tags of what is shown before filtering (in Notes, of the tab shown), most used first. */
     val tags: List<String> = emptyList(),
     /** The filters as they apply here (a project or a tag no longer here counts as any). */
     val filters: NoteFilters = NoteFilters(),
     /** The project chosen: an id, [NO_PROJECT], or null for any. */
     val projectFilter: String? = null,
     val activeTag: String? = null,
-    /** The filters the user kept, without those for a tag nothing here has. */
+    /** The filters the user kept, of the tab shown in Notes, without those for a tag nothing here has. */
     val savedFilters: List<SavedNoteFilter> = emptyList(),
     /** The names of every filter kept, those not shown here too: a name is there once. */
     val filterNames: List<String> = emptyList(),
@@ -79,7 +82,7 @@ data class NotesUiState(
     /** The notes selected, among those shown: what is out of sight is never acted on. */
     val selected: Set<NoteId> = emptySet(),
     /** Cards in two columns, or one note per row (Notes ⋯, for the archive and the templates too). */
-    val layout: NotesLayout = NotesLayout.Grid,
+    val layout: NotesLayout = NotesLayout.Default,
     /** Labs: the dots of the spaces at the right edge, on Notes (the archive and the templates have chips). */
     val spaceDots: Boolean = false,
 ) {
@@ -99,6 +102,8 @@ sealed interface NotesAction {
     data class ProjectPicked(val project: String?) : NotesAction
     data class TagPicked(val tag: String?) : NotesAction
     data class FiltersChanged(val filters: NoteFilters) : NotesAction
+    /** Notes or bookmarks: each tab shows its filters, those of the other are kept for it. */
+    data class TabPicked(val tab: NoteKind) : NotesAction
     /** Cards in two columns, or one note per row. */
     data class LayoutChanged(val layout: NotesLayout) : NotesAction
     /** A kept filter: applied, or taken off when it is the one applied. The project shown stays. */
@@ -174,16 +179,24 @@ class NotesViewModel(
         val ids = all.mapTo(HashSet()) { it.id }
         cards.keys.retainAll(ids)
         val inScope = all.filter { (if (templates) it.isTemplate else !it.isTemplate && it.archived == archive) && (scope == null || it.space == scope) }
-        // options don't disappear merely because another filter narrowed the results
-        val tags = inScope.flatMap { it.filterTags.map(String::lowercase) }
+        // Notes is in two tabs, notes and bookmarks, each with filters of its own: without a kind chosen, the notes
+        val tab = if (mode == NotesMode.Notes) notesTab(prefs.filters.kind) else null
+        val inTab = if (tab == null) inScope else inScope.filter { (it.type == NoteType.Bookmark) == (tab == NoteKind.Bookmarks) }
+        // options don't disappear merely because another filter narrowed the results; a tab has its own tags
+        val tags = inTab.flatMap { it.filterTags.map(String::lowercase) }
             .groupingBy { it }.eachCount().entries.sortedByDescending { it.value }.map { it.key }
-        val filters = prefs.filters.keeping(spaceProjects.map { it.id.value }, tags)
+        val filters = (if (tab != null) prefs.filters.copy(kind = tab) else prefs.filters).keeping(spaceProjects.map { it.id.value }, tags)
         val projectFilter = if (templates) tProject else filters.project
         val activeTag = if (templates) tTag?.takeIf { it in tags } else filters.tag
-        val visible = inScope.filter { n ->
+        val visible = inTab.filter { n ->
             if (templates) (projectFilter == null || (n.projectId?.value ?: NO_PROJECT) == projectFilter) &&
                 (activeTag == null || n.filterTags.any { it.equals(activeTag, true) }) else filters.matches(n)
         }
+        // the filters kept are of a tab too: those of the bookmarks there, the others (of any kind, from before) here
+        val savedHere = prefs.savedFilters.all
+            .filter { tab == null || notesTab(it.filters.kind) == tab }
+            .map { if (tab == null) it else it.copy(filters = it.filters.copy(kind = tab)) }
+            .filter { it.filters.keeping(emptyList(), tags) == it.filters }
         // in the archive a pin doesn't count: it is kept for when the note comes back
         val pinned = if (archive || templates) emptyList() else visible.filter { it.pinned }.map(::card)
         return NotesUiState(
@@ -192,7 +205,7 @@ class NotesViewModel(
             projectIcons = projectList.associate { it.id to it.icon },
             tags = tags, filters = filters,
             projectFilter = projectFilter, activeTag = activeTag, pinned = pinned,
-            savedFilters = prefs.savedFilters.all.filter { it.filters.keeping(emptyList(), tags) == it.filters },
+            savedFilters = savedHere,
             filterNames = prefs.savedFilters.all.map { it.name },
             others = (if (archive || templates) visible else visible.filter { !it.pinned }).map(::card),
             archivedCount = all.count { !it.isTemplate && it.archived }, navigation = prefs.navigation,
@@ -216,9 +229,11 @@ class NotesViewModel(
                 if (mode == NotesMode.Templates) saved[TEMPLATE_TAG] = action.tag
                 else viewModelScope.launch { settings.setNoteFilters(state.filters.copy(tag = action.tag)) }
             is NotesAction.FiltersChanged -> viewModelScope.launch { settings.setNoteFilters(action.filters) }
+            is NotesAction.TabPicked -> viewModelScope.launch { settings.showNotesTab(action.tab) }
             is NotesAction.LayoutChanged -> viewModelScope.launch { settings.setNotesLayout(action.layout) }
             is NotesAction.SavedFilterPicked -> state.savedFilters.firstOrNull { it.id == action.id }?.let { picked ->
-                val filters = if (picked == state.appliedFilter) NoteFilters() else picked.filters
+                // taken off, the tab stays
+                val filters = if (picked == state.appliedFilter) NoteFilters(kind = state.filters.kind) else picked.filters
                 viewModelScope.launch { settings.setNoteFilters(filters.copy(project = state.filters.project)) }
             }
             is NotesAction.FilterSaved -> {

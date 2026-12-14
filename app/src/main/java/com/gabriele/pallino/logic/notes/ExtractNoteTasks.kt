@@ -9,7 +9,6 @@ import com.gabriele.pallino.data.ai.AiEngine
 import com.gabriele.pallino.data.ai.AiExtraction
 import com.gabriele.pallino.data.ai.AiProvider
 import com.gabriele.pallino.data.ai.AiStep
-import com.gabriele.pallino.data.ai.ExtractionMode
 import com.gabriele.pallino.data.ai.TaskExtractionRequest
 import com.gabriele.pallino.data.settings.SettingsRepository
 import com.gabriele.pallino.data.spaces.SpaceRepository
@@ -34,10 +33,10 @@ class ExtractNoteTasks(
 ) {
     private val dateMention = Regex("\\b(?:${TaskParse.DW})\\b", RegexOption.IGNORE_CASE)
 
-    /** Where [invoke] would send a note now: null for the rules (asked for, or the mode), which never leave the phone. */
+    /** Where [invoke] would send a note now: null for the rules (asked for, or AI off), which never leave the phone. */
     suspend fun engineFor(rules: Boolean = false): AiEngine? {
         val preferences = settings.getSettings()
-        return if (rules || preferences.extractionMode == ExtractionMode.Rules) null else preferences.aiEngine(AiStep.TaskExtraction)
+        return if (rules) null else preferences.aiEngine(AiStep.TaskExtraction)
     }
 
     suspend operator fun invoke(note: Note, places: List<String>, rules: Boolean = false): NoteExtraction {
@@ -45,12 +44,12 @@ class ExtractNoteTasks(
         val now = LocalDateTime.now(clock)
         val existing = tasks.getTasks()
         if (note.isTemplate) return NoteExtraction.Ready(emptyList())
-        if (rules || preferences.extractionMode == ExtractionMode.Rules) {
+        val engine = if (rules) null else preferences.aiEngine(AiStep.TaskExtraction)
+        if (engine == null) {
             return NoteExtraction.Ready(extractTasks(note, existing, places, preferences.dayParts, now).withTagsOf(note))
         }
         val text = textForAi(note)
         if (text.isBlank()) return NoteExtraction.Ready(emptyList())
-        val engine = preferences.aiEngine(AiStep.TaskExtraction)
         val people = spaces?.observeSpaces()?.first()?.firstOrNull { it.id == note.space }?.people.orEmpty().map { it.name }
         val parts = preferences.dayParts
         val request = TaskExtractionRequest(text, now, clock.zone, people, places, parts.morning, parts.afternoon, parts.evening)

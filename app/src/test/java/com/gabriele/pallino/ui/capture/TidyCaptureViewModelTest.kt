@@ -36,7 +36,7 @@ class TidyCaptureViewModelTest {
     private val clock = Clock.fixed(today.atTime(10, 49).atZone(zone).toInstant(), zone)
     private val space = SpaceId("home")
     private val tasks = FakeTaskRepository()
-    private val settings = FakeSettingsRepository()
+    private val settings = FakeSettingsRepository().apply { settings.value = com.gabriele.pallino.data.settings.AppSettings(aiMode = com.gabriele.pallino.data.ai.AiMode.OnDevice) }
     private val written = "devo ritirare il pane domani alle 7"
     private val rules = Task(TaskId(""), space, "Devo ritirare il pane", day = today.plusDays(1), time = "7:00 AM")
     private val tidy = TaskReading("Ritira il pane", day = today.plusDays(1), time = LocalTime.of(7, 0))

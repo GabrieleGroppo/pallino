@@ -22,7 +22,7 @@ class AppearanceTest {
     fun backToDefaults() {
         Appearance.theme = ThemeMode.System
         Appearance.systemDark = false
-        Appearance.colour = ColourMode.High
+        Appearance.colour = ColourMode.Low
         Appearance.appTheme = AppTheme.Pallino
         Appearance.wallpaper = null
     }
@@ -101,35 +101,26 @@ class AppearanceTest {
     @Test
     fun headersKeepTheirColoursUnlessLowColour() {
         val s = Space("S", 0)
-        assertEquals(s.main, s.header.bg) // as before low colour: the space's colour with white on it
+        Appearance.colour = ColourMode.Extra
+        assertEquals(s.main, s.header.bg) // Fireworks: the space's colour with white on it
         assertEquals(Color.White, s.header.fg)
         assertEquals(s.dark, s.header.onStrong)
         assertEquals(Ink.Neutral, NeutralHeader.bg)
-        Appearance.colour = ColourMode.Extra
-        assertEquals(s.main, s.header.bg)
         Appearance.colour = ColourMode.Low
         assertEquals(Ink.Backdrop, s.header.bg)
         assertEquals(s.main, s.header.strong) // the main button keeps the colour
     }
 
     @Test
-    fun anOpenNoteIsNeutralInHighColourAndOnItsTintInExtraHighWithItsTopRowInTheSpacesColour() {
+    fun anOpenNoteIsNeutralUnlessFireworksPutsItOnItsTint() {
         val s = Space("S", 2)
-        // high colour, as on the web: the header in the space's colour; the note on the grey, its top row on the colour
-        Appearance.colour = ColourMode.High
-        assertEquals(s.main, s.header.bg)
-        assertEquals(Ink.Backdrop, s.noteHeader.bg)
-        assertEquals(SolidColor(Ink.Backdrop), s.noteBackground)
-        assertEquals(s.ink, s.noteHeader.title)
-        assertEquals(s.main, s.noteHeader.strong) // Edit keeps the colour
-        assertEquals(s.main, s.noteBarHeader.bg)
-        assertEquals(Color.White, s.noteBarHeader.fg)
-        // extra high colour: all the note, its top row too, on a soft gradient of its tint, with its ink
+        // Fireworks: the header in the space's colour, all the note, its top row too, on a soft gradient of its tint, with its ink
         Appearance.colour = ColourMode.Extra
         assertEquals(s.container, s.noteHeader.bg)
         assertEquals(s.ink, s.noteHeader.fg)
         assertTrue(s.noteBackground !is SolidColor)
         assertEquals(s.noteHeader, s.noteBarHeader) // its top row on the tint too
+        assertEquals(s.main, s.header.bg)
         // low colour: all of it on the grey
         Appearance.colour = ColourMode.Low
         assertEquals(Ink.Backdrop, s.noteHeader.bg)
@@ -139,12 +130,10 @@ class AppearanceTest {
     @Test
     fun noteCardsAreNeutralUnlessExtraHighColourGivesThemTheirTint() {
         val s = Space("S", 3)
-        for (colour in listOf(ColourMode.Low, ColourMode.High)) {
-            Appearance.colour = colour
-            assertEquals(Ink.Chip, s.cardBg)
-            assertEquals(SolidColor(Ink.Chip), s.cardBrush)
-            assertEquals(Ink.Text, s.onCard)
-        }
+        Appearance.colour = ColourMode.Low
+        assertEquals(Ink.Chip, s.cardBg)
+        assertEquals(SolidColor(Ink.Chip), s.cardBrush)
+        assertEquals(Ink.Text, s.onCard)
         Appearance.colour = ColourMode.Extra
         assertEquals(s.container, s.cardBg)
         assertTrue(s.cardBrush !is SolidColor)

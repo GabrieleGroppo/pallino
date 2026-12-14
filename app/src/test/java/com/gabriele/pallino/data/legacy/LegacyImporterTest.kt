@@ -14,7 +14,6 @@ import com.gabriele.pallino.data.PlaceId
 import com.gabriele.pallino.data.Recurrence
 import com.gabriele.pallino.data.Reminder
 import com.gabriele.pallino.data.RepeatUnit
-import com.gabriele.pallino.data.SpaceOpeningPreferences
 import com.gabriele.pallino.data.Spaces
 import com.gabriele.pallino.data.demoNotes
 import com.gabriele.pallino.data.demoProjects
@@ -93,7 +92,7 @@ class LegacyImporterTest {
     fun everythingMovesWithIdsAndTheOldFileIsKept() {
         LegacyDatabase(context).use { it.write(oldPhone()) }
         val summary = import()
-        assertEquals(LegacyImporter.Summary(spaces = 3, tasks = 4, notes = 3, projects = 2, places = 1, trash = 1, settings = 6), summary)
+        assertEquals(LegacyImporter.Summary(spaces = 3, tasks = 4, notes = 3, projects = 2, places = 1, trash = 1, settings = 5), summary) // the space schedules are not brought
         // the old file is kept under another name, untouched
         assertFalse(legacyFile.exists())
         assertTrue(context.getDatabasePath(LegacyImporter.KEPT).exists())
@@ -127,8 +126,7 @@ class LegacyImporterTest {
         assertEquals("Ada", s.firstName)
         assertEquals(rotaract.id, s.space)
         assertNull(s.overviewSpace) // Tasks' then: Notes had its own
-        assertEquals(rotaract.id, s.spaceOpening.rules.single().space)
-        assertEquals(Spaces[1].id, s.spaceOpening.habits.single().space)
+        assertNull(s.settingsSnapshot()["spaceOpening"]) // the space schedules (Labs) are gone
         // the trash comes too, and putting it back puts the step back under its parent, in Rotaract
         val entry = s.trash.single()
         assertEquals(mapOf(Spaces[0].id to "University", Spaces[1].id to "Personal", rotaract.id to "Rotaract"), entry.spaceNames)
@@ -195,6 +193,6 @@ class LegacyImporterTest {
         assertEquals("", mapped["tasksSpace"])
         assertEquals("", mapped["notesSpace"])
         assertEquals("light", mapped["theme"])
-        assertEquals(SpaceOpeningPreferences(), SpaceOpeningPreferences.read(LegacyMapper.settings(mapOf("spaceOpening" to "nonsense"), spaces)["spaceOpening"]))
+        assertNull(LegacyMapper.settings(mapOf("spaceOpening" to "{}"), spaces)["spaceOpening"])
     }
 }

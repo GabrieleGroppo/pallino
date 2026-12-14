@@ -13,6 +13,7 @@ import com.gabriele.pallino.data.settings.SearchPreferences
 import com.gabriele.pallino.data.settings.SettingsRepository
 import com.gabriele.pallino.data.settings.TasksPreferences
 import com.gabriele.pallino.logic.NoteFilters
+import com.gabriele.pallino.logic.NoteKind
 import com.gabriele.pallino.logic.TaskFilters
 import kotlinx.coroutines.flow.Flow
 
@@ -33,6 +34,8 @@ class RoomSettingsRepository(private val data: RoomStore) : SettingsRepository {
     override suspend fun showSpace(space: SpaceId?) = data.edit { selectSpaceScope(space) }
 
     override suspend fun setNoteFilters(filters: NoteFilters) = data.edit { noteFilters = filters }
+
+    override suspend fun showNotesTab(tab: NoteKind) = data.edit { showNotesTab(tab) }
 
     override suspend fun setNotesLayout(layout: NotesLayout) = data.edit { notesLayout = layout }
 
@@ -64,13 +67,13 @@ class RoomSettingsRepository(private val data: RoomStore) : SettingsRepository {
 
 
     private fun DataEditor.current() = AppSettings(
-        extractionMode = extractionMode, localModel = localModel, cloudAiSteps = cloudAiSteps,
+        aiMode = aiMode, localModel = localModel,
         tidyOnSave = tidyOnSave, tidyAiWins = tidyAiWins,
-        firstName = firstName, lastName = lastName, theme = theme, colour = colour, size = size, appTheme = appTheme, noteFont = noteFont,
+        firstName = firstName, lastName = lastName, theme = theme, size = size, appTheme = appTheme, noteFont = noteFont,
         swipeLeft = swipeLeft, reminderLead = reminderLead, summaryAt = summaryAt,
         eveningAt = eveningAt, speechLanguage = speechLanguage, keyboardBar = showKeyboardBar,
         keyboardOnAdd = keyboardOnAdd, addTiles = showAddTiles, shortcutTiles = showShortcutTiles, quickToggles = quickToggleOrder, dayParts = dayParts, pomodoro = pomodoro,
-        autoBackup = autoBackup, timelineCalendars = timelineCalendars, othersTasks = othersTasks, spaceDots = spaceDots, spaceOpening = spaceOpening, navigation = navigation, pullToSearch = pullToSearch, currentSpace = space,
+        autoBackup = autoBackup, timelineCalendars = timelineCalendars, othersTasks = othersTasks, spaceDots = spaceDots, navigation = navigation, pullToSearch = pullToSearch, currentSpace = space,
         legacyName = legacyName,
     )
 
@@ -78,21 +81,19 @@ class RoomSettingsRepository(private val data: RoomStore) : SettingsRepository {
 
     override suspend fun getSettings(): AppSettings = data.get { current() }
 
-    override suspend fun applyOpeningSpace(task: TaskId?) = data.edit { applyOpeningSpace(notificationTaskId = task) }
+    override suspend fun openSpaceOf(task: TaskId) = data.edit { openSpaceOf(task) }
 
     override suspend fun updateSettings(change: (AppSettings) -> AppSettings): Unit = data.edit {
         val before = current()
         val after = change(before)
         // each preference changed is set on its own, with what setting it does (the alarms)
-        if (after.extractionMode != before.extractionMode) extractionMode = after.extractionMode
+        if (after.aiMode != before.aiMode) aiMode = after.aiMode
         if (after.localModel != before.localModel) localModel = after.localModel
-        if (after.cloudAiSteps != before.cloudAiSteps) cloudAiSteps = after.cloudAiSteps
         if (after.tidyOnSave != before.tidyOnSave) tidyOnSave = after.tidyOnSave
         if (after.tidyAiWins != before.tidyAiWins) tidyAiWins = after.tidyAiWins
         if (after.firstName != before.firstName) firstName = after.firstName
         if (after.lastName != before.lastName) lastName = after.lastName
         if (after.theme != before.theme) theme = after.theme
-        if (after.colour != before.colour) colour = after.colour
         if (after.size != before.size) size = after.size
         if (after.appTheme != before.appTheme) appTheme = after.appTheme
         if (after.noteFont != before.noteFont) noteFont = after.noteFont
@@ -112,7 +113,6 @@ class RoomSettingsRepository(private val data: RoomStore) : SettingsRepository {
         if (after.timelineCalendars != before.timelineCalendars) timelineCalendars = after.timelineCalendars
         if (after.othersTasks != before.othersTasks) othersTasks = after.othersTasks
         if (after.spaceDots != before.spaceDots) spaceDots = after.spaceDots
-        if (after.spaceOpening != before.spaceOpening) spaceOpening = after.spaceOpening
         if (after.navigation != before.navigation) navigation = after.navigation
         if (after.pullToSearch != before.pullToSearch) pullToSearch = after.pullToSearch
         after.currentSpace?.let { if (it != before.currentSpace) space = it }

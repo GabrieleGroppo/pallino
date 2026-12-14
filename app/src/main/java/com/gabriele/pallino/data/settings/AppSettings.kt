@@ -3,10 +3,9 @@ package com.gabriele.pallino.data.settings
 import com.gabriele.pallino.data.ai.AiEngine
 import com.gabriele.pallino.data.ai.AiStep
 import com.gabriele.pallino.data.ai.LocalModel
-import com.gabriele.pallino.data.ai.ExtractionMode
+import com.gabriele.pallino.data.ai.AiMode
 import com.gabriele.pallino.data.NavigationPreferences
 import com.gabriele.pallino.data.SpaceId
-import com.gabriele.pallino.data.SpaceOpeningPreferences
 import com.gabriele.pallino.data.SwipeAction
 import com.gabriele.pallino.data.calendar.CalendarId
 import com.gabriele.pallino.data.ThemeMode
@@ -17,8 +16,6 @@ data class AppSettings(
     val firstName: String = "",
     val lastName: String = "",
     val theme: ThemeMode = ThemeMode.System,
-    /** How much of the spaces' colours the app shows. */
-    val colour: ColourMode = ColourMode.Default,
     /** Standard, or small: the top of the screens takes less room. */
     val size: UiSize = UiSize.Standard,
     /** The theme: its colours and typefaces (Material You takes the colours from the phone's wallpaper). */
@@ -54,7 +51,6 @@ data class AppSettings(
     val othersTasks: Boolean = false,
     /** Labs: the dots of the spaces on Tasks, Notes, Focus and Timeline too, as on Add. */
     val spaceDots: Boolean = false,
-    val spaceOpening: SpaceOpeningPreferences = SpaceOpeningPreferences(),
     val navigation: NavigationPreferences = NavigationPreferences(),
     /** A pull down at the top of a page opens Search; off, Search is only its button at the top. */
     val pullToSearch: Boolean = true,
@@ -62,10 +58,9 @@ data class AppSettings(
     val currentSpace: SpaceId? = null,
     /** A name typed before 0.9 (one field), offered on the welcome screen. */
     val legacyName: String? = null,
-    val extractionMode: ExtractionMode = ExtractionMode.Rules,
+    /** AI off, on the phone ([localModel]) or in the cloud with the user's key: one choice for every step. */
+    val aiMode: AiMode = AiMode.Off,
     val localModel: LocalModel = LocalModel.Gemma4E2B,
-    /** The AI steps the user delegates to Google AI Studio with their key; the others run on the phone. */
-    val cloudAiSteps: Set<AiStep> = emptySet(),
     /** Every task written on Add is tidied by AI once it is saved ([AiStep.TaskTidy]), not only with Tidy. */
     val tidyOnSave: Boolean = false,
     /**
@@ -74,8 +69,18 @@ data class AppSettings(
      */
     val tidyAiWins: Boolean = false,
 ) {
-    /** Where [step] runs: in the cloud if the user delegated it, else on the phone with the model picked. */
-    fun aiEngine(step: AiStep): AiEngine = if (step in cloudAiSteps) AiEngine.Cloud else AiEngine.OnDevice(localModel)
+    /**
+     * Where [step] runs: on the phone with the model picked, or in the cloud, as [aiMode] says; null with AI off. The text
+     * of a photo is read on the phone then, which needs no language model.
+     */
+    fun aiEngine(step: AiStep): AiEngine? = when (aiMode) {
+        AiMode.Off -> if (step == AiStep.PhotoText) AiEngine.OnDevice(localModel) else null
+        AiMode.OnDevice -> AiEngine.OnDevice(localModel)
+        AiMode.Cloud -> AiEngine.Cloud
+    }
+
+    /** How much of the spaces' colours the app shows: as the theme does (Fireworks all of them). */
+    val colour: ColourMode get() = appTheme.colour
 
     /** The user is set up once they have a name; until then the app shows the welcome screen. */
     val hasUser: Boolean get() = firstName.isNotBlank()

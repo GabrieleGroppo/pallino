@@ -337,10 +337,9 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
     // header in low colour; the navigation bar sits on the page, so it follows the theme.
     val view = LocalView.current
     val dark = Appearance.dark
-    // a note in extra high colour is on its space's pale tint up to the top; the side menu in high colour is on the grey
+    // a note in Fireworks is on its space's pale tint up to the top
     val lightTop = Appearance.lowColour || !app.hasUser || screen == Screen.Search ||
-        (screen == Screen.Note && Appearance.colour == ColourMode.Extra) ||
-        (drawer.targetValue == DrawerValue.Open && Appearance.colour == ColourMode.High)
+        (screen == Screen.Note && Appearance.colour == ColourMode.Extra)
     if (!view.isInEditMode) {
         SideEffect {
             val window = (view.context as Activity).window
@@ -366,12 +365,8 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
             val hasDraft = capture.text.text.isNotBlank() || capture.body.text.isNotBlank()
             val overview = screen in setOf(Screen.Capture, Screen.Tasks, Screen.Notes, Screen.Focus, Screen.Timeline, Screen.Archive, Screen.Templates)
             when (open) {
-                Open.App -> if (overview && !hasDraft && !capture.listening) appModel.openApp()
-                // the space the app opens in, as for the app's icon, then Add
-                Open.NewTask -> {
-                    if (overview && !hasDraft && !capture.listening) appModel.openApp()
-                    openNewTask()
-                }
+                Open.App -> Unit
+                Open.NewTask -> openNewTask()
                 is Open.Task -> if (appModel.openTask(open.id)) openTaskFrom(Screen.Tasks, open.id)
                 Open.Tasks -> {
                     tasksNoteFilter = null

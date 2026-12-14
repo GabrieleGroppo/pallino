@@ -251,6 +251,16 @@ class FakeSettingsRepository(search: SearchPreferences = SearchPreferences()) : 
         notesPreferences.value = notesPreferences.value.copy(space = space)
     }
     override suspend fun setNoteFilters(filters: com.gabriele.pallino.logic.NoteFilters) { notesPreferences.value = notesPreferences.value.copy(filters = filters) }
+    /** The filters of the tab of Notes not shown, as [showNotesTab] keeps them. */
+    var otherNotesTab: com.gabriele.pallino.logic.NoteFilters? = null
+    override suspend fun showNotesTab(tab: com.gabriele.pallino.logic.NoteKind) {
+        val now = notesPreferences.value.filters
+        val to = com.gabriele.pallino.logic.notesTab(tab)
+        if (com.gabriele.pallino.logic.notesTab(now.kind) == to) return setNoteFilters(now.copy(kind = to))
+        val left = otherNotesTab
+        otherNotesTab = now.leaving
+        setNoteFilters(now.inTab(tab, left))
+    }
     override suspend fun setNotesLayout(layout: com.gabriele.pallino.data.settings.NotesLayout) { notesPreferences.value = notesPreferences.value.copy(layout = layout) }
     override suspend fun updateSavedNoteFilters(
         change: (com.gabriele.pallino.data.settings.SavedNoteFilters) -> com.gabriele.pallino.data.settings.SavedNoteFilters,
@@ -258,9 +268,9 @@ class FakeSettingsRepository(search: SearchPreferences = SearchPreferences()) : 
     val settings = MutableStateFlow(com.gabriele.pallino.data.settings.AppSettings())
     override fun observeSettings() = settings
     override suspend fun getSettings() = settings.value
-    /** The space [applyOpeningSpace] picks, as the schedules would. */
+    /** The space [openSpaceOf] opens, as a notification's task would. */
     var openingSpace: SpaceId? = null
-    override suspend fun applyOpeningSpace(task: TaskId?): SpaceId? = openingSpace
+    override suspend fun openSpaceOf(task: TaskId): SpaceId? = openingSpace
     override suspend fun updateSettings(change: (com.gabriele.pallino.data.settings.AppSettings) -> com.gabriele.pallino.data.settings.AppSettings) {
         settings.value = change(settings.value)
     }

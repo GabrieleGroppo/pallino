@@ -36,7 +36,7 @@ class ExtractNoteTasksTest {
     }
 
     @Test fun selectedModelGetsCurrentDateAndZoneAndProposalsGetNoteScope() = runTest {
-        val settings = FakeSettingsRepository().apply { this.settings.value = AppSettings(extractionMode = ExtractionMode.Ai, localModel = LocalModel.Qwen3Small) }
+        val settings = FakeSettingsRepository().apply { this.settings.value = AppSettings(aiMode = AiMode.OnDevice, localModel = LocalModel.Qwen3Small) }
         val ai = Provider(AiExtraction.Success(listOf(AiTask("Call Luca", evidence = "Call Luca tomorrow"), AiTask("Ask about report", parent = 0, evidence = "Ask about the report"))))
         val result = ExtractNoteTasks(settings, FakeTaskRepository(), ai, clock)(note, emptyList()) as NoteExtraction.Ready
         assertEquals(AiEngine.OnDevice(LocalModel.Qwen3Small), ai.engine)
@@ -47,7 +47,7 @@ class ExtractNoteTasksTest {
     }
 
     @Test fun deduplicatesLinkedTasksAndRemapsSurvivingParents() = runTest {
-        val settings = FakeSettingsRepository().apply { this.settings.value = AppSettings(extractionMode = ExtractionMode.Ai) }
+        val settings = FakeSettingsRepository().apply { this.settings.value = AppSettings(aiMode = AiMode.OnDevice) }
         val existing = FakeTaskRepository(listOf(Task(TaskId.new(), note.space, "Call Luca", noteId = note.id)))
         val ai = Provider(AiExtraction.Success(listOf(
             AiTask("Call Luca", evidence = "Call Luca tomorrow"), AiTask("New parent", evidence = "Call Luca tomorrow"),
@@ -59,7 +59,7 @@ class ExtractNoteTasksTest {
     }
 
     @Test fun whatTheAiFindsUnderATaskTheNoteAlreadyHasGoesUnderIt() = runTest {
-        val settings = FakeSettingsRepository().apply { this.settings.value = AppSettings(extractionMode = ExtractionMode.Ai) }
+        val settings = FakeSettingsRepository().apply { this.settings.value = AppSettings(aiMode = AiMode.OnDevice) }
         val gift = Task(TaskId.new(), note.space, "Comprare il regalo", noteId = note.id)
         val done = Task(TaskId.new(), note.space, "Pagare", noteId = note.id, done = true)
         val existing = FakeTaskRepository(listOf(gift, done, Task(TaskId.new(), note.space, "Incartarlo", noteId = note.id, parentId = gift.id)))
@@ -77,7 +77,7 @@ class ExtractNoteTasksTest {
     }
 
     @Test fun extractingAgainLeavesWhatTheNoteStillSaysAndProposesWhatChanged() = runTest {
-        val settings = FakeSettingsRepository().apply { this.settings.value = AppSettings(extractionMode = ExtractionMode.Ai) }
+        val settings = FakeSettingsRepository().apply { this.settings.value = AppSettings(aiMode = AiMode.OnDevice) }
         val text = "Sabato devo comprare il regalo. Poi devo incartarlo. Ogni giorno alle 9 prendere la medicina."
         val edited = note.copy(body = text, tags = listOf("casa"))
         val gift = Task(TaskId.new(), note.space, "Comprare il regalo", day = LocalDate.of(2026, 11, 7), noteId = note.id, source = "Sabato devo comprare il regalo.")
@@ -99,7 +99,7 @@ class ExtractNoteTasksTest {
     }
 
     @Test fun aNewTaskKeepsTheWordsItWasFoundIn() = runTest {
-        val settings = FakeSettingsRepository().apply { this.settings.value = AppSettings(extractionMode = ExtractionMode.Ai) }
+        val settings = FakeSettingsRepository().apply { this.settings.value = AppSettings(aiMode = AiMode.OnDevice) }
         val ai = Provider(AiExtraction.Success(listOf(AiTask("Call Luca", evidence = "Call Luca tomorrow"))))
         val result = ExtractNoteTasks(settings, FakeTaskRepository(), ai, clock)(note, emptyList()) as NoteExtraction.Ready
         assertEquals("Call Luca tomorrow", result.proposals.single().task.source)
@@ -109,7 +109,7 @@ class ExtractNoteTasksTest {
     }
 
     @Test fun checksUnambiguousRelativeDatesAgainstTheSameClockGivenToAi() = runTest {
-        val settings = FakeSettingsRepository().apply { this.settings.value = AppSettings(extractionMode = ExtractionMode.Ai) }
+        val settings = FakeSettingsRepository().apply { this.settings.value = AppSettings(aiMode = AiMode.OnDevice) }
         val ai = Provider(AiExtraction.Success(listOf(
             AiTask("Chiamare Luca", day = LocalDate.of(2026, 11, 3), evidence = "Devo chiamare Luca domani"),
             AiTask("Send report", day = LocalDate.of(2026, 11, 3), deadline = LocalDate.of(2026, 11, 3), evidence = "I must send the report by tomorrow"),
@@ -123,20 +123,20 @@ class ExtractNoteTasksTest {
 
     @Test fun aStepDelegatedToTheCloudAsksForTheCloudEngine() = runTest {
         val settings = FakeSettingsRepository().apply {
-            this.settings.value = AppSettings(extractionMode = ExtractionMode.Ai, localModel = LocalModel.Qwen3Small, cloudAiSteps = setOf(AiStep.TaskExtraction))
+            this.settings.value = AppSettings(aiMode = AiMode.Cloud, localModel = LocalModel.Qwen3Small)
         }
         val ai = Provider(AiExtraction.KeyMissing)
         val extract = ExtractNoteTasks(settings, FakeTaskRepository(), ai, clock)
         assertEquals(NoteExtraction.Problem(AiExtraction.KeyMissing), extract(note, emptyList()))
         assertEquals(AiEngine.Cloud, ai.engine)
-        settings.settings.value = settings.settings.value.copy(cloudAiSteps = emptySet())
+        settings.settings.value = settings.settings.value.copy(aiMode = AiMode.OnDevice)
         extract(note, emptyList())
         assertEquals(AiEngine.OnDevice(LocalModel.Qwen3Small), ai.engine)
     }
 
     @Test fun everyFieldTheCloudFindsGoesInTheProposalAsTheAppWouldWriteIt() = runTest {
         val settings = FakeSettingsRepository().apply {
-            this.settings.value = AppSettings(extractionMode = ExtractionMode.Ai, cloudAiSteps = setOf(AiStep.TaskExtraction))
+            this.settings.value = AppSettings(aiMode = AiMode.Cloud)
         }
         val spaces = FakeSpaceRepository(listOf(Space("Personal", people = listOf(Person("Marco Bianchi")), id = note.space)))
         val ai = Provider(AiExtraction.Success(listOf(
@@ -177,7 +177,7 @@ class ExtractNoteTasksTest {
         val settings = FakeSettingsRepository()
         val rules = ExtractNoteTasks(settings, FakeTaskRepository(), null, clock)(tagged, emptyList()) as NoteExtraction.Ready
         rules.proposals.forEach { assertEquals(listOf("work", "q4"), it.task.tags) }
-        settings.settings.value = AppSettings(extractionMode = ExtractionMode.Ai)
+        settings.settings.value = AppSettings(aiMode = AiMode.OnDevice)
         val ai = Provider(AiExtraction.Success(listOf(AiTask("Call Luca", evidence = "Call Luca", tags = listOf("calls", "work")))))
         val result = ExtractNoteTasks(settings, FakeTaskRepository(), ai, clock)(tagged, emptyList()) as NoteExtraction.Ready
         // three at most, no repeats
@@ -185,7 +185,7 @@ class ExtractNoteTasksTest {
     }
 
     @Test fun errorsNeverSilentlyFallBackToRules() = runTest {
-        val settings = FakeSettingsRepository().apply { this.settings.value = AppSettings(extractionMode = ExtractionMode.Ai) }
+        val settings = FakeSettingsRepository().apply { this.settings.value = AppSettings(aiMode = AiMode.OnDevice) }
         val ai = Provider(AiExtraction.ModelMissing)
         val extract = ExtractNoteTasks(settings, FakeTaskRepository(), ai, clock)
         assertEquals(NoteExtraction.Problem(AiExtraction.ModelMissing), extract(note, emptyList()))
@@ -202,7 +202,7 @@ class ExtractNoteTasksTest {
         assertEquals(listOf("Ask Anna"), proposals.map { it.task.title })
         assertEquals("- [ ] Ask Anna tomorrow", proposals.single().task.source)
         // the AI reads the notes alone, with a title the user wrote
-        val settings = FakeSettingsRepository().apply { this.settings.value = AppSettings(extractionMode = ExtractionMode.Ai) }
+        val settings = FakeSettingsRepository().apply { this.settings.value = AppSettings(aiMode = AiMode.OnDevice) }
         val ai = Provider(AiExtraction.Success(emptyList()))
         ExtractNoteTasks(settings, FakeTaskRepository(), ai, clock)(bookmark, emptyList())
         assertEquals("- [ ] Ask Anna tomorrow", ai.request?.text)

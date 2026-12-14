@@ -20,13 +20,11 @@ import com.gabriele.pallino.ui.menu.NavBarHeight
 import com.gabriele.pallino.ui.menu.TopOnNewChoice
 import com.gabriele.pallino.ui.spaces.SpaceRail
 import com.gabriele.pallino.ui.spaces.allSpacesBackground
-import com.gabriele.pallino.logic.NoteKind
 
 import com.gabriele.pallino.ui.common.CollapsingHeaderState
 import com.gabriele.pallino.ui.common.rememberCollapsingHeaderState
 import com.gabriele.pallino.ui.common.collapsible
 import com.gabriele.pallino.ui.common.OverviewTitle
-import com.gabriele.pallino.data.settings.ColourMode
 import com.gabriele.pallino.data.settings.NotesLayout
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.lazy.staggeredgrid.LazyStaggeredGridState
@@ -152,6 +150,7 @@ import com.gabriele.pallino.data.TaskId
 import com.gabriele.pallino.logic.deadlineLabel
 import com.gabriele.pallino.logic.dayLabel
 import com.gabriele.pallino.logic.NoteFilters
+import com.gabriele.pallino.logic.NoteKind
 import com.gabriele.pallino.logic.NO_PROJECT
 import com.gabriele.pallino.logic.filterTags
 import com.gabriele.pallino.logic.extractTasks
@@ -280,8 +279,6 @@ fun NotesScreen(
     val tagsHere = state.tags
     val filters = state.filters
     var sheet by remember { mutableStateOf(false) }
-    // the sheet was opened to make a filter to keep
-    var creating by remember { mutableStateOf(false) }
     val projectFilter = state.projectFilter
     val activeTag = state.activeTag
     fun pickProject(id: String?) = onAction(NotesAction.ProjectPicked(id))
@@ -304,10 +301,10 @@ fun NotesScreen(
     // a little lighter than the other buttons on a header, as the Filters one in Tasks
     val fill = if (Appearance.lowColour) h.fill else Color.White.copy(alpha = 0.2f)
     // in Notes the project is the menu's choice and the kind the chips', not filters
-    val filtersOn = (if (menu != null) filters.copy(project = null, kind = NoteKind.Any) else filters).any
+    val filtersOn = if (menu != null) filters.anyInTab else filters.any
     val filtersButton: @Composable () -> Unit = {
         Box {
-            RoundIconButton(AppIcons.Filter, if (filtersOn) "Filters (active)" else "Filters", { creating = false; sheet = true },
+            RoundIconButton(AppIcons.Filter, if (filtersOn) "Filters (active)" else "Filters", { sheet = true },
                 iconSize = 24.dp, background = fill, tint = h.fg)
             if (filtersOn) Box(Modifier.align(Alignment.TopEnd).offset(x = (-8).dp, y = 8.dp)
                 .size(10.dp).background(h.accent, CircleShape).border(2.dp, h.bg, CircleShape))
@@ -365,17 +362,20 @@ fun NotesScreen(
             shownLayout = state.layout
         }
     }
-    // all the spaces: their colours behind the header, in high colour
+    // all the spaces: their colours behind the header, in Fireworks
     val spectrum = if (sp == null) allSpacesBackground(state.spaces) else null
     Box(Modifier.fillMaxSize().then(if (spectrum != null) Modifier.background(spectrum) else Modifier.background(main))) {
     Column(Modifier.fillMaxSize().nestedScroll(collapsing.connection)) {
         Column(Modifier.statusBarsPadding()) {
+            // in Notes, what the filters let through, under the title: the filter kept by its name, else what is chosen
+            val tagged = if (menu != null) "" else activeTag?.let { if (it.isEmpty()) " without tags" else " tagged #$it" } ?: ""
+            val filtered = if (menu == null || !filters.anyInTab) "" else
+                " · " + (state.appliedFilter?.name ?: filters.copy(kind = NoteKind.Any, project = null).suggestedName())
             val summary = "$count " + (if (templates) { if (count == 1) "template" else "templates" } else if (count == 1) "note" else "notes") +
-                (if (archive) " archived" else "") +
-                (activeTag?.let { if (it.isEmpty()) " without tags" else " tagged #$it" } ?: "") +
+                (if (archive) " archived" else "") + tagged + filtered +
                 (if (menu == null) "" else if (sp == null) { if (projectName != null) " · all spaces" else "" } else if (projectName != null) " · " + sp.name else "")
             val place = BarPlace(
-                sp, state.spaces, "$count " + (if (count == 1) "note" else "notes") + (activeTag?.let { if (it.isEmpty()) " without tags" else " tagged #$it" } ?: ""),
+                sp, state.spaces, "$count " + (if (count == 1) "note" else "notes") + tagged + filtered,
                 projectName, inbox = projectFilter == NO_PROJECT,
                 projectIcon = spaceProjects.firstOrNull { it.id.value == projectFilter }?.icon.orEmpty(),
             )
@@ -399,27 +399,21 @@ fun NotesScreen(
                     RoundIconButton(AppIcons.Close, "Close the archive", onBack, iconSize = 22.dp, background = fill, tint = h.fg)
                 }
             }
-            Row(
+            if (menu != null) {
+                // the menu picks the space and the project; here, notes or bookmarks: two tabs, one always shown, each
+                // with its own filters (those kept are in the sheet)
+                NoteKindTabs(filters.kind, h, Modifier.padding(top = HeaderSizes.chipsTop, bottom = HeaderSizes.chipsBottom)) { kind ->
+                    onAction(NotesAction.TabPicked(kind))
+                }
+            } else Row(
                 Modifier
                     .horizontalScroll(rememberScrollState())
-                    .padding(start = 24.dp, end = 24.dp, top = HeaderSizes.chipsTop, bottom = if (menu == null && tagsHere.isEmpty() && spaceProjects.isEmpty()) HeaderSizes.chipsBottom else HeaderSizes.rowGap),
+                    .padding(start = 24.dp, end = 24.dp, top = HeaderSizes.chipsTop, bottom = if (tagsHere.isEmpty() && spaceProjects.isEmpty()) HeaderSizes.chipsBottom else HeaderSizes.rowGap),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                if (menu != null) {
-                    // the menu picks the space and the project; here, what kind of note, with Add's icons
-                    listOf(
-                        Triple("All", NoteKind.Any, null), Triple("Notes", NoteKind.Text, AppIcons.NoteDoc),
-                        Triple("Bookmarks", NoteKind.Bookmarks, AppIcons.Bookmark),
-                    ).forEach { (name, kind, icon) ->
-                        ScopeChip(name, filters.kind == kind, null, h.strong, h.onStrong, h, height = HeaderSizes.chip, icon = icon) {
-                            onAction(NotesAction.FiltersChanged(filters.copy(kind = kind)))
-                        }
-                    }
-                } else {
-                    ScopeChip("All", scope == null, null, NeutralHeader.strong, NeutralHeader.onStrong, h) { pickScope(null) }
-                    state.spaces.forEach { s ->
-                        SpaceScopeChip(s, scope == s.id, h) { pickScope(s.id) }
-                    }
+                ScopeChip("All", scope == null, null, NeutralHeader.strong, NeutralHeader.onStrong, h) { pickScope(null) }
+                state.spaces.forEach { s ->
+                    SpaceScopeChip(s, scope == s.id, h) { pickScope(s.id) }
                 }
             }
             if (menu == null && spaceProjects.isNotEmpty() && sp != null) {
@@ -436,13 +430,7 @@ fun NotesScreen(
                     }
                 }
             }
-            if (menu != null) {
-                // in the place of the tags, the filters kept: one is made from the sheet
-                SavedFiltersRow(state.savedFilters, state.appliedFilter, state.filterNames, h, onAction) {
-                    creating = true
-                    sheet = true
-                }
-            } else if (tagsHere.isNotEmpty()) {
+            if (menu == null && tagsHere.isNotEmpty()) {
                 Row(
                     Modifier
                         .horizontalScroll(rememberScrollState())
@@ -539,9 +527,11 @@ fun NotesScreen(
     if (sheet && !templates) NoteFiltersSheet(
         filters = filters, projects = spaceProjects, tags = tagsHere, space = sp,
         count = count, onChange = { onAction(NotesAction.FiltersChanged(it)) }, onDismiss = { sheet = false },
+        tab = if (menu == null) null else filters.kind,
         saving = if (menu == null) null else FilterSaving(
-            first = creating, names = state.filterNames, already = state.appliedFilter != null,
+            names = state.filterNames, already = state.appliedFilter != null,
             onSave = { onAction(NotesAction.FilterSaved(it)) },
+            saved = state.savedFilters, applied = state.appliedFilter, onAction = onAction,
         ),
     )
     }
@@ -974,21 +964,17 @@ fun NoteDetailScreen(
     val stillEditing by rememberUpdatedState(editing)
     DisposableEffect(noteId) { onDispose { if (stillEditing) onAction(NoteAction.FinishedEditing) } }
 
-    // the note on the neutral grey; in extra high colour all of it, its top row too, on a soft gradient of its space's
-    // tint. In high colour its top row (Back, the space, Pin…) is on a band of the space's colour under the status bar,
-    // as the header of the other pages is, and the note starts below it with rounded corners, as their lists do
+    // the note on the neutral grey; in Fireworks all of it, its top row too, on a soft gradient of its space's tint
     val h = c.noteHeader
     val bar = c.noteBarHeader
-    val band = Appearance.colour == ColourMode.High
-    // a list's title in the space's ink under that band; else in the note's text colour
-    val titleInk = if (band) h.title else h.fg
+    val titleInk = h.fg
     val small = Appearance.compact
     Box(Modifier.fillMaxSize()) {
-        Column(Modifier.fillMaxSize().then(if (band) Modifier.background(bar.bg) else Modifier.background(c.noteBackground))) {
+        Column(Modifier.fillMaxSize().background(c.noteBackground)) {
             Row(
                 Modifier
                     .statusBarsPadding()
-                    .padding(start = 20.dp, end = 20.dp, top = if (small) 10.dp else 16.dp, bottom = if (!band) 0.dp else if (small) 12.dp else 16.dp),
+                    .padding(start = 20.dp, end = 20.dp, top = if (small) 10.dp else 16.dp, bottom = 0.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
@@ -1165,11 +1151,10 @@ fun NoteDetailScreen(
                 Modifier
                     .fillMaxWidth()
                     .weight(1f)
-                    // under the band, the note's own background; else the one behind it all goes on, unbroken
-                    .then(if (band) Modifier.clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)).background(c.noteBackground) else Modifier)
+                    // the background behind it all goes on, unbroken
                     .navigationBarsPadding()
                     .imePadding()
-                    .padding(start = 20.dp, end = 20.dp, top = if (band) (if (small) 14.dp else 20.dp) else if (small) 8.dp else 12.dp, bottom = 20.dp),
+                    .padding(start = 20.dp, end = 20.dp, top = if (small) 8.dp else 12.dp, bottom = 20.dp),
                 verticalArrangement = Arrangement.spacedBy(if (small) 8.dp else 12.dp),
             ) {
 
@@ -1767,7 +1752,7 @@ private fun MergeSheet(current: Note, other: Note, space: Space, onDismiss: () -
                     .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                // as the open note: its text, with no title over it; a list under its title, in high colour in the space's ink
+                // as the open note: its text, with no title over it; a list under its title
                 if (merged.type == NoteType.List) {
                     Text(merged.title, color = if (Appearance.lowColour) c.noteHeader.fg else c.noteHeader.title, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                     TitleRule(c.noteHeader.fg.copy(alpha = 0.28f))

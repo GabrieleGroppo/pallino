@@ -105,7 +105,7 @@ private const val TURNED = 30f
 @Composable
 internal fun SpaceIcon(
     space: Space, on: Boolean, h: Header, modifier: Modifier = Modifier, size: Dp = 24.dp,
-    /** On the grey (low colour, or the side menu in high colour), where the spaces' colours stand out already. */
+    /** On the grey (low colour), where the spaces' colours stand out already. */
     quiet: Boolean = Appearance.lowColour,
 ) {
     val shape = SpaceShapes.of(space.palette)
@@ -131,7 +131,7 @@ internal fun AllSpacesIcon(spaces: List<Space>, h: Header, modifier: Modifier = 
 }
 
 /**
- * The background of "All spaces" in high and extra high colour: a gradient across the header through every space's
+ * The background of "All spaces" in Fireworks: a gradient across the header through every space's
  * colour, in the order of their hues as [AllSpacesIcon] (as the frame of Pallino on the web), instead of the charcoal
  * or the wallpaper's colour of Material You; only the background, what is on it stays as on the charcoal. Null in low
  * colour, where the header stays grey, and without spaces.

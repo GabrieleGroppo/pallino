@@ -26,18 +26,41 @@ data class Neutrals(
     val danger: Color,
 )
 
-/** The header of Focus, Profile and "all spaces" in the theme, with white on it in both light and dark. */
-val AppTheme.neutralHeader: Color
+/**
+ * Everything a theme decides, as values: its neutrals in [light] and [dark], the charcoal [neutralHeader] of Focus,
+ * Profile and "all spaces" (white on it), its typefaces, its name in Profile and what its preview shows besides the
+ * neutrals ([previewChip], [previewAccent], [previewHeader]: null for the neutrals' own). Screens read these values,
+ * never which theme it is; a new theme is one more [ThemeStyle].
+ */
+data class ThemeStyle(
+    val label: String,
+    val light: Neutrals,
+    val dark: Neutrals,
+    val neutralHeader: Color,
+    val uiFamily: FontFamily,
+    val displayFamily: FontFamily,
+    val noteFamily: FontFamily,
+    val previewChip: Color? = null,
+    val previewAccent: Color? = null,
+    val previewHeader: Color? = null,
+)
+
+private val Cocoa = Color(0xFF2B2019)
+
+/** The theme's values: the one place that tells the themes apart. */
+val AppTheme.style: ThemeStyle
     get() = when (this) {
-        AppTheme.Typewriter -> Color(0xFF1B1B1B)
-        AppTheme.Pallino, AppTheme.MaterialYou -> Color(0xFF2B2019)
+        AppTheme.Pallino -> PallinoStyle
+        AppTheme.Typewriter -> TypewriterStyle
+        AppTheme.MaterialYou -> MaterialYouStyle
+        AppTheme.Fireworks -> FireworksStyle
     }
 
+/** The header of Focus, Profile and "all spaces" in the theme, with white on it in both light and dark. */
+val AppTheme.neutralHeader: Color get() = style.neutralHeader
+
 /** The theme's neutrals, light or [dark]. Material You falls back on Pallino's where the phone has no wallpaper colours. */
-fun AppTheme.neutrals(dark: Boolean): Neutrals = when (this) {
-    AppTheme.Typewriter -> if (dark) TypewriterDark else TypewriterLight
-    AppTheme.Pallino, AppTheme.MaterialYou -> if (dark) PallinoDark else PallinoLight
-}
+fun AppTheme.neutrals(dark: Boolean): Neutrals = style.let { if (dark) it.dark else it.light }
 
 private val PallinoLight = Neutrals(
     surface = Color(0xFFFFFCF8), elevated = Color.White, text = Color(0xFF221A13), muted = Color(0xFF584C41),
@@ -69,33 +92,33 @@ private val TypewriterDark = Neutrals(
 )
 
 /** The app's own text (not notes) in the theme. */
-val AppTheme.uiFamily: FontFamily
-    get() = when (this) {
-        AppTheme.Typewriter -> QuattroFamily
-        AppTheme.Pallino, AppTheme.MaterialYou -> InterFamily
-    }
+val AppTheme.uiFamily: FontFamily get() = style.uiFamily
 
 /** The big titles of the overviews and of the welcome screen in the theme. */
-val AppTheme.displayFamily: FontFamily
-    get() = when (this) {
-        AppTheme.Typewriter -> QuattroFamily
-        AppTheme.Pallino, AppTheme.MaterialYou -> LiterataFamily
-    }
+val AppTheme.displayFamily: FontFamily get() = style.displayFamily
 
 /** Notes in the theme, unless another typeface is chosen for them. */
-val AppTheme.noteFamily: FontFamily
-    get() = when (this) {
-        AppTheme.Typewriter -> QuattroFamily
-        AppTheme.Pallino, AppTheme.MaterialYou -> InterFamily
-    }
+val AppTheme.noteFamily: FontFamily get() = style.noteFamily
 
 /** The theme's name in Profile. */
-val AppTheme.label: String
-    get() = when (this) {
-        AppTheme.Pallino -> "Pallino"
-        AppTheme.Typewriter -> "Typewriter"
-        AppTheme.MaterialYou -> "Material You"
-    }
+val AppTheme.label: String get() = style.label
+
+private val PallinoStyle = ThemeStyle(
+    "Pallino", PallinoLight, PallinoDark, Cocoa, uiFamily = InterFamily, displayFamily = LiterataFamily, noteFamily = InterFamily,
+)
+
+private val TypewriterStyle = ThemeStyle(
+    "Typewriter", TypewriterLight, TypewriterDark, Color(0xFF1B1B1B),
+    uiFamily = QuattroFamily, displayFamily = QuattroFamily, noteFamily = QuattroFamily,
+)
+
+// the wallpaper's colours come in at run time (Appearance.wallpaper); without them, Pallino's
+private val MaterialYouStyle = PallinoStyle.copy(label = "Material You")
+
+// Pallino with the spaces' colours let loose (AppTheme.colour): a pink, a sunny chip and a blue header in its preview
+private val FireworksStyle = PallinoStyle.copy(
+    label = "Fireworks", previewChip = Color(0xFFFFD166), previewAccent = Color(0xFFEF476F), previewHeader = Color(0xFF118AB2),
+)
 
 /** What a theme's preview in Profile is drawn with: its page, text, chip and main colour, light or [dark]. */
 data class ThemePreview(val surface: Color, val text: Color, val chip: Color, val accent: Color, val header: Color)
@@ -105,5 +128,6 @@ fun AppTheme.preview(dark: Boolean): ThemePreview {
     val you = Appearance.wallpaper?.takeIf { this == AppTheme.MaterialYou }?.let { if (dark) it.dark else it.light }
     if (you != null) return ThemePreview(you.surface, you.onSurface, you.surfaceContainerHigh, you.primary, Appearance.wallpaper!!.light.primary)
     val n = neutrals(dark)
-    return ThemePreview(n.surface, n.text, n.chip, n.accent, neutralHeader)
+    val st = style
+    return ThemePreview(n.surface, n.text, st.previewChip ?: n.chip, st.previewAccent ?: n.accent, st.previewHeader ?: st.neutralHeader)
 }
