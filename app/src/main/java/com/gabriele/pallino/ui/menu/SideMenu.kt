@@ -1,5 +1,6 @@
 package com.gabriele.pallino.ui.menu
 
+import com.gabriele.pallino.ui.projects.ProjectIcons
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
@@ -39,6 +40,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
@@ -101,11 +104,11 @@ fun SideMenuSheet(
     onManageSpaces: () -> Unit,
     onNewSpace: () -> Unit,
 ) {
-    // the colour of what is shown only in extra high colour: in low and high colour the menu is on the grey
+    // the colour of what is shown only in Fireworks: in the other themes the menu is on the grey
     val quiet = Appearance.colour != ColourMode.Extra
     val shown = state.spaces.firstOrNull { it.space.id == state.space }?.space
     val h = shown?.menuHeader ?: NeutralMenuHeader
-    // all the spaces, in extra high colour: their colours, as behind the header of the page (never Material You's colour)
+    // all the spaces, in Fireworks: their colours, as behind the header of the page (never Material You's colour)
     val spectrum = if (shown == null && !quiet) allSpacesBackground(state.spaces.map { it.space }) else null
     val chosen = if (quiet) h.fill else Color.White.copy(alpha = 0.16f)
     val project = state.project(section)
@@ -196,7 +199,7 @@ fun SideMenuSheet(
                         s.projects.forEach { p ->
                             MenuEntry(
                                 p.project.name, p.count.of(section), state.space == id && project == p.project.id.value, h, chosen, indent = true,
-                                lead = { Icon(AppIcons.Folder, null, tint = h.fg.copy(alpha = 0.85f), modifier = Modifier.size(18.dp)) },
+                                lead = { Icon(ProjectIcons.of(p.project), null, tint = h.fg.copy(alpha = 0.85f), modifier = Modifier.size(18.dp)) },
                             ) { pick(id, p.project.id.value) }
                         }
                     }
@@ -303,16 +306,19 @@ fun MenuBar(
     }
 }
 
-/** The + over a list: Add, in the colour of the space shown. */
+/**
+ * The + over a list: Add, in the colour of the space shown, lit from above (a soft gradient to a deeper tone) and
+ * with a shadow in its own colour, so it reads as the one thing to press.
+ */
 @Composable
 fun AddButton(color: Color, onColor: Color, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val shape = RoundedCornerShape(18.dp)
+    val shape = RoundedCornerShape(22.dp)
     Box(
         modifier
-            .size(60.dp)
-            .shadow(8.dp, shape)
+            .size(62.dp)
+            .shadow(14.dp, shape, ambientColor = color, spotColor = color)
             .clip(shape)
-            .background(color)
+            .background(Brush.linearGradient(listOf(lerp(color, Color.White, 0.14f), color, lerp(color, Color.Black, 0.12f))))
             .clickable(role = Role.Button, onClick = onClick)
             .semantics { contentDescription = "Add" },
         contentAlignment = Alignment.Center,
@@ -339,5 +345,5 @@ fun TopOnNewChoice(shown: Any?, toTop: suspend () -> Unit) {
 /** What an overview (Tasks, Notes, Focus, Timeline) does: opens the menu, Search, Add (a + on Tasks and Notes only). */
 class MenuActions(val onMenu: () -> Unit, val onSearch: () -> Unit, val onAdd: () -> Unit)
 
-/** The height of the navigation bar's items (Material's), above the phone's own bar: the + goes above it. */
-val NavBarHeight = 80.dp
+/** The height of the navigation bar (Material 3's short bar), above the phone's own bar: the + goes above it. */
+val NavBarHeight = 64.dp

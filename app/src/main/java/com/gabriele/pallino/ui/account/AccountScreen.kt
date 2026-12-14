@@ -1,5 +1,6 @@
 package com.gabriele.pallino.ui.account
 
+import com.gabriele.pallino.ui.pageSheet
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -73,8 +74,7 @@ fun AccountScreen(state: AccountUiState, viewModel: AccountViewModel, onBack: ()
             Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp))
-                .background(Ink.Surface)
+                .pageSheet()
                 // outside the scroll: what can be seen ends at the keyboard, and the field being typed in comes into it
                 .imePadding()
                 .verticalScroll(rememberScrollState())

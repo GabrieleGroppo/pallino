@@ -1,5 +1,8 @@
 package com.gabriele.pallino.ui.tasks
 
+import androidx.compose.ui.graphics.vector.ImageVector
+import com.gabriele.pallino.ui.projects.ProjectIcons
+import com.gabriele.pallino.ui.pageSheet
 import com.gabriele.pallino.ui.common.rememberCollapsingHeaderState
 import com.gabriele.pallino.ui.common.collapsible
 import com.gabriele.pallino.ui.common.HoldPageGestures
@@ -180,9 +183,10 @@ fun TasksScreen(
     val projectName = filters.project?.let { p ->
         if (p == NO_PROJECT) "Inbox" else spaceProjects.firstOrNull { it.id.value == p }?.name
     }
-    val title = projectName ?: sp?.name ?: "All tasks"
+    // all spaces is titled as in the menu, as a space is its name: the tab is already in the bar below
+    val title = projectName ?: sp?.name ?: "All spaces"
     val where = when {
-        sp == null -> " · all spaces"
+        sp == null -> if (projectName != null) " · all spaces" else ""
         projectName != null -> " · " + sp.name
         else -> ""
     }
@@ -215,7 +219,7 @@ fun TasksScreen(
     val list = rememberLazyListState()
     HoldPageGestures(sheet)
     TopOnNewChoice(scope to filters.project) { list.scrollToItem(0) }
-    // all the spaces: their colours behind the header, in high colour
+    // all the spaces: their colours behind the header, in Fireworks
     val spectrum = if (sp == null) allSpacesBackground(state.spaces) else null
     Box(Modifier.fillMaxSize().then(if (spectrum != null) Modifier.background(spectrum) else Modifier.background(main))) {
         Column(Modifier.fillMaxSize().nestedScroll(collapsing.connection)) {
@@ -225,7 +229,10 @@ fun TasksScreen(
                 val small = Appearance.compact
                 MenuBar(
                     h, title, collapsing.collapsed, menu.onMenu, menu.onSearch,
-                    place = BarPlace(sp, state.spaces, "$openCount open", projectName, inbox = filters.project == NO_PROJECT),
+                    place = BarPlace(
+                        sp, state.spaces, "$openCount open", projectName, inbox = filters.project == NO_PROJECT,
+                        projectIcon = spaceProjects.firstOrNull { it.id.value == filters.project }?.icon.orEmpty(),
+                    ),
                 ) { filtersButton() }
                 if (!small || filterNoteTitle != null) Row(
                     Modifier.collapsible(collapsing).padding(start = 24.dp, end = 20.dp, top = HeaderSizes.titleTop),
@@ -273,8 +280,7 @@ fun TasksScreen(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
-                    .background(Ink.Surface, RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp))
-                    .clip(RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp)),
+                    .pageSheet(),
                 // room for the + under the last task
                 contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 96.dp),
             ) {
@@ -308,6 +314,7 @@ fun TasksScreen(
                                 t, space,
                                 showSpace = scope == null && parent?.space != t.space,
                                 project = if (filters.project == null && (parent == null || parent.projectId != t.projectId)) t.projectId?.let(state.projectNames::get) else null,
+                                projectIcon = ProjectIcons.of(t.projectId?.let(state.projectIcons::get)),
                                 level = level,
                                 parentTitle = if (level == 0) byId[t.parentId]?.title else null,
                                 showDay = level > 0 && t.day != day && t.day != null,
@@ -452,6 +459,7 @@ private fun TaskRow(
     c: Space,
     showSpace: Boolean,
     project: String?,
+    projectIcon: ImageVector,
     level: Int,
     parentTitle: String?,
     showDay: Boolean,
@@ -518,7 +526,7 @@ private fun TaskRow(
                             }
                         }
                         if (project != null) Meta {
-                            Icon(AppIcons.Folder, null, tint = c.ink, modifier = Modifier.size(14.dp))
+                            Icon(projectIcon, null, tint = c.ink, modifier = Modifier.size(14.dp))
                             Text(project, color = c.ink, fontSize = 13.sp, fontWeight = FontWeight.Medium)
                         }
                         if (parentTitle != null) Meta(said = "Subtask of “$parentTitle”") {

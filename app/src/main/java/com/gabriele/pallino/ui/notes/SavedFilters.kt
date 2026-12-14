@@ -1,17 +1,19 @@
 package com.gabriele.pallino.ui.notes
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
@@ -29,10 +31,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.gabriele.pallino.data.settings.SavedNoteFilter
@@ -42,37 +46,30 @@ import com.gabriele.pallino.logic.NoteFilters
 import com.gabriele.pallino.logic.NoteKind
 import com.gabriele.pallino.logic.NotePin
 import com.gabriele.pallino.ui.AppIcons
-import com.gabriele.pallino.ui.Pill
-import com.gabriele.pallino.ui.theme.Header
 import com.gabriele.pallino.ui.theme.Ink
-import com.gabriele.pallino.ui.theme.HeaderSizes
 
 /**
- * The filters kept, under the kinds of note: a tap applies one, or takes it off; a long press
- * renames or deletes it ([names] are those of all of them, also not shown here). The + at the end, alone when none is
- * kept, opens the sheet where one is made ([onNew]).
+ * The filters kept for the tab shown, at the top of the sheet of filters, looking as its other choices: a tap applies
+ * one ([applied] is in [accent]), or takes it off; a long press renames or deletes it ([names] are those of all of
+ * them, also not shown here). Nothing when none is kept: the sheet's Save filter makes one.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun SavedFiltersRow(
-    saved: List<SavedNoteFilter>, applied: SavedNoteFilter?, names: List<String>, h: Header, onAction: (NotesAction) -> Unit, onNew: () -> Unit,
+internal fun SavedFiltersChoice(
+    saved: List<SavedNoteFilter>, applied: SavedNoteFilter?, names: List<String>, accent: Color, onAccent: Color, onAction: (NotesAction) -> Unit,
 ) {
+    if (saved.isEmpty()) return
     var renaming by remember { mutableStateOf<SavedNoteFilter?>(null) }
-    Row(
-        Modifier.horizontalScroll(rememberScrollState()).padding(start = 24.dp, end = 24.dp, bottom = HeaderSizes.chipsBottom - 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        saved.forEach { f ->
-            SavedFilterChip(
-                f, f == applied, h, onPick = { onAction(NotesAction.SavedFilterPicked(f.id)) }, onRename = { renaming = f },
-                onDelete = { onAction(NotesAction.SavedFilterDeleted(f.id)) },
-            )
-        }
-        Pill(
-            onClick = onNew, background = h.fill, height = HeaderSizes.smallChip, startPad = 10.dp, endPad = if (saved.isEmpty()) 14.dp else 10.dp,
-            modifier = Modifier.semantics { contentDescription = "New filter" },
-        ) {
-            Icon(AppIcons.Plus, null, tint = h.fg, modifier = Modifier.size(16.dp))
-            if (saved.isEmpty()) Text("New filter", color = h.fg, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+    Column {
+        Text("Saved", color = Ink.Muted, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+        Spacer(Modifier.height(8.dp))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            saved.forEach { f ->
+                SavedFilterChip(
+                    f, f == applied, accent, onAccent, onPick = { onAction(NotesAction.SavedFilterPicked(f.id)) }, onRename = { renaming = f },
+                    onDelete = { onAction(NotesAction.SavedFilterDeleted(f.id)) },
+                )
+            }
         }
     }
     renaming?.let { f ->
@@ -84,26 +81,28 @@ internal fun SavedFiltersRow(
 }
 
 @Composable
-private fun SavedFilterChip(f: SavedNoteFilter, on: Boolean, h: Header, onPick: () -> Unit, onRename: () -> Unit, onDelete: () -> Unit) {
+private fun SavedFilterChip(
+    f: SavedNoteFilter, on: Boolean, accent: Color, onAccent: Color, onPick: () -> Unit, onRename: () -> Unit, onDelete: () -> Unit,
+) {
     var menu by remember { mutableStateOf(false) }
-    val fg = if (on) h.onStrong else h.fg
+    val shape = RoundedCornerShape(14.dp)
     Box {
-        Row(
+        Box(
             Modifier
-                .height(HeaderSizes.smallChip)
-                .clip(RoundedCornerShape(18.dp))
-                .background(if (on) h.strong else h.fill)
+                .height(44.dp)
+                .clip(shape)
+                .background(if (on) accent else Ink.Chip)
+                .border(1.dp, if (on) accent else Ink.Outline.copy(alpha = 0.3f), shape)
                 .combinedClickable(
                     role = Role.Button, onClickLabel = if (on) "Take off" else "Apply", onLongClickLabel = "Rename or delete",
                     onLongClick = { menu = true }, onClick = onPick,
                 )
                 .semantics { contentDescription = if (on) "Filter ${f.name}, selected" else "Filter ${f.name}" }
-                .padding(horizontal = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                .padding(horizontal = 18.dp),
+            contentAlignment = Alignment.Center,
         ) {
-            Icon(AppIcons.Filter, null, tint = fg, modifier = Modifier.size(14.dp))
-            Text(f.name, color = fg, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+            Text(f.name, color = if (on) onAccent else Ink.Text, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1,
+                overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = MAX_CHIP_TEXT))
         }
         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, containerColor = Ink.Elevated, shape = RoundedCornerShape(16.dp)) {
             DropdownMenuItem(
@@ -119,6 +118,9 @@ private fun SavedFilterChip(f: SavedNoteFilter, on: Boolean, h: Header, onPick: 
         }
     }
 }
+
+/** A chip's words go no wider than this, so that a long name doesn't take the row. */
+private val MAX_CHIP_TEXT = 240.dp
 
 /**
  * The name of a filter being kept or renamed. One of the names [taken] is replaced when it [replaces], said before
@@ -142,7 +144,7 @@ internal fun FilterNameDialog(title: String, name: String, taken: List<String>, 
                     when {
                         used && replaces -> "It takes the place of the filter with this name."
                         used -> "Another filter has this name."
-                        else -> "It keeps the type, pinned, tags and content. The space and the project are those shown."
+                        else -> "It keeps what is chosen, in the tab it is made in. The space and the project are those shown."
                     },
                     color = Ink.Muted, fontSize = 13.sp, lineHeight = 18.sp,
                 )

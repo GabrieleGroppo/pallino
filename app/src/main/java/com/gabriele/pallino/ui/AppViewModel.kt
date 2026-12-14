@@ -1,5 +1,6 @@
 package com.gabriele.pallino.ui
 
+import com.gabriele.pallino.data.settings.AppTheme
 import com.gabriele.pallino.data.NavDestination
 
 import androidx.lifecycle.ViewModel
@@ -39,7 +40,7 @@ data class AppUiState(
     val theme: ThemeMode = ThemeMode.System,
     val colour: ColourMode = ColourMode.Default,
     val size: UiSize = UiSize.Standard,
-    val materialYou: Boolean = false,
+    val appTheme: AppTheme = AppTheme.Default,
     val noteFont: NoteFont = NoteFont.Default,
     /** A pull down at the top of a page opens Search (Profile → Navigation). */
     val pullToSearch: Boolean = true,
@@ -64,7 +65,7 @@ class AppViewModel(
         combine(tasks.observeTasks(), settings.observeSettings(), today.observeToday()) { t, s, day ->
             val now = LocalDateTime.now(clock)
             AppUiState(
-                isLoading = false, hasUser = s.hasUser, theme = s.theme, colour = s.colour, size = s.size, materialYou = s.materialYou, noteFont = s.noteFont,
+                isLoading = false, hasUser = s.hasUser, theme = s.theme, colour = s.colour, size = s.size, appTheme = s.appTheme, noteFont = s.noteFont,
                 pullToSearch = s.pullToSearch,
                 needsNotifications = s.hasUser && alarms(t, day, s.reminderLead, s.summaryAt, s.eveningAt).any { it.at.isAfter(now) },
                 firstTab = s.navigation.visible.first(),
@@ -81,15 +82,10 @@ class AppViewModel(
         viewModelScope.launch { tasks.toggle(id) }
     }
 
-    /** The app comes to the screen: the space schedules may pick the space shown. */
-    suspend fun openApp() {
-        settings.applyOpeningSpace()
-    }
-
     /** A reminder was tapped: its task's space is opened; false when the task is gone. */
     suspend fun openTask(id: TaskId): Boolean {
         if (tasks.getTask(id) == null) return false
-        settings.applyOpeningSpace(id)
+        settings.openSpaceOf(id)
         return true
     }
 

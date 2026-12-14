@@ -157,6 +157,31 @@ object AppIcons {
     val Skip = stroke("M6 6l8 6-8 6zM18 6v12", 2.2f)
     val Undo = stroke("M9 14L4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3")
     val Folder = stroke("M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z")
+
+    // the icons a project can have (ui/projects/ProjectIcons), besides the folder
+    val Book = stroke("M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5zM4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5")
+    val GraduationCap = stroke("M22 10L12 5 2 10l10 5zM6 12v5c3 2 9 2 12 0v-5M22 10v6")
+    val Briefcase = stroke("M4 8h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1zM8 8V5a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v3M3 13h18")
+    val CodeBrackets = stroke("M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16")
+    val Heart = stroke("M12 20s-7.5-4.6-9.2-9.3A4.8 4.8 0 0 1 12 7.2a4.8 4.8 0 0 1 9.2 3.5C19.5 15.4 12 20 12 20z")
+    val Home = stroke("M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z")
+    val Star = stroke("M12 3l2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 17.3l-5.6 2.9 1.1-6.2L3 9.6l6.2-.9z")
+    val Music = stroke("M9 18V5l11-2v13" + circle(6f, 18f, 3f) + circle(17f, 16f, 3f))
+    val Camera = stroke("M5 7h2l2-3h6l2 3h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2z" + circle(12f, 13f, 3.5f))
+    val Plane = stroke("M21 3L10 14M21 3l-7 18-4-7-7-4z")
+    val Dumbbell = stroke("M6 7v10M18 7v10M3 10v4M21 10v4M6 12h12")
+    val Leaf = stroke("M5 21C5 12 10 5.5 20 4c-.5 10-6.5 16-15 17zM5 21l8-8")
+    val Coin = stroke(circle(12f, 12f, 9f) + "M15 9.5c-.5-1-1.6-1.5-3-1.5-1.7 0-3 .8-3 2s1.3 1.7 3 2 3 .8 3 2-1.3 2-3 2c-1.4 0-2.5-.5-3-1.5M12 6.5V8M12 16v1.5")
+    val Chart = stroke("M4 4v16h16M8 16v-4M12 16V8M16 16v-6")
+    val Palette = strokeAndFill(
+        "M12 3a9 9 0 1 0 0 18c1 0 1.5-.7 1.5-1.5 0-1.1-1-1.4-1-2.4 0-1 .8-2.1 2-2.1H17a4 4 0 0 0 4-4c0-4.4-4-8-9-8z",
+        circle(7.5f, 11f, 1.3f) + circle(10.5f, 7f, 1.3f) + circle(15.5f, 7.5f, 1.3f),
+    )
+    val Gift = stroke("M4 11h16v10H4zM3 7h18v4H3zM12 7v14M12 7C11 4 7 3 7 5.5S10 7 12 7zM12 7c1-3 5-4 5-1.5S14 7 12 7z")
+    val Globe = stroke(circle(12f, 12f, 9f) + "M3 12h18M12 3c2.4 2.5 3.5 5.5 3.5 9s-1.1 6.5-3.5 9c-2.4-2.5-3.5-5.5-3.5-9s1.1-6.5 3.5-9z")
+    val Rocket = stroke("M5 15c-1.5 1.5-2 5-2 5s3.5-.5 5-2M9 15l-3-3c1-4 5-9 13-9 0 8-5 12-9 13z" + circle(15f, 9f, 1.5f))
+    val Cart = stroke("M3 4h2l2.5 11h11L21 7H6.4" + circle(9f, 19.5f, 1.5f) + circle(17f, 19.5f, 1.5f))
+    val Trophy = stroke("M8 4h8v6a4 4 0 0 1-8 0zM8 6H5v1a3 3 0 0 0 3 3M16 6h3v1a3 3 0 0 1-3 3M12 14v4M8 21h8M9 18h6")
     /** The side menu's button (Labs), and what it holds: every space, a space's Inbox, the settings. */
     val Menu = stroke("M4 6h16M4 12h16M4 18h16")
     val Layers = stroke("M12 3l9 5-9 5-9-5zM3 13l9 5 9-5")

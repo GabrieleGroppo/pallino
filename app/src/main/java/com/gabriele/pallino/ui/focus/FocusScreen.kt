@@ -1,5 +1,6 @@
 package com.gabriele.pallino.ui.focus
 
+import com.gabriele.pallino.ui.pageSheet
 import com.gabriele.pallino.ui.menu.MenuActions
 import com.gabriele.pallino.ui.menu.MenuBar
 import com.gabriele.pallino.ui.menu.BarPlace
@@ -159,7 +160,7 @@ private fun FocusList(
     // scrolling the ranking takes the title up; Pallino, with Review today, stays
     val collapsing = rememberCollapsingHeaderState()
     Box(Modifier.fillMaxSize()) {
-    // all the spaces: their colours behind the header, in high colour
+    // all the spaces: their colours behind the header, in Fireworks
     val spectrum = if (selectedSpace == null) allSpacesBackground(state.spaces) else null
     Column(Modifier.fillMaxSize().then(if (spectrum != null) Modifier.background(spectrum) else Modifier.background(h.bg)).nestedScroll(collapsing.connection)) {
         Box(Modifier.statusBarsPadding()) {
@@ -186,8 +187,7 @@ private fun FocusList(
             Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp))
-                .background(Ink.Surface)
+                .pageSheet()
                 .verticalScroll(rememberScrollState())
                 .padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 16.dp),
         ) {

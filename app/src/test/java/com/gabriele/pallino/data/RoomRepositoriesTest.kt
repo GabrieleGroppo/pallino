@@ -140,43 +140,45 @@ class RoomRepositoriesTest {
         assertTrue(c.trash.restore(entry))
         assertEquals(listOf("Undo me"), c.tasks.observeTasks().first().map { it.title })
     }
-    @Test fun extractionPreferencesPersistAndLegacyDefaultsRemainRules() = runBlocking {
+    @Test fun aiPreferencesPersistAndLegacyDefaultsRemainOff() = runBlocking {
         val data = TestData()
         val settings = data.container.settings
-        assertEquals(com.gabriele.pallino.data.ai.ExtractionMode.Rules, settings.observeSettings().first().extractionMode)
+        assertEquals(com.gabriele.pallino.data.ai.AiMode.Off, settings.observeSettings().first().aiMode)
         assertEquals(com.gabriele.pallino.data.ai.LocalModel.Gemma4E2B, settings.observeSettings().first().localModel)
-        assertEquals(emptySet<com.gabriele.pallino.data.ai.AiStep>(), settings.observeSettings().first().cloudAiSteps)
+        assertEquals(null, settings.observeSettings().first().aiEngine(com.gabriele.pallino.data.ai.AiStep.TaskExtraction))
         settings.updateSettings {
-            it.copy(
-                extractionMode = com.gabriele.pallino.data.ai.ExtractionMode.Ai, localModel = com.gabriele.pallino.data.ai.LocalModel.Qwen3Small,
-                cloudAiSteps = setOf(com.gabriele.pallino.data.ai.AiStep.TaskExtraction),
-            )
+            it.copy(aiMode = com.gabriele.pallino.data.ai.AiMode.Cloud, localModel = com.gabriele.pallino.data.ai.LocalModel.Qwen3Small)
         }
         val again = AppContainer(RoomStore(data.database), FakeAccountRepository())
         val reread = again.settings.observeSettings().first()
-        assertEquals(com.gabriele.pallino.data.ai.ExtractionMode.Ai, reread.extractionMode)
+        assertEquals(com.gabriele.pallino.data.ai.AiMode.Cloud, reread.aiMode)
         assertEquals(com.gabriele.pallino.data.ai.LocalModel.Qwen3Small, reread.localModel)
-        assertEquals(setOf(com.gabriele.pallino.data.ai.AiStep.TaskExtraction), reread.cloudAiSteps)
         assertEquals(com.gabriele.pallino.data.ai.AiEngine.Cloud, reread.aiEngine(com.gabriele.pallino.data.ai.AiStep.TaskExtraction))
         val restored = Backup.read(data.container.transfer.exportBackup())
-        assertEquals("Ai", restored.settings!!["extractionMode"])
+        assertEquals("Cloud", restored.settings!!["aiMode"])
         assertEquals("Qwen3Small", restored.settings["localModel"])
-        assertEquals("TaskExtraction", restored.settings["aiCloudSteps"])
+        // as earlier versions read it: AI extraction, every step in the cloud
+        assertEquals("Ai", restored.settings["extractionMode"])
+        assertEquals("TaskExtraction,PhotoText,TaskTidy", restored.settings["aiCloudSteps"])
     }
 
-    @Test fun aiPreferencesOfEarlierBuildsAndLaterVersionsAreRead() = runBlocking {
+    @Test fun aiPreferencesOfEarlierVersionsBecomeOneChoice() = runBlocking {
         val data = TestData()
         val exported = data.container.transfer.exportBackup()
         fun backup(change: org.json.JSONObject.() -> Unit) =
-            Backup.read(org.json.JSONObject(exported).apply { getJSONObject("settings").change() }.toString())
-        // "LocalAi" from the first builds with AI; a step this version doesn't know stays on the phone
+            Backup.read(org.json.JSONObject(exported).apply { getJSONObject("settings").apply { remove("aiMode") }.change() }.toString())
+        suspend fun mode() = data.container.settings.observeSettings().first().aiMode
+        // "LocalAi" from the first builds with AI, a step sent to the cloud (one this version doesn't know isn't one)
         data.container.transfer.restoreBackup(backup { put("extractionMode", "LocalAi"); put("aiCloudSteps", "Summary,TaskExtraction") })
-        val settings = data.container.settings.observeSettings().first()
-        assertEquals(com.gabriele.pallino.data.ai.ExtractionMode.Ai, settings.extractionMode)
-        assertEquals(setOf(com.gabriele.pallino.data.ai.AiStep.TaskExtraction), settings.cloudAiSteps)
-        // a backup from before cloud AI
-        data.container.transfer.restoreBackup(backup { remove("aiCloudSteps") })
-        assertEquals(emptySet<com.gabriele.pallino.data.ai.AiStep>(), data.container.settings.observeSettings().first().cloudAiSteps)
+        assertEquals(com.gabriele.pallino.data.ai.AiMode.Cloud, mode())
+        data.container.transfer.restoreBackup(backup { put("extractionMode", "LocalAi"); put("aiCloudSteps", "Summary") })
+        assertEquals(com.gabriele.pallino.data.ai.AiMode.OnDevice, mode())
+        // tidying every task saved, on the phone
+        data.container.transfer.restoreBackup(backup { put("extractionMode", "Rules"); put("aiCloudSteps", ""); put("tidyOnSave", "true") })
+        assertEquals(com.gabriele.pallino.data.ai.AiMode.OnDevice, mode())
+        // a backup from before cloud AI, with the rules
+        data.container.transfer.restoreBackup(backup { remove("aiCloudSteps"); put("extractionMode", "Rules"); put("tidyOnSave", "false") })
+        assertEquals(com.gabriele.pallino.data.ai.AiMode.Off, mode())
     }
 
 }

@@ -29,6 +29,9 @@ interface ProjectRepository {
     /** A new name; false (the old one stays) when it is empty or another project of the space has it. */
     suspend fun rename(id: ProjectId, name: String): Boolean
 
+    /** The project's icon, by its key; empty for none. */
+    suspend fun setIcon(id: ProjectId, icon: String): Boolean
+
     /** Into the trash; its tasks and notes stay in the space, without a project. Returns the trash entry. */
     suspend fun delete(id: ProjectId): Long?
 }

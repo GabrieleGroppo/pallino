@@ -34,7 +34,7 @@ import com.gabriele.pallino.data.ThemeMode
 import com.gabriele.pallino.data.UNIVERSITY
 import com.gabriele.pallino.data.demoStore
 import com.gabriele.pallino.data.local.RoomPersistence
-import com.gabriele.pallino.data.settings.ColourMode
+import com.gabriele.pallino.data.settings.AppTheme
 import com.gabriele.pallino.data.settings.SavedNoteFilter
 import com.gabriele.pallino.data.store
 import com.gabriele.pallino.logic.NO_PROJECT
@@ -81,6 +81,8 @@ class SideMenuScreenTest {
     private fun hasClickLabel(label: String) = SemanticsMatcher("tap: $label") { it.config.getOrNull(SemanticsActions.OnClick)?.label == label }
 
     /** The app reads its database off this thread, where the test rule doesn't wait for it. */
+    /** [text] as a whole text, as the title of all spaces, not a part of the menu's "All spaces, 14 open". */
+    private fun showsTitle(text: String) = rule.waitUntil(10_000) { rule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
     private fun shows(text: String) = rule.waitUntil(10_000) { rule.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty() }
     private fun described(text: String) =
         rule.waitUntil(10_000) { rule.onAllNodesWithContentDescription(text, substring = true).fetchSemanticsNodes().isNotEmpty() }
@@ -115,7 +117,7 @@ class SideMenuScreenTest {
         rule.onNodeWithContentDescription("Menu: spaces and projects").performClick()
         described("All spaces, ")
         rule.onNodeWithContentDescription("All spaces, ", substring = true).performClick()
-        shows("All tasks")
+        showsTitle("All spaces")
         shot("1_tasks_all")
         rule.onNodeWithContentDescription("Menu: spaces and projects").performClick()
         described("All spaces, ")
@@ -145,7 +147,7 @@ class SideMenuScreenTest {
         rule.onNodeWithContentDescription("All spaces, ", substring = true).performClick()
         saved { it.overviewSpace == null }
         assertNull(app.store.noteFilters.project)
-        shows("All notes")
+        showsTitle("All spaces")
     }
 
     @Test fun aSpaceFoldedAwayStaysFoldedTheNextTimeTheAppOpens() = withTheMenu { first ->
@@ -217,11 +219,11 @@ class SideMenuScreenTest {
         described("All spaces, ")
         shot("9_menu_low_colour")
         rule.onNodeWithContentDescription("Close the menu").performClick()
-        app.store.colour = ColourMode.High
+        app.store.appTheme = AppTheme.Fireworks
         rule.waitForIdle()
         rule.onNodeWithContentDescription("Menu: spaces and projects").performClick()
         described("All spaces, ")
-        shot("10_menu_high_colour")
+        shot("10_menu_fireworks")
     }
 
     @Test fun focusHasTheTomatoInTheBarJustLeftOfSearchAndNoPlus() = withTheMenu {
@@ -315,7 +317,7 @@ class SideMenuScreenTest {
         described("Menu: spaces and projects")
         rule.onNodeWithContentDescription("Menu: spaces and projects").performClick()
         rule.onNodeWithContentDescription("All spaces, ", substring = true).performClick()
-        shows("All tasks")
+        showsTitle("All spaces")
         drag(0.5f, 0.8f, 0.5f, 0.35f)
         drag(0.5f, 0.35f, 0.5f, 0.9f)
         assertFalse(onSearch())
@@ -350,13 +352,14 @@ class SideMenuScreenTest {
         rule.waitUntil(5_000) { menuOpen() }
     }
 
-    @Test fun aFilterIsMadeFromThePlusAndAppliedWithATap() = withTheMenu {
+    @Test fun theFiltersKeptAreInTheSheetAndTheHeaderSaysWhatIsFiltered() = withTheMenu {
         described("Menu: spaces and projects")
         rule.onNodeWithText("Notes").performClick()
-        described("New filter")
-        // the tags aren't in the header any more
+        described("Filters")
+        // no chips under the tabs: neither the tags nor the filters kept
         rule.onAllNodesWithContentDescription("Filter by #", substring = true).assertCountEquals(0)
-        rule.onNodeWithContentDescription("New filter").performClick()
+        rule.onAllNodesWithContentDescription("New filter").assertCountEquals(0)
+        rule.onNodeWithContentDescription("Filters").performClick()
         shows("Save filter")
         rule.onNodeWithText("Save filter").assertIsNotEnabled()
         rule.onNodeWithContentDescription("Tags: #thesis").performScrollTo().performClick()
@@ -365,7 +368,11 @@ class SideMenuScreenTest {
         rule.waitUntil(10_000) { runCatching { rule.onNodeWithText("Save filter").assertIsEnabled() }.isSuccess }
         // naming it is left out: a dialog with a text field never lets Robolectric rest (Material's alone either)
         rule.onNodeWithText("Show 1 note").performClick()
+        // under the title, what is filtered
+        shows("1 note · #thesis")
         app.store.apply { savedNoteFilters = savedNoteFilters.with(SavedNoteFilter("For the thesis", noteFilters)) }
+        shows("1 note · For the thesis")
+        rule.onNodeWithContentDescription("Filters (active)").performClick()
         described("Filter For the thesis, selected")
         rule.onNodeWithContentDescription("Filter For the thesis, selected").performClick()
         saved { it.noteFilters.tag == null }

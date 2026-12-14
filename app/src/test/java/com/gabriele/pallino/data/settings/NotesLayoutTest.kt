@@ -4,9 +4,9 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class NotesLayoutTest {
-    @Test fun cardsUnlessAListIsChosen() {
-        assertEquals(NotesLayout.Grid, NotesLayout.read(null))
-        assertEquals(NotesLayout.List, NotesLayout.read("list"))
-        assertEquals(NotesLayout.Grid, NotesLayout.read("table")) // from a newer version
+    @Test fun aListUnlessTheGridIsChosen() {
+        assertEquals(NotesLayout.List, NotesLayout.read(null))
+        assertEquals(NotesLayout.Grid, NotesLayout.read("grid"))
+        assertEquals(NotesLayout.List, NotesLayout.read("table")) // from a newer version
     }
 }

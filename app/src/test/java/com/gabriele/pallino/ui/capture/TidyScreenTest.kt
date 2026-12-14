@@ -77,6 +77,8 @@ class TidyScreenTest {
             val uni = container.spaces.getSpaces().first { it.name == "University" }
             container.spaces.update(uni.copy(prompt = "The thesis comes first."))
             container.projects.add(uni.id, "Tesi")
+            // AI on the phone: Tidy is there
+            container.settings.updateSettings { it.copy(aiMode = com.gabriele.pallino.data.ai.AiMode.OnDevice) }
         }
         model = CaptureViewModel(
             container.tasks, container.notes, container.spaces, container.projects, container.places, container.settings,

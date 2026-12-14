@@ -45,6 +45,8 @@ data class TasksUiState(
     /** Every task, for parents and progress. */
     val tasks: List<Task> = emptyList(),
     val projectNames: Map<ProjectId, String> = emptyMap(),
+    /** The key of each project's icon ([com.gabriele.pallino.data.Project.icon]), as [projectNames] its name. */
+    val projectIcons: Map<ProjectId, String> = emptyMap(),
     val noteTitles: Map<NoteId, String> = emptyMap(),
     val today: LocalDate = LocalDate.now(),
     /** The time it is, to the minute: a task whose day and time have come is in progress. */
@@ -100,7 +102,8 @@ class TasksViewModel(
         return TasksUiState(
             isLoading = false, spaces = b.spaces, space = space, projects = spaceProjects,
             filters = filters, visible = b.tasks.filter { (scope == null || it.space == scope) && filters.matches(it, b.today, b.now) },
-            tasks = b.tasks, projectNames = b.projects.associate { it.id to it.name }, noteTitles = noteTitles, today = b.today, now = b.now,
+            tasks = b.tasks, projectNames = b.projects.associate { it.id to it.name },
+            projectIcons = b.projects.associate { it.id to it.icon }, noteTitles = noteTitles, today = b.today, now = b.now,
             swipeLeft = prefs.swipeLeft, initials = prefs.initials, navigation = prefs.navigation, spaceDots = prefs.spaceDots,
         )
     }

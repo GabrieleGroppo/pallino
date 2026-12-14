@@ -69,6 +69,24 @@ class ProjectSyncTest {
         assertEquals(1, db.data().projectSync().size)
     }
 
+    @Test fun anIconStaysOnThePhoneAndTheAccountsNameLeavesIt() = runBlocking {
+        val space = setup()
+        val id = data.edit { addProject(space, "Garden").id }
+        assertEquals("leaf", data.edit { project(id)!!.icon })
+        val sent = store.prepare()
+        val p = RemoteProject(sent.single().remoteId, "remote-space", "Garden", sent.single().updatedAt, 1)
+        store.apply(account, spaces.read(), sent, delta(listOf(p), outcomes = listOf(SyncOutcome(p.id, "settled", p))), false)
+        assertFalse(db.data().projectSync().single().pending)
+        // a new icon is not sent: the account keeps only the name
+        clock.advance(Duration.ofMinutes(1))
+        data.edit { setProjectIcon(id, "home") }
+        assertFalse(db.data().projectSync().single().pending)
+        // a new name from the account keeps the icon chosen here
+        val renamed = p.copy(name = "Vegetable garden", revision = 2, updatedAt = clock.instant().toString())
+        store.apply(account, spaces.read(), emptyList(), delta(listOf(renamed), revision = 2), false)
+        assertEquals(listOf("Vegetable garden" to "home"), data.edit { projects.map { it.name to it.icon } })
+    }
+
     @Test fun anEditWhileTheResponseTravelsRemainsPending() = runBlocking {
         val space = setup()
         val id = data.edit { addProject(space, "Before").id }

@@ -46,7 +46,8 @@ class TidyTask(
     private val projects: ProjectRepository? = null,
 ) {
     /**
-     * Whether a task can be tidied now: on the phone, with the model picked downloaded; in the cloud, with a key saved.
+     * Whether a task can be tidied now: on the phone, with the model picked downloaded; in the cloud, with a key saved;
+     * never with AI off.
      * The models on the phone are looked at first, as nobody may have opened Profile yet.
      */
     fun observeReady(): Flow<Boolean> {
@@ -56,6 +57,7 @@ class TidyTask(
             when (val engine = s.aiEngine(AiStep.TaskTidy)) {
                 AiEngine.Cloud -> saved != null
                 is AiEngine.OnDevice -> installed[engine.model]?.let { it.totalBytes > 0 && it.installedBytes == it.totalBytes } == true
+                null -> false
             }
         }.distinctUntilChanged()
     }
@@ -63,8 +65,8 @@ class TidyTask(
     /** Now, as the AI is told it: the day its dates are read from. */
     fun now(): LocalDateTime = LocalDateTime.now(clock)
 
-    /** Where [invoke] would send a task now. */
-    suspend fun engine(): AiEngine = settings.getSettings().aiEngine(AiStep.TaskTidy)
+    /** Where [invoke] would send a task now: null with AI off. */
+    suspend fun engine(): AiEngine? = settings.getSettings().aiEngine(AiStep.TaskTidy)
 
     /**
      * [written] tidied, given [rules]: the task the rules of Add read in it (as [com.gabriele.pallino.logic.TaskParse]
@@ -75,6 +77,7 @@ class TidyTask(
         val provider = ai ?: return TidyResult.Problem(AiTidy.Unavailable)
         if (written.isBlank()) return TidyResult.Problem(AiTidy.InvalidResponse)
         val preferences = settings.getSettings()
+        val engine = preferences.aiEngine(AiStep.TaskTidy) ?: return TidyResult.Problem(AiTidy.Unavailable)
         val now = now()
         val today = now.toLocalDate()
         val allSpaces = spaces?.getSpaces().orEmpty()
@@ -86,7 +89,7 @@ class TidyTask(
         val known = allSpaces.map { s -> TidySpace(s.name, s.prompt, allProjects.filter { it.space == s.id }.map { it.name }) }
         val parts = preferences.dayParts
         val request = TaskTidyRequest(written, reading, now, clock.zone, places, parts.morning, parts.afternoon, parts.evening, known)
-        return when (val result = provider.tidyTask(preferences.aiEngine(AiStep.TaskTidy), request)) {
+        return when (val result = provider.tidyTask(engine, request)) {
             is AiTidy.Success -> {
                 val answer = result.reading
                 // as when it's written: a repeat starts on its first day, which the rules know; a time alone is today

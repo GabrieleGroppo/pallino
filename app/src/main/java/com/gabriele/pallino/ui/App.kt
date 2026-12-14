@@ -196,12 +196,12 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
     val appModel: AppViewModel = viewModel(factory = AppViewModel.factory(container))
     val app by appModel.uiState.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
-    // the theme, the colour, the size and Material You chosen in Profile: set before the screens below read them, so none draws with the old
+    // the theme, light or dark, the colour, the size and the note font chosen in Profile: set before the screens below read them, so none draws with the old
     if (!app.isLoading) {
         if (Appearance.theme != app.theme) Appearance.theme = app.theme
         if (Appearance.colour != app.colour) Appearance.colour = app.colour
         if (Appearance.size != app.size) Appearance.size = app.size
-        if (Appearance.materialYou != app.materialYou) Appearance.materialYou = app.materialYou
+        if (Appearance.appTheme != app.appTheme) Appearance.appTheme = app.appTheme
         if (Appearance.noteFont != app.noteFont) Appearance.noteFont = app.noteFont
     }
     val search: SearchViewModel = viewModel(factory = SearchViewModel.factory(container))
@@ -337,10 +337,9 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
     // header in low colour; the navigation bar sits on the page, so it follows the theme.
     val view = LocalView.current
     val dark = Appearance.dark
-    // a note in extra high colour is on its space's pale tint up to the top; the side menu in high colour is on the grey
+    // a note in Fireworks is on its space's pale tint up to the top
     val lightTop = Appearance.lowColour || !app.hasUser || screen == Screen.Search ||
-        (screen == Screen.Note && Appearance.colour == ColourMode.Extra) ||
-        (drawer.targetValue == DrawerValue.Open && Appearance.colour == ColourMode.High)
+        (screen == Screen.Note && Appearance.colour == ColourMode.Extra)
     if (!view.isInEditMode) {
         SideEffect {
             val window = (view.context as Activity).window
@@ -366,12 +365,8 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
             val hasDraft = capture.text.text.isNotBlank() || capture.body.text.isNotBlank()
             val overview = screen in setOf(Screen.Capture, Screen.Tasks, Screen.Notes, Screen.Focus, Screen.Timeline, Screen.Archive, Screen.Templates)
             when (open) {
-                Open.App -> if (overview && !hasDraft && !capture.listening) appModel.openApp()
-                // the space the app opens in, as for the app's icon, then Add
-                Open.NewTask -> {
-                    if (overview && !hasDraft && !capture.listening) appModel.openApp()
-                    openNewTask()
-                }
+                Open.App -> Unit
+                Open.NewTask -> openNewTask()
                 is Open.Task -> if (appModel.openTask(open.id)) openTaskFrom(Screen.Tasks, open.id)
                 Open.Tasks -> {
                     tasksNoteFilter = null

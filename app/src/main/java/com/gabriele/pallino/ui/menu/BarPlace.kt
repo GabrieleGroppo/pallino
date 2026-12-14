@@ -1,5 +1,6 @@
 package com.gabriele.pallino.ui.menu
 
+import com.gabriele.pallino.ui.projects.ProjectIcons
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -37,6 +38,8 @@ data class BarPlace(
     val detail: String,
     val project: String? = null,
     val inbox: Boolean = false,
+    /** The key of [project]'s icon, empty for none. */
+    val projectIcon: String = "",
 )
 
 /**
@@ -58,7 +61,7 @@ internal fun BarPlaceTitle(place: BarPlace, h: Header, modifier: Modifier = Modi
             )
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 if (place.project != null) {
-                    Icon(if (place.inbox) AppIcons.Inbox else AppIcons.Folder, null, tint = h.title, modifier = Modifier.size(13.dp))
+                    Icon(if (place.inbox) AppIcons.Inbox else ProjectIcons.of(place.projectIcon), null, tint = h.title, modifier = Modifier.size(13.dp))
                 }
                 Text(
                     buildAnnotatedString {
