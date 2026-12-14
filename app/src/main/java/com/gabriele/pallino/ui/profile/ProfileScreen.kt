@@ -105,7 +105,6 @@ import com.gabriele.pallino.logic.speechLanguageName
 import com.gabriele.pallino.voice.phoneLocales
 import com.gabriele.pallino.data.ThemeMode
 import com.gabriele.pallino.data.settings.NoteFont
-import com.gabriele.pallino.data.settings.UiSize
 import com.gabriele.pallino.data.Place
 import com.gabriele.pallino.data.SpaceId
 import com.gabriele.pallino.data.account.CloudAccount
@@ -408,12 +407,6 @@ fun ProfileScreen(
                 wrap = true,
                 fontOf = { it.family },
             ) { change { s -> s.copy(noteFont = it) } }
-            OptionsCard(
-                "Size",
-                "Small makes the titles at the top of the screens and of a note smaller, with the chips closer, so more of the lists and the text is seen.",
-                listOf(UiSize.Standard to "Standard", UiSize.Small to "Small"),
-                settings.size,
-            ) { change { s -> s.copy(size = it) } }
 
             Spacer(Modifier.height(8.dp))
             Section("Navigation")

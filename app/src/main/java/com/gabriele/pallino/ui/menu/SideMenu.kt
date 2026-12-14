@@ -268,16 +268,15 @@ private fun MenuEntry(
 
 /**
  * The top of an overview: ☰ at the left, Search and the screen's own [actions] at the right, [beforeSearch] just
- * left of Search (Focus's tomato). As the page's big title goes up ([titleShown] from 0 to 1), where the page is
- * ([BarPlaceTitle]: the space or All spaces, and what is there) comes here, as the small size has it; without a
- * [place], the page's [title]. Small ([Appearance.compact], with a [place]) the page has no big title: where it is
- * is here all the time, beside ☰, in the room the bar has anyway.
+ * left of Search (Focus's tomato). Where the page is ([place], [BarPlaceTitle]: the space or All spaces, the project and
+ * a detail) is here all the time, beside ☰, and the big title under it says the page. Without a [place], the page's
+ * [title] comes here as the big title goes up ([titleShown] from 0 to 1).
  */
 @Composable
 fun MenuBar(
     h: Header, title: String, titleShown: Float, onMenu: () -> Unit, onSearch: () -> Unit,
     beforeSearch: @Composable RowScope.() -> Unit = {},
-    /** Where the page is, for the bar of the small size. */
+    /** Where the page is: the space, the project and a detail, always in the bar. */
     place: BarPlace? = null,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
@@ -288,14 +287,14 @@ fun MenuBar(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         RoundIconButton(AppIcons.Menu, "Menu: spaces and projects", onMenu, iconSize = 22.dp, background = fill, tint = h.fg)
-        if (Appearance.compact && place != null) {
+        // where the page is stays in the bar, the big title under it says the page
+        if (place != null) {
             BarPlaceTitle(place, h, Modifier.weight(1f).padding(start = 6.dp))
         } else {
             val shown = Modifier.graphicsLayer { alpha = ((titleShown - 0.6f) / 0.4f).coerceIn(0f, 1f) }
                 // read once, from the big title, while this one can't be seen
                 .then(if (titleShown < 0.6f) Modifier.clearAndSetSemantics {} else Modifier)
-            if (place != null) BarPlaceTitle(place, h, Modifier.weight(1f).padding(start = 6.dp).then(shown))
-            else Text(
+            Text(
                 title, color = h.title, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f).padding(start = 4.dp).then(shown),
             )

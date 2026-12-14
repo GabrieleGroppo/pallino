@@ -18,7 +18,6 @@ import com.gabriele.pallino.data.ThemeMode
 import com.gabriele.pallino.data.notes.NoteRepository
 import com.gabriele.pallino.data.settings.NoteFont
 import com.gabriele.pallino.data.settings.ColourMode
-import com.gabriele.pallino.data.settings.UiSize
 import com.gabriele.pallino.data.settings.SettingsRepository
 import com.gabriele.pallino.data.tasks.TaskRepository
 import com.gabriele.pallino.data.time.TodayRepository
@@ -39,7 +38,6 @@ data class AppUiState(
     val hasUser: Boolean = false,
     val theme: ThemeMode = ThemeMode.System,
     val colour: ColourMode = ColourMode.Default,
-    val size: UiSize = UiSize.Standard,
     val appTheme: AppTheme = AppTheme.Default,
     val noteFont: NoteFont = NoteFont.Default,
     /** A pull down at the top of a page opens Search (Profile → Navigation). */
@@ -65,7 +63,7 @@ class AppViewModel(
         combine(tasks.observeTasks(), settings.observeSettings(), today.observeToday()) { t, s, day ->
             val now = LocalDateTime.now(clock)
             AppUiState(
-                isLoading = false, hasUser = s.hasUser, theme = s.theme, colour = s.colour, size = s.size, appTheme = s.appTheme, noteFont = s.noteFont,
+                isLoading = false, hasUser = s.hasUser, theme = s.theme, colour = s.colour, appTheme = s.appTheme, noteFont = s.noteFont,
                 pullToSearch = s.pullToSearch,
                 needsNotifications = s.hasUser && alarms(t, day, s.reminderLead, s.summaryAt, s.eveningAt).any { it.at.isAfter(now) },
                 firstTab = s.navigation.visible.first(),

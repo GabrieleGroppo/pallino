@@ -143,9 +143,10 @@ fun TimelineScreen(
     val spectrum = if (selectedSpace == null) allSpacesBackground(state.spaces.values.toList()) else null
     Box(Modifier.fillMaxSize().then(if (spectrum != null) Modifier.background(spectrum) else Modifier.background(h.bg))) {
         Column(Modifier.fillMaxSize().nestedScroll(collapsing.connection)) {
-            val title = dayLabel(day, state.today).let { if (it == "Overdue") dateLabel(day) else it }
-            val place = selectedSpace?.name ?: "All spaces"
-            val bar = BarPlace(selectedSpace, state.spaces.values.toList(), "$title · ${summary(state)}")
+            // the page in the big title, the day shown beside the space in the bar ("Today · Mon 14 Dec")
+            val title = "Timeline"
+            val shownDay = dayLabel(day, state.today).let { if (it == "Overdue") dateLabel(day) else it }
+            val bar = BarPlace(selectedSpace, state.spaces.values.toList(), listOf(shownDay, summary(state)).filter { it.isNotEmpty() }.joinToString(" · "))
             val days = rememberDayPickerState(day)
             val scope = rememberCoroutineScope()
             Box(Modifier.statusBarsPadding()) {
@@ -159,9 +160,8 @@ fun TimelineScreen(
                     }
                 })
             }
-            Column(Modifier.padding(start = 24.dp, end = 20.dp, top = HeaderSizes.titleTop, bottom = if (Appearance.compact) 2.dp else 8.dp)) {
-                // small, the title is in the bar
-                if (!Appearance.compact) OverviewTitle(title, h, summary(state), Modifier.collapsible(collapsing), place = place)
+            Column(Modifier.padding(start = 24.dp, end = 20.dp, top = HeaderSizes.titleTop, bottom = 8.dp)) {
+                OverviewTitle(title, h, "", Modifier.collapsible(collapsing))
                 // the week of the day shown, and the month under its handle
                 DayPicker(days, day, state.today, state::openOn, h) { onAction(TimelineAction.DayPicked(it)) }
             }
@@ -236,22 +236,14 @@ fun TimelineScreen(
     }
 }
 
-/** "Wed 25 Nov · 5 to do, 2 done · 4 h 15 min planned". */
+/** "Wed 25 Nov · 4 h 15 min planned"; nothing to say, empty. */
 private fun summary(state: TimelineUiState): String {
     val plan = state.plan
     val parts = mutableListOf<String>()
     // the date, unless the title says it
     if (dayLabel(plan.day, state.today) in setOf("Today", "Tomorrow")) parts += dateLabel(plan.day)
-    val events = plan.events.size + plan.allDay.size
-    parts += when {
-        plan.isEmpty && events > 0 -> "Nothing to do"
-        plan.isEmpty -> "Nothing planned"
-        plan.done == 0 -> "${plan.open} to do"
-        plan.open == 0 -> "All ${plan.done} done"
-        else -> "${plan.open} to do, ${plan.done} done"
-    }
+    // no counts of tasks or events: the list under it shows them
     if (plan.plannedMinutes > 0) parts += durationLabel(plan.plannedMinutes) + " planned"
-    if (events > 0) parts += if (events == 1) "1 event" else "$events events"
     return parts.joinToString(" · ")
 }
 

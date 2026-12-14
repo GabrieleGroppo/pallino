@@ -156,7 +156,7 @@ private fun FocusList(
     val today = state.todayQueue.size
 
     val h = selectedSpace?.header ?: NeutralHeader
-    val place = BarPlace(selectedSpace, state.spaces, "${ranked.size} open, most important first")
+    val place = BarPlace(selectedSpace, state.spaces, "Ranked by importance")
     // scrolling the ranking takes the title up; Pallino, with Review today, stays
     val collapsing = rememberCollapsingHeaderState()
     Box(Modifier.fillMaxSize()) {
@@ -170,17 +170,13 @@ private fun FocusList(
             })
         }
         Column(
-            Modifier.padding(start = 24.dp, end = 20.dp, top = if (Appearance.compact) 12.dp else HeaderSizes.titleTop, bottom = if (Appearance.compact) 12.dp else 16.dp),
+            Modifier.padding(start = 24.dp, end = 20.dp, top = HeaderSizes.titleTop, bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp),
         ) {
-            // small, the title is in the bar
-            if (!Appearance.compact) OverviewTitle(
-                "Focus", h, "${ranked.size} open, ranked by importance",
-                place = selectedSpace?.name ?: "All spaces", summaryIcon = AppIcons.Sparkle,
-                modifier = Modifier.collapsible(collapsing),
-            )
-            // Pallino, with Review today (Tinder style) under its words: it stays as the ranking scrolls
-            PallinoCard(state.pallino, h, state.today, forToday = today, onReview = onReview)
+            // the space is in the bar, the big title says the page
+            OverviewTitle("Focus", h, "", Modifier.collapsible(collapsing))
+            // Pallino, and beside it why it feels so with Review today (Tinder style) under: it stays as the ranking scrolls
+            PallinoCard(state.pallino, h, forToday = today, onReview = onReview)
         }
 
         Column(
