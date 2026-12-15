@@ -4,6 +4,7 @@
 	import { ALL, spacesHref, type Scope, type Section } from '$lib/ui/navigation';
 	import SpaceIcon from '$lib/ui/spaces/SpaceIcon.svelte';
 	import type { ShellUiState } from './ShellViewModel.svelte';
+	import { projectIconName } from '$lib/ui/projects/projectIcons';
 
 	/**
 	 * Every space with its projects under it (first its inbox, what is in none of them), and what the section shown has in
@@ -96,7 +97,7 @@
 				</a>
 				{#each row.projects as p (p.id)}
 					<a class="line project" href={href({ space: row.space.id, project: p.id })} aria-current={section != null && scope.project === p.id ? 'true' : undefined}>
-						<Icon name="folder" size={18} /><span class="name">{p.name}</span><span class="count">{p.count}</span>
+						<Icon name={projectIconName(p.icon)} size={18} /><span class="name">{p.name}</span><span class="count">{p.count}</span>
 					</a>
 				{/each}
 			{/if}

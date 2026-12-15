@@ -779,6 +779,27 @@ test.describe('Spaces', () => {
 });
 
 test.describe('Projects and the keyboard', () => {
+	test('a project has the icon its name suggests, and another picked in its space', async ({ page }) => {
+		await start(page);
+		const uni = await openSpace(page, 'University');
+		const icon = uni.getByRole('button', { name: 'Icon of Thesis' });
+		await icon.click();
+		const grid = uni.getByRole('radiogroup', { name: 'Icon of Thesis' });
+		await expect(grid.getByRole('radio', { name: 'school' })).toHaveAttribute('aria-checked', 'true');
+		await grid.getByRole('radio', { name: 'rocket' }).click();
+		await expect(grid).toHaveCount(0);
+		// a new one gets the one its name suggests
+		const add = uni.getByRole('textbox', { name: 'Add a project' });
+		await add.fill('Viaggio a Lisbona');
+		await add.press('Enter');
+		await uni.getByRole('button', { name: 'Icon of Viaggio a Lisbona' }).click();
+		await expect(uni.getByRole('radio', { name: 'travel' })).toHaveAttribute('aria-checked', 'true');
+		await page.keyboard.press('Escape');
+		await page.reload();
+		await (await openSpace(page, 'University')).getByRole('button', { name: 'Icon of Thesis' }).click();
+		await expect(page.getByRole('radio', { name: 'rocket' })).toHaveAttribute('aria-checked', 'true');
+	});
+
 	test('a deleted project goes to the trash, and Undo gives it back to its tasks', async ({ page }) => {
 		await start(page);
 		const uni = await openSpace(page, 'University');

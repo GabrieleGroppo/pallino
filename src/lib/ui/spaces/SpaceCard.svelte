@@ -7,6 +7,8 @@
 	import SpaceIcon from './SpaceIcon.svelte';
 	import { PALETTES, PALETTE_NAMES, spaceStyle } from '$lib/ui/theme/palettes';
 	import AddRow from './AddRow.svelte';
+	import ProjectIconGrid from '$lib/ui/projects/ProjectIconGrid.svelte';
+	import { projectIconName } from '$lib/ui/projects/projectIcons';
 
 	/**
 	 * A space in the list of Spaces: its name and how much is in it; open, everything of it, to change where it is
@@ -28,6 +30,7 @@
 		onremoveperson,
 		onaddproject,
 		onrenameproject,
+		onprojecticon,
 		ondeleteproject,
 		sharing
 	}: {
@@ -47,12 +50,16 @@
 		onremoveperson: (person: Person) => void;
 		onaddproject: (name: string) => void;
 		onrenameproject: (project: Project, name: string) => Promise<boolean>;
+		/** A project given another icon ("" for none). */
+		onprojecticon: (project: Project, icon: string) => void;
 		ondeleteproject: (project: Project) => void;
 		/** How it is shared, when it can be. */
 		sharing?: Snippet;
 	} = $props();
 
 	const id = $derived(`space-${space.id}`);
+	/** The project whose icons are shown, to pick another. */
+	let picking = $state<string | null>(null);
 	const many = (n: number, one: string, more: string) => `${n} ${n === 1 ? one : more}`;
 	const summary = $derived(
 		[many(projects.length, 'project', 'projects'), ...(space.people.length > 0 ? [many(space.people.length, 'person', 'people')] : [])].join(' · ')
@@ -134,7 +141,26 @@
 					<div class="list">
 						{#each projects as p (p.id)}
 							<div class="row">
-								<span class="mark"><Icon name="folder" size={18} /></span>
+								<button
+									class="mark icon"
+									aria-label={`Icon of ${p.name}`}
+									title="Change the icon"
+									aria-expanded={picking === p.id}
+									onclick={() => (picking = picking === p.id ? null : p.id)}><Icon name={projectIconName(p.icon)} size={18} /></button
+								>
+								{#if picking === p.id}
+									<div class="picker">
+										<ProjectIconGrid
+											name={p.name}
+											icon={p.icon}
+											onpick={(icon) => {
+												picking = null;
+												onprojecticon(p, icon);
+											}}
+											onclose={() => (picking = null)}
+										/>
+									</div>
+								{/if}
 								<input
 									value={p.name}
 									aria-label="Project name"
@@ -315,6 +341,7 @@
 	}
 	.row {
 		display: flex;
+		flex-wrap: wrap;
 		align-items: center;
 		min-height: 44px;
 		border-bottom: 1px solid var(--surface);
@@ -325,6 +352,24 @@
 		justify-content: center;
 		color: var(--ink);
 		flex: none;
+	}
+	button.mark.icon {
+		height: 40px;
+		align-items: center;
+		border: 0;
+		border-radius: 12px;
+		background: none;
+		cursor: pointer;
+	}
+	button.mark.icon:hover,
+	button.mark.icon[aria-expanded='true'] {
+		background: color-mix(in srgb, var(--text) 8%, transparent);
+	}
+	/* under the project's row, the card being as tall as it needs (it clips what goes out of it) */
+	.picker {
+		order: 1;
+		flex-basis: 100%;
+		padding: 0 0 8px 4px;
 	}
 	.row input {
 		flex: 1;

@@ -10,6 +10,8 @@ import type { Section } from '$lib/ui/navigation';
 export interface SidebarProject {
 	id: ProjectId;
 	name: string;
+	/** Its icon's key ("book"…), empty for none: Project.icon. */
+	icon: string;
 	count: number;
 }
 
@@ -153,7 +155,7 @@ export class ShellViewModel {
 				counts: bySpace.get(space.id) ?? { tasks: 0, notes: 0 },
 				projects: this.projects
 					.filter((p) => p.space === space.id)
-					.map((p) => ({ id: p.id, name: p.name, count: byProject.get(p.id) ?? 0 })),
+					.map((p) => ({ id: p.id, name: p.name, icon: p.icon, count: byProject.get(p.id) ?? 0 })),
 				inbox: inbox.get(space.id) ?? 0
 			}))
 		};

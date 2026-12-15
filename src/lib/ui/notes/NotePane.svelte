@@ -29,6 +29,7 @@
 	import { NoteViewModel } from './NoteViewModel.svelte';
 	import NoteHistoryDialog from '$lib/ui/cloud/NoteHistoryDialog.svelte';
 	import ConfirmDialog from '$lib/ui/components/ConfirmDialog.svelte';
+	import { projectIconName } from '$lib/ui/projects/projectIcons';
 
 	type View = 'quick' | 'full';
 	let {
@@ -464,7 +465,7 @@
 				<button class="round" aria-label="Back to notes" title="Back" onclick={onback}><Icon name="back" /></button>
 			{/if}
 			<a class="crumb" href={sectionHref('notes', { space: s.note.space, project: s.note.projectId })}>
-				<span class="dot"></span><span class="crumb-name">{s.space?.name ?? ''}</span>{#if s.project}<Icon name="chevronRight" size={14} /><span class="crumb-name">{s.project.name}</span>{/if}{#if s.note.type === 'template'}<span class="crumb-kind">· Template</span>{:else if s.note.archived}<span class="crumb-kind">· Archived</span>{/if}
+				<span class="dot"></span><span class="crumb-name">{s.space?.name ?? ''}</span>{#if s.project}<Icon name="chevronRight" size={14} /><Icon name={projectIconName(s.project.icon)} size={14} /><span class="crumb-name">{s.project.name}</span>{/if}{#if s.note.type === 'template'}<span class="crumb-kind">· Template</span>{:else if s.note.archived}<span class="crumb-kind">· Archived</span>{/if}
 			</a>
 			<!-- locked, the note is only read: nothing written by a click that meant to select -->
 			<button

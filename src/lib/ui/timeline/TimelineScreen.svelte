@@ -26,6 +26,7 @@
 	import DayPicker from './DayPicker.svelte';
 	import TimelineTask from './TimelineTask.svelte';
 	import { TimelineViewModel } from './TimelineViewModel.svelte';
+	import { projectIconName } from '$lib/ui/projects/projectIcons';
 
 	/**
 	 * A day from the top down (TimelineScreen.kt), a view of Tasks beside its list and its board (taskView): what is to be
@@ -328,7 +329,7 @@
 	{@const project = t.projectId ? s.projectNames.get(t.projectId) : undefined}
 	{@const parent = s.parentTitles.get(t.id)}
 	<span class="space"><span class="dot"></span>{s.spaces.get(t.space)?.name ?? ''}</span>
-	{#if project}<span class="space"><Icon name="folder" size={14} />{project}</span>{/if}
+	{#if project}<span class="space"><Icon name={projectIconName(t.projectId ? s.projectIcons.get(t.projectId) : null)} size={14} />{project}</span>{/if}
 	{#if parent}<span><Icon name="subtask" size={14} />Part of “{parent}”</span>{/if}
 	{#if t.prio < 4}<span class="prio"><Icon name="flag" size={14} />{prioMarks(t.prio)}</span>{/if}
 {/snippet}

@@ -13,6 +13,7 @@
 	import { isDiagram } from '$lib/logic/notes/diagrams';
 	import { calloutLook } from '$lib/logic/notes/callouts';
 	import { listStyle, noteStats } from '$lib/logic/notes/NoteLanguage';
+	import { projectIconName } from '$lib/ui/projects/projectIcons';
 
 	let {
 		note,
@@ -125,7 +126,7 @@
 		{/if}
 		{#if showSpace || project || progress}
 			<div class="where">
-				{#if showSpace || project}<span class="dot"></span><span class="place">{showSpace ? (space?.name ?? '') : ''}{showSpace && project ? ' · ' : ''}{project?.name ?? ''}</span>{/if}
+				{#if showSpace || project}<span class="dot"></span><span class="place">{showSpace ? (space?.name ?? '') : ''}{showSpace && project ? ' · ' : ''}{#if project}<span class="picon"><Icon name={projectIconName(project.icon)} size={13} /></span>{project.name}{/if}</span>{/if}
 				{#if progress}<span class="progress" aria-label={`${progress} ticked`}>{progress}</span>{/if}
 			</div>
 		{/if}
@@ -418,5 +419,10 @@
 			user-select: none;
 			-webkit-user-drag: none;
 		}
+	}
+	.picon {
+		display: inline-flex;
+		vertical-align: -2px;
+		margin-right: 3px;
 	}
 </style>

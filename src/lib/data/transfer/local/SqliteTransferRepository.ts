@@ -92,8 +92,8 @@ export class SqliteTransferRepository implements TransferRepository {
 		plan.spaces.forEach((sp, i) => statements.push(...spaceStatements(sp, i)));
 		for (const p of plan.projects) {
 			statements.push({
-				sql: 'INSERT INTO projects (id, space_id, position, name) VALUES (?, ?, (SELECT COALESCE(MAX(position), -1) + 1 FROM projects), ?)',
-				bind: [p.id, p.space, p.name]
+				sql: 'INSERT INTO projects (id, space_id, position, name, icon) VALUES (?, ?, (SELECT COALESCE(MAX(position), -1) + 1 FROM projects), ?, ?)',
+				bind: [p.id, p.space, p.name, p.icon]
 			});
 		}
 		for (const p of plan.places) statements.push({ sql: 'INSERT INTO places (id, position, name) VALUES (?, (SELECT COALESCE(MAX(position), -1) + 1 FROM places), ?)', bind: [p.id, p.name] });
@@ -118,7 +118,7 @@ export class SqliteTransferRepository implements TransferRepository {
 			for (const [k, v] of Object.entries(c.settings)) statements.push({ sql: 'INSERT INTO settings (key, value) VALUES (?, ?)', bind: [k, v] });
 		}
 		spaces.forEach((sp, i) => statements.push(...spaceStatements(sp, i)));
-		c.projects.forEach((p, i) => statements.push({ sql: 'INSERT OR REPLACE INTO projects (id, space_id, position, name) VALUES (?, ?, ?, ?)', bind: [p.id, p.space, i, p.name] }));
+		c.projects.forEach((p, i) => statements.push({ sql: 'INSERT OR REPLACE INTO projects (id, space_id, position, name, icon) VALUES (?, ?, ?, ?, ?)', bind: [p.id, p.space, i, p.name, p.icon] }));
 		c.places.forEach((p, i) => statements.push({ sql: 'INSERT OR REPLACE INTO places (id, position, name) VALUES (?, ?, ?)', bind: [p.id, i, p.name] }));
 		c.tasks.forEach((t, i) => statements.push(...insertTask(t, i)));
 		c.notes.forEach((n, i) => statements.push(...insertNote(n, i)));

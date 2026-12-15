@@ -339,6 +339,7 @@ export class TasksViewModel {
 					all: this.tasks,
 					spaces: new Map(this.spaces.map((s) => [s.id, s])),
 					projectNames: new Map(this.projects.map((p) => [p.id, p.name])),
+					projectIcons: new Map(this.projects.filter((p) => p.icon).map((p) => [p.id, p.icon])),
 					space: space?.id ?? null,
 					projectPicked: project != null || this.scope.inbox === true,
 					expanded: this.expanded,

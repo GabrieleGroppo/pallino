@@ -25,6 +25,8 @@ export interface TimelineUiState {
 	openOn: Map<LocalDate, number>;
 	spaces: Map<SpaceId, Space>;
 	projectNames: Map<ProjectId, string>;
+	/** The projects' icons' keys, by id. */
+	projectIcons: Map<ProjectId, string>;
 	/** The title of each task's parent, for a subtask on its own in the plan. */
 	parentTitles: Map<TaskId, string>;
 	/** The task picked on a wide window, shown beside the day (TaskDetail), or null. */
@@ -70,6 +72,7 @@ export class TimelineViewModel {
 			openOn: new Map(),
 			spaces: new Map(),
 			projectNames: new Map(),
+			projectIcons: new Map(),
 			parentTitles: new Map(),
 			selected: null,
 			reminderLead: null,
@@ -206,6 +209,7 @@ export class TimelineViewModel {
 			openOn: openByDay(mine, now),
 			spaces: new Map(this.spaces.map((s) => [s.id, s])),
 			projectNames: new Map(this.projects.map((p) => [p.id, p.name])),
+			projectIcons: new Map(this.projects.map((p) => [p.id, p.icon])),
 			parentTitles,
 			selected: this.detail(),
 			reminderLead: this.settings.reminderLead,

@@ -11,6 +11,7 @@
 	import { phone } from '$lib/ui/phone.svelte';
 	import { spaceStyle } from '$lib/ui/theme/palettes';
 	import type { TaskDetailState } from './TasksViewModel.svelte';
+	import { projectIconName } from '$lib/ui/projects/projectIcons';
 
 	let {
 		detail,
@@ -67,7 +68,7 @@
 		if (deadline) f.push({ icon: 'deadline', label: 'Deadline', value: deadline });
 		if (reminders.length > 0) f.push({ icon: 'bell', label: 'Reminders', value: reminders.join(', ') });
 		if (t.prio < 4) f.push({ icon: 'flag', label: 'Priority', value: prioLabel(t.prio) });
-		if (detail.project) f.push({ icon: 'folder', label: 'Project', value: detail.project.name });
+		if (detail.project) f.push({ icon: projectIconName(detail.project.icon), label: 'Project', value: detail.project.name });
 		if (t.durationMinutes) f.push({ icon: 'hourglass', label: 'Duration', value: durationLabel(t.durationMinutes) });
 		if (t.tags.length > 0) f.push({ icon: 'tag', label: 'Tags', value: t.tags.map((x) => `#${x}`).join(' ') });
 		if (t.who) f.push({ icon: 'person', label: 'Assigned to', value: t.who === ME ? 'You' : t.who });

@@ -90,14 +90,14 @@ describe('importing a backup', () => {
 	it('spaces and projects join the ones with the same name; a space takes the people it hasn’t and a prompt when it has none', () => {
 		const h = here({
 			spaces: [space('mine', 'Personal', { people: [{ name: 'Luca', role: '' }] })],
-			projects: [{ id: 'pr' as ProjectId, space: 'mine' as SpaceId, name: 'Home' }],
+			projects: [{ id: 'pr' as ProjectId, space: 'mine' as SpaceId, name: 'Home', icon: '' }],
 			tasks: [task('t0', 'mine', 'Mine')]
 		});
 		const plan = planImport(
 			h,
 			backup({
 				spaces: [space('theirs', 'personal', { prompt: 'Family first', people: [{ name: 'luca', role: '' }, { name: 'Anna', role: '' }] })],
-				projects: [{ id: 'p2' as ProjectId, space: 'theirs' as SpaceId, name: 'home' }],
+				projects: [{ id: 'p2' as ProjectId, space: 'theirs' as SpaceId, name: 'home', icon: 'home' }],
 				tasks: [task('t1', 'theirs', 'Fix the sink', { projectId: 'p2' as ProjectId })]
 			}),
 			ids
