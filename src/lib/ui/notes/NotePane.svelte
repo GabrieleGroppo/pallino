@@ -281,14 +281,14 @@
 	/** The text was being written when the panel opened: the cursor goes back in it. */
 	let listFromWriting = false;
 	/** What the list's panel made of its items, in the text: one step for Ctrl Z, the cursor by the words it was by. */
-	function fromListPanel(items: NoteListItem[]) {
+	function fromListPanel(items: NoteListItem[], doneLast: boolean) {
 		const list = listPanel;
 		listPanel = null;
 		if (!list || !editor) return;
 		const text = s.body;
 		// the text changed under the panel: the list is not where it was
 		const unchanged = text.length >= list.end && text.slice(list.start, list.end) === linesOf(list).join('\n');
-		const next = unchanged ? withList(text, list, items) : text;
+		const next = unchanged ? withList(text, list, items, doneLast) : text;
 		if (next !== text) editor.edit(next, undefined, listFromWriting);
 		else if (listFromWriting) editor.focus();
 	}

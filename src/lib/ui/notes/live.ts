@@ -2,7 +2,7 @@ import { Facet, StateEffect, StateField, type EditorState, type Extension, type 
 import { Decoration, EditorView, ViewPlugin, WidgetType, keymap, type DecorationSet, type ViewUpdate } from '@codemirror/view';
 import { blockEmbed, liveBlocks, liveLine, tableOf, type Embed, type LiveBlock, type LiveLine } from '$lib/logic/notes/liveMarkdown';
 import { noteReferences } from '$lib/logic/notes/markdownBlocks';
-import { doneOf, hasButton, noteLists, todosOf, type NoteList } from '$lib/logic/notes/noteLists';
+import { doneOf, hasButton, isDoneLast, isDoneLastLine, isItemLine, noteLists, tickedTodo, todosOf, type NoteList } from '$lib/logic/notes/noteLists';
 import { PATHS } from '$lib/ui/components/Icon.svelte';
 import { inlinePlainText, inlineSegments, NO_REFERENCES, type References } from '$lib/logic/notes/markdownInline';
 import { build as buildInline } from './Inline.svelte';
@@ -162,6 +162,42 @@ const drawnField = StateField.define<Drawn>({
 		return drawn(tr.state, value.deco.map(tr.changes), tr);
 	},
 	provide: (f) => [EditorView.decorations.from(f, (v) => v.deco), EditorView.atomicRanges.of((view) => view.state.field(f).tables)]
+});
+
+// ---- a list's done-last line, out of sight ----
+
+/**
+ * The line that keeps a list's ticked at the bottom (DONE_LAST) is out of sight, with its line break: the list's
+ * button says it (LiveMarkdown.kt). On the cursor's line, it is as written. The cursor goes over it in one step, and
+ * Backspace or Delete beside it takes it with the line break, the two lines seen joining.
+ */
+function hiddenLines(state: EditorState): DecorationSet {
+	const text = state.doc.toString();
+	if (!text.includes('<!--')) return Decoration.none;
+	const open = revealedLines(state);
+	const { blocks } = state.field(blocksField);
+	const out: Range<Decoration>[] = [];
+	const doc = state.doc;
+	for (let n = 1; n < doc.lines; n++) {
+		const line = doc.line(n);
+		if (!line.text.includes('<!--') || !isDoneLastLine(line.text)) continue;
+		const i = n - 1;
+		if (open != null && i >= open[0] && i <= open[1]) continue;
+		if (blocks.some((b) => b.from <= i && b.to >= i)) continue;
+		if (!isItemLine(doc.line(n + 1).text)) continue;
+		out.push(Decoration.replace({}).range(line.from, line.to + 1));
+	}
+	return Decoration.set(out);
+}
+
+const hiddenField = StateField.define<DecorationSet>({
+	create: hiddenLines,
+	update(value, tr) {
+		const focus = tr.effects.some((e) => e.is(focusEffect));
+		if (!tr.docChanged && !tr.selection && !focus) return value;
+		return hiddenLines(tr.state);
+	},
+	provide: (f) => [EditorView.decorations.from(f), EditorView.atomicRanges.of((view) => view.state.field(f))]
 });
 
 /** A block drawn whole: from where to where, and whether it is a table. */
@@ -452,7 +488,20 @@ class BoxWidget extends WidgetType {
 			const at = view.posAtDOM(box);
 			const mark = view.state.sliceDoc(at + 3, at + 4);
 			if (mark !== ' ' && mark !== 'x' && mark !== 'X') return;
-			view.dispatch({ changes: { from: at + 3, to: at + 4, insert: mark === ' ' ? 'x' : ' ' }, userEvent: 'input' });
+			const change = { from: at + 3, to: at + 4, insert: mark === ' ' ? 'x' : ' ' };
+			// in a list that keeps its ticked at the bottom (done-last), the list written again in its new order
+			const doc = view.state.doc;
+			const line = doc.lineAt(at);
+			const lists = view.plugin(listPlugin)?.lists ?? noteLists(doc.toString());
+			const kept = lists.some((l) => isDoneLast(l) && line.number - 1 >= l.firstLine && line.from <= l.end);
+			if (!kept) return view.dispatch({ changes: change, userEvent: 'input' });
+			const text = doc.toString();
+			const next = tickedTodo(text, line.number - 1);
+			let a = 0;
+			while (a < text.length && a < next.length && text[a] === next[a]) a++;
+			let z = 0;
+			while (z < text.length - a && z < next.length - a && text[text.length - 1 - z] === next[next.length - 1 - z]) z++;
+			view.dispatch({ changes: { from: a, to: text.length - z, insert: next.slice(a, next.length - z) }, userEvent: 'input' });
 		});
 		return box;
 	}
@@ -674,12 +723,13 @@ class ListButtonWidget extends WidgetType {
 	constructor(
 		readonly count: string | null,
 		readonly all: boolean,
-		readonly label: string
+		readonly label: string,
+		readonly doneLast: boolean
 	) {
 		super();
 	}
 	eq(o: ListButtonWidget) {
-		return o.count === this.count && o.all === this.all && o.label === this.label;
+		return o.count === this.count && o.all === this.all && o.label === this.label && o.doneLast === this.doneLast;
 	}
 	toDOM(view: EditorView) {
 		const b = document.createElement('span');
@@ -687,12 +737,17 @@ class ListButtonWidget extends WidgetType {
 		b.setAttribute('role', 'button');
 		b.setAttribute('aria-label', this.label);
 		b.title = 'Open the list';
-		const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-		svg.setAttribute('viewBox', '0 0 24 24');
-		svg.setAttribute('aria-hidden', 'true');
-		// the paths are Icon.svelte's own constants, never text from a note
-		svg.innerHTML = PATHS[this.count != null ? 'listCheck' : 'grip'];
-		b.append(svg);
+		const icon = (name: string) => {
+			const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+			svg.setAttribute('viewBox', '0 0 24 24');
+			svg.setAttribute('aria-hidden', 'true');
+			// the paths are Icon.svelte's own constants, never text from a note
+			svg.innerHTML = PATHS[name];
+			b.append(svg);
+		};
+		// the ticked go to the bottom by themselves
+		if (this.doneLast) icon('arrowDown');
+		icon(this.count != null ? 'listCheck' : 'grip');
 		if (this.count != null) b.append(this.count);
 		// as high as the line's first row, the pill in its middle
 		const at = document.createElement('span');
@@ -743,9 +798,9 @@ class ListButtons {
 			const todos = todosOf(list);
 			const done = doneOf(list);
 			const count = todos > 0 ? `${done}/${todos}` : null;
-			const label = todos > 0 ? `List, ${done} of ${todos} done` : 'Move the list’s items';
+			const label = (todos > 0 ? `List, ${done} of ${todos} done` : 'Move the list’s items') + (isDoneLast(list) ? ', checked to the bottom' : '');
 			out.push(listedLine.range(line.from));
-			out.push(Decoration.widget({ widget: new ListButtonWidget(count, todos > 0 && done === todos, label), side: -1 }).range(line.from));
+			out.push(Decoration.widget({ widget: new ListButtonWidget(count, todos > 0 && done === todos, label, isDoneLast(list)), side: -1 }).range(line.from));
 		}
 		return Decoration.set(out, true);
 	}
@@ -897,5 +952,5 @@ const theme = EditorView.baseTheme({
 
 /** Live, with what it asks the page for. */
 export function live(handlers: LiveHandlers): Extension {
-	return [liveHandlers.of(handlers), focusField, focusTracker, blocksField, drawnField, livePlugin, ...(handlers.list ? [listPlugin] : []), keepBlocks, theme];
+	return [liveHandlers.of(handlers), focusField, focusTracker, blocksField, drawnField, hiddenField, livePlugin, ...(handlers.list ? [listPlugin] : []), keepBlocks, theme];
 }

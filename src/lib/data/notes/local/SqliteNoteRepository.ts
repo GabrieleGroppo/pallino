@@ -5,6 +5,7 @@ import { deleteNote, insertNote, noteEdited, updateNote } from '$lib/data/local/
 import { SEARCH_INDEX, type SqlValue } from '$lib/data/local/protocol';
 import type { ProjectRepository } from '$lib/data/projects/ProjectRepository';
 import type { NoteContent } from '$lib/logic/notes/NoteFilters';
+import { tickedTodo } from '$lib/logic/notes/noteLists';
 import { autoTitle, hasAutoTitle, noteProjectToken, sinkDone, stripProjects, toggleTodoLine, writtenTags, writtenText } from '$lib/logic/notes/NoteLanguage';
 import type { NoteHit } from '$lib/logic/search/Search';
 import type { Snippet } from '$lib/logic/search/snippet';
@@ -229,7 +230,8 @@ export class SqliteNoteRepository implements NoteRepository {
 		for (const shown of [true, false]) {
 			const n = shown ? note : await this.find(note.id);
 			if (!n) return;
-			let body = toggleTodoLine(n.body, line);
+			// in a list note, a ticked item goes to the bottom; in a note, in a list that keeps them there (done-last)
+			let body = n.type === 'list' ? toggleTodoLine(n.body, line) : tickedTodo(n.body, line);
 			if (body === n.body) return;
 			if (n.type === 'list') body = sinkDone(body);
 			const { changes } = await this.store.write(

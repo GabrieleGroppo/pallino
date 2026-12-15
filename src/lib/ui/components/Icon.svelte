@@ -20,6 +20,7 @@
 		chevronRight: '<path d="M9 6l6 6-6 6"/>',
 		chevronLeft: '<path d="M15 6l-6 6 6 6"/>',
 		chevronUp: '<path d="M6 15l6-6 6 6"/>',
+		arrowDown: '<path d="M12 4v15M6 13l6 6 6-6"/>',
 		unfold: '<path d="M8 9l4-4 4 4M8 15l4 4 4-4"/>',
 		send: '<path d="M12 20V5M6 11l6-6 6 6"/>',
 		all: '<rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/>',
