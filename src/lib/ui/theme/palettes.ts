@@ -43,7 +43,7 @@ export function spectrumStyle(spaces: Pick<Space, 'palette'>[]): string | null {
 	const tones = [...new Set(spaces.map((s) => paletteOf(s)))];
 	if (tones.length < 2) return null;
 	const sorted = byHue(tones.map((p) => p.main)).map((main) => tones.find((p) => p.main === main)!);
-	const deep = sorted.map((p) => `color-mix(in srgb,${p.dark} 46%,#24242c)`);
+	const deep = sorted.map((p) => `color-mix(in srgb,${p.dark} 46%,#241d17)`);
 	return `--spectrum:${sorted.map((p) => p.main).join(',')};--spectrum-deep:${deep.join(',')};--spectrum-start:${sorted[0].main};--spectrum-start-deep:${deep[0]}`;
 }
 

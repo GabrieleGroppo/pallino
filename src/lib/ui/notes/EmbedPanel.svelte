@@ -292,7 +292,8 @@
 		border: 1px solid color-mix(in srgb, var(--text) 24%, transparent);
 		background: transparent;
 		color: var(--text);
-		font-family: ui-monospace, 'JetBrains Mono', 'DejaVu Sans Mono', monospace;
+		font-family: var(--code-font);
+		font-variant-ligatures: none;
 		font-size: 14px;
 		line-height: 1.5;
 		white-space: pre;

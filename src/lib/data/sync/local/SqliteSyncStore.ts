@@ -529,10 +529,11 @@ export class SqliteSyncStore {
 	}
 
 	private projectsHere(): Project[] {
-		return this.all<{ id: string; space_id: string; name: string }>('SELECT id, space_id, name FROM projects ORDER BY position').map((p) => ({
+		return this.all<{ id: string; space_id: string; name: string; icon: string }>('SELECT id, space_id, name, icon FROM projects ORDER BY position').map((p) => ({
 			id: p.id as ProjectId,
 			space: p.space_id as SpaceId,
-			name: p.name
+			name: p.name,
+			icon: p.icon ?? ''
 		}));
 	}
 
@@ -654,6 +655,7 @@ export class SqliteSyncStore {
 			this.run('UPDATE notes SET project_id = ?, space_id = ? WHERE project_id = ?', [id, space, p]);
 		}
 		if (replaced.length > 0) this.run(`DELETE FROM projects WHERE id IN (${this.in(replaced)})`, replaced);
+		// the account keeps only the name: the icon chosen here stays
 		this.run(
 			`INSERT INTO projects (id, space_id, position, name) VALUES (?, ?, (SELECT COALESCE(MAX(position), -1) + 1 FROM projects), ?)
 			 ON CONFLICT(id) DO UPDATE SET space_id = excluded.space_id, name = excluded.name`,

@@ -118,10 +118,12 @@
 	}
 	h1 {
 		margin: 0;
+		/* the theme's typeface for big titles: Literata, a warm serif, in Pallino */
+		font-family: var(--display-font);
 		font-size: 38px;
 		line-height: 1.15;
-		font-weight: 700;
-		letter-spacing: -0.8px;
+		font-weight: 600;
+		letter-spacing: -0.4px;
 		color: var(--frame-title);
 		overflow: hidden;
 		text-overflow: ellipsis;

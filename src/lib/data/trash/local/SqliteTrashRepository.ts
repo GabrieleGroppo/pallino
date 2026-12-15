@@ -46,8 +46,8 @@ export class SqliteTrashRepository implements TrashRepository {
 		};
 		for (const p of e.projects) {
 			out.push({
-				sql: 'INSERT OR REPLACE INTO projects (id, space_id, position, name) VALUES (?, ?, (SELECT COALESCE(MAX(position), -1) + 1 FROM projects), ?)',
-				bind: [p.id, spaceFor(p.space), p.name]
+				sql: 'INSERT OR REPLACE INTO projects (id, space_id, position, name, icon) VALUES (?, ?, (SELECT COALESCE(MAX(position), -1) + 1 FROM projects), ?, ?)',
+				bind: [p.id, spaceFor(p.space), p.name, p.icon ?? '']
 			});
 		}
 		for (const t of [...e.tasks].reverse()) out.push(...insertTask({ ...t, space: spaceFor(t.space) }));

@@ -1,8 +1,13 @@
-import { Facet, StateEffect, StateField, type EditorState, type Extension, type Range, type Transaction } from '@codemirror/state';
+import { EditorState, Facet, Prec, StateEffect, StateField, type Extension, type Range, type Transaction } from '@codemirror/state';
 import { Decoration, EditorView, ViewPlugin, WidgetType, keymap, type DecorationSet, type ViewUpdate } from '@codemirror/view';
 import { blockEmbed, liveBlocks, liveLine, tableOf, type Embed, type LiveBlock, type LiveLine } from '$lib/logic/notes/liveMarkdown';
 import { noteReferences } from '$lib/logic/notes/markdownBlocks';
-import { doneOf, hasButton, noteLists, todosOf, type NoteList } from '$lib/logic/notes/noteLists';
+import { doneOf, hasButton, isDoneLast, isDoneLastLine, isItemLine, noteLists, tickedTodo, todosOf, type NoteList } from '$lib/logic/notes/noteLists';
+import { TASK_REF_OPEN, caretOffTaskLines, refsAsTodosIn, taskRefs } from '$lib/logic/notes/noteTaskRefs';
+import type { TaskId } from '$lib/data/ids';
+import { mount, unmount } from 'svelte';
+import NoteTaskBlock from './NoteTaskBlock.svelte';
+import type { NoteTaskActions } from './noteTasks.svelte';
 import { PATHS } from '$lib/ui/components/Icon.svelte';
 import { inlinePlainText, inlineSegments, NO_REFERENCES, type References } from '$lib/logic/notes/markdownInline';
 import { build as buildInline } from './Inline.svelte';
@@ -31,6 +36,8 @@ export interface LiveHandlers {
 	open(embed: Embed): void;
 	/** A list's button, clicked: the list in its panel. */
 	list?(list: NoteList): void;
+	/** The tasks of the note's blocks ("[[ts:<id>|Title]]"), drawn as the tasks themselves; without, their lines as written. */
+	tasks?: NoteTaskActions;
 }
 
 export const liveHandlers = Facet.define<LiveHandlers, LiveHandlers | null>({ combine: (v) => v[0] ?? null });
@@ -162,6 +169,157 @@ const drawnField = StateField.define<Drawn>({
 		return drawn(tr.state, value.deco.map(tr.changes), tr);
 	},
 	provide: (f) => [EditorView.decorations.from(f, (v) => v.deco), EditorView.atomicRanges.of((view) => view.state.field(f).tables)]
+});
+
+// ---- the tasks in the note, as blocks (NoteTaskRefs.kt, LiveEmbeds.kt) ----
+
+/** A task's line, drawn as the task (NoteTaskBlock): mounted when it comes in sight, gone with it. */
+class TaskBlockWidget extends WidgetType {
+	private mounted: Record<string, unknown> | null = null;
+	constructor(
+		readonly id: TaskId,
+		readonly kept: string,
+		readonly actions: NoteTaskActions
+	) {
+		super();
+	}
+	eq(o: TaskBlockWidget) {
+		return o.id === this.id && o.kept === this.kept && o.actions === this.actions;
+	}
+	toDOM() {
+		const at = document.createElement('div');
+		at.className = 'cm-live-task';
+		this.mounted = mount(NoteTaskBlock, { target: at, props: { id: this.id, kept: this.kept, actions: this.actions } });
+		return at;
+	}
+	destroy() {
+		if (this.mounted) void unmount(this.mounted);
+		this.mounted = null;
+	}
+	ignoreEvent() {
+		return true;
+	}
+}
+
+/** The task lines of the text, out of code and tables: drawn whole, whatever the cursor does (it never stops on one). */
+function taskBlocks(state: EditorState): DecorationSet {
+	const actions = state.facet(liveHandlers)?.tasks;
+	const text = state.doc.toString();
+	if (!actions || !text.includes(TASK_REF_OPEN)) return Decoration.none;
+	const doc = state.doc;
+	return Decoration.set(
+		taskRefs(text).map((r) => {
+			const line = doc.line(r.line + 1);
+			return Decoration.replace({ widget: new TaskBlockWidget(r.id, r.title, actions), block: true }).range(line.from, line.to);
+		})
+	);
+}
+
+const taskField = StateField.define<DecorationSet>({
+	create: taskBlocks,
+	update: (value, tr) => (tr.docChanged || tr.effects.some((e) => e.is(redraw)) ? taskBlocks(tr.state) : value),
+	provide: (f) => [EditorView.decorations.from(f), EditorView.atomicRanges.of((view) => view.state.field(f))]
+});
+
+/** Whether line [n] (from 1) of [state] is a task's, drawn whole. */
+function taskLineAt(state: EditorState, n: number): boolean {
+	if (n < 1 || n > state.doc.lines) return false;
+	const line = state.doc.line(n);
+	let found = false;
+	state.field(taskField).between(line.from, line.to, (f, t) => {
+		if (f === line.from && t === line.to) found = true;
+	});
+	return found;
+}
+
+/**
+ * The cursor never stops on a task's line, which has nothing written in it (caretOffTaskLines): it goes to the end of
+ * the line over it or to the start of the line under it, a new one when the text ends there.
+ */
+const caretOffTasks = EditorState.transactionFilter.of((tr) => {
+	if (!tr.selection && !tr.docChanged) return tr;
+	const state = tr.state;
+	const sel = state.selection.main;
+	if (!sel.empty || state.field(taskField, false) == null) return tr;
+	const line = state.doc.lineAt(sel.head);
+	if (!taskLineAt(state, line.number)) return tr;
+	const off = caretOffTaskLines(state.doc.toString(), sel.head);
+	if (!off) return tr;
+	const [text, at] = off;
+	const grown = text.length > state.doc.length;
+	return [tr, { changes: grown ? { from: state.doc.length, insert: '\n' } : undefined, selection: { anchor: at }, sequential: true }];
+});
+
+/** Backspace at the start of the line under a task, or Delete at the end of the one over it: the block goes, the task staying. */
+const taskKeys = keymap.of([
+	{
+		key: 'Backspace',
+		run(view) {
+			const { state } = view;
+			const sel = state.selection.main;
+			if (!sel.empty) return false;
+			const line = state.doc.lineAt(sel.head);
+			if (sel.head !== line.from || !taskLineAt(state, line.number - 1)) return false;
+			const above = state.doc.line(line.number - 1);
+			view.dispatch({ changes: { from: above.from, to: line.from }, selection: { anchor: above.from }, userEvent: 'delete' });
+			return true;
+		}
+	},
+	{
+		key: 'Delete',
+		run(view) {
+			const { state } = view;
+			const sel = state.selection.main;
+			if (!sel.empty) return false;
+			const line = state.doc.lineAt(sel.head);
+			if (sel.head !== line.to || !taskLineAt(state, line.number + 1)) return false;
+			const below = state.doc.line(line.number + 1);
+			view.dispatch({ changes: { from: line.to, to: below.to }, userEvent: 'delete' });
+			return true;
+		}
+	}
+]);
+
+/** What is copied of a note is the to-do its tasks stand for, "- [ ] Title": for other apps (refsAsTodosIn). */
+const copyTasksAsTodos = EditorView.clipboardOutputFilter.of((text, state) => {
+	const actions = state.facet(liveHandlers)?.tasks;
+	return refsAsTodosIn(text, (id) => actions?.task(id)?.done);
+});
+
+// ---- a list's done-last line, out of sight ----
+
+/**
+ * The line that keeps a list's ticked at the bottom (DONE_LAST) is out of sight, with its line break: the list's
+ * button says it (LiveMarkdown.kt). On the cursor's line, it is as written. The cursor goes over it in one step, and
+ * Backspace or Delete beside it takes it with the line break, the two lines seen joining.
+ */
+function hiddenLines(state: EditorState): DecorationSet {
+	const text = state.doc.toString();
+	if (!text.includes('<!--')) return Decoration.none;
+	const open = revealedLines(state);
+	const { blocks } = state.field(blocksField);
+	const out: Range<Decoration>[] = [];
+	const doc = state.doc;
+	for (let n = 1; n < doc.lines; n++) {
+		const line = doc.line(n);
+		if (!line.text.includes('<!--') || !isDoneLastLine(line.text)) continue;
+		const i = n - 1;
+		if (open != null && i >= open[0] && i <= open[1]) continue;
+		if (blocks.some((b) => b.from <= i && b.to >= i)) continue;
+		if (!isItemLine(doc.line(n + 1).text)) continue;
+		out.push(Decoration.replace({}).range(line.from, line.to + 1));
+	}
+	return Decoration.set(out);
+}
+
+const hiddenField = StateField.define<DecorationSet>({
+	create: hiddenLines,
+	update(value, tr) {
+		const focus = tr.effects.some((e) => e.is(focusEffect));
+		if (!tr.docChanged && !tr.selection && !focus) return value;
+		return hiddenLines(tr.state);
+	},
+	provide: (f) => [EditorView.decorations.from(f), EditorView.atomicRanges.of((view) => view.state.field(f))]
 });
 
 /** A block drawn whole: from where to where, and whether it is a table. */
@@ -452,7 +610,20 @@ class BoxWidget extends WidgetType {
 			const at = view.posAtDOM(box);
 			const mark = view.state.sliceDoc(at + 3, at + 4);
 			if (mark !== ' ' && mark !== 'x' && mark !== 'X') return;
-			view.dispatch({ changes: { from: at + 3, to: at + 4, insert: mark === ' ' ? 'x' : ' ' }, userEvent: 'input' });
+			const change = { from: at + 3, to: at + 4, insert: mark === ' ' ? 'x' : ' ' };
+			// in a list that keeps its ticked at the bottom (done-last), the list written again in its new order
+			const doc = view.state.doc;
+			const line = doc.lineAt(at);
+			const lists = view.plugin(listPlugin)?.lists ?? noteLists(doc.toString());
+			const kept = lists.some((l) => isDoneLast(l) && line.number - 1 >= l.firstLine && line.from <= l.end);
+			if (!kept) return view.dispatch({ changes: change, userEvent: 'input' });
+			const text = doc.toString();
+			const next = tickedTodo(text, line.number - 1);
+			let a = 0;
+			while (a < text.length && a < next.length && text[a] === next[a]) a++;
+			let z = 0;
+			while (z < text.length - a && z < next.length - a && text[text.length - 1 - z] === next[next.length - 1 - z]) z++;
+			view.dispatch({ changes: { from: a, to: text.length - z, insert: next.slice(a, next.length - z) }, userEvent: 'input' });
 		});
 		return box;
 	}
@@ -674,12 +845,13 @@ class ListButtonWidget extends WidgetType {
 	constructor(
 		readonly count: string | null,
 		readonly all: boolean,
-		readonly label: string
+		readonly label: string,
+		readonly doneLast: boolean
 	) {
 		super();
 	}
 	eq(o: ListButtonWidget) {
-		return o.count === this.count && o.all === this.all && o.label === this.label;
+		return o.count === this.count && o.all === this.all && o.label === this.label && o.doneLast === this.doneLast;
 	}
 	toDOM(view: EditorView) {
 		const b = document.createElement('span');
@@ -687,12 +859,17 @@ class ListButtonWidget extends WidgetType {
 		b.setAttribute('role', 'button');
 		b.setAttribute('aria-label', this.label);
 		b.title = 'Open the list';
-		const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-		svg.setAttribute('viewBox', '0 0 24 24');
-		svg.setAttribute('aria-hidden', 'true');
-		// the paths are Icon.svelte's own constants, never text from a note
-		svg.innerHTML = PATHS[this.count != null ? 'listCheck' : 'grip'];
-		b.append(svg);
+		const icon = (name: string) => {
+			const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+			svg.setAttribute('viewBox', '0 0 24 24');
+			svg.setAttribute('aria-hidden', 'true');
+			// the paths are Icon.svelte's own constants, never text from a note
+			svg.innerHTML = PATHS[name];
+			b.append(svg);
+		};
+		// the ticked go to the bottom by themselves
+		if (this.doneLast) icon('arrowDown');
+		icon(this.count != null ? 'listCheck' : 'grip');
 		if (this.count != null) b.append(this.count);
 		// as high as the line's first row, the pill in its middle
 		const at = document.createElement('span');
@@ -743,9 +920,9 @@ class ListButtons {
 			const todos = todosOf(list);
 			const done = doneOf(list);
 			const count = todos > 0 ? `${done}/${todos}` : null;
-			const label = todos > 0 ? `List, ${done} of ${todos} done` : 'Move the list’s items';
+			const label = (todos > 0 ? `List, ${done} of ${todos} done` : 'Move the list’s items') + (isDoneLast(list) ? ', checked to the bottom' : '');
 			out.push(listedLine.range(line.from));
-			out.push(Decoration.widget({ widget: new ListButtonWidget(count, todos > 0 && done === todos, label), side: -1 }).range(line.from));
+			out.push(Decoration.widget({ widget: new ListButtonWidget(count, todos > 0 && done === todos, label, isDoneLast(list)), side: -1 }).range(line.from));
 		}
 		return Decoration.set(out, true);
 	}
@@ -771,7 +948,7 @@ const theme = EditorView.baseTheme({
 	'.cm-live-strike': { textDecoration: 'line-through' },
 	'.cm-live-highlight': { background: 'var(--highlight, #ffe07a)', color: '#1b1b21', borderRadius: '2px' },
 	'span.cm-live-code': {
-		fontFamily: "ui-monospace, 'JetBrains Mono', 'DejaVu Sans Mono', monospace",
+		fontFamily: 'var(--code-font)', fontVariantLigatures: 'none',
 		fontSize: '0.9em',
 		background: 'color-mix(in srgb, currentColor 12%, transparent)',
 		borderRadius: '6px',
@@ -781,7 +958,7 @@ const theme = EditorView.baseTheme({
 	'.cm-live-quote': { opacity: '0.9' },
 	'.cm-live-done': { opacity: '0.6', textDecoration: 'line-through' },
 	'.cm-line.cm-live-code': {
-		fontFamily: "ui-monospace, 'JetBrains Mono', 'DejaVu Sans Mono', monospace",
+		fontFamily: 'var(--code-font)', fontVariantLigatures: 'none',
 		fontSize: '0.8em',
 		lineHeight: '1.6',
 		background: 'color-mix(in srgb, currentColor 7%, transparent)',
@@ -789,7 +966,7 @@ const theme = EditorView.baseTheme({
 	},
 	'.cm-line.cm-live-code-first': { borderTopLeftRadius: '10px', borderTopRightRadius: '10px', paddingTop: '6px' },
 	'.cm-line.cm-live-code-last': { borderBottomLeftRadius: '10px', borderBottomRightRadius: '10px', paddingBottom: '6px' },
-	'.cm-line.cm-live-table': { fontFamily: "ui-monospace, 'JetBrains Mono', 'DejaVu Sans Mono', monospace", fontSize: '0.85em' },
+	'.cm-line.cm-live-table': { fontFamily: 'var(--code-font)', fontVariantLigatures: 'none', fontSize: '0.85em' },
 	'.cm-line.cm-live-rule': {
 		backgroundImage: 'linear-gradient(color-mix(in srgb, currentColor 28%, transparent), color-mix(in srgb, currentColor 28%, transparent))',
 		backgroundSize: '100% 1.5px',
@@ -846,7 +1023,7 @@ const theme = EditorView.baseTheme({
 	'.cm-live-list svg': { width: '14px', height: '14px', fill: 'none', stroke: 'currentColor', strokeWidth: '2', strokeLinecap: 'round', strokeLinejoin: 'round' },
 	'.cm-live-list.all': { background: 'var(--accent, currentColor)', color: 'var(--on-accent, #fff)', opacity: '1' },
 	'.cm-live-formula': { cursor: 'text' },
-	'.cm-live-formula:not(.drawn), .cm-live-tex': { fontFamily: "ui-monospace, 'JetBrains Mono', 'DejaVu Sans Mono', monospace", fontSize: '0.88em' },
+	'.cm-live-formula:not(.drawn), .cm-live-tex': { fontFamily: 'var(--code-font)', fontVariantLigatures: 'none', fontSize: '0.88em' },
 	// padding, never a margin: CodeMirror measures what is drawn by its box (see the top)
 	'.cm-live-embed': { position: 'relative', padding: '6px 0', cursor: 'text' },
 	'.cm-live-embed.cm-live-table': { cursor: 'pointer' },
@@ -859,7 +1036,7 @@ const theme = EditorView.baseTheme({
 		borderRadius: '12px',
 		background: 'color-mix(in srgb, currentColor 10%, transparent)',
 		overflowX: 'auto',
-		fontFamily: "ui-monospace, 'JetBrains Mono', 'DejaVu Sans Mono', monospace",
+		fontFamily: 'var(--code-font)', fontVariantLigatures: 'none',
 		fontSize: '0.75em',
 		lineHeight: '1.5',
 		whiteSpace: 'pre'
@@ -891,11 +1068,23 @@ const theme = EditorView.baseTheme({
 	'.cm-live-table .hl': { background: 'var(--highlight, #ffe07a)', color: '#1b1b21' },
 	'.cm-live-table .b': { fontWeight: '700' },
 	'.cm-live-table .i': { fontStyle: 'italic' },
-	'.cm-live-table .code': { fontFamily: 'ui-monospace, monospace', fontSize: '0.9em' },
+	'.cm-live-table .code': { fontFamily: 'var(--code-font)', fontVariantLigatures: 'none', fontSize: '0.9em' },
 	'.cm-live-table a': { color: 'inherit' }
 });
 
 /** Live, with what it asks the page for. */
 export function live(handlers: LiveHandlers): Extension {
-	return [liveHandlers.of(handlers), focusField, focusTracker, blocksField, drawnField, livePlugin, ...(handlers.list ? [listPlugin] : []), keepBlocks, theme];
+	return [
+		liveHandlers.of(handlers),
+		focusField,
+		focusTracker,
+		blocksField,
+		drawnField,
+		hiddenField,
+		...(handlers.tasks ? [taskField, caretOffTasks, Prec.high(taskKeys), copyTasksAsTodos] : []),
+		livePlugin,
+		...(handlers.list ? [listPlugin] : []),
+		keepBlocks,
+		theme
+	];
 }

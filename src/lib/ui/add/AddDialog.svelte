@@ -25,7 +25,8 @@
 	import { dateOf, dayOfMoment, partsOf, timeOfMoment } from '$lib/logic/time';
 	import { removed, rewritten, type Embed } from '$lib/logic/notes/liveMarkdown';
 	import { fillTemplateDates, noteDate, noteShortcuts, type ShortcutChoice, type TemplateChoice } from '$lib/logic/notes/templates';
-	import FormatBar from '$lib/ui/notes/FormatBar.svelte';
+	// the bar of a note's editor, loaded when a note is first written here (as the editor is)
+	const formatBar = () => import('$lib/ui/notes/FormatBar.svelte');
 	import NoteEditor from '$lib/ui/notes/NoteEditor.svelte';
 	import type { FormatCommand, FormatState } from '$lib/ui/notes/codemirror';
 	import type { LiveHandlers } from '$lib/ui/notes/live';
@@ -39,11 +40,12 @@
 	import type { Tidied } from '$lib/logic/tasks/Tidied';
 	import { phone } from '$lib/ui/phone.svelte';
 	import { wrapMarks } from '$lib/ui/components/wrapMarks';
-	import { shell } from '$lib/ui/context';
+	import { shell, type ForNote } from '$lib/ui/context';
 	import { noteHref, type Scope } from '$lib/ui/navigation';
 	import SpaceIcon from '$lib/ui/spaces/SpaceIcon.svelte';
 	import { spaceStyle } from '$lib/ui/theme/palettes';
 	import AddGuide from './AddGuide.svelte';
+	import { projectIconName } from '$lib/ui/projects/projectIcons';
 
 	type Mode = AddMode;
 	/**
@@ -54,9 +56,10 @@
 		open,
 		mode,
 		when = null,
+		forNote = null,
 		scope,
 		onclose
-	}: { open: boolean; mode: Mode | null; when?: { day: number; time?: number | null } | null; scope: Scope; onclose: () => void } = $props();
+	}: { open: boolean; mode: Mode | null; when?: { day: number; time?: number | null } | null; forNote?: ForNote | null; scope: Scope; onclose: () => void } = $props();
 
 	const { app, vm, toast } = shell();
 	const MODES: { id: Mode; label: string; icon: string }[] = [
@@ -149,6 +152,7 @@
 		if (!open) return;
 		const wanted = mode;
 		const seed = when;
+		const note = forNote;
 		// only opening sets the form: what changes meanwhile (counts, another tab) doesn't
 		untrack(() => {
 			if (!restored) {
@@ -175,6 +179,12 @@
 				projectId = scope.project;
 			}
 			from = shown;
+			// a task for a note: in its space and project
+			if (note) {
+				current = 'task';
+				spaceId = note.space;
+				projectId = note.project;
+			}
 			if (seed) {
 				// the day (and time) clicked in the calendar, in place of those written: the words written stay
 				current = 'task';
@@ -551,6 +561,14 @@
 			const made = await app.tasks.add(t, parse.projectToken);
 			const undo = async () => void (await app.tasks.deleteTree(made.id));
 			if (before == null) void tidyOnSave(made, written);
+			// a task for a note: it goes in the note, where the cursor was, and Add closes
+			if (forNote) {
+				forNote.onadded(made);
+				text = '';
+				forgetHistory();
+				onclose();
+				return;
+			}
 			text = '';
 			forgetHistory();
 			// emptying the field forgets the one before; this one comes after
@@ -698,6 +716,8 @@
 
 	const tidied = $derived(current === 'task' && asWritten != null);
 	const busyTidying = $derived(current === 'task' && tidying != null && tidying.written === text);
+	/** AI is in the cloud (Profile → AI): only then is Tidy on Add, as on the phone where AI is ready. */
+	const aiCloud = $derived(settingsFromRows(values).aiMode === 'Cloud');
 	const canTidy = $derived(current === 'task' && !busyTidying && (tidied || !!parse));
 
 	$effect(() => {
@@ -792,7 +812,7 @@
 	 */
 	async function tidyOnSave(saved: Task, written: string) {
 		// off, or no key: Tidy isn't even loaded
-		if (!settingsFromRows(values).tidyOnSave || !aiKeyReady) return;
+		if (!aiCloud || !settingsFromRows(values).tidyOnSave || !aiKeyReady) return;
 		const tidy = await app.tidy();
 		const { on, aiWins } = await tidy.onSave();
 		if (!on) return;
@@ -907,7 +927,7 @@
 							name: null,
 							items: [
 								{ label: 'Inbox', icon: 'inbox', on: !written && project == null, act: () => setProject(null) },
-								...projects.map((x) => ({ label: x.name, icon: 'folder', on: written == null && project?.id === x.id, act: () => setProject(x.id) }))
+								...projects.map((x) => ({ label: x.name, icon: projectIconName(x.icon), on: written == null && project?.id === x.id, act: () => setProject(x.id) }))
 							]
 						}
 					]
@@ -1136,7 +1156,7 @@
 			} else if ((e.ctrlKey || e.metaKey) && e.key === '/') {
 				e.preventDefault();
 				guideOpen = true;
-			} else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'j' && current === 'task') {
+			} else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'j' && current === 'task' && aiCloud) {
 				e.preventDefault();
 				void tidyNow();
 			} else if (e.key === 'Escape' && (opened || spaceMenu)) {
@@ -1330,7 +1350,7 @@
 						title="Project"
 						onmousedown={(e) => e.preventDefault()}
 						onclick={() => (opened = opened === 'project' ? null : 'project')}
-						><Icon name={project || written ? 'folder' : 'inbox'} size={18} /><span class="value">{written ?? project?.name ?? 'Inbox'}</span></button
+						><Icon name={project ? projectIconName(project.icon) : written ? 'folder' : 'inbox'} size={18} /><span class="value">{written ?? project?.name ?? 'Inbox'}</span></button
 					>
 				{/if}
 				{#if current === 'task'}
@@ -1351,11 +1371,11 @@
 					<button type="button" class="tool" aria-label="Undo" title="Undo" disabled={!canUndo} onmousedown={(e) => e.preventDefault()} onclick={undo}><Icon name="undo" size={18} /></button>
 					<button type="button" class="tool" aria-label="Redo" title="Redo" disabled={!canRedo} onmousedown={(e) => e.preventDefault()} onclick={redo}><Icon name="redo" size={18} /></button>
 				{:else if current === 'note'}
-					<div class="format"><FormatBar state={formatting} busy={adding} oncommand={(c) => noteEditor?.format(c)} onpictures={addPictures} /></div>
+					<div class="format">{#await formatBar() then { default: FormatBar }}<FormatBar state={formatting} busy={adding} oncommand={(c) => noteEditor?.format(c)} onpictures={addPictures} />{/await}</div>
 				{/if}
 			</div>
-			{#if current === 'task'}
-				<!-- Tidy: always on screen, by the send button; lit once the task is what it made of it, then As written -->
+			{#if current === 'task' && aiCloud}
+				<!-- Tidy: with AI in the cloud, by the send button; lit once the task is what it made of it, then As written -->
 				<button
 					type="button"
 					class="tidy"

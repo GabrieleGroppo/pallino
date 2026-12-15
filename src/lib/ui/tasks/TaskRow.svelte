@@ -69,7 +69,7 @@
 		{#if t.desc}<div class="desc">{t.desc.split('\n')[0]}</div>{/if}
 		<div class="meta">
 			{#if row.showSpace}<span class="space"><span class="dot"></span>{row.space.name}</span>{/if}
-			{#if row.projectName}<span class="space"><Icon name="folder" size={15} />{row.projectName}</span>{/if}
+			{#if row.projectName}<span class="space"><Icon name={row.projectIcon} size={15} />{row.projectName}</span>{/if}
 			{#if row.showDay && t.day != null}<span><Icon name="calendar" size={15} />{dayLabel(t.day, today)}</span>{/if}
 			{#if t.time}<span><Icon name="clock" size={15} />{t.time}{t.durationMinutes ? ` · ${durationLabel(t.durationMinutes)}` : ''}</span
 				>{:else if t.durationMinutes}<span><Icon name="hourglass" size={15} />{durationLabel(t.durationMinutes)}</span>{/if}

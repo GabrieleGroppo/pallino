@@ -1,4 +1,4 @@
-# Versione web: stato (2 dicembre 2026)
+# Versione web: stato (15 dicembre 2026)
 
 Il piano è quello del 7 novembre 2026 (PWA in Svelte, offline-first, sync e notifiche da pallino-cloud). Qui: cosa è
 fatto, le misure delle soglie, e dove il codice si discosta dal piano, con il perché.
@@ -306,6 +306,66 @@ fatto, le misure delle soglie, e dove il codice si discosta dal piano, con il pe
   passano più, e non porta più con sé `math.ts` e `diagrams.ts`) si carica quando se ne apre una; i coriandoli e i razzi
   (`confetti.ts`) alla prima task fatta (`ui/components/celebrate.ts`), la Timeline quando la si sceglie. 194,2 KB.
 - Esclusi su richiesta: la pagina **Focus** e le funzioni **AI** (sul dispositivo e nel cloud), tranne **Tidy** (10 dicembre, sotto).
+
+## Allineamento con Android 0.23-0.28 (15 dicembre 2026)
+
+Dall'11 al 15 dicembre l'app Android è passata dalla 0.22 alla 0.28. Confrontato il suo `CHANGELOG.md` (e i commit,
+`v0.22.0..v0.28.0`) con il web, è stato portato tutto **tranne la struttura delle pagine** (0.26-0.27: la barra in alto
+compatta, i titoli, le schede del telefono): su un computer c'è più spazio e le informazioni si mostrano in un altro
+modo, e il web sul telefono non è la priorità. Restano, su richiesta, **Notes e Bookmarks separati** (le schede che il
+web aveva già) e l'**occhio della Timeline**. Focus resta escluso. Fatto, ognuno col suo commit:
+
+- **Checked to the bottom** (0.23, dati): nel pannello di una lista tiene le spuntate in fondo, da lì in poi, ovunque si
+  spuntino (il pannello, una casella in Live, l'anteprima); la lista lo tiene in un commento sopra di lei
+  (`<!-- pallino: done-last -->`), nascosto in Live salvo sulla riga del cursore (`logic/notes/noteLists.ts`, porto di
+  `NoteLists.kt` con i suoi test).
+- **Una lista di prima si salva come nota** (0.23, dati) alla prima apertura: il suo titolo un `#` sopra le sue voci
+  (`listAsNote`, porto di `NoteTitle.kt`).
+- **L'icona dei progetti** (0.25, dati): il database va alla **16** (`projects.icon`, lo schema Room copiato); la
+  migrazione dà ai progetti l'icona che il loro nome suggerisce con una funzione SQL registrata nel worker
+  (`pallino_project_icon`, `logic/projects/projectIcons.ts`, le parole inglesi e italiane del telefono). Le 24 icone sono
+  i path di `Icons.kt`; un clic sull'icona di un progetto, nella sua scheda di Spaces, ne sceglie un'altra. Il backup la
+  tiene in un campo suo; Pallino Cloud solo il nome, come il telefono.
+- **AI, una sola scelta** (0.25): *Off*, *On the phone* o *Cloud* in Profilo, salvata in `aiMode` (e nelle chiavi che
+  leggevano le versioni prima); *On the phone* qui è spenta, un computer non ha il modello del telefono; una chiave già
+  salvata la fa *Cloud*. Tidy è in Add solo con l'AI nel cloud.
+- **Task nelle note** (0.25, dati): una riga `[[ts:<id>|Titolo]]` è la task stessa (`logic/notes/noteTaskRefs.ts`,
+  porto di `NoteTaskRefs.kt` con i suoi test; `ui/notes/NoteTaskBlock.svelte`), in Live (un widget a blocco con
+  `atomicRanges`: il cursore non ci si ferma mai, `Backspace` e `Canc` accanto la tolgono) e nell'anteprima; il pannello
+  (`NoteTaskPanel.svelte`) ha *Open* e *Take off the note*. *Tasks* nella barra: *New task* apre Add nello spazio e nel
+  progetto della nota (`openAdd(…, forNote)`), *Attach task* cerca fra le aperte, *Make task* fa una task di ogni riga
+  scelta con `TaskParse` e i tag della nota. `SqliteTaskRepository` rinomina i blocchi quando la task cambia titolo e li
+  rifà to-do quando va nel cestino; spuntare un blocco spunta la task. Copia (`clipboardOutputFilter`), `.md`,
+  `.pallino` e PDF li hanno come to-do, spuntati se la task è fatta.
+- **Add** (0.27): `@` è una persona solo senza niente prima (*a@b.com* resta nel titolo); *next monday*, *lunedì
+  prossimo* e *il prossimo lunedì* sono il giorno intero, mai oggi; *settimana prossima*; il 29/02 è dell'anno che lo
+  ha. **La pagina di una task** dice la data una volta, e di una scaduta *Overdue · il giorno*.
+- **La Timeline segue lo spazio o il progetto scelto, con l'occhio** (0.27): le task degli altri con un'ora restano
+  sulla linea, sbiadite, non spuntabili né contate, e dicono *Overlaps* se si scontrano con una del piano da una parte o
+  dall'altra (`logic/timeline/dayPlan.ts`, `elsewhere`, con i casi di `DayPlanTest.kt`); l'occhio mostra la giornata di
+  tutti gli spazi, ricordato in `timelineShowAll`, e si spegne scegliendo un altro spazio o progetto.
+- **Temi** (0.26-0.28): *Pallino* (carta e cacao, titoli in Literata, Inter), *Typewriter* (carta e inchiostro, iA
+  Writer Quattro), *Fireworks* (l'*Extra high colour* di prima), *Dracula* con Alucard (0.28); ognuno chiaro o scuro.
+  I neutri di `Themes.kt` sono variabili CSS per `data-app-theme` (`app.css`); la cornice in low colour ora è fatta dei
+  neutri, così ogni tema la ha. *Material You* vuole i colori dello sfondo del telefono: qui non è offerto, e chi lo ha
+  scelto là ha i colori di Pallino. Le chiavi sono quelle del telefono (`appTheme`, con `materialYou`, `colour` e
+  `lowColour` per le versioni prima: *High colour*, che il telefono non ha più, diventa Pallino). Il **carattere delle
+  note** (`noteFont`): quello del tema, System, Inter, Atkinson Hyperlegible, Literata o Quattro; il codice in
+  JetBrains Mono, senza legature. I caratteri sono quelli di Fontsource (solo latin e latin-ext, caricati quando
+  servono) e Quattro dai file del telefono, in WOFF2; Roboto non c'è più. Il tema e il carattere restano in
+  `localStorage` per il primo disegno della visita dopo, prima di leggere le impostazioni.
+- **L'icona Pop** (0.25): le icone di `pallino-icon/png/web`, e la mascotte con la testa dell'icona (ombra, occhi che
+  guardano su, bocca piccola, guance).
+
+- **Il JavaScript iniziale** era salito a 203,6 KB (da 195,9 di `dev`: le icone dei progetti nella barra, il menu
+  *Tasks* della barra dell'editor, i temi). Ora Search, *New space*, le scorciatoie e la barra dell'editor in Add si
+  caricano la prima volta che si aprono: 197,1 KB.
+- Le soglie di prestazione (`@perf`) che falliscono qui falliscono anche su `dev` (in Firefox *frames while typing in
+  150 KB* 134 ms qui, 117 su `dev`, oltre i 50; in Chromium *long task after a filter click* 55 ms): non vengono da
+  questo allineamento.
+
+Non portato: la **selezione di più note** e il loro *Pin* insieme (0.23), perché il web non ha ancora la selezione
+multipla; *Size* tolto e gli orari degli spazi, del telefono; Focus.
 
 ## Le liste di una nota (11 dicembre 2026)
 
@@ -825,8 +885,7 @@ con `WEB_DIR` (branch `ccr-70a9ec08-i5pknj` di pallino-cloud), anche per le imma
 
 - Fase 3, il resto: scegliere che cosa fare di due spazi con lo
   stesso nome; le fixture di contratto condivise quando il server le avrà.
-- Il resto di «Allineamento con Android 0.17-0.22»: per prima la pagina della nota del telefono (senza titolo sopra il
-  testo, Live, il lucchetto).
+- La selezione di più note in Notes (con il loro *Pin* insieme, come sul telefono dalla 0.23).
 - Il resto di «Cosa c'è sul telefono e non qui», dal più utile.
 - Fase 4: Web Push (il service worker ha già `push` e `notificationclick`).
 - Fase 1: la logica Kotlin in JavaScript al posto del port.

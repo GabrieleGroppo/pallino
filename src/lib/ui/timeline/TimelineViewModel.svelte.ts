@@ -19,12 +19,16 @@ export interface TimelineUiState {
 	today: LocalDate;
 	/** The time it is, to the minute: where Now goes, and which task is going on. */
 	now: LocalDateTime;
-	/** The day shown and its plan, every space together. */
+	/** The day shown and its plan: of the space or project chosen, the timed tasks of the others there for their time. */
 	plan: DayPlan;
+	/** The eye is on: the day of every space, whatever is chosen. */
+	showingAll: boolean;
 	/** How many open tasks each day has, for the days that have some: the dots of the days to pick from. */
 	openOn: Map<LocalDate, number>;
 	spaces: Map<SpaceId, Space>;
 	projectNames: Map<ProjectId, string>;
+	/** The projects' icons' keys, by id. */
+	projectIcons: Map<ProjectId, string>;
 	/** The title of each task's parent, for a subtask on its own in the plan. */
 	parentTitles: Map<TaskId, string>;
 	/** The task picked on a wide window, shown beside the day (TaskDetail), or null. */
@@ -53,6 +57,8 @@ export class TimelineViewModel {
 	/** Every space, or the space or project picked in Tasks. */
 	private scope: Scope = ALL;
 	private memberOf = new Set<SpaceId>();
+	/** A scope has come from the page: the next one is a choice. */
+	private scoped = false;
 	private seen = 0;
 	/** The day picked, and the day it was picked on: a new day starts on today. Null follows today. */
 	private picked: { day: LocalDate; on: LocalDate } | null = null;
@@ -67,9 +73,11 @@ export class TimelineViewModel {
 			today,
 			now,
 			plan: planDay([], today, now),
+			showingAll: false,
 			openOn: new Map(),
 			spaces: new Map(),
 			projectNames: new Map(),
+			projectIcons: new Map(),
 			parentTitles: new Map(),
 			selected: null,
 			reminderLead: null,
@@ -124,11 +132,22 @@ export class TimelineViewModel {
 		this.compute();
 	}
 
-	/** The tasks of [scope] only, as Tasks shows them. */
+	/**
+	 * The tasks of [scope], as Tasks shows them; the timed tasks of the others stay on the line, faint. Another space
+	 * or project chosen while Timeline is shown turns its eye off, as on the phone.
+	 */
 	show(scope: Scope) {
 		if (scope.space === this.scope.space && scope.project === this.scope.project && (scope.inbox ?? false) === (this.scope.inbox ?? false)) return;
+		const first = !this.scoped;
 		this.scope = scope;
+		this.scoped = true;
+		if (!first && this.settings.timelineShowAll) void this.setShowAll(false);
 		this.compute();
+	}
+
+	/** The eye: every space's day ([all]), or the space or project chosen; kept, as the phone keeps it. */
+	setShowAll(all: boolean) {
+		return this.app.settings.update((s) => ({ ...s, timelineShowAll: all }));
 	}
 
 	/** Shows [id] beside the day, or nothing. */
@@ -183,15 +202,12 @@ export class TimelineViewModel {
 		const showWhereOwner = this.settings.othersTasks;
 		if (this.others.showWhereOwner !== showWhereOwner || this.others.memberOf !== this.memberOf) this.others = { showWhereOwner, memberOf: this.memberOf };
 		const others = this.others;
-		const { space, project, inbox } = this.scope;
-		const mine = this.tasks.filter(
-			(t) =>
-				!hidesTask(others, t) &&
-				(space == null || t.space === space) &&
-				(project == null || t.projectId === project) &&
-				(!inbox || t.projectId == null)
-		);
-		const plan = planDay(mine, shown, now);
+		const showingAll = this.settings.timelineShowAll;
+		const { space, project, inbox } = showingAll ? ALL : this.scope;
+		const mine = this.tasks.filter((t) => !hidesTask(others, t));
+		// a space's Inbox has its tasks in no project
+		const inPlan = (t: Task) => (space == null || t.space === space) && (project == null || t.projectId === project) && (!inbox || t.projectId == null);
+		const plan = planDay(mine, shown, now, inPlan);
 		const titles = new Map(this.tasks.map((t) => [t.id, t.title]));
 		const parentTitles = new Map<TaskId, string>();
 		for (const t of [...plan.anytime, ...plan.blocks.map((b) => b.task)]) {
@@ -203,9 +219,11 @@ export class TimelineViewModel {
 			today,
 			now,
 			plan,
-			openOn: openByDay(mine, now),
+			showingAll,
+			openOn: openByDay(mine, now, inPlan),
 			spaces: new Map(this.spaces.map((s) => [s.id, s])),
 			projectNames: new Map(this.projects.map((p) => [p.id, p.name])),
+			projectIcons: new Map(this.projects.map((p) => [p.id, p.icon])),
 			parentTitles,
 			selected: this.detail(),
 			reminderLead: this.settings.reminderLead,

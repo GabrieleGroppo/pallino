@@ -17,9 +17,9 @@ export type TidyResult = { kind: 'done'; tidied: Tidied } | { kind: 'problem'; r
 export function tidyProblemMessage(reason: TidyProblem): string {
 	switch (reason) {
 		case 'keyMissing':
-			return 'Tidy runs in the cloud: add your Google AI Studio key in Profile → Tidy.';
+			return 'Tidy runs in the cloud: add your Google AI Studio key in Profile → AI.';
 		case 'keyRejected':
-			return "Google AI Studio didn't accept your key. Change it in Profile → Tidy.";
+			return "Google AI Studio didn't accept your key. Change it in Profile → AI.";
 		case 'rateLimited':
 			return 'Your Google AI Studio key is over its quota for now. Try again later.';
 		case 'offline':

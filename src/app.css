@@ -1,55 +1,57 @@
 /*
- * Pallino's colours (ui/theme/Colors.kt and the desktop design): a dark frame (#2A2A33) around a white page, and each
- * space drawn in its palette's tones (--main, --container, --bg, --dark, set where a space is shown). The dark theme
- * mixes the spaces' tones with the dark page, as the app does.
+ * Pallino's colours (ui/theme/Colors.kt, Themes.kt): the theme's neutrals (data-app-theme on the root: Pallino's paper
+ * and cocoa unless another is chosen in Profile), each in light and dark (data-theme), and each space drawn in its
+ * palette's tones (--main, --container, --bg, --dark, set where a space is shown). The dark theme mixes the spaces'
+ * tones with the dark page, as the app does.
  *
- * Low colour (how the app looks unless High colour is on in Profile: data-colour="low" on the root; ui/theme/Theme.kt): the frame and the headers drawn in a space's
- * colour turn grey (--backdrop) with the page's text, and cards take a neutral chip; the space's colour stays for its
- * name, its dots and the main buttons. The frame's tokens change here; each space header says what it becomes.
+ * Low colour (every theme but Fireworks: data-colour="low" on the root; ui/theme/Theme.kt): the frame and the headers
+ * drawn in a space's colour take the page's grey (--backdrop) with the page's text, and cards a neutral chip; the
+ * space's colour stays for its name, its dots and the main buttons. The frame's tokens change here; each space header
+ * says what it becomes. In Fireworks (data-colour="extra") the frame is in the space's colour, the notes on its tint.
  */
-@import '@fontsource/roboto/latin-400.css';
-@import '@fontsource/roboto/latin-500.css';
-@import '@fontsource/roboto/latin-700.css';
+@import './lib/fonts/fonts.css';
 
 :root {
 	color-scheme: light;
-	--frame: #2a2a33;
-	--frame-raised: #3e3e48;
-	--frame-strong: #4a4a55;
-	--frame-deep: #34343d;
-	--frame-text: #ededf2;
-	--frame-muted: #c9c9d3;
-	--frame-faint: #a4a4b0;
-	--frame-outline: #6e6e7a;
+	/* the charcoal of all spaces and of Profile in the theme (neutralHeader), with white on it */
+	--frame: #2b2019;
+	--frame-raised: color-mix(in srgb, var(--frame) 86%, white);
+	--frame-strong: color-mix(in srgb, var(--frame) 80%, white);
+	--frame-deep: color-mix(in srgb, var(--frame) 94%, white);
+	--frame-text: #f4ede5;
+	--frame-muted: rgba(255, 255, 255, 0.8);
+	--frame-faint: rgba(255, 255, 255, 0.64);
+	--frame-outline: rgba(255, 255, 255, 0.4);
 	/* on the frame: titles and chosen items, a hover, the white pill (Add, a chip that is on) */
 	--frame-title: #fff;
 	--frame-hover: rgba(255, 255, 255, 0.05);
 	--frame-pill: #fff;
-	--frame-on-pill: #1b1b21;
-	--frame-pill-hover: #f1f1f5;
-	--frame-pill-faint: #6b6b76;
-	--frame-strong-hover: #55555f;
+	--frame-on-pill: #221a13;
+	--frame-pill-hover: #f4ede5;
+	--frame-pill-faint: rgba(255, 255, 255, 0.45);
+	--frame-strong-hover: color-mix(in srgb, var(--frame) 74%, white);
 
-	--surface: #ffffff;
+	/* the theme's neutrals (ui/theme/Themes.kt): Pallino's paper and cocoa, from the brand's beige and brown */
+	--surface: #fffcf8;
 	--elevated: #ffffff;
-	--text: #1b1b21;
-	--muted: #4a4a55;
-	--faint: #6b6b76;
-	--line: #ececf1;
-	--chip: #f1f1f5;
-	--handle: #c9c9d1;
-	--neutral-container: #e6e6ec;
-	--placeholder: #a4a4b0;
+	--text: #221a13;
+	--muted: #584c41;
+	--faint: #74685c;
+	--line: #efe8df;
+	--chip: #f3ede5;
+	--handle: #d3c8bb;
+	--neutral-container: #ede4d8;
 	--highlight: #ffe07a;
 	--danger: #b3261e;
-	--toast: #141418;
-	--scrim: rgba(16, 16, 22, 0.55);
+	--toast: #1e1712;
+	--scrim: rgba(22, 18, 15, 0.55);
 	/* a chosen neutral control on the page (a segment, the main button of a dialog) */
-	--accent: #2a2a33;
+	--accent: #2b2019;
 	--on-accent: #fff;
 	/* behind cards and sheets; the headers in low colour */
-	--backdrop: #f6f6f9;
-	--outline: #8a8a96;
+	--backdrop: #f4eee6;
+	--outline: #93877b;
+	--placeholder: color-mix(in srgb, var(--faint) 72%, var(--surface));
 
 	/* the space shown, when none is: neutral */
 	--main: #505866;
@@ -61,15 +63,25 @@
 	--ink: var(--dark);
 	--pill: color-mix(in srgb, var(--main) 84%, black);
 
+	/*
+	 * The typefaces (ui/theme/Fonts.kt): the app's own text, the big titles, notes (the theme's unless another is chosen
+	 * in Profile: data-note-font) and code, always JetBrains Mono. Pallino: Inter, and Literata, a warm serif, for titles.
+	 */
+	--code-font: 'JetBrains Mono Variable', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+	--ui-font: 'Inter Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
+	--display-font: 'Literata Variable', Georgia, serif;
+	--theme-note-font: var(--ui-font);
+	--note-font: var(--theme-note-font);
+
 	--radius-page: 28px;
 	/* the room the phone keeps for itself: the status bar above, the gesture bar below */
 	--safe-top: env(safe-area-inset-top, 0px);
 	--safe-bottom: env(safe-area-inset-bottom, 0px);
 	/* the height of a phone's screen */
 	--screen: 100dvh;
-	--shadow-float: 0 1px 2px rgba(16, 16, 22, 0.08), 0 6px 20px rgba(16, 16, 22, 0.14);
-	--shadow-menu: 0 0 0 1px rgba(16, 16, 22, 0.06), 0 12px 36px rgba(16, 16, 22, 0.28);
-	font-family: Roboto, system-ui, -apple-system, 'Segoe UI', sans-serif;
+	--shadow-float: 0 1px 2px rgba(34, 26, 19, 0.08), 0 6px 20px rgba(34, 26, 19, 0.14);
+	--shadow-menu: 0 0 0 1px rgba(34, 26, 19, 0.06), 0 12px 36px rgba(34, 26, 19, 0.26);
+	font-family: var(--ui-font);
 	font-size: 14px;
 	line-height: 1.4;
 	-webkit-font-smoothing: antialiased;
@@ -85,78 +97,164 @@
 
 :root[data-theme='dark'] {
 	color-scheme: dark;
-	--surface: #131317;
-	--elevated: #1e1e24;
-	--text: #ededf2;
-	--muted: #b4b4c0;
-	--faint: #8e8e9b;
-	--line: #2c2c34;
-	--chip: #25252c;
-	--handle: #4a4a55;
-	--neutral-container: #34343d;
-	--placeholder: #6e6e7a;
+	--surface: #16120f;
+	--elevated: #241e19;
+	--text: #f4ede5;
+	--muted: #c4b8ab;
+	--faint: #9a8d80;
+	--line: #2e2620;
+	--chip: #2b241e;
+	--handle: #4e443b;
+	--neutral-container: #3a3129;
 	--danger: #ff8a80;
-	--toast: #3a3a44;
-	--backdrop: #0d0d10;
-	--outline: #6e6e7a;
-	--accent: #e2e2e8;
-	--on-accent: #1b1b21;
+	--toast: #3d342c;
+	--backdrop: #110e0b;
+	--outline: #7e7266;
+	--accent: #e9d6bd;
+	--on-accent: #2b2019;
 	--shadow-float: 0 1px 2px rgba(0, 0, 0, 0.4), 0 6px 20px rgba(0, 0, 0, 0.45);
 	--shadow-menu: 0 0 0 1px rgba(255, 255, 255, 0.08), 0 12px 36px rgba(0, 0, 0, 0.6);
-	--tint: #34343d;
-	--tint-faint: #1e1e24;
-	--ink: #ededf2;
+	--tint: var(--neutral-container);
+	--tint-faint: var(--elevated);
+	--ink: var(--text);
+}
+
+/* Typewriter: paper and ink, no warmth and no tint, the page a little off white as a sheet; everything in Quattro */
+:root[data-app-theme='typewriter'] {
+	--frame: #1b1b1b;
+	--frame-text: #ededea;
+	--frame-on-pill: #141414;
+	--frame-pill-hover: #ededea;
+	--surface: #fbfbf8;
+	--elevated: #ffffff;
+	--text: #141414;
+	--muted: #474747;
+	--faint: #666666;
+	--line: #e7e7e2;
+	--chip: #f0f0eb;
+	--handle: #cfcfca;
+	--neutral-container: #e3e3de;
+	--toast: #1b1b1b;
+	--accent: #1b1b1b;
+	--on-accent: #fff;
+	--backdrop: #f2f2ee;
+	--outline: #8a8a86;
+	--scrim: rgba(20, 20, 20, 0.55);
+	--ui-font: 'iA Writer Quattro', ui-monospace, monospace;
+	--display-font: var(--ui-font);
+	--theme-note-font: var(--ui-font);
+}
+:root[data-app-theme='typewriter'][data-theme='dark'] {
+	--surface: #121212;
+	--elevated: #1e1e1e;
+	--text: #ededea;
+	--muted: #bdbdb9;
+	--faint: #8f8f8b;
+	--line: #2a2a2a;
+	--chip: #232323;
+	--handle: #474745;
+	--neutral-container: #333333;
+	--toast: #333333;
+	--accent: #ededea;
+	--on-accent: #141414;
+	--backdrop: #0c0c0c;
+	--outline: #777773;
+}
+
+/*
+ * Dracula's palette (draculatheme.com; MIT, static/licenses/Dracula-MIT.txt): its background, current line, foreground,
+ * the comments' blue-grey and the purple, lightened or darkened only where a text has to reach its contrast; Alucard,
+ * its light twin, in light. JetBrains Mono for titles, Inter.
+ */
+:root[data-app-theme='dracula'] {
+	--frame: #44475a;
+	--frame-text: #f8f8f2;
+	--frame-on-pill: #1f1f1f;
+	--frame-pill-hover: #f8f8f2;
+	--surface: #fffbeb;
+	--elevated: #ffffff;
+	--text: #1f1f1f;
+	--muted: #4f4a35;
+	--faint: #635d44;
+	--line: #ede8d2;
+	--chip: #f2eed9;
+	--handle: #cfcfde;
+	--neutral-container: #e6e2cc;
+	--toast: #2b2d3a;
+	--accent: #5235b0;
+	--on-accent: #fff;
+	--backdrop: #f5f0da;
+	--outline: #8c8670;
+	--danger: #b3261e;
+	--display-font: var(--code-font);
+}
+:root[data-app-theme='dracula'][data-theme='dark'] {
+	--surface: #282a36;
+	--elevated: #343746;
+	--text: #f8f8f2;
+	--muted: #c3c8e0;
+	--faint: #9aa4cc;
+	--line: #343746;
+	--chip: #383a4a;
+	--handle: #44475a;
+	--neutral-container: #44475a;
+	--toast: #44475a;
+	--accent: #bd93f9;
+	--on-accent: #191a21;
+	--backdrop: #21222c;
+	--outline: #7a84ae;
+	--danger: #ff8f8f;
+}
+
+/* the notes' typeface, chosen in Profile: the theme's unless another is */
+:root[data-note-font='system'] {
+	--note-font: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+}
+:root[data-note-font='inter'] {
+	--note-font: 'Inter Variable', system-ui, sans-serif;
+}
+:root[data-note-font='atkinson'] {
+	--note-font: 'Atkinson Hyperlegible Next Variable', system-ui, sans-serif;
+}
+:root[data-note-font='literata'] {
+	--note-font: 'Literata Variable', Georgia, serif;
+}
+:root[data-note-font='quattro'] {
+	--note-font: 'iA Writer Quattro', ui-monospace, monospace;
 }
 
 :root[data-theme='dark'] [style*='--main'] {
-	--tint: color-mix(in srgb, var(--main) 30%, #131317);
-	--tint-faint: color-mix(in srgb, var(--main) 14%, #131317);
+	--tint: color-mix(in srgb, var(--main) 30%, var(--surface));
+	--tint-faint: color-mix(in srgb, var(--main) 14%, var(--surface));
 	--ink: color-mix(in srgb, var(--main) 45%, white);
 }
 
-/* low colour: the frame is the page's grey, with the page's text, and its strong pill is the neutral accent */
+/* low colour (every theme but Fireworks): the frame is the page's grey, with the page's text, its strong pill the accent */
 :root[data-colour='low'] {
-	--frame: #f6f6f9;
-	--frame-raised: #e6e6ec;
-	--frame-strong: #e6e6ec;
-	--frame-deep: #ececf1;
-	--frame-text: #1b1b21;
-	--frame-muted: #4a4a55;
-	--frame-faint: #6b6b76;
-	--frame-outline: #8a8a96;
-	--frame-title: #1b1b21;
-	--frame-hover: rgba(0, 0, 0, 0.04);
-	--frame-pill: #2a2a33;
-	--frame-on-pill: #fff;
-	--frame-pill-hover: #3e3e48;
-	--frame-pill-faint: #c9c9d3;
-	--frame-strong-hover: #dcdce3;
+	--frame: var(--backdrop);
+	--frame-raised: var(--neutral-container);
+	--frame-strong: var(--neutral-container);
+	--frame-deep: var(--line);
+	--frame-text: var(--text);
+	--frame-muted: var(--muted);
+	--frame-faint: var(--faint);
+	--frame-outline: var(--outline);
+	--frame-title: var(--text);
+	--frame-hover: color-mix(in srgb, var(--text) 5%, transparent);
+	--frame-pill: var(--accent);
+	--frame-on-pill: var(--on-accent);
+	--frame-pill-hover: color-mix(in srgb, var(--accent) 88%, var(--surface));
+	--frame-pill-faint: var(--handle);
+	--frame-strong-hover: color-mix(in srgb, var(--neutral-container) 88%, var(--text));
 }
 
 /* before the app has read the theme (data-theme), the computer's: a dark one doesn't start with a white page */
 @media (prefers-color-scheme: dark) {
 	:root[data-colour='low']:not([data-theme]) {
-		--frame: #0d0d10;
+		--frame: #110e0b;
 	}
 }
 
-:root[data-colour='low'][data-theme='dark'] {
-	--frame: #0d0d10;
-	--frame-raised: #34343d;
-	--frame-strong: #34343d;
-	--frame-deep: #18181d;
-	--frame-text: #ededf2;
-	--frame-muted: #b4b4c0;
-	--frame-faint: #8e8e9b;
-	--frame-outline: #6e6e7a;
-	--frame-title: #ededf2;
-	--frame-hover: rgba(255, 255, 255, 0.05);
-	--frame-pill: #e2e2e8;
-	--frame-on-pill: #1b1b21;
-	--frame-pill-hover: #ffffff;
-	--frame-pill-faint: #4a4a55;
-	--frame-strong-hover: #3e3e48;
-}
 
 /*
  * The frame in the colour of the space shown (data-tint on .frame, with the space's tones: routes/+layout.svelte). On
@@ -164,7 +262,7 @@
  * as on Android (Space.header). In low colour the frame stays grey, and the space's name takes its colour.
  */
 :root:not([data-colour='low']) [data-tint] {
-	--frame: color-mix(in srgb, var(--dark) 46%, #24242c);
+	--frame: color-mix(in srgb, var(--dark) 46%, #241d17);
 	--frame-raised: color-mix(in srgb, var(--frame) 86%, white);
 	--frame-strong: color-mix(in srgb, var(--frame) 80%, white);
 	--frame-strong-hover: color-mix(in srgb, var(--frame) 74%, white);

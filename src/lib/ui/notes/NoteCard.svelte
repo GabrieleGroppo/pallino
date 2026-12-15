@@ -13,6 +13,7 @@
 	import { isDiagram } from '$lib/logic/notes/diagrams';
 	import { calloutLook } from '$lib/logic/notes/callouts';
 	import { listStyle, noteStats } from '$lib/logic/notes/NoteLanguage';
+	import { projectIconName } from '$lib/ui/projects/projectIcons';
 
 	let {
 		note,
@@ -94,13 +95,13 @@
 			{#each preview.blocks as b (b.line)}
 				<div
 					class="line"
-					class:todo={b.kind === 'Todo'}
+					class:todo={b.kind === 'Todo' || b.kind === 'Task'}
 					class:done={b.done}
 					class:heading={b.kind === 'H1' || b.kind === 'H2' || b.kind === 'H3'}
 					class:lead={b.kind === 'H1'}
 					style:padding-left={`${b.level * 14}px`}
 				>
-					{#if b.kind === 'Bullet'}•&nbsp;{:else if b.kind === 'Todo'}<span class="box" class:ticked={b.done}></span>{:else if b.kind === 'Numbered'}{b.marker}&nbsp;{/if}
+					{#if b.kind === 'Bullet'}•&nbsp;{:else if b.kind === 'Todo'}<span class="box" class:ticked={b.done}></span>{:else if b.kind === 'Task'}<span class="box round"></span>{:else if b.kind === 'Numbered'}{b.marker}&nbsp;{/if}
 					{#if isDiagram(b)}<NoteDiagram card source={b.raw ?? ''}>{@render code(b)}</NoteDiagram>
 					{:else if b.kind === 'Code'}{@render code(b)}
 					{:else if b.kind === 'Math'}<span class="formula" use:formula={b.raw ?? ''}>{@render code(b)}</span>
@@ -125,7 +126,7 @@
 		{/if}
 		{#if showSpace || project || progress}
 			<div class="where">
-				{#if showSpace || project}<span class="dot"></span><span class="place">{showSpace ? (space?.name ?? '') : ''}{showSpace && project ? ' · ' : ''}{project?.name ?? ''}</span>{/if}
+				{#if showSpace || project}<span class="dot"></span><span class="place">{showSpace ? (space?.name ?? '') : ''}{showSpace && project ? ' · ' : ''}{#if project}<span class="picon"><Icon name={projectIconName(project.icon)} size={13} /></span>{project.name}{/if}</span>{/if}
 				{#if progress}<span class="progress" aria-label={`${progress} ticked`}>{progress}</span>{/if}
 			</div>
 		{/if}
@@ -230,6 +231,10 @@
 	.box.ticked {
 		background: currentColor;
 	}
+	/* a task in the note: round, as a task's box is */
+	.box.round {
+		border-radius: 50%;
+	}
 	.line.done {
 		text-decoration: line-through;
 	}
@@ -274,7 +279,8 @@
 		font-weight: 700;
 	}
 	code {
-		font-family: ui-monospace, monospace;
+		font-family: var(--code-font);
+		font-variant-ligatures: none;
 		font-size: 12.5px;
 		white-space: pre-wrap;
 	}
@@ -418,5 +424,10 @@
 			user-select: none;
 			-webkit-user-drag: none;
 		}
+	}
+	.picon {
+		display: inline-flex;
+		vertical-align: -2px;
+		margin-right: 3px;
 	}
 </style>

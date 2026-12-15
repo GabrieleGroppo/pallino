@@ -76,6 +76,11 @@
 		editor?.edit(next, cursor, focus);
 	}
 
+	/** The text as the editor has it, and where its selection is (the cursor's place, nothing selected). */
+	export function current(): { text: string; from: number; to: number } | null {
+		return editor ? { text: editor.getText(), ...editor.selection() } : null;
+	}
+
 	/** The cursor in the text, where it was. */
 	export function focus() {
 		editor?.focus();

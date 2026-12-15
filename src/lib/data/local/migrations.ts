@@ -104,6 +104,8 @@ export const MIGRATIONS: Record<number, string[]> = {
 		'ALTER TABLE `tasks` ADD COLUMN `updated_at` TEXT',
 		'CREATE TABLE IF NOT EXISTS `task_sync` (`task_id` TEXT NOT NULL, `base_revision` INTEGER NOT NULL, `updated_at` TEXT NOT NULL, `deleted_at` TEXT, `pending` INTEGER NOT NULL, `raw` TEXT, `who` TEXT, `error` TEXT, PRIMARY KEY(`task_id`))'
 	],
+	// 16: the icon of a project; the projects there are get the one their name suggests, as a new one does
+	15: ["ALTER TABLE `projects` ADD COLUMN `icon` TEXT NOT NULL DEFAULT ''", "UPDATE `projects` SET `icon` = pallino_project_icon(`name`)"],
 	// 15: the pictures of the notes in the spaces on the account
 	14: [
 		'CREATE TABLE IF NOT EXISTS `blob_sync` (`hash` TEXT NOT NULL, `space_id` TEXT NOT NULL, `file` TEXT NOT NULL, `state` TEXT NOT NULL, `wanted` INTEGER NOT NULL, `width` INTEGER NOT NULL, `height` INTEGER NOT NULL, `bytes` INTEGER NOT NULL, `error` TEXT, `updated_at` TEXT NOT NULL, PRIMARY KEY(`hash`, `space_id`))'

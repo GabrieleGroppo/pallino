@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { addTasks, lockNote, markdownMode, openSpace, start, TODAY, unlockNote } from './helpers';
+import { addTasks, fireworks, lockNote, markdownMode, openSpace, start, TODAY, unlockNote } from './helpers';
 
 test.describe('Welcome', () => {
 	test('signing in asks only for the account, not for a name', async ({ page }) => {
@@ -779,6 +779,27 @@ test.describe('Spaces', () => {
 });
 
 test.describe('Projects and the keyboard', () => {
+	test('a project has the icon its name suggests, and another picked in its space', async ({ page }) => {
+		await start(page);
+		const uni = await openSpace(page, 'University');
+		const icon = uni.getByRole('button', { name: 'Icon of Thesis' });
+		await icon.click();
+		const grid = uni.getByRole('radiogroup', { name: 'Icon of Thesis' });
+		await expect(grid.getByRole('radio', { name: 'school' })).toHaveAttribute('aria-checked', 'true');
+		await grid.getByRole('radio', { name: 'rocket' }).click();
+		await expect(grid).toHaveCount(0);
+		// a new one gets the one its name suggests
+		const add = uni.getByRole('textbox', { name: 'Add a project' });
+		await add.fill('Viaggio a Lisbona');
+		await add.press('Enter');
+		await uni.getByRole('button', { name: 'Icon of Viaggio a Lisbona' }).click();
+		await expect(uni.getByRole('radio', { name: 'travel' })).toHaveAttribute('aria-checked', 'true');
+		await page.keyboard.press('Escape');
+		await page.reload();
+		await (await openSpace(page, 'University')).getByRole('button', { name: 'Icon of Thesis' }).click();
+		await expect(page.getByRole('radio', { name: 'rocket' })).toHaveAttribute('aria-checked', 'true');
+	});
+
 	test('a deleted project goes to the trash, and Undo gives it back to its tasks', async ({ page }) => {
 		await start(page);
 		const uni = await openSpace(page, 'University');
@@ -805,10 +826,11 @@ test.describe('Projects and the keyboard', () => {
 	});
 });
 
-test.describe('Colour', () => {
-	test('grey frame and headers, the space’s colour on its marks; High colour brings it back, kept after a reload', async ({ page }) => {
+test.describe('Themes', () => {
+	test('grey frame and headers, the space’s colour on its marks; Fireworks brings it back, kept after a reload', async ({ page }) => {
 		await start(page);
 		await expect(page.locator('html')).toHaveAttribute('data-colour', 'low');
+		await expect(page.locator('html')).toHaveAttribute('data-app-theme', 'pallino');
 		await page.goto('/notes');
 		await page.locator('[data-note][aria-label="Thesis ideas"]').click();
 		const pane = page.getByRole('article', { name: 'Thesis ideas' });
@@ -820,48 +842,55 @@ test.describe('Colour', () => {
 			probe.remove();
 			return c;
 		});
+		// Pallino's paper
+		expect(backdrop).toBe('rgb(244, 238, 230)');
 		await expect(pane).toHaveCSS('background-color', backdrop);
 		// Pin is in ⋯ (0.23): the lock, lit when the note is only read, is in its colour as Pin was
 		await pane.getByRole('button', { name: 'Lock: read only' }).click();
 		await expect(pane.getByRole('button', { name: 'Unlock to write' })).toHaveCSS('background-color', 'rgb(47, 95, 208)');
 		await page.goto('/profile');
-		const colour = page.getByRole('radiogroup', { name: 'Colour' });
-		await expect(colour.getByRole('radio', { name: 'Low' })).toHaveAttribute('aria-checked', 'true');
-		await colour.getByRole('radio', { name: 'High', exact: true }).click();
-		await expect(page.locator('html')).not.toHaveAttribute('data-colour', /./);
+		const themes = page.getByRole('radiogroup', { name: 'Theme' });
+		await expect(themes.getByRole('radio', { name: 'Pallino' })).toHaveAttribute('aria-checked', 'true');
+		// Material You is the phone's wallpaper's: not offered on a computer
+		await expect(themes.getByRole('radio')).toHaveText(['Pallino', 'Typewriter', 'Fireworks', 'Dracula']);
+		await themes.getByRole('radio', { name: 'Fireworks' }).click();
+		await expect(page.locator('html')).toHaveAttribute('data-colour', 'extra');
 		await page.reload();
-		await expect(page.locator('html')).not.toHaveAttribute('data-colour', /./);
-		await colour.getByRole('radio', { name: 'Low' }).click();
+		await expect(page.locator('html')).toHaveAttribute('data-colour', 'extra');
+		await themes.getByRole('radio', { name: 'Pallino' }).click();
 		await expect(page.locator('html')).toHaveAttribute('data-colour', 'low');
 	});
 
-	test('High colour keeps the notes on the grey; Extra high puts them on a shade of their space', async ({ page }) => {
+	test('Fireworks puts the notes on a shade of their space', async ({ page }) => {
 		await start(page);
-		await page.goto('/profile');
-		const colour = page.getByRole('radiogroup', { name: 'Colour' });
-		await colour.getByRole('radio', { name: 'High', exact: true }).click();
 		await page.goto('/notes');
 		const card = page.locator('[data-note][aria-label="Thesis ideas"]');
-		const chip = await card.evaluate((el) => {
-			const probe = document.createElement('div');
-			probe.style.background = 'var(--chip)';
-			el.parentElement!.append(probe);
-			const c = getComputedStyle(probe).backgroundColor;
-			probe.remove();
-			return c;
-		});
-		await expect(card).toHaveCSS('background-color', chip);
 		await expect(card).toHaveCSS('background-image', 'none');
-
-		await page.goto('/profile');
-		await colour.getByRole('radio', { name: 'Extra high' }).click();
-		await expect(page.locator('html')).toHaveAttribute('data-colour', 'extra');
-		await page.reload();
-		await expect(colour.getByRole('radio', { name: 'Extra high' })).toHaveAttribute('aria-checked', 'true');
+		await fireworks(page);
 		await page.goto('/notes');
 		await expect(card).toHaveCSS('background-image', /linear-gradient/);
 		await card.click();
 		await expect(page.getByRole('article', { name: 'Thesis ideas' })).toHaveCSS('background-image', /linear-gradient/);
+	});
+
+	test('a theme has its colours and typefaces, and notes the one chosen', async ({ page }) => {
+		await start(page);
+		const font = (v: string) =>
+			page.evaluate((name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim(), v);
+		expect(await font('--ui-font')).toContain('Inter Variable');
+		await expect(page.getByRole('heading', { level: 1 })).toHaveCSS('font-family', /Literata Variable/);
+		await page.goto('/profile');
+		await page.getByRole('radiogroup', { name: 'Theme' }).getByRole('radio', { name: 'Typewriter' }).click();
+		await expect(page.locator('html')).toHaveAttribute('data-app-theme', 'typewriter');
+		await expect(page.locator('body')).toHaveCSS('font-family', /iA Writer Quattro/);
+		await page.getByRole('radiogroup', { name: 'Note font' }).getByRole('radio', { name: 'Literata' }).click();
+		await expect(page.locator('html')).toHaveAttribute('data-note-font', 'literata');
+		await page.goto('/notes');
+		await page.locator('[data-note][aria-label="Thesis ideas"]').click();
+		await expect(page.locator('.preview, .cm-scroller').first()).toHaveCSS('font-family', /Literata Variable/);
+		// kept for the first paint of the next visit, before the settings are read
+		await page.reload();
+		await expect(page.locator('html')).toHaveAttribute('data-app-theme', 'typewriter');
 	});
 });
 

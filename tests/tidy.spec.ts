@@ -53,12 +53,19 @@ test('Tidy, on screen by the send button, makes the task what the AI reads, in i
 	await add.getByRole('menuitemradio', { name: 'Personal' }).click();
 	const field = add.getByRole('textbox', { name: 'Task' });
 	await field.fill(written);
-
-	// without a key it says where to put one
+	// with AI off (Profile → AI), Add has no Tidy
 	const tidy = add.getByRole('button', { name: 'Tidy', exact: true });
+	await expect(tidy).toHaveCount(0);
+	await add.getByRole('button', { name: 'Close' }).click();
+	await page.goto('/profile');
+	await page.getByRole('radiogroup', { name: 'AI' }).getByRole('radio', { name: 'Cloud' }).click();
+
+	// in the cloud without a key, it says where to put one
+	add = await openAdd(page);
+	await expect(field).toHaveValue(written);
 	await expect(tidy).toBeVisible();
 	await tidy.click();
-	await expect(add.getByRole('status')).toContainText('add your Google AI Studio key in Profile → Tidy');
+	await expect(add.getByRole('status')).toContainText('add your Google AI Studio key in Profile → AI');
 	await add.getByRole('button', { name: 'Profile', exact: true }).click();
 	await expect(page).toHaveURL(/\/profile#tidy$/);
 

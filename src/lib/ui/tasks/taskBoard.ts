@@ -1,3 +1,4 @@
+import { projectIconName } from '$lib/ui/projects/projectIcons';
 import type { SpaceId, TaskId } from '$lib/data/ids';
 import type { Project } from '$lib/data/projects/Project';
 import type { Space } from '$lib/data/spaces/Space';
@@ -31,6 +32,8 @@ export interface BoardCard {
 	/** In "all spaces": the space's name on it. */
 	showSpace: boolean;
 	projectName: string | null;
+	/** The icon of its project's (Icon.svelte's name), with [projectName]. */
+	projectIcon: string;
 	/** Its subtasks' [done, total], when it has some. */
 	progress: [number, number] | null;
 	/** A subtask: its parent's title. */
@@ -143,7 +146,7 @@ function columnsOf(input: BoardInputs, present: Set<string>): BoardColumn[] {
 				...shownSpaces.flatMap((s) =>
 					projects
 						.filter((p) => p.space === s.id)
-						.map((p) => col(p.id, p.name, 'folder', { sub: space ? '' : (byId.get(p.space)?.name ?? ''), space: s }))
+						.map((p) => col(p.id, p.name, projectIconName(p.icon), { sub: space ? '' : (byId.get(p.space)?.name ?? ''), space: s }))
 				)
 			];
 		}
@@ -210,6 +213,7 @@ export function taskBoard(input: BoardInputs): BoardColumn[] {
 	const { group, visible, all, spaces, projects, space, projectPicked, today, now } = input;
 	const spaceById = new Map(spaces.map((s) => [s.id, s]));
 	const projectNames = new Map(projects.map((p) => [p.id as string, p.name]));
+	const projectIcons = new Map(projects.map((p) => [p.id as string, p.icon]));
 	// each task's place in its column, and the columns as indexes of [visible]: numbers, not an object for each task
 	const at = new Float64Array(visible.length);
 	const keyed = new Map<string, number[]>();
@@ -236,6 +240,7 @@ export function taskBoard(input: BoardInputs): BoardColumn[] {
 			space: spaceById.get(t.space)!,
 			showSpace: space == null,
 			projectName: !projectPicked && group !== 'project' && t.projectId ? (projectNames.get(t.projectId) ?? null) : null,
+			projectIcon: projectIconName(t.projectId ? projectIcons.get(t.projectId) : null),
 			progress: progress.get(t.id) ?? null,
 			parentTitle: t.parentId ? (byId.get(t.parentId)?.title ?? null) : null,
 			inProgress: statusAt(t, now) === 'InProgress'

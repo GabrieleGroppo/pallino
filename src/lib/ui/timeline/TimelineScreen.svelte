@@ -26,6 +26,7 @@
 	import DayPicker from './DayPicker.svelte';
 	import TimelineTask from './TimelineTask.svelte';
 	import { TimelineViewModel } from './TimelineViewModel.svelte';
+	import { projectIconName } from '$lib/ui/projects/projectIcons';
 
 	/**
 	 * A day from the top down (TimelineScreen.kt), a view of Tasks beside its list and its board (taskView): what is to be
@@ -42,6 +43,13 @@
 	/** [id] opened whole, in Tasks' list. */
 	const listHref = (id: TaskId) => inList(taskHref(scope, id));
 	const s = $derived(vm.uiState);
+	/** Where the day is of, when it is of a space or a project: "Nothing to do in Thesis". */
+	const place = $derived.by(() => {
+		if (s.showingAll || scope.space == null) return null;
+		if (scope.inbox) return 'Inbox';
+		if (scope.project) return s.projectNames.get(scope.project) ?? null;
+		return s.spaces.get(scope.space)?.name ?? null;
+	});
 	const plan = $derived(s.plan);
 	const isToday = $derived(plan.day === s.today);
 	const nowTime = $derived(timeOfMoment(s.now));
@@ -156,6 +164,10 @@
 		<Chip icon="chevronRight" label="Next day" onclick={() => vm.pick(plan.day + 1)} />
 	{/snippet}
 	{#snippet actions()}
+		<!-- the eye: the day of every space, whatever is chosen in the sidebar (kept, as on the phone since 0.27) -->
+		{#if scope.space != null || s.showingAll}
+			<Chip icon="eye" label={s.showingAll ? 'Restore the sidebar choice' : 'Show all spaces on Timeline'} pressed={s.showingAll} onclick={() => void vm.setShowAll(!s.showingAll)} />
+		{/if}
 		<!-- on a phone the views are in the ⋯ (PageHeader) -->
 		{#if !phone.current}<TaskViews view="timeline" />{/if}
 	{/snippet}
@@ -181,8 +193,8 @@
 	<!-- svelte-ignore a11y_no_noninteractive_tabindex (it scrolls, and has nothing else to hold the keyboard when the day is empty) -->
 	<div class="scroll" tabindex="0" role="region" aria-label={`Plan of ${dateLabel(plan.day)}`} data-ready={s.loaded ? 'true' : undefined} onscroll={(e) => (collapsed = titleGone(e.currentTarget, collapsed))}>
 		{#if s.loaded}
-			{#if plan.isEmpty}
-				<p class="empty">Nothing to do on this day.<br />A task with a day and a time shows here as a block: “tomorrow 9am ~1h”.</p>
+			{#if plan.isEmpty && plan.blocks.length === 0}
+				<p class="empty">Nothing to do {place ? `in ${place} ` : ''}on this day.<br />A task with a day and a time shows here as a block: “tomorrow 9am ~1h”.</p>
 			{:else}
 				<div class="columns" class:both={plan.anytime.length > 0}>
 					{#if plan.anytime.length > 0}
@@ -219,7 +231,7 @@
 									{#if item.kind === 'block'}
 										{@const t = item.task}
 										{@const on = going(item)}
-										<li class="block" class:done={t.done} class:going={on} class:selected={t.id === selectedId} style={spaceStyle(s.spaces.get(t.space))} style:--tall={`${height(item)}px`}>
+										<li class="block" class:done={t.done} class:going={on} class:elsewhere={item.elsewhere} class:selected={t.id === selectedId} style={spaceStyle(s.spaces.get(t.space))} style:--tall={`${height(item)}px`}>
 											<div class="times">
 												<span>{short(item.start)}<small>{half(item.start)}</small></span>
 												{#if item.minutes != null && height(item) >= 72}<span class="end">{short(item.end)}<small>{half(item.end)}</small></span>{/if}
@@ -240,7 +252,8 @@
 													{#if item.overlaps}<span class="late"><Icon name="warning" size={14} />Overlaps</span>{/if}
 												</span>
 											</a>
-											{@render tick(t)}
+											<!-- one outside what is shown is there for the time it takes: ticked where it is shown -->
+											{#if !item.elsewhere}{@render tick(t)}{/if}
 										</li>
 									{:else if item.kind === 'free'}
 										<li class="free" style:--tall={`${Math.min(72, Math.max(36, item.minutes / 3))}px`}>
@@ -328,7 +341,7 @@
 	{@const project = t.projectId ? s.projectNames.get(t.projectId) : undefined}
 	{@const parent = s.parentTitles.get(t.id)}
 	<span class="space"><span class="dot"></span>{s.spaces.get(t.space)?.name ?? ''}</span>
-	{#if project}<span class="space"><Icon name="folder" size={14} />{project}</span>{/if}
+	{#if project}<span class="space"><Icon name={projectIconName(t.projectId ? s.projectIcons.get(t.projectId) : null)} size={14} />{project}</span>{/if}
 	{#if parent}<span><Icon name="subtask" size={14} />Part of “{parent}”</span>{/if}
 	{#if t.prio < 4}<span class="prio"><Icon name="flag" size={14} />{prioMarks(t.prio)}</span>{/if}
 {/snippet}
@@ -402,6 +415,14 @@
 		line-height: 22px;
 		font-weight: 500;
 		overflow-wrap: anywhere;
+	}
+	/* outside what is shown: there for the time it takes, out of the way; a clash still reads */
+	.block.elsewhere .title {
+		font-weight: 400;
+		color: var(--faint);
+	}
+	.block.elsewhere .pill {
+		opacity: 0.4;
 	}
 	.done .title {
 		color: var(--faint);

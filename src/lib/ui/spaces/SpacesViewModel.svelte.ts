@@ -88,6 +88,10 @@ export class SpacesViewModel {
 		return (await this.app.projects.ensure(space, name)) != null;
 	}
 
+	setProjectIcon(id: ProjectId, icon: string) {
+		return this.app.projects.setIcon(id, icon);
+	}
+
 	renameProject(id: ProjectId, name: string) {
 		return this.app.projects.rename(id, name);
 	}

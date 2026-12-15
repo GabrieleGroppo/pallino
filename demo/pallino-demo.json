@@ -39,22 +39,26 @@
     {
       "id": "0b6e3d52-8c1f-4a7e-a2d9-5f4c3b2a1e01",
       "space": "5e0a1c2d-0000-4000-8000-000000000001",
-      "name": "Thesis"
+      "name": "Thesis",
+      "icon": "school"
     },
     {
       "id": "0b6e3d52-8c1f-4a7e-a2d9-5f4c3b2a1e02",
       "space": "5e0a1c2d-0000-4000-8000-000000000001",
-      "name": "Exams"
+      "name": "Exams",
+      "icon": "school"
     },
     {
       "id": "0b6e3d52-8c1f-4a7e-a2d9-5f4c3b2a1e03",
       "space": "5e0a1c2d-0000-4000-8000-000000000002",
-      "name": "Paperwork"
+      "name": "Paperwork",
+      "icon": "briefcase"
     },
     {
       "id": "0b6e3d52-8c1f-4a7e-a2d9-5f4c3b2a1e04",
       "space": "5e0a1c2d-0000-4000-8000-000000000003",
-      "name": "Charity dinner"
+      "name": "Charity dinner",
+      "icon": "heart"
     }
   ],
   "places": [
