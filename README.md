@@ -5,7 +5,8 @@ A good looking task app.
 Pallino è un'app Android, nativa (Kotlin e Jetpack Compose), per task e note divisi in spazi: Università, Personale,
 un'associazione. È **offline first**: tutto sta in un database sul telefono e funziona senza account. **Pallino
 Cloud**, facoltativo, sincronizza spazi, progetti, note e task tra dispositivi e persone, anche su un server proprio.
-È in beta (versioni `0.x`).
+È in beta (versioni `0.x`). Il codice del server, [pallino-cloud](https://github.com/GabrieleGroppo/pallino-cloud), non è
+ancora pubblico.
 
 | Add | Tasks | Focus | Timeline |
 |---|---|---|---|
@@ -35,8 +36,8 @@ La guida completa, funzione per funzione, è in [docs/FEATURES.md](docs/FEATURES
 Serve **Android 8.0** o successivo; Material You richiede Android 12.
 
 1. **Scarica l'APK** dall'ultima [Release](../../releases/latest) del repository: `pallino-<versione>-build<N>.apk`.
-   Il repository è privato, quindi serve un account GitHub con accesso. Chi non ce l'ha può chiedere un invito a
-   **Firebase App Distribution**: arriva per email, e l'app *Firebase App Tester* installa e aggiorna Pallino.
+   In alternativa si può chiedere un invito a **Firebase App Distribution**: arriva per email, e l'app *Firebase App
+   Tester* installa e aggiorna Pallino.
 2. **Aprilo dal telefono.** La prima volta Android chiede di consentire l'installazione da quella fonte (il browser o
    l'app File): consentila e torna indietro.
 3. **Al primo avvio** scegli *Offline* (nessun account, tutto sul telefono) oppure *Pallino Cloud*. Per provarlo con
