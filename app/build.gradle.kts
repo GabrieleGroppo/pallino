@@ -54,10 +54,10 @@ android {
         applicationId = pallinoApplicationId
         minSdk = 26
         targetSdk = 36
-        versionCode = 33
+        versionCode = 34
         // SemVer, set by scripts/release.sh. CI adds its build number as build metadata (-PbuildNumber=…, "+build.N"),
         // so each published APK says which one it is
-        versionName = "0.27.0" + (project.findProperty("buildNumber")?.let { "+build.$it" } ?: "")
+        versionName = "0.28.0" + (project.findProperty("buildNumber")?.let { "+build.$it" } ?: "")
     }
 
     flavorDimensions += "push"
