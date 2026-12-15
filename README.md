@@ -1,12 +1,32 @@
-# pallino
+<div align="center">
 
-A good looking task app.
+<img src="pallino-icon/svg/icon-rounded.svg" width="128" height="128" alt="L'icona di Pallino">
+
+# Pallino
+
+**Note e task, offline first, per Android.**<br>
+Markdown, task divise in spazi, Focus e sync facoltativa su un server tuo.
+
+[![Release](https://img.shields.io/github/v/release/GabrieleGroppo/pallino?label=release&color=CBAE8B)](https://github.com/GabrieleGroppo/pallino/releases/latest)
+[![Build](https://github.com/GabrieleGroppo/pallino/actions/workflows/build-apk.yml/badge.svg?branch=main)](https://github.com/GabrieleGroppo/pallino/actions/workflows/build-apk.yml)
+[![License: AGPL v3](https://img.shields.io/badge/license-AGPL--3.0--or--later-3B2F25)](LICENSE)
+[![Android 8.0+](https://img.shields.io/badge/Android-8.0%2B-3DDC84?logo=android&logoColor=white)](#installare-pallino-su-android)
+[![Kotlin](https://img.shields.io/badge/Kotlin-Jetpack%20Compose-7F52FF?logo=kotlin&logoColor=white)](docs/MVVM.md)
+[![Website](https://img.shields.io/badge/web-pallino.me-CBAE8B)](https://pallino.me)
+
+[**Sito**](https://pallino.me) · [**Documentazione**](https://pallino.me/docs) · [**Scarica l'APK**](https://github.com/GabrieleGroppo/pallino/releases/latest) · [Guida completa](docs/FEATURES.md) · [Contribuire](CONTRIBUTING.md)
+
+</div>
+
+---
 
 Pallino è un'app Android, nativa (Kotlin e Jetpack Compose), per task e note divisi in spazi: Università, Personale,
 un'associazione. È **offline first**: tutto sta in un database sul telefono e funziona senza account. **Pallino
 Cloud**, facoltativo, sincronizza spazi, progetti, note e task tra dispositivi e persone, anche su un server proprio.
-È in beta (versioni `0.x`). Il server self-hostable di Pallino Cloud sarà rilasciato open source nelle
-prossime settimane.
+È in beta (versioni `0.x`).
+
+> [!NOTE]
+> Il server self-hostable di Pallino Cloud sarà rilasciato open source nelle prossime settimane.
 
 | Add | Tasks | Focus | Timeline |
 |---|---|---|---|
@@ -58,6 +78,7 @@ Senza la chiave di release l'APK è firmato con quella di debug. Build, test, re
 
 ## Documentazione
 
+- [pallino.me/docs](https://pallino.me/docs): la documentazione di base, sul sito.
 - [FEATURES.md](docs/FEATURES.md): tutte le funzioni, schermata per schermata.
 - [DEVELOPMENT.md](docs/DEVELOPMENT.md): compilare, provare, branch, versioni, release, CI e firma.
 - [MVVM.md](docs/MVVM.md): l'architettura e il database. [SYNC.md](docs/SYNC.md): Pallino Cloud e il server proprio.
