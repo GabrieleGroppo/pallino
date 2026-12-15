@@ -5,8 +5,8 @@ A good looking task app.
 Pallino è un'app Android, nativa (Kotlin e Jetpack Compose), per task e note divisi in spazi: Università, Personale,
 un'associazione. È **offline first**: tutto sta in un database sul telefono e funziona senza account. **Pallino
 Cloud**, facoltativo, sincronizza spazi, progetti, note e task tra dispositivi e persone, anche su un server proprio.
-È in beta (versioni `0.x`). Il codice del server, [pallino-cloud](https://github.com/GabrieleGroppo/pallino-cloud), non è
-ancora pubblico.
+È in beta (versioni `0.x`). Il server self-hostable di Pallino Cloud sarà rilasciato open source nelle
+prossime settimane.
 
 | Add | Tasks | Focus | Timeline |
 |---|---|---|---|
@@ -65,6 +65,7 @@ Senza la chiave di release l'APK è firmato con quella di debug. Build, test, re
   [LOCAL_AI.md](docs/LOCAL_AI.md): cosa si scrive nelle note e l'AI sul telefono.
 - [BETA.md](docs/BETA.md), [BACKLOG.md](docs/BACKLOG.md), [BUGS.md](docs/BUGS.md),
   [PLAY-STORE.md](docs/PLAY-STORE.md): cosa manca.
+- [CONTRIBUTING.md](CONTRIBUTING.md): come contribuire. [SECURITY.md](SECURITY.md): come segnalare una vulnerabilità.
 - [CHANGELOG.md](CHANGELOG.md): cosa porta ogni versione. L'icona è in [pallino-icon](pallino-icon/README.md).
 
 ## Licenza
