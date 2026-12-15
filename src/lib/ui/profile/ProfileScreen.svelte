@@ -204,7 +204,18 @@
 		</section>
 
 		<section id="tidy">
-			<h2>Tidy</h2>
+			<h2>AI</h2>
+			<span class="field" id="ai-mode-label">AI</span>
+			<div class="seg" role="radiogroup" aria-labelledby="ai-mode-label">
+				{#each [['Off', 'Off'], ['OnDevice', 'On the phone'], ['Cloud', 'Cloud']] as const as [id, label] (id)}
+					<button role="radio" aria-checked={s.settings.aiMode === id} onclick={() => vm.update((x) => ({ ...x, aiMode: id }))}>{label}</button>
+				{/each}
+			</div>
+			<p class="help">
+				One choice for every step, as on the phone.
+				{#if s.settings.aiMode === 'OnDevice'}The phone uses its own model; a computer hasn't it, so AI is off here.{:else if s.settings.aiMode === 'Off'}Tasks are read by Add's rules alone.{:else}With your Google AI Studio key, from this browser.{/if}
+			</p>
+			{#if s.settings.aiMode === 'Cloud'}
 			<p class="help">
 				<Icon name="sparkle" size={14} /> <b>Tidy</b>, on Add, has AI put a task in order and in its place: “devo ritirare il pane domani alle 7” becomes
 				“Ritira il pane”, tomorrow at 7, in the space and project it belongs in. It runs on Google's Gemini with your own Google AI Studio key: what you
@@ -261,6 +272,7 @@
 					{/each}
 				</div>
 				<p class="help">The reading a task gets as it is saved (“per lunedì”: a day for the rules, a deadline for the AI). With Rules it stays as you wrote it.</p>
+			{/if}
 			{/if}
 		</section>
 

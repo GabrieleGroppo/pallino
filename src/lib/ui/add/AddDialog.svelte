@@ -44,6 +44,7 @@
 	import SpaceIcon from '$lib/ui/spaces/SpaceIcon.svelte';
 	import { spaceStyle } from '$lib/ui/theme/palettes';
 	import AddGuide from './AddGuide.svelte';
+	import { projectIconName } from '$lib/ui/projects/projectIcons';
 
 	type Mode = AddMode;
 	/**
@@ -698,6 +699,8 @@
 
 	const tidied = $derived(current === 'task' && asWritten != null);
 	const busyTidying = $derived(current === 'task' && tidying != null && tidying.written === text);
+	/** AI is in the cloud (Profile → AI): only then is Tidy on Add, as on the phone where AI is ready. */
+	const aiCloud = $derived(settingsFromRows(values).aiMode === 'Cloud');
 	const canTidy = $derived(current === 'task' && !busyTidying && (tidied || !!parse));
 
 	$effect(() => {
@@ -792,7 +795,7 @@
 	 */
 	async function tidyOnSave(saved: Task, written: string) {
 		// off, or no key: Tidy isn't even loaded
-		if (!settingsFromRows(values).tidyOnSave || !aiKeyReady) return;
+		if (!aiCloud || !settingsFromRows(values).tidyOnSave || !aiKeyReady) return;
 		const tidy = await app.tidy();
 		const { on, aiWins } = await tidy.onSave();
 		if (!on) return;
@@ -907,7 +910,7 @@
 							name: null,
 							items: [
 								{ label: 'Inbox', icon: 'inbox', on: !written && project == null, act: () => setProject(null) },
-								...projects.map((x) => ({ label: x.name, icon: 'folder', on: written == null && project?.id === x.id, act: () => setProject(x.id) }))
+								...projects.map((x) => ({ label: x.name, icon: projectIconName(x.icon), on: written == null && project?.id === x.id, act: () => setProject(x.id) }))
 							]
 						}
 					]
@@ -1136,7 +1139,7 @@
 			} else if ((e.ctrlKey || e.metaKey) && e.key === '/') {
 				e.preventDefault();
 				guideOpen = true;
-			} else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'j' && current === 'task') {
+			} else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'j' && current === 'task' && aiCloud) {
 				e.preventDefault();
 				void tidyNow();
 			} else if (e.key === 'Escape' && (opened || spaceMenu)) {
@@ -1330,7 +1333,7 @@
 						title="Project"
 						onmousedown={(e) => e.preventDefault()}
 						onclick={() => (opened = opened === 'project' ? null : 'project')}
-						><Icon name={project || written ? 'folder' : 'inbox'} size={18} /><span class="value">{written ?? project?.name ?? 'Inbox'}</span></button
+						><Icon name={project ? projectIconName(project.icon) : written ? 'folder' : 'inbox'} size={18} /><span class="value">{written ?? project?.name ?? 'Inbox'}</span></button
 					>
 				{/if}
 				{#if current === 'task'}
@@ -1354,8 +1357,8 @@
 					<div class="format"><FormatBar state={formatting} busy={adding} oncommand={(c) => noteEditor?.format(c)} onpictures={addPictures} /></div>
 				{/if}
 			</div>
-			{#if current === 'task'}
-				<!-- Tidy: always on screen, by the send button; lit once the task is what it made of it, then As written -->
+			{#if current === 'task' && aiCloud}
+				<!-- Tidy: with AI in the cloud, by the send button; lit once the task is what it made of it, then As written -->
 				<button
 					type="button"
 					class="tidy"

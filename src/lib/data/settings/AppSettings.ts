@@ -85,6 +85,11 @@ export interface AppSettings {
 	/** Timeline shows the tasks assigned to someone else in the spaces you own (logic/tasks/othersTasks.ts). */
 	othersTasks: boolean;
 	notesLayout: NotesLayout;
+	/**
+	 * AI off, on the phone (OnDevice: here it is as off, a computer hasn't the phone's model) or in the cloud with the
+	 * user's key: one choice for every step (data/ai/AiMode.kt, "aiMode").
+	 */
+	aiMode: AiMode;
 	/** Every task written on Add is tidied by AI once it is saved, not only with Tidy (Android's "tidyOnSave"). */
 	tidyOnSave: boolean;
 	/**
@@ -107,9 +112,27 @@ export const DEFAULT_SETTINGS: AppSettings = {
 	webReminders: false,
 	othersTasks: false,
 	notesLayout: 'grid',
+	aiMode: 'Off',
 	tidyOnSave: false,
 	tidyAiWins: false
 };
+
+export type AiMode = 'Off' | 'OnDevice' | 'Cloud';
+
+/** The steps AI does on the phone (data/ai/AiStep.kt): with AI in the cloud, all of them are there. */
+const AI_STEPS = ['TaskExtraction', 'PhotoText', 'TaskTidy'];
+
+/**
+ * The choice saved as [value]. Without one, as earlier versions left their settings (AiMode.read): any step sent to
+ * the cloud ([cloudSteps], names joined by commas) is the cloud, AI extraction or tidying every task saved is the
+ * phone, else off.
+ */
+export function readAiMode(value: string | undefined, extractionMode: string | undefined, cloudSteps: string | undefined, tidyOnSave: boolean): AiMode {
+	if (value === 'Off' || value === 'OnDevice' || value === 'Cloud') return value;
+	if ((cloudSteps ?? '').split(',').some((s) => AI_STEPS.includes(s))) return 'Cloud';
+	if (extractionMode === 'Ai' || extractionMode === 'LocalAi' || tidyOnSave) return 'OnDevice';
+	return 'Off';
+}
 
 /** "GG" for Gabriele Groppo: the avatar in the sidebar and in Profile. */
 export function initialsOf(s: AppSettings): string {
@@ -132,6 +155,10 @@ export function settingsToRows(s: AppSettings): Record<string, string> {
 		webReminders: String(s.webReminders),
 		othersTasks: String(s.othersTasks),
 		notesLayout: s.notesLayout,
+		aiMode: s.aiMode,
+		// as earlier versions read it, for a backup restored there
+		extractionMode: s.aiMode === 'Off' ? 'Rules' : 'Ai',
+		aiCloudSteps: s.aiMode === 'Cloud' ? AI_STEPS.join(',') : '',
 		tidyOnSave: String(s.tidyOnSave),
 		tidyAiWins: String(s.tidyAiWins)
 	};
@@ -153,6 +180,7 @@ export function settingsFromRows(rows: Record<string, string>): AppSettings {
 		webReminders: rows.webReminders === 'true',
 		othersTasks: rows.othersTasks === 'true',
 		notesLayout: rows.notesLayout === 'list' ? 'list' : 'grid',
+		aiMode: readAiMode(rows.aiMode, rows.extractionMode, rows.aiCloudSteps, rows.tidyOnSave === 'true'),
 		tidyOnSave: rows.tidyOnSave === 'true',
 		tidyAiWins: rows.tidyAiWins === 'true'
 	};

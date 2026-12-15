@@ -96,6 +96,10 @@ export function app(): AppContainer {
 	// what no note shows any more, once the app is at rest; one tab does it
 	db.onLeader(() => void setTimeout(() => void attachments.forgetUnused().catch(() => 0), 30_000));
 	const aiKey = new BrowserAiKeyStore();
+	// a key saved before AI was one choice (0.25): AI is in the cloud, as Tidy was
+	void store.settings.current().then((rows) => {
+		if (rows.aiMode == null && aiKey.load()) void settings.update((s) => ({ ...s, aiMode: 'Cloud' }));
+	});
 	let tidy: Promise<TidyTask> | undefined;
 	container = {
 		db,
