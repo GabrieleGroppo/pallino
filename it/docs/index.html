@@ -22,6 +22,9 @@
     .brand{display:flex;align-items:center;gap:9px}
     .brand img.icon{height:34px;width:34px}
     nav{display:flex;gap:18px;align-items:center;font-size:15px}
+    .brand{display:flex;align-items:center;gap:9px}
+    .brand img.icon{height:34px;width:34px}
+    nav{display:flex;gap:18px;align-items:center;font-size:15px}
     a{color:inherit;text-underline-offset:3px}
     a:focus-visible{outline:3px solid #2f5fd0;outline-offset:4px}
     h1{font-size:44px;line-height:1.1;letter-spacing:-1.8px;font-weight:500;margin:34px 0 12px}
@@ -36,16 +39,27 @@
     td code,kbd{white-space:nowrap}
     td code{display:inline-block}
     footer{margin-top:60px;padding:24px 0 40px;border-top:1px solid var(--line);font-size:14px;display:flex;gap:22px;flex-wrap:wrap}
+      .tabs{width:min(720px,calc(100% - 40px));margin:0 auto 8px;display:flex;gap:6px;border-bottom:1px solid var(--line)}
+    .tabs a{padding:10px 14px;text-decoration:none;color:var(--muted);font-size:15px;border-bottom:2px solid transparent;margin-bottom:-1px}
+    .tabs a[aria-current=page]{color:var(--ink);border-color:var(--ink);font-weight:600}
+    h3{font-size:18px;font-weight:600;margin:28px 0 8px}
+    pre{background:#ece5d8;border-radius:10px;padding:14px 16px;overflow-x:auto;margin:0 0 16px}
+    pre code{background:none;padding:0;font-size:13px;white-space:pre}
+    table.api td:first-child code{font-weight:700}
+    ol{margin:0 0 14px;padding-left:22px}
   </style>
 </head>
 <body>
 <header>
-  <a class="brand" href="../" aria-label="Pallino, home"><img class="icon" src="../../assets/app-icon.svg" alt="" width="34" height="34"><img src="../../assets/wordmark.svg" alt="pallino" width="85" height="30"></a>
+  <a class="brand" href="../../it/" aria-label="Pallino, home"><img class="icon" src="../../assets/app-icon.svg" alt="" width="34" height="34"><img src="../../assets/wordmark.svg" alt="pallino" width="85" height="30"></a>
   <nav><a href="../../docs/" hreflang="en" lang="en">English</a><a href="https://cloud.pallino.me/">Apri Pallino ↗</a></nav>
 </header>
+<nav class="tabs" aria-label="Docs"><a href="" aria-current=page>Guida</a><a href="writing/">Scrivere</a><a href="api/">API</a></nav>
 <main>
   <h1>Documentazione</h1>
   <p class="muted">Le basi di Pallino. La guida completa, funzione per funzione, è su <a href="https://github.com/GabrieleGroppo/pallino/blob/main/docs/FEATURES.md">GitHub</a>.</p>
+
+  <p>Poi: <a href="writing/">tutto quello che capisce Add, e il Markdown nelle note</a> · <a href="api/">l’API, per i tuoi programmi</a>.</p>
 
   <h2>Per chi è</h2>
   <p>Pallino è pensato per studenti e lavoratori con tante cose in corso insieme: lezioni, lavoro, un’associazione, la casa. Ogni parte della tua vita ha il suo <b>spazio</b>, e Pallino ti aiuta a vedere cosa fare adesso, in tutti. È nato per le giornate del suo autore, tra università, vita personale e un club Rotaract.</p>
@@ -111,9 +125,9 @@
   </ul>
 </main>
 <footer>
-  <a href="../">pallino.me</a>
-  <a href="../#faq">FAQ</a>
-  <a href="../#privacy">Privacy</a>
+  <a href="../../it/">pallino.me</a>
+  <a href="../../it/#faq">FAQ</a>
+  <a href="../../it/#privacy">Privacy</a>
   <a href="https://github.com/GabrieleGroppo/pallino">GitHub</a>
 </footer>
 </body>

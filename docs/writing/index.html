@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f7f4ed">
+  <meta name="description" content="Everything Add understands in a task, and the Markdown you can use in Pallino notes.">
+  <title>Writing · Docs · Pallino</title>
+  <link rel="canonical" href="https://pallino.me/docs/writing/">
+  <link rel="alternate" hreflang="en" href="https://pallino.me/docs/writing/">
+  <link rel="alternate" hreflang="it" href="https://pallino.me/it/docs/writing/">
+  <link rel="icon" href="../../assets/favicon.ico" sizes="any">
+  <link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="../../assets/apple-touch-icon.png">
+  <style>
+    :root{--cream:#f7f4ed;--ink:#33291f;--muted:#71685e;--line:#ddd7cc}
+    *{box-sizing:border-box}
+    body{margin:0;background:var(--cream);color:var(--ink);font:16px/1.7 Arial,Helvetica,sans-serif;-webkit-font-smoothing:antialiased}
+    header,main,footer{width:min(720px,calc(100% - 40px));margin-inline:auto}
+    header{display:flex;justify-content:space-between;align-items:center;padding:26px 0}
+    header img{display:block;height:30px;width:auto}
+    .brand{display:flex;align-items:center;gap:9px}
+    .brand img.icon{height:34px;width:34px}
+    nav{display:flex;gap:18px;align-items:center;font-size:15px}
+    .brand{display:flex;align-items:center;gap:9px}
+    .brand img.icon{height:34px;width:34px}
+    nav{display:flex;gap:18px;align-items:center;font-size:15px}
+    a{color:inherit;text-underline-offset:3px}
+    a:focus-visible{outline:3px solid #2f5fd0;outline-offset:4px}
+    h1{font-size:44px;line-height:1.1;letter-spacing:-1.8px;font-weight:500;margin:34px 0 12px}
+    h2{font-size:23px;letter-spacing:-.6px;font-weight:500;margin:44px 0 10px}
+    p,ul{margin:0 0 14px}
+    li{margin-bottom:5px}
+    .muted{color:var(--muted)}
+    .table{overflow-x:auto}
+    table{width:100%;border-collapse:collapse;font-size:15px}
+    th,td{text-align:left;padding:10px 14px 10px 0;border-bottom:1px solid var(--line);vertical-align:top}
+    code,kbd{font:14px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;background:#ece5d8;border-radius:6px;padding:2px 6px}
+    td code,kbd{white-space:nowrap}
+    td code{display:inline-block}
+    footer{margin-top:60px;padding:24px 0 40px;border-top:1px solid var(--line);font-size:14px;display:flex;gap:22px;flex-wrap:wrap}
+      .tabs{width:min(720px,calc(100% - 40px));margin:0 auto 8px;display:flex;gap:6px;border-bottom:1px solid var(--line)}
+    .tabs a{padding:10px 14px;text-decoration:none;color:var(--muted);font-size:15px;border-bottom:2px solid transparent;margin-bottom:-1px}
+    .tabs a[aria-current=page]{color:var(--ink);border-color:var(--ink);font-weight:600}
+    h3{font-size:18px;font-weight:600;margin:28px 0 8px}
+    pre{background:#ece5d8;border-radius:10px;padding:14px 16px;overflow-x:auto;margin:0 0 16px}
+    pre code{background:none;padding:0;font-size:13px;white-space:pre}
+    table.api td:first-child code{font-weight:700}
+    ol{margin:0 0 14px;padding-left:22px}
+  </style>
+</head>
+<body>
+<header>
+  <a class="brand" href="../../" aria-label="Pallino, home"><img class="icon" src="../../assets/app-icon.svg" alt="" width="34" height="34"><img src="../../assets/wordmark.svg" alt="pallino" width="85" height="30"></a>
+  <nav><a href="../../it/docs/writing/" hreflang="it" lang="it">Italiano</a><a href="https://cloud.pallino.me/">Open Pallino ↗</a></nav>
+</header>
+<nav class="tabs" aria-label="Docs"><a href="../">Guide</a><a href="../writing/" aria-current=page>Writing</a><a href="../api/">API</a></nav>
+<main>
+  <h1>Writing in Pallino</h1>
+  <p class="muted">What Add understands in a task, and the Markdown you can use in notes.</p>
+
+  <h2 id="add">Add: a task in one sentence</h2>
+  <p>Write as you would say it, in English or Italian. The chips under the field light up as Pallino reads each part; whatever it doesn’t recognise stays in the title.</p>
+  <p><code>Study graphs tomorrow at 18:00 !! #exam &amp;Exams ~1h ;tomorrow morning</code></p>
+
+  <h3>When</h3>
+  <div class="table"><table>
+    <thead><tr><th>English</th><th>Italian</th><th>Means</th></tr></thead>
+    <tbody>
+      <tr><td><code>today</code> <code>tomorrow</code></td><td><code>oggi</code> <code>domani</code> <code>dopodomani</code></td><td>The day</td></tr>
+      <tr><td><code>friday</code> <code>next monday</code></td><td><code>venerdì</code> <code>lunedì prossimo</code> <code>la prossima settimana</code></td><td>A weekday; “next” is the one after today</td></tr>
+      <tr><td><code>5pm</code> <code>at 17:30</code></td><td><code>alle 17</code> <code>alle ore 18.30</code> <code>alle 5 di pomeriggio</code></td><td>The time; in Italian an hour from 1 to 6 alone is in the afternoon</td></tr>
+      <tr><td><code>tomorrow morning</code> <code>friday afternoon</code> <code>tonight</code></td><td><code>domani mattina</code> <code>venerdì pomeriggio</code> <code>stasera</code></td><td>A part of the day: 10:00, 16:00 or 21:00 by default (Profile → Add)</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3>Deadlines, repeats and reminders</h3>
+  <div class="table"><table>
+    <thead><tr><th>You write</th><th>Means</th></tr></thead>
+    <tbody>
+      <tr><td><code>by friday</code> <code>by fri 5pm</code> <code>entro venerdì</code> <code>scadenza lunedì ore 18.30</code></td><td>A deadline: by when, not when. Focus brings the task up as it gets close. With only a deadline the task stays in the Inbox.</td></tr>
+      <tr><td><code>every day</code> <code>every monday</code> <code>ogni lunedì sera</code></td><td>A task that repeats (a habit, with its streak)</td></tr>
+      <tr><td><code>;tomorrow morning</code> <code>;stasera</code> <code>;venerdì alle 18</code></td><td>A reminder, besides the one at the task’s time</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3>Everything else</h3>
+  <div class="table"><table>
+    <thead><tr><th>You write</th><th>Means</th></tr></thead>
+    <tbody>
+      <tr><td><code>!!!</code> <code>!!</code> <code>!</code></td><td>Urgent, high or medium priority</td></tr>
+      <tr><td><code>#exam</code></td><td>A tag</td></tr>
+      <tr><td><code>&amp;Exams</code></td><td>A project of the space; a new name creates it when you save</td></tr>
+      <tr><td><code>@Luca</code> <code>@me</code></td><td>Who it is for: you, or one of the space’s people</td></tr>
+      <tr><td><code>at Campus</code> <code>in biblioteca</code></td><td>A known place (Profile → Known locations)</td></tr>
+      <tr><td><code>~15m</code> <code>~1h30</code> <code>~2 ore</code></td><td>How long it takes, never when</td></tr>
+    </tbody>
+  </table></div>
+  <p>A time or day that doesn’t exist (<code>25:00</code>, <code>31/02</code>) stays in the title. Add also writes notes and bookmarks: choose them with the buttons at the top, and swipe the dots on the right to change space.</p>
+
+  <h2 id="markdown">Markdown in notes</h2>
+  <p>Notes are plain Markdown. <b>Live</b> shows it rendered as you write, <b>Markdown</b> shows it as written, <b>Preview</b> is read only. Everything stays text you can export as <code>.md</code>.</p>
+  <div class="table"><table>
+    <thead><tr><th>You write</th><th>You get</th></tr></thead>
+    <tbody>
+      <tr><td><code># Title</code> … <code>######</code></td><td>Headings</td></tr>
+      <tr><td><code>**bold**</code> <code>*italic*</code> <code>~~struck~~</code> <code>==highlight==</code> <code>`code`</code></td><td>Inline styles; <code>_text_</code> is underlined</td></tr>
+      <tr><td><code>- item</code> <code>1. item</code> <code>- [ ] to-do</code></td><td>Lists and to-dos you can tick; lists get a button to sort and move items</td></tr>
+      <tr><td><code>&gt; quote</code> <code>&gt; [!TIP] Title</code></td><td>Quotes and callouts: NOTE, TIP, IMPORTANT, WARNING, CAUTION (<code>[!TIP]-</code> starts closed)</td></tr>
+      <tr><td><code>[text](https://…)</code> <code>https://…</code></td><td>Links; paste a link on selected words to make one</td></tr>
+      <tr><td><code>| A | B |</code> then <code>|---|--:|</code></td><td>Tables, as on GitHub</td></tr>
+      <tr><td><code>$x^2$</code> <code>$$…$$</code></td><td>LaTeX formulas; prices like “$5” stay text, <code>\$</code> is a dollar</td></tr>
+      <tr><td><code>```mermaid</code></td><td>Diagrams, drawn on the device without network</td></tr>
+      <tr><td><code>```kotlin</code></td><td>Code blocks</td></tr>
+      <tr><td><code>---</code></td><td>A line</td></tr>
+      <tr><td><code>![caption](image)</code></td><td>Pictures (add them from the note’s toolbar on Android)</td></tr>
+      <tr><td><code>#tag</code> <code>&amp;Project</code></td><td>Tags and the note’s project</td></tr>
+      <tr><td><code>&lt;!-- comment --&gt;</code></td><td>Hidden text</td></tr>
+    </tbody>
+  </table></div>
+  <p>In a note, <code>@date</code> and <code>@datetime</code> insert today’s date. Templates (Notes → ⋯ → Templates) start a note from a saved one.</p>
+</main>
+<footer>
+  <a href="../../">pallino.me</a>
+  <a href="../../#faq">FAQ</a>
+  <a href="../../#privacy">Privacy</a>
+  <a href="https://github.com/GabrieleGroppo/pallino">GitHub</a>
+</footer>
+</body>
+</html>
