@@ -95,13 +95,13 @@
 			{#each preview.blocks as b (b.line)}
 				<div
 					class="line"
-					class:todo={b.kind === 'Todo'}
+					class:todo={b.kind === 'Todo' || b.kind === 'Task'}
 					class:done={b.done}
 					class:heading={b.kind === 'H1' || b.kind === 'H2' || b.kind === 'H3'}
 					class:lead={b.kind === 'H1'}
 					style:padding-left={`${b.level * 14}px`}
 				>
-					{#if b.kind === 'Bullet'}•&nbsp;{:else if b.kind === 'Todo'}<span class="box" class:ticked={b.done}></span>{:else if b.kind === 'Numbered'}{b.marker}&nbsp;{/if}
+					{#if b.kind === 'Bullet'}•&nbsp;{:else if b.kind === 'Todo'}<span class="box" class:ticked={b.done}></span>{:else if b.kind === 'Task'}<span class="box round"></span>{:else if b.kind === 'Numbered'}{b.marker}&nbsp;{/if}
 					{#if isDiagram(b)}<NoteDiagram card source={b.raw ?? ''}>{@render code(b)}</NoteDiagram>
 					{:else if b.kind === 'Code'}{@render code(b)}
 					{:else if b.kind === 'Math'}<span class="formula" use:formula={b.raw ?? ''}>{@render code(b)}</span>
@@ -230,6 +230,10 @@
 	}
 	.box.ticked {
 		background: currentColor;
+	}
+	/* a task in the note: round, as a task's box is */
+	.box.round {
+		border-radius: 50%;
 	}
 	.line.done {
 		text-decoration: line-through;

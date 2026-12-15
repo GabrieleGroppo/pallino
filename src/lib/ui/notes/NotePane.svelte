@@ -8,7 +8,7 @@
 	import Icon from '$lib/ui/components/Icon.svelte';
 	import { shell } from '$lib/ui/context';
 	import { download } from '$lib/ui/download';
-	import { noteHref, rememberNoteView, sectionHref } from '$lib/ui/navigation';
+	import { noteHref, rememberNoteView, sectionHref, taskHref } from '$lib/ui/navigation';
 	import { fillTemplateDates, noteDate, noteShortcuts, templateShortcut, type ShortcutChoice, type TemplateChoice } from '$lib/logic/notes/templates';
 	import { first } from '$lib/data/Flow';
 	import { imageLine } from '$lib/logic/notes/noteImages';
@@ -30,6 +30,17 @@
 	import NoteHistoryDialog from '$lib/ui/cloud/NoteHistoryDialog.svelte';
 	import ConfirmDialog from '$lib/ui/components/ConfirmDialog.svelte';
 	import { projectIconName } from '$lib/ui/projects/projectIcons';
+	import type { TaskId } from '$lib/data/ids';
+	import { capTags, type Task } from '$lib/data/tasks/Task';
+	import { TaskParse } from '$lib/logic/tasks/TaskLanguage';
+	import { plainText } from '$lib/logic/notes/NoteLanguage';
+	import { TASK_REF_OPEN, taskLinesIn, taskRefOf, withRefsAsTodos, withTaskBlockAt, withTaskLines, withoutRef } from '$lib/logic/notes/noteTaskRefs';
+	import { dayOfMoment } from '$lib/logic/time';
+	import { celebrateDone } from '$lib/ui/components/celebrate';
+	import { ALL } from '$lib/ui/navigation';
+	import { NoteTaskLookup, provideNoteTasks, type NoteTaskActions } from './noteTasks.svelte';
+	import NoteTaskPanel from './NoteTaskPanel.svelte';
+	import AttachTaskDialog from './AttachTaskDialog.svelte';
 
 	type View = 'quick' | 'full';
 	let {
@@ -60,7 +71,7 @@
 		onsideBySide?: () => void;
 	} = $props();
 
-	const { app, toast } = shell();
+	const { app, toast, openAdd } = shell();
 	// svelte-ignore state_referenced_locally (a pane is made again for another note: see {#key})
 	const vm = new NoteViewModel(app, id);
 	onDestroy(() => void vm.dispose());
@@ -170,7 +181,8 @@
 		const n = s.note;
 		if (!n) return;
 		try {
-			await printNote({ title: s.note?.title ?? n.title, body: s.body, type: n.type });
+			// a task's block printed as the to-do it stands for, ticked when the task is done
+			await printNote({ title: s.note?.title ?? n.title, body: withRefsAsTodos(s.body, (t) => lookup.byId.get(t)?.done), type: n.type });
 		} catch {
 			toast("Couldn't prepare the note for printing");
 		}
@@ -214,6 +226,7 @@
 		format(c: FormatCommand): void;
 		edit(next: string, cursor?: number, focus?: boolean): void;
 		focus(): void;
+		current(): { text: string; from: number; to: number } | null;
 	}>();
 	/** What the cursor is in, for the bar. */
 	let formatting = $state.raw<FormatState>({ line: 'text', marks: [] });
@@ -258,12 +271,97 @@
 	// ---- a table drawn whole in Live, in its editor (EmbedPanel), coming down from the top ----
 	/** The part open in its editor. */
 	let panel = $state.raw<{ embed: Embed } | null>(null);
+	// ---- tasks in the note (0.25): a task's block is the task itself, ticked and opened from the note ----
+	const lookup = new NoteTaskLookup(app);
+	onDestroy(() => lookup.destroy());
+	/** The task open in its panel, from its block, and the title its line keeps. */
+	let taskPanel = $state.raw<{ id: TaskId; kept: string } | null>(null);
+	const noteTasks: NoteTaskActions = {
+		task: (t) => lookup.byId.get(t),
+		today: () => dayOfMoment(app.clock.now()),
+		toggle: (t) => {
+			const was = lookup.byId.get(t);
+			if (!was) return;
+			if (!was.done) celebrateDone(was.prio);
+			void app.tasks.toggle(t);
+		},
+		open: (t, kept) => (taskPanel = { id: t, kept })
+	};
+	provideNoteTasks(noteTasks);
+
+	/** The text as it is, and where the cursor is: the editor's when it is open, else the note's end. */
+	function textHere(): { text: string; from: number; to: number } {
+		const c = editor?.current();
+		if (c) return c;
+		const text = s.body;
+		return { text, from: text.length, to: text.length };
+	}
+	/** [next] is the text: in the editor when it is open (one step for Ctrl Z), else saved as it is. */
+	function writeText(next: string, cursor?: number) {
+		if (editor) editor.edit(next, cursor);
+		else vm.setBody(next);
+	}
+	const lineOf = (text: string, at: number) => text.slice(0, at).split('\n').length - 1;
+
+	/** Task [t] in the note where [at] was: its block, the task attached to the note when it was to none, with its tags. */
+	function putTask(t: Task, at: number, fresh: boolean) {
+		const n = s.note;
+		if (!n || n.type === 'template') return;
+		const [next, end] = withTaskBlockAt(textHere().text, at, t.id, t.title);
+		writeText(next, end);
+		if (fresh) void app.tasks.update({ ...t, noteId: n.id, tags: capTags([...t.tags, ...n.tags]) });
+		else if (t.noteId == null) void app.tasks.attachToNote(t.id, n.id);
+	}
+
+	/** Tasks → Attach task: where the cursor was when it was asked. */
+	let attachAt = $state<number | null>(null);
+
+	function onTasks(what: 'new' | 'attach' | 'make') {
+		const n = s.note;
+		if (!n || n.type === 'template') return toast('A template has no tasks: they are made from its notes');
+		const here = textHere();
+		if (what === 'new') {
+			const at = here.from;
+			openAdd('task', null, { space: n.space, project: n.projectId, onadded: (t) => putTask(t, at, true) });
+		} else if (what === 'attach') attachAt = here.from;
+		else void makeTasks(here);
+	}
+
+	/** Tasks → Make task: the selected lines (the cursor's) each a task, in the note's space, project and tags. */
+	async function makeTasks(here: { text: string; from: number; to: number }) {
+		const n = s.note;
+		if (!n) return;
+		const from = lineOf(here.text, here.from);
+		const to = lineOf(here.text, here.to);
+		const lines = taskLinesIn(here.text, from, to);
+		if (lines.length === 0) return toast('Write something to do on the line first');
+		const places = (await first(app.places.observePlaces())).map((p) => p.name);
+		const settings = await first(app.settings.observeSettings());
+		const made = new Map<number, { id: TaskId; title: string }>();
+		for (const l of lines) {
+			const parsed = new TaskParse(plainText(l.words), places, app.clock.now(), settings.dayParts).toTask(n.space);
+			const t = await app.tasks.add({ ...parsed, noteId: n.id, projectId: n.projectId, done: l.done, source: l.words, tags: capTags([...parsed.tags, ...n.tags]) });
+			made.set(l.line, { id: t.id, title: t.title });
+		}
+		toast(made.size === 1 ? `Task made: “${[...made.values()][0].title}”` : `${made.size} tasks made`);
+		// written meanwhile: the lines made tasks go in all the same, where they were
+		const mine = withTaskLines(here.text, lines, made).split('\n');
+		const base = textHere().text;
+		const theirs = base.split('\n');
+		if (base === here.text) theirs.splice(0, theirs.length, ...mine);
+		else for (let i = from; i <= to; i++) if (i < theirs.length && i < mine.length && taskRefOf(mine[i]) != null) theirs[i] = mine[i];
+		const next = theirs.join('\n');
+		const end = theirs.slice(0, to + 1).reduce((sum, l) => sum + l.length + 1, 0) - 1;
+		writeText(next, Math.min(Math.max(end, 0), next.length));
+	}
+
 	const live: LiveHandlers = {
 		open: (embed) => (panel = { embed }),
 		list: (list) => {
 			listFromWriting = writingNow;
 			listPanel = list;
-		}
+		},
+		tasks: noteTasks
 	};
 	/** What the part's editor wrote, in the text: one step for Ctrl Z, the cursor in the text again. */
 	function fromPanel(source: string | null, info = '') {
@@ -672,7 +770,9 @@
 						{/each}
 					</div>
 				{/if}
-				<div class="format"><FormatBar state={formatting} busy={adding} oncommand={(c) => editor?.format(c)} onpictures={addPictures} /></div>
+				<div class="format">
+					<FormatBar state={formatting} busy={adding} oncommand={(c) => editor?.format(c)} onpictures={addPictures} ontasks={s.note.type === 'template' ? undefined : onTasks} />
+				</div>
 			</div>
 		{/if}
 	</article>
@@ -694,6 +794,43 @@
 			<ListPanel list={listPanel} ondone={fromListPanel} />
 		{/key}
 	{/await}
+{/if}
+
+{#if taskPanel}
+	{@const p = taskPanel}
+	<NoteTaskPanel
+		id={p.id}
+		kept={p.kept}
+		actions={noteTasks}
+		onclose={() => (taskPanel = null)}
+		onopen={() => {
+			const task = p.id;
+			taskPanel = null;
+			void goto(taskHref(ALL, task));
+		}}
+		ontakeoff={() => {
+			const task = p.id;
+			taskPanel = null;
+			writeText(withoutRef(textHere().text, task));
+		}}
+	/>
+{/if}
+
+{#if attachAt != null}
+	{@const at = attachAt}
+	<AttachTaskDialog
+		tasks={[...lookup.byId.values()].filter((t) => !textHere().text.includes(`${TASK_REF_OPEN}${t.id}|`))}
+		today={dayOfMoment(app.clock.now())}
+		onclose={() => {
+			attachAt = null;
+			editor?.focus();
+		}}
+		onpick={(t) => {
+			const where = at;
+			attachAt = null;
+			putTask(t, where, false);
+		}}
+	/>
 {/if}
 
 {#if renaming && s.note}

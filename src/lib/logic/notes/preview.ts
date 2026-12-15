@@ -33,6 +33,11 @@ function draw(b: Block, refs: References): DrawnBlock {
 		segs: b.kind === 'Code' || b.kind === 'Math' || b.kind === 'Table' || b.kind === 'Quote' ? [] : inlineSegments(b.text, refs)
 	};
 	if (b.kind === 'Code' || b.kind === 'Math') out.raw = b.text;
+	// a task: its id, and the title its line keeps for where the task isn't
+	if (b.kind === 'Task') {
+		out.marker = b.task ?? '';
+		out.raw = b.text;
+	}
 	if (b.kind === 'Quote') out.lines = b.text === '' ? [] : b.text.split('\n').map((l) => inlineSegments(quoteLine(l), refs));
 	if (b.callout) {
 		out.callout = b.callout;

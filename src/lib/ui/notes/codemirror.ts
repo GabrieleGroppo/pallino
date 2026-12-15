@@ -152,6 +152,8 @@ export interface NoteEditorHandle {
 	/** Takes the text as it is now (another tab changed it), the cursor staying by the words it was in. */
 	setText(text: string): void;
 	getText(): string;
+	/** Where the selection is: [from]..[to], the cursor's place when nothing is selected. */
+	selection(): { from: number; to: number };
 	/** Puts [insert] in place of [from]..[to], the cursor after it, and the focus back in the editor. */
 	replace(from: number, to: number, insert: string): void;
 	/** Goes to [line] (from 0): the cursor at its start, the line at the top. */
@@ -334,6 +336,7 @@ export function createEditor(
 			view.focus();
 		},
 		getText: () => view.state.doc.toString(),
+		selection: () => ({ from: view.state.selection.main.from, to: view.state.selection.main.to }),
 		edit(next, cursor, focus = true) {
 			const change = difference(view.state.doc.toString(), next);
 			if (change) {

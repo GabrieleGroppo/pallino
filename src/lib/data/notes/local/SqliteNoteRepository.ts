@@ -1,3 +1,5 @@
+import type { TaskRepository } from '$lib/data/tasks/TaskRepository';
+import { taskRefOf, withRefUnlinked } from '$lib/logic/notes/noteTaskRefs';
 import { newNoteId, type NoteId, type SpaceId } from '$lib/data/ids';
 import { LiveQuery } from '$lib/data/local/LiveQuery';
 import { noteHints, taskHints, type LocalStore } from '$lib/data/local/LocalStore';
@@ -37,6 +39,9 @@ const HAY = `m.title || ' ' || ${bodyOf('m.id')} || ' ' || coalesce((SELECT grou
  * checklist filter) and pallino_snippet (a search result's excerpt).
  */
 export class SqliteNoteRepository implements NoteRepository {
+	/** The tasks, for a task's block ticked in a note (set once both are made: each needs the other). */
+	tasks: Pick<TaskRepository, 'toggle'> | null = null;
+
 	constructor(
 		private readonly store: LocalStore,
 		private readonly projects: ProjectRepository
@@ -226,6 +231,15 @@ export class SqliteNoteRepository implements NoteRepository {
 	}
 
 	async toggleTodo(note: Note, line: number): Promise<void> {
+		// a task's block ticks its task; one whose task isn't here any more becomes the to-do it reads as, ticked
+		const ref = taskRefOf(note.body.split('\n')[line] ?? '', line);
+		if (ref) {
+			const tasks = await this.store.tasks.current();
+			if (tasks.some((t) => t.id === ref.id)) return void (await this.tasks?.toggle(ref.id));
+			const body = withRefUnlinked(note.body, ref.id, true);
+			await this.store.write(updateNote({ ...note, body }, this.store.clock.nowMs()), noteHints([note.id]));
+			return;
+		}
 		// from the text the page shows, written at once; if the saved text has changed meanwhile, from that one
 		for (const shown of [true, false]) {
 			const n = shown ? note : await this.find(note.id);

@@ -39,7 +39,7 @@
 	import type { Tidied } from '$lib/logic/tasks/Tidied';
 	import { phone } from '$lib/ui/phone.svelte';
 	import { wrapMarks } from '$lib/ui/components/wrapMarks';
-	import { shell } from '$lib/ui/context';
+	import { shell, type ForNote } from '$lib/ui/context';
 	import { noteHref, type Scope } from '$lib/ui/navigation';
 	import SpaceIcon from '$lib/ui/spaces/SpaceIcon.svelte';
 	import { spaceStyle } from '$lib/ui/theme/palettes';
@@ -55,9 +55,10 @@
 		open,
 		mode,
 		when = null,
+		forNote = null,
 		scope,
 		onclose
-	}: { open: boolean; mode: Mode | null; when?: { day: number; time?: number | null } | null; scope: Scope; onclose: () => void } = $props();
+	}: { open: boolean; mode: Mode | null; when?: { day: number; time?: number | null } | null; forNote?: ForNote | null; scope: Scope; onclose: () => void } = $props();
 
 	const { app, vm, toast } = shell();
 	const MODES: { id: Mode; label: string; icon: string }[] = [
@@ -150,6 +151,7 @@
 		if (!open) return;
 		const wanted = mode;
 		const seed = when;
+		const note = forNote;
 		// only opening sets the form: what changes meanwhile (counts, another tab) doesn't
 		untrack(() => {
 			if (!restored) {
@@ -176,6 +178,12 @@
 				projectId = scope.project;
 			}
 			from = shown;
+			// a task for a note: in its space and project
+			if (note) {
+				current = 'task';
+				spaceId = note.space;
+				projectId = note.project;
+			}
 			if (seed) {
 				// the day (and time) clicked in the calendar, in place of those written: the words written stay
 				current = 'task';
@@ -552,6 +560,14 @@
 			const made = await app.tasks.add(t, parse.projectToken);
 			const undo = async () => void (await app.tasks.deleteTree(made.id));
 			if (before == null) void tidyOnSave(made, written);
+			// a task for a note: it goes in the note, where the cursor was, and Add closes
+			if (forNote) {
+				forNote.onadded(made);
+				text = '';
+				forgetHistory();
+				onclose();
+				return;
+			}
 			text = '';
 			forgetHistory();
 			// emptying the field forgets the one before; this one comes after

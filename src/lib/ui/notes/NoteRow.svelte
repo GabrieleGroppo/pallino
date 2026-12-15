@@ -56,6 +56,9 @@
 				return (b.raw ?? '').split('\n').find((l) => l.trim() !== '')?.trim() ?? null;
 			case b.kind === 'Todo':
 				return (b.done ? '✓ ' : '○ ') + text();
+			// a task in the note: its title, as its line keeps it
+			case b.kind === 'Task':
+				return `◯ ${b.raw ?? ''}`;
 			case b.kind === 'Numbered':
 				return `${b.marker} ${text()}`;
 			case b.kind === 'Quote':

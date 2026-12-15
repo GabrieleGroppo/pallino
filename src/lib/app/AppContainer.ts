@@ -95,6 +95,8 @@ export function app(): AppContainer {
 	const attachments = new BrowserAttachmentRepository(store);
 	// what no note shows any more, once the app is at rest; one tab does it
 	db.onLeader(() => void setTimeout(() => void attachments.forgetUnused().catch(() => 0), 30_000));
+	const tasks = new SqliteTaskRepository(store, projects, spaces);
+	notes.tasks = tasks;
 	const aiKey = new BrowserAiKeyStore();
 	// a key saved before AI was one choice (0.25): AI is in the cloud, as Tidy was
 	void store.settings.current().then((rows) => {
@@ -104,7 +106,7 @@ export function app(): AppContainer {
 	container = {
 		db,
 		clock,
-		tasks: new SqliteTaskRepository(store, projects, spaces),
+		tasks,
 		notes,
 		spaces,
 		projects,

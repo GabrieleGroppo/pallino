@@ -7,7 +7,21 @@
 	 * The bar of the note's editor: what Markdown would be written by hand, by a click. The editor keeps the focus (and a
 	 * phone its keyboard). What the cursor is in is lit; a list of choices opens over the bar, that is under the text.
 	 */
-	let { state: now, busy = false, oncommand, onpictures }: { state: FormatState; /** Pictures on their way into the note. */ busy?: boolean; oncommand: (c: FormatCommand) => void; onpictures: (files: File[]) => void } = $props();
+	let {
+		state: now,
+		busy = false,
+		oncommand,
+		onpictures,
+		ontasks = undefined
+	}: {
+		state: FormatState;
+		/** Pictures on their way into the note. */
+		busy?: boolean;
+		oncommand: (c: FormatCommand) => void;
+		onpictures: (files: File[]) => void;
+		/** Tasks, a button of its own (0.25): a new task, one there is attached, or the lines made tasks, where the cursor is. */
+		ontasks?: (what: 'new' | 'attach' | 'make') => void;
+	} = $props();
 	let picker = $state<HTMLInputElement>();
 
 	interface Choice {
@@ -15,10 +29,12 @@
 		icon: string;
 		/** How it is written, or its keys. */
 		hint?: string;
-		command: FormatCommand;
+		command?: FormatCommand;
+		/** What it does when it isn't a command of the editor. */
+		act?: () => void;
 		on?: boolean;
 	}
-	type List = 'heading' | 'lists' | 'marks' | 'more';
+	type List = 'heading' | 'lists' | 'marks' | 'more' | 'tasks';
 
 	const mark = (m: FormatState['marks'][number]) => now.marks.includes(m);
 	const lists = $derived<Record<List, Choice[]>>({
@@ -41,6 +57,11 @@
 			{ label: 'Strikethrough', icon: 'strike', hint: '~~', command: { mark: 'strike' }, on: mark('strike') },
 			{ label: 'Code', icon: 'code', hint: '`', command: { mark: 'code' }, on: mark('code') }
 		],
+		tasks: [
+			{ label: 'New task', icon: 'plus', hint: 'in Add', act: () => ontasks?.('new') },
+			{ label: 'Attach task', icon: 'link', act: () => ontasks?.('attach') },
+			{ label: 'Make task', icon: 'taskCircle', hint: 'the lines', act: () => ontasks?.('make') }
+		],
 		more: [
 			{ label: 'Quote', icon: 'quote', hint: '>', command: { line: 'quote' }, on: now.line === 'quote' },
 			{ label: 'Callout', icon: 'info', hint: '> [!NOTE]', command: { block: 'callout' } },
@@ -55,7 +76,8 @@
 		heading: now.line === 'h1' || now.line === 'h2' || now.line === 'h3',
 		lists: now.line === 'todo' || now.line === 'bullet' || now.line === 'number',
 		marks: mark('highlight') || mark('underline') || mark('strike') || mark('code'),
-		more: now.line === 'quote'
+		more: now.line === 'quote',
+		tasks: false
 	});
 
 	let open = $state<List | null>(null);
@@ -88,6 +110,13 @@
 	function run(c: FormatCommand) {
 		open = null;
 		oncommand(c);
+	}
+
+	function choose(c: Choice) {
+		if (c.act) {
+			open = null;
+			c.act();
+		} else if (c.command) run(c.command);
 	}
 
 	/** Esc closes an open list, wherever the focus is (the editor's, after a click): not the editor with it. */
@@ -128,7 +157,7 @@
 {/snippet}
 {#snippet many(list: List, label: string, icon: string)}
 	<button class="many" class:on={lit[list]} class:open={open === list} data-list={list} aria-label={label} title={label} aria-haspopup="menu" aria-expanded={open === list} onmousedown={stay} onclick={(e) => toggle(list, e)}>
-		<Icon name={icon} size={19} />{#if list !== 'more'}<Icon name="chevronDown" size={14} />{/if}
+		<Icon name={icon} size={19} />{#if list !== 'more' && list !== 'tasks'}<Icon name="chevronDown" size={14} />{/if}
 	</button>
 {/snippet}
 
@@ -150,6 +179,9 @@
 			<button aria-label="Picture" title="Picture" disabled={busy} aria-busy={busy} onmousedown={stay} onclick={() => ((open = null), picker?.click())}><Icon name="image" size={19} /></button>
 			{@render many('more', 'More formatting', 'more')}
 		</div>
+		{#if ontasks}
+			<div class="group">{@render many('tasks', 'Tasks', 'taskCircle')}</div>
+		{/if}
 	</div>
 	<input
 		bind:this={picker}
@@ -167,7 +199,7 @@
 	{#if open}
 		<div class="drop" role="menu" aria-label={open} bind:this={drop} style:left={`${left}px`}>
 			{#each lists[open] as c (c.label)}
-				<button role="menuitemcheckbox" aria-checked={c.on ?? false} class:on={c.on} onmousedown={stay} onclick={() => run(c.command)}>
+				<button role="menuitemcheckbox" aria-checked={c.on ?? false} class:on={c.on} onmousedown={stay} onclick={() => choose(c)}>
 					<Icon name={c.icon} size={18} /><span class="label">{c.label}</span>{#if c.hint}<span class="hint">{c.hint}</span>{/if}
 				</button>
 			{/each}

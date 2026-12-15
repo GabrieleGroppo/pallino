@@ -4,7 +4,7 @@
 	import { afterNavigate, goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { app } from '$lib/app/AppContainer';
-	import { provideShell } from '$lib/ui/context';
+	import { provideShell, type ForNote } from '$lib/ui/context';
 	import { ALL, kindFrom, lastSpace, rememberPlace, rememberSidebar, scopeFrom, sectionOf, sidebarCollapsed, type Scope, type Section } from '$lib/ui/navigation';
 	import { phone } from '$lib/ui/phone.svelte';
 	import { spaceStyle, spectrumStyle } from '$lib/ui/theme/palettes';
@@ -49,6 +49,7 @@
 	let addMode = $state<'task' | 'note' | 'bookmark' | null>(null);
 	/** The day (and time) Add writes in a task, from the calendar; null for none. */
 	let addWhen = $state.raw<{ day: number; time?: number | null } | null>(null);
+	let addForNote = $state.raw<ForNote | null>(null);
 	let searchOpen = $state(false);
 	let searchText = $state('');
 	let newSpaceOpen = $state(false);
@@ -68,9 +69,10 @@
 		app: container,
 		vm,
 		notesList: () => (notesList ??= new NotesViewModel(container)),
-		openAdd(mode, when) {
+		openAdd(mode, when, forNote) {
 			addMode = mode ?? null;
 			addWhen = when ?? null;
+			addForNote = forNote ?? null;
 			addOpen = true;
 		},
 		openSearch(text = '') {
@@ -340,7 +342,7 @@
 		<Sidebar {ui} {section} {scope} onclose={closeMenu} />
 	</SideMenu>
 {/if}
-<AddDialog open={addOpen} mode={addMode} when={addWhen} {scope} onclose={() => (addOpen = false)} />
+<AddDialog open={addOpen} mode={addMode} when={addWhen} forNote={addForNote} {scope} onclose={() => (addOpen = false)} />
 <SearchDialog open={searchOpen} text={searchText} onclose={() => (searchOpen = false)} />
 <NewSpaceDialog open={newSpaceOpen} onclose={() => (newSpaceOpen = false)} />
 <ShortcutsDialog open={shortcutsOpen} onclose={() => (shortcutsOpen = false)} />

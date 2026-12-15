@@ -1,5 +1,5 @@
 import { newTaskId, type NoteId, type SpaceId, type TaskId } from '$lib/data/ids';
-import { taskHints, type LocalStore } from '$lib/data/local/LocalStore';
+import { noteHints, taskHints, type LocalStore } from '$lib/data/local/LocalStore';
 import { deleteTask, insertTask, updateTask } from '$lib/data/local/codecs';
 import type { Statement } from '$lib/data/local/protocol';
 import type { ProjectRepository } from '$lib/data/projects/ProjectRepository';
@@ -8,6 +8,7 @@ import { personKey } from '$lib/data/spaces/Space';
 import { settingsFromRows } from '$lib/data/settings/AppSettings';
 import type { Relink } from '$lib/data/trash/Trash';
 import { projectNameFrom } from '$lib/logic/tasks/TaskLanguage';
+import { TASK_REF_OPEN, withRefRetitled, withRefUnlinked } from '$lib/logic/notes/noteTaskRefs';
 import { childrenOf, completeOccurrence, descendantsOf, movedToTomorrow, startsAt } from '$lib/logic/tasks/tasks';
 import { ME, capTags, type NewTask, type Task } from '../Task';
 import type { TaskRepository } from '../TaskRepository';
@@ -36,9 +37,33 @@ export class SqliteTaskRepository implements TaskRepository {
 		return this.store.tasks.current();
 	}
 
-	private write(changed: Task[], extra: Statement[] = []) {
-		if (changed.length === 0 && extra.length === 0) return Promise.resolve();
-		return this.store.write([...changed.flatMap(updateTask), ...extra], taskHints(changed.map((t) => t.id))).then(() => undefined);
+	private async write(changed: Task[], extra: Statement[] = []) {
+		if (changed.length === 0 && extra.length === 0) return;
+		// the blocks of a task renamed keep its new title, for where the task isn't (DataEditor.retitleTaskBlocks)
+		const before = await this.all();
+		const blocks: Statement[] = [];
+		const notes: string[] = [];
+		for (const t of changed) {
+			if (before.find((x) => x.id === t.id)?.title === t.title) continue;
+			const edits = await this.inBlocks(t.id, (body) => withRefRetitled(body, t.id, t.title));
+			blocks.push(...edits.statements);
+			notes.push(...edits.notes);
+		}
+		await this.store.write([...changed.flatMap(updateTask), ...extra, ...blocks], [...taskHints(changed.map((t) => t.id)), ...noteHints(notes)]);
+	}
+
+	/** What [change] makes of the texts of the notes with a block of task [id]: the statements, and those notes. */
+	private async inBlocks(id: TaskId, change: (body: string) => string): Promise<{ statements: Statement[]; notes: string[] }> {
+		const { rows } = await this.store.db.query('SELECT note_id, body FROM note_bodies WHERE instr(body, ?) > 0', [`${TASK_REF_OPEN}${id}|`]);
+		const statements: Statement[] = [];
+		const notes: string[] = [];
+		for (const [noteId, body] of rows as [string, string][]) {
+			const next = change(body);
+			if (next === body) continue;
+			statements.push({ sql: 'UPDATE note_bodies SET body = ? WHERE note_id = ?', bind: [next, noteId] });
+			notes.push(noteId);
+		}
+		return { statements, notes };
 	}
 
 	/**
@@ -165,9 +190,17 @@ export class SqliteTaskRepository implements TaskRepository {
 			space: null,
 			relinks
 		});
+		// the blocks of the tasks gone are plain to-dos again, ticked when the task was done (DataEditor.unlinkTaskBlocks)
+		const blocks: Statement[] = [];
+		const notes: string[] = [];
+		for (const t of gone) {
+			const edits = await this.inBlocks(t.id, (body) => withRefUnlinked(body, t.id, t.done));
+			blocks.push(...edits.statements);
+			notes.push(...edits.notes);
+		}
 		await this.store.write(
-			[statement, ...gone.flatMap((t) => deleteTask(t.id)), ...changed.flatMap(updateTask)],
-			taskHints([...gone, ...changed].map((t) => t.id))
+			[statement, ...gone.flatMap((t) => deleteTask(t.id)), ...changed.flatMap(updateTask), ...blocks],
+			[...taskHints([...gone, ...changed].map((t) => t.id)), ...noteHints(notes)]
 		);
 		return id;
 	}
