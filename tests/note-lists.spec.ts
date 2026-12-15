@@ -111,7 +111,7 @@ test.describe('A list in a note', () => {
 });
 
 test.describe('A list made before', () => {
-	test('opens as a note: written in Live, its title its name, no list style', async ({ page }) => {
+	test('opens as a note and is saved as one: its title a heading its name follows, no list style', async ({ page }) => {
 		await start(page);
 		await page.goto('/notes');
 		await page.getByRole('button', { name: 'Notes menu' }).click();
@@ -131,7 +131,11 @@ test.describe('A list made before', () => {
 		await pane.getByRole('button', { name: 'More', exact: true }).click();
 		await expect(pane.getByRole('menuitemradio', { name: /^Live/ })).toHaveAttribute('aria-checked', 'true');
 		await expect(pane.getByRole('group', { name: 'List style' })).toHaveCount(0);
+		// its title a heading over its items, which its name follows
+		await expect(page.locator('.cm-content .cm-line').first()).toHaveText('Groceries');
 		await pane.getByRole('menuitem', { name: 'Rename' }).click();
-		await expect(page.getByRole('dialog', { name: 'Rename note' }).getByLabel('Name')).toHaveValue('Groceries');
+		const name = page.getByRole('dialog', { name: 'Rename note' }).getByLabel('Name');
+		await expect(name).toHaveValue('');
+		await expect(name).toHaveAttribute('placeholder', 'Groceries');
 	});
 });

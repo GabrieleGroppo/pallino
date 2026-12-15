@@ -294,6 +294,19 @@ export function hasAutoTitle(note: Pick<Note, 'title' | 'type' | 'body'>): boole
 }
 
 /**
+ * [note] as a note when it is a list (type list, made when Notes had lists of their own; NoteTitle.kt listAsNote): its
+ * items as they are, under its title as a "# heading", which the note's name then follows. A title taken from the
+ * items adds no heading: the name is taken from the text, as any note's. Anything else is left as it is.
+ */
+export function listAsNote<T extends Pick<Note, 'title' | 'type' | 'body'>>(note: T): T {
+	if (note.type !== 'list') return note;
+	const title = note.title.trim();
+	const heading = title !== '' && !hasAutoTitle(note);
+	const body = heading ? [`# ${title}`, note.body.replace(/^\n+|\n+$/g, '')].filter((s) => s.trim() !== '').join('\n\n') : note.body;
+	return { ...note, type: 'note', body, title: autoTitle('note', body) };
+}
+
+/**
  * The line of the "# heading" the title is taken from, or null: shown as the title, the note's page and card don't
  * show it again under it.
  */

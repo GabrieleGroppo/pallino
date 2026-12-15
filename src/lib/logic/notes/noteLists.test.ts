@@ -157,3 +157,20 @@ describe('the lists of a note', () => {
 		expect(noteTitleFrom('<!-- pallino: done-last -->\n- [ ] milk\n- [ ] bread')).not.toContain('<!--');
 	});
 });
+
+// as NoteTitleTest.kt
+describe('a list made before', () => {
+	it('becomes a note with its title as a heading', async () => {
+		const { listAsNote, hasAutoTitle } = await import('./NoteLanguage');
+		const named = listAsNote({ title: 'Groceries', type: 'list' as const, body: '- [ ] milk\n- [ ] bread' });
+		expect(named).toEqual({ title: 'Groceries', type: 'note', body: '# Groceries\n\n- [ ] milk\n- [ ] bread' });
+		expect(hasAutoTitle(named)).toBe(true);
+		// a title taken from the items adds nothing: the name is taken from the text, as any note's
+		const untitled = listAsNote({ title: 'milk, bread', type: 'list' as const, body: '- [ ] milk\n- [ ] bread' });
+		expect([untitled.type, untitled.body]).toEqual(['note', '- [ ] milk\n- [ ] bread']);
+		expect(hasAutoTitle(untitled)).toBe(true);
+		// a note stays as it is
+		const text = { title: 'Plan', type: 'note' as const, body: 'Words' };
+		expect(listAsNote(text)).toBe(text);
+	});
+});
