@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f7f4ed">
+  <meta name="description" content="Le basi di Pallino: dove usarlo, come scrivere una task, spazi, Focus, note, i tuoi dati, Pallino Cloud e il codice sorgente.">
+  <title>Documentazione · Pallino</title>
+  <link rel="canonical" href="https://pallino.me/it/docs/">
+  <link rel="alternate" hreflang="en" href="https://pallino.me/docs/">
+  <link rel="alternate" hreflang="it" href="https://pallino.me/it/docs/">
+  <link rel="icon" href="../../assets/favicon.ico" sizes="any">
+  <link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="../../assets/apple-touch-icon.png">
+  <style>
+    :root{--cream:#f7f4ed;--ink:#33291f;--muted:#71685e;--line:#ddd7cc}
+    *{box-sizing:border-box}
+    body{margin:0;background:var(--cream);color:var(--ink);font:16px/1.7 Arial,Helvetica,sans-serif;-webkit-font-smoothing:antialiased}
+    header,main,footer{width:min(720px,calc(100% - 40px));margin-inline:auto}
+    header{display:flex;justify-content:space-between;align-items:center;padding:26px 0}
+    header img{display:block;height:30px;width:auto}
+    .brand{display:flex;align-items:center;gap:9px}
+    .brand img.icon{height:34px;width:34px}
+    nav{display:flex;gap:18px;align-items:center;font-size:15px}
+    a{color:inherit;text-underline-offset:3px}
+    a:focus-visible{outline:3px solid #2f5fd0;outline-offset:4px}
+    h1{font-size:44px;line-height:1.1;letter-spacing:-1.8px;font-weight:500;margin:34px 0 12px}
+    h2{font-size:23px;letter-spacing:-.6px;font-weight:500;margin:44px 0 10px}
+    p,ul{margin:0 0 14px}
+    li{margin-bottom:5px}
+    .muted{color:var(--muted)}
+    .table{overflow-x:auto}
+    table{width:100%;border-collapse:collapse;font-size:15px}
+    th,td{text-align:left;padding:10px 14px 10px 0;border-bottom:1px solid var(--line);vertical-align:top}
+    code,kbd{font:14px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;background:#ece5d8;border-radius:6px;padding:2px 6px}
+    td code,kbd{white-space:nowrap}
+    td code{display:inline-block}
+    footer{margin-top:60px;padding:24px 0 40px;border-top:1px solid var(--line);font-size:14px;display:flex;gap:22px;flex-wrap:wrap}
+  </style>
+</head>
+<body>
+<header>
+  <a class="brand" href="../" aria-label="Pallino, home"><img class="icon" src="../../assets/app-icon.svg" alt="" width="34" height="34"><img src="../../assets/wordmark.svg" alt="pallino" width="85" height="30"></a>
+  <nav><a href="../../docs/" hreflang="en" lang="en">English</a><a href="https://cloud.pallino.me/">Apri Pallino ↗</a></nav>
+</header>
+<main>
+  <h1>Documentazione</h1>
+  <p class="muted">Le basi di Pallino. La guida completa, funzione per funzione, è su <a href="https://github.com/GabrieleGroppo/pallino/blob/main/docs/FEATURES.md">GitHub</a>.</p>
+
+  <h2>Per chi è</h2>
+  <p>Pallino è pensato per studenti e lavoratori con tante cose in corso insieme: lezioni, lavoro, un’associazione, la casa. Ogni parte della tua vita ha il suo <b>spazio</b>, e Pallino ti aiuta a vedere cosa fare adesso, in tutti. È nato per le giornate del suo autore, tra università, vita personale e un club Rotaract.</p>
+
+  <h2>Dove usarlo</h2>
+  <ul>
+    <li><b>App Android</b> (Android 8.0 o successivo): scarica l’APK dall’<a href="https://github.com/GabrieleGroppo/pallino/releases/latest">ultima release su GitHub</a>, aprilo dal telefono e consenti l’installazione da quella fonte. Ogni nuova versione si installa sopra la precedente e tiene i dati. Google Play arriverà presto.</li>
+    <li><b>Web app</b>, sul computer o sul telefono: <a href="https://cloud.pallino.me/">cloud.pallino.me</a>. Per installarla usa l’icona di installazione nella barra degli indirizzi (Chrome, Edge), oppure “Aggiungi a schermata Home” nel menù del browser del telefono.</li>
+  </ul>
+  <p>Non serve un account: quello che scrivi resta sul dispositivo e funziona offline. Per provare Pallino con dei dati, al primo avvio scegli <i>Restore a backup or the demo</i>.</p>
+
+  <h2>Scrivere una task</h2>
+  <p>In <b>Add</b> scrivila come la diresti, in italiano o in inglese. Per esempio:</p>
+  <p><code>Mandare la bozza domani alle 10 !! #tesi &amp;Tesi ~1h</code></p>
+  <div class="table"><table>
+    <thead><tr><th>Scrivi</th><th>Pallino capisce</th></tr></thead>
+    <tbody>
+      <tr><td><code>domani</code> <code>venerdì alle 18</code></td><td>Il giorno e l’ora</td></tr>
+      <tr><td><code>entro venerdì</code></td><td>Una scadenza</td></tr>
+      <tr><td><code>ogni lunedì</code></td><td>Una task che si ripete</td></tr>
+      <tr><td><code>!!!</code> <code>!!</code> <code>!</code></td><td>Priorità urgente, alta o media</td></tr>
+      <tr><td><code>#tesi</code></td><td>Un tag</td></tr>
+      <tr><td><code>&amp;Tesi</code></td><td>Un progetto</td></tr>
+      <tr><td><code>@Luca</code></td><td>La persona a cui è assegnata</td></tr>
+      <tr><td><code>~1h30</code></td><td>Quanto ci vuole</td></tr>
+      <tr><td><code>;domani</code></td><td>Un promemoria</td></tr>
+    </tbody>
+  </table></div>
+
+  <h2>Spazi</h2>
+  <p>Uno spazio tiene insieme task, note e progetti di una parte della tua vita, con il suo colore: Università, Personale, la tua associazione. Ogni spazio ha un <b>prompt</b> che dice cosa conta lì (“prima la tesi”), e Focus lo segue.</p>
+
+  <h2>Tasks, Focus e Timeline</h2>
+  <ul>
+    <li><b>Tasks</b> mostra tutto per giorno, con un’Inbox per le task senza data, sottotask, ricorrenze, scadenze, promemoria e filtri.</li>
+    <li><b>Focus</b> mette in ordine le task per importanza, data, scadenza e prompt dello spazio, e dice perché. <i>Review today</i> passa la giornata una task alla volta, e c’è un timer Pomodoro.</li>
+    <li><b>Timeline</b> mostra la giornata e la settimana, con le tue task accanto agli eventi dei calendari del telefono.</li>
+  </ul>
+
+  <h2>Note</h2>
+  <p>Le note sono in Markdown con anteprima dal vivo: titoli, elenchi, cose da fare con <code>- [ ]</code>, <code>**grassetto**</code>, <code>==evidenziato==</code>, tabelle, codice, <code>$formule$</code>, diagrammi Mermaid e callout <code>&gt; [!TIP]</code>. In Notes ci sono anche liste e bookmark, con template, archivio, cestino e la History di ogni nota. Dalle note o da una foto si possono estrarre le task, con regole o con l’AI facoltativa, sul telefono o con la tua chiave.</p>
+
+  <h2>Temi</h2>
+  <p>Pallino, Typewriter, Material You, Fireworks e Dracula, ognuno chiaro e scuro, con la scelta del font per le note. Sono nel Profilo.</p>
+
+  <h2>I tuoi dati</h2>
+  <p>Pallino fa backup automatici. Dal Profilo puoi esportare tutto in un backup <code>.json</code> e reimportarlo, esportare le note in Markdown (<code>.md</code>) o in file <code>.pallino</code>, e stampare o salvare in PDF qualsiasi nota.</p>
+
+  <h2>Pallino Cloud</h2>
+  <p>Un account facoltativo che tiene task, note, progetti e spazi allineati su tutti i tuoi dispositivi. Con l’account puoi condividere uno spazio invitando persone con un link, o con un QR code da Android, e assegnare loro delle task. Il server self-hostable, per far girare Pallino Cloud su una tua macchina, sarà rilasciato open source nelle prossime settimane.</p>
+
+  <h2>Scorciatoie</h2>
+  <p>Nella web app sul computer premi <kbd>?</kbd> per vederle tutte. <kbd>N</kbd> aggiunge, <kbd>S</kbd> sceglie lo spazio, <kbd>Ctrl K</kbd> cerca.</p>
+
+  <h2>Open source</h2>
+  <p>L’app Android è software libero sotto <a href="https://github.com/GabrieleGroppo/pallino/blob/main/LICENSE">GNU AGPL v3 o successiva</a>. Il codice, la documentazione e ogni release sono su <a href="https://github.com/GabrieleGroppo/pallino">GitHub</a>:</p>
+  <ul>
+    <li><a href="https://github.com/GabrieleGroppo/pallino/blob/main/docs/FEATURES.md">FEATURES.md</a>: tutte le funzioni, schermata per schermata;</li>
+    <li><a href="https://github.com/GabrieleGroppo/pallino/blob/main/docs/DEVELOPMENT.md">DEVELOPMENT.md</a>: compilare dal sorgente, test e release;</li>
+    <li><a href="https://github.com/GabrieleGroppo/pallino/blob/main/CONTRIBUTING.md">CONTRIBUTING.md</a>: come segnalare un bug o aprire una pull request (in inglese);</li>
+    <li><a href="https://github.com/GabrieleGroppo/pallino/blob/main/SECURITY.md">SECURITY.md</a>: come segnalare una vulnerabilità in privato (in inglese);</li>
+    <li><a href="https://github.com/GabrieleGroppo/pallino/blob/main/CHANGELOG.md">CHANGELOG.md</a>: cosa porta ogni versione.</li>
+  </ul>
+</main>
+<footer>
+  <a href="../">pallino.me</a>
+  <a href="../#faq">FAQ</a>
+  <a href="../#privacy">Privacy</a>
+  <a href="https://github.com/GabrieleGroppo/pallino">GitHub</a>
+</footer>
+</body>
+</html>

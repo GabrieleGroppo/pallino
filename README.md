@@ -1,9 +1,11 @@
 # Pallino · sito web
 
-Sito statico, in inglese, di Pallino: [pallino.me](https://pallino.me). HTML, CSS e JavaScript senza dipendenze, build, tracker o risorse esterne.
+Sito statico di Pallino, in inglese e in italiano: [pallino.me](https://pallino.me). HTML, CSS e JavaScript senza dipendenze, build, tracker o risorse esterne.
 
 - `index.html`: la pagina principale. I pulsanti *Open the web app* / *Open Pallino* portano alla PWA, [cloud.pallino.me](https://cloud.pallino.me).
 - `docs/index.html`: la documentazione di base, su [pallino.me/docs](https://pallino.me/docs). Pagina a sé, con lo stile dentro.
+- `it/index.html` e `it/docs/index.html`: le stesse pagine in italiano, su [pallino.me/it](https://pallino.me/it/). Hanno `data-root="../"` su `<html>` (lo script ne ricava il percorso degli asset) e caricano `strings.it.js` al posto di `strings.js`. Una modifica al testo va fatta in entrambe le lingue; il selettore IT/EN è nell'intestazione e nel footer.
+- Il codice dell'app è open source su [GitHub](https://github.com/GabrieleGroppo/pallino) (AGPL v3): i pulsanti *Download* portano all'APK dell'ultima release.
 
 ## Dominio
 
@@ -27,12 +29,13 @@ Il copy statico è in `index.html`; tutto ciò che scrive JavaScript (nomi e col
 
 Tutti gli asset grafici provengono da `~/Repositories/pallino`:
 
-- **Icona e mascotte Notte**: `assets/app-icon.svg`, `assets/favicon.svg`, `assets/favicon.ico`, `assets/apple-touch-icon.png`, `assets/icon-192.png` e `assets/icon-512.png` da `pallino-icon/`.
+- **Icona Pop** (dicembre 2026, sostituisce Notte; anche la mascotte della sezione Privacy è l'icona): `assets/app-icon.svg`, `assets/favicon.svg`, `assets/favicon.ico`, `assets/apple-touch-icon.png`, `assets/icon-192.png` e `assets/icon-512.png` da `pallino-icon/`.
 - **Wordmark**: `assets/wordmark.svg` ricavato dal tracciato DM Sans Bold `pallino_wordmark.xml` e dal componente `PallinoWordmark` (`#2E2014` con il pallino `#CBAE8B` sulla «i»).
-- **Schermate reali**: `assets/screenshots/`, rifatte il 23 novembre 2026 con i dati demo (la demo dell’app più due spazi, qualche nota e un profilo inventato):
+- **Schermate di Pallino 0.27** (dicembre 2026): `add`, `tasks`, `focus`, `notes` nello showcase e `timeline`, `note`, `menu`, `themes` in testa alla galleria, da `docs/preview/` del repo dell'app (540 × 1212, tema Material You). Le schermate per colore di spazio (`capture-*`) non ci sono più.
+- **Schermate precedenti**: `assets/screenshots/`, rifatte il 23 novembre 2026 con i dati demo (la demo dell’app più due spazi, qualche nota e un profilo inventato):
   - **Android** (1080 × 2424): Pallino 0.15.0 sull’emulatore Pixel 10a.
-    - Showcase a 4 tab: `capture-<colore>.webp` (una per colore di spazio), `tasks.webp`, `notes.webp`, `focus.webp`.
-    - Galleria (12 schermate): `task-detail`, `review`, `filters`, `search`, `note-writing`, `note-preview`, `note-menu`, `space-invite`, `space-people`, `api-keys`, `profile`, `welcome-offline`.
+    - Showcase a 4 tab (ora sostituito dalle schermate 0.27).
+    - Galleria (11 schermate, dopo le 4 nuove): `task-detail`, `review`, `filters`, `search`, `note-writing`, `note-menu`, `space-invite`, `space-people`, `api-keys`, `profile`, `welcome-offline`.
   - **Webapp** (pallino-web `927501e`, quella servita da Pallino Cloud 0.5.0), sezione *On every screen* a 6 tab:
     - `web-*.webp` (2200 × 1375): sul computer, finestra 1440 × 900.
     - `pwa-*.webp` (1080 × 2424): la PWA installata da Chrome sull’emulatore.

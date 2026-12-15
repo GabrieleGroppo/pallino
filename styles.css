@@ -350,3 +350,4 @@ html,body{overflow-x:clip;max-width:100%}
 @media(max-width:480px){
   .hero-actions .store-link,.download-actions .store-link{width:100%;max-width:300px}
 }
+.header-actions{display:flex;align-items:center;gap:10px}.lang-pill{font-size:12.5px;font-weight:700;letter-spacing:.6px;padding:11px 13px;border:1px solid #33291f30;border-radius:100px;transition:background-color .2s}.lang-pill:hover{background:#33291f0d}

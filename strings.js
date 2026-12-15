@@ -46,7 +46,7 @@ window.STRINGS = {
   // Interactive showcase (the four tabs in "Inside the app").
   screens: {
     capture: {
-      number: '01 / Capture',
+      number: '01 / Add',
       title: 'A thought?<br>Catch it on the fly.',
       description: 'Task, note, list or bookmark: choose how to capture what is on your mind. Type naturally or dictate a task, and let the ideas keep coming.',
       points: [
@@ -54,9 +54,8 @@ window.STRINGS = {
         'Projects (&), tags (#) and reminders (;) in a single sentence',
         'Switch spaces by tapping or swiping the dots'
       ],
-      image: 'capture',
-      perSpace: true, // real screenshot per space colour: capture-blue.webp, capture-orange.webp…
-      caption: 'Capture · dates, priorities, tags and projects recognised as you type'
+      image: 'add',
+      caption: 'Add · day, time, priority, tag, project and duration recognised as you type'
     },
     tasks: {
       number: '02 / Tasks',

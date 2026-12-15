@@ -1,6 +1,8 @@
 'use strict';
 
 const T = window.STRINGS;
+// Pages in a language folder (/it/) set data-root="../" so assets resolve from the site root.
+const ROOT = document.documentElement.dataset.root || '';
 
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 const root = document.documentElement;
@@ -40,8 +42,8 @@ const spaces = T.spaces;
 const swatches = [...document.querySelectorAll('.swatch')];
 let currentSpace = 'blue';
 
-// Real screenshots exist for each space colour: capture-blue.webp, capture-orange.webp, …
-const spaceShotUrl = (name, key) => `assets/screenshots/${name}-${key}.webp`;
+// Screenshots that change with the space colour (data-space-shot), as <name>-<colour>.webp.
+const spaceShotUrl = (name, key) => `${ROOT}assets/screenshots/${name}-${key}.webp`;
 function applySpaceShots() {
   document.querySelectorAll('[data-space-shot]').forEach(el => {
     const url = spaceShotUrl(el.dataset.spaceShot, currentSpace);
@@ -145,7 +147,7 @@ function selectScreen(name) {
     li.textContent = text;
     return li;
   }));
-  const url = screen.perSpace ? spaceShotUrl(screen.image, currentSpace) : `assets/screenshots/${screen.image}.webp`;
+  const url = screen.perSpace ? spaceShotUrl(screen.image, currentSpace) : `${ROOT}assets/screenshots/${screen.image}.webp`;
   const button = screenshotButton(url, screen.caption, 1080, 2424);
   if (screen.perSpace) button.dataset.spaceShot = screen.image;
   showIn(dynamicScreen, button);
@@ -160,8 +162,8 @@ function selectWebScreen(tab) {
   const screen = T.web[name];
   markSelected(webTabs, tab);
   document.querySelector('#web-panel').setAttribute('aria-labelledby', tab.id);
-  showIn(document.querySelector('#web-screen'), screenshotButton(`assets/screenshots/${screen.desktop}.webp`, screen.desktopAlt, 2200, 1375));
-  showIn(document.querySelector('#web-phone-screen'), screenshotButton(`assets/screenshots/${screen.phone}.webp`, screen.phoneAlt, 1080, 2424));
+  showIn(document.querySelector('#web-screen'), screenshotButton(`${ROOT}assets/screenshots/${screen.desktop}.webp`, screen.desktopAlt, 2200, 1375));
+  showIn(document.querySelector('#web-phone-screen'), screenshotButton(`${ROOT}assets/screenshots/${screen.phone}.webp`, screen.phoneAlt, 1080, 2424));
   document.querySelector('#web-caption').textContent = screen.caption;
 }
 wireTabs(webTabs, selectWebScreen);
@@ -195,10 +197,3 @@ const siteHeader = document.querySelector('.site-header');
 const updateHeader = () => siteHeader.classList.toggle('scrolled', window.scrollY > 8);
 updateHeader();
 window.addEventListener('scroll', updateHeader, { passive: true });
-
-// Warm the cache with the other space screenshots so colour changes never flash.
-window.addEventListener('load', () => {
-  setTimeout(() => {
-    Object.keys(spaces).forEach(key => { new Image().src = spaceShotUrl('capture', key); });
-  }, 1500);
-});
