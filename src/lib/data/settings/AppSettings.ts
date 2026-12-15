@@ -84,6 +84,8 @@ export interface AppSettings {
 	webReminders: boolean;
 	/** Timeline shows the tasks assigned to someone else in the spaces you own (logic/tasks/othersTasks.ts). */
 	othersTasks: boolean;
+	/** The eye on Timeline (0.27): the day of every space, whatever space or project is chosen; kept. */
+	timelineShowAll: boolean;
 	notesLayout: NotesLayout;
 	/**
 	 * AI off, on the phone (OnDevice: here it is as off, a computer hasn't the phone's model) or in the cloud with the
@@ -111,6 +113,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
 	currentSpace: null,
 	webReminders: false,
 	othersTasks: false,
+	timelineShowAll: false,
 	notesLayout: 'grid',
 	aiMode: 'Off',
 	tidyOnSave: false,
@@ -154,6 +157,7 @@ export function settingsToRows(s: AppSettings): Record<string, string> {
 		space: s.currentSpace ?? '',
 		webReminders: String(s.webReminders),
 		othersTasks: String(s.othersTasks),
+		timelineShowAll: String(s.timelineShowAll),
 		notesLayout: s.notesLayout,
 		aiMode: s.aiMode,
 		// as earlier versions read it, for a backup restored there
@@ -179,6 +183,7 @@ export function settingsFromRows(rows: Record<string, string>): AppSettings {
 		currentSpace: rows.space ? (rows.space as SpaceId) : null,
 		webReminders: rows.webReminders === 'true',
 		othersTasks: rows.othersTasks === 'true',
+		timelineShowAll: rows.timelineShowAll === 'true',
 		notesLayout: rows.notesLayout === 'list' ? 'list' : 'grid',
 		aiMode: readAiMode(rows.aiMode, rows.extractionMode, rows.aiCloudSteps, rows.tidyOnSave === 'true'),
 		tidyOnSave: rows.tidyOnSave === 'true',
