@@ -62,7 +62,8 @@
 	}
 	const fields = $derived.by<Field[]>(() => {
 		const f: Field[] = [];
-		const when = whenLabel(t, today);
+		// its date once ("Fri 30 Oct", "Tomorrow"); gone by, "Overdue" and the day it was (TaskScreen.kt since 0.25)
+		const when = t.day != null && t.day < today ? `Overdue · ${dateLabel(t.day)}${t.time ? `, ${t.time}` : ''}` : whenLabel(t, today);
 		if (when) f.push({ icon: 'calendar', label: 'When', value: when });
 		const deadline = deadlineLabel(t);
 		if (deadline) f.push({ icon: 'deadline', label: 'Deadline', value: deadline });
