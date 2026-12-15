@@ -55,14 +55,14 @@ automaticamente i dati privati delle precedenti.
 segreti finiti nei commit (gitleaks) e compila l'APK firmato; test e lint li fa solo dove nasce una versione, su
 `main`, `release/*` e `hotfix/*` (su `dev` e sui feature branch li fa `scripts/check.sh` prima del merge). Se uno di
 questi passi fallisce non si pubblica niente. Su `main`, che riceve solo i merge di release e hotfix, pubblica l'APK in una **Release** "vX.Y.Z" del
-repository (privato: la vede solo chi ha accesso), con la sezione di quella versione del CHANGELOG come note. Si
+repository, pubblica, con la sezione di quella versione del CHANGELOG come note. Si
 ferma se `versionName` non è `X.Y.Z` o se quel tag è già su un altro commit, cioè una release senza versione nuova.
 Restano le ultime 5 Release, ma i tag `v*` restano tutti. Su `dev` pubblica una prerelease "dev build N".
 Dal telefono, da github.com loggato: *Releases → Latest* (`/releases/latest`) e si scarica
 `pallino-<versione>-build<N>.apk`. Si installa sopra la versione precedente e tiene i dati. Sugli altri branch
 l'APK è solo un artifact della run.
 
-**Firebase App Distribution**: lo stesso APK firmato va anche ai tester, che non hanno accesso al repo. Le release di
+**Firebase App Distribution**: lo stesso APK firmato va anche ai tester, che ricevono gli aggiornamenti per email. Le release di
 `main` vanno al gruppo indicato nella variabile `PALLINO_DISTRIBUTION_GROUP_RELEASE`, le dev build di `dev` a quello in
 `PALLINO_DISTRIBUTION_GROUP_DEV`, con le stesse note (oggi entrambe `test-a`). Il tester accetta l'invito
 via email e installa e aggiorna Pallino dall'app *Firebase App Tester*; le build lì scadono dopo 150 giorni. Servono

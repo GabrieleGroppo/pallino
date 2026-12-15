@@ -8,11 +8,10 @@ name: Build APK
 # main only receives release and hotfix merges (scripts/release.sh). Each push there is a GitHub Release "vX.Y.Z"
 # with the APK and that version's CHANGELOG.md section, so the newest one is always at /releases/latest. It stops if
 # versionName isn't X.Y.Z or that tag is already on another commit (a release without a new version). Only the last 5
-# releases are kept, but their v* tags stay. dev gets a prerelease "dev build N". The repo is private, and so are its
-# releases.
+# releases are kept, but their v* tags stay. dev gets a prerelease "dev build N". The repo and its releases are public.
 # Every APK is signed with the release key (secrets PALLINO_KEYSTORE_BASE64, PALLINO_KEYSTORE_PASSWORD,
 # PALLINO_KEY_ALIAS), so each one installs over the one before.
-# The same APKs also go to Firebase App Distribution, for testers without access to the repo, with the same notes: a
+# The same APKs also go to Firebase App Distribution, for testers who get updates by email, with the same notes: a
 # release from main to the group in the variable PALLINO_DISTRIBUTION_GROUP_RELEASE, a dev build to the one in
 # PALLINO_DISTRIBUTION_GROUP_DEV (aliases from the console; secrets PALLINO_DISTRIBUTION_APP_ID and
 # PALLINO_DISTRIBUTION_SA_JSON). Without the secrets, or the group for that branch, the step is skipped.
