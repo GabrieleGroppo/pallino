@@ -1,46 +1,47 @@
-# Contribuire a Pallino
+# Contributing to Pallino
 
-Grazie dell'interesse! Pallino è un progetto personale in beta (versioni `0.x`): segnalazioni, idee e pull request sono
-benvenute. Le issue e le pull request possono essere in italiano o in inglese.
+Thanks for your interest! Pallino is a personal project in beta (`0.x` versions): bug reports, ideas and pull requests
+are welcome. Issues and pull requests can be in English or Italian.
 
-## Segnalare un bug o proporre un'idea
+## Reporting a bug or suggesting an idea
 
-- Prima cerca tra le [issue](../../issues) se c'è già.
-- Per un bug scrivi la versione di Pallino (Profilo), il telefono e la versione di Android, i passi per riprodurlo,
-  cosa ti aspettavi e cosa è successo. Uno screenshot aiuta molto.
-- Non incollare nelle issue dati personali, note private, token o password.
-- Una vulnerabilità non va in una issue pubblica: segui [SECURITY.md](SECURITY.md).
+- First search the [issues](../../issues) to see if it's already there.
+- For a bug, give the Pallino version (Profile), your phone and Android version, the steps to reproduce it, what you
+  expected and what happened. A screenshot helps a lot.
+- Don't paste personal data, private notes, tokens or passwords into issues.
+- A vulnerability doesn't go in a public issue: follow [SECURITY.md](SECURITY.md).
 
-## Compilare
+## Building
 
-Servono il JDK 25 e l'Android SDK. Il flavor `foss` non usa i servizi Google e non chiede nessuna configurazione:
+You need JDK 25 and the Android SDK. The `foss` flavor uses no Google services and needs no configuration:
 
 ```bash
 ./gradlew assembleFossDebug
-scripts/check.sh   # test e lint, da far passare prima di ogni pull request
+scripts/check.sh   # tests and lint, which must pass before every pull request
 ```
 
-Tutto il resto (flavor, firma, emulatori, CI) è in [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
+Everything else (flavors, signing, emulators, CI) is in [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) (in Italian).
 
-## Una pull request
+## A pull request
 
-Il progetto segue **GitFlow**: `main` contiene solo le versioni rilasciate, il lavoro entra in `dev`.
+The project follows **GitFlow**: `main` holds released versions only, and work goes into `dev`.
 
-1. Fai un fork e crea un branch `feature/<cosa-fa>` da `dev`, in kebab-case (es. `feature/note-history`).
-2. Una modifica per pull request, piccola quando si può. Per cambiamenti grandi apri prima una issue per parlarne.
-3. Rispetta l'architettura descritta in [docs/MVVM.md](docs/MVVM.md) e nella skill
-   [`architecture`](.claude/skills/architecture/SKILL.md): codice diviso per livello e poi per dominio
-   (`ui/notes`, `logic/notes`, `data/notes`), la persistenza dietro interfacce di repository.
-4. Aggiungi o aggiorna i test della logica che cambi.
-5. Se l'utente nota il cambiamento, aggiungi una riga in [CHANGELOG.md](CHANGELOG.md) sotto `[Unreleased]`, nella
-   sezione giusta (Added, Changed, Fixed, ...). Test, documentazione e refactor non hanno riga.
-6. Le modifiche al database, al formato dei file `.pallino` e dei backup, al protocollo di sync o alla sintassi di Add
-   devono restare compatibili con i dati esistenti: vedi la skill [`semver`](.claude/skills/semver/SKILL.md).
-7. Apri la pull request verso `dev` e spiega cosa cambia e come l'hai provato (meglio con uno screenshot, se tocca
-   la UI).
+1. Fork the repository and create a `feature/<what-it-does>` branch from `dev`, in kebab-case
+   (e.g. `feature/note-history`).
+2. One change per pull request, small when possible. For big changes, open an issue first to discuss it.
+3. Follow the architecture described in [docs/MVVM.md](docs/MVVM.md) and in the
+   [`architecture`](.claude/skills/architecture/SKILL.md) skill: code organised by layer, then by domain
+   (`ui/notes`, `logic/notes`, `data/notes`), with persistence behind repository interfaces.
+4. Add or update tests for the logic you change.
+5. If users will notice the change, add a line to [CHANGELOG.md](CHANGELOG.md) under `[Unreleased]`, in the right
+   section (Added, Changed, Fixed, ...). Tests, docs and refactors get no line.
+6. Changes to the database, the `.pallino` and backup formats, the sync protocol or the Add syntax must stay
+   compatible with existing data: see the [`semver`](.claude/skills/semver/SKILL.md) skill.
+7. Open the pull request against `dev`, and explain what changes and how you tested it (with a screenshot if it
+   touches the UI).
 
-## Licenza
+## License
 
-Contribuendo accetti che il tuo codice sia distribuito con la licenza del progetto,
-**GNU AGPL v3.0 o successiva** ([LICENSE](LICENSE)), con il permesso aggiuntivo in
-[LICENSE-EXCEPTION.md](LICENSE-EXCEPTION.md). Il nome "Pallino" e il logo non sono coperti dalla licenza.
+By contributing, you agree that your code is distributed under the project's license, the
+**GNU AGPL v3.0 or later** ([LICENSE](LICENSE)), with the additional permission in
+[LICENSE-EXCEPTION.md](LICENSE-EXCEPTION.md). The name "Pallino" and its logo are not covered by the license.

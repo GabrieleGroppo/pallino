@@ -1,29 +1,29 @@
-# Sicurezza
+# Security
 
-## Versioni supportate
+## Supported versions
 
-Pallino è in beta: le correzioni di sicurezza arrivano solo nell'ultima versione pubblicata nelle
-[Release](../../releases/latest). Aggiorna sempre all'ultima.
+Pallino is in beta: security fixes only go into the latest version published in the
+[Releases](../../releases/latest). Always update to the latest one.
 
-## Segnalare una vulnerabilità
+## Reporting a vulnerability
 
-**Non aprire una issue pubblica.** Usa la segnalazione privata di GitHub: scheda **Security** del repository →
-**Report a vulnerability**. La segnalazione la vede solo il maintainer.
+**Please don't open a public issue.** Use GitHub's private reporting instead: the repository's **Security** tab →
+**Report a vulnerability**. Only the maintainer sees the report.
 
-Scrivi:
+Please include:
 
-- la versione di Pallino e il flavor (`foss` o `play`), il telefono e la versione di Android;
-- cosa si può fare sfruttando il problema e i passi per riprodurlo;
-- se riguarda Pallino Cloud, se succede con il server ufficiale, con uno self-hosted o con entrambi.
+- the Pallino version and flavor (`foss` or `play`), your phone and Android version;
+- what an attacker could do, and the steps to reproduce it;
+- if it concerns Pallino Cloud, whether it happens with the official server, a self-hosted one, or both.
 
-Rispondo appena posso, di solito entro una settimana. Ti aggiorno finché il problema non è corretto, e dopo il rilascio
-della correzione posso citarti nel CHANGELOG, se vuoi.
+I'll reply as soon as I can, usually within a week, and keep you updated until the issue is fixed. Once the fix is
+released, I can credit you in the CHANGELOG if you like.
 
-## Cosa rientra
+## Scope
 
-- l'app Android di questo repository: dati sul telefono, backup ed export, file `.pallino`, token e chiavi salvati
-  (cifrati con il Keystore di Android), permessi, link e intent;
-- il client di Pallino Cloud nell'app e il protocollo di sync.
+- the Android app in this repository: data on the phone, backups and exports, `.pallino` files, stored tokens and keys
+  (encrypted with the Android Keystore), permissions, links and intents;
+- the Pallino Cloud client in the app and the sync protocol.
 
-Il server di Pallino Cloud sarà pubblicato in un repository a parte, con le sue istruzioni. Le vulnerabilità delle
-librerie di terze parti vanno segnalate anche ai loro progetti.
+The Pallino Cloud server will be published in a separate repository, with its own instructions. Vulnerabilities in
+third-party libraries should also be reported to their projects.

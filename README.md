@@ -1,99 +1,116 @@
 <div align="center">
 
-<img src="pallino-icon/svg/icon-rounded.svg" width="128" height="128" alt="L'icona di Pallino">
+<img src="pallino-icon/svg/icon-rounded.svg" width="128" height="128" alt="The Pallino app icon">
 
 # Pallino
 
-**Note e task, offline first, per Android.**<br>
-Markdown, task divise in spazi, Focus e sync facoltativa su un server tuo.
+**Tasks and notes for busy lives. Offline first, on Android.**<br>
+Made for students and workers who juggle many things at once: classes, a job, a club, a family.
 
 [![Release](https://img.shields.io/github/v/release/GabrieleGroppo/pallino?label=release&color=CBAE8B)](https://github.com/GabrieleGroppo/pallino/releases/latest)
 [![Build](https://github.com/GabrieleGroppo/pallino/actions/workflows/build-apk.yml/badge.svg?branch=main)](https://github.com/GabrieleGroppo/pallino/actions/workflows/build-apk.yml)
 [![License: AGPL v3](https://img.shields.io/badge/license-AGPL--3.0--or--later-3B2F25)](LICENSE)
-[![Android 8.0+](https://img.shields.io/badge/Android-8.0%2B-3DDC84?logo=android&logoColor=white)](#installare-pallino-su-android)
+[![Android 8.0+](https://img.shields.io/badge/Android-8.0%2B-3DDC84?logo=android&logoColor=white)](#install-on-android)
 [![Kotlin](https://img.shields.io/badge/Kotlin-Jetpack%20Compose-7F52FF?logo=kotlin&logoColor=white)](docs/MVVM.md)
 [![Website](https://img.shields.io/badge/web-pallino.me-CBAE8B)](https://pallino.me)
 
-[**Sito**](https://pallino.me) · [**Documentazione**](https://pallino.me/docs) · [**Scarica l'APK**](https://github.com/GabrieleGroppo/pallino/releases/latest) · [Guida completa](docs/FEATURES.md) · [Contribuire](CONTRIBUTING.md)
+[**Website**](https://pallino.me) · [**Docs**](https://pallino.me/docs) · [**Download the APK**](https://github.com/GabrieleGroppo/pallino/releases/latest) · [Full guide](docs/FEATURES.md) · [Contributing](CONTRIBUTING.md)
 
 </div>
 
 ---
 
-Pallino è un'app Android, nativa (Kotlin e Jetpack Compose), per task e note divisi in spazi: Università, Personale,
-un'associazione. È **offline first**: tutto sta in un database sul telefono e funziona senza account. **Pallino
-Cloud**, facoltativo, sincronizza spazi, progetti, note e task tra dispositivi e persone, anche su un server proprio.
-È in beta (versioni `0.x`).
+## Why Pallino
+
+Life is rarely one thing. You study, you work, you volunteer, you have a home to run, and each part comes with its own
+deadlines, people and ideas. Pallino keeps them apart in **spaces**, each with its colour, its projects and its
+notes, and brings them together when you need to decide what to do next.
+
+I built it for my own days: university, personal life and the **Rotaract** club I'm part of, where tasks are shared
+with other members. That is why the sample data has a Rotaract space, with a charity dinner to organise.
+
+Pallino is a native Android app (Kotlin and Jetpack Compose). It is **offline first**: everything lives in a database
+on the phone and works without an account. **Pallino Cloud**, optional, syncs spaces, projects, notes and tasks across
+devices and people, on our server or on your own. It is in beta (`0.x` versions).
 
 > [!NOTE]
-> Il server self-hostable di Pallino Cloud sarà rilasciato open source nelle prossime settimane.
+> The self-hostable Pallino Cloud server will be released as open source in the coming weeks.
 
 | Add | Tasks | Focus | Timeline |
 |---|---|---|---|
-| ![Add riconosce giorno, ora, priorità, tag, progetto e durata mentre scrivi](docs/preview/1_add.png) | ![Le task di tutti gli spazi, per giorno, con le sottotask](docs/preview/2_tasks.png) | ![Focus mette in ordine le task e dice perché](docs/preview/3_focus.png) | ![La settimana e le task della giornata](docs/preview/4_timeline.png) |
-| **Notes** | **Una nota** | **Spazi e progetti** | **Temi** |
-| ![Le note in griglia, con le fissate in cima](docs/preview/5_notes.png) | ![Una nota con checklist e testo formattato](docs/preview/6_note.png) | ![Il menù laterale con spazi e progetti](docs/preview/7_menu.png) | ![La scelta del tema e del font in Profilo](docs/preview/8_themes.png) |
+| ![Add reads day, time, priority, tag, project and duration as you type](docs/preview/1_add.png) | ![Tasks from every space, by day, with subtasks](docs/preview/2_tasks.png) | ![Focus ranks your tasks and says why](docs/preview/3_focus.png) | ![The week and the day's tasks](docs/preview/4_timeline.png) |
+| **Notes** | **A note** | **Spaces and projects** | **Themes** |
+| ![Notes in a grid, pinned ones on top](docs/preview/5_notes.png) | ![A note with a checklist and formatted text](docs/preview/6_note.png) | ![The side menu with spaces and projects](docs/preview/7_menu.png) | ![Choosing the theme and font in Profile](docs/preview/8_themes.png) |
 
-Pallino 0.27.0 sull'emulatore Pixel 10a (Android 17), tema **Material You** chiaro, con i dati d'esempio di
+Pallino 0.27.0 on a Pixel 10a emulator (Android 17), light **Material You** theme, with the sample data in
 [`demo/pallino-demo.json`](demo/pallino-demo.json).
 
-## Cosa fa
+## What it does
 
-- **Add**: si scrive come si parla, in italiano o in inglese: `Ripassare grafi domani alle 18 !! #exam &Exams ~1h`
-  diventa una task con giorno, ora, priorità, tag, progetto e durata. Anche note, liste e bookmark.
-- **Tasks**: per giorno, con sottotask, ricorrenze, scadenze, promemoria, persone a cui assegnarle, filtri e swipe.
-- **Focus**: le task in ordine di importanza, secondo il prompt di ogni spazio, con *Review today* e un Pomodoro.
-- **Timeline**: la giornata e la settimana, insieme ai calendari del telefono.
-- **Notes**: Markdown con anteprima dal vivo, checklist, formule, diagrammi, immagini, template, archivio e cestino.
-- **AI facoltativa**: estrae le task da una nota o da una foto, con un modello sul telefono o con la propria chiave.
-- **Temi**: Pallino, Typewriter, Material You, Fireworks e Dracula, chiari e scuri.
-- **I dati restano tuoi**: backup automatico ed export in `.json`, `.md` e `.pallino`.
+- **Add**: write as you speak, in English or Italian. `Study graphs tomorrow at 18:00 !! #exam &Exams ~1h` becomes a
+  task with day, time, priority, tag, project and duration. Notes, lists and bookmarks too.
+- **Tasks**: by day, with subtasks, recurrences, deadlines, reminders, people to assign them to, filters and swipes.
+- **Focus**: your tasks ranked by importance, following each space's prompt, with *Review today* and a Pomodoro.
+- **Timeline**: the day and the week, alongside the phone's calendars.
+- **Notes**: Markdown with a live preview, checklists, formulas, diagrams, images, templates, archive and trash.
+- **Shared spaces**: invite people to a space with a link or a QR code, and assign them tasks.
+- **Optional AI**: extracts tasks from a note or a photo, with an on-device model or your own API key.
+- **Themes**: Pallino, Typewriter, Material You, Fireworks and Dracula, light and dark.
+- **Your data stays yours**: automatic backups and export to `.json`, `.md` and `.pallino`.
 
-La guida completa, funzione per funzione, è in [docs/FEATURES.md](docs/FEATURES.md).
+The full guide, feature by feature, is in [docs/FEATURES.md](docs/FEATURES.md) (in Italian).
 
-## Installare Pallino su Android
+## Install on Android
 
-Serve **Android 8.0** o successivo; Material You richiede Android 12.
+Pallino needs **Android 8.0** or later; Material You needs Android 12.
 
-1. **Scarica l'APK** dall'ultima [Release](../../releases/latest) del repository: `pallino-<versione>-build<N>.apk`.
-   In alternativa si può chiedere un invito a **Firebase App Distribution**: arriva per email, e l'app *Firebase App
-   Tester* installa e aggiorna Pallino.
-2. **Aprilo dal telefono.** La prima volta Android chiede di consentire l'installazione da quella fonte (il browser o
-   l'app File): consentila e torna indietro.
-3. **Al primo avvio** scegli *Offline* (nessun account, tutto sul telefono) oppure *Pallino Cloud*. Per provarlo con
-   dei dati, *Restore a backup or the demo* importa `pallino-demo.json`, allegato a ogni Release.
+1. **Download the APK** from the latest [Release](https://github.com/GabrieleGroppo/pallino/releases/latest):
+   `pallino-<version>-build<N>.apk`.
+2. **Open it on your phone.** The first time, Android asks to allow installs from that source (your browser or Files
+   app): allow it and go back.
+3. **On first launch** choose *Offline* (no account, everything on the phone) or *Pallino Cloud*. To try it with some
+   data, *Restore a backup or the demo* imports `pallino-demo.json`, attached to every Release.
 
-Ogni nuova versione si installa sopra la precedente e tiene i dati. Le build di debug (Android Studio) hanno un'altra
-firma: per passare da una all'altra bisogna disinstallare, quindi prima esporta un backup (Profilo → *Export backup*).
+Each new version installs over the previous one and keeps your data. Debug builds (Android Studio) have a different
+signature: switching between them requires uninstalling, so export a backup first (Profile → *Export backup*).
 
-Per compilarlo da sé servono il JDK 25 e l'Android SDK:
+## Build from source
+
+You need JDK 25 and the Android SDK:
 
 ```bash
-./gradlew assembleFossRelease   # senza i servizi Google: app/build/outputs/apk/foss/release/
-./gradlew assemblePlayRelease   # con notifiche push (Firebase) e testo dalle foto (ML Kit)
+./gradlew assembleFossRelease   # without Google services: app/build/outputs/apk/foss/release/
+./gradlew assemblePlayRelease   # with push notifications (Firebase) and text from photos (ML Kit)
 ```
 
-Senza la chiave di release l'APK è firmato con quella di debug. Build, test, release e CI sono in
+Without the release key the APK is signed with the debug key. Builds, tests, releases and CI are described in
 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
 
-## Documentazione
+## Documentation
 
-- [pallino.me/docs](https://pallino.me/docs): la documentazione di base, sul sito.
-- [FEATURES.md](docs/FEATURES.md): tutte le funzioni, schermata per schermata.
-- [DEVELOPMENT.md](docs/DEVELOPMENT.md): compilare, provare, branch, versioni, release, CI e firma.
-- [MVVM.md](docs/MVVM.md): l'architettura e il database. [SYNC.md](docs/SYNC.md): Pallino Cloud e il server proprio.
+- [pallino.me/docs](https://pallino.me/docs): the basics, on the website.
+
+The project docs are in Italian:
+
+- [FEATURES.md](docs/FEATURES.md): every feature, screen by screen.
+- [DEVELOPMENT.md](docs/DEVELOPMENT.md): building, testing, branches, versions, releases, CI and signing.
+- [MVVM.md](docs/MVVM.md): architecture and database. [SYNC.md](docs/SYNC.md): Pallino Cloud and self-hosting.
 - [MARKDOWN.md](docs/MARKDOWN.md), [FORMULAS.md](docs/FORMULAS.md), [DIAGRAMS.md](docs/DIAGRAMS.md),
-  [LOCAL_AI.md](docs/LOCAL_AI.md): cosa si scrive nelle note e l'AI sul telefono.
+  [LOCAL_AI.md](docs/LOCAL_AI.md): what you can write in notes, and on-device AI.
 - [BETA.md](docs/BETA.md), [BACKLOG.md](docs/BACKLOG.md), [BUGS.md](docs/BUGS.md),
-  [PLAY-STORE.md](docs/PLAY-STORE.md): cosa manca.
-- [CONTRIBUTING.md](CONTRIBUTING.md): come contribuire. [SECURITY.md](SECURITY.md): come segnalare una vulnerabilità.
-- [CHANGELOG.md](CHANGELOG.md): cosa porta ogni versione. L'icona è in [pallino-icon](pallino-icon/README.md).
+  [PLAY-STORE.md](docs/PLAY-STORE.md): what is still missing.
+- [CHANGELOG.md](CHANGELOG.md): what each version brings. The icon is in [pallino-icon](pallino-icon/README.md).
 
-## Licenza
+## Contributing
 
-Pallino è software libero sotto **GNU Affero General Public License v3.0 o successiva** (`AGPL-3.0-or-later`, file
-`LICENSE`). Il flavor `play` usa Firebase Cloud Messaging, ML Kit e Google Play services, che non sono liberi: il
-permesso aggiuntivo della sezione 7 in `LICENSE-EXCEPTION.md` consente di distribuirlo comunque; il flavor `foss` non li
-usa. Il nome "Pallino" e il logo non sono coperti dalla licenza: una versione modificata va distribuita con un altro
-nome e un'altra icona. Le librerie, i font e le palette inclusi hanno le loro licenze (MIT, Apache 2.0, SIL OFL),
-compatibili.
+Bug reports, ideas and pull requests are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md). To report a vulnerability,
+see [SECURITY.md](SECURITY.md).
+
+## License
+
+Pallino is free software under the **GNU Affero General Public License v3.0 or later** (`AGPL-3.0-or-later`, see
+[LICENSE](LICENSE)). The `play` flavor uses Firebase Cloud Messaging, ML Kit and Google Play services, which are not
+free software: the additional permission under section 7 in [LICENSE-EXCEPTION.md](LICENSE-EXCEPTION.md) allows
+distributing it anyway; the `foss` flavor doesn't use them. The name "Pallino" and its logo are not covered by the
+license: a modified version must be distributed under another name and icon. The bundled libraries, fonts and
+palettes have their own compatible licenses (MIT, Apache 2.0, SIL OFL).
