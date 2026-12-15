@@ -104,29 +104,29 @@ window.STRINGS = {
       desktop: 'web-add', phone: 'pwa-add',
       caption: 'Basta una riga: date, priorità, progetto e tag si leggono mentre scrivi.',
       desktopAlt: 'Web app · una task scritta in una riga, con quello che Pallino ha capito',
-      phoneAlt: 'Web app sul telefono · Add nel colore dello spazio'
+      phoneAlt: 'Web app sul telefono · una task scritta in una riga, con quello che Pallino ha capito'
     },
     notes: {
       desktop: 'web-notes', phone: 'pwa-notes',
-      caption: 'Note, liste e bookmark nei colori dei loro spazi.',
+      caption: 'Note e bookmark, ognuno nel suo spazio e progetto, le fissate in cima.',
       desktopAlt: 'Web app · griglia di note con le fissate in cima',
       phoneAlt: 'Web app sul telefono · note su due colonne'
     },
     split: {
       desktop: 'web-split', phone: 'pwa-note',
-      caption: 'Sul computer, due note affiancate. Sul telefono, una nota e nient’altro.',
-      desktopAlt: 'Web app · due note affiancate',
+      caption: 'Sul computer, due note affiancate, con le task che contengono. Sul telefono, una nota e nient’altro.',
+      desktopAlt: 'Web app · due note affiancate, ognuna con una task dentro',
       phoneAlt: 'Web app sul telefono · una nota con una formula, una tabella e dei callout'
     },
     spaces: {
       desktop: 'web-space', phone: 'pwa-space',
-      caption: 'Scegli uno spazio e tutta la finestra prende il suo colore.',
+      caption: 'Con il tema Fireworks, scegli uno spazio e tutta la finestra prende il suo colore.',
       desktopAlt: 'Web app · uno spazio con le sue task, nel suo colore',
       phoneAlt: 'Web app sul telefono · uno spazio con le sue task e i progetti'
     },
     dark: {
       desktop: 'web-dark', phone: 'pwa-dark',
-      caption: 'Riposa gli occhi: il tema scuro segue il dispositivo.',
+      caption: 'Riposa gli occhi: ogni tema ha il suo lato scuro, e può seguire il dispositivo.',
       desktopAlt: 'Web app · note nel tema scuro',
       phoneAlt: 'Web app sul telefono · note nel tema scuro'
     }

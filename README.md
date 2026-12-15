@@ -37,9 +37,9 @@ Tutti gli asset grafici provengono da `~/Repositories/pallino`:
   - **Android** (1080 × 2424): Pallino 0.15.0 sull’emulatore Pixel 10a.
     - Showcase a 4 tab (ora sostituito dalle schermate 0.27).
     - Galleria (11 schermate, dopo le 4 nuove): `task-detail`, `review`, `filters`, `search`, `note-writing`, `note-menu`, `space-invite`, `space-people`, `api-keys`, `profile`, `welcome-offline`.
-  - **Webapp** (pallino-web `927501e`, quella servita da Pallino Cloud 0.5.0), sezione *On every screen* a 6 tab:
-    - `web-*.webp` (2200 × 1375): sul computer, finestra 1440 × 900.
-    - `pwa-*.webp` (1080 × 2424): la PWA installata da Chrome sull’emulatore.
+  - **Webapp**: sezione *On every screen* a 6 tab, rifatta il 15 dicembre 2026 su pallino-web allineato a Pallino 0.28 (temi, icona Pop, task nelle note), con la demo dell’app più due spazi (Ideas, Travel), qualche nota e un profilo inventato (Giulia Conti), Chromium da Playwright:
+    - `web-*.webp` (2200 × 1375): sul computer, finestra 1440 × 900; tema Pallino chiaro, `web-space` in Fireworks, `web-dark` in Pallino scuro.
+    - `pwa-*.webp` (1080 × 2424): finestra da telefono 360 × 740 a 3×, con barra di stato (9:41) e barra dei gesti disegnate sopra e sotto.
 - I pulsanti Google Play sono per ora «Coming soon» e bloccati (`.is-locked`, senza link). Quando l’app sarà pubblicata, sostituire gli `<span class="… is-locked">` con `<a href="https://play.google.com/store/apps/details?id=it.gabrielegroppo.pallino">`.
 
 ## Interazioni e accessibilità

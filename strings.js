@@ -108,29 +108,29 @@ window.STRINGS = {
       desktop: 'web-add', phone: 'pwa-add',
       caption: 'One line is enough: dates, priority, project and tags are read as you type.',
       desktopAlt: 'Web app · a task written in one line, with what Pallino understood',
-      phoneAlt: 'Web app on a phone · Add in the colour of the space'
+      phoneAlt: 'Web app on a phone · a task written in one line, with what Pallino understood'
     },
     notes: {
       desktop: 'web-notes', phone: 'pwa-notes',
-      caption: 'Notes, lists and bookmarks in the colours of their spaces.',
+      caption: 'Notes and bookmarks, each in its space and project, pinned ones first.',
       desktopAlt: 'Web app · grid of notes with pinned ones first',
       phoneAlt: 'Web app on a phone · notes in two columns'
     },
     split: {
       desktop: 'web-split', phone: 'pwa-note',
-      caption: 'On a computer, two notes side by side. On a phone, one note and nothing else.',
-      desktopAlt: 'Web app · two notes side by side',
+      caption: 'On a computer, two notes side by side, with the tasks they hold. On a phone, one note and nothing else.',
+      desktopAlt: 'Web app · two notes side by side, each with a task in it',
       phoneAlt: 'Web app on a phone · a note with a formula, a table and callouts'
     },
     spaces: {
       desktop: 'web-space', phone: 'pwa-space',
-      caption: 'Choose a space and the whole window takes its colour.',
+      caption: 'With the Fireworks theme, choose a space and the whole window takes its colour.',
       desktopAlt: 'Web app · a space with its tasks, in its own colour',
       phoneAlt: 'Web app on a phone · a space with its tasks and projects'
     },
     dark: {
       desktop: 'web-dark', phone: 'pwa-dark',
-      caption: 'Easy on the eyes: the dark theme follows your device.',
+      caption: 'Easy on the eyes: every theme has its dark side, and it can follow your device.',
       desktopAlt: 'Web app · notes in the dark theme',
       phoneAlt: 'Web app on a phone · notes in the dark theme'
     }
