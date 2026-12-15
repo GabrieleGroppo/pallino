@@ -81,6 +81,7 @@ class ColourAndSizeScreenTest {
     private fun shows(text: String) = rule.waitUntil(10_000) { rule.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty() }
     /** The theme [name] in Profile: the page scrolled down to the themes, then their row sideways to it. */
     private fun pickTheme(name: String) {
+        shows(name) // Profile is up: on a slow machine it isn't yet when the menu's tap returns
         rule.onNode(hasAnyChild(hasText(name))).performScrollTo()
         rule.onNodeWithText(name).performScrollTo().performClick()
     }
