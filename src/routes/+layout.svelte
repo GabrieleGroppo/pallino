@@ -18,14 +18,29 @@
 	import BottomNav from '$lib/ui/shell/BottomNav.svelte';
 	import Toasts, { type Toast } from '$lib/ui/components/Toasts.svelte';
 	import AddDialog from '$lib/ui/add/AddDialog.svelte';
-	import SearchDialog from '$lib/ui/search/SearchDialog.svelte';
-	import NewSpaceDialog from '$lib/ui/spaces/NewSpaceDialog.svelte';
 	import Welcome from '$lib/ui/welcome/Welcome.svelte';
-	import ShortcutsDialog from '$lib/ui/shell/ShortcutsDialog.svelte';
 	import UpdatePrompt from '$lib/ui/shell/UpdatePrompt.svelte';
 	import { startPomodoroEnds } from '$lib/ui/notify/pomodoroEnds';
 	import { startReminders } from '$lib/ui/notify/reminders';
 	import { recoverNoteDrafts } from '$lib/ui/notes/recoverDrafts';
+	import { APP_THEMES, NOTE_FONTS, colourOf, type AppTheme, type NoteFont } from '$lib/data/settings/AppSettings';
+
+	/** Where this browser keeps the theme and the notes' typeface, for the first paint of the next visit. */
+	const LOOK_KEY = 'pallino.look';
+	function applyLook(appTheme: AppTheme, noteFont: NoteFont) {
+		const root = document.documentElement;
+		root.dataset.appTheme = appTheme;
+		root.dataset.colour = colourOf(appTheme);
+		root.dataset.noteFont = noteFont;
+	}
+	// before the settings are read: as it was left
+	try {
+		const kept = JSON.parse(localStorage.getItem(LOOK_KEY) ?? 'null') as { appTheme?: string; noteFont?: string } | null;
+		const theme = APP_THEMES.find((t) => t === kept?.appTheme);
+		if (theme) applyLook(theme, NOTE_FONTS.find((f) => f === kept?.noteFont) ?? 'theme');
+	} catch {
+		// nothing kept, or unreadable: Pallino's, as app.html starts
+	}
 
 	let { children } = $props();
 
@@ -54,6 +69,15 @@
 	let searchText = $state('');
 	let newSpaceOpen = $state(false);
 	let shortcutsOpen = $state(false);
+	// Search, New space and the shortcuts, loaded the first time they open, then kept
+	let SearchDialog = $state<typeof import('$lib/ui/search/SearchDialog.svelte').default | null>(null);
+	let NewSpaceDialog = $state<typeof import('$lib/ui/spaces/NewSpaceDialog.svelte').default | null>(null);
+	let ShortcutsDialog = $state<typeof import('$lib/ui/shell/ShortcutsDialog.svelte').default | null>(null);
+	$effect(() => {
+		if (searchOpen && !SearchDialog) void import('$lib/ui/search/SearchDialog.svelte').then((m) => (SearchDialog = m.default));
+		if (newSpaceOpen && !NewSpaceDialog) void import('$lib/ui/spaces/NewSpaceDialog.svelte').then((m) => (NewSpaceDialog = m.default));
+		if (shortcutsOpen && !ShortcutsDialog) void import('$lib/ui/shell/ShortcutsDialog.svelte').then((m) => (ShortcutsDialog = m.default));
+	});
 	const selector = $state<{ open: boolean; space: SpaceId | null }>({ open: false, space: lastSpace() });
 	const menu = $state({ open: false });
 	let pageTint = $state.raw<Space | null>(null);
@@ -144,19 +168,24 @@
 		return () => media.removeEventListener('change', apply);
 	});
 
-	// low colour, unless High or Extra high colour is chosen in Profile: grey headers and frame, as on the phone; app.css and
-	// each header read the attribute, which app.html starts with
+	// the theme (its colours and typefaces, app.css) and the notes' typeface, on the root; low colour unless the theme is
+	// Fireworks, where the spaces' colours are let loose. Kept in this browser, so that the next visit starts in them
 	$effect(() => {
-		// high colour has none: what isn't low has the space's colour on the frame, extra high on the notes too
-		if (ui.settings.colour === 'high') delete document.documentElement.dataset.colour;
-		else document.documentElement.dataset.colour = ui.settings.colour;
+		if (!ui.loaded) return;
+		const { appTheme, noteFont } = ui.settings;
+		applyLook(appTheme, noteFont);
+		try {
+			localStorage.setItem(LOOK_KEY, JSON.stringify({ appTheme, noteFont }));
+		} catch {
+			// private window: the next visit starts in Pallino's, until the settings are read
+		}
 	});
 
 	// the browser's bar (the phone's status bar, installed) goes with the header
 	let frameEl = $state<HTMLDivElement>();
 	$effect(() => {
 		// what the frame's colour comes from
-		void [tint, spectrum, ui.settings.colour, ui.settings.theme, phone.current];
+		void [tint, spectrum, ui.settings.appTheme, ui.settings.theme, phone.current];
 		const el = frameEl;
 		if (!el) return;
 		const media = matchMedia('(prefers-color-scheme: dark)');
@@ -343,9 +372,9 @@
 	</SideMenu>
 {/if}
 <AddDialog open={addOpen} mode={addMode} when={addWhen} forNote={addForNote} {scope} onclose={() => (addOpen = false)} />
-<SearchDialog open={searchOpen} text={searchText} onclose={() => (searchOpen = false)} />
-<NewSpaceDialog open={newSpaceOpen} onclose={() => (newSpaceOpen = false)} />
-<ShortcutsDialog open={shortcutsOpen} onclose={() => (shortcutsOpen = false)} />
+{#if SearchDialog}<SearchDialog open={searchOpen} text={searchText} onclose={() => (searchOpen = false)} />{/if}
+{#if NewSpaceDialog}<NewSpaceDialog open={newSpaceOpen} onclose={() => (newSpaceOpen = false)} />{/if}
+{#if ShortcutsDialog}<ShortcutsDialog open={shortcutsOpen} onclose={() => (shortcutsOpen = false)} />{/if}
 {#if welcome}
 	<Welcome />
 {/if}

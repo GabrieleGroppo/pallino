@@ -301,7 +301,8 @@
 		min-width: 0;
 	}
 	.word {
-		font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+		font-family: var(--code-font);
+		font-variant-ligatures: none;
 		font-size: 13px;
 		font-weight: 600;
 		background: var(--tint);

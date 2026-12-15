@@ -948,7 +948,7 @@ const theme = EditorView.baseTheme({
 	'.cm-live-strike': { textDecoration: 'line-through' },
 	'.cm-live-highlight': { background: 'var(--highlight, #ffe07a)', color: '#1b1b21', borderRadius: '2px' },
 	'span.cm-live-code': {
-		fontFamily: "ui-monospace, 'JetBrains Mono', 'DejaVu Sans Mono', monospace",
+		fontFamily: 'var(--code-font)', fontVariantLigatures: 'none',
 		fontSize: '0.9em',
 		background: 'color-mix(in srgb, currentColor 12%, transparent)',
 		borderRadius: '6px',
@@ -958,7 +958,7 @@ const theme = EditorView.baseTheme({
 	'.cm-live-quote': { opacity: '0.9' },
 	'.cm-live-done': { opacity: '0.6', textDecoration: 'line-through' },
 	'.cm-line.cm-live-code': {
-		fontFamily: "ui-monospace, 'JetBrains Mono', 'DejaVu Sans Mono', monospace",
+		fontFamily: 'var(--code-font)', fontVariantLigatures: 'none',
 		fontSize: '0.8em',
 		lineHeight: '1.6',
 		background: 'color-mix(in srgb, currentColor 7%, transparent)',
@@ -966,7 +966,7 @@ const theme = EditorView.baseTheme({
 	},
 	'.cm-line.cm-live-code-first': { borderTopLeftRadius: '10px', borderTopRightRadius: '10px', paddingTop: '6px' },
 	'.cm-line.cm-live-code-last': { borderBottomLeftRadius: '10px', borderBottomRightRadius: '10px', paddingBottom: '6px' },
-	'.cm-line.cm-live-table': { fontFamily: "ui-monospace, 'JetBrains Mono', 'DejaVu Sans Mono', monospace", fontSize: '0.85em' },
+	'.cm-line.cm-live-table': { fontFamily: 'var(--code-font)', fontVariantLigatures: 'none', fontSize: '0.85em' },
 	'.cm-line.cm-live-rule': {
 		backgroundImage: 'linear-gradient(color-mix(in srgb, currentColor 28%, transparent), color-mix(in srgb, currentColor 28%, transparent))',
 		backgroundSize: '100% 1.5px',
@@ -1023,7 +1023,7 @@ const theme = EditorView.baseTheme({
 	'.cm-live-list svg': { width: '14px', height: '14px', fill: 'none', stroke: 'currentColor', strokeWidth: '2', strokeLinecap: 'round', strokeLinejoin: 'round' },
 	'.cm-live-list.all': { background: 'var(--accent, currentColor)', color: 'var(--on-accent, #fff)', opacity: '1' },
 	'.cm-live-formula': { cursor: 'text' },
-	'.cm-live-formula:not(.drawn), .cm-live-tex': { fontFamily: "ui-monospace, 'JetBrains Mono', 'DejaVu Sans Mono', monospace", fontSize: '0.88em' },
+	'.cm-live-formula:not(.drawn), .cm-live-tex': { fontFamily: 'var(--code-font)', fontVariantLigatures: 'none', fontSize: '0.88em' },
 	// padding, never a margin: CodeMirror measures what is drawn by its box (see the top)
 	'.cm-live-embed': { position: 'relative', padding: '6px 0', cursor: 'text' },
 	'.cm-live-embed.cm-live-table': { cursor: 'pointer' },
@@ -1036,7 +1036,7 @@ const theme = EditorView.baseTheme({
 		borderRadius: '12px',
 		background: 'color-mix(in srgb, currentColor 10%, transparent)',
 		overflowX: 'auto',
-		fontFamily: "ui-monospace, 'JetBrains Mono', 'DejaVu Sans Mono', monospace",
+		fontFamily: 'var(--code-font)', fontVariantLigatures: 'none',
 		fontSize: '0.75em',
 		lineHeight: '1.5',
 		whiteSpace: 'pre'
@@ -1068,7 +1068,7 @@ const theme = EditorView.baseTheme({
 	'.cm-live-table .hl': { background: 'var(--highlight, #ffe07a)', color: '#1b1b21' },
 	'.cm-live-table .b': { fontWeight: '700' },
 	'.cm-live-table .i': { fontStyle: 'italic' },
-	'.cm-live-table .code': { fontFamily: 'ui-monospace, monospace', fontSize: '0.9em' },
+	'.cm-live-table .code': { fontFamily: 'var(--code-font)', fontVariantLigatures: 'none', fontSize: '0.9em' },
 	'.cm-live-table a': { color: 'inherit' }
 });
 

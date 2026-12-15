@@ -29,7 +29,7 @@ export interface PrintableNote {
 const PRINT_CSS = `
 @page { margin: 18mm 16mm; }
 html, body { height: auto; margin: 0; background: #fff; color: #1b1b21; }
-body { font-family: Roboto, system-ui, -apple-system, 'Segoe UI', sans-serif; font-size: 11.5pt; line-height: 1.5;
+body { font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; font-size: 11.5pt; line-height: 1.5;
   -webkit-print-color-adjust: exact; print-color-adjust: exact; overflow-wrap: anywhere; }
 .note { max-width: 720px; margin: 0 auto; padding: 24px 8px; display: flex; flex-direction: column; gap: 5pt; }
 @media print { .note { padding: 0; max-width: none; } }
@@ -56,7 +56,7 @@ blockquote { margin: 0; padding: 1px 0 1px 12px; border-left: 3px solid #b9b9c4;
 .callout-head { display: flex; align-items: center; gap: 7px; color: var(--c-accent); font-weight: 700; font-size: 0.92em; }
 .callout-head svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
 pre { margin: 2pt 0; padding: 9px 12px; border-radius: 8px; background: #f1f1f5; white-space: pre-wrap; font-size: 9pt; line-height: 1.45; break-inside: avoid; }
-code, .code, .math { font-family: ui-monospace, 'JetBrains Mono', 'DejaVu Sans Mono', monospace; }
+code, .code, .math { font-family: ui-monospace, 'JetBrains Mono', 'DejaVu Sans Mono', monospace; font-variant-ligatures: none; }
 .formula { text-align: center; overflow: hidden; }
 .formula .katex-display { margin: 2pt 0; }
 hr.rule { width: 100%; border: 0; border-top: 1.2px solid #c9c9d1; margin: 3pt 0; }

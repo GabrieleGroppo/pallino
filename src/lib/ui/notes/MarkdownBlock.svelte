@@ -312,7 +312,8 @@
 		line-height: 1.5;
 	}
 	code {
-		font-family: ui-monospace, 'JetBrains Mono', 'DejaVu Sans Mono', monospace;
+		font-family: var(--code-font);
+		font-variant-ligatures: none;
 	}
 	/* a formula as written until KaTeX draws it (math.ts), and if it can't: like code */
 	.formula:global(.drawn) > pre {

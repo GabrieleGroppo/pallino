@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { highColour, start, TODAY } from './helpers';
+import { start, TODAY } from './helpers';
 
 /*
  * A finger: a long press is the right click (the menu of a task or a note), and on the board it picks a card up to drag
@@ -72,27 +72,6 @@ test.describe('A long press on a phone', () => {
 		await menu.getByRole('menuitem', { name: 'Edit' }).click();
 		await expect(page).toHaveURL(/\/note\/.+edit=1/);
 		await expect(page.locator('.cm-content')).toBeVisible();
-	});
-
-	test('a note in high colour is on the grey, its space’s colour a band along its top', async ({ page }) => {
-		await start(page);
-		await highColour(page);
-		await page.goto(`/notes?today=${TODAY}`);
-		await page.locator('[data-note][aria-label="Thesis ideas"]').click();
-		const pane = page.getByRole('article', { name: 'Thesis ideas' });
-		const backdrop = await page.evaluate(() => {
-			const probe = document.createElement('div');
-			probe.style.background = 'var(--backdrop)';
-			document.body.append(probe);
-			const c = getComputedStyle(probe).backgroundColor;
-			probe.remove();
-			return c;
-		});
-		await expect(pane).toHaveCSS('background-color', backdrop);
-		await expect(pane).toHaveCSS('box-shadow', /rgb\(47, 95, 208\) 0px 4px 0px 0px inset|inset 0px 4px 0px 0px rgb\(47, 95, 208\)/);
-		// Pin is in ⋯ (0.23): the lock, lit when the note is only read, is in its colour as Pin was
-		await pane.getByRole('button', { name: 'Lock: read only' }).click();
-		await expect(pane.getByRole('button', { name: 'Unlock to write' })).toHaveCSS('background-color', 'rgb(47, 95, 208)');
 	});
 });
 

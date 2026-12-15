@@ -25,7 +25,8 @@
 	import { dateOf, dayOfMoment, partsOf, timeOfMoment } from '$lib/logic/time';
 	import { removed, rewritten, type Embed } from '$lib/logic/notes/liveMarkdown';
 	import { fillTemplateDates, noteDate, noteShortcuts, type ShortcutChoice, type TemplateChoice } from '$lib/logic/notes/templates';
-	import FormatBar from '$lib/ui/notes/FormatBar.svelte';
+	// the bar of a note's editor, loaded when a note is first written here (as the editor is)
+	const formatBar = () => import('$lib/ui/notes/FormatBar.svelte');
 	import NoteEditor from '$lib/ui/notes/NoteEditor.svelte';
 	import type { FormatCommand, FormatState } from '$lib/ui/notes/codemirror';
 	import type { LiveHandlers } from '$lib/ui/notes/live';
@@ -1370,7 +1371,7 @@
 					<button type="button" class="tool" aria-label="Undo" title="Undo" disabled={!canUndo} onmousedown={(e) => e.preventDefault()} onclick={undo}><Icon name="undo" size={18} /></button>
 					<button type="button" class="tool" aria-label="Redo" title="Redo" disabled={!canRedo} onmousedown={(e) => e.preventDefault()} onclick={redo}><Icon name="redo" size={18} /></button>
 				{:else if current === 'note'}
-					<div class="format"><FormatBar state={formatting} busy={adding} oncommand={(c) => noteEditor?.format(c)} onpictures={addPictures} /></div>
+					<div class="format">{#await formatBar() then { default: FormatBar }}<FormatBar state={formatting} busy={adding} oncommand={(c) => noteEditor?.format(c)} onpictures={addPictures} />{/await}</div>
 				{/if}
 			</div>
 			{#if current === 'task' && aiCloud}

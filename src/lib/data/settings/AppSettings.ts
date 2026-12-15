@@ -40,13 +40,47 @@ export function readDayParts(value: string | null | undefined): DayParts {
 export type ThemeMode = 'system' | 'light' | 'dark';
 
 /**
- * How much of a space's colour the app shows (data/settings/ColourMode.kt): low, grey headers with the space's colour
- * on its name, its dots and the main buttons; high, headers in the space's colour, the notes on the neutral grey;
- * extra high, the notes too (their cards and an open note) on a soft gradient of their space's tint.
+ * How much of a space's colour the app shows, as its theme says (data/settings/ColourMode.kt since 0.26): low, grey
+ * headers with the space's colour on its name, its dots and the main buttons; extra, the theme Fireworks: headers in
+ * the space's colour, and the notes too (their cards and an open note) on a soft gradient of their space's tint.
  */
-export type ColourMode = 'low' | 'high' | 'extra';
+export type ColourMode = 'low' | 'extra';
 
-export const COLOUR_MODES: ColourMode[] = ['low', 'high', 'extra'];
+/**
+ * The app's theme, chosen in Profile (data/settings/AppTheme.kt since 0.26): its neutral colours and its typefaces, in
+ * light and dark alike. Its key is how it is saved; one not known (from a newer version) reads as Pallino.
+ * - pallino: paper and cocoa, from the brand's beige and brown; serif titles, Inter.
+ * - typewriter: paper and ink, almost black and white; everything in iA Writer Quattro.
+ * - you: Material You, the colours of the phone's wallpaper; on a computer, which has none, Pallino's.
+ * - fireworks: Pallino with every space's colour let loose (what extra high colour was).
+ * - dracula: Dracula's night of greys and purple, with its light twin Alucard; JetBrains Mono titles, Inter.
+ */
+export type AppTheme = 'pallino' | 'typewriter' | 'you' | 'fireworks' | 'dracula';
+
+export const APP_THEMES: AppTheme[] = ['pallino', 'typewriter', 'you', 'fireworks', 'dracula'];
+
+/** How much of the spaces' colours [theme] shows: all of them in Fireworks, else low colour. */
+export function colourOf(theme: AppTheme): ColourMode {
+	return theme === 'fireworks' ? 'extra' : 'low';
+}
+
+/**
+ * The theme saved as [key] (AppTheme.read); without one, Material You for who had turned its switch on before themes
+ * ([materialYou], "materialYou"), else Pallino. Pallino in extra high colour ([colour], the "colour" of before) is
+ * Fireworks; high colour, a choice of the versions before, is low now.
+ */
+export function readAppTheme(key: string | undefined, materialYou: string | undefined, colour: string | undefined): AppTheme {
+	const theme = APP_THEMES.find((t) => t === key) ?? (key == null && materialYou === 'true' ? 'you' : 'pallino');
+	return theme === 'pallino' && colour === 'extra' ? 'fireworks' : theme;
+}
+
+/**
+ * The typeface of notes (data/settings/NoteFont.kt): the theme's, unless another is chosen in Profile. One not known
+ * reads as the theme's, and so does none.
+ */
+export type NoteFont = 'theme' | 'system' | 'inter' | 'atkinson' | 'literata' | 'quattro';
+
+export const NOTE_FONTS: NoteFont[] = ['theme', 'system', 'inter', 'atkinson', 'literata', 'quattro'];
 
 /**
  * How Notes, its archive and the templates lay their notes out (data/settings/NotesLayout.kt): cards in a grid, or one
@@ -54,13 +88,6 @@ export const COLOUR_MODES: ColourMode[] = ['low', 'high', 'extra'];
  */
 export type NotesLayout = 'grid' | 'list';
 
-/**
- * The mode saved under "colour"; without it, or with one of a newer version, the switch of the versions before
- * ("lowColour", "false" for high colour), which is saved with it for them.
- */
-export function readColourMode(key: string | undefined, lowColour: string | undefined): ColourMode {
-	return COLOUR_MODES.find((m) => m === key) ?? (lowColour === 'false' ? 'high' : 'low');
-}
 
 /**
  * Every preference the user sets in Profile, and who they are. The keys they are saved under are Android's
@@ -70,8 +97,10 @@ export interface AppSettings {
 	firstName: string;
 	lastName: string;
 	theme: ThemeMode;
-	/** Low colour (grey headers), as the app looks; High and Extra high, in Profile, bring the space's colour back (ui/theme/Theme.kt). */
-	colour: ColourMode;
+	/** The theme: its colours and typefaces; Fireworks brings the spaces' colours back (ui/theme/Themes.kt). */
+	appTheme: AppTheme;
+	/** The typeface of notes: the theme's, or another. */
+	noteFont: NoteFont;
 	/** Minutes before a task with a time it reminds of it (0 at its time), or null for none. */
 	reminderLead: number | null;
 	dayParts: DayParts;
@@ -105,7 +134,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
 	firstName: '',
 	lastName: '',
 	theme: 'system',
-	colour: 'low',
+	appTheme: 'pallino',
+	noteFont: 'theme',
 	reminderLead: 0,
 	dayParts: DEFAULT_DAY_PARTS,
 	pomodoro: DEFAULT_POMODORO,
@@ -148,8 +178,12 @@ export function settingsToRows(s: AppSettings): Record<string, string> {
 		user_first: s.firstName,
 		user_last: s.lastName,
 		theme: s.theme,
-		colour: s.colour,
-		lowColour: String(s.colour === 'low'),
+		appTheme: s.appTheme,
+		// as the versions before themes read them, for a backup restored there
+		materialYou: String(s.appTheme === 'you'),
+		colour: colourOf(s.appTheme),
+		lowColour: String(colourOf(s.appTheme) === 'low'),
+		noteFont: s.noteFont,
 		reminderLead: s.reminderLead == null ? 'off' : String(s.reminderLead),
 		dayParts: encodeDayParts(s.dayParts),
 		pomodoro: encodePomodoro(s.pomodoro),
@@ -175,7 +209,8 @@ export function settingsFromRows(rows: Record<string, string>): AppSettings {
 		firstName: rows.user_first ?? '',
 		lastName: rows.user_last ?? '',
 		theme: theme === 'light' || theme === 'dark' ? theme : 'system',
-		colour: readColourMode(rows.colour, rows.lowColour),
+		appTheme: readAppTheme(rows.appTheme, rows.materialYou, rows.colour),
+		noteFont: NOTE_FONTS.find((f) => f === rows.noteFont) ?? 'theme',
 		reminderLead: lead === 'off' ? null : lead != null && /^\d+$/.test(lead) ? Number(lead) : 0,
 		dayParts: readDayParts(rows.dayParts),
 		pomodoro: readPomodoro(rows.pomodoro),

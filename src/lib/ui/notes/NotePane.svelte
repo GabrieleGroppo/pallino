@@ -906,7 +906,8 @@
 		opacity: 0.9;
 	}
 	.template code {
-		font-family: var(--font-mono, ui-monospace, monospace);
+		font-family: var(--code-font);
+		font-variant-ligatures: none;
 		font-size: 13px;
 		background: rgba(255, 255, 255, 0.16);
 		border-radius: 6px;

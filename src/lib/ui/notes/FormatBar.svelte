@@ -309,7 +309,8 @@
 	.hint {
 		color: var(--faint);
 		font-size: 13px;
-		font-family: ui-monospace, monospace;
+		font-family: var(--code-font);
+		font-variant-ligatures: none;
 	}
 	.drop .on .hint {
 		color: inherit;

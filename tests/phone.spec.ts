@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { highColour, start, TODAY } from './helpers';
+import { fireworks, start, TODAY } from './helpers';
 
 /*
  * A phone's window: the spaces and the settings in a side menu, Search in the header, the sections at the bottom, the +
@@ -47,8 +47,8 @@ test.describe('On a phone', () => {
 	test('the spaces and their projects are in the side menu, and the header takes the colour of the one chosen', async ({ page }) => {
 		await start(page);
 		// in low colour, as it starts, the header is grey whatever is chosen
-		await expect(page.locator('.frame')).toHaveCSS('background-color', 'rgb(246, 246, 249)');
-		await highColour(page);
+		await expect(page.locator('.frame')).toHaveCSS('background-color', 'rgb(244, 238, 230)');
+		await fireworks(page);
 		await page.goto(`/tasks?today=${TODAY}`);
 		const open = page.getByRole('button', { name: 'Menu', exact: true });
 		const menu = page.getByRole('dialog', { name: 'Menu' });

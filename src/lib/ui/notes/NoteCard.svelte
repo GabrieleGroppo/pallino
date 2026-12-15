@@ -279,7 +279,8 @@
 		font-weight: 700;
 	}
 	code {
-		font-family: ui-monospace, monospace;
+		font-family: var(--code-font);
+		font-variant-ligatures: none;
 		font-size: 12.5px;
 		white-space: pre-wrap;
 	}

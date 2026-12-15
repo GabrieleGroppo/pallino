@@ -18,6 +18,6 @@ describe('the frame of all the spaces', () => {
 		expect(v['--spectrum-start']).toBe(PALETTES[0].main);
 		// on the computer, the shade each space's own frame has
 		expect(v['--spectrum-deep'].split('),')).toHaveLength(3);
-		expect(v['--spectrum-start-deep']).toBe(`color-mix(in srgb,${PALETTES[0].dark} 46%,#24242c)`);
+		expect(v['--spectrum-start-deep']).toBe(`color-mix(in srgb,${PALETTES[0].dark} 46%,#241d17)`);
 	});
 });

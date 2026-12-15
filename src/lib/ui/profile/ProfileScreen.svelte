@@ -1,7 +1,8 @@
 <script lang="ts">
 	import { onDestroy, onMount, tick } from 'svelte';
 	import type { SpaceId } from '$lib/data/ids';
-	import { DAY_PART_ORDER, type ColourMode, type DayPart, type ThemeMode } from '$lib/data/settings/AppSettings';
+	import { DAY_PART_ORDER, NOTE_FONTS, type AppTheme, type DayPart, type ThemeMode } from '$lib/data/settings/AppSettings';
+	import { NOTE_FONT_LOOKS, THEME_LOOKS, offeredThemes } from '$lib/ui/theme/themes';
 	import { isoTime, parseIsoTime } from '$lib/logic/time';
 	import ConfirmDialog from '$lib/ui/components/ConfirmDialog.svelte';
 	import Icon from '$lib/ui/components/Icon.svelte';
@@ -19,6 +20,14 @@
 	const vm = new ProfileViewModel(app);
 	onDestroy(() => vm.dispose());
 	const s = $derived(vm.uiState);
+	/** The themes' previews in light or dark, as the app is now. */
+	let dark = $state(document.documentElement.dataset.theme === 'dark');
+	$effect(() => {
+		const root = document.documentElement;
+		const watch = new MutationObserver(() => (dark = root.dataset.theme === 'dark'));
+		watch.observe(root, { attributes: true, attributeFilter: ['data-theme'] });
+		return () => watch.disconnect();
+	});
 
 	// signed in, what is written here goes to the account: the demo would go to every device, Erase would come back
 	let signedIn = $state(false);
@@ -123,21 +132,46 @@
 
 		<section>
 			<h2>Appearance</h2>
-			<div class="seg" role="radiogroup" aria-label="Theme">
+			<!-- the themes, each drawn as it looks (ProfileScreen.kt, ThemePicker): its page, text, a chip, its colour and a header -->
+			<div class="themes" role="radiogroup" aria-label="Theme">
+				{#each offeredThemes(s.settings.appTheme) as id (id)}
+					{@const look = THEME_LOOKS[id]}
+					{@const p = dark ? look.dark : look.light}
+					<button
+						class="theme"
+						role="radio"
+						aria-checked={s.settings.appTheme === id}
+						onclick={() => vm.update((x) => ({ ...x, appTheme: id as AppTheme }))}
+						style:--p-surface={p.surface}
+						style:--p-text={p.text}
+						style:--p-chip={p.chip}
+						style:--p-accent={p.accent}
+						style:--p-header={p.header}
+					>
+						<span class="preview" aria-hidden="true">
+							<span class="p-head"></span>
+							<span class="p-body"><span class="p-line"></span><span class="p-line short"></span><span class="p-row"><span class="p-chip"></span><span class="p-dot"></span></span></span>
+						</span>
+						<span class="theme-name">{look.label}</span>
+					</button>
+				{/each}
+			</div>
+			<p class="help">Each theme has its colours and typefaces, in light and dark alike. Fireworks lets the spaces' colours loose: headers in them, and the notes on a soft shade of theirs.</p>
+			<span class="field" id="light-label">Light or dark</span>
+			<div class="seg" role="radiogroup" aria-labelledby="light-label">
 				{#each [['system', phone.current ? 'Like the phone' : 'Like the computer'], ['light', 'Light'], ['dark', 'Dark']] as [id, label] (id)}
 					<button role="radio" aria-checked={s.settings.theme === id} onclick={() => vm.update((x) => ({ ...x, theme: id as ThemeMode }))}>{label}</button>
 				{/each}
 			</div>
-			<span class="field" id="colour-label">Colour</span>
-			<div class="seg" role="radiogroup" aria-labelledby="colour-label">
-				{#each [['low', 'Low'], ['high', 'High'], ['extra', 'Extra high']] as [id, label] (id)}
-					<button role="radio" aria-checked={s.settings.colour === id} onclick={() => vm.update((x) => ({ ...x, colour: id as ColourMode }))}>{label}</button>
+			<span class="field" id="font-label">Note font</span>
+			<div class="seg wrap" role="radiogroup" aria-labelledby="font-label">
+				{#each NOTE_FONTS as id (id)}
+					<button role="radio" aria-checked={s.settings.noteFont === id} style:font-family={NOTE_FONT_LOOKS[id].family} onclick={() => vm.update((x) => ({ ...x, noteFont: id }))}
+						>{NOTE_FONT_LOOKS[id].label}</button
+					>
 				{/each}
 			</div>
-			<p class="help">
-				Low: grey frame and headers; the space's name, icon and main buttons have its colour. High: the frame and the headers in the space's
-				colour, the notes on the grey. Extra high: the notes too, their cards and an open note, on a soft shade of their space's colour.
-			</p>
+			<p class="help">The title and text of notes, written and read. Theme's: the theme's own (Inter, or iA Writer Quattro in Typewriter). Code is always in JetBrains Mono.</p>
 		</section>
 
 		<section>
@@ -544,6 +578,81 @@
 		color: var(--text);
 		font-size: 15.5px;
 		cursor: pointer;
+	}
+	.themes {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+		gap: 10px;
+		margin-bottom: 6px;
+	}
+	.theme {
+		display: flex;
+		flex-direction: column;
+		gap: 6px;
+		padding: 6px 6px 8px;
+		border: 1px solid var(--line);
+		border-radius: 18px;
+		background: var(--surface);
+		color: var(--text);
+		font: inherit;
+		font-weight: 500;
+		cursor: pointer;
+	}
+	.theme[aria-checked='true'] {
+		border-color: var(--accent);
+		box-shadow: 0 0 0 1px var(--accent);
+	}
+	.theme .preview {
+		display: flex;
+		flex-direction: column;
+		height: 72px;
+		border-radius: 12px;
+		overflow: hidden;
+		background: var(--p-surface);
+		border: 1px solid color-mix(in srgb, var(--p-text) 12%, transparent);
+	}
+	.p-head {
+		height: 18px;
+		background: var(--p-header);
+	}
+	.p-body {
+		flex: 1;
+		display: flex;
+		flex-direction: column;
+		gap: 5px;
+		padding: 7px 8px;
+	}
+	.p-line {
+		height: 5px;
+		width: 80%;
+		border-radius: 3px;
+		background: var(--p-text);
+		opacity: 0.85;
+	}
+	.p-line.short {
+		width: 55%;
+		opacity: 0.5;
+	}
+	.p-row {
+		display: flex;
+		align-items: center;
+		gap: 6px;
+		margin-top: auto;
+	}
+	.p-chip {
+		width: 34px;
+		height: 12px;
+		border-radius: 6px;
+		background: var(--p-chip);
+	}
+	.p-dot {
+		width: 12px;
+		height: 12px;
+		border-radius: 50%;
+		background: var(--p-accent);
+	}
+	.theme-name {
+		font-size: 13px;
 	}
 	.seg {
 		display: flex;
