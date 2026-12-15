@@ -18,6 +18,13 @@ Tests, docs, refactors and CI get no line.
 
 ## [Unreleased]
 
+## [0.28.0] - 2026-12-15
+
+### Added
+
+- A Dracula theme in Profile: Dracula's dark greys and purple, Alucard's cream in light, and titles in JetBrains Mono.
+  The themes row scrolls sideways when they don't all fit.
+
 ## [0.27.0] - 2026-12-14
 
 ### Added
@@ -360,7 +367,7 @@ Tests, docs, refactors and CI get no line.
   white +. Both open Add for a task, with the keyboard up, in the app as it was; what is already written on Add stays.
   Saving the task, or closing Add, goes back to the home screen (or the app you were in) with the toast on it, and
   Pallino shows what it showed before when you return. Other apps can open it too, with the action
-  `com.gabriele.pallino.NEW_TASK`.
+  `me.pallino.NEW_TASK`.
 
 ### Changed
 

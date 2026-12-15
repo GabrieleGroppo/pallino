@@ -52,7 +52,7 @@ backup automatici non sono raggiungibili perché stanno dentro l'app.
 D8–D10 sono della stessa famiglia di "in the morning", già tra i non risolti in `docs/BETA.md`.
 
 **Non riconosciuti**, restano nel titolo: `Dec 25`, `25 dicembre`, `on the 15th`, `Meet at 5` (mentre `alle 5`
-funziona). Vanno decisi: il README non li promette.
+funziona). Vanno decisi: FEATURES.md non li promette.
 
 ## Ricerca
 
@@ -67,7 +67,7 @@ funziona). Vanno decisi: il README non li promette.
 ## Interfaccia
 
 - **U1. Nuovo progetto sotto la tastiera.** Nelle impostazioni dello spazio il campo resta a metà sotto la tastiera, e
-  l'avviso di nome già usato non si vede mentre si scrive, come dice il README: arriva solo con Invio.
+  l'avviso di nome già usato non si vede mentre si scrive, come dice FEATURES.md: arriva solo con Invio.
 - **U2. Conteggio delle note.** Il Profilo dice 3 note dove Notes ne mostra 2, e poi 4 contro 3. Quasi certamente conta
   anche i template.
 - **U3. Durata `Other…`.** Scrivendo 00:00 e premendo *Set* la task ottiene 45 min.

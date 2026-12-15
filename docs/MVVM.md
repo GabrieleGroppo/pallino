@@ -729,7 +729,7 @@ sull'emulatore: nessun emulatore in questa sessione.
 
 ## Identità Android Pallino (3 novembre 2026)
 
-L'applicationId è it.gabrielegroppo.pallino. Il codice Kotlin e il namespace restano com.gabriele.pallino.
+L'applicationId è it.gabrielegroppo.pallino. Il codice Kotlin e il namespace sono me.pallino.
 Gradle usa l'applicationId per selezionare il client Firebase e rifiuta configurazioni riferite soltanto ad altre
 app Android. Le build com.gabriele.taskapp e com.gabriele.pallino rimangono installazioni separate, con i propri
 dati: trasferimento esplicito tramite backup, senza cancellazione automatica delle installazioni precedenti.

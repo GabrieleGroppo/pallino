@@ -25,7 +25,7 @@ dentro elkjs, sotto EPL-2.0, mentre le dipendenze della 11 sono tutte MIT, ISC, 
 (DOMPurify). Pallino deve poter uscire closed source: per passare alla 12 serve decidere sulla EPL.
 
 Per aggiornarlo: sostituire il file, cambiare `WebViewDiagramRenderer.ENGINE` (le immagini nella cache si ridisegnano),
-lo SHA-256 qui sopra e la versione nel README, e rifare le prove del punto 6.
+lo SHA-256 qui sopra e la versione in FEATURES.md, e rifare le prove del punto 6.
 
 ## 3. Come si disegna (Android)
 

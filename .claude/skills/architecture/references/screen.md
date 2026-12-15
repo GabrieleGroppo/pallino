@@ -8,7 +8,7 @@ structural equality, in its state. Both are to be removed in phase 1 of `docs/MV
 
 `ui/<domain>/<Screen>ViewModel.kt`: `<Screen>UiState`, `<Screen>Action`, the ViewModel and its factory.
 `ui/<domain>/<Screen>Screen.kt`: `<Screen>Route`, `<Screen>Screen` and its private composables.
-Tests: `app/src/test/java/com/gabriele/pallino/ui/<domain>/<Screen>ViewModelTest.kt` and `<Screen>ScreenTest.kt`.
+Tests: `app/src/test/java/me/pallino/ui/<domain>/<Screen>ViewModelTest.kt` and `<Screen>ScreenTest.kt`.
 
 ## State and actions
 
@@ -92,7 +92,7 @@ fun NotesRoute(viewModel: NotesViewModel, toaster: Toaster, onOpenNote: (NoteId)
 - `ui/App.kt` creates the ViewModel with `viewModel(factory = …)` from `PallinoApp` and swaps the old
   `XScreen(store = store, …)` call for the Route.
 - Keep the look as it is and the UI minimal: no always-visible help text or hint paragraphs; explanations go in
-  `README.md`. Compact controls (chips, icon buttons with a content description).
+  `docs/FEATURES.md`. Compact controls (chips, icon buttons with a content description).
 
 ## Tests
 
