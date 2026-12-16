@@ -93,19 +93,25 @@ Preferences and the trash stay on each phone.
   `verticalScroll` (`animateScrollTo(0)`), Tasks with a `LazyColumn` (`animateScrollToItem(0)`);
   `CollapsingHeaderState` (`ui/common/CollapsingHeader.kt`) needs a way to open again, since `offset` has a private
   setter. Add is `NavTab.Add` → `Screen.Capture` (`ui/App.kt`). (Requested 2026-11-05.)
-- **Projects: small, archived and repeated.** The plan, agreed on 2026-12-16, is in `docs/PROJECTS-PLAN.md` (in
-  Italian). A project becomes one piece of work with an end (a single service, an event), grouped with others by tags
-  on the project instead of subtasks under one big project. In order:
-  1. an archive for whole projects, with the limit of 10 counting only the active ones. Only projects get a field;
-     their tasks and notes are hidden through their project;
-  2. *Repeat project*: a new project from an earlier one, with the tasks chosen and the dates moved to a new start. It
-     is done by hand in the app; automatic repetition would come only through Pallino Cloud;
-  3. tags on projects, and *Make it a project* for a task with subtasks;
-  4. the project's card: a brief, defaults written in Add's syntax, and the AI's context;
-  5. sharing by project instead of by space.
+- **Projects: the plan for how Pallino organizes things.** The plan, from the brainstorming of 2026-12-16, is in
+  `docs/PROJECTS-PLAN.md` (in Italian), with a review in `docs/ORGANIZATION-REVIEW.md`. A project becomes a result
+  to reach (a single service, an event, a thesis), grouped with others by tags on the project instead of subtasks
+  under one big project. In the proposed order, still to be confirmed:
+  1. a project page (what the app computes on top, the project's note below) and an archive for whole projects, with
+     the limit of 10 counting only the active ones;
+  2. Search and filters that know projects (search by project, a tag filter in Tasks);
+  3. a confirmation when something becomes visible to more people, the AI's moves included;
+  4. *Repeat project*, from the date of the final delivery; by hand in the app, automatically only through Pallino
+     Cloud;
+  5. tags on projects, and *Make it a project*, which keeps the parent task as the final delivery;
+  6. Extract that links tasks that exist already and sends each task of a note to its project;
+  7. a dispatch area, where what the AI proposes waits until it is accepted (can be turned off);
+  8. defaults written in Add's syntax, checked, and the AI's context;
+  9. groups in shared spaces, each project visible to everyone or to some groups, enforced by the server;
+  10. sharing a single project between different people's spaces.
 
-  Archiving a single task is no longer part of it: it goes with *Completed tasks that don't pile up*. (Requested
-  2026-11-04, revised 2026-12-16.)
+  Archiving a single task is not part of it: it goes with *Completed tasks that don't pile up*. Before it: Inbox
+  means two things, and the evening summary ignores deadlines due today. (Requested 2026-11-04, revised 2026-12-16.)
 
 - **Planning in Pallino (phase 3).** Tasks with a day, a time and a duration become blocks of the day; with the ones
   without a time: "I have 30 minutes, what can I do?", a filter by duration; the AI reads the duration from a note. The
