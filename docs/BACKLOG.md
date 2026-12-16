@@ -93,12 +93,19 @@ Preferences and the trash stay on each phone.
   `verticalScroll` (`animateScrollTo(0)`), Tasks with a `LazyColumn` (`animateScrollToItem(0)`);
   `CollapsingHeaderState` (`ui/common/CollapsingHeader.kt`) needs a way to open again, since `offset` has a private
   setter. Add is `NavTab.Add` → `Screen.Capture` (`ui/App.kt`). (Requested 2026-11-05.)
-- **An archive for projects, with their tasks.** The limit of 10 projects per space would count only the active ones. A
-  project goes to the archive with all its tasks, and a task of a project can go there earlier, on its own. The archive
-  lists *No project* first, then the projects, with a symbol for those archived whole; a task archived on its own is
-  under its project. A project archived whole comes back only when its space has fewer than 10 active. Only notes have an
-  archive today, so this needs a field on tasks and projects (a Room migration), the sync and pallino-cloud, and a decision
-  on what Search and Focus do with them. It goes with *Completed tasks that don't pile up*. (Requested 2026-11-04.)
+- **Projects: small, archived and repeated.** The plan, agreed on 2026-12-16, is in `docs/PROJECTS-PLAN.md` (in
+  Italian). A project becomes one piece of work with an end (a single service, an event), grouped with others by tags
+  on the project instead of subtasks under one big project. In order:
+  1. an archive for whole projects, with the limit of 10 counting only the active ones. Only projects get a field;
+     their tasks and notes are hidden through their project;
+  2. *Repeat project*: a new project from an earlier one, with the tasks chosen and the dates moved to a new start. It
+     is done by hand in the app; automatic repetition would come only through Pallino Cloud;
+  3. tags on projects, and *Make it a project* for a task with subtasks;
+  4. the project's card: a brief, defaults written in Add's syntax, and the AI's context;
+  5. sharing by project instead of by space.
+
+  Archiving a single task is no longer part of it: it goes with *Completed tasks that don't pile up*. (Requested
+  2026-11-04, revised 2026-12-16.)
 
 - **Planning in Pallino (phase 3).** Tasks with a day, a time and a duration become blocks of the day; with the ones
   without a time: "I have 30 minutes, what can I do?", a filter by duration; the AI reads the duration from a note. The
