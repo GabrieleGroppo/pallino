@@ -19,6 +19,8 @@ Tests, docs, refactors and CI get no line.
 
 ## [Unreleased]
 
+## [0.16.0] - 2026-12-17
+
 ### Added
 
 - A project's icon syncs, as the app has had it since 0.25: `icon` in `POST /v1/sync`, the key of its icon
