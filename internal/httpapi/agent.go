@@ -179,7 +179,7 @@ func (a *API) agentProjects(w http.ResponseWriter, r *http.Request) {
 	a.answer(w, 200, map[string]any{"projects": out}, err, "agent projects")
 }
 
-// agentCreateProject: POST /v1/agent/spaces/{space}/projects (create), {"name"}. 201 agentProjectDTO; 409
+// agentCreateProject: POST /v1/agent/spaces/{space}/projects (create), {"name", "icon"}. 201 agentProjectDTO; 409
 // name_taken when the space has a project with that name.
 func (a *API) agentCreateProject(w http.ResponseWriter, r *http.Request) {
 	key, ids, ok := a.agentIn(w, r, "space")
@@ -190,11 +190,12 @@ func (a *API) agentCreateProject(w http.ResponseWriter, r *http.Request) {
 	if !decodeJSON(w, r, &in) {
 		return
 	}
-	p, err := a.store.KeyCreateProject(r.Context(), key, ids[0], in.Name, a.options.Limits)
+	p, err := a.store.KeyCreateProject(r.Context(), key, ids[0], in.Name.V, given(in.Icon), a.options.Limits)
 	a.answer(w, 201, agentProjectFrom(p), err, "agent project create")
 }
 
-// agentRenameProject: PATCH /v1/agent/projects/{project} (rename), {"name", "revision"}. 200 agentProjectDTO.
+// agentRenameProject: PATCH /v1/agent/projects/{project} (rename), {"name", "icon", "revision"}, each name or icon
+// absent left as it is. 200 agentProjectDTO.
 func (a *API) agentRenameProject(w http.ResponseWriter, r *http.Request) {
 	key, ids, ok := a.agentIn(w, r, "project")
 	if !ok {
@@ -204,7 +205,7 @@ func (a *API) agentRenameProject(w http.ResponseWriter, r *http.Request) {
 	if !decodeJSON(w, r, &in) {
 		return
 	}
-	p, err := a.store.KeyRenameProject(r.Context(), key, ids[0], in.Name, in.Revision, a.options.Limits)
+	p, err := a.store.KeyRenameProject(r.Context(), key, ids[0], given(in.Name), given(in.Icon), in.Revision, a.options.Limits)
 	a.answer(w, 200, agentProjectFrom(p), err, "agent project rename")
 }
 

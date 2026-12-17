@@ -101,8 +101,9 @@ type AgentStore interface {
 
 	KeyProjects(ctx context.Context, key []byte, space string) ([]cloud.Project, error)
 	// KeyCreateProject: ErrNameTaken when the space has a project with that name.
-	KeyCreateProject(ctx context.Context, key []byte, space, name string, l cloud.Limits) (cloud.Project, error)
-	KeyRenameProject(ctx context.Context, key []byte, id, name string, revision int64, l cloud.Limits) (cloud.Project, error)
+	KeyCreateProject(ctx context.Context, key []byte, space, name string, icon *string, l cloud.Limits) (cloud.Project, error)
+	// KeyRenameProject: name, icon or both; nil keeps what the project has.
+	KeyRenameProject(ctx context.Context, key []byte, id string, name, icon *string, revision int64, l cloud.Limits) (cloud.Project, error)
 	KeyDeleteProject(ctx context.Context, key []byte, id string, l cloud.Limits) error
 
 	// KeyNotes lists one page of notes without their bodies; more says whether another follows.

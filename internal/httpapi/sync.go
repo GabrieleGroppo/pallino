@@ -71,7 +71,7 @@ func (in roundRequest) request(l cloud.Limits) (cloud.SyncRequest, bool) {
 		if !once(cloud.KindProject, p.ID) || !uuidPattern.MatchString(p.SpaceID) {
 			return out, false
 		}
-		out.Projects = append(out.Projects, cloud.ProjectState{ID: strings.ToLower(p.ID), SpaceID: strings.ToLower(p.SpaceID), Name: p.Name, UpdatedAt: p.UpdatedAt, BaseRevision: p.BaseRevision})
+		out.Projects = append(out.Projects, cloud.ProjectState{ID: strings.ToLower(p.ID), SpaceID: strings.ToLower(p.SpaceID), Name: p.Name, Icon: p.Icon, UpdatedAt: p.UpdatedAt, BaseRevision: p.BaseRevision})
 	}
 	link := func(id *string) (string, bool) {
 		if id == nil {

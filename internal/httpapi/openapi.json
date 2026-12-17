@@ -1241,8 +1241,8 @@
       "patch": {
         "tags": ["Con una chiave API"],
         "operationId": "agentRenameProject",
-        "summary": "Rinomina un progetto",
-        "description": "Azione: `project` `rename`.",
+        "summary": "Rinomina un progetto, o ne cambia l'icona",
+        "description": "Azione: `project` `rename`, per il nome e per l'icona.",
         "parameters": [{"$ref": "#/components/parameters/Project"}],
         "requestBody": {
           "required": true,
@@ -1934,9 +1934,14 @@
           "sharing": {"type": "boolean", "description": "Inviti e membri.", "example": true},
           "versions": {"type": "boolean", "description": "Versioni delle note.", "example": true},
           "blobs": {"type": "boolean", "description": "Il server ha un posto per le immagini.", "example": true},
+          "project_icons": {
+            "type": "boolean",
+            "description": "L'icona di un progetto viaggia con lui (`icon`). Un server che non lo dice rifiuta `icon`.",
+            "example": true
+          },
           "limits": {"$ref": "#/components/schemas/Limits"}
         },
-        "required": ["protocol", "kinds", "sharing", "versions", "blobs", "limits"]
+        "required": ["protocol", "kinds", "sharing", "versions", "blobs", "project_icons", "limits"]
       },
       "AgentCapabilities": {
         "type": "object",
@@ -2389,6 +2394,12 @@
           "id": {"type": "string", "format": "uuid"},
           "space_id": {"type": "string", "format": "uuid"},
           "name": {"type": "string", "description": "1–100 caratteri, senza a capo.", "example": "Tesi"},
+          "icon": {
+            "type": "string",
+            "nullable": true,
+            "description": "La chiave della sua icona (una parola minuscola, al massimo 32 caratteri), `\"\"` per nessuna. Assente o `null` il progetto tiene quella che ha. Solo a un server che annuncia `sync.project_icons`.",
+            "example": "school"
+          },
           "updated_at": {"type": "string", "format": "date-time"},
           "base_revision": {
             "type": "integer",
@@ -2406,6 +2417,12 @@
           "id": {"type": "string", "format": "uuid"},
           "space_id": {"type": "string", "format": "uuid"},
           "name": {"type": "string", "example": "Tesi"},
+          "icon": {
+            "type": "string",
+            "nullable": true,
+            "description": "La chiave della sua icona, `\"\"` per nessuna; `null` finché nessun client che conosce le icone lo ha scritto: il client tiene quella che ha.",
+            "example": "school"
+          },
           "updated_at": {"type": "string", "format": "date-time"},
           "revision": {
             "type": "integer",
@@ -2414,7 +2431,7 @@
             "example": 131
           }
         },
-        "required": ["id", "space_id", "name", "updated_at", "revision"]
+        "required": ["id", "space_id", "name", "icon", "updated_at", "revision"]
       },
       "NoteTextInput": {
         "type": "object",
@@ -3003,6 +3020,12 @@
           "id": {"type": "string", "format": "uuid"},
           "space_id": {"type": "string", "format": "uuid"},
           "name": {"type": "string", "example": "Tesi"},
+          "icon": {
+            "type": "string",
+            "nullable": true,
+            "description": "La chiave della sua icona, `\"\"` per nessuna; `null` finché nessun client che conosce le icone lo ha scritto: il client tiene quella che ha.",
+            "example": "school"
+          },
           "updated_at": {"type": "string", "format": "date-time"},
           "revision": {
             "type": "integer",
@@ -3011,18 +3034,33 @@
             "example": 131
           }
         },
-        "required": ["id", "space_id", "name", "updated_at", "revision"]
+        "required": ["id", "space_id", "name", "icon", "updated_at", "revision"]
       },
       "AgentProjectCreate": {
         "type": "object",
-        "properties": {"name": {"type": "string", "description": "1–100 caratteri, senza a capo.", "example": "Tesi"}},
+        "properties": {
+          "name": {"type": "string", "description": "1–100 caratteri, senza a capo.", "example": "Tesi"},
+          "icon": {
+            "type": "string",
+            "nullable": true,
+            "description": "La chiave della sua icona (una parola minuscola, al massimo 32 caratteri), `\"\"` per nessuna; assente o `null` resta com'è.",
+            "example": "school"
+          }
+        },
         "required": ["name"],
         "additionalProperties": false
       },
       "AgentProjectRename": {
         "type": "object",
+        "description": "I campi omessi restano invariati.",
         "properties": {
           "name": {"type": "string", "description": "1–100 caratteri, senza a capo.", "example": "Tesi magistrale"},
+          "icon": {
+            "type": "string",
+            "nullable": true,
+            "description": "La chiave della sua icona (una parola minuscola, al massimo 32 caratteri), `\"\"` per nessuna; assente o `null` resta com'è.",
+            "example": "school"
+          },
           "revision": {
             "type": "integer",
             "format": "int64",
@@ -3030,7 +3068,6 @@
             "example": 131
           }
         },
-        "required": ["name"],
         "additionalProperties": false
       },
       "AgentNote": {

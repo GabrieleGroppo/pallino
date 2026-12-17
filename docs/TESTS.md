@@ -12,9 +12,10 @@ TEST_DATABASE_URL='postgres://utente:password@localhost:5432/database?sslmode=di
 
 - Senza `TEST_DATABASE_URL` i test di `internal/httpapi` si saltano: **non** è un esito valido per consegnare una
   fase. Serve un PostgreSQL vero (16 o successivo); ogni test crea uno schema temporaneo e lo elimina.
-- Stato a oggi: 159 test passano (127 in `internal/httpapi`, 16 in `internal/cloud`, 4 in `internal/blob`, 12 fra
-  `auth`, `config`, `push` e `version`) e nessuno è saltato: le cinque fasi e le chiavi API sono scritte. Senza
-  `TEST_DATABASE_URL` si saltano 119 dei 127 di `internal/httpapi`: restano quelli che non aprono il database.
+- Stato a oggi: 173 test passano (137 in `internal/httpapi`, 17 in `internal/cloud`, 4 in `internal/blob`, 3 in
+  `internal/webapp`, 12 fra `auth`, `config`, `push` e `version`) e nessuno è saltato: le cinque fasi, le chiavi API
+  e l'icona dei progetti sono scritte. Senza `TEST_DATABASE_URL` si saltano 125 dei 137 di `internal/httpapi`:
+  restano quelli che non aprono il database.
 - La CI esegue anche staticcheck (`go run honnef.co/go/tools/cmd/staticcheck@2026.2.2 ./...`).
 - `TestNewDir` prova una directory che non si può scrivere solo se i test non girano come root: i permessi non
   fermano root.
@@ -233,6 +234,21 @@ cambiamento lì va riportato qui.
 | `TestKeyExpires` | Una chiave scaduta è `401` ed è elencata come scaduta |
 | `TestKeyLinksStayInTheirSpace` | Collegamenti nello stesso space e su due livelli; progetti creati, omonimi, rinominati, eliminati |
 | `TestKeyListsFilterAndPage` | Filtri, ordine e pagine degli elenchi; parametri sconosciuti o sbagliati |
+
+### Icona dei progetti (7, scritti)
+
+L'icona che l'app dà ai progetti da 0.25, con la migrazione `016`. `TestCapabilitiesAnnounceSyncAndLimits` vuole in
+più `sync.project_icons`.
+
+| Test | Che cosa prova |
+| --- | --- |
+| `cloud.TestProjectIcons` | Quali chiavi sono un'icona (le stesse del controllo della `016`); `null` è uguale solo a `null` |
+| `TestProjectIconTravels` | L'icona arriva agli altri membri; la stessa non è una modifica, un'altra da sola sì; `""` è nessuna, non `null` |
+| `TestProjectWithoutIconKeepsIt` | Un client che non manda l'icona (o manda `null`) rinomina senza toglierla; un progetto suo ha `null` |
+| `TestProjectIconFollowsTheConflictRule` | Una scrittura che perde perde anche l'icona: nessuna fusione con il nome |
+| `TestProjectIconInvalid` | Un'icona che non è una chiave è `invalid` con `reason` `icon`, da sola |
+| `TestKeyProjectIcons` | Una chiave crea con l'icona, cambia solo l'icona o solo il nome, la vede negli elenchi; un'icona sbagliata è `400` |
+| `TestMigrationToProjectIconsKeepsProjects` | Dalla `015` i progetti restano, con icona `null`; `Ready` vuole la colonna |
 
 ### Documento OpenAPI (5, scritti)
 

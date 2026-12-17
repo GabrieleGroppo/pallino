@@ -40,10 +40,11 @@ type agentSpaceJSON struct {
 }
 
 type agentProjectJSON struct {
-	ID       string `json:"id"`
-	SpaceID  string `json:"space_id"`
-	Name     string `json:"name"`
-	Revision int64  `json:"revision"`
+	ID       string  `json:"id"`
+	SpaceID  string  `json:"space_id"`
+	Name     string  `json:"name"`
+	Icon     *string `json:"icon"`
+	Revision int64   `json:"revision"`
 }
 
 type agentNoteJSON struct {

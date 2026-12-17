@@ -19,6 +19,20 @@ Tests, docs, refactors and CI get no line.
 
 ## [Unreleased]
 
+### Added
+
+- A project's icon syncs, as the app has had it since 0.25: `icon` in `POST /v1/sync`, the key of its icon
+  ("school", "travel") or "" for none, and `sync.project_icons` in `/v1/capabilities` to say so. A client that
+  doesn't send `icon`, as the apps before this one, renames or moves a project without taking its icon away; a
+  project no client with icons has written yet comes with `icon` null, and a client keeps the icon it has.
+- API keys see and set a project's icon: `icon` in what they read, and in `POST /v1/agent/spaces/{space}/projects`
+  and `PATCH /v1/agent/projects/{project}`, which now changes the name, the icon or both.
+
+### Changed
+
+- Migration 016 adds the icon to the projects, null for those there are. `migrate` applies it before the API starts,
+  as always: nothing to do by hand, and the previous version still runs on the new schema.
+
 ## [0.15.0] - 2026-12-17
 
 ### Added
