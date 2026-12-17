@@ -16,6 +16,7 @@ type projectWire struct {
 	ID       string    `json:"id"`
 	Space    string    `json:"space_id"`
 	Name     string    `json:"name"`
+	Icon     *string   `json:"icon,omitempty"`
 	At       time.Time `json:"updated_at"`
 	Base     int64     `json:"base_revision"`
 	Revision int64     `json:"revision,omitempty"`

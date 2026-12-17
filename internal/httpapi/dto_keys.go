@@ -140,10 +140,12 @@ type agentSpaceDTO struct {
 	Actions      map[string][]string `json:"actions"`
 }
 
+// agentProjectDTO is a project; icon as in the synchronization: a key, "" for none, null when not known.
 type agentProjectDTO struct {
 	ID        string    `json:"id"`
 	SpaceID   string    `json:"space_id"`
 	Name      string    `json:"name"`
+	Icon      *string   `json:"icon"`
 	UpdatedAt time.Time `json:"updated_at"`
 	Revision  int64     `json:"revision"`
 }
@@ -214,7 +216,7 @@ func reachedFrom(r cloud.ReachedSpace) agentSpaceDTO {
 }
 
 func agentProjectFrom(p cloud.Project) agentProjectDTO {
-	return agentProjectDTO{ID: p.ID, SpaceID: p.SpaceID, Name: p.Name, UpdatedAt: p.UpdatedAt.UTC(), Revision: p.Revision}
+	return agentProjectDTO{ID: p.ID, SpaceID: p.SpaceID, Name: p.Name, Icon: p.Icon, UpdatedAt: p.UpdatedAt.UTC(), Revision: p.Revision}
 }
 
 func agentNoteFrom(n cloud.Note, withBody bool) agentNoteDTO {
@@ -321,9 +323,20 @@ type agentTaskPatch struct {
 	Revision int64          `json:"revision"`
 }
 
+// agentProjectRequest makes a project, with its name, or changes it: name, icon or both. A field absent or null
+// is left as it is (a project made without an icon has none known).
 type agentProjectRequest struct {
-	Name     string `json:"name"`
-	Revision int64  `json:"revision"`
+	Name     optional[string] `json:"name"`
+	Icon     optional[string] `json:"icon"`
+	Revision int64            `json:"revision"`
+}
+
+// given is the value of a field that is there and not null, or nil.
+func given[T any](o optional[T]) *T {
+	if !o.Set || o.Null {
+		return nil
+	}
+	return &o.V
 }
 
 // converting turns the optional fields of a body into the domain's, keeping the first field that is wrong.

@@ -26,11 +26,13 @@ type syncCapabilitiesDTO struct {
 	// Protocol is 2: the ordered round, with until and page.
 	Protocol int `json:"protocol"`
 	// Kinds are the kinds of content accepted in POST /v1/sync: "project", "note", "task".
-	Kinds    []string  `json:"kinds"`
-	Sharing  bool      `json:"sharing"`
-	Versions bool      `json:"versions"`
-	Blobs    bool      `json:"blobs"`
-	Limits   limitsDTO `json:"limits"`
+	Kinds    []string `json:"kinds"`
+	Sharing  bool     `json:"sharing"`
+	Versions bool     `json:"versions"`
+	Blobs    bool     `json:"blobs"`
+	// ProjectIcons is true: a project's icon travels with it (migration 016). An earlier server refuses `icon`.
+	ProjectIcons bool      `json:"project_icons"`
+	Limits       limitsDTO `json:"limits"`
 }
 
 // limitsDTO is cloud.Limits as it travels. Sizes are bytes, lengths are Unicode code points.

@@ -180,7 +180,7 @@ ORDER BY seen,n.id::text COLLATE "C" LIMIT $5`, user, since, page.Revision, page
 }
 
 func pullProjects(ctx context.Context, tx *sql.Tx, user string, since int64, page cloud.Page, limit int) ([]pulled, error) {
-	rows, err := tx.QueryContext(ctx, `SELECT p.id::text,p.space_id::text,p.name,p.updated_at,p.revision,GREATEST(p.revision,m.revision) AS seen
+	rows, err := tx.QueryContext(ctx, `SELECT p.id::text,p.space_id::text,p.name,p.icon,p.updated_at,p.revision,GREATEST(p.revision,m.revision) AS seen
 FROM projects p JOIN space_memberships m ON m.space_id=p.space_id AND m.user_id=$1
 WHERE GREATEST(p.revision,m.revision)>$2 AND (GREATEST(p.revision,m.revision),p.id::text COLLATE "C")>($3::bigint,$4::text COLLATE "C")
 ORDER BY seen,p.id::text COLLATE "C" LIMIT $5`, user, since, page.Revision, page.Key, limit)
@@ -192,7 +192,7 @@ ORDER BY seen,p.id::text COLLATE "C" LIMIT $5`, user, since, page.Revision, page
 	for rows.Next() {
 		var p cloud.Project
 		var seen int64
-		if err = rows.Scan(&p.ID, &p.SpaceID, &p.Name, &p.UpdatedAt, &p.Revision, &seen); err != nil {
+		if err = rows.Scan(&p.ID, &p.SpaceID, &p.Name, &p.Icon, &p.UpdatedAt, &p.Revision, &seen); err != nil {
 			return nil, err
 		}
 		p.UpdatedAt = p.UpdatedAt.UTC()

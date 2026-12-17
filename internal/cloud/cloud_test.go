@@ -340,3 +340,32 @@ func TestBlobNamesAndTypes(t *testing.T) {
 		}
 	}
 }
+
+// A project's icon is "" (none) or a key, as the app names its icons, including keys this server has never heard
+// of; and nil, not known, is only the same as nil.
+//
+// ValidIcon: "", "school", "travel", "a", "icon-2", "my_icon" and a key of 32 characters are taken; a key of 33,
+// "School", "2fa", "-x", "a b", "a/b", "é" and "school\n" are refused.
+// SameIcon: nil and nil are the same, nil and "" are not, "" and "" are, "a" and "b" are not.
+func TestProjectIcons(t *testing.T) {
+	for _, icon := range []string{"", "school", "travel", "a", "icon-2", "my_icon", "a" + strings.Repeat("b", 31)} {
+		if !ValidIcon(icon) {
+			t.Errorf("%q refused", icon)
+		}
+	}
+	for _, icon := range []string{"a" + strings.Repeat("b", 32), "School", "2fa", "-x", "a b", "a/b", "é", "school\n"} {
+		if ValidIcon(icon) {
+			t.Errorf("%q accepted", icon)
+		}
+	}
+	none, a, b := "", "a", "b"
+	other := "a"
+	for _, c := range []struct {
+		x, y *string
+		same bool
+	}{{nil, nil, true}, {nil, &none, false}, {&none, nil, false}, {&none, &none, true}, {&a, &other, true}, {&a, &b, false}} {
+		if got := SameIcon(c.x, c.y); got != c.same {
+			t.Errorf("SameIcon(%v, %v) = %v", c.x, c.y, got)
+		}
+	}
+}

@@ -124,7 +124,7 @@ che usa, perché il server non legge il Markdown:
 | `reminders` | lista di stringhe | `[]` | I promemoria, nel formato dell'app |
 | `recurrence` | oggetto o `null` | `null` | La ricorrenza, come nel backup |
 | `habit` | oggetto | zeri | L'avanzamento dell'abitudine |
-| `source` | stringa | `""` | Le parole della nota da cui è stata estratta |
+| `source` | stringa | `""` | Le parole da cui è nata, com'erano allora: della nota da cui è stata estratta, o quelle scritte in Add quando l'AI l'ha riordinata con Tidy (da Pallino 0.24) |
 
 Non stanno in `data`, perché il server li custodisce: `project_id`, `note_id`, `parent_id` (nella busta).
 
