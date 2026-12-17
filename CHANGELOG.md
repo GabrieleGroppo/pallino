@@ -19,6 +19,17 @@ Tests, docs, refactors and CI get no line.
 
 ## [Unreleased]
 
+## [0.15.0] - 2026-12-17
+
+### Added
+
+- The release stack serves pallino-web b0acb7a: the web app catches up with Pallino Android 0.23–0.28. Projects
+  have an icon (kept on the device and in backups; this server still syncs only the name), tasks can live in a note
+  as a line ticked in place, lists keep the ticked items at the bottom, AI is one choice in Profile (Off or Cloud),
+  Add reads "next Monday" and people the way the phone does, the Timeline follows the space or project chosen with an
+  eye to show every space's day, the themes Pallino, Typewriter, Fireworks and Dracula come with a note font of their
+  own, and the icon is the new Pop. Nothing changes in the deploy.
+
 ## [0.14.0] - 2026-12-11
 
 ### Added
