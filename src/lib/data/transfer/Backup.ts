@@ -155,13 +155,14 @@ export function noteFrom(o: Record<string, unknown>): Note {
 	};
 }
 
+/** The icon only when there is one: an earlier version reads the rest as before. */
 export function projectJson(p: Project): Record<string, unknown> {
-	return { id: p.id, space: p.space, name: p.name };
+	return { id: p.id, space: p.space, name: p.name, ...(p.icon ? { icon: p.icon } : {}) };
 }
 
 export function projectFrom(o: Record<string, unknown>): Project {
 	if (typeof o.id !== 'string' || typeof o.space !== 'string' || typeof o.name !== 'string') throw new BackupError('A project without id, space or name');
-	return { id: o.id as ProjectId, space: o.space as SpaceId, name: o.name };
+	return { id: o.id as ProjectId, space: o.space as SpaceId, name: o.name, icon: typeof o.icon === 'string' ? o.icon : '' };
 }
 
 export function isBackup(text: string): boolean {

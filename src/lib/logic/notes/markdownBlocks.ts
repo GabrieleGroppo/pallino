@@ -1,3 +1,4 @@
+import { taskRefOf } from './noteTaskRefs';
 import { inlinePieces, opaqueRanges, referenceKey, webAddress, type References, NO_REFERENCES } from './markdownInline';
 import { imageLineRe, unescapeCaption } from './noteImages';
 
@@ -23,7 +24,8 @@ export type BlockKind =
 	| 'Rule'
 	| 'Table'
 	| 'Footnote'
-	| 'Image';
+	| 'Image'
+	| 'Task';
 
 export type ColumnAlign = 'Start' | 'Center' | 'End';
 
@@ -53,6 +55,8 @@ export interface Block {
 	level?: number;
 	table?: MarkdownTable;
 	callout?: Callout;
+	/** A task (noteTaskRefs.ts, kind Task): its id; [text] the title its line keeps. Whether it is done is the task's. */
+	task?: string;
 }
 
 export const todoLineRe = /^\s*[-*+] \[( |x|X)\]\s?(.*)$/u;
@@ -323,6 +327,9 @@ function lineBlock(l: string, i: number): Block | null {
 		return { kind: depth === 1 ? 'H1' : depth === 2 ? 'H2' : 'H3', text: headingWords(h[2]), line: i, level: Math.max(0, depth - 3) };
 	}
 	if (l.length < 2000 && ruleLineRe.test(l)) return { kind: 'Rule', text: '', line: i };
+	// a task: a block of its own, never in a list
+	const ref = l.length < 2000 ? taskRefOf(l, i) : null;
+	if (ref) return { kind: 'Task', text: ref.title, line: i, task: ref.id };
 	const todo = todoLineRe.exec(l);
 	if (todo) return { kind: 'Todo', text: todo[2], line: i, done: todo[1].toLowerCase() === 'x', level: listLevel(l) };
 	const b = bulletLineRe.exec(l);

@@ -9,7 +9,9 @@ export const MIN_FREE_MINUTES = 15;
 
 /**
  * [task] at [start], for [minutes] (null when it has no duration: a moment, not a block), until [end] (minutes of its day,
- * past midnight when it goes on to the next). [overlaps] when it starts before the task above has ended.
+ * past midnight when it goes on to the next). [overlaps] when it starts during a task. A block outside the selection
+ * ([elsewhere]: another space or project than the one shown) is there for the time it takes, not part of the plan; it
+ * also warns when it runs into a later task of the selection.
  */
 export interface TimelineBlock {
 	kind: 'block';
@@ -18,6 +20,7 @@ export interface TimelineBlock {
 	minutes: number | null;
 	end: number;
 	overlaps: boolean;
+	elsewhere: boolean;
 }
 
 /** A line of a day's timeline, from the top of the day down: a task at its time, the free time after it, the time it is. */
@@ -29,8 +32,9 @@ export type TimelineItem =
 	| { kind: 'now'; time: LocalTime };
 
 /**
- * What there is to do on [day], every space together: [anytime], the tasks with no time, then the [timeline] from the
- * top of the day down.
+ * What there is to do on [day]: [anytime], the tasks with no time, then the [timeline] from the top of the day down.
+ * Timed tasks outside the selection stay on it ([TimelineBlock.elsewhere]), so that a filter never makes busy time
+ * look free; they aren't counted.
  */
 export interface DayPlan {
 	day: LocalDate;
@@ -45,7 +49,8 @@ export interface DayPlan {
 }
 
 /**
- * The plan of [day] out of [tasks], whatever their space, as it looks at [now].
+ * The plan of [day] out of [tasks], as it looks at [now], for the tasks [inPlan] keeps (a space, a project, Inbox;
+ * all of them when not given).
  *
  * - The timeline has the tasks of that day with a time, the earliest first (the same time keeps their order), each
  *   for its duration; between two of them, the free time of [MIN_FREE_MINUTES] or more; on today, where the time it is
@@ -54,17 +59,17 @@ export interface DayPlan {
  *   and those with no day whose deadline is today or has passed: they are to be done today too. The overdue ones come
  *   first, then those with a deadline, then the day's own, the most important first; done ones at the bottom.
  */
-export function planDay(tasks: Task[], day: LocalDate, now: LocalDateTime): DayPlan {
+export function planDay(tasks: Task[], day: LocalDate, now: LocalDateTime, inPlan: (t: Task) => boolean = () => true): DayPlan {
 	const today = dayOfMoment(now);
 	const isToday = day === today;
 	const timed: { task: Task; start: LocalTime }[] = [];
 	const anytime: Task[] = [];
 	for (const t of tasks) {
-		if (t.day === day) {
-			const start = timeOf(t.time);
-			if (start != null) timed.push({ task: t, start });
-			else anytime.push(t);
-		} else if (!isToday || t.done) continue;
+		const start = t.day === day ? timeOf(t.time) : null;
+		if (start != null) timed.push({ task: t, start });
+		else if (!inPlan(t)) continue;
+		else if (t.day === day) anytime.push(t);
+		else if (!isToday || t.done) continue;
 		else if (t.day != null ? t.day < today : t.deadline != null && t.deadline <= today) anytime.push(t);
 	}
 	const group = (t: Task) => (t.done ? 3 : t.day == null ? 1 : t.day < day ? 0 : 2);
@@ -74,10 +79,10 @@ export function planDay(tasks: Task[], day: LocalDate, now: LocalDateTime): DayP
 	timed.sort((a, b) => a.start - b.start);
 	const blocks = timed.map(({ task, start }): TimelineBlock => {
 		const minutes = task.durationMinutes != null && task.durationMinutes > 0 ? task.durationMinutes : null;
-		return { kind: 'block', task, start, minutes, end: start + (minutes ?? 0), overlaps: false };
+		return { kind: 'block', task, start, minutes, end: start + (minutes ?? 0), overlaps: false, elsewhere: !inPlan(task) };
 	});
 	const timeline = timelineOf(blocks, isToday ? timeOfMoment(now) : null);
-	const all = [...anytime, ...blocks.map((b) => b.task)];
+	const all = [...anytime, ...blocks.filter((b) => !b.elsewhere).map((b) => b.task)];
 	const done = all.filter((t) => t.done).length;
 	return {
 		day,
@@ -95,11 +100,11 @@ export function planDay(tasks: Task[], day: LocalDate, now: LocalDateTime): DayP
  * How many open tasks each day has that has some, as [planDay] counts them: a day's own, and today's also what was
  * left behind and what is due by today. The dots of the days to pick from (DayPlan.kt openByDay).
  */
-export function openByDay(tasks: Task[], now: LocalDateTime): Map<LocalDate, number> {
+export function openByDay(tasks: Task[], now: LocalDateTime, inPlan: (t: Task) => boolean = () => true): Map<LocalDate, number> {
 	const open = new Map<LocalDate, number>();
-	for (const t of tasks) if (!t.done && t.day != null) open.set(t.day, (open.get(t.day) ?? 0) + 1);
+	for (const t of tasks) if (!t.done && t.day != null && inPlan(t)) open.set(t.day, (open.get(t.day) ?? 0) + 1);
 	const today = dayOfMoment(now);
-	const todays = planDay(tasks, today, now).open;
+	const todays = planDay(tasks, today, now, inPlan).open;
 	if (todays > 0) open.set(today, todays);
 	else open.delete(today);
 	return open;
@@ -114,7 +119,14 @@ function timelineOf(blocks: TimelineBlock[], now: LocalTime | null): TimelineIte
 	let nowPlaced = now == null;
 	// where the tasks above end: the latest end so far, since a long one can outlast the next
 	let cursor: number | null = null;
-	for (const b of blocks) {
+	// a block outside the selection can run into a task of the selection either way: the latest end behind it, and
+	// the very next start ahead of it, across several outside blocks too
+	const selected = blocks.filter((b) => !b.elsewhere);
+	let next = 0;
+	let selectedEnd = -1;
+	// even a moment clashes with another start at the same minute
+	const conflictEnd = (b: TimelineBlock) => Math.max(b.end, b.start + 1);
+	for (const [index, b] of blocks.entries()) {
 		if (!nowPlaced && now! < b.start && (cursor == null || now! >= cursor)) {
 			// the time it is comes before this task, after the ones above: the free time left starts now
 			items.push({ kind: 'now', time: now! });
@@ -125,7 +137,14 @@ function timelineOf(blocks: TimelineBlock[], now: LocalTime | null): TimelineIte
 			if (!nowPlaced && now! < b.start) nowPlaced = true;
 			if (cursor != null) free(cursor, b.start);
 		}
-		items.push({ ...b, overlaps: cursor != null && b.start < cursor });
+		if (b.elsewhere) {
+			const ahead = selected[next];
+			items.push({ ...b, overlaps: b.start < selectedEnd || (ahead != null && ahead.start < conflictEnd(b)) });
+		} else {
+			next++;
+			selectedEnd = Math.max(selectedEnd, conflictEnd(b));
+			items.push({ ...b, overlaps: (cursor != null && b.start < cursor) || blocks[index - 1]?.start === b.start });
+		}
 		cursor = Math.max(cursor ?? 0, b.end);
 	}
 	// after the last task, once it is over

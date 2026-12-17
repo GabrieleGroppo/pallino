@@ -58,6 +58,42 @@ test.describe('A list in a note', () => {
 		await expect(content.locator('.cm-line')).toHaveText([/Federated learning/, /Privacy budget/, /Ask Prof\. Rossi/]);
 	});
 
+	test('Checked to the bottom keeps its ticked there, wherever they are ticked, its line out of sight', async ({ page }) => {
+		await start(page);
+		await page.goto('/notes');
+		await page.getByRole('button', { name: 'Notes menu' }).click();
+		const chooser = page.waitForEvent('filechooser');
+		await page.getByRole('menuitem', { name: 'Import' }).click();
+		const file = '---\nTitle: Shop\nType: note\nTags: \nTasks: \n---\n\n# Shop\n- [ ] milk\n- [ ] bread\n- [ ] eggs\n';
+		await (await chooser).setFiles({ name: 'Shop.pallino', mimeType: 'text/plain', buffer: Buffer.from(file) });
+		await expect(page.getByText(/^Imported 1 note/)).toBeVisible();
+		await page.locator('[data-note]').filter({ hasText: 'milk' }).click();
+		await unlockNote(page);
+		const content = page.locator('.cm-content');
+		await page.getByRole('button', { name: 'List, 0 of 3 done' }).click();
+		const panel = page.getByRole('dialog', { name: 'List' });
+		const bottom = panel.getByRole('switch', { name: 'Checked to the bottom' });
+		await bottom.click();
+		await expect(bottom).toHaveAttribute('aria-checked', 'true');
+		// ticked, it goes down by itself
+		await panel.getByRole('checkbox', { name: 'milk' }).click();
+		await expect(panel.getByRole('listitem')).toHaveText([/bread/, /eggs/, /milk/]);
+		await panel.getByRole('button', { name: 'Done' }).click();
+		await expect(panel).toHaveCount(0);
+		// the line that keeps them there isn't seen; the button has its arrow
+		await expect(content).not.toContainText('done-last');
+		await expect(content.locator('.cm-line')).toHaveText(['Shop', /bread/, /eggs/, /milk/]);
+		await expect(page.getByRole('button', { name: 'List, 1 of 3 done, checked to the bottom' })).toBeVisible();
+		// ticked in the text, it goes down too
+		await content.getByRole('checkbox', { name: 'bread' }).click();
+		await expect(content.locator('.cm-line')).toHaveText(['Shop', /eggs/, /bread/, /milk/]);
+		// taken off, the line goes
+		await page.getByRole('button', { name: 'List, 2 of 3 done, checked to the bottom' }).click();
+		await bottom.click();
+		await panel.getByRole('button', { name: 'Done' }).click();
+		await expect(page.getByRole('button', { name: 'List, 2 of 3 done' })).toBeVisible();
+	});
+
 	test('Pin and Archive are the first items of a note’s ⋯', async ({ page }) => {
 		await start(page);
 		await page.goto('/notes');
@@ -75,7 +111,7 @@ test.describe('A list in a note', () => {
 });
 
 test.describe('A list made before', () => {
-	test('opens as a note: written in Live, its title its name, no list style', async ({ page }) => {
+	test('opens as a note and is saved as one: its title a heading its name follows, no list style', async ({ page }) => {
 		await start(page);
 		await page.goto('/notes');
 		await page.getByRole('button', { name: 'Notes menu' }).click();
@@ -95,7 +131,11 @@ test.describe('A list made before', () => {
 		await pane.getByRole('button', { name: 'More', exact: true }).click();
 		await expect(pane.getByRole('menuitemradio', { name: /^Live/ })).toHaveAttribute('aria-checked', 'true');
 		await expect(pane.getByRole('group', { name: 'List style' })).toHaveCount(0);
+		// its title a heading over its items, which its name follows
+		await expect(page.locator('.cm-content .cm-line').first()).toHaveText('Groceries');
 		await pane.getByRole('menuitem', { name: 'Rename' }).click();
-		await expect(page.getByRole('dialog', { name: 'Rename note' }).getByLabel('Name')).toHaveValue('Groceries');
+		const name = page.getByRole('dialog', { name: 'Rename note' }).getByLabel('Name');
+		await expect(name).toHaveValue('');
+		await expect(name).toHaveAttribute('placeholder', 'Groceries');
 	});
 });

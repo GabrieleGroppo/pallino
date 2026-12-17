@@ -122,7 +122,7 @@
 		position: fixed;
 		inset: 0;
 		z-index: 40;
-		background: radial-gradient(circle at 30% 20%, #3b2f25, #2a2a33 60%);
+		background: radial-gradient(circle at 30% 20%, #3b2f25, #2b2019 60%);
 		display: flex;
 		align-items: center;
 		justify-content: center;

@@ -1,3 +1,5 @@
+import type { TaskRepository } from '$lib/data/tasks/TaskRepository';
+import { taskRefOf, withRefUnlinked } from '$lib/logic/notes/noteTaskRefs';
 import { newNoteId, type NoteId, type SpaceId } from '$lib/data/ids';
 import { LiveQuery } from '$lib/data/local/LiveQuery';
 import { noteHints, taskHints, type LocalStore } from '$lib/data/local/LocalStore';
@@ -5,6 +7,7 @@ import { deleteNote, insertNote, noteEdited, updateNote } from '$lib/data/local/
 import { SEARCH_INDEX, type SqlValue } from '$lib/data/local/protocol';
 import type { ProjectRepository } from '$lib/data/projects/ProjectRepository';
 import type { NoteContent } from '$lib/logic/notes/NoteFilters';
+import { tickedTodo } from '$lib/logic/notes/noteLists';
 import { autoTitle, hasAutoTitle, noteProjectToken, sinkDone, stripProjects, toggleTodoLine, writtenTags, writtenText } from '$lib/logic/notes/NoteLanguage';
 import type { NoteHit } from '$lib/logic/search/Search';
 import type { Snippet } from '$lib/logic/search/snippet';
@@ -36,6 +39,9 @@ const HAY = `m.title || ' ' || ${bodyOf('m.id')} || ' ' || coalesce((SELECT grou
  * checklist filter) and pallino_snippet (a search result's excerpt).
  */
 export class SqliteNoteRepository implements NoteRepository {
+	/** The tasks, for a task's block ticked in a note (set once both are made: each needs the other). */
+	tasks: Pick<TaskRepository, 'toggle'> | null = null;
+
 	constructor(
 		private readonly store: LocalStore,
 		private readonly projects: ProjectRepository
@@ -225,11 +231,21 @@ export class SqliteNoteRepository implements NoteRepository {
 	}
 
 	async toggleTodo(note: Note, line: number): Promise<void> {
+		// a task's block ticks its task; one whose task isn't here any more becomes the to-do it reads as, ticked
+		const ref = taskRefOf(note.body.split('\n')[line] ?? '', line);
+		if (ref) {
+			const tasks = await this.store.tasks.current();
+			if (tasks.some((t) => t.id === ref.id)) return void (await this.tasks?.toggle(ref.id));
+			const body = withRefUnlinked(note.body, ref.id, true);
+			await this.store.write(updateNote({ ...note, body }, this.store.clock.nowMs()), noteHints([note.id]));
+			return;
+		}
 		// from the text the page shows, written at once; if the saved text has changed meanwhile, from that one
 		for (const shown of [true, false]) {
 			const n = shown ? note : await this.find(note.id);
 			if (!n) return;
-			let body = toggleTodoLine(n.body, line);
+			// in a list note, a ticked item goes to the bottom; in a note, in a list that keeps them there (done-last)
+			let body = n.type === 'list' ? toggleTodoLine(n.body, line) : tickedTodo(n.body, line);
 			if (body === n.body) return;
 			if (n.type === 'list') body = sinkDone(body);
 			const { changes } = await this.store.write(

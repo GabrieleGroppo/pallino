@@ -85,7 +85,7 @@
 	{#if t.desc}<div class="desc">{t.desc.split('\n')[0]}</div>{/if}
 	<div class="meta">
 		{#if card.showSpace && group !== 'space'}<span class="space"><span class="dot"></span>{card.space.name}</span>{/if}
-		{#if card.projectName}<span class="space"><Icon name="folder" size={14} />{card.projectName}</span>{/if}
+		{#if card.projectName}<span class="space"><Icon name={card.projectIcon} size={14} />{card.projectName}</span>{/if}
 		{#if when}<span class:late={!t.done && t.day != null && t.day < today}><Icon name={t.time ? 'clock' : 'calendar'} size={14} />{when}</span>{/if}
 		{#if t.durationMinutes}<span><Icon name="hourglass" size={14} />{durationLabel(t.durationMinutes)}</span>{/if}
 		{#if t.deadline != null}<span class:late={!t.done && t.deadline < today}><Icon name="deadline" size={14} />{deadlineLabel(t)}</span>{/if}

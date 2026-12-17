@@ -100,7 +100,7 @@ export function planImport(here: Here, b: BackupContents, ids = { space: newSpac
 			projects.find((x) => x.id === p.id && x.space === space) ?? projects.find((x) => x.space === space && sameProjectName(x.name, p.name));
 		if (found) projectOf.set(p.id, found.id);
 		else {
-			const made: Project = { id: projects.some((x) => x.id === p.id) ? ids.project() : p.id, space, name: p.name.trim() };
+			const made: Project = { id: projects.some((x) => x.id === p.id) ? ids.project() : p.id, space, name: p.name.trim(), icon: p.icon };
 			projects.push(made);
 			newProjects.push(made);
 			projectOf.set(p.id, made.id);

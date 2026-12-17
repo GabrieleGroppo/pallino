@@ -1,6 +1,7 @@
 import { newProjectId, type ProjectId, type SpaceId } from '$lib/data/ids';
 import type { LocalStore } from '$lib/data/local/LocalStore';
 import type { Relink } from '$lib/data/trash/Trash';
+import { suggestProjectIcon } from '$lib/logic/projects/projectIcons';
 import { MAX_PROJECTS, sameProjectName, type Project } from '../Project';
 import type { ProjectRepository } from '../ProjectRepository';
 
@@ -16,14 +17,22 @@ export class SqliteProjectRepository implements ProjectRepository {
 		const found = projects.find((p) => p.space === space && sameProjectName(p.name, name));
 		if (found) return found;
 		if (!beyondLimit && projects.filter((p) => p.space === space).length >= MAX_PROJECTS) return null;
-		const project: Project = { id: newProjectId(), space, name: name.trim() };
+		// the icon its name suggests, if any ("Exams" a graduation cap); the user can change it
+		const project: Project = { id: newProjectId(), space, name: name.trim(), icon: suggestProjectIcon(name) ?? '' };
 		await this.store.write([
 			{
-				sql: 'INSERT INTO projects (id, space_id, position, name) VALUES (?, ?, (SELECT COALESCE(MAX(position), -1) + 1 FROM projects), ?)',
-				bind: [project.id, project.space, project.name]
+				sql: 'INSERT INTO projects (id, space_id, position, name, icon) VALUES (?, ?, (SELECT COALESCE(MAX(position), -1) + 1 FROM projects), ?, ?)',
+				bind: [project.id, project.space, project.name, project.icon]
 			}
 		]);
 		return project;
+	}
+
+	async setIcon(id: ProjectId, icon: string): Promise<boolean> {
+		const projects = await this.store.projects.current();
+		if (!projects.some((x) => x.id === id)) return false;
+		await this.store.write([{ sql: 'UPDATE projects SET icon = ? WHERE id = ?', bind: [icon, id] }]);
+		return true;
 	}
 
 	async rename(id: ProjectId, name: string): Promise<boolean> {

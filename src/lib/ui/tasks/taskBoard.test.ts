@@ -13,8 +13,8 @@ const now = atTime(today, 600);
 const home: Space = { id: 'home' as SpaceId, name: 'Home', palette: 0, prompt: '', people: [{ name: 'Luca', role: '' }] };
 const work: Space = { id: 'work' as SpaceId, name: 'Work', palette: 1, prompt: '', people: [{ name: 'Anna', role: '' }] };
 const projects: Project[] = [
-	{ id: 'garden' as ProjectId, space: home.id, name: 'Garden' },
-	{ id: 'launch' as ProjectId, space: work.id, name: 'Launch' }
+	{ id: 'garden' as ProjectId, space: home.id, name: 'Garden', icon: '' },
+	{ id: 'launch' as ProjectId, space: work.id, name: 'Launch', icon: '' }
 ];
 let n = 0;
 const task = (extra: Partial<Task>): Task => ({ ...emptyTask(home.id), id: `t${++n}` as TaskId, title: `Task ${n}`, ...extra });

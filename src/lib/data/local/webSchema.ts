@@ -1,3 +1,4 @@
+import { suggestProjectIcon } from '$lib/logic/projects/projectIcons';
 import type { Database } from '@sqlite.org/sqlite-wasm';
 import { contentMatches, type NoteContent } from '$lib/logic/notes/NoteFilters';
 import { filterTags } from '$lib/logic/notes/NoteLanguage';
@@ -202,6 +203,8 @@ export function addFunctions(db: Database) {
 	const options = { arity: 2, deterministic: true } as const;
 	db.createFunction('pallino_has', (_ctx, hay, word) => (text(hay).toLowerCase().includes(text(word)) ? 1 : 0), options);
 	db.createFunction('pallino_content', (_ctx, body, filter) => (contentMatches(text(filter) as NoteContent, noteStats(text(body))) ? 1 : 0), options);
+	// the icon a project's name suggests, for the migration to 16 (PallinoDatabase.SuggestProjectIcons)
+	db.createFunction('pallino_project_icon', (_ctx, name) => suggestProjectIcon(text(name)) ?? '', { arity: 1, deterministic: true });
 	db.createFunction('pallino_snippet', (_ctx, body, words) => JSON.stringify(snippet(text(body), text(words).split(' '))), options);
 }
 

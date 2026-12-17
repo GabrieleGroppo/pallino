@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { MIGRATIONS, ORDER_STEP } from './migrations';
 import { prepare } from './schema';
+import { addFunctions } from './webSchema';
 import { SCHEMA_VERSION } from './schema.generated';
 import { rows, sqlite3 } from './testing/memoryDb';
 
@@ -35,6 +36,7 @@ async function open7() {
 	}
 	db.exec('CREATE TABLE room_master_table (id INTEGER PRIMARY KEY, identity_hash TEXT)');
 	db.exec('PRAGMA user_version = 7');
+	addFunctions(db);
 	return db;
 }
 
@@ -89,6 +91,17 @@ describe('migrations', () => {
 		expect(rows(db, 'SELECT note_id, tag FROM note_tags')).toEqual([{ note_id: 'n1', tag: 'idee' }]);
 		// migrated quietly: nothing of it is a change to send (rows without bookkeeping go as of unknown age)
 		expect(rows(db, 'SELECT * FROM note_sync')).toEqual([]);
+	});
+
+	it('give the projects there are the icon their name suggests', async () => {
+		const db = await open7();
+		db.exec(`INSERT INTO spaces (id, position, name, palette, prompt) VALUES ('s', 0, 'Personal', 1, '');
+			INSERT INTO projects (id, space_id, position, name) VALUES ('p1', 's', 0, 'Exams'), ('p2', 's', 1, 'Misc');`);
+		prepare(db);
+		expect(rows(db, 'SELECT id, icon FROM projects ORDER BY position')).toEqual([
+			{ id: 'p1', icon: 'school' },
+			{ id: 'p2', icon: '' }
+		]);
 	});
 
 	it('refuse a database from a newer Pallino without touching it', async () => {

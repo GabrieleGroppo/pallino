@@ -18,16 +18,17 @@ Stato, misure, differenze dal piano e dall'app Android (sessione di test dell'8 
   Undo. Una task completata lancia coriandoli dagli angoli in basso; una urgente o alta (`!!!`, `!!`) fa salire Pallino
   dal basso, che abbatte con i suoi razzi i pensieri che gli scappano dalla testa (nessuno dei due con *riduci il
   movimento*); la scadenza ha la sua icona, un bersaglio con un pallino.
-- **Tidy** (✦ accanto a *Add task*, o `Ctrl J`; come sul branch Android che lo porta): l'AI riordina la task scritta in
+- **Tidy** (✦ accanto a *Add task*, o `Ctrl J`, con l'AI nel cloud; come sul telefono dalla 0.23): l'AI riordina la task scritta in
   Add. Le vanno ciò che è scritto, ciò che le regole di Add vi hanno letto e gli spazi (nome, prompt, progetti);
   risponde con il titolo come azione (*devo ritirare il pane domani alle 7* → *Ritira il pane*) e la sua lettura di
   giorno, ora, scadenza, priorità, luogo, spazio e progetto, controllata come sul telefono. La sua lettura **diventa la
   task su Add**, nelle parole di Add (*tomorrow*, *at 19:00*, *by mon*, *!!*), in quello spazio e progetto; *As written*
   (sul pulsante, ora acceso, e nella riga sotto il campo) la rimette com'era scritta. Ciò che era scritto resta nella
   pagina della task, in *Written as*. Gira su Gemini (`gemini-3.5-flash-lite`) con la chiave Google AI Studio
-  dell'utente, messa in **Profilo → Tidy** e tenuta solo in questo browser (mai nel database, nei backup o in Pallino
-  Cloud); il browser chiama Google direttamente. Lì anche *Tidy as tasks are saved* (ogni task riordinata dopo il
-  salvataggio, con Undo) e *When AI and rules disagree* (Rules o AI).
+  dell'utente, messa in **Profilo → AI** (una sola scelta, come sul telefono dalla 0.25: *Off*, *On the phone*, qui
+  spenta perché un computer non ha il modello del telefono, o *Cloud*; salvata in `aiMode`) e tenuta solo in questo
+  browser (mai nel database, nei backup o in Pallino Cloud); il browser chiama Google direttamente. Lì anche *Tidy as
+  tasks are saved* (ogni task riordinata dopo il salvataggio, con Undo) e *When AI and rules disagree* (Rules o AI).
 - **Board** (*List | Board | Calendar* in alto, o `V`; sul telefono nel ⋯): le task in colonne, come una kanban, raggruppate (il chip *Group by*, nella riga di All e Today) per stato
   (To do, In progress, Completed), data, priorità, progetto, persona o spazio. Una scheda trascinata in un'altra
   colonna ne prende il valore, con Undo (in Completed si completa, come col suo cerchio); le colonne che non possono
@@ -72,6 +73,10 @@ Stato, misure, differenze dal piano e dall'app Android (sessione di test dell'8 
   promemoria, tag, luogo, ripetizione, nota, quante subtask), con spunta, *In progress*, *Tomorrow*, modifica, elimina e
   *Show in the list*; nella giornata ha un bordo nel colore del suo spazio. Le
   task assegnate a un altro sono sue e non ci sono (Profilo → *Tasks assigned to others* le mostra negli spazi tuoi).
+  Con uno spazio o un progetto scelto (o *Inbox*), le task degli altri con un'ora restano sulla linea per il tempo che
+  prendono, sbiadite, senza cerchio e non contate, e dicono *Overlaps* se si scontrano con una del piano; l'**occhio**
+  in alto mostra la giornata di tutti gli spazi qualunque sia la scelta, ricordato (`timelineShowAll`, come sul
+  telefono dalla 0.27); scegliere un altro spazio o progetto lo spegne.
 - **Pomodoro** (`G` poi `F`): un focus, poi la pausa; le durate si cambiano (5-180 e 1-60 minuti) e vanno nei backup; Pausa,
   Skip, Stop; in alto, i preset 15/3, 25/5, 50/10 e 90/15. Va avanti ad app chiusa ed è lo stesso in ogni scheda. Sul
   computer è la riga larga sotto Tasks e Notes, rossa col focus e verde in pausa (tenue se fermo), con quanto manca. La fine
@@ -90,8 +95,15 @@ Stato, misure, differenze dal piano e dall'app Android (sessione di test dell'8 
   della sua prima riga: per i to-do dice quanti sono spuntati ("2/5", piena quando lo sono tutti), altrimenti è una
   maniglia. Un clic apre la lista nel pannello che scende dall'alto: un elemento per riga, da spuntare e da spostare con
   la sua maniglia (trascinandola, o `↑`/`↓` su di lei) insieme ai suoi sotto-elementi; i numeri restano al loro posto;
-  *Uncheck all* toglie tutte le spunte. Chiuso (la spunta, `Esc`, un clic sotto) la lista torna nel testo, un solo passo
-  di `Ctrl Z`. In alto ci sono solo il
+  *Uncheck all* toglie tutte le spunte, *Checked to the bottom* tiene da lì in poi le spuntate in fondo (un commento
+  `<!-- pallino: done-last -->` sopra la lista, nascosto in Live). Chiuso (la spunta, `Esc`, un clic sotto) la lista
+  torna nel testo, un solo passo di `Ctrl Z`. **Task nella nota** (dalla 0.25 del telefono): una riga
+  `[[ts:<id>|Titolo]]` è la task stessa, in Live e nell'anteprima, con il suo cerchio da spuntare, quando, scadenza,
+  priorità e per chi; un clic la apre in un pannello dall'alto (*Open*, *Take off the note*). Nella barra, *Tasks*: *New
+  task* (Add, nello spazio e nel progetto della nota), *Attach task* (fra quelle aperte), *Make task* (le righe scelte,
+  ognuna una task con i tag della nota). Rinominata la task, i suoi blocchi la seguono; eliminata, tornano i to-do che
+  erano; copiata, esportata o stampata, la nota li ha come to-do. Una lista di prima si salva come nota alla prima
+  apertura, il suo titolo un `#` sopra. In alto ci sono solo il
   **lucchetto**, che la lascia solo da leggere (l'anteprima, dove i to-do si spuntano ancora), e ⋯: *Pin* e *Archive*
   per primi, poi *Preview*, *Live* o *Markdown* (com'è scritto), e la nota resta così in questo browser. Liste e bookmark si aprono chiusi. `E`
   la apre per scrivere. Anteprima Markdown costruita come nodi DOM (mai HTML dal testo); **formule** `$…$` e `$$…$$`
@@ -122,7 +134,9 @@ Stato, misure, differenze dal piano e dall'app Android (sessione di test dell'8 
 - **Icona di ogni spazio**: la forma del suo colore, come sul telefono (gira quando è quello mostrato); *All spaces* è un
   pallino che passa per i colori di tutti.
 - **Spaces** (`/spaces`, dalla matita nella barra o da *Manage spaces* nel selettore): gli spazi uno sotto l'altro; aprendone
-  uno, nome, colore, cosa conta, progetti, persone, condivisione, ordine, cancellazione.
+  uno, nome, colore, cosa conta, progetti, persone, condivisione, ordine, cancellazione. Ogni **progetto ha un'icona**
+  (dalla 0.25 del telefono): uno nuovo prende quella che il suo nome suggerisce (*Exams*, *Tesi* un tocco, *Viaggio* un
+  aereo), e un clic sull'icona ne sceglie un'altra fra 24, o nessuna; c'è ovunque c'era la cartella.
 - **Add** (`N`): task, nota o bookmark, nello spazio e nel progetto mostrati; lo spazio si sceglie da un menu,
   ognuno col suo colore. Quello che è scritto resta finché non lo salvi (anche chiudendo Add o ricaricando), **Clear**
   lo svuota. Ciò che legge in una task è colorato mentre si scrive (un giorno blu, una priorità rossa, un `#tag`
@@ -142,11 +156,16 @@ Stato, misure, differenze dal piano e dall'app Android (sessione di test dell'8 
   progress, il giorno e la priorità, Assign to, la sua nota, Delete; note: Open, Edit, Open in a new tab, Pin, Archive,
   Save as template, Delete. Il menu ha la tastiera; con `Shift` e su parole selezionate resta quello del browser. Sul
   telefono è la **pressione lunga**: lo stesso menu, sotto ciò che si tiene premuto.
-- **Profile**: nome, tema chiaro/scuro, **Colour** *Low*, *High* o *Extra high* (di suo l'app ha cornice e intestazioni
-  grigie, con il colore dello spazio su nome, icona e pulsanti principali, come sul telefono; High lo riporta su cornice e
-  intestazioni, e con *All spaces* la cornice passa per i colori di tutti; le note restano sul grigio, una nota aperta sul
-  computer con il bordo nel colore del suo spazio, sul telefono con una fascia in alto; Extra high mette anche le note,
-  le loro schede e la nota aperta, su una sfumatura del colore del loro spazio),
+- **Profile**: nome, **tema** come sul telefono dalla 0.26 (*Pallino*, carta e cacao dal beige e dal marrone del marchio,
+  titoli in Literata e testo in Inter; *Typewriter*, carta e inchiostro, tutto in iA Writer Quattro; *Fireworks*, Pallino
+  con i colori degli spazi liberi: cornice e intestazioni nel colore dello spazio, con *All spaces* la cornice che passa
+  per i colori di tutti, e le note, le loro schede e la nota aperta su una sfumatura del colore del loro spazio;
+  *Dracula*, con Alucard in chiaro, titoli in JetBrains Mono; *Material You* è del telefono, che ha i colori dello
+  sfondo: qui c'è solo se già scelto lì, e ha quelli di Pallino), ognuno **chiaro o scuro** (o come il computer), il
+  **carattere delle note** (quello del tema, System, Inter, Atkinson Hyperlegible, Literata o iA Writer Quattro; il
+  codice sempre in JetBrains Mono); tutti fuori da Fireworks hanno cornice e intestazioni grigie, con il colore dello
+  spazio su nome, icona e pulsanti principali. Tema e carattere hanno le chiavi del telefono (`appTheme`, `noteFont`;
+  una scelta di prima, *High* o *Extra high colour* o *Material You*, diventa quella del telefono),
   mattina-pomeriggio-sera, promemoria su questo computer (API Notification,
   con l'app aperta; solo delle task tue o di nessuno, come sul telefono: quelle di un altro le ricorda a lui), backup e
   ripristino nel formato del telefono, note in `.zip` (Markdown o `.pallino`), demo, cancella tutto,
@@ -294,5 +313,7 @@ Le ViewModel espongono `uiState = $state.raw(…)` e un metodo per azione; i com
 
 ## Licenza
 
-GPL-3.0-or-later, come l'app Android. Le icone vengono da `pallino-icon`; il font Roboto (SIL OFL) e Mermaid (MIT,
-`static/diagrams/LICENSE-mermaid.txt`) sono serviti dall'app, senza richieste a terzi.
+GPL-3.0-or-later, come l'app Android. Le icone vengono da `pallino-icon` (l'icona *Pop*, dalla 0.25 del telefono); i
+caratteri Inter, Literata, Atkinson Hyperlegible Next, JetBrains Mono (Fontsource) e iA Writer Quattro (SIL OFL), la
+tavolozza di Dracula (MIT; `static/licenses/`) e Mermaid (MIT, `static/diagrams/LICENSE-mermaid.txt`) sono serviti
+dall'app, senza richieste a terzi.

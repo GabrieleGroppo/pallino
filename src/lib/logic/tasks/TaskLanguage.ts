@@ -58,7 +58,8 @@ const IT_TIME_RE = re(`${WB}(?:alle(?:\\s+ore)?|ore)\\s+(\\d{1,2})(?:[:.](\\d{2}
 const PRIO_RE = re('(?<!\\S)(!{1,3})(?!\\S)');
 const TAG_RE = re('#([\\w-]+)', 'g');
 // not inside a word: "a@b.com" is an address, not who the task is for
-const WHO_RE = re('(?<![\\p{L}\\p{N}_.])@([\\p{L}\\p{N}_]+)');
+// "@" with nothing before it: "a@b.com" is an address, not a person
+const WHO_RE = re('(?<!\\S)@([\\p{L}\\p{N}_]+)');
 // a place nobody saved only after "at" ("in homework", "in the morning" aren't places), and never a little word or a
 // number ("at the", "check in at 18"); known places also after "in" and the Italian words (TaskParse)
 const LOC_RE = re("\\bat\\s+(?!\\d|today|tomorrow|tonight)(?:the\\s+)?(?!(?:the|a|an|at|in|on|by|to)\\b)([a-z][\\w'-]*)", 'i');
@@ -549,7 +550,7 @@ export function projectTokenAtCursor(text: string, cursor: number): string | nul
 
 /** An @ word being typed right before the cursor: what follows @ so far, or null. */
 export function personTokenAtCursor(text: string, cursor: number): string | null {
-	return re('(?<![\\p{L}\\p{N}_@])@([\\p{L}\\p{N}_]*)$').exec(text.slice(0, Math.max(0, Math.min(cursor, text.length))))?.[1] ?? null;
+	return re('(?<!\\S)@([\\p{L}\\p{N}_]*)$').exec(text.slice(0, Math.max(0, Math.min(cursor, text.length))))?.[1] ?? null;
 }
 
 /**

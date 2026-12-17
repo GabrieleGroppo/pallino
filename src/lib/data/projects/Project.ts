@@ -4,11 +4,16 @@ import { projectKey } from '$lib/logic/tasks/TaskLanguage';
 /** How many projects a space has at most (data/projects, MAX_PROJECTS): import, restore and the trash can go beyond. */
 export const MAX_PROJECTS = 10;
 
-/** A project inside a space (no subprojects). Tasks and notes can belong to one. */
+/**
+ * A project inside a space (no subprojects). Tasks and notes can belong to one. [icon] is the key of the icon the user
+ * chose for it ("book", "code"…, logic/projects/projectIcons.ts), empty for none: a folder is drawn then. It stays on
+ * this computer and in backups; Pallino Cloud keeps only the name.
+ */
 export interface Project {
 	id: ProjectId;
 	space: SpaceId;
 	name: string;
+	icon: string;
 }
 
 /**

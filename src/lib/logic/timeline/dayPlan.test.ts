@@ -40,7 +40,7 @@ function task(title: string, day: LocalDate | null = today, time = '', minutes: 
 const lines = (plan: DayPlan) =>
 	plan.timeline.map((i) =>
 		i.kind === 'block'
-			? `${isoTime(i.start)} ${i.task.title}${i.minutes == null ? '' : ` ${i.minutes}m`}${i.overlaps ? ' overlaps' : ''}`
+			? `${isoTime(i.start)} ${i.task.title}${i.minutes == null ? '' : ` ${i.minutes}m`}${i.overlaps ? ' overlaps' : ''}${i.elsewhere ? ' elsewhere' : ''}`
 			: i.kind === 'free'
 				? `free ${isoTime(i.from)}-${isoTime(i.to)}`
 				: `now ${isoTime(i.time)}`
@@ -146,6 +146,41 @@ describe('the plan of a day', () => {
 		const plan = planDay([task('Party', today, '11:00 PM', 180)], today, at(8));
 		expect(lines(plan)).toEqual(['now 08:00', 'free 08:00-23:00', '23:00 Party 180m']);
 		expect(plan.blocks[0].end).toBe(timeOfDay(23) + 180);
+	});
+});
+
+describe('A space or a project shown (0.27)', () => {
+	it('keeps only the timed tasks of the others, standing out when they clash on either side', () => {
+		const thesis = 'thesis' as Task['projectId'];
+		const other = 'exams' as Task['projectId'];
+		const tasks = [
+			task('Early', today, '8:00 AM', 60),
+			task('Lecture', today, '8:30 AM', 60, { projectId: other }),
+			task('Write', today, '9:00 AM', 60, { projectId: thesis }),
+			task('Call', today, '9:45 AM', 15, { projectId: other }),
+			task('After', today, '10:00 AM', 30),
+			task('Read', today, '', null, { projectId: thesis }),
+			task('Revise', today, '', null, { projectId: other }),
+			task('Earlier', today - 1, '8:00 AM'),
+			task('Coincident', today, '2:00 PM'),
+			task('Meet', today, '2:00 PM', null, { projectId: thesis })
+		];
+		const inThesis = (t: Task) => t.projectId === thesis;
+		const plan = planDay(tasks, today, at(7), inThesis);
+		expect(plan.anytime.map((t) => t.title)).toEqual(['Read']);
+		expect(plan.blocks.filter((b) => b.elsewhere && b.overlaps).map((b) => b.task.title)).toEqual(['Lecture', 'Call', 'Coincident']);
+		expect(plan.blocks.filter((b) => b.elsewhere && !b.overlaps).map((b) => b.task.title)).toEqual(['Early', 'After']);
+		expect(plan.plannedMinutes).toBe(60);
+		expect(plan.open).toBe(3);
+		// the free time is the same, whatever is shown
+		expect(planDay(tasks, today, at(7)).timeline.filter((i) => i.kind === 'free')).toEqual(plan.timeline.filter((i) => i.kind === 'free'));
+	});
+
+	it('counts the open days of what is shown only', () => {
+		const other = 's1' as SpaceId;
+		const tasks = [task('Mine', today + 1), task('Theirs', today + 2, '', null, { space: other })];
+		const open = openByDay(tasks, at(7), (t) => t.space === ('s0' as SpaceId));
+		expect([...open.entries()]).toEqual([[today + 1, 1]]);
 	});
 });
 

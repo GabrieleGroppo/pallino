@@ -58,11 +58,11 @@ export async function restoreBackup(page: Page, file: string) {
 	await expect(page.getByText(/Added \d+ tasks/)).toBeVisible({ timeout: 60_000 });
 }
 
-/** High colour on (Profile): the spaces' colours on the frame and the headers, which start grey. Leaves the page on Profile. */
-export async function highColour(page: Page) {
+/** The theme Fireworks (Profile): the spaces' colours on the frame and the headers, which start grey. Leaves the page on Profile. */
+export async function fireworks(page: Page) {
 	await page.goto('/profile');
-	await page.getByRole('radiogroup', { name: 'Colour' }).getByRole('radio', { name: 'High', exact: true }).click();
-	await expect(page.locator('html')).not.toHaveAttribute('data-colour', 'low');
+	await page.getByRole('radiogroup', { name: 'Theme' }).getByRole('radio', { name: 'Fireworks' }).click();
+	await expect(page.locator('html')).toHaveAttribute('data-colour', 'extra');
 }
 
 /** The card of a space in Spaces, opened. */

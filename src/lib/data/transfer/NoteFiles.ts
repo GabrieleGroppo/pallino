@@ -4,6 +4,8 @@ import type { Task } from '$lib/data/tasks/Task';
 import { bookmarkNotes, bookmarkNotesOffset, readBookmark } from '$lib/logic/notes/bookmarks';
 import { headingWords, parseBlocks, replaceInProse } from '$lib/logic/notes/markdownBlocks';
 import { autoTitle, hasAutoTitle } from '$lib/logic/notes/NoteLanguage';
+import { withRefsAsTodos } from '$lib/logic/notes/noteTaskRefs';
+import type { TaskId } from '$lib/data/ids';
 
 /*
  * A note as a file (logic/Export.kt): a .pallino file is a front matter block, then the text exactly as written; it
@@ -26,7 +28,13 @@ export interface ImportedNote {
 	type: NoteType;
 }
 
-export function notePallino(note: Note, tasks: Task[], project: string | null): string {
+/** Whether task [id] is done, among [tasks]; undefined when it isn't one of them. */
+const doneAmong = (tasks: Task[]) => {
+	const done = new Map(tasks.map((t) => [t.id as TaskId, t.done]));
+	return (id: TaskId) => done.get(id);
+};
+
+export function notePallino(note: Note, tasks: Task[], project: string | null, allTasks: Task[] = tasks): string {
 	const linked = note.type === 'template' ? [] : tasks.filter((t) => t.noteId === note.id);
 	let out = '---\n';
 	out += `Title: ${note.title.replace(/\n/g, ' ')}\n`;
@@ -35,7 +43,8 @@ export function notePallino(note: Note, tasks: Task[], project: string | null): 
 	out += `Tags: ${note.tags.join(', ')}\n`;
 	out += `Tasks: ${linked.map((t) => t.title).join(', ')}\n`;
 	out += '---\n\n';
-	return out + note.body.trim() + '\n';
+	// a task's line is the to-do it stands for: the file may go where the task isn't
+	return out + withRefsAsTodos(note.body, doneAmong(allTasks)).trim() + '\n';
 }
 
 /** The two ways a note leaves Pallino: plain Markdown for other apps, or .pallino to keep everything. */
@@ -58,8 +67,9 @@ export function portableMarkdown(body: string): string {
  * A note as plain Markdown (noteMarkdown in Export.kt): its text without what only Pallino understands, under
  * "# Title" only when the title is one written apart and the text has no "# heading" of its own.
  */
-export function noteMarkdown(note: Note): string {
-	const text = note.body.trim();
+export function noteMarkdown(note: Note, tasks: Task[] = []): string {
+	// a task's line is the to-do it stands for, ticked when the task is done
+	const text = withRefsAsTodos(note.body, doneAmong(tasks)).trim();
 	const site = note.type === 'bookmark' && readBookmark(text) ? text.slice(0, bookmarkNotesOffset(text)).trimEnd() : null;
 	let body: string;
 	if (site != null) {
@@ -72,8 +82,8 @@ export function noteMarkdown(note: Note): string {
 }
 
 /** The note in the chosen format. */
-export function noteExport(note: Note, tasks: Task[], project: string | null, format: NoteFormat): string {
-	return format === 'pallino' ? notePallino(note, tasks, project) : noteMarkdown(note);
+export function noteExport(note: Note, tasks: Task[], project: string | null, format: NoteFormat, allTasks: Task[] = tasks): string {
+	return format === 'pallino' ? notePallino(note, tasks, project, allTasks) : noteMarkdown(note, allTasks);
 }
 
 /** "Charity dinner – menu" → "charity-dinner-menu". */

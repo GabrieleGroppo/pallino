@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { highColour, lockNote, start, TODAY } from './helpers';
+import { fireworks, lockNote, start, TODAY } from './helpers';
 
 /* A note's diagrams (```mermaid), as the phone draws them: docs/DIAGRAMS.md of the Android app is the contract. */
 
@@ -120,18 +120,18 @@ test.describe('Diagrams', () => {
 
 	test('is in the colours of the page, and again when they change', async ({ page }) => {
 		await start(page);
-		await highColour(page);
+		await fireworks(page);
 		await page.goto(`/tasks?today=${TODAY}`);
 		await expect(page.locator('.scroller[data-ready="true"]')).toBeVisible();
 		const pane = await note(page, 'Colours', block(FLOW));
 		const img = pane.getByRole('img', { name: 'Diagram: flowchart' });
 		await expect(img).toBeVisible();
 		const light = await svgOf(img);
-		// on the computer a note is on the page's grey in high colour too: the page's ink
-		expect(light).toContain('fill:#1b1b21');
+		// the page's ink, Pallino's, in Fireworks too
+		expect(light).toContain('fill:#221a13');
 		await page.evaluate(() => (document.documentElement.dataset.theme = 'dark'));
 		await expect.poll(() => svgOf(img)).not.toBe(light);
-		expect(await svgOf(img)).toContain('fill:#ededf2');
+		expect(await svgOf(img)).toContain('fill:#f4ede5');
 	});
 
 	test('a click opens it on the whole screen: the wheel and + make it larger, Esc closes it and not the note', async ({ page }) => {

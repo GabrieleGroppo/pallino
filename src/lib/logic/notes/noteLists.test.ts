@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { allUnticked, doneOf, listMove, movedItem, noteLists, numberOf, todosOf, withList, wordsOf, type NoteListItem } from './noteLists';
+import { allUnticked, doneLast, doneOf, isDoneLast, listMove, tickedTodo, movedItem, noteLists, numberOf, todosOf, withList, wordsOf, type NoteListItem } from './noteLists';
+import { noteTitleFrom } from './NoteLanguage';
 
 // as NoteListsTest.kt
 const text = (items: NoteListItem[] | null) => items!.map((it) => it.lines.join('\n')).join('\n');
@@ -113,5 +114,63 @@ describe('the lists of a note', () => {
 		expect([todosOf(list), doneOf(list)]).toEqual([2, 1]);
 		expect(withList(t, list, allUnticked(list.items))).toBe('- [ ] milk\n- bread\n- [ ] eggs');
 		expect(text(movedItem(list.items, 0, true))).toBe('- bread\n- [ ] milk\n- [x] eggs');
+	});
+
+	it('keep their ticked at the bottom with the line above them', () => {
+		const t = 'Shop\n<!-- pallino: done-last -->\n- [ ] milk\n- [ ] bread\n\n- [ ] other';
+		const [shop, other] = noteLists(t);
+		expect(isDoneLast(shop)).toBe(true);
+		expect(shop.markStart).toBe(t.indexOf('<!--'));
+		expect(isDoneLast(other)).toBe(false);
+		// written any way, it is the same
+		expect(isDoneLast(single('<!--Pallino: Done-Last-->\n- [ ] a'))).toBe(true);
+		// not right above it, it isn't
+		expect(isDoneLast(single('<!-- pallino: done-last -->\n\n- [ ] a'))).toBe(false);
+	});
+
+	it('send a to-do ticked to the bottom when they keep them there', () => {
+		const t = '<!-- pallino: done-last -->\n- [ ] milk\n  - [ ] whole\n  - [ ] skimmed\n- [ ] bread\n- [x] eggs\nAfter';
+		// milk goes down with what is under it, before eggs that was ticked already
+		expect(tickedTodo(t, 1)).toBe('<!-- pallino: done-last -->\n- [ ] bread\n- [x] milk\n  - [ ] whole\n  - [ ] skimmed\n- [x] eggs\nAfter');
+		// a sub-item goes down under its item
+		expect(tickedTodo(t, 2)).toBe('<!-- pallino: done-last -->\n- [ ] milk\n  - [ ] skimmed\n  - [x] whole\n- [ ] bread\n- [x] eggs\nAfter');
+		// unticked, it stays where it is
+		expect(tickedTodo(t, 5)).toBe(t.replace('[x] eggs', '[ ] eggs'));
+		// a list without the line is left in its order
+		expect(tickedTodo('- [ ] a\n- [ ] b', 0)).toBe('- [x] a\n- [ ] b');
+	});
+
+	it('keep their numbers where they were when the ticked go down', () => {
+		expect(text(doneLast(single('1. [x] a\n2. [ ] b\n3. [ ] c').items))).toBe('1. [ ] b\n2. [ ] c\n3. [x] a');
+	});
+
+	it('have the line written or taken away by their panel', () => {
+		const t = 'Shop\n- [x] milk\n- [ ] bread';
+		const list = single(t);
+		const on = withList(t, list, doneLast(list.items), true);
+		expect(on).toBe('Shop\n<!-- pallino: done-last -->\n- [ ] bread\n- [x] milk');
+		const again = single(on);
+		expect(withList(on, again, again.items, false)).toBe('Shop\n- [ ] bread\n- [x] milk');
+	});
+
+	it('don\'t take the line as a title', () => {
+		expect(noteTitleFrom('<!-- pallino: done-last -->\n- [ ] milk\n- [ ] bread')).not.toContain('<!--');
+	});
+});
+
+// as NoteTitleTest.kt
+describe('a list made before', () => {
+	it('becomes a note with its title as a heading', async () => {
+		const { listAsNote, hasAutoTitle } = await import('./NoteLanguage');
+		const named = listAsNote({ title: 'Groceries', type: 'list' as const, body: '- [ ] milk\n- [ ] bread' });
+		expect(named).toEqual({ title: 'Groceries', type: 'note', body: '# Groceries\n\n- [ ] milk\n- [ ] bread' });
+		expect(hasAutoTitle(named)).toBe(true);
+		// a title taken from the items adds nothing: the name is taken from the text, as any note's
+		const untitled = listAsNote({ title: 'milk, bread', type: 'list' as const, body: '- [ ] milk\n- [ ] bread' });
+		expect([untitled.type, untitled.body]).toEqual(['note', '- [ ] milk\n- [ ] bread']);
+		expect(hasAutoTitle(untitled)).toBe(true);
+		// a note stays as it is
+		const text = { title: 'Plan', type: 'note' as const, body: 'Words' };
+		expect(listAsNote(text)).toBe(text);
 	});
 });

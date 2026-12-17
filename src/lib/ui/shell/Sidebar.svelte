@@ -11,6 +11,7 @@
 	import type { ShellUiState } from './ShellViewModel.svelte';
 	import SpaceSelector from './SpaceSelector.svelte';
 	import SpaceTree from './SpaceTree.svelte';
+	import { projectIconName } from '$lib/ui/projects/projectIcons';
 
 	/**
 	 * The navigation beside the page: the space selector, the sections, and under them the projects of the space chosen
@@ -136,7 +137,7 @@
 				</a>
 				{#each chosen.projects as p (p.id)}
 					<a class="row" href={sectionHref(target, { space: chosen.space.id, project: p.id })} aria-current={section != null && scope.project === p.id ? 'true' : undefined}>
-						<span class="folder" style:--tone={paletteOf(chosen.space).container} style:--tone-low={paletteOf(chosen.space).main}><Icon name="folder" size={18} /></span>
+						<span class="folder" style:--tone={paletteOf(chosen.space).container} style:--tone-low={paletteOf(chosen.space).main}><Icon name={projectIconName(p.icon)} size={18} /></span>
 						<span class="name">{p.name}</span><span class="count">{p.count}</span>
 					</a>
 				{/each}

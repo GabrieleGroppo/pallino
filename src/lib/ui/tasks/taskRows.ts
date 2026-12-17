@@ -1,3 +1,4 @@
+import { projectIconName } from '$lib/ui/projects/projectIcons';
 import type { ProjectId, SpaceId, TaskId } from '$lib/data/ids';
 import type { Space } from '$lib/data/spaces/Space';
 import type { Task } from '$lib/data/tasks/Task';
@@ -17,6 +18,8 @@ export type TaskListRow =
 			/** In "all spaces": the space's name next to it. */
 			showSpace: boolean;
 			projectName: string | null;
+			/** The icon of its project's (Icon.svelte's name), with [projectName]. */
+			projectIcon: string;
 			/** Its subtasks' [done, total], when it has some. */
 			progress: [number, number] | null;
 			expanded: boolean;
@@ -32,6 +35,8 @@ export interface RowInputs {
 	all: Task[];
 	spaces: Map<SpaceId, Space>;
 	projectNames: Map<ProjectId, string>;
+	/** The projects' icons' keys, by id: those without one aren't there. */
+	projectIcons?: Map<ProjectId, string>;
 	/** The space shown, or null for all of them. */
 	space: SpaceId | null;
 	/** A project picked: its name isn't repeated on each task. */
@@ -74,7 +79,7 @@ function indexOf(all: Task[]): TaskIndex {
  * is filtered out at the top level.
  */
 export function taskRows(input: RowInputs): TaskListRow[] {
-	const { visible, all, spaces, projectNames, space, projectPicked, expanded, today, now } = input;
+	const { visible, all, spaces, projectNames, projectIcons, space, projectPicked, expanded, today, now } = input;
 	const { byId, progress } = indexOf(all);
 	const visibleIds = new Set(visible.map((t) => t.id));
 	const children = new Map<TaskId, Task[]>();
@@ -119,6 +124,7 @@ export function taskRows(input: RowInputs): TaskListRow[] {
 				space: sp,
 				showSpace: space == null && parent?.space !== t.space,
 				projectName: !projectPicked && t.projectId && (parent == null || parent.projectId !== t.projectId) ? (projectNames.get(t.projectId) ?? null) : null,
+				projectIcon: projectIconName(t.projectId ? projectIcons?.get(t.projectId) : null),
 				progress: progress.get(t.id) ?? null,
 				expanded: isOpen,
 				parentTitle: level === 0 && t.parentId ? (byId.get(t.parentId)?.title ?? null) : null,

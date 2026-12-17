@@ -9,6 +9,7 @@
 	import Icon from '$lib/ui/components/Icon.svelte';
 	import { noteHref } from '$lib/ui/navigation';
 	import { spaceStyle } from '$lib/ui/theme/palettes';
+	import { projectIconName } from '$lib/ui/projects/projectIcons';
 
 	/**
 	 * A note as one row of Notes' list (⋯ → Show as list, NoteRow.kt): what kind it is, the first line of its text in
@@ -55,6 +56,9 @@
 				return (b.raw ?? '').split('\n').find((l) => l.trim() !== '')?.trim() ?? null;
 			case b.kind === 'Todo':
 				return (b.done ? '✓ ' : '○ ') + text();
+			// a task in the note: its title, as its line keeps it
+			case b.kind === 'Task':
+				return `◯ ${b.raw ?? ''}`;
 			case b.kind === 'Numbered':
 				return `${b.marker} ${text()}`;
 			case b.kind === 'Quote':
@@ -107,7 +111,7 @@
 		{#if words}<span class="words">{words}</span>{/if}
 		{#if showSpace || project || note.tags.length > 0 || progress}
 			<span class="foot">
-				{#if showSpace || project}<span class="where"><span class="dot"></span>{showSpace ? (space?.name ?? '') : ''}{showSpace && project ? ' · ' : ''}{project?.name ?? ''}</span>{/if}
+				{#if showSpace || project}<span class="where"><span class="dot"></span>{showSpace ? (space?.name ?? '') : ''}{showSpace && project ? ' · ' : ''}{#if project}<span class="picon"><Icon name={projectIconName(project.icon)} size={13} /></span>{project.name}{/if}</span>{/if}
 				{#if note.tags.length > 0}<span class="tags">{note.tags.map((t) => `#${t}`).join(' ')}</span>{/if}
 				{#if progress}<span class="progress" aria-label={`${progress} ticked`}>{progress}</span>{/if}
 			</span>
@@ -225,5 +229,10 @@
 		margin-left: auto;
 		font-weight: 500;
 		opacity: 0.8;
+	}
+	.picon {
+		display: inline-flex;
+		vertical-align: -2px;
+		margin-right: 3px;
 	}
 </style>

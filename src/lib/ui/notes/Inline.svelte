@@ -107,7 +107,8 @@
 	}
 	.inline :global(.code),
 	.inline :global(.math) {
-		font-family: ui-monospace, 'JetBrains Mono', 'DejaVu Sans Mono', monospace;
+		font-family: var(--code-font);
+		font-variant-ligatures: none;
 		font-size: 0.9em;
 		background: color-mix(in srgb, currentColor 12%, transparent);
 		padding: 1px 5px;

@@ -28,13 +28,19 @@ test.describe('Timeline', () => {
 		const line = page.getByRole('region', { name: 'Timeline', exact: true });
 		await expect(line.getByText('Call the dentist')).toBeVisible();
 		await expect(line.getByText('Submit Machine Learning assignment')).toBeVisible();
-		// a space picked: its tasks only, still on the timeline
+		// a space picked: its tasks; another's at a time stays on the line for the time it takes, faint and not ticked here
 		await page.getByRole('button', { name: 'Menu', exact: true }).click();
 		await page.getByRole('dialog', { name: 'Menu' }).getByRole('link', { name: /^Personal/ }).click();
 		await expect(line.getByText('Call the dentist')).toBeVisible();
-		await expect(line.getByText('Submit Machine Learning assignment')).toHaveCount(0);
-		// kept after a reload; its ⋯ goes back to the list
+		await expect(line.locator('.block.elsewhere', { hasText: 'Submit Machine Learning assignment' })).toBeVisible();
+		await expect(line.getByRole('button', { name: 'Complete “Submit Machine Learning assignment”' })).toHaveCount(0);
+		// the eye: every space's day, kept after a reload
+		await page.getByRole('button', { name: 'Show all spaces on Timeline' }).click();
+		await expect(line.getByRole('button', { name: 'Complete “Submit Machine Learning assignment”' })).toBeVisible();
 		await page.reload();
+		await expect(page.getByRole('button', { name: 'Restore the sidebar choice' })).toHaveAttribute('aria-pressed', 'true');
+		await page.getByRole('button', { name: 'Restore the sidebar choice' }).click();
+		await expect(line.getByRole('button', { name: 'Complete “Submit Machine Learning assignment”' })).toHaveCount(0);
 		await expect(line.getByText('Call the dentist')).toBeVisible();
 		await page.getByRole('button', { name: /^More: show as a list, show as a board/ }).click();
 		await page.getByRole('menuitem', { name: 'Show as a list' }).click();

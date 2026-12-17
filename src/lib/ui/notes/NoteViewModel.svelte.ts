@@ -5,8 +5,10 @@ import type { Project } from '$lib/data/projects/Project';
 import type { Space } from '$lib/data/spaces/Space';
 import type { Task } from '$lib/data/tasks/Task';
 import { noteExport, noteFileName } from '$lib/data/transfer/NoteFiles';
+import { first } from '$lib/data/Flow';
+import { TASK_REF_OPEN } from '$lib/logic/notes/noteTaskRefs';
 import { createdLabel, editedLabel } from '$lib/logic/dates';
-import { hasAutoTitle, autoTitle, listStyle, restyleList, type ListStyle } from '$lib/logic/notes/NoteLanguage';
+import { hasAutoTitle, autoTitle, listAsNote, listStyle, restyleList, type ListStyle } from '$lib/logic/notes/NoteLanguage';
 import { dropDraft, keepDraft, localDrafts, textHash } from './draftJournal';
 
 export interface NoteUiState {
@@ -68,6 +70,7 @@ export class NoteViewModel {
 	private timer: ReturnType<typeof setTimeout> | null = null;
 	private seen = 0;
 	private dirty = false;
+	private listSaved = false;
 	private readonly stops: (() => void)[] = [];
 	private readonly clockTimer: ReturnType<typeof setInterval>;
 
@@ -83,7 +86,16 @@ export class NoteViewModel {
 		};
 		this.stops.push(
 			// this note alone, with its text, and its own tasks: never every note's text, nor every task
-			app.notes.observeNote(id).subscribe((v) => got(0, () => (this.note = v))),
+			app.notes.observeNote(id).subscribe((v) =>
+				got(0, () => {
+					this.note = v;
+					// a list made before (when Notes had lists of their own) opened becomes a note, once (0.23)
+					if (v?.type === 'list' && !this.listSaved) {
+						this.listSaved = true;
+						void app.notes.update(listAsNote(v), v);
+					}
+				})
+			),
 			app.spaces.observeSpaces().subscribe((v) => got(1, () => (this.spaces = v))),
 			app.projects.observeProjects().subscribe((v) => got(2, () => (this.projects = v))),
 			app.notes.observeEdits().subscribe((v) => got(3, () => (this.edits = v))),
@@ -248,7 +260,9 @@ export class NoteViewModel {
 		const n = this.note;
 		if (!n) return null;
 		const project = this.projects.find((p) => p.id === n.projectId)?.name ?? null;
-		return { name: noteFileName(n, format), text: noteExport(n, this.tasks, project, format) };
+		// the tasks of its blocks can be any, attached to other notes
+		const all = n.body.includes(TASK_REF_OPEN) ? await first(this.app.tasks.observeTasks()) : this.tasks;
+		return { name: noteFileName(n, format), text: noteExport(n, this.tasks, project, format, all) };
 	}
 
 	private scheduled = false;

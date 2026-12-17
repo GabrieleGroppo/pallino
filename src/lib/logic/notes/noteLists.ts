@@ -1,4 +1,5 @@
 import { fencedLines, ruleLineRe } from './markdownBlocks';
+import { toggleTodoLine } from './NoteLanguage';
 
 /*
  * The lists written in a note (logic/notes/NoteLists.kt): what the button beside a list opens in its panel, to tick its
@@ -20,12 +21,21 @@ export interface NoteListItem {
  * with the items under it and the lines that go on with its words (indented, not items themselves). A blank line, a
  * line that is not an item, or a code block ends it. [items] are in the order they are written; [start] and [end]
  * (not included) are where it is in the text, without the line break after it.
+ *
+ * [markStart]: where the line right above it starts when that line is [DONE_LAST], which keeps its ticked items at the
+ * bottom (null without it). A comment, it isn't seen in the preview, nor by GitHub, Obsidian or older Pallinos.
  */
 export interface NoteList {
 	readonly start: number;
 	readonly end: number;
 	readonly firstLine: number;
 	readonly items: readonly NoteListItem[];
+	readonly markStart: number | null;
+}
+
+/** Its ticked items go to the bottom by themselves ([DONE_LAST] above it). */
+export function isDoneLast(list: NoteList): boolean {
+	return list.markStart != null;
 }
 
 /**
@@ -165,7 +175,9 @@ export function noteLists(text: string): NoteList[] {
 			} else break;
 		}
 		const last = i - 1;
-		out.push({ start: starts[first], end: starts[last] + lines[last].length, firstLine: first, items });
+		const above = first - 1;
+		const markStart = above >= 0 && !fenced.has(above) && isDoneLastLine(lines[above]) ? starts[above] : null;
+		out.push({ start: starts[first], end: starts[last] + lines[last].length, firstLine: first, items, markStart });
 	}
 	return out;
 }
@@ -268,9 +280,68 @@ export function allUnticked(items: readonly NoteListItem[]): NoteListItem[] {
 	return items.map((it) => ticked(it, false));
 }
 
-/** [text] with [list] written as [items] are now; the rest of the text as it was. */
-export function withList(text: string, list: NoteList, items: readonly NoteListItem[]): string {
-	return text.slice(0, list.start) + linesOf({ items }).join('\n') + text.slice(list.end);
+/** [text] with [list] written as [items] are now, keeping its ticked at the bottom or not ([doneLast]); the rest as it was. */
+export function withList(text: string, list: NoteList, items: readonly NoteListItem[], doneLast: boolean = isDoneLast(list)): string {
+	return text.slice(0, list.markStart ?? list.start) + (doneLast ? DONE_LAST + '\n' : '') + linesOf({ items }).join('\n') + text.slice(list.end);
+}
+
+/**
+ * The line above a list that keeps its ticked items at the bottom, as a shopping list does: a Markdown comment, so the
+ * preview, other apps and older versions of Pallino show nothing (they leave the list as it is).
+ */
+export const DONE_LAST = '<!-- pallino: done-last -->';
+
+const doneLastRe = /^\s*<!--\s*pallino:\s*done-last\s*-->\s*$/i;
+
+/** Whether [line] is [DONE_LAST], however its spaces and capitals are written. */
+export function isDoneLastLine(line: string): boolean {
+	return doneLastRe.test(line);
+}
+
+/** Whether [line] is an item of a list. */
+export function isItemLine(line: string): boolean {
+	return isItem(line);
+}
+
+/** The order of [doneLast]: for each place, the index the item there had. */
+export function doneLastOrder(items: readonly NoteListItem[]): number[] {
+	const parents = parentsOf(items);
+	const children = new Map<number, number[]>();
+	items.forEach((_, k) => {
+		const c = children.get(parents[k]) ?? [];
+		c.push(k);
+		children.set(parents[k], c);
+	});
+	const order: number[] = [];
+	const visit = (parent: number) => {
+		// a stable sort: those not ticked first, each in the order it had
+		const kids = [...(children.get(parent) ?? [])].sort((a, b) => Number(isDone(items[a])) - Number(isDone(items[b])));
+		for (const k of kids) {
+			order.push(k);
+			visit(k);
+		}
+	};
+	visit(-1);
+	return order;
+}
+
+/**
+ * [items] with the ticked ones at the bottom, each in the order it had: under each item, and in the list itself, those
+ * not ticked (or without a box) first. An item goes down with the items under it; numbers stay where they were.
+ */
+export function doneLast(items: readonly NoteListItem[]): NoteListItem[] {
+	return reordered(items, doneLastOrder(items));
+}
+
+/**
+ * [text] with the box of the to-do on [line] ticked or unticked; in a list that keeps its ticked items at the bottom
+ * ([DONE_LAST]), they go there. A line without a box leaves the text as it was.
+ */
+export function tickedTodo(text: string, line: number): string {
+	const ticked = toggleTodoLine(text, line);
+	if (ticked === text) return text;
+	const list = noteLists(ticked).find((l) => isDoneLast(l) && line >= l.firstLine && line < l.firstLine + linesOf(l).length);
+	return list ? withList(ticked, list, doneLast(list.items)) : ticked;
 }
 
 /** Whether [list] has a button: something to move, or to-dos to count. */

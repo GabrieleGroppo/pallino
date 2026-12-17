@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { SpaceId } from '$lib/data/ids';
 import { atTime, dateOf, timeOfDay } from '$lib/logic/time';
-import { TaskParse, dateWordLabel, dayOffset, formatTime, italianTime, prioLabel, projectKey, projectNameFrom, projectTokenAtCursor } from './TaskLanguage';
+import { TaskParse, dateWordLabel, dayOffset, formatTime, italianTime, prioLabel, projectKey, projectNameFrom, projectTokenAtCursor, personTokenAtCursor } from './TaskLanguage';
 import { nextOccurrence, parseRecurrence, recurrence } from './recurrence';
 import { findDuration, durationLabel } from './durations';
 import { parseReminder, reminderLabel, timeOf } from './reminders';
@@ -295,5 +295,60 @@ describe('What Add reads, coloured, and written anew by its shortcuts (TaskParse
 		expect(parse('Print #docs').withTag('docs')).toBe('Print #docs');
 		expect(parse('Print #docs').withTag('work')).toBe('Print #docs #work');
 		expect(parse('Print #docs #work').withoutTag('DOCS')).toBe('Print #work');
+	});
+});
+
+/* 0.27 (f242201): "@" only with nothing before it, "next monday" whole and never today, a day that doesn't exist. */
+describe('Add, as on the phone since 0.27', () => {
+	const monday = atTime(dateOf(2026, 12, 14), timeOfDay(9));
+	const mondayDay = dateOf(2026, 12, 14);
+	const at = (s: string, m = monday) => new TaskParse(s, [], m);
+
+	it('reads a person only with nothing before the @', () => {
+		expect(at('Call @luca').who).toBe('luca');
+		expect(at('@luca call the caterer').who).toBe('luca');
+		// an email address is no one: it stays in the title, whole
+		const email = at('email a@b.com about invoice');
+		expect(email.who).toBeNull();
+		expect(email.toTask(sid).title).toBe('Email a@b.com about invoice');
+		expect(at('Write to a@b.com @anna').who).toBe('anna');
+		expect(personTokenAtCursor('Write to a@b', 12)).toBeNull();
+		expect(personTokenAtCursor('Write to @an', 12)).toBe('an');
+	});
+
+	it('reads "next monday" whole, and never today', () => {
+		const t = at('Pay rent next monday').toTask(sid);
+		expect(t.title).toBe('Pay rent');
+		expect(t.day).toBe(mondayDay + 7);
+		const wednesday = atTime(mondayDay + 2, timeOfDay(9));
+		expect(at('Pay rent next monday', wednesday).toTask(sid).day).toBe(mondayDay + 7);
+		expect(dayOffset('next monday', mondayDay)).toBe(7);
+		expect(dayOffset('next fri', mondayDay)).toBe(4);
+		// a weekday alone is still today's
+		expect(at('Pay rent monday').toTask(sid).day).toBe(mondayDay);
+		// in Italian, both ways round
+		for (const written of ["Pagare l'affitto lunedì prossimo", "Pagare l'affitto il prossimo lunedì"]) {
+			const it = at(written).toTask(sid);
+			expect(it.title, written).toBe("Pagare l'affitto");
+			expect(it.day, written).toBe(mondayDay + 7);
+		}
+		expect(dayOffset('settimana prossima', mondayDay)).toBe(7);
+		// a deadline too
+		expect(at('Report by next friday').toTask(sid).deadline).toBe(mondayDay + 4);
+	});
+
+	it('leaves a day that does not exist in the title', () => {
+		for (const written of ['Pay 31/02', 'Pay 32/13', 'Pay 31/04']) {
+			const p = at(written);
+			expect(p.dateSet, written).toBe(false);
+			expect(p.toTask(sid).title, written).toBe(written);
+			expect(p.toTask(sid).day, written).toBeNull();
+		}
+		expect(at('Pay by 30/02').deadlineSet).toBe(false);
+		// one that exists is read as before; 29/02 is the next year that has it
+		expect(at('Pay 28/02').toTask(sid).day).toBe(dateOf(2027, 2, 28));
+		expect(at('Pay 29/02').toTask(sid).day).toBe(dateOf(2028, 2, 29));
+		// a valid day after an impossible one is still found
+		expect(at('Move 31/02 to 5/1').toTask(sid).day).toBe(dateOf(2027, 1, 5));
 	});
 });

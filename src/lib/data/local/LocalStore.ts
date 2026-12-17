@@ -124,8 +124,8 @@ export class LocalStore {
 			}));
 		});
 		this.projects = new LiveQuery(db, ['projects'], async () => {
-			const { rows } = await db.query('SELECT id, space_id, name FROM projects ORDER BY position');
-			return rows.map((r) => ({ id: r[0] as ProjectId, space: r[1] as SpaceId, name: String(r[2]) }));
+			const { rows } = await db.query('SELECT id, space_id, name, icon FROM projects ORDER BY position');
+			return rows.map((r) => ({ id: r[0] as ProjectId, space: r[1] as SpaceId, name: String(r[2]), icon: String(r[3] ?? '') }));
 		});
 		this.places = new LiveQuery(db, ['places'], async () => {
 			const { rows } = await db.query('SELECT id, name FROM places ORDER BY position');

@@ -104,6 +104,7 @@
 					onaddproject={(name) =>
 						void vm.addProject(space.id, name).then((ok) => !ok && toast(`Up to ${MAX_PROJECTS} projects in a space: delete one to make a new one`))}
 					onrenameproject={renameProject}
+					onprojecticon={(p, icon) => void vm.setProjectIcon(p.id, icon)}
 					ondeleteproject={(p) => void deleteProject(p)}
 				>
 					{#snippet sharing()}<SpaceSharing {space} shared={sharedOf(space.id)} />{/snippet}

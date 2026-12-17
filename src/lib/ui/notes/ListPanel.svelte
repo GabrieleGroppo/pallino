@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { inlinePlainText, inlineSegments } from '$lib/logic/notes/markdownInline';
-	import { allUnticked, allWordsOf, isDone, isTodo, listMove, numberOf, reordered, ticked, type NoteList, type NoteListItem } from '$lib/logic/notes/noteLists';
+	import { allUnticked, allWordsOf, doneLastOrder, isDone, isDoneLast, isTodo, listMove, numberOf, reordered, ticked, type NoteList, type NoteListItem } from '$lib/logic/notes/noteLists';
 	import Icon from '$lib/ui/components/Icon.svelte';
 	import Inline from './Inline.svelte';
 	import { tick } from 'svelte';
@@ -8,10 +8,11 @@
 	/**
 	 * The panel of a list of a note (ui/notes/ListPanel.kt), coming down from the top of the note as a table's does
 	 * (EmbedPanel): its items in a row each, to tick and to move by their handle with the items under them (↑ and ↓ on
-	 * the handle too), and Uncheck all for its to-dos. Closing it (its tick, Esc, a click under it) gives the items as
-	 * they are now ([ondone]). Loaded when a list is opened.
+	 * the handle too), and for its to-dos Uncheck all and Checked to the bottom, which keeps the ticked ones there from
+	 * then on (the list's DONE_LAST line). Closing it (its tick, Esc, a click under it) gives the items as they are now,
+	 * and whether they keep the ticked at the bottom ([ondone]). Loaded when a list is opened.
 	 */
-	let { list, ondone }: { list: NoteList; ondone: (items: NoteListItem[]) => void } = $props();
+	let { list, ondone }: { list: NoteList; ondone: (items: NoteListItem[], doneLast: boolean) => void } = $props();
 
 	interface Row {
 		id: number;
@@ -22,13 +23,34 @@
 	const todos = $derived(rows.filter((r) => isTodo(r.item)).length);
 	const done = $derived(rows.filter((r) => isDone(r.item)).length);
 
+	/** The ticked items go to the bottom by themselves. */
+	// svelte-ignore state_referenced_locally (a panel is made for one list)
+	let doneLast = $state(isDoneLast(list));
+
 	const items = () => rows.map((r) => r.item);
 	function finish() {
-		ondone(items());
+		ondone(items(), doneLast);
 	}
 
 	function toggle(r: Row) {
-		if (isTodo(r.item)) r.item = ticked(r.item, !isDone(r.item));
+		if (!isTodo(r.item)) return;
+		r.item = ticked(r.item, !isDone(r.item));
+		if (doneLast) sinkDone();
+	}
+
+	function keepDoneLast(on: boolean) {
+		doneLast = on;
+		if (on) sinkDone();
+	}
+
+	/** The ticked items at the bottom, the rows keeping their ids. */
+	function sinkDone() {
+		const order = doneLastOrder(items());
+		if (order.every((k, i) => k === i)) return;
+		const sorted = reordered(items(), order);
+		const moved = order.map((k) => rows[k]);
+		moved.forEach((r, i) => (r.item = sorted[i]));
+		rows = moved;
 	}
 	function untickAll() {
 		allUnticked(items()).forEach((it, i) => (rows[i].item = it));
@@ -179,6 +201,10 @@
 		{#if todos > 0}
 			<div class="foot">
 				<button class="pill" disabled={done === 0} onclick={untickAll}><Icon name="checkbox" size={16} />Uncheck all</button>
+				<!-- the ticked at the bottom, from now on: as a shopping list -->
+				<button class="pill" class:on={doneLast} role="switch" aria-checked={doneLast} onclick={() => keepDoneLast(!doneLast)}
+					><Icon name="arrowDown" size={16} />Checked to the bottom</button
+				>
 			</div>
 		{/if}
 	</div>
@@ -349,6 +375,17 @@
 	}
 	.foot {
 		padding-top: 10px;
+		display: flex;
+		flex-wrap: wrap;
+		gap: 8px;
+	}
+	.pill.on {
+		border-color: transparent;
+		background: var(--accent, var(--main));
+		color: var(--on-accent, #fff);
+	}
+	.pill.on:hover {
+		background: color-mix(in srgb, var(--accent, var(--main)) 85%, var(--on-accent, #fff));
 	}
 	.pill {
 		display: inline-flex;
