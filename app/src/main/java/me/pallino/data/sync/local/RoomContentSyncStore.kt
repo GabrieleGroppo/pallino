@@ -11,6 +11,7 @@ import me.pallino.data.local.MetaEntity
 import me.pallino.data.local.NoteSyncEntity
 import me.pallino.data.local.NoteRowsWriter
 import me.pallino.data.local.ProjectSyncEntity
+import me.pallino.data.local.SYNC_PROJECT_ICONS
 import me.pallino.data.sync.NoteDataCodec
 import me.pallino.data.sync.NoteDeletion
 import me.pallino.data.sync.NoteHeaderData
@@ -65,9 +66,10 @@ internal class RoomContentSyncStore(private val data: RoomStore, private val spa
     override fun notesPending() = data.observeNotesToSync()
     override fun tasksPending() = data.observeTasksToSync()
     override suspend fun prepareTasks(): List<PendingTask> = data.editWithSync { editor, dao -> TaskSyncRows.prepare(editor, dao) }
-    override suspend fun startKinds(kinds: Set<String>) {
-        val known = data.meta(KINDS)[KINDS]?.split(',')?.filter { it.isNotEmpty() }?.toSet() ?: setOf("project")
-        if (known.containsAll(kinds) && kinds.containsAll(known)) return
+    override suspend fun startKinds(kinds: Set<String>, projectIcons: Boolean) {
+        val meta = data.meta(KINDS, SYNC_PROJECT_ICONS)
+        val known = meta[KINDS]?.split(',')?.filter { it.isNotEmpty() }?.toSet() ?: setOf("project")
+        if (known == kinds && (meta[SYNC_PROJECT_ICONS] == "1") == projectIcons) return
         data.editWithSync { _, dao ->
             // a kind new here: the pages already applied left it out, so they come again (what is here stays)
             if (!known.containsAll(kinds)) {
@@ -75,6 +77,7 @@ internal class RoomContentSyncStore(private val data: RoomStore, private val spa
                 dao.deleteMeta(INITIALIZED)
             }
             dao.upsertMeta(MetaEntity(KINDS, kinds.sorted().joinToString(",")))
+            if (projectIcons) dao.upsertMeta(MetaEntity(SYNC_PROJECT_ICONS, "1")) else dao.deleteMeta(SYNC_PROJECT_ICONS)
         }
     }
 
@@ -159,7 +162,7 @@ internal class RoomContentSyncStore(private val data: RoomStore, private val spa
             val same = editor.projects.firstOrNull { it.space == parent && sameProjectName(it.name, p.name) }
             val id = row?.projectId?.let(::ProjectId) ?: same?.id ?: ProjectId(p.id)
             val joins = listOfNotNull(same?.id).toSet()
-            editor.takeProject(id, parent, p.name, joins)
+            editor.takeProject(id, parent, p.name, joins, p.icon)
             val obsolete = all.filter { it.projectId != id.value && (it.remoteId == p.id || it.projectId in joins.map { x -> x.value }) }.map { it.projectId }
             dao.deleteProjectSync(obsolete)
             dao.upsertProjectSync(listOf(ProjectSyncEntity(id.value, p.id, p.updatedAt, null, p.revision, false)))

@@ -80,9 +80,6 @@ internal class CloudContentSyncRepository(private val session: CloudSession, pri
         }
     }
 
-    /** What the account can do: protocol 1 when it says nothing of it, or can't be asked (the sync then says why). */
-    private suspend fun abilities(): ServerCapabilities = (capabilities?.capabilities() as? CloudResult.Ok)?.value ?: ServerCapabilities()
-
     /**
      * The notes of [all] that go in one request: in order, up to [room] writes and about [budget] bytes; one bigger
      * than the budget goes alone, first.
@@ -124,13 +121,17 @@ internal class CloudContentSyncRepository(private val session: CloudSession, pri
     override suspend fun sync(): SyncSpacesResult = lock.withLock {
         val who = session.account.value as? CloudAccount.SignedIn ?: return@withLock SyncSpacesResult.NotSignedIn
         val key = keyOf(who)
-        val abilities = abilities()
+        // A network failure must not turn off offline icon edits or settle them without sending the icon.
+        val capabilitiesResult = capabilities?.capabilities()
+        if (capabilitiesResult is CloudResult.Failed && capabilitiesResult.error == CloudError.Unreachable)
+            return@withLock SyncSpacesResult.Failed(capabilitiesResult.error)
+        val abilities = (capabilitiesResult as? CloudResult.Ok)?.value ?: ServerCapabilities()
         val protocol = abilities.protocol
         val notesToo = keepsNotes(abilities)
         val tasksToo = keepsTasks(abilities)
         // a kind new to this phone: the cursor goes back to bring it whole (for another account, after forgetting the last)
         val kinds = setOfNotNull("project", "note".takeIf { notesToo }, "task".takeIf { tasksToo })
-        if (store.account() == key) store.startKinds(kinds)
+        if (store.account() == key) store.startKinds(kinds, abilities.projectIcons)
         // a round in pages (protocol 2) goes on from where the last answer left it, with the same since
         var page: String? = null
         var roundSince = -1L
@@ -158,7 +159,7 @@ internal class CloudContentSyncRepository(private val session: CloudSession, pri
             }
         }
         spaces.forAccount(key)
-        store.startKinds(kinds)
+        store.startKinds(kinds, abilities.projectIcons)
         if (notesToo && abilities.blobs) store.declarePictures()
         var local = spaces.read()
         if (local.spaces.any { it.remoteId == null }) {
@@ -190,7 +191,10 @@ internal class CloudContentSyncRepository(private val session: CloudSession, pri
             val drained = notes.size == allNotes.size && tasks.size == PendingTask.sendable(allTasks, noteIds).size
             val deleted = if (initial || !drained || pending.size + notes.size + tasks.size >= writes) emptyList() else local.deleted.filter { it.pending }
             val request = SyncRequest(since, page, store.epoch(),
-                projects = pending.mapNotNull { p -> p.local?.let { ProjectWrite(p.remoteId, ids[it.space]!!, it.name, p.updatedAt, p.baseRevision) } },
+                projects = pending.mapNotNull { p -> p.local?.let { project ->
+                    val icon = project.icon.takeIf { abilities.projectIcons && (it.isEmpty() || ICON_KEY.matches(it)) }
+                    ProjectWrite(p.remoteId, ids[project.space]!!, project.name, p.updatedAt, p.baseRevision, icon)
+                } },
                 deleted = pending.filter { it.deletedAt != null }.map { ProjectRemoval(it.remoteId, it.deletedAt!!, it.baseRevision) },
                 notes = notes.filter { it.deletedAt == null }.map { writeOf(it, abilities.limits.noteBlobs) },
                 deletedNotes = notes.filter { it.deletedAt != null }.map { NoteRemoval(it.id, it.deletedAt!!, it.baseRevision) },
@@ -225,6 +229,9 @@ internal class CloudContentSyncRepository(private val session: CloudSession, pri
     }
 
     private companion object {
+        /** The server accepts future keys too. A malformed key from a backup must not block a project. */
+        val ICON_KEY = Regex("[a-z][a-z0-9_-]{0,31}")
+
         /** How long a note's text rests before it goes: while it is being written, the account would get every pause. */
         val TEXT_QUIET: Duration = Duration.ofSeconds(15)
     }

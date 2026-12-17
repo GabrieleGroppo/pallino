@@ -18,6 +18,13 @@ Tests, docs, refactors and CI get no line.
 
 ## [Unreleased]
 
+## [0.29.0] - 2026-12-17
+
+### Added
+
+- Project icons now sync through Pallino Cloud, including changes and removals in shared spaces. On older servers
+  your icons stay on the device.
+
 ## [0.28.0] - 2026-12-15
 
 ### Added

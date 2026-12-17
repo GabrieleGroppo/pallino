@@ -43,7 +43,7 @@ data class Place(val id: PlaceId, val name: String)
 /**
  * A project inside a space (no subprojects). Tasks and notes can belong to one. [icon] is the key of the icon the user
  * chose for it ("book", "code"…), empty for none; the UI draws it (`ui/projects/ProjectIcons`), a folder when it has none
- * or doesn't know the key. It stays on this phone and in backups: Pallino Cloud keeps only the name.
+ * or doesn't know the key. Backups and servers with sync.project_icons keep the key too.
  */
 data class Project(val id: ProjectId, val space: SpaceId, val name: String, val icon: String = "")
 
