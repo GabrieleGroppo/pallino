@@ -47,7 +47,7 @@ const tombstoneHeld = `(CASE WHEN t.space_id IS NULL THEN t.legacy_user_id=$1 EL
 func projectAt(ctx context.Context, tx *sql.Tx, user, id string, strict bool) (p *cloud.Project, gone *cloud.ContentDeletion, hidden bool, err error) {
 	var v cloud.Project
 	var member bool
-	err = tx.QueryRowContext(ctx, `SELECT p.id::text,p.space_id::text,p.name,p.updated_at,p.revision,EXISTS(SELECT 1 FROM space_memberships m WHERE m.space_id=p.space_id AND m.user_id=$1) FROM projects p WHERE p.id=$2`, user, id).Scan(&v.ID, &v.SpaceID, &v.Name, &v.UpdatedAt, &v.Revision, &member)
+	err = tx.QueryRowContext(ctx, `SELECT p.id::text,p.space_id::text,p.name,p.icon,p.updated_at,p.revision,EXISTS(SELECT 1 FROM space_memberships m WHERE m.space_id=p.space_id AND m.user_id=$1) FROM projects p WHERE p.id=$2`, user, id).Scan(&v.ID, &v.SpaceID, &v.Name, &v.Icon, &v.UpdatedAt, &v.Revision, &member)
 	if err == nil {
 		if !member {
 			return nil, nil, true, nil
@@ -78,8 +78,9 @@ func resolveProject(ctx context.Context, tx *sql.Tx, id string) (string, error) 
 //  1. projectFault → "invalid";
 //  2. an ID (or the project an alias names) the caller can't see → "foreign_id";
 //  3. a space the caller is not in → "invalid_space";
-//  4. cloud.Decide on the project, or on its tombstone: a lost write, an alias, or the same name in the same
-//     space change nothing and answer the project as it is;
+//  4. cloud.Decide on the project, or on its tombstone: a lost write, an alias, or the same name and icon in the
+//     same space change nothing and answer the project as it is. A write without an icon (an earlier client) keeps
+//     the one the project has;
 //  5. the name taken by another project of the space: a creation joins it ("joined", and its ID becomes an alias
 //     of that one), a rename is refused ("name_taken");
 //  6. otherwise one revision, saved, and the spaces it is in and left touched.
@@ -127,13 +128,16 @@ func writeProject(ctx context.Context, tx *sql.Tx, st *syncState, v cloud.Projec
 	accept, at := cloud.Decide(v.BaseRevision, v.UpdatedAt, stored, st.now)
 	// An alias is a settled identity, never a second creation overwriting its target.
 	win := id == v.ID && accept
-	name := strings.TrimSpace(v.Name)
+	name, icon := strings.TrimSpace(v.Name), v.Icon
+	if icon == nil && p != nil {
+		icon = p.Icon
+	}
 	leaving := id == v.ID && p != nil && p.SpaceID != v.SpaceID && st.deletingSpaces[p.SpaceID]
 	if leaving && !win {
 		// The edit lost, the move doesn't: it goes as it is now.
-		name, at = p.Name, p.UpdatedAt
+		name, icon, at = p.Name, p.Icon, p.UpdatedAt
 	}
-	same := p != nil && p.SpaceID == v.SpaceID && p.Name == name
+	same := p != nil && p.SpaceID == v.SpaceID && p.Name == name && cloud.SameIcon(p.Icon, icon)
 	if !(win || leaving) || same {
 		return outcome, nil
 	}
@@ -164,7 +168,7 @@ func writeProject(ctx context.Context, tx *sql.Tx, st *syncState, v cloud.Projec
 	if _, err = tx.ExecContext(ctx, `DELETE FROM content_tombstones WHERE kind='project' AND id=$1 AND (space_id=$2 OR space_id IS NULL)`, id, v.SpaceID); err != nil {
 		return outcome, err
 	}
-	if _, err = tx.ExecContext(ctx, `INSERT INTO projects(id,created_by,space_id,name,name_key,updated_at,revision) VALUES($1,$2,$3,$4,$5,$6,$7) ON CONFLICT(id) DO UPDATE SET space_id=EXCLUDED.space_id,name=EXCLUDED.name,name_key=EXCLUDED.name_key,updated_at=EXCLUDED.updated_at,revision=EXCLUDED.revision`, id, st.user, v.SpaceID, name, projectKey(name), at, n); err != nil {
+	if _, err = tx.ExecContext(ctx, `INSERT INTO projects(id,created_by,space_id,name,name_key,icon,updated_at,revision) VALUES($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT(id) DO UPDATE SET space_id=EXCLUDED.space_id,name=EXCLUDED.name,name_key=EXCLUDED.name_key,icon=EXCLUDED.icon,updated_at=EXCLUDED.updated_at,revision=EXCLUDED.revision`, id, st.user, v.SpaceID, name, projectKey(name), icon, at, n); err != nil {
 		return outcome, err
 	}
 	if err = st.touch(ctx, tx, v.SpaceID, n); err != nil {
@@ -179,7 +183,7 @@ func writeProject(ctx context.Context, tx *sql.Tx, st *syncState, v cloud.Projec
 			return outcome, err
 		}
 	}
-	outcome.Project = &cloud.Project{ID: id, SpaceID: v.SpaceID, Name: name, UpdatedAt: at, Revision: n}
+	outcome.Project = &cloud.Project{ID: id, SpaceID: v.SpaceID, Name: name, Icon: icon, UpdatedAt: at, Revision: n}
 	outcome.Deleted = nil
 	return outcome, nil
 }
@@ -268,6 +272,8 @@ func projectFault(p cloud.ProjectState) string {
 	switch {
 	case !validName(p.Name):
 		return "name"
+	case p.Icon != nil && !cloud.ValidIcon(*p.Icon):
+		return "icon"
 	case p.UpdatedAt.IsZero():
 		return "updated_at"
 	case p.BaseRevision < 0:

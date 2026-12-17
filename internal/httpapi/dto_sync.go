@@ -12,18 +12,25 @@ import (
 //
 // A link that is not there is null, never "": project_id, note_id, parent_id, updated_by.
 
+// projectInput is a client's copy of a project. icon is the key of its icon, "" for none; absent or null, as
+// earlier clients send it, the project keeps the icon it has. A client sends it only to a server that announces
+// sync.project_icons: an earlier one refuses a field it does not know.
 type projectInput struct {
 	ID           string    `json:"id"`
 	SpaceID      string    `json:"space_id"`
 	Name         string    `json:"name"`
+	Icon         *string   `json:"icon"`
 	UpdatedAt    time.Time `json:"updated_at"`
 	BaseRevision int64     `json:"base_revision"`
 }
 
+// projectDTO is a project as the server holds it. icon is null while no client that knows icons has written it:
+// a client keeps the icon it has.
 type projectDTO struct {
 	ID        string    `json:"id"`
 	SpaceID   string    `json:"space_id"`
 	Name      string    `json:"name"`
+	Icon      *string   `json:"icon"`
 	UpdatedAt time.Time `json:"updated_at"`
 	Revision  int64     `json:"revision"`
 }
@@ -171,7 +178,7 @@ type roundOutcomeDTO struct {
 }
 
 func projectFrom(p cloud.Project) projectDTO {
-	return projectDTO{p.ID, p.SpaceID, p.Name, p.UpdatedAt.UTC(), p.Revision}
+	return projectDTO{p.ID, p.SpaceID, p.Name, p.Icon, p.UpdatedAt.UTC(), p.Revision}
 }
 
 func deletionFrom(d cloud.ContentDeletion) deletionDTO {

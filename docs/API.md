@@ -253,7 +253,7 @@ Body fino a 4 MiB. Ogni lista può mancare.
   "page": "",
   "spaces": [{"id": "…", "name": "Casa", "palette": 2, "prompt": "", "updated_at": "…"}],
   "deleted_spaces": [{"id": "…", "deleted_at": "…"}],
-  "projects": [{"id": "…", "space_id": "…", "name": "Tesi", "updated_at": "…", "base_revision": 0}],
+  "projects": [{"id": "…", "space_id": "…", "name": "Tesi", "icon": "school", "updated_at": "…", "base_revision": 0}],
   "notes": [{
     "id": "…", "space_id": "…", "project_id": null,
     "updated_at": "2026-11-16T10:00:00.000Z", "base_revision": 97,
@@ -296,7 +296,7 @@ Ogni lista è presente, vuota se non c'è nulla.
   "epoch": "6f0c…", "revision": 131, "until": 128, "next_since": 120, "more": true, "page": "eyJ1Ijo…",
   "spaces": {"revision": 131, "spaces": [], "deleted": [{"id": "…", "deleted_at": "…", "reason": "removed"}],
              "rejected": []},
-  "projects": [{"id": "…", "space_id": "…", "name": "Tesi", "updated_at": "…", "revision": 121}],
+  "projects": [{"id": "…", "space_id": "…", "name": "Tesi", "icon": "school", "updated_at": "…", "revision": 121}],
   "notes": [{"id": "…", "space_id": "…", "project_id": null, "updated_at": "…", "revision": 125,
              "updated_by": "…", "data": {}, "text_revision": 101}],
   "tasks": [{"id": "…", "space_id": "…", "project_id": null, "note_id": "…", "parent_id": null,
@@ -472,15 +472,31 @@ tombstone di uno space eliminato, o di uno space da cui si è usciti, è di un a
 
 ### Progetti
 
-Un progetto è tipizzato: `id`, `space_id`, `name`, `updated_at`. Il server ne legge il nome perché unisce i
+Un progetto è tipizzato: `id`, `space_id`, `name`, `icon`, `updated_at`. Il server ne legge il nome perché unisce i
 progetti omonimi.
+
+- `icon` è la chiave della sua icona, come l'app le chiama da Pallino 0.25 (`school`, `travel`): una parola
+  minuscola di al massimo 32 caratteri (lettere, cifre, `-` e `_`, a cominciare da una lettera), `""` per nessuna.
+  Il server non sa quali icone esistono: una chiave che il client non conosce si disegna come un progetto senza
+  icona. Il client la manda solo a un server che annuncia `sync.project_icons` ([Capacità](#capacità)): uno di
+  prima rifiuta il campo con `400`.
+- Nella richiesta `icon` assente o `null` vuol dire «non lo dico»: il progetto tiene l'icona che ha. È ciò che
+  mandano i client di prima, che così rinominano o spostano un progetto senza togliergli l'icona. Una scrittura che
+  cambia solo l'icona è una modifica come le altre: nuova revisione, regola dei conflitti, nessuna fusione con il
+  nome di un'altra.
+- Nella risposta `icon` c'è sempre, `null` finché nessun client che conosce le icone ha scritto il progetto: quelli
+  di prima della migrazione `016` e quelli fatti da allora dai client di prima. Chi riceve `null` tiene l'icona che
+  ha; un client che vede `project_icons` per la prima volta può mandare le icone dei suoi progetti, a partire dalla
+  revisione che ha.
+- Un progetto che si unisce a un omonimo (`joined`) prende l'icona di quello.
 
 - Creazioni concorrenti con lo stesso nome normalizzato nello stesso space convergono sul primo progetto salvato:
   esito `joined` con l'ID canonico, stabile nei nuovi invii. Vale anche fra due membri.
 - Rinomine che collidono con un progetto esistente: `name_taken` e lo stato corrente.
 - Un progetto spostato fuori da uno space che la stessa richiesta elimina non segue la cascata; se nella
   destinazione c'è già il suo nome si unisce a quel progetto.
-- `reason` di `invalid`: `name` (vuoto, oltre 100 caratteri o con a capo), `updated_at`, `base_revision`.
+- `reason` di `invalid`: `name` (vuoto, oltre 100 caratteri o con a capo), `icon` (non è una chiave né `""`),
+  `updated_at`, `base_revision`.
 
 ### Note
 
@@ -710,8 +726,8 @@ nell'uno e nell'altro caso `401`. Chiave revocata, scaduta o sconosciuta: `401`.
 | --- | --- | --- |
 | `GET /v1/agent/spaces` | | `200 {"spaces": […]}`: gli space che la chiave raggiunge |
 | `GET /v1/agent/spaces/{space}/projects` | `read` | `200 {"projects": […]}`, per nome |
-| `POST /v1/agent/spaces/{space}/projects` | `create` | `{"name"}`; `201` con il progetto. Nome già nello space: `409 name_taken` |
-| `PATCH /v1/agent/projects/{project}` | `rename` | `{"name","revision"}`; `200` |
+| `POST /v1/agent/spaces/{space}/projects` | `create` | `{"name","icon"}`, `icon` facoltativo; `201` con il progetto. Nome già nello space: `409 name_taken` |
+| `PATCH /v1/agent/projects/{project}` | `rename` | `{"name","icon","revision"}`, nome e icona facoltativi: ciò che manca resta com'è; `200` |
 | `DELETE /v1/agent/projects/{project}` | `delete` | `204` |
 | `GET /v1/agent/spaces/{space}/notes` | `read` | `200 {"notes": […], "more"}`, senza `body`, dalla modifica più recente |
 | `GET /v1/agent/notes/{note}` | `read` | `200`, con `body` |
@@ -750,10 +766,24 @@ Uno space come lo vede una chiave:
 `membership_id` è l'account in quello space: è ciò che va in `who` per assegnargli una task; gli altri `id` di
 `members` sono gli altri membri.
 
+Un progetto come lo vede una chiave è quello della sincronizzazione, `icon` compresa (vedi [Progetti](#progetti)):
+
+```json
+{"id": "…", "space_id": "…", "name": "Tesi", "icon": "school", "updated_at": "…", "revision": 131}
+```
+
+`rename` cambia il nome e l'icona. Nel body `icon` assente o `null` la lascia com'è, `""` la toglie; una chiave che
+non è valida è `400 invalid_input` con `field` `icon`.
+
 ### Note e task come le vede una chiave
 
 Una chiave non vede `data` (DATA.md): vede i suoi campi per nome, letti come li legge l'app (un valore che manca o
 che non si capisce vale il suo default), e li scrive come li scrive l'app. Ciò che il server non conosce resta com'è.
+
+Il `body` di una nota è il Markdown dell'app, con due segni suoi che il server non legge: una riga
+`[[ts:<id>|Titolo]]` è la task con quell'ID messa nella nota (da Pallino 0.25; il titolo è quello di allora, per chi
+non ha la task), e `<!-- pallino: done-last -->` sulla riga sopra una lista la tiene con le voci spuntate in fondo
+(da 0.23). Il server salva il body che riceve: una chiave che lo riscrive riporta questi segni com'erano.
 
 ```json
 {"id": "…", "space_id": "…", "project_id": null, "type": "list", "title": "Spesa", "body": "- latte\n- pane",
@@ -826,6 +856,7 @@ sta ancora scrivendo.
   "push_project_id": "",
   "sync": {
     "protocol": 2, "kinds": ["project", "note", "task"], "sharing": true, "versions": true, "blobs": true,
+    "project_icons": true,
     "limits": {
       "body_bytes": 4194304, "writes": 200, "page_records": 500, "page_bytes": 2097152,
       "note_title_chars": 500, "note_text_bytes": 1048576, "note_data_bytes": 4096, "task_data_bytes": 16384,
@@ -844,8 +875,10 @@ sta ancora scrivendo.
 
 - Senza `sync` il server parla il protocollo 1: solo space e progetti.
 - `blobs` è vero quando il server ha un posto per le immagini (`BLOB_DIR`).
+- `project_icons` è vero: l'icona di un progetto viaggia con lui (`icon`, vedi [Progetti](#progetti)). Un server
+  senza il campo non la conosce e rifiuta `icon`.
 - Il client manda solo i tipi in `kinds`, mostra inviti e membri solo con `sharing`, versioni solo con `versions`,
-  e rispetta i limiti prima di inviare.
+  l'icona dei progetti solo con `project_icons`, e rispetta i limiti prima di inviare.
 - `push_project_id` è vuoto se FCM non è configurato.
 - `agent`: le [chiavi API](#chiavi-api). `keys` è quante ne può avere un account, `page` quanti record al massimo
   dà un elenco, `actions` il vocabolario dei permessi per tipo, nell'ordine in cui mostrarli. Un server senza
@@ -931,3 +964,7 @@ Il protocollo 2 cambia due cose che un client del protocollo 1 non conosce: il g
 `next_since` che avanza) e le revisioni condivise. Con una sola pagina le due versioni coincidono. App e server si
 aggiornano insieme: il client nuovo legge `sync.protocol` e contro un server vecchio continua a sincronizzare space
 e progetti; un client vecchio contro un server nuovo funziona finché un giro sta in una pagina.
+
+L'icona dei progetti (`icon`, migrazione `016`) si aggiunge senza toccare il protocollo: un client che non la conosce
+non la manda e non la legge, e le sue scritture tengono quella che c'è; un client che la conosce la manda solo con
+`sync.project_icons`, e contro un server di prima tiene le icone sul dispositivo, come prima.

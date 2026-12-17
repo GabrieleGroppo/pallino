@@ -153,7 +153,7 @@ richiede di leggere righe sta in `postgres`, nella transazione dell'operazione; 
 | `spaces.go` | Space: membership del chiamante, elenco, creazione, eliminazione con le tombstone, unione di `spaces.sync` | fatto: ruoli attraverso `cloud.Can`, una tombstone per membro |
 | `members.go` | Inviti e membri; `membersOf`; `leaveAll` | fatto |
 | `sync.go` | Una sincronizzazione: controlli di reset, ordine nella transazione, esiti riletti, pagina e istantanea | fatto per space e progetti; ogni fase aggiunge il suo tipo |
-| `sync_projects.go` | Scritture, eliminazioni, unione per nome e alias dei progetti | fatto |
+| `sync_projects.go` | Scritture (nome e icona), eliminazioni, unione per nome e alias dei progetti | fatto |
 | `sync_notes.go` | Scritture ed eliminazioni delle note; intestazione e testo decisi a parte; `keepVersion` | fatto |
 | `sync_tasks.go` | Scritture ed eliminazioni delle task; `dataFault`: il `data` che `jsonb` non conserva | fatto |
 | `integrity.go` | I collegamenti: ciò che segue un progetto, ciò che resta quando un bersaglio sparisce, `settleLinks`, tracce di chi cambia space | fatto |
@@ -174,7 +174,7 @@ richiede di leggere righe sta in `postgres`, nella transazione dell'operazione; 
 | `internal/blob/dir.go` | `Dir`: l'implementazione su una directory, con scrittura atomica | fatto |
 | `internal/push/fcm.go` | Mittente FCM: ascolta gli avvisi dopo il commit e li accorpa | fatto |
 | `internal/webapp/webapp.go` | `New`: la build di pallino-web (`WEB_DIR`), file com'è e `index.html` per ogni altro percorso, cache e intestazioni, niente file nascosti; `Routes`: `/v1/` e `/health/` all'API, il resto all'app | fatto |
-| `migrations/*.sql` | Lo schema, una migrazione per file, incorporate nel binario | fatto fino a `015` |
+| `migrations/*.sql` | Lo schema, una migrazione per file, incorporate nel binario | fatto fino a `016` |
 
 ## 4. Due modi di chiamare lo store
 

@@ -147,14 +147,14 @@ func (s *Store) KeyProjects(ctx context.Context, key []byte, space string) ([]cl
 		if err := k.Check(space, cloud.KindProject, cloud.KeyRead); err != nil {
 			return err
 		}
-		rows, err := tx.QueryContext(ctx, `SELECT id::text,space_id::text,name,updated_at,revision FROM projects WHERE space_id=$1 ORDER BY name_key,id`, space)
+		rows, err := tx.QueryContext(ctx, `SELECT id::text,space_id::text,name,icon,updated_at,revision FROM projects WHERE space_id=$1 ORDER BY name_key,id`, space)
 		if err != nil {
 			return err
 		}
 		defer rows.Close()
 		for rows.Next() {
 			var p cloud.Project
-			if err = rows.Scan(&p.ID, &p.SpaceID, &p.Name, &p.UpdatedAt, &p.Revision); err != nil {
+			if err = rows.Scan(&p.ID, &p.SpaceID, &p.Name, &p.Icon, &p.UpdatedAt, &p.Revision); err != nil {
 				return err
 			}
 			p.UpdatedAt = p.UpdatedAt.UTC()
@@ -307,9 +307,10 @@ func (s *Store) KeyTask(ctx context.Context, key []byte, id string) (cloud.Task,
 
 // ---- projects
 
-// KeyCreateProject is a write: a new project in a space (KeyCreate). A name another project of the space has, as
-// the synchronization compares names, is ErrNameTaken: a key is told, where a device would be joined to it.
-func (s *Store) KeyCreateProject(ctx context.Context, key []byte, space, name string, l cloud.Limits) (cloud.Project, error) {
+// KeyCreateProject is a write: a new project in a space (KeyCreate), with icon, or none known when it is nil. A
+// name another project of the space has, as the synchronization compares names, is ErrNameTaken: a key is told,
+// where a device would be joined to it.
+func (s *Store) KeyCreateProject(ctx context.Context, key []byte, space, name string, icon *string, l cloud.Limits) (cloud.Project, error) {
 	var out cloud.Project
 	err := s.keyWrite(ctx, key, l, func(tx *sql.Tx, st *syncState, k cloud.KeyAccess) error {
 		if err := k.Check(space, cloud.KindProject, cloud.KeyCreate); err != nil {
@@ -326,7 +327,7 @@ func (s *Store) KeyCreateProject(ctx context.Context, key []byte, space, name st
 		if err != nil {
 			return err
 		}
-		o, err := writeProject(ctx, tx, st, cloud.ProjectState{ID: id, SpaceID: space, Name: name, UpdatedAt: st.now})
+		o, err := writeProject(ctx, tx, st, cloud.ProjectState{ID: id, SpaceID: space, Name: name, Icon: icon, UpdatedAt: st.now})
 		if err == nil {
 			err = settled(o)
 		}
@@ -338,8 +339,9 @@ func (s *Store) KeyCreateProject(ctx context.Context, key []byte, space, name st
 	return out, err
 }
 
-// KeyRenameProject is a write: a project's new name (KeyRename).
-func (s *Store) KeyRenameProject(ctx context.Context, key []byte, id, name string, revision int64, l cloud.Limits) (cloud.Project, error) {
+// KeyRenameProject is a write: a project's new name, its new icon, or both (KeyRename). Nil keeps what there is;
+// with neither, the project is answered as it is.
+func (s *Store) KeyRenameProject(ctx context.Context, key []byte, id string, name, icon *string, revision int64, l cloud.Limits) (cloud.Project, error) {
 	var out cloud.Project
 	err := s.keyWrite(ctx, key, l, func(tx *sql.Tx, st *syncState, k cloud.KeyAccess) error {
 		p, err := keyProject(ctx, tx, k, id)
@@ -352,7 +354,11 @@ func (s *Store) KeyRenameProject(ctx context.Context, key []byte, id, name strin
 		if err = sameRevision(revision, p.Revision); err != nil {
 			return err
 		}
-		o, err := writeProject(ctx, tx, st, cloud.ProjectState{ID: id, SpaceID: p.SpaceID, Name: name, UpdatedAt: st.now, BaseRevision: p.Revision})
+		to := p.Name
+		if name != nil {
+			to = *name
+		}
+		o, err := writeProject(ctx, tx, st, cloud.ProjectState{ID: id, SpaceID: p.SpaceID, Name: to, Icon: icon, UpdatedAt: st.now, BaseRevision: p.Revision})
 		if err == nil {
 			err = settled(o)
 		}
