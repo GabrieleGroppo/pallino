@@ -27,8 +27,11 @@ import me.pallino.data.sync.TaskDeletion
  * the models of data/sync (SyncExchange).
  */
 
+/** Servers without sync.project_icons reject the field even when null. */
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable internal data class ProjectInputDto(val id: String, @SerialName("space_id") val spaceId: String, val name: String,
-    @SerialName("updated_at") val updatedAt: String, @SerialName("base_revision") val baseRevision: Long)
+    @SerialName("updated_at") val updatedAt: String, @SerialName("base_revision") val baseRevision: Long,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val icon: String? = null)
 /** [kind] is left out for a project, as a server of protocol 1 wants. */
 @OptIn(ExperimentalSerializationApi::class)
 @Serializable internal data class ProjectDeleteInputDto(val id: String, @SerialName("deleted_at") val deletedAt: String,
@@ -65,7 +68,7 @@ import me.pallino.data.sync.TaskDeletion
     companion object {
         /** Spaces without an id on the account aren't sent: they get one, and go, at the next sync. */
         fun of(r: SyncRequest) = ContentSyncRequestDto(r.since,
-            r.projects.map { ProjectInputDto(it.id, it.spaceId, it.name, it.updatedAt, it.baseRevision) },
+            r.projects.map { ProjectInputDto(it.id, it.spaceId, it.name, it.updatedAt, it.baseRevision, it.icon) },
             r.deleted.map { ProjectDeleteInputDto(it.id, it.deletedAt, it.baseRevision) } +
                 r.deletedNotes.map { ProjectDeleteInputDto(it.id, it.deletedAt, it.baseRevision, kind = "note") } +
                 r.deletedTasks.map { ProjectDeleteInputDto(it.id, it.deletedAt, it.baseRevision, kind = "task") },
@@ -88,8 +91,8 @@ import me.pallino.data.sync.TaskDeletion
 @Serializable internal data class SyncHeadDto(val revision: Long)
 
 @Serializable internal data class RemoteProjectDto(val id: String, @SerialName("space_id") val spaceId: String, val name: String,
-    @SerialName("updated_at") val updatedAt: String, val revision: Long) {
-    fun toModel() = RemoteProject(id, spaceId, name, updatedAt, revision)
+    @SerialName("updated_at") val updatedAt: String, val revision: Long, val icon: String? = null) {
+    fun toModel() = RemoteProject(id, spaceId, name, updatedAt, revision, icon)
 }
 /** [kind] (protocol 2): what was deleted; absent, a project. [spaceId]: where it was (protocol 2). */
 @Serializable internal data class ProjectDeletionDto(val id: String, @SerialName("deleted_at") val deletedAt: String, val revision: Long,

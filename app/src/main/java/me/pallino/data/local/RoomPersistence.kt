@@ -119,13 +119,15 @@ class RoomPersistence(
             dao.upsertProjects(changed)
             val now = clock.instant().toString()
             val sync = dao.projectSync().associateBy { it.projectId }
+            val syncIcons = dao.meta(SYNC_PROJECT_ICONS) == "1"
             val goneSync = gone.mapNotNull(sync::get)
             chunked(goneSync.filter { it.remoteId == null }.map { it.projectId }) { dao.deleteProjectSync(it) }
             val marked = goneSync.filter { it.remoteId != null && it.deletedAt == null }.map { it.copy(deletedAt = now, pending = true, error = null) } +
                 rows.mapNotNull { row ->
                     val old = before[row.id]
                     val state = sync[row.id]
-                    if (old != null && old.name == row.name && old.spaceId == row.spaceId && state?.deletedAt == null) null
+                    if (old != null && old.name == row.name && old.spaceId == row.spaceId &&
+                        (!syncIcons || old.icon == row.icon) && state?.deletedAt == null) null
                     // changed: what the account refused may be right now
                     else state?.copy(updatedAt = now, deletedAt = null, pending = true, error = null) ?: ProjectSyncEntity(row.id, null, now, null)
                 }
