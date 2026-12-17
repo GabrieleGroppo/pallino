@@ -5,7 +5,7 @@ import { memoryDb, rows, run } from '$lib/data/local/testing/memoryDb';
 import { spaceStatements } from '$lib/data/spaces/local/SqliteSpaceRepository';
 import { NO_HABIT, type Task } from '$lib/data/tasks/Task';
 import type { Note } from '$lib/data/notes/Note';
-import type { RemoteNote, RemoteTask, SyncDelta } from '../SyncExchange';
+import type { RemoteNote, RemoteProject, RemoteTask, SyncDelta } from '../SyncExchange';
 import { SqliteSyncStore } from './SqliteSyncStore';
 
 /*
@@ -284,6 +284,65 @@ describe('the pictures added here', () => {
 		run(db, updateNote(note('no picture any more')));
 		expect(rows(db, 'SELECT * FROM note_attachments')).toEqual([]);
 		expect(uploads()).toEqual([]);
+	});
+});
+
+describe('a project’s icon', () => {
+	const P1 = '50000000-0000-4000-8000-000000000001';
+	const remoteProject = (more: Partial<RemoteProject> = {}): RemoteProject => ({
+		id: P1,
+		spaceId: SPACE,
+		name: 'Thesis',
+		updatedAt: '2026-11-16T10:00:00Z',
+		revision: 3,
+		icon: null,
+		...more
+	});
+	const projects = () => rows<{ name: string; icon: string }>(db, 'SELECT name, icon FROM projects');
+	const iconsKept = () => rows(db, "SELECT value FROM meta WHERE key = 'sync_project_icons'");
+
+	it('from the account: none (a server from before icons) leaves the one here, even on a rename; empty takes it off', () => {
+		apply(delta({ projects: [remoteProject({ icon: 'school' })] }));
+		expect(projects()).toEqual([{ name: 'Thesis', icon: 'school' }]);
+		apply(delta({ projects: [remoteProject({ name: 'Tesi', revision: 4 })] }));
+		expect(projects()).toEqual([{ name: 'Tesi', icon: 'school' }]);
+		apply(delta({ projects: [remoteProject({ name: 'Tesi', revision: 5, icon: 'future-key' })] }));
+		expect(projects()).toEqual([{ name: 'Tesi', icon: 'future-key' }]);
+		apply(delta({ projects: [remoteProject({ name: 'Tesi', revision: 6, icon: '' })] }));
+		expect(projects()).toEqual([{ name: 'Tesi', icon: '' }]);
+		expect(rows(db, 'SELECT pending FROM project_sync')).toEqual([{ pending: 0 }]);
+	});
+
+	it('a new project from the account takes its icon, or none', () => {
+		apply(delta({ projects: [remoteProject({ icon: 'plane' }), remoteProject({ id: '50000000-0000-4000-8000-000000000002', name: 'Home' })] }));
+		expect(projects()).toEqual([
+			{ name: 'Thesis', icon: 'plane' },
+			{ name: 'Home', icon: '' }
+		]);
+	});
+
+	it('whether the server keeps them is kept per account, without rewinding the cursor', () => {
+		store.transaction(() => store.startKinds(['project'], true));
+		expect(iconsKept()).toEqual([{ value: '1' }]);
+		expect(store.cursor()).toBe(10);
+		store.transaction(() => store.startKinds(['project'], false));
+		expect(iconsKept()).toEqual([]);
+		store.transaction(() => store.startKinds(['project'], true));
+		store.transaction(() => store.forget());
+		expect(iconsKept()).toEqual([]);
+	});
+
+	it('goes with the project; changed again while on its way, the answer doesn’t take it back', () => {
+		store.transaction(() => store.startKinds(['project'], true));
+		apply(delta({ projects: [remoteProject({ icon: 'school' })] }));
+		run(db, [{ sql: "UPDATE projects SET icon = 'book'" }]);
+		const sent = store.transaction(() => store.prepareProjects()).value;
+		expect(sent).toMatchObject([{ remoteId: P1, local: { name: 'Thesis', icon: 'book' } }]);
+		run(db, [{ sql: "UPDATE projects SET icon = 'code'" }]);
+		const outcome = { kind: 'project', id: P1, code: 'applied', reason: null, project: remoteProject({ revision: 4, icon: 'book' }), note: null, task: null, deleted: null, missingBlobs: [] };
+		store.transaction(() => store.apply(ACCOUNT, store.readSpaces(), sent, delta({ outcomes: [outcome] }), false, [], []), true);
+		expect(projects()).toEqual([{ name: 'Thesis', icon: 'code' }]);
+		expect(rows(db, 'SELECT pending FROM project_sync')).toEqual([{ pending: 1 }]);
 	});
 });
 

@@ -14,6 +14,8 @@ export interface ProjectWrite {
 	name: string;
 	updatedAt: string;
 	baseRevision: number;
+	/** The icon's key, "" for none; only to a server with sync.project_icons, which rejects the field otherwise. */
+	icon?: string;
 }
 
 export interface Removal {
@@ -89,12 +91,14 @@ export interface TaskWrite {
 
 export type RemoteTask = Omit<TaskWrite, 'baseRevision'> & { revision: number };
 
+/** [icon] null leaves the choice here alone (a server or a project from before icons); "" takes it off. */
 export interface RemoteProject {
 	id: string;
 	spaceId: string;
 	name: string;
 	updatedAt: string;
 	revision: number;
+	icon: string | null;
 }
 
 /** A space here as the sync sends it. */
@@ -215,7 +219,7 @@ export interface SyncDelta {
 
 /** A project change ready to go: [local] null when it was deleted here. */
 export interface PendingProject {
-	local: { id: string; space: string; name: string } | null;
+	local: { id: string; space: string; name: string; icon: string } | null;
 	localId: string;
 	remoteId: string;
 	updatedAt: string;

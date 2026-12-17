@@ -21,6 +21,15 @@ describe('the request', () => {
 		expect(body.deleted).toEqual([{ kind: 'note', id: 'n', deleted_at: '2026-11-16T10:00:00Z', base_revision: 4 }]);
 		expect(body.tasks).toEqual([{ id: 't', space_id: 's', project_id: null, note_id: null, parent_id: null, updated_at: 'x', base_revision: 0, data: { title: 'T' } }]);
 	});
+
+	it('sends a project’s icon only when there is one: a server without project_icons refuses the field', () => {
+		const p = { id: 'p', spaceId: 's', name: 'Thesis', updatedAt: 'x', baseRevision: 2 };
+		expect(requestBody({ since: 0, projects: [p] }).projects).toEqual([{ id: 'p', space_id: 's', name: 'Thesis', updated_at: 'x', base_revision: 2 }]);
+		expect(requestBody({ since: 0, projects: [{ ...p, icon: '' }] }).projects).toEqual([
+			{ id: 'p', space_id: 's', name: 'Thesis', updated_at: 'x', base_revision: 2, icon: '' }
+		]);
+		expect(requestBody({ since: 0, projects: [{ ...p, icon: 'school' }] }).projects).toMatchObject([{ icon: 'school' }]);
+	});
 });
 
 describe('the answer', () => {
@@ -71,9 +80,18 @@ describe('the answer', () => {
 		expect(() => deltaOf({ revision: 'nine' })).toThrow();
 	});
 
+	it('a project’s icon: absent or null leaves the one here (null), empty takes it off', () => {
+		const project = (more: Record<string, unknown>) => ({ id: 'p', space_id: 's', name: 'Thesis', updated_at: 'u', revision: 3, ...more });
+		const d = deltaOf({ revision: 3, next_since: 3, projects: [project({}), project({ icon: null }), project({ icon: '' }), project({ icon: 'school' })] });
+		expect(d.projects.map((p) => p.icon)).toEqual([null, null, '', 'school']);
+	});
+
 	it('capabilities: protocol 1 without sync, the limits announced otherwise', () => {
 		expect(capabilitiesOf({}).protocol).toBe(1);
 		const c = capabilitiesOf({ sync: { protocol: 2, kinds: ['project', 'note', 'task'], sharing: true, versions: true, blobs: false, limits: { writes: 100 } } });
 		expect(c).toMatchObject({ protocol: 2, kinds: ['project', 'note', 'task'], sharing: true, blobs: false, limits: { writes: 100, bodyBytes: 4 << 20 } });
+		expect(c.projectIcons).toBe(false);
+		expect(capabilitiesOf({ sync: { protocol: 2, project_icons: true } }).projectIcons).toBe(true);
+		expect(capabilitiesOf({}).projectIcons).toBe(false);
 	});
 });

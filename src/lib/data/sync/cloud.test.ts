@@ -23,6 +23,30 @@ async function signedIn(account: ReturnType<typeof someone>, registered = true) 
 }
 
 cloud('sync with a real Pallino Cloud', () => {
+	it('a project’s icon goes with it, changed or taken off alone, where the server keeps it', async () => {
+		const ada = someone('ada');
+		const a = await signedIn(ada, false);
+		const caps = await a.syncApi.capabilities(server!);
+		const kept = caps.ok && caps.value.projectIcons;
+		const P = '11111111-1111-4111-8111-111111111112';
+		a.write([{ sql: "INSERT INTO projects (id, space_id, position, name, icon) VALUES (?, ?, 0, 'Thesis', 'school')", bind: [P, a.space('Personal')] }]);
+		await a.synced();
+		const b = await a.another();
+		await b.synced();
+		expect(b.rows('SELECT name, icon FROM projects')).toEqual([{ name: 'Thesis', icon: kept ? 'school' : '' }]);
+		// the icon alone, changed with nothing else: it goes only to a server that keeps it
+		a.write([{ sql: "UPDATE projects SET icon = 'book' WHERE id = ?", bind: [P] }]);
+		expect(a.store.state().pending.projects).toBe(kept);
+		await a.synced();
+		await b.synced();
+		expect(b.rows('SELECT icon FROM projects')).toEqual([{ icon: kept ? 'book' : '' }]);
+		if (!kept) return;
+		b.write([{ sql: "UPDATE projects SET icon = ''" }]);
+		await b.synced();
+		await a.synced();
+		expect(a.rows('SELECT name, icon FROM projects')).toEqual([{ name: 'Thesis', icon: '' }]);
+	}, SLOW);
+
 	it('tasks, notes and projects go from one browser to another of the same account, and come back changed', async () => {
 		const ada = someone('ada');
 		const a = await signedIn(ada, false);

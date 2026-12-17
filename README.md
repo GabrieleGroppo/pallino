@@ -136,7 +136,9 @@ Stato, misure, differenze dal piano e dall'app Android (sessione di test dell'8 
 - **Spaces** (`/spaces`, dalla matita nella barra o da *Manage spaces* nel selettore): gli spazi uno sotto l'altro; aprendone
   uno, nome, colore, cosa conta, progetti, persone, condivisione, ordine, cancellazione. Ogni **progetto ha un'icona**
   (dalla 0.25 del telefono): uno nuovo prende quella che il suo nome suggerisce (*Exams*, *Tesi* un tocco, *Viaggio* un
-  aereo), e un clic sull'icona ne sceglie un'altra fra 24, o nessuna; c'è ovunque c'era la cartella.
+  aereo), e un clic sull'icona ne sceglie un'altra fra 24, o nessuna; c'è ovunque c'era la cartella. Con Pallino Cloud
+  0.16 o dopo l'icona si sincronizza (dalla 0.29 del telefono), anche cambiata o tolta da sola offline; con un server
+  di prima resta su questo computer.
 - **Add** (`N`): task, nota o bookmark, nello spazio e nel progetto mostrati; lo spazio si sceglie da un menu,
   ognuno col suo colore. Quello che è scritto resta finché non lo salvi (anche chiudendo Add o ricaricando), **Clear**
   lo svuota. Ciò che legge in una task è colorato mentre si scrive (un giorno blu, una priorità rossa, un `#tag`
