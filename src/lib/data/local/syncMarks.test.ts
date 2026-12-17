@@ -125,6 +125,23 @@ describe('sync marks', () => {
 		expect(rows(db, 'SELECT pending, deleted_at IS NOT NULL AS gone FROM project_sync')).toEqual([{ pending: 1, gone: 1 }]);
 	});
 
+	it('a project’s icon alone is a change only while the account’s server keeps it', () => {
+		const icon = (key: string) => run(db, [{ sql: "UPDATE projects SET icon = ? WHERE id = 'p1'", bind: [key] }]);
+		const pending = () => rows(db, 'SELECT pending FROM project_sync');
+		run(db, [{ sql: "INSERT INTO projects (id, space_id, position, name) VALUES ('p1', ?, 0, 'Thesis')", bind: [S] }]);
+		settle();
+		icon('school');
+		expect(pending()).toEqual([{ pending: 0 }]);
+		run(db, [{ sql: "INSERT INTO meta (key, value) VALUES ('sync_project_icons', '1')" }]);
+		icon('school');
+		expect(pending()).toEqual([{ pending: 0 }]);
+		icon('');
+		expect(pending()).toEqual([{ pending: 1 }]);
+		settle();
+		run(db, [{ sql: QUIET_ON }, { sql: "UPDATE projects SET icon = 'book' WHERE id = 'p1'" }, { sql: QUIET_OFF }]);
+		expect(pending()).toEqual([{ pending: 0 }]);
+	});
+
 	it('the sync’s own writes and a restore leave no marks', () => {
 		run(db, [{ sql: QUIET_ON }, ...insertNote(note), ...insertTask(task), { sql: QUIET_OFF }]);
 		expect(noteSync()).toEqual([]);

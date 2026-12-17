@@ -13,11 +13,16 @@ export const EPOCH = 'sync_epoch';
 export const KINDS = 'sync_kinds';
 /** In `meta`: "1" once the texts with pictures sent before they declared them have gone again. */
 export const PICTURES = 'sync_pictures';
+/**
+ * In `meta`: "1" while the account's server keeps a project's icon (sync.project_icons): an icon changed alone is then a
+ * change to send, offline too (syncMarks.ts reads it).
+ */
+export const PROJECT_ICONS = 'sync_project_icons';
 /** In `meta`: the spaces that had to take a number (the phone asks what to do with them; the web just says so). */
 export const SPACE_CONFLICTS = 'space_conflicts';
 
 /** Every key of `meta` that is the sync's. */
-export const SYNC_META = [ACCOUNT, CURSOR, INITIALIZED, EPOCH, KINDS, PICTURES, SPACE_CONFLICTS];
+export const SYNC_META = [ACCOUNT, CURSOR, INITIALIZED, EPOCH, KINDS, PICTURES, PROJECT_ICONS, SPACE_CONFLICTS];
 
 /** The bookkeeping tables of the sync. */
 export const SYNC_TABLES = ['space_sync', 'project_sync', 'note_sync', 'task_sync', 'blob_sync'];

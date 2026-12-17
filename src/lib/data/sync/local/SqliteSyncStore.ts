@@ -33,7 +33,7 @@ import {
 	type RemoteTask,
 	type SyncDelta
 } from '../SyncExchange';
-import { ACCOUNT, CURSOR, EPOCH, INITIALIZED, KINDS, PICTURES, SPACE_CONFLICTS, SYNC_META } from './syncKeys';
+import { ACCOUNT, CURSOR, EPOCH, INITIALIZED, KINDS, PICTURES, PROJECT_ICONS, SPACE_CONFLICTS, SYNC_META } from './syncKeys';
 
 /*
  * What this browser keeps of the sync with Pallino Cloud, in Room's tables, and the account's answers applied with the
@@ -283,9 +283,12 @@ export class SqliteSyncStore {
 
 	/**
 	 * The contents kept in step from now on. One not kept before was skipped by the pages already applied: the cursor
-	 * goes back to the start, so that the next sync brings it whole.
+	 * goes back to the start, so that the next sync brings it whole. [projectIcons]: whether the server keeps a
+	 * project's icon; it changes which edits here are sent (an icon alone), not the cursor, and the projects already
+	 * there don't go again for it: each takes its icon the next time it changes.
 	 */
-	startKinds(kinds: string[]) {
+	startKinds(kinds: string[], projectIcons = false) {
+		if (projectIcons !== (this.meta(PROJECT_ICONS) === '1')) this.setMeta(PROJECT_ICONS, projectIcons ? '1' : null);
 		const known = new Set((this.meta(KINDS) ?? 'project').split(',').filter((k) => k !== ''));
 		const wanted = new Set(kinds);
 		const same = known.size === wanted.size && [...wanted].every((k) => known.has(k));
@@ -647,19 +650,21 @@ export class SqliteSyncStore {
 		}
 	}
 
-	/** Project [id] in [space] called [name]; the projects of [joins] become it, with their tasks and notes. */
-	private takeProject(id: string, space: string, name: string, joins: string[]) {
+	/**
+	 * Project [id] in [space] called [name]; the projects of [joins] become it, with their tasks and notes. [icon] null
+	 * (a server or a project from before icons) leaves the one chosen here, even on a rename; "" takes it off.
+	 */
+	private takeProject(id: string, space: string, name: string, joins: string[], icon: string | null = null) {
 		const replaced = joins.filter((j) => j !== id);
 		for (const p of [id, ...replaced]) {
 			this.run('UPDATE tasks SET project_id = ?, space_id = ? WHERE project_id = ?', [id, space, p]);
 			this.run('UPDATE notes SET project_id = ?, space_id = ? WHERE project_id = ?', [id, space, p]);
 		}
 		if (replaced.length > 0) this.run(`DELETE FROM projects WHERE id IN (${this.in(replaced)})`, replaced);
-		// the account keeps only the name: the icon chosen here stays
 		this.run(
-			`INSERT INTO projects (id, space_id, position, name) VALUES (?, ?, (SELECT COALESCE(MAX(position), -1) + 1 FROM projects), ?)
-			 ON CONFLICT(id) DO UPDATE SET space_id = excluded.space_id, name = excluded.name`,
-			[id, space, name]
+			`INSERT INTO projects (id, space_id, position, name, icon) VALUES (?, ?, (SELECT COALESCE(MAX(position), -1) + 1 FROM projects), ?, COALESCE(?, ''))
+			 ON CONFLICT(id) DO UPDATE SET space_id = excluded.space_id, name = excluded.name, icon = COALESCE(?, projects.icon)`,
+			[id, space, name, icon, icon]
 		);
 	}
 
@@ -836,7 +841,7 @@ export class SqliteSyncStore {
 		return this.all<ProjectSyncRow>('SELECT * FROM project_sync WHERE pending AND remote_id IS NOT NULL').map((r) => {
 			const p = live.get(r.project_id);
 			return {
-				local: p ? { id: p.id, space: p.space, name: p.name } : null,
+				local: p ? { id: p.id, space: p.space, name: p.name, icon: p.icon } : null,
 				localId: r.project_id,
 				remoteId: r.remote_id!,
 				updatedAt: r.updated_at,
@@ -1166,7 +1171,7 @@ export class SqliteSyncStore {
 			const s = sentById.get(row.remote_id ?? '');
 			if (!s) return false;
 			const p = local().get(row.project_id);
-			const now = p ? { id: p.id as string, space: p.space as string, name: p.name } : null;
+			const now = p ? { id: p.id as string, space: p.space as string, name: p.name, icon: p.icon } : null;
 			return s.updatedAt === row.updated_at && s.deletedAt === row.deleted_at && JSON.stringify(s.local) === JSON.stringify(now);
 		};
 		const upsertRow = (id: string, remote: string | null, at: string, deleted: string | null, base: number, pending: boolean, error: string | null) =>
@@ -1190,7 +1195,7 @@ export class SqliteSyncStore {
 			const same = projects.find((x) => x.space === parent && sameProjectName(x.name, p.name));
 			const id = row?.project_id ?? same?.id ?? p.id;
 			const joins = same ? [same.id as string] : [];
-			this.takeProject(id, parent, p.name, joins);
+			this.takeProject(id, parent, p.name, joins, p.icon);
 			const obsolete = all.filter((r) => r.project_id !== id && (r.remote_id === p.id || joins.includes(r.project_id))).map((r) => r.project_id);
 			if (obsolete.length > 0) this.run(`DELETE FROM project_sync WHERE project_id IN (${this.in(obsolete)})`, obsolete);
 			this.run('UPDATE project_sync SET remote_id = NULL WHERE remote_id = ? AND project_id <> ?', [p.id, id]);

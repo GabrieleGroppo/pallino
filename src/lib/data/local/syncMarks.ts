@@ -1,3 +1,5 @@
+import { PROJECT_ICONS } from '$lib/data/sync/local/syncKeys';
+
 /*
  * The marks a change here leaves for the sync with Pallino Cloud, written in the same transaction as the change: what
  * the app's RoomPersistence (saveSpaces, saveProjects) and NoteSyncMarks, TaskSyncMarks do on the phone, here as
@@ -9,9 +11,9 @@
  * temp.sync_quiet ([QUIET_ON] … [QUIET_OFF]).
  *
  * What counts as a change is the app's: a space's name, colour and prompt (not its place in the list, not its people);
- * a project's name and space; a note's header (space, project, pin, kind, archive, creation, tags) and, apart, its text
- * (title, body); everything of a task but its place in the list. Something deleted that the account never had is just
- * forgotten; one it had is kept as deleted, to tell it.
+ * a project's name and space, and its icon while the account's server keeps it; a note's header (space, project, pin,
+ * kind, archive, creation, tags) and, apart, its text (title, body); everything of a task but its place in the list.
+ * Something deleted that the account never had is just forgotten; one it had is kept as deleted, to tell it.
  */
 
 /** Now, as the sync writes instants: ISO-8601 in UTC with milliseconds, as the account compares them. */
@@ -19,6 +21,9 @@ const NOW = "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')";
 
 /** True when the writes of this transaction are the sync's own, or a restore's. */
 const LOUD = 'NOT EXISTS (SELECT 1 FROM temp.sync_quiet)';
+
+/** True while the account's server keeps a project's icon. */
+const ICONS_KEPT = `EXISTS (SELECT 1 FROM main.meta WHERE key = '${PROJECT_ICONS}' AND value = '1')`;
 
 export const QUIET_TABLE = 'CREATE TEMP TABLE IF NOT EXISTS sync_quiet (x INTEGER)';
 export const QUIET_ON = 'INSERT INTO temp.sync_quiet (x) VALUES (1)';
@@ -103,7 +108,12 @@ export const SYNC_MARKS: string[] = [
 	),
 	// projects
 	trigger('sync_project_insert', `AFTER INSERT ON main.projects WHEN ${LOUD}`, markProject('new.id')),
-	trigger('sync_project_update', `AFTER UPDATE OF name, space_id ON main.projects WHEN ${LOUD} AND (${changed(['name', 'space_id'])})`, markProject('new.id')),
+	// the icon alone only while the account's server keeps it
+	trigger(
+		'sync_project_update',
+		`AFTER UPDATE OF name, space_id, icon ON main.projects WHEN ${LOUD} AND (${changed(['name', 'space_id'])} OR (old.icon IS NOT new.icon AND ${ICONS_KEPT}))`,
+		markProject('new.id')
+	),
 	trigger(
 		'sync_project_delete',
 		`AFTER DELETE ON main.projects WHEN ${LOUD}`,

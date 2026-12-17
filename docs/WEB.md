@@ -307,6 +307,31 @@ fatto, le misure delle soglie, e dove il codice si discosta dal piano, con il pe
   (`confetti.ts`) alla prima task fatta (`ui/components/celebrate.ts`), la Timeline quando la si sceglie. 194,2 KB.
 - Esclusi su richiesta: la pagina **Focus** e le funzioni **AI** (sul dispositivo e nel cloud), tranne **Tidy** (10 dicembre, sotto).
 
+## Icone dei progetti sincronizzate (17 dicembre 2026)
+
+Come il telefono dalla 0.29 (`2930681` di pallino) con pallino-cloud 0.16 (migrazione 016): l'icona di un progetto
+viaggia con lui quando il server annuncia `sync.project_icons` in `GET /v1/capabilities`, a prescindere dal protocollo.
+
+- **Cosa va**: `ContentSync` mette `icon` nei progetti di `POST /v1/sync` solo con quella capacità (un server di prima
+  rifiuta il campo anche `null`, quindi `requestBody` lo omette quando non c'è). La chiave vuota toglie l'icona; una
+  chiave malformata (da un backup) non parte, perché non blocchi il progetto (`[a-z][a-z0-9_-]{0,31}`, come l'app).
+- **Cosa arriva**: `SqliteSyncStore.takeProject` applica l'icona ricevuta, nelle pagine e negli esiti; un campo assente
+  o `null` (un server o un progetto di prima) lascia quella scelta qui, anche se il nome cambia; una chiave che il web
+  ancora non conosce resta nel progetto e si disegna come cartella. Un progetto cambiato di nuovo mentre era in viaggio
+  non si fa riportare indietro dall'esito (`unchanged` confronta anche l'icona).
+- **Cambiare la sola icona**, anche offline, è una modifica da inviare: il trigger `sync_project_update`
+  (`data/local/syncMarks.ts`) la segna se nel `meta` c'è `sync_project_icons = 1`, che `startKinds` scrive per l'account
+  a ogni sync, come `RoomContentSyncStore` sul telefono. Non riavvolge il cursore e non rimanda in blocco i progetti già
+  sincronizzati: ognuno porta la sua icona alla prossima modifica. Cambio d'account, uscita, ripristino ed Erase la
+  tolgono con le altre chiavi del sync (`SYNC_META`).
+- Il database resta alla 16.
+
+Verifica: test dello store (icona applicata, tenuta, tolta; capacità per account; esito superato da una modifica), dei
+trigger e del formato; `cloud.test.ts` contro pallino-cloud `dev` (`ad0b3ae`, 0.16.0) su PostgreSQL 16, con un test
+nuovo: due browser dello stesso account, l'icona creata, cambiata da sola e tolta da sola arriva all'altro. 9 test su
+9. Contro un server senza la capacità (che quel test tratta: l'icona resta locale) non provato; il campo omesso è nei
+test del formato.
+
 ## Allineamento con Android 0.23-0.28 (15 dicembre 2026)
 
 Dall'11 al 15 dicembre l'app Android è passata dalla 0.22 alla 0.28. Confrontato il suo `CHANGELOG.md` (e i commit,
@@ -325,7 +350,8 @@ web aveva già) e l'**occhio della Timeline**. Focus resta escluso. Fatto, ognun
   migrazione dà ai progetti l'icona che il loro nome suggerisce con una funzione SQL registrata nel worker
   (`pallino_project_icon`, `logic/projects/projectIcons.ts`, le parole inglesi e italiane del telefono). Le 24 icone sono
   i path di `Icons.kt`; un clic sull'icona di un progetto, nella sua scheda di Spaces, ne sceglie un'altra. Il backup la
-  tiene in un campo suo; Pallino Cloud solo il nome, come il telefono.
+  tiene in un campo suo; Pallino Cloud solo il nome, come il telefono (fino alla 0.29: sotto, «Icone dei progetti
+  sincronizzate»).
 - **AI, una sola scelta** (0.25): *Off*, *On the phone* o *Cloud* in Profilo, salvata in `aiMode` (e nelle chiavi che
   leggevano le versioni prima); *On the phone* qui è spenta, un computer non ha il modello del telefono; una chiave già
   salvata la fa *Cloud*. Tidy è in Add solo con l'AI nel cloud.
@@ -793,11 +819,12 @@ con `WEB_DIR` (branch `ccr-70a9ec08-i5pknj` di pallino-cloud), anche per le imma
   dell'account. Il nome nel Profilo e quello dell'account restano uguali (`SyncProfile` dell'app: vince quello del
   server se sono cambiati entrambi). Una sessione finita (90 giorni, password cambiata altrove) chiede di accedere di
   nuovo senza toccare nulla.
-- **Sync**: spazi, progetti, note (liste, bookmark e template compresi) e task, con le eliminazioni, nell'ordine e nei
-  limiti che il server annuncia (`/v1/capabilities`). Il testo di una nota parte dopo 15 s dall'ultima modifica; il primo
-  collegamento porta tutto prima di inviare; un server ripristinato da un backup (`409 reset_required`) fa ripartire
-  tutto da capo senza toccare i dati; ciò che il server rifiuta (`invalid`) resta qui, segnato in Profilo, e riparte
-  quando cambia; un ID che il server non può prendere (la demo, `id_taken`) ne riceve uno nuovo con i collegamenti.
+- **Sync**: spazi, progetti (con la loro icona, dove il server la tiene), note (liste, bookmark e template compresi) e
+  task, con le eliminazioni, nell'ordine e nei limiti che il server annuncia (`/v1/capabilities`). Il testo di una nota
+  parte dopo 15 s dall'ultima modifica; il primo collegamento porta tutto prima di inviare; un server ripristinato da un
+  backup (`409 reset_required`) fa ripartire tutto da capo senza toccare i dati; ciò che il server rifiuta (`invalid`)
+  resta qui, segnato in Profilo, e riparte quando cambia; un ID che il server non può prendere (la demo, `id_taken`) ne
+  riceve uno nuovo con i collegamenti.
 - **Quando**: 2 s dopo una modifica; all'accesso; quando la scheda torna in primo piano o torna la rete; a ogni evento
   SSE con una revisione oltre il cursore (aggiornamenti in diretta); ogni 5 minuti; dopo un errore di rete, con attese
   crescenti fino a 5 minuti. Senza novità un controllo è una richiesta piccola che non scrive nulla.
