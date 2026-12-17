@@ -62,6 +62,10 @@ export type SyncResult = { kind: 'synced' } | { kind: 'notSignedIn' } | { kind: 
 /** How long a note's text rests before it goes: while it is being written, the account would get every pause. */
 export const TEXT_QUIET_MS = 15_000;
 
+/** The keys a server takes (future ones too); one this browser has that isn't, say from a backup, stays here. */
+const ICON_KEY = /^[a-z][a-z0-9_-]{0,31}$/;
+const iconToSend = (icon: string) => (icon === '' || ICON_KEY.test(icon) ? icon : undefined);
+
 const keepsNotes = (c: ServerCapabilities) => c.protocol >= 2 && c.kinds.includes('note');
 const keepsTasks = (c: ServerCapabilities) => keepsNotes(c) && c.kinds.includes('task');
 
@@ -148,7 +152,7 @@ export class ContentSync {
 		const tasksToo = keepsTasks(abilities);
 		const kinds = ['project', ...(notesToo ? ['note'] : []), ...(tasksToo ? ['task'] : [])];
 		const pending = () => this.store.pending(notesToo, tasksToo);
-		if ((await this.store.account()) === key) await this.store.startKinds(kinds);
+		if ((await this.store.account()) === key) await this.store.startKinds(kinds, abilities.projectIcons);
 		let page: string | null = null;
 		let roundSince = -1;
 		let reset = false;
@@ -176,7 +180,7 @@ export class ContentSync {
 			}
 		}
 		await this.store.forAccount(key);
-		await this.store.startKinds(kinds);
+		await this.store.startKinds(kinds, abilities.projectIcons);
 		if (notesToo && abilities.blobs) await this.store.declarePictures();
 		let local = await this.store.readSpaces();
 		if (local.spaces.some((s) => s.remoteId == null)) {
@@ -212,7 +216,18 @@ export class ContentSync {
 				page,
 				epoch: await this.store.epoch(),
 				projects: projects.flatMap((p) =>
-					p.local ? [{ id: p.remoteId, spaceId: ids.get(p.local.space)!, name: p.local.name, updatedAt: p.updatedAt, baseRevision: p.baseRevision }] : []
+					p.local
+						? [
+								{
+									id: p.remoteId,
+									spaceId: ids.get(p.local.space)!,
+									name: p.local.name,
+									updatedAt: p.updatedAt,
+									baseRevision: p.baseRevision,
+									icon: abilities.projectIcons ? iconToSend(p.local.icon) : undefined
+								}
+							]
+						: []
 				),
 				deleted: projects.flatMap((p) => (p.deletedAt != null ? [{ id: p.remoteId, deletedAt: p.deletedAt, baseRevision: p.baseRevision }] : [])),
 				notes: notes

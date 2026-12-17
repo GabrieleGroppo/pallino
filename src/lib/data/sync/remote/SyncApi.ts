@@ -31,6 +31,8 @@ export interface ServerCapabilities {
 	limits: { bodyBytes: number; writes: number; noteBlobs: number; noteTextBytes: number; noteTitleChars: number; blobBytes: number };
 	/** API keys (capabilities.agent): how many an account may have and the actions of each kind; null without them. */
 	agent: { keys: number; actions: Record<string, string[]> } | null;
+	/** sync.project_icons: a project's icon travels with it, whatever the protocol. */
+	projectIcons: boolean;
 }
 
 export const PROTOCOL_1: ServerCapabilities = {
@@ -40,7 +42,8 @@ export const PROTOCOL_1: ServerCapabilities = {
 	versions: false,
 	blobs: false,
 	limits: { bodyBytes: 4 << 20, writes: 200, noteBlobs: 100, noteTextBytes: 1 << 20, noteTitleChars: 500, blobBytes: 10 << 20 },
-	agent: null
+	agent: null,
+	projectIcons: false
 };
 
 function agentOf(o: unknown): ServerCapabilities['agent'] {
@@ -96,7 +99,14 @@ function taskOf(o: unknown): RemoteTask {
 }
 
 function projectOf(o: unknown): RemoteProject {
-	return { id: str(o, 'id'), spaceId: str(o, 'space_id'), name: str(o, 'name'), updatedAt: str(o, 'updated_at'), revision: num(o, 'revision') };
+	return {
+		id: str(o, 'id'),
+		spaceId: str(o, 'space_id'),
+		name: str(o, 'name'),
+		updatedAt: str(o, 'updated_at'),
+		revision: num(o, 'revision'),
+		icon: optStr(o, 'icon')
+	};
 }
 
 function deletionOf(o: unknown): Deletion & { kind: string } {
@@ -191,7 +201,15 @@ export function requestBody(r: SyncRequest): Record<string, unknown> {
 	if (asks && !r.page) return r.epoch ? { since: r.since, epoch: r.epoch } : { since: r.since };
 	const body: Record<string, unknown> = {
 		since: r.since,
-		projects: (r.projects ?? []).map((p) => ({ id: p.id, space_id: p.spaceId, name: p.name, updated_at: p.updatedAt, base_revision: p.baseRevision })),
+		// a server without sync.project_icons refuses the field, even null: it goes only when there is one
+		projects: (r.projects ?? []).map((p) => ({
+			id: p.id,
+			space_id: p.spaceId,
+			name: p.name,
+			updated_at: p.updatedAt,
+			base_revision: p.baseRevision,
+			...(p.icon != null ? { icon: p.icon } : {})
+		})),
 		deleted: [
 			...(r.deleted ?? []).map((d) => ({ id: d.id, deleted_at: d.deletedAt, base_revision: d.baseRevision })),
 			...(r.deletedNotes ?? []).map((d) => ({ kind: 'note', id: d.id, deleted_at: d.deletedAt, base_revision: d.baseRevision })),
@@ -260,7 +278,8 @@ export function capabilitiesOf(o: unknown): ServerCapabilities {
 			noteTitleChars: n('note_title_chars', PROTOCOL_1.limits.noteTitleChars),
 			blobBytes: n('blob_bytes', PROTOCOL_1.limits.blobBytes)
 		},
-		agent: agentOf(o)
+		agent: agentOf(o),
+		projectIcons: sync.project_icons === true
 	};
 }
 
