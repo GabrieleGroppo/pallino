@@ -780,6 +780,11 @@ non è valida è `400 invalid_input` con `field` `icon`.
 Una chiave non vede `data` (DATA.md): vede i suoi campi per nome, letti come li legge l'app (un valore che manca o
 che non si capisce vale il suo default), e li scrive come li scrive l'app. Ciò che il server non conosce resta com'è.
 
+Il `body` di una nota è il Markdown dell'app, con due segni suoi che il server non legge: una riga
+`[[ts:<id>|Titolo]]` è la task con quell'ID messa nella nota (da Pallino 0.25; il titolo è quello di allora, per chi
+non ha la task), e `<!-- pallino: done-last -->` sulla riga sopra una lista la tiene con le voci spuntate in fondo
+(da 0.23). Il server salva il body che riceve: una chiave che lo riscrive riporta questi segni com'erano.
+
 ```json
 {"id": "…", "space_id": "…", "project_id": null, "type": "list", "title": "Spesa", "body": "- latte\n- pane",
  "pinned": false, "archived": false, "tags": ["casa"], "created_at": "…", "updated_at": "…", "revision": 131,
