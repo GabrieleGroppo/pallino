@@ -19,6 +19,8 @@ Tests, docs, refactors and CI get no line.
 
 ## [Unreleased]
 
+## [0.15.0] - 2026-12-17
+
 ### Added
 
 - The release stack serves pallino-web b0acb7a: the web app catches up with Pallino Android 0.23–0.28. Projects
