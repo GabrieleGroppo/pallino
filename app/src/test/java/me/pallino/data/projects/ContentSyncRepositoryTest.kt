@@ -23,6 +23,8 @@ import me.pallino.data.spaces.remote.HttpSpacesApi
 import me.pallino.data.spaces.remote.SyncResponseDto
 import me.pallino.data.sync.local.RoomContentSyncStore
 import me.pallino.data.sync.remote.CloudContentSyncRepository
+import me.pallino.data.sync.remote.CloudCapabilitiesRepository
+import me.pallino.data.sync.remote.HttpCapabilitiesApi
 import me.pallino.data.SpaceId
 import me.pallino.data.spaces.LocalSpace
 import me.pallino.data.sync.SyncCheck
@@ -56,6 +58,7 @@ class ContentSyncRepositoryTest {
     /** Every POST /v1/sync as it traveled. */
     private val bodies = mutableListOf<String>()
     private var down = false
+    private var capabilities = "{}"
     /** The account's history, as pallino-cloud names it; another one is a server restored from a backup. */
     private var epoch = "e1"
     private var revision = 1L
@@ -66,6 +69,7 @@ class ContentSyncRepositoryTest {
     private val transport = HttpTransport { request -> answer(request) }
     private fun answer(request: HttpRequest): HttpResponse {
         if (down) throw java.io.IOException("no network")
+        if (request.url.endsWith("/v1/capabilities")) return HttpResponse(200, capabilities)
         if (request.method == "GET") return HttpResponse(200, CloudJson.encodeToString(accountSpaces.values.toList()))
         bodies += request.body!!
         val input = CloudJson.decodeFromString<ContentSyncRequestDto>(request.body!!)
@@ -85,7 +89,9 @@ class ContentSyncRepositoryTest {
             // what the account refuses as it is: nothing saved, and the rest goes on
             if (p.name.length > 100) return@map SyncOutcomeDto(p.id, "invalid", reason = "name")
             val existing = projects[p.id]
-            val current = if (existing?.name == p.name) existing else RemoteProjectDto(p.id, p.spaceId, p.name, p.updatedAt, ++revision).also { projects[it.id] = it }
+            val icon = p.icon ?: existing?.icon
+            val current = if (existing?.name == p.name && existing.icon == icon) existing
+                else RemoteProjectDto(p.id, p.spaceId, p.name, p.updatedAt, ++revision, icon).also { projects[it.id] = it }
             SyncOutcomeDto(p.id, "settled", current)
         }
         val page = projects.values.filter { it.revision > input.since }.sortedBy { it.revision }.take(101)
@@ -99,9 +105,72 @@ class ContentSyncRepositoryTest {
         val http = CloudHttp(transport, Dispatchers.Unconfined)
         val session = VaultCloudSession(HttpCloudApi(http), MemoryVault(saved), clock)
         return CloudContentSyncRepository(session, HttpSyncApi(http), HttpSpacesApi(http), spaces, store,
-            SseSpaceEvents(session, EventStream { error("not used") }, Dispatchers.Unconfined))
+            SseSpaceEvents(session, EventStream { error("not used") }, Dispatchers.Unconfined),
+            CloudCapabilitiesRepository(session, HttpCapabilitiesApi(http)))
     }
     @After fun close() = db.close()
+
+    @Test fun onlyServersThatAnnounceIconsGetTheFieldEvenOnProtocolTwo() = runBlocking {
+        val id = data.edit { addProject(spaces.first().id, "Garden").id }
+        assertEquals(SyncSpacesResult.Synced, repository().sync())
+        capabilities = """{"sync":{"protocol":2,"kinds":["project"]}}"""
+        val old = repository()
+        data.edit { renameProject(id, "Plants") }
+        assertEquals(SyncSpacesResult.Synced, old.sync())
+        assertTrue(bodies.none { "\"icon\"" in it })
+        data.edit { setProjectIcon(id, "home") }
+        assertFalse(old.observePending().first())
+
+        capabilities = """{"sync":{"protocol":2,"kinds":["project"],"project_icons":true}}"""
+        val sync = repository()
+        assertEquals(SyncSpacesResult.Synced, sync.sync())
+        val base = projects.values.single().revision
+        data.edit { setProjectIcon(id, "travel") }
+        assertTrue(sync.observePending().first())
+        assertEquals(SyncSpacesResult.Synced, sync.sync())
+        assertEquals("travel", projects.values.single().icon)
+        assertEquals(base, requests.last().projects.single().baseRevision)
+        assertFalse(sync.observePending().first())
+        data.edit { setProjectIcon(id, "") }
+        assertEquals(SyncSpacesResult.Synced, sync.sync())
+        assertTrue("\"icon\":\"\"" in bodies.last())
+        assertEquals("", projects.values.single().icon)
+        assertFalse(sync.observePending().first())
+    }
+
+    @Test fun aPhoneStartingOfflineRemembersToQueueAnIconChange() = runBlocking {
+        capabilities = """{"sync":{"protocol":2,"project_icons":true}}"""
+        val id = data.edit { addProject(spaces.first().id, "Garden").id }
+        assertEquals(SyncSpacesResult.Synced, repository().sync())
+        val restarted = repository()
+        down = true
+        assertTrue(restarted.sync() is SyncSpacesResult.Failed)
+        data.edit { setProjectIcon(id, "gift") }
+        assertTrue(restarted.observePending().first())
+        down = false
+        assertEquals(SyncSpacesResult.Synced, restarted.sync())
+        assertEquals("gift", projects.values.single().icon)
+        assertFalse(restarted.observePending().first())
+    }
+
+    @Test fun aFutureIconSurvivesARenameAndABadBackupKeyDoesNotBlockTheProject() = runBlocking {
+        capabilities = """{"sync":{"protocol":2,"project_icons":true}}"""
+        val sync = repository()
+        val project = RemoteProjectDto("p", parent.id, "Garden", parent.updatedAt, ++revision, "future-key_2")
+        projects[project.id] = project
+        assertEquals(SyncSpacesResult.Synced, sync.sync())
+        val id = data.edit { projects.single().id }
+        assertEquals("future-key_2", data.edit { project(id)!!.icon })
+        data.edit {
+            renameProject(id, "New name")
+            setProjectIcon(addProject(spaces.first().id, "From backup").id, "Bad key")
+        }
+        assertEquals(SyncSpacesResult.Synced, sync.sync())
+        val sent = requests.last().projects.associateBy { it.name }
+        assertEquals("future-key_2", sent.getValue("New name").icon)
+        assertNull(sent.getValue("From backup").icon)
+        assertFalse(sync.observePending().first())
+    }
 
     @Test fun moreThanTwoHundredLocalWritesDrainEvenAfterThePullHasNoMorePages() = runBlocking {
         data.edit { val space = spaces.first().id; repeat(205) { addProject(space, "Project $it") } }

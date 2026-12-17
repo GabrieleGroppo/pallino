@@ -11,7 +11,8 @@ import me.pallino.data.spaces.RemoteSpaces
  */
 
 /** A project here, created or changed since the account last saw it; [baseRevision] is the one it was changed from. */
-internal data class ProjectWrite(val id: String, val spaceId: String, val name: String, val updatedAt: String, val baseRevision: Long)
+internal data class ProjectWrite(val id: String, val spaceId: String, val name: String, val updatedAt: String, val baseRevision: Long,
+    val icon: String? = null)
 
 /** A project deleted here that the account may still have. */
 internal data class ProjectRemoval(val id: String, val deletedAt: String, val baseRevision: Long)
@@ -94,15 +95,16 @@ internal data class SyncRequest(
     val deletedSpaces: List<LocalDeletion> = emptyList(),
 )
 
-/** A project as the account has it. */
-internal data class RemoteProject(val id: String, val spaceId: String, val name: String, val updatedAt: String, val revision: Long)
+/** A null or absent [icon] leaves the local choice in place. An empty key explicitly removes it. */
+internal data class RemoteProject(val id: String, val spaceId: String, val name: String, val updatedAt: String, val revision: Long,
+    val icon: String? = null)
 
 /** A project the account has as deleted. */
 internal data class ProjectDeletion(val id: String, val deletedAt: String, val revision: Long)
 
 /**
  * What became of one write: [code] as the account names it, and the record as it is there after. [reason], with
- * `invalid`: the field the account refused (`name`, `updated_at`, `base_revision`).
+ * `invalid`: the field the account refused (`name`, `icon`, `updated_at`, `base_revision`).
  */
 internal data class SyncOutcome(val id: String, val code: String, val project: RemoteProject? = null, val deleted: ProjectDeletion? = null,
     val reason: String? = null, val kind: String = "project", val note: RemoteNote? = null, val noteDeleted: NoteDeletion? = null,

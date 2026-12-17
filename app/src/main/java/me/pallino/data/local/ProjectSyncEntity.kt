@@ -5,6 +5,9 @@ import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
 
+/** Whether an icon change alone is an edit for the current account, even while offline. */
+internal const val SYNC_PROJECT_ICONS = "sync_project_icons"
+
 /**
  * Stable remote identity and the latest local change; retained through deletion and retries. [error] (version 12):
  * why the account refused the project as it is (the `reason` of an `invalid` outcome, such as `name`); it isn't sent

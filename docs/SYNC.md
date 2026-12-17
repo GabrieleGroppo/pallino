@@ -33,6 +33,13 @@ separati, uno prende un numero anche sul server e l'utente sceglie se tenerli en
 L'identità di sync usa server e ID immutabile dell'account, conservato nel session vault; i vecchi vault vengono
 riallineati al successivo aggiornamento del profilo/login. Cambio account, erase e restore azzerano lo stato di sync.
 
+Con `sync.project_icons` in `GET /v1/capabilities`, il campo `icon` segue il progetto in `POST /v1/sync`.
+Room ricorda il supporto per l'account in `meta` per mettere in coda anche un cambio di sola icona offline.
+La chiave vuota toglie l'icona. Un campo assente o `null` lascia la scelta locale. Una chiave valida che l'app
+ancora non conosce resta nel progetto e viene mostrata come cartella. In caso di conflitto nome e icona seguono
+la stessa revisione. L'attivazione non riavvolge il cursore né rimanda in blocco i progetti già sincronizzati.
+Senza questa capacità il client omette il campo, anche con il protocollo 2.
+
 Il motore è `CloudContentSyncRepository`; `ContentSyncRepository` estende il contratto space per conservare i
 chiamanti esistenti. `KeepInSync` coordina apertura, login, cambiamenti locali, revisione SSE e ritorno della rete.
 `KeepSpacesInSync` resta soltanto un alias di compatibilità. Il motore serializza anche gli accessi dei worker.

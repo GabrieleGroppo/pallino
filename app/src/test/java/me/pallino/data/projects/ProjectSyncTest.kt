@@ -69,7 +69,7 @@ class ProjectSyncTest {
         assertEquals(1, db.data().projectSync().size)
     }
 
-    @Test fun anIconStaysOnThePhoneAndTheAccountsNameLeavesIt() = runBlocking {
+    @Test fun onAnOlderServerAnIconStaysOnThePhoneAndTheAccountsNameLeavesIt() = runBlocking {
         val space = setup()
         val id = data.edit { addProject(space, "Garden").id }
         assertEquals("leaf", data.edit { project(id)!!.icon })
@@ -77,7 +77,7 @@ class ProjectSyncTest {
         val p = RemoteProject(sent.single().remoteId, "remote-space", "Garden", sent.single().updatedAt, 1)
         store.apply(account, spaces.read(), sent, delta(listOf(p), outcomes = listOf(SyncOutcome(p.id, "settled", p))), false)
         assertFalse(db.data().projectSync().single().pending)
-        // a new icon is not sent: the account keeps only the name
+        // only a server that announced project_icons gets icon changes
         clock.advance(Duration.ofMinutes(1))
         data.edit { setProjectIcon(id, "home") }
         assertFalse(db.data().projectSync().single().pending)
@@ -85,6 +85,22 @@ class ProjectSyncTest {
         val renamed = p.copy(name = "Vegetable garden", revision = 2, updatedAt = clock.instant().toString())
         store.apply(account, spaces.read(), emptyList(), delta(listOf(renamed), revision = 2), false)
         assertEquals(listOf("Vegetable garden" to "home"), data.edit { projects.map { it.name to it.icon } })
+    }
+
+    @Test fun changingTheIconDuringASyncKeepsTheLaterChoicePending() = runBlocking {
+        val space = setup()
+        store.startKinds(setOf("project"), projectIcons = true)
+        val id = data.edit { addProject(space, "Garden").id }
+        val sent = store.prepare()
+        val p = RemoteProject(sent.single().remoteId, "remote-space", "Garden", sent.single().updatedAt, 1, "leaf")
+        data.edit { setProjectIcon(id, "home") }
+        store.apply(account, spaces.read(), sent, delta(listOf(p), outcomes = listOf(SyncOutcome(p.id, "settled", p))), false)
+        assertEquals("home", store.prepare().single().local!!.icon)
+        val next = store.prepare()
+        val won = p.copy(icon = "star", revision = 2)
+        store.apply(account, spaces.read(), next, delta(outcomes = listOf(SyncOutcome(p.id, "settled", won)), revision = 2), false)
+        assertEquals("star", data.edit { project(id)!!.icon })
+        assertTrue(store.prepare().isEmpty())
     }
 
     @Test fun anEditWhileTheResponseTravelsRemainsPending() = runBlocking {
@@ -163,13 +179,14 @@ class ProjectSyncTest {
         clock.advance(Duration.ofMinutes(1))
         data.edit { deleteSpace(source, target) }
         val sent = store.prepare()
-        val twin = RemoteProject("twin", "target", "Common", clock.instant().toString(), 8)
+        val twin = RemoteProject("twin", "target", "Common", clock.instant().toString(), 8, icon = "star")
         val gone = ProjectDeletion(known.id, clock.instant().toString(), 7)
         val snapshot = SyncResponseDto(listOf(SpaceDto("target", "Destination", 2, updatedAt = clock.instant().toString())), listOf(TombstoneDto("remote-space", clock.instant().toString())))
         store.apply(account, spaces.read(), sent, delta(listOf(twin), listOf(gone), listOf(SyncOutcome(known.id, "joined", twin)), snapshot, revision = 8), false)
         assertEquals(id, data.edit { projects.single().id })
         assertEquals(id, data.edit { task(task)!!.projectId })
         assertEquals("twin", db.data().projectSync().single().remoteId)
+        assertEquals("star", data.edit { project(id)!!.icon })
         assertFalse(db.data().projectSync().single().pending)
         assertTrue(data.edit { trash.none { it.projects.isNotEmpty() } })
     }

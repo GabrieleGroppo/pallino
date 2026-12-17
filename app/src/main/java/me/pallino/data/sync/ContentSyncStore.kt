@@ -25,9 +25,10 @@ internal interface ContentSyncStore {
     /**
      * The contents this phone keeps in step from now on ([kinds]: `project`, `note`, `task`). One it didn't keep before was
      * skipped by the pages already applied: the cursor goes back to the start, so that the next sync brings it whole,
-     * as a first sync does (nothing here is touched, nothing is sent until it has come).
+     * as a first sync does (nothing here is touched, nothing is sent until it has come). [projectIcons] changes
+     * which local edits are sent, without rewinding the cursor.
      */
-    suspend fun startKinds(kinds: Set<String>)
+    suspend fun startKinds(kinds: Set<String>, projectIcons: Boolean)
 
     /**
      * The note changes to send, each with its ids on the account; notes never sent get their bookkeeping, and an id the
