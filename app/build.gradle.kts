@@ -121,6 +121,7 @@ android {
     // the exported schemas, for MigrationTestHelper in the unit tests: Robolectric reads the debug variant's assets
     // (a few KB in the debug APK, none in the release one)
     sourceSets.getByName("debug").assets.srcDir("$projectDir/schemas")
+    sourceSets.getByName("test").resources.directories.add("$rootDir/core/contracts")
 }
 
 kotlin {
@@ -130,6 +131,7 @@ kotlin {
 }
 
 dependencies {
+    implementation(project(":core"))
     implementation(libs.coil.compose)
     implementation(libs.coil.network)
     implementation(libs.jsoup)

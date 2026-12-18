@@ -14,6 +14,9 @@ cosa manca è in [BACKLOG.md](BACKLOG.md) e [BETA.md](BETA.md).
   `alle 17`, `alle ore 18.30`, `alle 5 di pomeriggio` (un'ora da 1 a 6 da sola è di pomeriggio: `alle 5` sono le 17),
   `entro venerdì` / `scadenza venerdì`, i luoghi noti con `a`, `al`, `alla`, `all'`, `in`, `presso`; e i promemoria:
   `;domani mattina`, `;stasera`, `;venerdì alle 18`. Un orario o un giorno che non esiste (`17:75`, `25:00`, `31/02`) resta nel titolo.
+  Puoi indicare anche l’anno nella data o nella scadenza, per esempio `Pagare entro 31/12/2028`.
+  Senza anno, `31/12` indica il prossimo 31 dicembre, oggi compreso. La seconda scadenza e i promemoria
+  impossibili come `;18:75` restano nel titolo. Dopo `in` vengono riconosciuti solo i luoghi salvati.
   L'interfaccia resta in inglese.
 - **Parti del giorno**: `domani mattina` / `tomorrow morning`, `venerdì pomeriggio` / `friday afternoon`,
   `domani sera` / `tomorrow evening` danno alla task l'ora della parte del giorno: 10:00, 16:00 e 21:00 di default,

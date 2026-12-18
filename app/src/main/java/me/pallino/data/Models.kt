@@ -127,13 +127,13 @@ data class Task(
 const val MAX_TASK_LEVELS = 2
 
 /** The longest a task can take ([Task.duration]), in minutes: a day. Longer is no block of a day. */
-const val MAX_DURATION_MINUTES = 24 * 60
+const val MAX_DURATION_MINUTES = me.pallino.data.tasks.MAX_DURATION_MINUTES
 
 /** Tags of a task, note or list: three at most. */
-const val MAX_TAGS = 3
+const val MAX_TAGS = me.pallino.data.tasks.MAX_TAGS
 
 /** [tags] without repeats (whatever the case), the first [MAX_TAGS] of them: the ones written later are left out. */
-fun capTags(tags: List<String>): List<String> = tags.distinctBy { it.lowercase() }.take(MAX_TAGS)
+fun capTags(tags: List<String>): List<String> = me.pallino.data.tasks.capTags(tags)
 
 /** [this] with its lines ending in "\n", the only end what reads a note knows: text from Windows ends in "\r\n". */
 fun String.withPlainLineEnds(): String = if ('\r' in this) replace("\r\n", "\n").replace('\r', '\n') else this
@@ -191,7 +191,7 @@ data class Person(val name: String, val role: String = "")
 data class RemovedPerson(val space: SpaceId, val person: Person, val at: Int, val taskIds: List<TaskId>)
 
 /** [Task.who] for a task assigned to you; otherwise it is a person's name, or empty for nobody. */
-const val ME = "me"
+const val ME = me.pallino.data.tasks.ME
 
 /** Who a task is for, to show: "you", or the person's name. */
 fun whoLabel(who: String): String = if (who == ME) "you" else who

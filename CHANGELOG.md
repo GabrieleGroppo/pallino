@@ -18,6 +18,13 @@ Tests, docs, refactors and CI get no line.
 
 ## [Unreleased]
 
+### Fixed
+
+- Add keeps the year in dates such as `31/12/2028`, including deadlines and dates picked from the calendar.
+  An extra deadline stays in the title.
+- Add leaves invalid times and reminders such as `13pm` and `;18:75` in the title. It recognises a place after
+  `in` only when saved, so “Hand in homework” and “Scrivere in inglese” keep all their words.
+
 ## [0.29.0] - 2026-12-17
 
 ### Added
