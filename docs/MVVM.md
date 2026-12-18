@@ -883,6 +883,17 @@ Punto 9 di `docs/PERFORMANCE.md`: ciò che `RoomStore` carica per una modifica o
 
 Il [modulo Kotlin Multiplatform](../core/README.md) contiene le regole di lettura e riscrittura del testo.
 Android passa l’ora locale, le preferenze e le funzioni di calendario tramite `logic/tasks/TaskParse` e
-`AddConversions`. La risoluzione di persone e progetti, il salvataggio e il completamento restano nei client.
+`AddConversions`. I client risolvono persone e progetti e salvano il risultato.
 `TaskParseTest` verifica le regole su JVM e JS. `AddContractTest` legge gli stessi esempi della suite web.
-L’AVD `Pixel_10` non è disponibile su questa macchina, quindi manca la verifica su quel dispositivo.
+
+## Ricorrenze e abitudini condivise (18 dicembre 2026)
+
+`logic/recurrence` in `:core` calcola la prossima data, la serie e lo spostamento delle sottoattività.
+`data/Recurrence` traduce tra giorni locali e `java.time` mantenendo i modelli e i codec esistenti.
+`DataEditor` legge il giorno una sola volta, completa prima le figlie e salva l’intero gruppo insieme.
+`RecurrenceContractTest` usa gli stessi casi del web. `HabitsTest` verifica due riaperture di Room e Undo.
+
+Prova su AVD temporaneo `Pixel_10` con il profilo ufficiale Pixel 10, API 37 e Play debug 0.29.0 (35).
+Aggiunta offline di `Routine every day`, due completamenti e Undo del secondo. Dopo il riavvio
+la task compare una volta sola per domani. Controllati schermate e registro dei crash, nessun crash
+di Pallino. L’AVD temporaneo è stato eliminato insieme ai dati della prova.

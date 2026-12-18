@@ -43,7 +43,8 @@ import me.pallino.data.settings.NotesLayout
 import me.pallino.data.settings.QuickToggleOrder
 import me.pallino.data.settings.SavedNoteFilters
 import java.time.LocalTime
-import java.time.temporal.ChronoUnit
+import me.pallino.logic.tasks.asDate
+import me.pallino.logic.tasks.epochDay
 import java.util.Locale
 import me.pallino.data.calendar.CalendarId
 import org.json.JSONArray
@@ -1707,11 +1708,11 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
 
     /** Completes this occurrence; a habit stays open with the same id and its next date. */
     fun setDone(id: TaskId) {
-        if (completeOccurrence(id)) saveTasks()
+        if (completeOccurrence(id, currentDay())) saveTasks()
     }
 
     /** Mutates one occurrence in memory; tree completion persists the whole change together. */
-    private fun completeOccurrence(id: TaskId): Boolean {
+    private fun completeOccurrence(id: TaskId, today: LocalDate): Boolean {
         val t = task(id) ?: return false
         if (t.done) return false
         val i = tasks.indexOfFirst { it.id == id }
@@ -1719,22 +1720,18 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
         if (r == null) {
             tasks[i] = t.copy(done = true, started = false)
         } else {
-            val today = currentDay()
-            val scheduled = t.day ?: today
-            val next = r.next(scheduled, today)
-            tasks[i] = t.copy(
-                day = next, done = false, started = false,
-                habit = t.habit.completed(r, scheduled, today),
-                // Absolute reminders belong to this occurrence; relative ones follow the next date.
-                reminders = t.reminders.filterIsInstance<Reminder.Before>(),
+            val plan = r.complete(t.day ?: today, today, t.habit)
+            fun reopen(task: Task, day: Int?) = task.copy(
+                day = day?.asDate(), done = false, started = false,
+                reminders = task.reminders.filterIsInstance<Reminder.Before>(),
             )
-            // Non-recurring subtasks start again with their parent; independent habits keep their own cadence.
-            val shift = ChronoUnit.DAYS.between(scheduled, next)
+            tasks[i] = reopen(t, plan.day).copy(
+                habit = plan.habit.asHabit(), recurrence = r.copy(anchorDay = plan.anchorDay),
+            )
             tasks.forEachIndexed { j, child ->
-                if (child.parentId == id && child.recurrence == null) tasks[j] = child.copy(
-                    done = false, started = false, day = child.day?.plusDays(shift),
-                    reminders = child.reminders.filterIsInstance<Reminder.Before>(),
-                )
+                if (child.parentId == id) plan.resetChild(child.day?.epochDay(), child.recurrence != null) { day ->
+                    tasks[j] = reopen(child, day)
+                }
             }
         }
         return true
@@ -1916,7 +1913,8 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
     fun completeTree(id: TaskId) {
         // Children first, so a recurring parent can reset them for the next occurrence.
         var changed = false
-        (descendants(id).map { it.id }.reversed() + id).forEach { if (completeOccurrence(it)) changed = true }
+        val today = currentDay()
+        (descendants(id).map { it.id }.reversed() + id).forEach { if (completeOccurrence(it, today)) changed = true }
         if (changed) saveTasks()
     }
 

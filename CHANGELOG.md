@@ -20,6 +20,7 @@ Tests, docs, refactors and CI get no line.
 
 ### Fixed
 
+- Habit totals and streaks stay at the maximum supported count instead of rolling over to a negative number.
 - Add keeps the year in dates such as `31/12/2028`, including deadlines and dates picked from the calendar.
   An extra deadline stays in the title.
 - Add leaves invalid times and reminders such as `13pm` and `;18:75` in the title. It recognises a place after

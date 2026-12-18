@@ -1,8 +1,8 @@
 # Piano di migrazione del core di Pallino
 
-Piano del 17 dicembre 2026, aggiornato per l’integrazione di Add nei rami `dev` di `pallino` e `pallino-web`.
+Piano del 17 dicembre 2026, aggiornato il 18 dicembre dopo la migrazione di Add e delle regole delle ricorrenze.
 
-**Decisione proposta.** Consolidare Add e migrare per prime le regole che determinano cosa succede quando si completa una task ricorrente. Dopo i promemoria fare un primo bilancio. Procedere sugli altri domini solo se i vantaggi giustificano il costo della migrazione e i tempi restano entro i limiti concordati.
+Il prossimo passo riguarda promemoria e scadenze. Dopo i promemoria fare un primo bilancio. Procedere sugli altri domini solo se i vantaggi giustificano il costo della migrazione e i tempi restano entro i limiti concordati.
 
 ## Punto di partenza
 
@@ -10,9 +10,15 @@ Il [modulo Kotlin Multiplatform](../core/README.md) compila lo stesso parser per
 
 Il client web usa l'ultima esportazione. Una modifica Kotlin raggiunge il browser dopo una nuova esportazione e una nuova build web. Il target iOS è ancora da configurare. Per ora bastano i repository esistenti, con il modulo in `pallino`, Svelte in `pallino-web` e il server in `pallino-cloud`.
 
-## Primo caso da risolvere
+## Checkpoint della fase 1 · 18 dicembre 2026
 
-Una task contiene sia `tomorrow morning` sia `every friday`, una scadenza per domani alle 19 e un promemoria `;1h`. Con le impostazioni predefinite, i due parser web concordano sui 16 campi confrontati in Chromium e Firefox. Simulando il completamento nel giorno previsto con la funzione web `completeOccurrence`, si ottiene quanto segue.
+Il [contratto delle ricorrenze](../core/contracts/recurrence.json) definisce 22 esempi per Android, Kotlin/JS e TypeScript. La regola condivisa calcola data, serie, record e spostamento delle figlie senza ricorrenza propria. L’interfaccia web usa il motore selezionato anche per il calendario e per il completamento. Ogni client applica il risultato in un’unica operazione e gestisce Undo. Restano invariati schema Room 16, backup e protocollo di sincronizzazione.
+
+Oltre agli esempi comuni, i test confrontano 50.000 combinazioni con `java.time`, verificano sul web fine mese e giorni lavorativi per un ciclo gregoriano di 400 anni e simulano un errore a metà della scrittura SQLite. Su Android la prova con Room verifica due riaperture e il ripristino di task, collegamenti e promemoria. Vedi anche [la prova sul dispositivo](MVVM.md#ricorrenze-e-abitudini-condivise-18-dicembre-2026).
+
+## Caso ancora da decidere
+
+Una task contiene sia `tomorrow morning` sia `every friday`, una scadenza per domani alle 19 e un promemoria `;1h`. Con le impostazioni predefinite, i due parser web concordano. Il confronto in Add ora mostra anche la seconda data prevista se la task viene completata in tempo. Simulando il completamento nel giorno previsto con la funzione web `completeOccurrence`, si ottiene quanto segue.
 
 | Giorno di inserimento | Prima occorrenza | Dopo il completamento | Scadenza |
 |---|---|---|---|
@@ -31,7 +37,7 @@ Una riga può richiedere più branch brevi `feature/*` da `dev`. Ogni passaggio 
 | Fase | Cosa condividere | Prova per chiudere la fase |
 |---|---|---|
 | 0 · Consolidare Add | Identificare la revisione del core, produrre JS, tipi e casi assieme. Verificare anche la task salvata, le azioni sulle date, gli intervalli di testo e l'assegnatario risolto. | Riprodurre i tre giorni sopra. Coprire la scelta di prodotto concordata e i promemoria fuori intervallo. Salvare da Add, calendario e note, riaprire offline e annullare una volta. |
-| 1 · Ricorrenze e abitudini | Estrarre prima il calcolo della prossima data e della serie da `data/Recurrence.kt` e `logic/tasks/recurrence.ts`. Poi estrarre le modifiche a task e figli da `DataEditor.completeOccurrence` e `logic/tasks/tasks.ts`. | Confrontare 31 gennaio → febbraio → 31 marzo, 29 febbraio, weekend, anticipi e ritardi, cadenza fissa e dal completamento, figlie indipendenti, serie e record. Stesso ID, stessi collegamenti, una sola transazione e annullamento completo. |
+| 1 · Ricorrenze e abitudini | Estrarre prima il calcolo della prossima data e della serie da `data/Recurrence.kt` e `logic/tasks/recurrence.ts`. Poi estrarre le modifiche a task e figli da `DataEditor.completeOccurrence` e `logic/tasks/completion.ts`. | Confrontare 31 gennaio → febbraio → 31 marzo, 29 febbraio, weekend, anticipi e ritardi, cadenza fissa e dal completamento, figlie indipendenti, serie e record. Stesso ID, stessi collegamenti, una sola transazione e annullamento completo. |
 | 2 · Promemoria e scadenze | Condividere il calcolo degli istanti locali, gli anticipi, i destinatari e la deduplicazione. Distinguere il promemoria relativo da quello assoluto. | Su task alle 10 con scadenza alle 19, `;1h` vale le 9. Verificare task altrui, nessun assegnatario, mezzanotte, ora legale e riavvio. I sistemi operativi e il browser gestiscono la consegna. |
 | 3 · Tidy | Condividere il confronto tra testo, regole e risposta AI già ricevuta, oltre alla ricostruzione delle parole di Add. | Riprodurre risposte registrate senza richieste reali. Confrontare conflitti, progetto, data, scadenza, anteprima e ripristino del testo originale. |
 | 4 · Task nelle note e liste | Prima riferimenti alle task e testo delle checklist, poi riordino, tag, titoli e template. Lasciare l'editor e il disegno dei blocchi al client. | Una nota con collegamenti mantiene ID, ordine e testo dopo spunta, spostamento, annullamento e riapertura. Provare note da 150 KB e caratteri Unicode. |
@@ -70,8 +76,8 @@ Una prova separata ha coperto sette combinazioni di testo e luoghi salvati, con 
 - Rispettare il limite web di 200 KiB gzip di JS iniziale. La build sperimentale misura 197,9 KiB, con circa 30 kB gzip di Kotlin a richiesta. Misurare anche il primo uso a freddo e il totale scaricato. Prima di attivare Kotlin per impostazione predefinita, dimostrare che Add resta disponibile offline dal primo avvio della PWA installata.
 - Ripetere le prove con ordine alternato, stessa macchina e stessi dati. Registrare mediana, 95° percentile delle interazioni reali, memoria e blocchi lunghi. Indagare una regressione ripetibile superiore al 10% nel percorso completo. Per Add usare come ulteriore segnale un aumento di oltre 0,2 ms per carattere in condizioni normali. Questi due valori sono proposte da tarare.
 - Applicare gli obiettivi web esistenti per lista pronta da cache sotto 1 secondo, filtro sotto 100 ms e intervalli fra frame durante la scrittura entro 50 ms. Se la versione attuale supera una soglia, registrare il dato e isolare la causa prima di promuovere il nuovo core. Su liste grandi passare solo i campi necessari e confrontare elaborazione in blocco e worker.
-- Prima della promozione provare l'app su `Pixel_10`, con screenshot e controllo crash. L'AVD previsto era assente durante la prova di integrazione. Le prove automatiche JVM e browser non coprono questa verifica.
+- Prima della promozione provare l'app su `Pixel_10`, con screenshot e controllo crash. Per la fase 1 è stato usato un AVD temporaneo con il profilo ufficiale Pixel 10. Le prove automatiche JVM e browser non coprono questa verifica.
 
 ## Prossimo incremento consigliato
 
-Preparare `core/contracts/recurrence.json` con i casi della fase 1 e gli stati attesi prima e dopo il completamento. Implementare prima il calcolo isolato della prossima data. Confrontarlo con Android e TypeScript, lasciando intatte le scritture. Collegare le statistiche e le modifiche alle task solo dopo aver verificato le date. Il primo punto di decisione è se il risultato per la seconda occorrenza è quello che l'utente si aspetta.
+Definire un contratto per gli istanti dei promemoria prima di spostare il calcolo nel core. Coprire un anticipo che supera la mezzanotte, cambi di ora legale, destinatari diversi, scadenze fisse e riavvio. La consegna rimane nei client. La scelta sul conflitto tra data esplicita e giorno settimanale resta separata.
