@@ -54,6 +54,26 @@
 		}
 	}
 
+	// Only a change to the saved names (e.g. signing in) should replace an edit in progress.
+	const savedFirst = $derived(s.settings.firstName);
+	const savedLast = $derived(s.settings.lastName);
+	let firstName = $derived(savedFirst);
+	let lastName = $derived(savedLast);
+	const nameError = $derived(!firstName.trim() ? 'Enter a first name.' : signedIn && !lastName.trim() ? 'Pallino Cloud requires a last name.' : '');
+	const canSaveName = $derived(!busy && !nameError && (firstName.trim() !== savedFirst || lastName.trim() !== savedLast));
+
+	function saveName(e: SubmitEvent) {
+		e.preventDefault();
+		if (!canSaveName) return;
+		const first = firstName.trim();
+		const last = lastName.trim();
+		void run('Save name', async () => {
+			await vm.update((x) => ({ ...x, firstName: first, lastName: last }));
+			if (signedIn) void app.cloud.syncNow();
+			return signedIn ? 'Name saved in this browser' : 'Name saved';
+		});
+	}
+
 	// Add's "Profile" link for Tidy comes here: to its section
 	onMount(() => {
 		if (location.hash === '#tidy') void tick().then(() => document.getElementById('tidy')?.scrollIntoView({ block: 'start' }));
@@ -117,15 +137,12 @@
 	<div class="scroll">
 		<section>
 			<h2>You</h2>
-			<div class="row2">
-				<label
-					>First name<input
-						value={s.settings.firstName}
-						onchange={(e) => vm.update((x) => ({ ...x, firstName: e.currentTarget.value.trim() || x.firstName }))}
-					/></label
-				>
-				<label>Last name<input value={s.settings.lastName} onchange={(e) => vm.update((x) => ({ ...x, lastName: e.currentTarget.value.trim() }))} /></label>
-			</div>
+			<form class="name-form" onsubmit={saveName}>
+				<label>First name<input autocomplete="given-name" required maxlength={signedIn ? 100 : undefined} bind:value={firstName} /></label>
+				<label>Last name<input autocomplete="family-name" required={signedIn} maxlength={signedIn ? 100 : undefined} bind:value={lastName} /></label>
+				<button class="secondary" type="submit" disabled={!canSaveName}><Icon name="check" size={18} />Save name</button>
+			</form>
+			{#if nameError}<p class="help error" role="alert">{nameError}</p>{/if}
 		</section>
 
 		<CloudSection />
@@ -538,11 +555,25 @@
 		color: var(--text);
 		outline-offset: -1px;
 	}
-	.row2,
+	.name-form,
 	.row3 {
 		display: grid;
-		grid-template-columns: repeat(2, minmax(0, 1fr));
 		gap: 12px;
+	}
+	.name-form {
+		grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
+		align-items: end;
+	}
+	.name-form button {
+		justify-content: center;
+	}
+	.name-form button:enabled {
+		background: var(--accent);
+		border-color: var(--accent);
+		color: var(--on-accent);
+	}
+	.name-form button:disabled {
+		opacity: 0.55;
 	}
 	.row3 {
 		grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -749,7 +780,7 @@
 			flex: 1;
 		}
 		.row3,
-		.row2 {
+		.name-form {
 			grid-template-columns: minmax(0, 1fr);
 		}
 	}
