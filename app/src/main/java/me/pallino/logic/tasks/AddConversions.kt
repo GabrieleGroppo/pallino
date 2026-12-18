@@ -2,9 +2,8 @@ package me.pallino.logic.tasks
 
 import me.pallino.data.Recurrence
 import me.pallino.data.Reminder
-import me.pallino.data.RepeatUnit
 import me.pallino.logic.add.AddCalendar
-import me.pallino.logic.add.Recurrence as CoreRecurrence
+import me.pallino.logic.recurrence.Recurrence as CoreRecurrence
 import me.pallino.logic.add.Reminder as CoreReminder
 import me.pallino.logic.dateLabel
 import java.time.DateTimeException
@@ -42,4 +41,4 @@ internal fun CoreReminder.asReminder(): Reminder = when (this) {
 }
 
 internal fun CoreRecurrence.asRecurrence() =
-    Recurrence(RepeatUnit.valueOf(unit.name), interval, fromCompletion, anchorDay)
+    Recurrence(unit, interval, fromCompletion, anchorDay)

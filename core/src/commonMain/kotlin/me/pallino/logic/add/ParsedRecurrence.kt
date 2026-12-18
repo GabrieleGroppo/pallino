@@ -1,6 +1,9 @@
 // Adapted from Pallino Android (a591c29), AGPL-3.0-or-later. See LICENSE.
 package me.pallino.logic.add
 
+import me.pallino.logic.recurrence.Recurrence
+import me.pallino.logic.recurrence.RepeatUnit
+
 /** A recognised repeat phrase. Masked before dates are parsed, so `every Monday` is one token. */
 data class ParsedRecurrence(val rule: Recurrence, val range: IntRange, val weekday: String? = null) {
     fun first(today: Int, calendar: AddCalendar): Int =

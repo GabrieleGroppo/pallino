@@ -1,12 +1,25 @@
 package me.pallino.data
 
 import org.json.JSONObject
-import java.time.DayOfWeek
+import me.pallino.logic.recurrence.HabitProgress as SharedHabit
+import me.pallino.logic.recurrence.Recurrence as SharedRule
+import me.pallino.logic.recurrence.RecurrenceCalendar
+import me.pallino.logic.recurrence.visibleStreak
+import me.pallino.logic.tasks.asDate
+import me.pallino.logic.tasks.epochDay
 import java.time.LocalDate
-import java.time.temporal.ChronoUnit
+import java.time.YearMonth
 
-/** Calendar periods, or Monday to Friday. */
-enum class RepeatUnit(val label: String) { Day("day"), Week("week"), Month("month"), Year("year"), Weekday("weekday") }
+typealias RepeatUnit = me.pallino.logic.recurrence.RepeatUnit
+
+private val calendar = RecurrenceCalendar(
+    monthIndex = { it.asDate().let { date -> date.year * 12 + date.monthValue - 1 } },
+    dayOfMonth = { it.asDate().dayOfMonth },
+    inMonth = { index, day ->
+        val month = YearMonth.of(index.floorDiv(12), index.mod(12) + 1)
+        month.atDay(minOf(day, month.lengthOfMonth())).epochDay()
+    },
+)
 
 /** [fromCompletion] is Todoist's `every!`; otherwise the next date follows the scheduled date. */
 data class Recurrence(
@@ -16,49 +29,16 @@ data class Recurrence(
     /** Keeps the 31st (and February 29) after a shorter month. Filled in when the rule is saved. */
     val anchorDay: Int? = null,
 ) {
-    init {
-        require(interval in 1..999)
-        require(anchorDay == null || anchorDay in 1..31)
-        require(unit != RepeatUnit.Weekday || interval == 1)
-    }
+    private val rule = SharedRule(unit, interval, fromCompletion, anchorDay)
+    val label: String get() = rule.label
 
-    val label: String get() = (if (unit == RepeatUnit.Weekday) "Every weekday" else
-        "Every " + (if (interval == 1) "" else "$interval ") + unit.label + (if (interval == 1) "" else "s")) +
-        if (fromCompletion) " after completion" else ""
+    fun first(today: LocalDate): LocalDate = rule.first(today.epochDay()).asDate()
 
-    /** First scheduled day, today unless the rule only allows weekdays. */
-    fun first(today: LocalDate): LocalDate = if (unit == RepeatUnit.Weekday) weekdayOnOrAfter(today) else today
+    fun next(scheduled: LocalDate, completed: LocalDate): LocalDate =
+        rule.next(scheduled.epochDay(), completed.epochDay(), calendar).asDate()
 
-    /** Strictly after completion for a fixed schedule; missed dates are skipped without creating tasks. */
-    fun next(scheduled: LocalDate, completed: LocalDate): LocalDate {
-        if (unit == RepeatUnit.Weekday) return weekdayOnOrAfter(maxOf(scheduled, completed).plusDays(1))
-        val base = if (fromCompletion) completed else scheduled
-        val anchor = if (fromCompletion) completed.dayOfMonth else anchorDay ?: scheduled.dayOfMonth
-        fun at(n: Long): LocalDate = when (unit) {
-            RepeatUnit.Day -> base.plusDays(n * interval)
-            RepeatUnit.Week -> base.plusWeeks(n * interval)
-            RepeatUnit.Month -> base.plusMonths(n * interval).let { it.withDayOfMonth(minOf(anchor, it.lengthOfMonth())) }
-            RepeatUnit.Year -> base.plusYears(n * interval).let { it.withDayOfMonth(minOf(anchor, it.lengthOfMonth())) }
-            RepeatUnit.Weekday -> error("Handled above")
-        }
-        val elapsed = when (unit) {
-            RepeatUnit.Day -> ChronoUnit.DAYS.between(base, completed)
-            RepeatUnit.Week -> ChronoUnit.WEEKS.between(base, completed)
-            RepeatUnit.Month -> ChronoUnit.MONTHS.between(base.withDayOfMonth(1), completed.withDayOfMonth(1))
-            RepeatUnit.Year -> (completed.year - base.year).toLong()
-            RepeatUnit.Weekday -> 0L
-        }
-        var n = maxOf(1L, elapsed / interval)
-        var next = at(n)
-        while (!next.isAfter(completed)) next = at(++n)
-        return next
-    }
-}
-
-private fun weekdayOnOrAfter(date: LocalDate): LocalDate = when (date.dayOfWeek) {
-    DayOfWeek.SATURDAY -> date.plusDays(2)
-    DayOfWeek.SUNDAY -> date.plusDays(1)
-    else -> date
+    internal fun complete(scheduled: LocalDate, today: LocalDate, previous: HabitProgress) =
+        rule.complete(scheduled.epochDay(), today.epochDay(), previous.shared(), calendar)
 }
 
 /** Bounded habit statistics: completing a habit never accumulates extra task rows. */
@@ -69,16 +49,13 @@ data class HabitProgress(
     val lastCompleted: LocalDate? = null,
     val lastScheduled: LocalDate? = null,
 ) {
-    fun completed(rule: Recurrence, scheduled: LocalDate, today: LocalDate): HabitProgress {
-        val consecutive = lastScheduled != null && lastCompleted != null &&
-            rule.next(lastScheduled, lastCompleted) == scheduled && !today.isAfter(scheduled)
-        val nextStreak = if (consecutive) streak + 1 else 1
-        return HabitProgress(total + 1, nextStreak, maxOf(best, nextStreak), today, scheduled)
-    }
+    internal fun shared() = SharedHabit(total, streak, best, lastCompleted?.epochDay(), lastScheduled?.epochDay())
 }
 
-/** No streak while the current occurrence is overdue; its best and total are never lost. */
-fun Task.currentStreak(today: LocalDate): Int = if (day?.isBefore(today) == true && !done) 0 else habit.streak
+internal fun SharedHabit.asHabit() =
+    HabitProgress(total, streak, best, lastCompleted?.asDate(), lastScheduled?.asDate())
+
+fun Task.currentStreak(today: LocalDate): Int = visibleStreak(habit.streak, day?.epochDay(), done, today.epochDay())
 
 /** JSON shared by SQLite and backups; missing fields in older files mean an ordinary task. */
 object RecurrenceCodec {

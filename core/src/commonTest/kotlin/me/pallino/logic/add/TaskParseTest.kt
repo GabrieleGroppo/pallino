@@ -1,5 +1,6 @@
 package me.pallino.logic.add
 
+import me.pallino.logic.recurrence.RepeatUnit
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull

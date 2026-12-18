@@ -1,13 +1,12 @@
 // Adapted from Pallino Android (a591c29), AGPL-3.0-or-later. See LICENSE.
 package me.pallino.logic.add
 
+import me.pallino.logic.recurrence.dayOfWeek
+
 internal const val NUMERIC_DAY = "(?<![\\p{N}/])\\d{1,2}/\\d{1,2}(?:/\\d{4})?(?![\\p{N}/])"
 private val dayMonth = Regex("(\\d{1,2})/(\\d{1,2})(?:/(\\d{4}))?")
 private val spaces = Regex("\\s+")
 private val nextWord = Regex("^next\\s+|^(?:il\\s+|la\\s+)?prossim[oa]\\s+|\\s+prossim[oa]$")
-
-// ISO weekday (Monday = 1). Epoch day zero was Thursday.
-internal fun dayOfWeek(day: Int) = (day + 3).mod(7) + 1
 
 /** Calendar primitives belong to the host. A day is counted from 1970-01-01 in local time. */
 class AddCalendar(

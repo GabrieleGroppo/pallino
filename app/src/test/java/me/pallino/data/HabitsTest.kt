@@ -9,6 +9,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import java.time.Clock
+import java.time.ZoneOffset
 import java.time.LocalDate
 import java.time.LocalDateTime
 
@@ -68,6 +70,47 @@ class HabitsTest {
         assertEquals(1, store.task(independent.id)!!.habit.total)
         store.restoreTasks(before)
         assertEquals(before, store.tasks.toList())
+    }
+
+    @Test fun monthEndTreeSurvivesTwoReopensAndUndo() {
+        val jan = LocalDate.of(2027, 1, 31)
+        val feb = LocalDate.of(2027, 2, 28)
+        fun clock(day: LocalDate) = Clock.fixed(day.atStartOfDay().toInstant(ZoneOffset.UTC), ZoneOffset.UTC)
+        val db = testPersistence(context)
+        val store = editor(db, clock(jan))
+        val project = store.addProject(sid(0), "Cycle")
+        val note = store.addNote(Note(NoteId(""), sid(0), "Cycle", "Notes"))
+        val reminders = listOf(Reminder.At(jan.atTime(8, 0)), Reminder.Before(60))
+        val parent = store.addTask(Task(tid(0), sid(0), "Close", day = jan, recurrence = Recurrence(RepeatUnit.Month),
+            noteId = note.id, projectId = project.id, deadline = jan.plusDays(3), reminders = reminders, started = true))
+        val child = store.addSubtask(parent.id, Task(tid(0), sid(0), "Line", day = jan.minusDays(1), reminders = reminders))!!
+        val other = store.addSubtask(parent.id, Task(tid(0), sid(0), "Independent", day = jan, recurrence = Recurrence()))!!
+        store.completeTree(parent.id)
+        db.close()
+
+        val again = testPersistence(context)
+        val reopened = editor(again, clock(feb))
+        val before = reopened.tasks.toList()
+        assertEquals(3, before.size)
+        val t = reopened.task(parent.id)!!
+        assertEquals(feb, t.day)
+        assertEquals(jan.plusDays(3), t.deadline)
+        assertEquals(note.id, t.noteId)
+        assertEquals(project.id, t.projectId)
+        assertEquals(listOf(Reminder.Before(60)), t.reminders)
+        assertEquals(feb.minusDays(1), reopened.task(child.id)!!.day)
+        assertFalse(reopened.task(child.id)!!.done)
+        assertEquals(jan.plusDays(1), reopened.task(other.id)!!.day)
+        reopened.setDone(t.id)
+        assertEquals(LocalDate.of(2027, 3, 31), reopened.task(t.id)!!.day)
+        assertEquals(2, reopened.task(t.id)!!.habit.streak)
+        assertEquals(1, reopened.task(other.id)!!.habit.total)
+        reopened.restoreTasks(before)
+        again.close()
+
+        val restored = testPersistence(context)
+        assertEquals(before, editor(restored, clock(feb)).tasks.toList())
+        restored.close()
     }
 
     @Test fun removingTheRuleLetsTheHabitFinishPermanently() {
