@@ -11,6 +11,7 @@ import me.pallino.data.tasks.TaskRepository
 import me.pallino.data.tasks.Proposed
 import kotlinx.coroutines.flow.Flow
 import java.time.LocalDateTime
+import java.time.ZonedDateTime
 
 /** [TaskRepository] on the [RoomStore] the screens not yet moved still use: the same lists, the same rules. */
 class RoomTaskRepository(private val data: RoomStore) : TaskRepository {
@@ -28,7 +29,7 @@ class RoomTaskRepository(private val data: RoomStore) : TaskRepository {
     override suspend fun setStarted(id: TaskId, started: Boolean) = data.edit { setStarted(id, started) }
     override suspend fun moveToTomorrow(id: TaskId) = data.edit { moveToTomorrow(id) }
     override suspend fun remindAgain(id: TaskId, at: LocalDateTime) = data.edit { remindAgain(id, at) }
-    override suspend fun dropPastReminders(now: LocalDateTime) = data.edit { dropPastReminders(now) }
+    override suspend fun dropPastReminders(now: ZonedDateTime) = data.edit { dropPastReminders(now) }
     override suspend fun setParent(child: TaskId, parent: TaskId?) = data.edit { setParent(child, parent) }
     override suspend fun attachToNote(task: TaskId, note: NoteId?) = data.edit { attachTask(task, note) }
     override suspend fun delete(id: TaskId) = data.edit { deleteTask(id) }

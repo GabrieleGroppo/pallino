@@ -1,8 +1,8 @@
 # Piano di migrazione del core di Pallino
 
-Piano del 17 dicembre 2026, aggiornato il 18 dicembre dopo la migrazione di Add e delle regole delle ricorrenze.
+Piano del 17 dicembre 2026, aggiornato il 18 dicembre dopo la migrazione di Add, ricorrenze, promemoria e scadenze.
 
-Il prossimo passo riguarda promemoria e scadenze. Dopo i promemoria fare un primo bilancio. Procedere sugli altri domini solo se i vantaggi giustificano il costo della migrazione e i tempi restano entro i limiti concordati.
+Il prossimo passo proposto riguarda Tidy. Sul web Kotlin/JS rimane facoltativo. Prima di cambiare il motore predefinito vanno verificati il primo uso offline e i tempi sulle liste grandi.
 
 ## Punto di partenza
 
@@ -15,6 +15,14 @@ Il client web usa l'ultima esportazione. Una modifica Kotlin raggiunge il browse
 Il [contratto delle ricorrenze](../core/contracts/recurrence.json) definisce 22 esempi per Android, Kotlin/JS e TypeScript. La regola condivisa calcola data, serie, record e spostamento delle figlie senza ricorrenza propria. L’interfaccia web usa il motore selezionato anche per il calendario e per il completamento. Ogni client applica il risultato in un’unica operazione e gestisce Undo. Restano invariati schema Room 16, backup e protocollo di sincronizzazione.
 
 Oltre agli esempi comuni, i test confrontano 50.000 combinazioni con `java.time`, verificano sul web fine mese e giorni lavorativi per un ciclo gregoriano di 400 anni e simulano un errore a metà della scrittura SQLite. Su Android la prova con Room verifica due riaperture e il ripristino di task, collegamenti e promemoria. Vedi anche [la prova sul dispositivo](MVVM.md#ricorrenze-e-abitudini-condivise-18-dicembre-2026).
+
+## Checkpoint della fase 2 · 18 dicembre 2026
+
+Il [contratto dei promemoria](../core/contracts/reminders.json) definisce 22 esempi per Android, Kotlin/JS e TypeScript. Una task delle 10 con scadenza alle 19 e anticipo di un’ora genera un avviso alle 9. Gli avvisi coincidenti per la stessa task contano una volta sola. Le prove includono tutti i minuti del giorno, 50.000 confronti con `java.time` e 10.000 task nel web.
+
+Il core calcola i minuti locali. I client li convertono in istanti prima di ordinare e consegnare gli avvisi. A Roma, quando si salta dalle 2 alle 3, le 02:30 diventano le 03:30 e l’avviso delle 03:05 arriva per primo. Quando l’ora si ripete, l’avviso delle 02:30 arriva solo la prima volta. Entrambi i casi sono coperti su Android e nei due browser. Vedi anche [la prova di riavvio](MVVM.md#promemoria-e-scadenze-condivisi-18-dicembre-2026).
+
+**Bilancio.** Le regole comuni hanno permesso di verificare le stesse scelte su entrambi i client e di individuare un errore nell’ordine di consegna. Ricalcolare via Kotlin/JS tutti gli orari di 10.000 task ha un costo visibile. Il web riusa gli orari finché elenco, anticipo e motore rimangono invariati e verifica il fuso a ogni controllo. Per i prossimi incrementi privilegiare operazioni circoscritte come la revisione di una sola bozza.
 
 ## Caso ancora da decidere
 
@@ -80,4 +88,4 @@ Una prova separata ha coperto sette combinazioni di testo e luoghi salvati, con 
 
 ## Prossimo incremento consigliato
 
-Definire un contratto per gli istanti dei promemoria prima di spostare il calcolo nel core. Coprire un anticipo che supera la mezzanotte, cambi di ora legale, destinatari diversi, scadenze fisse e riavvio. La consegna rimane nei client. La scelta sul conflitto tra data esplicita e giorno settimanale resta separata.
+Per Tidy, preparare esempi di bozza, regole e risposta AI già ricevuta da riprodurre offline. Confrontare in anteprima i conflitti, il progetto, la data e la scadenza. Verificare che si possa ripristinare il testo originale senza una seconda richiesta. Conservare le regole attuali di Add finché resta aperta la scelta sul conflitto tra data esplicita e giorno settimanale.

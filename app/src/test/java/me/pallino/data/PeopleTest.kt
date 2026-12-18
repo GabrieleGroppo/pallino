@@ -68,7 +68,7 @@ class PeopleTest {
         val mine = task("Call the bank")
         val lucas = task("Call the caterer @luca")
         val nobodys = task("Water the plants").also { s.updateTask(it.copy(who = "")) }
-        s.dropPastReminders(nine.plusMinutes(1))
+        s.dropPastReminders(nine.plusMinutes(1).atZone(s.clock.zone))
         assertEquals(listOf(Reminder.Before(10)), s.task(mine.id)!!.reminders)
         assertEquals(listOf(Reminder.Before(10)), s.task(nobodys.id)!!.reminders)
         // Luca's phone may not have shown it yet

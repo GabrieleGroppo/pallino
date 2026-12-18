@@ -28,6 +28,7 @@ import android.os.Looper
 import kotlinx.coroutines.runBlocking
 import java.time.LocalDateTime
 import java.time.ZoneId
+import java.time.ZonedDateTime
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
@@ -58,7 +59,7 @@ class ReminderAlarmsTest {
 
     @Test
     fun theNextReminderIsTheAlarm() {
-        runBlocking { ReminderAlarms.reschedule(context, now) }
+        runBlocking { ReminderAlarms.reschedule(context, now.atZone(ZoneId.systemDefault())) }
         assertNull(shadowOf(alarmManager).nextScheduledAlarm) // nothing to remind
         store.addTask(Task(tid(0), sid(0), "Call the dentist", reminders = listOf(Reminder.At(now.plusHours(2)))))
         store.addTask(Task(tid(0), sid(0), "Water the plants", reminders = listOf(Reminder.At(now.plusHours(1)))))
@@ -69,17 +70,17 @@ class ReminderAlarmsTest {
 
     @Test
     fun dueRemindersShowAndGoAway() {
-        runBlocking { ReminderAlarms.reschedule(context, now.minusMinutes(5)) } // checked until five minutes ago
+        runBlocking { ReminderAlarms.reschedule(context, now.minusMinutes(5).atZone(ZoneId.systemDefault())) } // checked until five minutes ago
         val t = store.addTask(Task(tid(0), sid(0), "Call the dentist", reminders = listOf(Reminder.At(now.minusMinutes(1)), Reminder.Before(30))))
         // written beside the app's repositories, which hear of it a moment later (Room's invalidation tracker)
         waitFor { runBlocking { (context as PallinoApp).container.tasks.getTasks() }.isNotEmpty() }
-        runBlocking { ReminderAlarms.fireDue(context, now) }
+        runBlocking { ReminderAlarms.fireDue(context, now.atZone(ZoneId.systemDefault())) }
         assertEquals(1, notifications.size)
         assertEquals("Call the dentist", shadowOf(notifications.single()).contentTitle)
         // gone off: taken off the task, while one counting back from the task stays
         assertEquals(listOf(Reminder.Before(30)), store.task(t.id)!!.reminders)
         // nothing new: nothing more shows
-        runBlocking { ReminderAlarms.fireDue(context, now.plusMinutes(1)) }
+        runBlocking { ReminderAlarms.fireDue(context, now.plusMinutes(1).atZone(ZoneId.systemDefault())) }
         assertEquals(1, notifications.size)
     }
 
@@ -87,7 +88,7 @@ class ReminderAlarmsTest {
     fun aTaskWithATimeRemindsAtItsTimeUnlessOff() {
         val inAnHour = now.plusHours(1)
         if (inAnHour.toLocalDate() != now.toLocalDate()) return // too close to midnight for "today"
-        runBlocking { ReminderAlarms.reschedule(context, now) }
+        runBlocking { ReminderAlarms.reschedule(context, now.atZone(ZoneId.systemDefault())) }
         val time = "%d:%02d %s".format((inAnHour.hour + 11) % 12 + 1, inAnHour.minute, if (inAnHour.hour < 12) "AM" else "PM")
         store.addTask(Task(tid(0), sid(0), "Dinner", day = inDays(0), time = time))
         waitFor { shadowOf(alarmManager).nextScheduledAlarm != null }
@@ -119,13 +120,13 @@ class ReminderAlarmsTest {
     fun theMorningSummaryComesWhenItIsOn() {
         store.addTask(Task(tid(0), sid(0), "Call the dentist", day = inDays(0)))
         val at = now.minusMinutes(1)
-        runBlocking { ReminderAlarms.reschedule(context, now.minusMinutes(5)) }
-        runBlocking { ReminderAlarms.fireDue(context, now) }
+        runBlocking { ReminderAlarms.reschedule(context, now.minusMinutes(5).atZone(ZoneId.systemDefault())) }
+        runBlocking { ReminderAlarms.fireDue(context, now.atZone(ZoneId.systemDefault())) }
         assertTrue(notifications.isEmpty()) // off by default
         store.summaryAt = at.toLocalTime()
         context.getSharedPreferences("reminders", Context.MODE_PRIVATE).edit().clear().commit()
-        runBlocking { ReminderAlarms.reschedule(context, now.minusMinutes(5)) }
-        runBlocking { ReminderAlarms.fireDue(context, now) }
+        runBlocking { ReminderAlarms.reschedule(context, now.minusMinutes(5).atZone(ZoneId.systemDefault())) }
+        runBlocking { ReminderAlarms.fireDue(context, now.atZone(ZoneId.systemDefault())) }
         if (at.toLocalDate() == now.toLocalDate()) {
             assertEquals("Today: 1 task", shadowOf(notifications.single()).contentTitle)
         }
@@ -139,9 +140,47 @@ class ReminderAlarmsTest {
         store.summaryAt = at.toLocalTime()
         store.eveningAt = at.toLocalTime()
         context.getSharedPreferences("reminders", Context.MODE_PRIVATE).edit().clear().commit()
-        runBlocking { ReminderAlarms.reschedule(context, now.minusMinutes(5)) }
-        runBlocking { ReminderAlarms.fireDue(context, now) }
+        runBlocking { ReminderAlarms.reschedule(context, now.minusMinutes(5).atZone(ZoneId.systemDefault())) }
+        runBlocking { ReminderAlarms.fireDue(context, now.atZone(ZoneId.systemDefault())) }
         val titles = notifications.map { shadowOf(it).contentTitle.toString() }.toSet()
         assertEquals(setOf("Today: 1 task", "Still open today: 1 task"), titles)
+    }
+
+    @Test fun springGapKeepsTheLaterAlarmAndCleansItOnlyAfterItActuallyFires() {
+        val zone = ZoneId.of("Europe/Rome")
+        val early = LocalDateTime.parse("2026-03-29T03:05")
+        val gap = LocalDateTime.parse("2026-03-29T02:30")
+        val start = early.minusHours(2).atZone(zone)
+        val later = store.addTask(Task(tid(0), sid(0), "Gap", reminders = listOf(Reminder.At(gap))))
+        store.addTask(Task(tid(0), sid(0), "Early", reminders = listOf(Reminder.At(early))))
+        val prefs = context.getSharedPreferences("reminders", Context.MODE_PRIVATE)
+        prefs.edit().putLong("checkedUntil", start.toInstant().toEpochMilli()).commit()
+        runBlocking {
+            ReminderAlarms.reschedule(context, start)
+            assertEquals(early.atZone(zone).toInstant().toEpochMilli(), shadowOf(alarmManager).nextScheduledAlarm!!.triggerAtTime)
+            ReminderAlarms.fireDue(context, early.atZone(zone))
+            assertEquals("Early", shadowOf(notifications.single()).contentTitle)
+            assertEquals(listOf(Reminder.At(gap)), store.task(later.id)!!.reminders)
+            ReminderAlarms.fireDue(context, gap.atZone(zone))
+            assertEquals(2, notifications.size)
+            assertTrue(store.task(later.id)!!.reminders.isEmpty())
+        }
+    }
+
+    @Test fun aSecondAutumnHourDoesNotReplayAnAlreadyDeliveredRelativeReminder() {
+        val first = ZonedDateTime.parse("2026-10-25T02:30+02:00[Europe/Rome]")
+        val second = first.withLaterOffsetAtOverlap()
+        store.addTask(Task(tid(0), sid(0), "Once", day = first.toLocalDate(), time = "2:30 AM", reminders = listOf(Reminder.Before(0))))
+        val prefs = context.getSharedPreferences("reminders", Context.MODE_PRIVATE)
+        prefs.edit().putLong("checkedUntil", first.minusMinutes(5).toInstant().toEpochMilli()).commit()
+        runBlocking {
+            ReminderAlarms.fireDue(context, first)
+            assertEquals(1, notifications.size)
+            context.getSystemService(NotificationManager::class.java).cancelAll()
+            ReminderAlarms.fireDue(context, second.minusMinutes(10))
+            ReminderAlarms.fireDue(context, second)
+            assertTrue(notifications.isEmpty())
+            assertEquals(second.toInstant().toEpochMilli(), prefs.getLong("checkedUntil", -1))
+        }
     }
 }
