@@ -727,6 +727,17 @@ Verifica: 955 test (26 saltati senza `TEST_CLOUD_URL`), lint senza errori, build
 contro pallino-cloud `dev` (`defba79`) su PostgreSQL 16, con `BLOB_DIR` e `TEST_CLOUD_ROTATE_EPOCHS`. Non provato
 sull'emulatore: nessun emulatore in questa sessione.
 
+## Icone dei progetti sincronizzate (17 dicembre 2026)
+
+`CloudContentSyncRepository` invia la chiave dell'icona solo se il server annuncia `sync.project_icons`.
+`RoomContentSyncStore` registra il supporto in `meta` per l'account. Così `RoomPersistence.saveProjects` mette
+in coda anche un cambio di sola icona offline. `DataEditor.takeProject` applica la chiave ricevuta sia nelle
+pagine sia negli esiti, mantenendo quella locale quando il server non ne conosce una. Room resta alla versione 16.
+
+Verifica con `ProjectSyncTest`, `ContentSyncRepositoryTest` e `CloudServerSyncTest` contro Pallino Cloud 0.16.0
+su PostgreSQL 16. Su Pixel 10, API 37, il menu aperto ha ricevuto il cambio di icona. L'icona scelta sul telefono
+è arrivata al server, come la sua rimozione offline dopo il riavvio dell'app e il ritorno della rete.
+
 ## Identità Android Pallino (3 novembre 2026)
 
 L'applicationId è it.gabrielegroppo.pallino. Il codice Kotlin e il namespace sono me.pallino.

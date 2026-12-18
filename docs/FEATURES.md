@@ -663,8 +663,10 @@ L'export Markdown aggiunge la riga `Project:`, che l'import rilegge.
 Ogni progetto ha un'**icona**, al posto della cartella ovunque compare (menu laterale, righe di task e note, Add,
 editor, pagina della task): un progetto nuovo prende quella che suggerisce il nome, in inglese o in italiano ("Exams",
 "Tesi" → cappello da laureato, "Viaggio" → aereo; nessuna se il nome non ne suggerisce), e nelle impostazioni dello
-spazio, toccando il progetto, si cambia o si toglie scegliendo tra 24. L'icona resta sul telefono e nei backup (un
-backup senza icona si legge come prima); Pallino Cloud tiene solo il nome, e un nome che arriva dall'account lascia l'icona.
+spazio, toccando il progetto, si cambia o si toglie scegliendo tra 24. Con un server Pallino Cloud che supporta le
+icone, anche cambiare o togliere la sola icona aggiorna il progetto sugli altri dispositivi e negli spazi condivisi.
+I progetti già sincronizzati inviano l'icona alla prossima modifica. Con i server precedenti l'icona resta locale.
+I backup conservano l'icona e quelli senza icona si leggono come prima.
 
 **Benvenuto**: al primo avvio (o dopo *Erase all data*), se nel database non c'è un utente, l'app chiede
 nome e cognome; si parte con il solo spazio *Personal*, senza progetti, task o note (gli altri spazi si creano dal

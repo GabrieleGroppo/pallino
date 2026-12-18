@@ -200,6 +200,24 @@ class CloudServerSyncTest {
         assertEquals(SyncCheck.UpToDate, b.sync.check().let { if (it == SyncCheck.Due) { b.sync.sync(); b.sync.check() } else it })
     }
 
+    @Test fun projectIconsReachTheOtherPhoneAndCanBeChangedAndRemovedOnTheirOwn() = runBlocking {
+        val capabilities = call("GET", "/v1/capabilities")["sync"] as? JsonObject
+        assumeTrue("server without project icons", capabilities?.get("project_icons")?.jsonPrimitive?.content == "true")
+        a.add("Thesis")
+        assertEquals(SyncSpacesResult.Synced, a.sync.sync())
+        assertEquals(SyncSpacesResult.Synced, b.sync.sync())
+        assertEquals("school", b.data.edit { projects.single().icon })
+        b.data.edit { setProjectIcon(projects.single().id, "book") }
+        assertEquals(SyncSpacesResult.Synced, b.sync.sync())
+        assertEquals(SyncSpacesResult.Synced, a.sync.sync())
+        assertEquals("book", a.data.edit { projects.single().icon })
+        a.data.edit { setProjectIcon(projects.single().id, "") }
+        assertEquals(SyncSpacesResult.Synced, a.sync.sync())
+        assertEquals(SyncSpacesResult.Synced, b.sync.sync())
+        assertEquals("", b.data.edit { projects.single().icon })
+        assertEquals(SyncCheck.UpToDate, b.sync.check())
+    }
+
     @Test fun aFirstConnectionLongerThanOnePageArrivesWhole() = runBlocking {
         // more than a page of 500: the round has to go on with the page the server gave, not start again
         b.add(*Array(520) { "Project $it" })
