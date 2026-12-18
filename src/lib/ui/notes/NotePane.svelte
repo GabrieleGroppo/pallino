@@ -32,7 +32,7 @@
 	import { projectIconName } from '$lib/ui/projects/projectIcons';
 	import type { TaskId } from '$lib/data/ids';
 	import { capTags, type Task } from '$lib/data/tasks/Task';
-	import { TaskParse } from '$lib/logic/tasks/TaskLanguage';
+	import { parseTask } from '$lib/logic/add/activeCore.svelte';
 	import { plainText } from '$lib/logic/notes/NoteLanguage';
 	import { TASK_REF_OPEN, taskLinesIn, taskRefOf, withRefsAsTodos, withTaskBlockAt, withTaskLines, withoutRef } from '$lib/logic/notes/noteTaskRefs';
 	import { dayOfMoment } from '$lib/logic/time';
@@ -339,7 +339,7 @@
 		const settings = await first(app.settings.observeSettings());
 		const made = new Map<number, { id: TaskId; title: string }>();
 		for (const l of lines) {
-			const parsed = new TaskParse(plainText(l.words), places, app.clock.now(), settings.dayParts).toTask(n.space);
+			const parsed = parseTask(plainText(l.words), places, app.clock.now(), settings.dayParts).toTask(n.space);
 			const t = await app.tasks.add({ ...parsed, noteId: n.id, projectId: n.projectId, done: l.done, source: l.words, tags: capTags([...parsed.tags, ...n.tags]) });
 			made.set(l.line, { id: t.id, title: t.title });
 		}

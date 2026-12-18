@@ -1,0 +1,9 @@
+{
+  "revision": "1774f43c46cd102f2e1e17523e92cceaa9ce8fe6",
+  "sha256": {
+    "dist/add.mjs": "4837d78bcb4df7b6be28d5273bb9c976df557c8110f1b8e144a0c37fae11eb37",
+    "dist/add.d.mts": "36e44929b16f8bf93807251fd87b7a416e8409f32e6e213a7664d713268f7e53",
+    "contracts/add.json": "0d512f50d8c416485ec6b71319600980607f693ae56d1f2712310286ec96116b",
+    "LICENSE": "0d96a4ff68ad6d4b6f1f30f713b18d5184912ba8dd389f86aa7710db079abcb0"
+  }
+}

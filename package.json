@@ -9,7 +9,7 @@
 		"gen:schema": "node scripts/gen-schema.mjs",
 		"gen:dataset": "node scripts/gen-dataset.mjs",
 		"dev": "npm run gen:schema && vite dev",
-		"build": "npm run gen:schema && vite build",
+		"build": "npm run check:core && npm run gen:schema && vite build",
 		"preview": "vite preview --port 4173 --strictPort",
 		"check": "npm run gen:schema && svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --fail-on-warnings",
 		"check:schema": "node scripts/gen-schema.mjs --check",
@@ -19,7 +19,9 @@
 		"test:perf": "playwright test --trace off --grep @perf",
 		"serve": "node scripts/serve.mjs",
 		"test:cloud": "playwright test --config playwright.cloud.config.ts --trace off",
-		"test:sync": "vitest run src/lib/data/sync/cloud.test.ts"
+		"test:sync": "vitest run src/lib/data/sync/cloud.test.ts",
+		"build:core": "node scripts/core.mjs",
+		"check:core": "node scripts/core.mjs --check"
 	},
 	"devDependencies": {
 		"@playwright/test": "1.63.0",

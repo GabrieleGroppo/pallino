@@ -6,8 +6,7 @@
  * - a time of day (LocalTime) is minutes since midnight;
  * - a moment (LocalDateTime) is epoch minutes in local time: day * 1440 + minutes.
  *
- * Until the shared Kotlin logic is compiled to JavaScript (docs/WEB.md, phase 1), this is the port that the rest of
- * `logic/` builds on.
+ * The TypeScript parser and the Kotlin/JS adapter share these local calendar primitives.
  */
 
 export type LocalDate = number;

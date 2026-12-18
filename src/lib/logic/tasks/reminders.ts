@@ -57,7 +57,9 @@ export function parseReminder(expr: string, now: LocalDateTime): Reminder | null
 	const rel = /^(\d+)\s?(min|m|h|d)$/u.exec(e);
 	if (rel) {
 		const unit = rel[2] === 'h' ? 60 : rel[2] === 'd' ? 24 * 60 : 1;
-		return { kind: 'before', minutes: Number(rel[1]) * unit };
+		const minutes = Number(rel[1]) * unit;
+		// Android stores relative reminders in a signed Kotlin Int. Leave an overflow in the title.
+		return minutes <= 2_147_483_647 ? { kind: 'before', minutes } : null;
 	}
 	const today = dayOfMoment(now);
 	const dateWord = new RegExp(`^(?:${DW}|${NUMERIC_DAY})`, 'u').exec(e)?.[0] ?? null;

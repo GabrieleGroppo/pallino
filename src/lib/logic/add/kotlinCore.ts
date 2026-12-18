@@ -1,0 +1,57 @@
+import { AddReading } from '../../../../core/dist/add.mjs';
+import { DEFAULT_DAY_PARTS } from '$lib/data/settings/AppSettings';
+import { emptyTask, type Recurrence, type Reminder, type RepeatUnit } from '$lib/data/tasks/Task';
+import { dateLabel, dateOf, isValidDate, partsOf, weekdayName } from '../time';
+import type { TaskMark } from '../tasks/TaskLanguage';
+import type { TaskCore } from './TaskCore';
+
+const yearOf = (day: number) => partsOf(day).year;
+const calendarDay = (y: number, m: number, d: number) => isValidDate(y, m, d) ? dateOf(y, m, d) : null;
+const weekday = (day: number) => weekdayName(day, true);
+
+/** No Kotlin objects escape into Svelte state, the SQLite worker, or sync messages. */
+export const kotlinCore: TaskCore = {
+	name: 'Kotlin/JS',
+	parse(text, places, now, parts = DEFAULT_DAY_PARTS) {
+		const p = new AddReading(text, places, now, parts.morning, parts.afternoon, parts.evening,
+			yearOf, calendarDay, dateLabel, weekday);
+		const recurrence: Recurrence | null = p.unit == null ? null : {
+			unit: p.unit as RepeatUnit, interval: p.interval, fromCompletion: p.fromCompletion, anchorDay: null
+		};
+		const reminders = p.reminders.map((r): Reminder => r.before
+			? { kind: 'before', minutes: r.minutes } : { kind: 'at', time: r.minutes });
+		return {
+			title: p.title,
+			durationMinutes: p.durationMinutes ?? null,
+			recurrence,
+			dateSet: p.dateSet, dateVal: p.dateVal, dateWord: p.dateWord ?? null, time: p.time ?? null,
+			prio: p.prio ?? null, prioVal: p.prioVal, projectToken: p.projectToken ?? null,
+			tags: p.tags, tagsWritten: p.tagsWritten, tagVal: p.tagVal,
+			who: p.who ?? null, whoVal: p.whoVal, location: p.location ?? null, locVal: p.locVal,
+			deadlineSet: p.deadlineSet, deadlineWord: p.deadlineWord ?? null,
+			deadlineVal: p.deadlineVal, deadlineAt: p.deadlineAt ?? null,
+			reminders, chips: p.chips,
+			marks: p.marks.map(({mark, start, end}) => ({mark: mark as TaskMark, start, end})),
+			withDate: (word) => p.withDate(word),
+			withTime: (t) => p.withTime(t),
+			withoutDate: () => p.withoutDate(),
+			withPrio: (priority) => p.withPrio(priority),
+			withDuration: (minutes) => p.withDuration(minutes),
+			withProject: (slug) => p.withProject(slug),
+			withDeadline: (day, time) => p.withDeadline(day, time ?? null),
+			withReminder: (token) => p.withReminder(token),
+			withRepeat: (phrase) => p.withRepeat(phrase),
+			withTag: (tag) => p.withTag(tag),
+			withoutTag: (tag) => p.withoutTag(tag),
+			withPerson: (mention) => p.withPerson(mention),
+			withPlace: (place) => p.withPlace(place),
+			toTask: (space) => ({
+				...emptyTask(space),
+				title: p.title, day: p.day ?? null, time: p.taskTime,
+				deadline: p.deadline ?? null, deadlineTime: p.deadlineTime, prio: p.prio ?? 4,
+				durationMinutes: p.durationMinutes ?? null, tags: p.tags,
+				who: p.assignedTo, location: p.locVal, reminders, recurrence
+			})
+		};
+	}
+};

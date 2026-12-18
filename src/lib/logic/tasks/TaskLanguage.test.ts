@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { SpaceId } from '$lib/data/ids';
 import { atTime, dateOf, timeOfDay } from '$lib/logic/time';
-import { TaskParse, dateWordLabel, dayOffset, formatTime, italianTime, prioLabel, projectKey, projectNameFrom, projectTokenAtCursor, personTokenAtCursor } from './TaskLanguage';
+import { webCore } from '../add/TaskCore';
+import { kotlinCore } from '../add/kotlinCore';
+import { dateWordLabel, dayOffset, formatTime, italianTime, prioLabel, projectKey, projectNameFrom, projectTokenAtCursor, personTokenAtCursor } from './TaskLanguage';
 import { nextOccurrence, parseRecurrence, recurrence } from './recurrence';
 import { findDuration, durationLabel } from './durations';
 import { parseReminder, reminderLabel, timeOf } from './reminders';
@@ -12,10 +14,11 @@ import { parseReminder, reminderLabel, timeOf } from './reminders';
 const today = dateOf(2026, 11, 4);
 const now = atTime(today, timeOfDay(12));
 const sid = 's' as SpaceId;
-const parse = (s: string, places: string[] = []) => new TaskParse(s, places, now);
+const parsers = describe.each([webCore, kotlinCore]);
 const inDays = (n: number) => today + n;
 
-describe('TaskParse', () => {
+parsers('$name TaskParse', (core) => {
+	const parse = (s: string, places: string[] = []) => core.parse(s, places, now);
 	const text = 'Call the notary tomorrow at 5pm by friday !!! #docs';
 
 	it('reads priority as exclamation marks on their own', () => {
@@ -201,8 +204,8 @@ describe('durations and reminders', () => {
 });
 
 // what is left as written (BUGS.md of the app, D1–D14): a word Add can't read stays in the title, seen
-describe('TaskParse leaves as written what it cannot read', () => {
-	const task = (s: string, places: string[] = []) => new TaskParse(s, places, now).toTask(sid);
+parsers('$name TaskParse leaves as written what it cannot read', (core) => {
+	const task = (s: string, places: string[] = []) => core.parse(s, places, now).toTask(sid);
 
 	it('takes a day in figures that exists, with its year if written', () => {
 		// D1, D3: no such day, so not today either: it stays in the title
@@ -260,7 +263,8 @@ describe('TaskParse leaves as written what it cannot read', () => {
 	});
 });
 
-describe('What Add reads, coloured, and written anew by its shortcuts (TaskParse.marks, with…)', () => {
+parsers('$name What Add reads, coloured, and written anew by its shortcuts (TaskParse.marks, with…)', (core) => {
+	const parse = (s: string, places: string[] = []) => core.parse(s, places, now);
 	it('marks each thing read, without the spaces around it', () => {
 		const text = 'Call Ada tomorrow at 5pm !!! #work &thesis @luca ~30m';
 		const marks = parse(text).marks.map((m) => [m.mark, text.slice(m.start, m.end)]);
@@ -299,10 +303,10 @@ describe('What Add reads, coloured, and written anew by its shortcuts (TaskParse
 });
 
 /* 0.27 (f242201): "@" only with nothing before it, "next monday" whole and never today, a day that doesn't exist. */
-describe('Add, as on the phone since 0.27', () => {
+parsers('$name Add, as on the phone since 0.27', (core) => {
 	const monday = atTime(dateOf(2026, 12, 14), timeOfDay(9));
 	const mondayDay = dateOf(2026, 12, 14);
-	const at = (s: string, m = monday) => new TaskParse(s, [], m);
+	const at = (s: string, m = monday) => core.parse(s, [], m);
 
 	it('reads a person only with nothing before the @', () => {
 		expect(at('Call @luca').who).toBe('luca');

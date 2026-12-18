@@ -4,7 +4,9 @@ import { DEFAULT_DAY_PARTS, type DayParts } from '$lib/data/settings/AppSettings
 import { sameSpaceName } from '$lib/data/spaces/Space';
 import type { NewTask } from '$lib/data/tasks/Task';
 import { dayOfMoment, weekdayName, type LocalDate, type LocalDateTime, type LocalTime } from '$lib/logic/time';
-import { TaskParse, dateWordFor, formatTime, prioMarks, projectKey, type TaskMark } from './TaskLanguage';
+import { parseTask } from '$lib/logic/add/activeCore.svelte';
+import type { ParsedTask } from '$lib/logic/add/TaskCore';
+import { dateWordFor, formatTime, prioMarks, projectKey, type TaskMark } from './TaskLanguage';
 import { timeOf } from './reminders';
 import type { TaskReading } from './TaskTidyProtocol';
 
@@ -119,7 +121,7 @@ export class Tidied {
 	textOnAdd(places: string[], now: LocalDateTime, dayParts: DayParts = DEFAULT_DAY_PARTS): string {
 		const written = this.written;
 		const ai = this.ai;
-		const before = new TaskParse(written, places, now, dayParts);
+		const before = parseTask(written, places, now, dayParts);
 		const today = dayOfMoment(now);
 		const d = this.disagreements;
 		const moved = this.movesProject(true);
@@ -183,9 +185,9 @@ export class Tidied {
 	}
 
 	/** Whether [text], read by the rules, is the task as the AI read it: what it reads, and what the rules alone do. */
-	private readsAsAi(text: string, before: TaskParse, places: string[], now: LocalDateTime, dayParts: DayParts, moved: boolean): boolean {
+	private readsAsAi(text: string, before: ParsedTask, places: string[], now: LocalDateTime, dayParts: DayParts, moved: boolean): boolean {
 		const ai = this.ai;
-		const parse = new TaskParse(text, places, now, dayParts);
+		const parse = parseTask(text, places, now, dayParts);
 		const task = parse.toTask('' as SpaceId);
 		const was = before.toTask('' as SpaceId);
 		const read = readingOf(task);

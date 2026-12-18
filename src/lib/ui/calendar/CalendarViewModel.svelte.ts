@@ -9,7 +9,7 @@ import type { Space } from '$lib/data/spaces/Space';
 import type { Task } from '$lib/data/tasks/Task';
 import { calendarEntries, type CalendarEntry } from '$lib/logic/calendar/calendar';
 import { hidesTask, NO_OTHERS, type OthersTasks } from '$lib/logic/tasks/othersTasks';
-import { TaskParse } from '$lib/logic/tasks/TaskLanguage';
+import { parseTask } from '$lib/logic/add/activeCore.svelte';
 import { childrenOf, descendantsOf } from '$lib/logic/tasks/tasks';
 import { clockLabel, dateOf, dayOfMoment, mondayOf, partsOf, plusMonths, type LocalDate, type LocalDateTime, type LocalTime } from '$lib/logic/time';
 import { ALL, type Scope } from '$lib/ui/navigation';
@@ -217,7 +217,7 @@ export class CalendarViewModel {
 	}
 
 	addSubtask(parent: Task, text: string) {
-		const p = new TaskParse(text, this.places.map((x) => x.name), this.app.clock.now(), this.settings.dayParts);
+		const p = parseTask(text, this.places.map((x) => x.name), this.app.clock.now(), this.settings.dayParts);
 		return this.app.tasks.add({ ...p.toTask(parent.space), parentId: parent.id }, p.projectToken);
 	}
 
