@@ -47,8 +47,8 @@
 			<h2>Task core</h2>
 			<button class="close" aria-label="Close" onclick={onclose}><Icon name="close" size={20} /></button>
 		</header>
-		<p>Choose how this tab reads tasks. Reload to return to TypeScript.</p>
-		{#if activeCore.failed}<p role="alert">{activeCore.failed} could not read this draft. Switched back to TypeScript.</p>{/if}
+		<p>Choose how this tab reads tasks and schedules repeats. Reload to return to TypeScript.</p>
+		{#if activeCore.failed}<p role="alert">{activeCore.failed} could not process a task. Switched back to TypeScript.</p>{/if}
 		<div class="choices" role="group" aria-label="Parser">
 			{#each options as option (option.name)}
 				{@const selected = option.name === activeCore.current.name}
@@ -77,7 +77,7 @@
 				<thead><tr><th>Field</th>{#each result.times as item}<th>{item.name}</th>{/each}</tr></thead>
 				<tbody>
 					{#each result.fields as row}
-						{#if !row.same || ['Title', 'Day', 'Time', 'Chips'].includes(row.field)}
+						{#if !row.same || ['Title', 'Day', 'Time', 'Next if on time', 'Chips'].includes(row.field)}
 							<tr class:different={!row.same}>
 								<th>{row.field}</th>{#each row.values as value}<td>{value}</td>{/each}
 							</tr>

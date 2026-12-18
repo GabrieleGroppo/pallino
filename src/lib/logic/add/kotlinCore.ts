@@ -1,7 +1,7 @@
-import { AddReading } from '../../../../core/dist/add.mjs';
+import { AddReading, RepeatSchedule } from '../../../../core/dist/add.mjs';
 import { DEFAULT_DAY_PARTS } from '$lib/data/settings/AppSettings';
 import { emptyTask, type Recurrence, type Reminder, type RepeatUnit } from '$lib/data/tasks/Task';
-import { dateLabel, dateOf, isValidDate, partsOf, weekdayName } from '../time';
+import { dateLabel, dateOf, isValidDate, lengthOfMonth, partsOf, weekdayName } from '../time';
 import type { TaskMark } from '../tasks/TaskLanguage';
 import type { TaskCore } from './TaskCore';
 
@@ -9,9 +9,37 @@ const yearOf = (day: number) => partsOf(day).year;
 const calendarDay = (y: number, m: number, d: number) => isValidDate(y, m, d) ? dateOf(y, m, d) : null;
 const weekday = (day: number) => weekdayName(day, true);
 
+const schedule = new RepeatSchedule(
+	day => {
+		const { year, month } = partsOf(day);
+		return year * 12 + month - 1;
+	},
+	day => partsOf(day).dayOfMonth,
+	(index, day) => {
+		const year = Math.floor(index / 12);
+		const month = index - year * 12 + 1;
+		return dateOf(year, month, Math.min(day, lengthOfMonth(year, month)));
+	}
+);
+
 /** No Kotlin objects escape into Svelte state, the SQLite worker, or sync messages. */
 export const kotlinCore: TaskCore = {
 	name: 'Kotlin/JS',
+	recurrence: {
+		next: (r, scheduled, completed) =>
+			schedule.next(r.unit, r.interval, r.fromCompletion, r.anchorDay, scheduled, completed),
+		currentStreak: (t, today) => schedule.currentStreak(t.habit.streak, t.day, t.done, today),
+		complete(r, scheduled, today, h) {
+			const plan = schedule.complete(r.unit, r.interval, r.fromCompletion, r.anchorDay, scheduled, today,
+				h.total, h.streak, h.best, h.lastCompleted, h.lastScheduled);
+			const { day, anchorDay, total, streak, best, lastCompleted, lastScheduled } = plan;
+			return {
+				day, anchorDay,
+				habit: { total, streak, best, lastCompleted, lastScheduled },
+				resetChild: (date, recurring, reopen) => plan.resetChild(date, recurring, d => reopen(d ?? null))
+			};
+		}
+	},
 	parse(text, places, now, parts = DEFAULT_DAY_PARTS) {
 		const p = new AddReading(text, places, now, parts.morning, parts.afternoon, parts.evening,
 			yearOf, calendarDay, dateLabel, weekday);

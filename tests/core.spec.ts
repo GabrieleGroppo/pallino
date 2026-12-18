@@ -183,3 +183,92 @@ test('the selector fits the task sheet and keeps the mobile draft', async ({ pag
 	await expect(field).toHaveValue('Chiamare Luca domani alle 17 !!! #docs');
 	await page.screenshot({ path: info.outputPath('mobile-add.png') });
 });
+
+for (const engine of ['TypeScript', 'Kotlin/JS']) {
+	test(`${engine} keeps the 31st through February, Undo, an edit and a reload`, async ({ page }) => {
+		await start(page, false);
+		const { add, button, chooser, field } = await openAdd(page);
+		await field.fill('Routine 31/01/2027 every month');
+		await button.click();
+		await chooser.getByRole('button', { name: 'Compare' }).click();
+		await expect(chooser.getByRole('status')).toHaveText('Same result');
+		await expect(chooser.getByText('2027-02-28')).toHaveCount(2);
+		await chooser.getByRole('button', { name: engine }).click();
+		await expect(button).toContainText(engine);
+		await field.press('Enter');
+		await expect(add.getByRole('status')).toContainText('Added to');
+		await add.getByRole('button', { name: 'Close' }).click();
+		const row = page.locator('[data-task]');
+		const list = page.getByRole('listbox', { name: 'Tasks' });
+		await expect(list).toContainText('31 Jan');
+		const id = await row.getAttribute('data-task');
+		const complete = row.getByRole('button', { name: /Complete “Routine/ });
+		await complete.click();
+		await expect(list).toContainText('28 Feb');
+		await page.getByRole('button', { name: 'Undo', exact: true }).click();
+		await expect(list).toContainText('31 Jan');
+		await complete.click();
+		await expect(list).toContainText('28 Feb');
+		await row.click();
+		await page.getByRole('button', { name: 'Edit task' }).click();
+		const editor = page.getByRole('dialog', { name: 'Edit task' });
+		await editor.getByLabel('Title').fill('Routine monthly');
+		await editor.getByRole('button', { name: 'Save' }).click();
+		await expect(row).toContainText('Routine monthly');
+		await complete.click();
+		await expect(list).toContainText('31 Mar');
+		await page.reload();
+		await expect(list).toContainText('31 Mar');
+		await expect(row).toHaveCount(1);
+		await expect(row).toHaveAttribute('data-task', id!);
+	});
+}
+
+test('Kotlin completes a mixed tree once, undoes it and restores it after reload, offline in Chromium', async ({ page, context, browserName }) => {
+	await start(page, false);
+	await page.evaluate(async () => { await navigator.serviceWorker.ready; });
+	const { add, button, chooser, field } = await openAdd(page);
+	await button.click();
+	await chooser.getByRole('button', { name: 'Kotlin/JS' }).click();
+	await expect(button).toContainText('Kotlin/JS');
+	if (browserName === 'chromium') await context.setOffline(true);
+	await field.fill('Checklist every day');
+	await field.press('Enter');
+	await expect(add.getByRole('status')).toContainText('Added to');
+	await add.getByRole('button', { name: 'Close' }).click();
+	const row = page.locator('[data-task]').filter({ has: page.getByRole('button', { name: 'Complete “Checklist”' }) });
+	await row.click();
+	const detail = page.getByRole('complementary', { name: 'Task details' });
+	const sub = detail.getByRole('textbox', { name: 'Add a subtask' });
+	for (const text of ['Check meter today', 'Check filter every week']) {
+		await sub.fill(text);
+		await sub.press('Enter');
+	}
+	await expect(detail).toContainText('Subtasks · 0/2');
+	const meter = detail.locator('.sub').filter({ hasText: 'Check meter' });
+	const filter = detail.locator('.sub').filter({ hasText: 'Check filter' });
+	await meter.getByRole('button', { name: 'Complete “Check meter”' }).click();
+	await expect(detail).toContainText('Subtasks · 1/2');
+	const complete = async () => {
+		await row.getByRole('button', { name: 'Complete “Checklist”' }).click();
+		await page.getByRole('button', { name: 'Complete all', exact: true }).click();
+		await expect(detail).toContainText('Subtasks · 0/2');
+		await expect(detail).toContainText('streak 1, best 1');
+		await expect(meter).toContainText('Tomorrow');
+		await expect(filter).toContainText('11 Nov');
+	};
+	await complete();
+	await page.getByRole('status').locator('.toast').filter({ hasText: '“Checklist” moved' }).getByRole('button', { name: 'Undo' }).click();
+	await expect(detail).toContainText('Subtasks · 1/2');
+	await expect(meter).toContainText('Today');
+	await expect(filter).toContainText('Today');
+	await complete();
+	await detail.getByRole('button', { name: 'Close (Esc)' }).click();
+	await expect(detail).toBeHidden();
+	await page.reload();
+	await row.click();
+	await expect(detail).toContainText('Subtasks · 0/2');
+	await expect(detail).toContainText('streak 1, best 1');
+	await expect(meter).toContainText('Tomorrow');
+	await expect(filter).toContainText('11 Nov');
+});

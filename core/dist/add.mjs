@@ -2281,184 +2281,93 @@ class ParsedRecurrence {
     return true;
   }
 }
-class Recurrence {
-  constructor(unit, interval, fromCompletion, anchorDay) {
-    unit = unit === VOID ? RepeatUnit_Day_getInstance() : unit;
-    interval = interval === VOID ? 1 : interval;
-    fromCompletion = fromCompletion === VOID ? false : fromCompletion;
-    anchorDay = anchorDay === VOID ? null : anchorDay;
-    this.ld_1 = unit;
-    this.md_1 = interval;
-    this.nd_1 = fromCompletion;
-    this.od_1 = anchorDay;
-    var containsArg = this.md_1;
-    // Inline function 'kotlin.require' call
-    // Inline function 'kotlin.require' call
-    if (!(1 <= containsArg ? containsArg <= 999 : false)) {
-      var message = 'Failed requirement.';
-      throw IllegalArgumentException.o(toString_1(message));
-    }
-    var tmp;
-    if (this.od_1 == null) {
-      tmp = true;
-    } else {
-      var containsArg_0 = this.od_1;
-      tmp = 1 <= containsArg_0 ? containsArg_0 <= 31 : false;
-    }
-    // Inline function 'kotlin.require' call
-    // Inline function 'kotlin.require' call
-    if (!tmp) {
-      var message_0 = 'Failed requirement.';
-      throw IllegalArgumentException.o(toString_1(message_0));
-    }
-    // Inline function 'kotlin.require' call
-    // Inline function 'kotlin.require' call
-    if (!(!this.ld_1.equals(RepeatUnit_Weekday_getInstance()) || this.md_1 === 1)) {
-      var message_1 = 'Failed requirement.';
-      throw IllegalArgumentException.o(toString_1(message_1));
-    }
-  }
-  qd() {
-    return (this.ld_1.equals(RepeatUnit_Weekday_getInstance()) ? 'Every weekday' : 'Every ' + (this.md_1 === 1 ? '' : '' + this.md_1 + ' ') + this.ld_1.td_1 + (this.md_1 === 1 ? '' : 's')) + (this.nd_1 ? ' after completion' : '');
-  }
-  pd(today) {
-    var tmp;
-    if (this.ld_1.equals(RepeatUnit_Weekday_getInstance())) {
-      switch (dayOfWeek(today)) {
-        case 6:
-          tmp = today + 2 | 0;
-          break;
-        case 7:
-          tmp = today + 1 | 0;
-          break;
-        default:
-          tmp = today;
-          break;
-      }
-    } else {
-      tmp = today;
-    }
-    return tmp;
-  }
-  toString() {
-    return 'Recurrence(unit=' + this.ld_1.toString() + ', interval=' + this.md_1 + ', fromCompletion=' + this.nd_1 + ', anchorDay=' + this.od_1 + ')';
-  }
-  hashCode() {
-    var result = this.ld_1.hashCode();
-    result = imul_0(result, 31) + this.md_1 | 0;
-    result = imul_0(result, 31) + getBooleanHashCode(this.nd_1) | 0;
-    result = imul_0(result, 31) + (this.od_1 == null ? 0 : this.od_1) | 0;
-    return result;
-  }
-  equals(other) {
-    if (this === other)
-      return true;
-    if (!(other instanceof Recurrence))
-      return false;
-    if (!this.ld_1.equals(other.ld_1))
-      return false;
-    if (!(this.md_1 === other.md_1))
-      return false;
-    if (!(this.nd_1 === other.nd_1))
-      return false;
-    if (!(this.od_1 == other.od_1))
-      return false;
-    return true;
-  }
-}
 class Before {
   constructor(minutes) {
-    this.ud_1 = minutes;
+    this.qd_1 = minutes;
   }
   toString() {
-    return 'Before(minutes=' + this.ud_1 + ')';
+    return 'Before(minutes=' + this.qd_1 + ')';
   }
   hashCode() {
-    return this.ud_1;
+    return this.qd_1;
   }
   equals(other) {
     if (this === other)
       return true;
     if (!(other instanceof Before))
       return false;
-    if (!(this.ud_1 === other.ud_1))
+    if (!(this.qd_1 === other.qd_1))
       return false;
     return true;
   }
 }
 class At {
   constructor(time) {
-    this.vd_1 = time;
+    this.rd_1 = time;
   }
   toString() {
-    return 'At(time=' + this.vd_1 + ')';
+    return 'At(time=' + this.rd_1 + ')';
   }
   hashCode() {
-    return getNumberHashCode(this.vd_1);
+    return getNumberHashCode(this.rd_1);
   }
   equals(other) {
     if (this === other)
       return true;
     if (!(other instanceof At))
       return false;
-    if (!equals(this.vd_1, other.vd_1))
+    if (!equals(this.rd_1, other.rd_1))
       return false;
     return true;
-  }
-}
-class RepeatUnit extends Enum {
-  constructor(name, ordinal, label) {
-    super(name, ordinal);
-    this.td_1 = label;
   }
 }
 class TaskMark extends Enum {}
 class Companion_9 {
   constructor() {
     Companion_instance_9 = this;
-    this.gg_1 = 'mon(?:day)?|tue(?:s(?:day)?)?|wed(?:nesday)?|thu(?:r(?:s(?:day)?)?)?|fri(?:day)?|sat(?:urday)?|sun(?:day)?';
-    this.hg_1 = 'luned[i\xEC]|marted[i\xEC]|mercoled[i\xEC]|gioved[i\xEC]|venerd[i\xEC]|sabato|domenica';
-    this.ig_1 = 'today|tonight|tomorrow|next week|next\\s+(?:mon(?:day)?|tue(?:s(?:day)?)?|wed(?:nesday)?|thu(?:r(?:s(?:day)?)?)?|fri(?:day)?|sat(?:urday)?|sun(?:day)?)|(?:il\\s+|la\\s+)?prossim[oa]\\s+(?:luned[i\xEC]|marted[i\xEC]|mercoled[i\xEC]|gioved[i\xEC]|venerd[i\xEC]|sabato|domenica)|(?:luned[i\xEC]|marted[i\xEC]|mercoled[i\xEC]|gioved[i\xEC]|venerd[i\xEC]|sabato|domenica)\\s+prossim[oa]|mon(?:day)?|tue(?:s(?:day)?)?|wed(?:nesday)?|thu(?:r(?:s(?:day)?)?)?|fri(?:day)?|sat(?:urday)?|sun(?:day)?|oggi|stasera|stanotte|dopodomani|domani|(?:la\\s+)?prossima\\s+settimana|settimana\\s+prossima|luned[i\xEC]|marted[i\xEC]|mercoled[i\xEC]|gioved[i\xEC]|venerd[i\xEC]|sabato|domenica';
-    this.jg_1 = '(?<![\\p{L}\\p{N}])';
-    this.kg_1 = '(?![\\p{L}\\p{N}])';
-    this.lg_1 = 'mattina|pomeriggio|sera|notte';
-    this.mg_1 = 'morning|afternoon|evening|mattina|pomeriggio|sera';
-    this.ng_1 = '(?:[01]?\\d|2[0-3])';
-    this.og_1 = '[0-5]\\d';
-    this.pg_1 = '(?:1[0-2]|0?[1-9])(?::[0-5]\\d)?\\s?(?:am|pm)|(?:[01]?\\d|2[0-3]):[0-5]\\d';
-    this.qg_1 = '(?:at\\s+)?((?:1[0-2]|0?[1-9])(?::[0-5]\\d)?\\s?(?:am|pm)|(?:[01]?\\d|2[0-3]):[0-5]\\d)|(?:alle|le|ore)(?:\\s+ore)?\\s+([01]?\\d|2[0-3])(?:[:.]([0-5]\\d))?(?:\\s+(?:di|del|della)\\s+(mattina|pomeriggio|sera|notte))?';
-    this.rg_1 = mapOf([to(1, 'Urgent'), to(2, 'High'), to(3, 'Medium'), to(4, 'None')]);
-    this.sg_1 = '(?<![\\p{L}\\p{N}&])&([\\p{L}\\p{N}][\\p{L}\\p{N}_-]*)(?![\\p{L}\\p{N}_-]*;)';
-    this.tg_1 = Regex.n9('(?<!\\S);(\\d+\\s?(?:min|m|h|d)\\b|(?:(?:today|tonight|tomorrow|next week|next\\s+(?:mon(?:day)?|tue(?:s(?:day)?)?|wed(?:nesday)?|thu(?:r(?:s(?:day)?)?)?|fri(?:day)?|sat(?:urday)?|sun(?:day)?)|(?:il\\s+|la\\s+)?prossim[oa]\\s+(?:luned[i\xEC]|marted[i\xEC]|mercoled[i\xEC]|gioved[i\xEC]|venerd[i\xEC]|sabato|domenica)|(?:luned[i\xEC]|marted[i\xEC]|mercoled[i\xEC]|gioved[i\xEC]|venerd[i\xEC]|sabato|domenica)\\s+prossim[oa]|mon(?:day)?|tue(?:s(?:day)?)?|wed(?:nesday)?|thu(?:r(?:s(?:day)?)?)?|fri(?:day)?|sat(?:urday)?|sun(?:day)?|oggi|stasera|stanotte|dopodomani|domani|(?:la\\s+)?prossima\\s+settimana|settimana\\s+prossima|luned[i\xEC]|marted[i\xEC]|mercoled[i\xEC]|gioved[i\xEC]|venerd[i\xEC]|sabato|domenica|(?<![\\p{N}/])\\d{1,2}/\\d{1,2}(?:/\\d{4})?(?![\\p{N}/]))(?:\\s+(?:morning|afternoon|evening|night|mattina|pomeriggio|sera|notte))?(?:\\s+(?:(?:at|alle(?:\\s+ore)?|ore)\\s+)?\\d{1,2}(?:[:.]\\d{2})?\\s?(?:am|pm)?)?|(?:morning|afternoon|evening|night|mattina|pomeriggio|sera|notte)(?:\\s+(?:(?:at|alle(?:\\s+ore)?|ore)\\s+)?\\d{1,2}(?:[:.]\\d{2})?\\s?(?:am|pm)?)?|(?:(?:at|alle(?:\\s+ore)?|ore)\\s+)?\\d{1,2}(?:[:.]\\d{2})?\\s?(?:am|pm)?)(?![\\p{L}\\p{N}:]))');
-    this.ug_1 = Regex.n9('(?<![\\p{L}\\p{N}])(?:by|due|deadline|entro(?:\\s+(?:il|la|lo))?|scadenza)\\s+(?:(today|tonight|tomorrow|next week|next\\s+(?:mon(?:day)?|tue(?:s(?:day)?)?|wed(?:nesday)?|thu(?:r(?:s(?:day)?)?)?|fri(?:day)?|sat(?:urday)?|sun(?:day)?)|(?:il\\s+|la\\s+)?prossim[oa]\\s+(?:luned[i\xEC]|marted[i\xEC]|mercoled[i\xEC]|gioved[i\xEC]|venerd[i\xEC]|sabato|domenica)|(?:luned[i\xEC]|marted[i\xEC]|mercoled[i\xEC]|gioved[i\xEC]|venerd[i\xEC]|sabato|domenica)\\s+prossim[oa]|mon(?:day)?|tue(?:s(?:day)?)?|wed(?:nesday)?|thu(?:r(?:s(?:day)?)?)?|fri(?:day)?|sat(?:urday)?|sun(?:day)?|oggi|stasera|stanotte|dopodomani|domani|(?:la\\s+)?prossima\\s+settimana|settimana\\s+prossima|luned[i\xEC]|marted[i\xEC]|mercoled[i\xEC]|gioved[i\xEC]|venerd[i\xEC]|sabato|domenica|(?<![\\p{N}/])\\d{1,2}/\\d{1,2}(?:/\\d{4})?(?![\\p{N}/]))(?:\\s+(morning|afternoon|evening|mattina|pomeriggio|sera))?(?:\\s+(?:(?:at\\s+)?((?:1[0-2]|0?[1-9])(?::[0-5]\\d)?\\s?(?:am|pm)|(?:[01]?\\d|2[0-3]):[0-5]\\d)|(?:alle|le|ore)(?:\\s+ore)?\\s+([01]?\\d|2[0-3])(?:[:.]([0-5]\\d))?(?:\\s+(?:di|del|della)\\s+(mattina|pomeriggio|sera|notte))?))?|(?:at\\s+)?((?:1[0-2]|0?[1-9])(?::[0-5]\\d)?\\s?(?:am|pm)|(?:[01]?\\d|2[0-3]):[0-5]\\d)|(?:alle|le|ore)(?:\\s+ore)?\\s+([01]?\\d|2[0-3])(?:[:.]([0-5]\\d))?(?:\\s+(?:di|del|della)\\s+(mattina|pomeriggio|sera|notte))?)(?![\\p{L}\\p{N}])');
-    this.vg_1 = Regex.n9('(?<![\\p{L}\\p{N}])(today|tonight|tomorrow|next week|next\\s+(?:mon(?:day)?|tue(?:s(?:day)?)?|wed(?:nesday)?|thu(?:r(?:s(?:day)?)?)?|fri(?:day)?|sat(?:urday)?|sun(?:day)?)|(?:il\\s+|la\\s+)?prossim[oa]\\s+(?:luned[i\xEC]|marted[i\xEC]|mercoled[i\xEC]|gioved[i\xEC]|venerd[i\xEC]|sabato|domenica)|(?:luned[i\xEC]|marted[i\xEC]|mercoled[i\xEC]|gioved[i\xEC]|venerd[i\xEC]|sabato|domenica)\\s+prossim[oa]|mon(?:day)?|tue(?:s(?:day)?)?|wed(?:nesday)?|thu(?:r(?:s(?:day)?)?)?|fri(?:day)?|sat(?:urday)?|sun(?:day)?|oggi|stasera|stanotte|dopodomani|domani|(?:la\\s+)?prossima\\s+settimana|settimana\\s+prossima|luned[i\xEC]|marted[i\xEC]|mercoled[i\xEC]|gioved[i\xEC]|venerd[i\xEC]|sabato|domenica|(?<![\\p{N}/])\\d{1,2}/\\d{1,2}(?:/\\d{4})?(?![\\p{N}/]))(?![\\p{L}\\p{N}])');
-    this.wg_1 = Regex.n9('(?<![\\p{L}\\p{N}])(?:by|due|deadline|entro(?:\\s+(?:il|la|lo))?|scadenza)\\s+$');
-    this.xg_1 = Regex.n9('\\s+(morning|afternoon|evening|mattina|pomeriggio|sera)(?![\\p{L}\\p{N}])');
-    this.yg_1 = Regex.n9('(?<![\\p{L}\\p{N}])(?:(?:this|questa|questo)\\s+(morning|afternoon|evening|mattina|pomeriggio|sera)|(stamattina|stamani))(?![\\p{L}\\p{N}])');
-    this.zg_1 = Regex.n9('\\b(?<!:)((?:1[0-2]|0?[1-9])(?::[0-5]\\d)?\\s?(?:am|pm)|(?:[01]?\\d|2[0-3]):[0-5]\\d)\\b');
-    this.ah_1 = Regex.n9('(?<![\\p{L}\\p{N}])(?:alle(?:\\s+ore)?|ore)\\s+(\\d{1,2})(?:[:.](\\d{2}))?(?:\\s+(?:di|del|della)\\s+(mattina|pomeriggio|sera|notte))?(?![\\p{L}\\p{N}])');
-    this.bh_1 = Regex.n9('(?<!\\S)(!{1,3})(?!\\S)');
-    this.ch_1 = Regex.n9('(?<![\\p{L}\\p{N}&])&([\\p{L}\\p{N}][\\p{L}\\p{N}_-]*)(?![\\p{L}\\p{N}_-]*;)');
-    this.dh_1 = Regex.n9('#([\\w-]+)');
-    this.eh_1 = Regex.n9('(?<!\\S)@([\\p{L}\\p{N}_]+)');
-    this.fh_1 = Regex.m9("\\bat\\s+(?!\\d|today|tomorrow|tonight)(?:the\\s+)?(?!(?:the|a|an|at|in|on|by|to)\\b)([a-z][\\w'-]*)", RegexOption_IGNORE_CASE_getInstance());
-    this.gh_1 = Regex.n9('(?<![\\p{L}\\p{N}])(?:starting|from|a partire da|da)\\s+$');
-    this.hh_1 = Regex.n9('\\bat\\s+$');
-    this.ih_1 = Regex.n9('\\s+');
+    this.cg_1 = 'mon(?:day)?|tue(?:s(?:day)?)?|wed(?:nesday)?|thu(?:r(?:s(?:day)?)?)?|fri(?:day)?|sat(?:urday)?|sun(?:day)?';
+    this.dg_1 = 'luned[i\xEC]|marted[i\xEC]|mercoled[i\xEC]|gioved[i\xEC]|venerd[i\xEC]|sabato|domenica';
+    this.eg_1 = 'today|tonight|tomorrow|next week|next\\s+(?:mon(?:day)?|tue(?:s(?:day)?)?|wed(?:nesday)?|thu(?:r(?:s(?:day)?)?)?|fri(?:day)?|sat(?:urday)?|sun(?:day)?)|(?:il\\s+|la\\s+)?prossim[oa]\\s+(?:luned[i\xEC]|marted[i\xEC]|mercoled[i\xEC]|gioved[i\xEC]|venerd[i\xEC]|sabato|domenica)|(?:luned[i\xEC]|marted[i\xEC]|mercoled[i\xEC]|gioved[i\xEC]|venerd[i\xEC]|sabato|domenica)\\s+prossim[oa]|mon(?:day)?|tue(?:s(?:day)?)?|wed(?:nesday)?|thu(?:r(?:s(?:day)?)?)?|fri(?:day)?|sat(?:urday)?|sun(?:day)?|oggi|stasera|stanotte|dopodomani|domani|(?:la\\s+)?prossima\\s+settimana|settimana\\s+prossima|luned[i\xEC]|marted[i\xEC]|mercoled[i\xEC]|gioved[i\xEC]|venerd[i\xEC]|sabato|domenica';
+    this.fg_1 = '(?<![\\p{L}\\p{N}])';
+    this.gg_1 = '(?![\\p{L}\\p{N}])';
+    this.hg_1 = 'mattina|pomeriggio|sera|notte';
+    this.ig_1 = 'morning|afternoon|evening|mattina|pomeriggio|sera';
+    this.jg_1 = '(?:[01]?\\d|2[0-3])';
+    this.kg_1 = '[0-5]\\d';
+    this.lg_1 = '(?:1[0-2]|0?[1-9])(?::[0-5]\\d)?\\s?(?:am|pm)|(?:[01]?\\d|2[0-3]):[0-5]\\d';
+    this.mg_1 = '(?:at\\s+)?((?:1[0-2]|0?[1-9])(?::[0-5]\\d)?\\s?(?:am|pm)|(?:[01]?\\d|2[0-3]):[0-5]\\d)|(?:alle|le|ore)(?:\\s+ore)?\\s+([01]?\\d|2[0-3])(?:[:.]([0-5]\\d))?(?:\\s+(?:di|del|della)\\s+(mattina|pomeriggio|sera|notte))?';
+    this.ng_1 = mapOf([to(1, 'Urgent'), to(2, 'High'), to(3, 'Medium'), to(4, 'None')]);
+    this.og_1 = '(?<![\\p{L}\\p{N}&])&([\\p{L}\\p{N}][\\p{L}\\p{N}_-]*)(?![\\p{L}\\p{N}_-]*;)';
+    this.pg_1 = Regex.n9('(?<!\\S);(\\d+\\s?(?:min|m|h|d)\\b|(?:(?:today|tonight|tomorrow|next week|next\\s+(?:mon(?:day)?|tue(?:s(?:day)?)?|wed(?:nesday)?|thu(?:r(?:s(?:day)?)?)?|fri(?:day)?|sat(?:urday)?|sun(?:day)?)|(?:il\\s+|la\\s+)?prossim[oa]\\s+(?:luned[i\xEC]|marted[i\xEC]|mercoled[i\xEC]|gioved[i\xEC]|venerd[i\xEC]|sabato|domenica)|(?:luned[i\xEC]|marted[i\xEC]|mercoled[i\xEC]|gioved[i\xEC]|venerd[i\xEC]|sabato|domenica)\\s+prossim[oa]|mon(?:day)?|tue(?:s(?:day)?)?|wed(?:nesday)?|thu(?:r(?:s(?:day)?)?)?|fri(?:day)?|sat(?:urday)?|sun(?:day)?|oggi|stasera|stanotte|dopodomani|domani|(?:la\\s+)?prossima\\s+settimana|settimana\\s+prossima|luned[i\xEC]|marted[i\xEC]|mercoled[i\xEC]|gioved[i\xEC]|venerd[i\xEC]|sabato|domenica|(?<![\\p{N}/])\\d{1,2}/\\d{1,2}(?:/\\d{4})?(?![\\p{N}/]))(?:\\s+(?:morning|afternoon|evening|night|mattina|pomeriggio|sera|notte))?(?:\\s+(?:(?:at|alle(?:\\s+ore)?|ore)\\s+)?\\d{1,2}(?:[:.]\\d{2})?\\s?(?:am|pm)?)?|(?:morning|afternoon|evening|night|mattina|pomeriggio|sera|notte)(?:\\s+(?:(?:at|alle(?:\\s+ore)?|ore)\\s+)?\\d{1,2}(?:[:.]\\d{2})?\\s?(?:am|pm)?)?|(?:(?:at|alle(?:\\s+ore)?|ore)\\s+)?\\d{1,2}(?:[:.]\\d{2})?\\s?(?:am|pm)?)(?![\\p{L}\\p{N}:]))');
+    this.qg_1 = Regex.n9('(?<![\\p{L}\\p{N}])(?:by|due|deadline|entro(?:\\s+(?:il|la|lo))?|scadenza)\\s+(?:(today|tonight|tomorrow|next week|next\\s+(?:mon(?:day)?|tue(?:s(?:day)?)?|wed(?:nesday)?|thu(?:r(?:s(?:day)?)?)?|fri(?:day)?|sat(?:urday)?|sun(?:day)?)|(?:il\\s+|la\\s+)?prossim[oa]\\s+(?:luned[i\xEC]|marted[i\xEC]|mercoled[i\xEC]|gioved[i\xEC]|venerd[i\xEC]|sabato|domenica)|(?:luned[i\xEC]|marted[i\xEC]|mercoled[i\xEC]|gioved[i\xEC]|venerd[i\xEC]|sabato|domenica)\\s+prossim[oa]|mon(?:day)?|tue(?:s(?:day)?)?|wed(?:nesday)?|thu(?:r(?:s(?:day)?)?)?|fri(?:day)?|sat(?:urday)?|sun(?:day)?|oggi|stasera|stanotte|dopodomani|domani|(?:la\\s+)?prossima\\s+settimana|settimana\\s+prossima|luned[i\xEC]|marted[i\xEC]|mercoled[i\xEC]|gioved[i\xEC]|venerd[i\xEC]|sabato|domenica|(?<![\\p{N}/])\\d{1,2}/\\d{1,2}(?:/\\d{4})?(?![\\p{N}/]))(?:\\s+(morning|afternoon|evening|mattina|pomeriggio|sera))?(?:\\s+(?:(?:at\\s+)?((?:1[0-2]|0?[1-9])(?::[0-5]\\d)?\\s?(?:am|pm)|(?:[01]?\\d|2[0-3]):[0-5]\\d)|(?:alle|le|ore)(?:\\s+ore)?\\s+([01]?\\d|2[0-3])(?:[:.]([0-5]\\d))?(?:\\s+(?:di|del|della)\\s+(mattina|pomeriggio|sera|notte))?))?|(?:at\\s+)?((?:1[0-2]|0?[1-9])(?::[0-5]\\d)?\\s?(?:am|pm)|(?:[01]?\\d|2[0-3]):[0-5]\\d)|(?:alle|le|ore)(?:\\s+ore)?\\s+([01]?\\d|2[0-3])(?:[:.]([0-5]\\d))?(?:\\s+(?:di|del|della)\\s+(mattina|pomeriggio|sera|notte))?)(?![\\p{L}\\p{N}])');
+    this.rg_1 = Regex.n9('(?<![\\p{L}\\p{N}])(today|tonight|tomorrow|next week|next\\s+(?:mon(?:day)?|tue(?:s(?:day)?)?|wed(?:nesday)?|thu(?:r(?:s(?:day)?)?)?|fri(?:day)?|sat(?:urday)?|sun(?:day)?)|(?:il\\s+|la\\s+)?prossim[oa]\\s+(?:luned[i\xEC]|marted[i\xEC]|mercoled[i\xEC]|gioved[i\xEC]|venerd[i\xEC]|sabato|domenica)|(?:luned[i\xEC]|marted[i\xEC]|mercoled[i\xEC]|gioved[i\xEC]|venerd[i\xEC]|sabato|domenica)\\s+prossim[oa]|mon(?:day)?|tue(?:s(?:day)?)?|wed(?:nesday)?|thu(?:r(?:s(?:day)?)?)?|fri(?:day)?|sat(?:urday)?|sun(?:day)?|oggi|stasera|stanotte|dopodomani|domani|(?:la\\s+)?prossima\\s+settimana|settimana\\s+prossima|luned[i\xEC]|marted[i\xEC]|mercoled[i\xEC]|gioved[i\xEC]|venerd[i\xEC]|sabato|domenica|(?<![\\p{N}/])\\d{1,2}/\\d{1,2}(?:/\\d{4})?(?![\\p{N}/]))(?![\\p{L}\\p{N}])');
+    this.sg_1 = Regex.n9('(?<![\\p{L}\\p{N}])(?:by|due|deadline|entro(?:\\s+(?:il|la|lo))?|scadenza)\\s+$');
+    this.tg_1 = Regex.n9('\\s+(morning|afternoon|evening|mattina|pomeriggio|sera)(?![\\p{L}\\p{N}])');
+    this.ug_1 = Regex.n9('(?<![\\p{L}\\p{N}])(?:(?:this|questa|questo)\\s+(morning|afternoon|evening|mattina|pomeriggio|sera)|(stamattina|stamani))(?![\\p{L}\\p{N}])');
+    this.vg_1 = Regex.n9('\\b(?<!:)((?:1[0-2]|0?[1-9])(?::[0-5]\\d)?\\s?(?:am|pm)|(?:[01]?\\d|2[0-3]):[0-5]\\d)\\b');
+    this.wg_1 = Regex.n9('(?<![\\p{L}\\p{N}])(?:alle(?:\\s+ore)?|ore)\\s+(\\d{1,2})(?:[:.](\\d{2}))?(?:\\s+(?:di|del|della)\\s+(mattina|pomeriggio|sera|notte))?(?![\\p{L}\\p{N}])');
+    this.xg_1 = Regex.n9('(?<!\\S)(!{1,3})(?!\\S)');
+    this.yg_1 = Regex.n9('(?<![\\p{L}\\p{N}&])&([\\p{L}\\p{N}][\\p{L}\\p{N}_-]*)(?![\\p{L}\\p{N}_-]*;)');
+    this.zg_1 = Regex.n9('#([\\w-]+)');
+    this.ah_1 = Regex.n9('(?<!\\S)@([\\p{L}\\p{N}_]+)');
+    this.bh_1 = Regex.m9("\\bat\\s+(?!\\d|today|tomorrow|tonight)(?:the\\s+)?(?!(?:the|a|an|at|in|on|by|to)\\b)([a-z][\\w'-]*)", RegexOption_IGNORE_CASE_getInstance());
+    this.ch_1 = Regex.n9('(?<![\\p{L}\\p{N}])(?:starting|from|a partire da|da)\\s+$');
+    this.dh_1 = Regex.n9('\\bat\\s+$');
+    this.eh_1 = Regex.n9('\\s+');
   }
 }
 class sam$kotlin_Comparator$0_0 {
   constructor(function_0) {
-    this.jh_1 = function_0;
+    this.fh_1 = function_0;
   }
   za(a, b) {
-    return this.jh_1(a, b);
+    return this.fh_1(a, b);
   }
   compare(a, b) {
     return this.za(a, b);
   }
   a2() {
-    return this.jh_1;
+    return this.fh_1;
   }
   equals(other) {
     var tmp;
@@ -2483,23 +2392,23 @@ class TaskParse {
   constructor(src, places, now, calendar, dayParts) {
     Companion_getInstance_9();
     places = places === VOID ? emptyList() : places;
-    this.wd_1 = src;
-    this.xd_1 = calendar;
-    this.yd_1 = dayParts;
-    this.zd_1 = dayOfMoment(now);
-    this.ae_1 = findDuration(this.wd_1);
+    this.sd_1 = src;
+    this.td_1 = calendar;
+    this.ud_1 = dayParts;
+    this.vd_1 = dayOfMoment(now);
+    this.wd_1 = findDuration(this.sd_1);
     var tmp = this;
-    var tmp0_safe_receiver = this.ae_1;
-    tmp.be_1 = tmp0_safe_receiver == null ? null : tmp0_safe_receiver.ib_1;
+    var tmp0_safe_receiver = this.wd_1;
+    tmp.xd_1 = tmp0_safe_receiver == null ? null : tmp0_safe_receiver.ib_1;
     var tmp_0 = this;
-    var tmp0_safe_receiver_0 = this.ae_1;
-    tmp_0.ce_1 = tmp0_safe_receiver_0 == null ? null : tmp0_safe_receiver_0.jb_1;
+    var tmp0_safe_receiver_0 = this.wd_1;
+    tmp_0.yd_1 = tmp0_safe_receiver_0 == null ? null : tmp0_safe_receiver_0.jb_1;
     var tmp_1 = this;
     // Inline function 'kotlin.text.lowercase' call
     // Inline function 'kotlin.js.asDynamic' call
     // Inline function 'kotlin.let' call
-    var l = this.wd_1.toLowerCase();
-    var tmp0_safe_receiver_1 = this.ce_1;
+    var l = this.sd_1.toLowerCase();
+    var tmp0_safe_receiver_1 = this.yd_1;
     var tmp_2;
     if (tmp0_safe_receiver_1 == null) {
       tmp_2 = null;
@@ -2510,32 +2419,32 @@ class TaskParse {
       tmp_2 = toString_1(replaceRange(isCharSequence(l) ? l : THROW_CCE(), tmp0_safe_receiver_1, replacement));
     }
     var tmp1_elvis_lhs = tmp_2;
-    tmp_1.de_1 = tmp1_elvis_lhs == null ? l : tmp1_elvis_lhs;
-    this.ee_1 = parseRecurrence(this.wd_1);
+    tmp_1.zd_1 = tmp1_elvis_lhs == null ? l : tmp1_elvis_lhs;
+    this.ae_1 = parseRecurrence(this.sd_1);
     var tmp_3 = this;
-    var tmp0_safe_receiver_2 = this.ee_1;
-    tmp_3.fe_1 = tmp0_safe_receiver_2 == null ? null : tmp0_safe_receiver_2.hd_1;
+    var tmp0_safe_receiver_2 = this.ae_1;
+    tmp_3.be_1 = tmp0_safe_receiver_2 == null ? null : tmp0_safe_receiver_2.hd_1;
     var tmp_4 = this;
-    var tmp0_safe_receiver_3 = this.ee_1;
+    var tmp0_safe_receiver_3 = this.ae_1;
     var tmp_5;
     if (tmp0_safe_receiver_3 == null) {
       tmp_5 = null;
     } else {
       // Inline function 'kotlin.let' call
-      var tmp0 = this.de_1;
+      var tmp0 = this.zd_1;
       var tmp2 = tmp0_safe_receiver_3.id_1;
       // Inline function 'kotlin.text.replaceRange' call
       var replacement_0 = repeat(' ', count(tmp0_safe_receiver_3.id_1));
       tmp_5 = toString_1(replaceRange(isCharSequence(tmp0) ? tmp0 : THROW_CCE(), tmp2, replacement_0));
     }
     var tmp1_elvis_lhs_0 = tmp_5;
-    tmp_4.ge_1 = tmp1_elvis_lhs_0 == null ? this.de_1 : tmp1_elvis_lhs_0;
+    tmp_4.ce_1 = tmp1_elvis_lhs_0 == null ? this.zd_1 : tmp1_elvis_lhs_0;
     var tmp_6 = this;
-    var tmp_7 = Companion_getInstance_9().tg_1.s9(this.ge_1);
-    tmp_6.he_1 = toList_0(mapNotNull(tmp_7, TaskParse$validReminders$lambda(now, this)));
+    var tmp_7 = Companion_getInstance_9().pg_1.s9(this.ce_1);
+    tmp_6.de_1 = toList_0(mapNotNull(tmp_7, TaskParse$validReminders$lambda(now, this)));
     var tmp_8 = this;
     // Inline function 'kotlin.collections.map' call
-    var this_0 = this.he_1;
+    var this_0 = this.de_1;
     // Inline function 'kotlin.collections.mapTo' call
     var destination = ArrayList.a1(collectionSizeOrDefault(this_0, 10));
     var _iterator__ex2g4s = this_0.w();
@@ -2544,11 +2453,11 @@ class TaskParse {
       var tmp$ret$12 = item.ib_1;
       destination.v(tmp$ret$12);
     }
-    tmp_8.ie_1 = destination;
+    tmp_8.ee_1 = destination;
     var tmp_9 = this;
-    var tmp0_0 = this.ie_1;
+    var tmp0_0 = this.ee_1;
     // Inline function 'kotlin.collections.fold' call
-    var accumulator = this.ge_1;
+    var accumulator = this.ce_1;
     var _iterator__ex2g4s_0 = tmp0_0.w();
     while (_iterator__ex2g4s_0.x()) {
       var element = _iterator__ex2g4s_0.y();
@@ -2558,25 +2467,25 @@ class TaskParse {
       var replacement_1 = repeat(' ', element.m1().length);
       accumulator = toString_1(replaceRange(isCharSequence(tmp0_1) ? tmp0_1 : THROW_CCE(), tmp2_0, replacement_1));
     }
-    tmp_9.je_1 = accumulator;
+    tmp_9.fe_1 = accumulator;
     var tmp_10 = this;
-    var tmp0_2 = Companion_getInstance_9().ug_1.s9(this.je_1);
+    var tmp0_2 = Companion_getInstance_9().qg_1.s9(this.fe_1);
     var tmp$ret$16;
     $l$block: {
       // Inline function 'kotlin.sequences.firstOrNull' call
       var _iterator__ex2g4s_1 = tmp0_2.w();
       while (_iterator__ex2g4s_1.x()) {
         var element_0 = _iterator__ex2g4s_1.y();
-        if (this.xd_1.ad(element_0.wa().b1(1))) {
+        if (this.td_1.ad(element_0.wa().b1(1))) {
           tmp$ret$16 = element_0;
           break $l$block;
         }
       }
       tmp$ret$16 = null;
     }
-    tmp_10.ke_1 = tmp$ret$16;
+    tmp_10.ge_1 = tmp$ret$16;
     var tmp_11 = this;
-    var tmp0_safe_receiver_4 = this.ke_1;
+    var tmp0_safe_receiver_4 = this.ge_1;
     var tmp1_safe_receiver = tmp0_safe_receiver_4 == null ? null : tmp0_safe_receiver_4.wa();
     var tmp_12;
     if (tmp1_safe_receiver == null) {
@@ -2635,74 +2544,74 @@ class TaskParse {
             tmp_20 = null;
           } else {
             // Inline function 'kotlin.let' call
-            tmp_20 = hhmm(this.yd_1.gd(part));
+            tmp_20 = hhmm(this.ud_1.gd(part));
           }
           tmp_14 = tmp_20;
         }
       }
       tmp_12 = tmp_14;
     }
-    tmp_11.le_1 = tmp_12;
+    tmp_11.he_1 = tmp_12;
     var tmp_21 = this;
-    var tmp0_safe_receiver_5 = this.ke_1;
+    var tmp0_safe_receiver_5 = this.ge_1;
     var tmp_22;
     if (tmp0_safe_receiver_5 == null) {
       tmp_22 = null;
     } else {
       // Inline function 'kotlin.let' call
-      var tmp0_3 = this.je_1;
+      var tmp0_3 = this.fe_1;
       var tmp2_1 = tmp0_safe_receiver_5.x9();
       // Inline function 'kotlin.text.replaceRange' call
       var replacement_2 = repeat(' ', tmp0_safe_receiver_5.m1().length);
       tmp_22 = toString_1(replaceRange(isCharSequence(tmp0_3) ? tmp0_3 : THROW_CCE(), tmp2_1, replacement_2));
     }
     var tmp1_elvis_lhs_2 = tmp_22;
-    tmp_21.me_1 = tmp1_elvis_lhs_2 == null ? this.je_1 : tmp1_elvis_lhs_2;
+    tmp_21.ie_1 = tmp1_elvis_lhs_2 == null ? this.fe_1 : tmp1_elvis_lhs_2;
     var tmp_23 = this;
-    var tmp0_4 = Companion_getInstance_9().vg_1.s9(this.me_1);
+    var tmp0_4 = Companion_getInstance_9().rg_1.s9(this.ie_1);
     var tmp$ret$33;
     $l$block_0: {
       // Inline function 'kotlin.sequences.firstOrNull' call
       var _iterator__ex2g4s_2 = tmp0_4.w();
       while (_iterator__ex2g4s_2.x()) {
         var element_1 = _iterator__ex2g4s_2.y();
-        if (this.xd_1.ad(element_1.wa().b1(1)) && !Companion_getInstance_9().wg_1.p9(take_0(this.me_1, element_1.x9().kc_1))) {
+        if (this.td_1.ad(element_1.wa().b1(1)) && !Companion_getInstance_9().sg_1.p9(take_0(this.ie_1, element_1.x9().kc_1))) {
           tmp$ret$33 = element_1;
           break $l$block_0;
         }
       }
       tmp$ret$33 = null;
     }
-    tmp_23.ne_1 = tmp$ret$33;
+    tmp_23.je_1 = tmp$ret$33;
     var tmp_24 = this;
     // Inline function 'kotlin.run' call
-    var tmp0_safe_receiver_6 = this.ne_1;
+    var tmp0_safe_receiver_6 = this.je_1;
     var tmp_25;
     if (tmp0_safe_receiver_6 == null) {
       tmp_25 = null;
     } else {
       // Inline function 'kotlin.let' call
-      tmp_25 = Companion_getInstance_9().xg_1.u9(this.me_1, tmp0_safe_receiver_6.x9().lc_1 + 1 | 0);
+      tmp_25 = Companion_getInstance_9().tg_1.u9(this.ie_1, tmp0_safe_receiver_6.x9().lc_1 + 1 | 0);
     }
     var tmp1_elvis_lhs_3 = tmp_25;
     var tmp_26;
     if (tmp1_elvis_lhs_3 == null) {
-      var tmp2_safe_receiver = this.ee_1;
+      var tmp2_safe_receiver = this.ae_1;
       var tmp_27;
       if (tmp2_safe_receiver == null) {
         tmp_27 = null;
       } else {
         // Inline function 'kotlin.let' call
-        tmp_27 = Companion_getInstance_9().xg_1.u9(this.me_1, tmp2_safe_receiver.id_1.lc_1 + 1 | 0);
+        tmp_27 = Companion_getInstance_9().tg_1.u9(this.ie_1, tmp2_safe_receiver.id_1.lc_1 + 1 | 0);
       }
       tmp_26 = tmp_27;
     } else {
       tmp_26 = tmp1_elvis_lhs_3;
     }
     var tmp3_elvis_lhs = tmp_26;
-    tmp_24.oe_1 = tmp3_elvis_lhs == null ? this.ne_1 == null ? Companion_getInstance_9().yg_1.q9(this.me_1) : null : tmp3_elvis_lhs;
+    tmp_24.ke_1 = tmp3_elvis_lhs == null ? this.je_1 == null ? Companion_getInstance_9().ug_1.q9(this.ie_1) : null : tmp3_elvis_lhs;
     var tmp_28 = this;
-    var tmp0_safe_receiver_7 = this.oe_1;
+    var tmp0_safe_receiver_7 = this.ke_1;
     var tmp_29;
     if (tmp0_safe_receiver_7 == null) {
       tmp_29 = null;
@@ -2714,17 +2623,17 @@ class TaskParse {
     var tmp1_elvis_lhs_4 = tmp_29;
     var tmp_30;
     if (tmp1_elvis_lhs_4 == null) {
-      var tmp2_safe_receiver_0 = this.ne_1;
+      var tmp2_safe_receiver_0 = this.je_1;
       var tmp3_safe_receiver = tmp2_safe_receiver_0 == null ? null : tmp2_safe_receiver_0.wa();
       tmp_30 = dayPartOf(tmp3_safe_receiver == null ? null : tmp3_safe_receiver.b1(1));
     } else {
       tmp_30 = tmp1_elvis_lhs_4;
     }
-    tmp_28.pe_1 = tmp_30;
-    this.qe_1 = Companion_getInstance_9().zg_1.q9(this.me_1);
-    this.re_1 = Companion_getInstance_9().ah_1.q9(this.me_1);
+    tmp_28.le_1 = tmp_30;
+    this.me_1 = Companion_getInstance_9().vg_1.q9(this.ie_1);
+    this.ne_1 = Companion_getInstance_9().wg_1.q9(this.ie_1);
     var tmp_31 = this;
-    var tmp0_safe_receiver_8 = this.re_1;
+    var tmp0_safe_receiver_8 = this.ne_1;
     var tmp_32;
     if (tmp0_safe_receiver_8 == null) {
       tmp_32 = null;
@@ -2744,7 +2653,7 @@ class TaskParse {
       var tmp0_elvis_lhs_1 = tmp_35;
       var tmp_36;
       if (tmp0_elvis_lhs_1 == null) {
-        var tmp1_safe_receiver_0 = this.pe_1;
+        var tmp1_safe_receiver_0 = this.le_1;
         var tmp_37;
         if (tmp1_safe_receiver_0 == null) {
           tmp_37 = null;
@@ -2758,13 +2667,13 @@ class TaskParse {
       }
       tmp_32 = italianTime(tmp_33, tmp_34, tmp_36);
     }
-    tmp_31.se_1 = tmp_32;
-    this.te_1 = (!(this.se_1 == null) && (this.qe_1 == null || ensureNotNull(this.re_1).x9().kc_1 <= this.qe_1.x9().kc_1));
-    this.ue_1 = this.te_1 ? this.re_1 : this.qe_1;
-    this.ve_1 = Companion_getInstance_9().bh_1.q9(this.de_1);
-    this.we_1 = Companion_getInstance_9().ch_1.q9(this.wd_1);
-    this.xe_1 = toList_0(Companion_getInstance_9().dh_1.s9(this.wd_1));
-    this.ye_1 = Companion_getInstance_9().eh_1.q9(this.wd_1);
+    tmp_31.oe_1 = tmp_32;
+    this.pe_1 = (!(this.oe_1 == null) && (this.me_1 == null || ensureNotNull(this.ne_1).x9().kc_1 <= this.me_1.x9().kc_1));
+    this.qe_1 = this.pe_1 ? this.ne_1 : this.me_1;
+    this.re_1 = Companion_getInstance_9().xg_1.q9(this.zd_1);
+    this.se_1 = Companion_getInstance_9().yg_1.q9(this.sd_1);
+    this.te_1 = toList_0(Companion_getInstance_9().zg_1.s9(this.sd_1));
+    this.ue_1 = Companion_getInstance_9().ah_1.q9(this.sd_1);
     var tmp_38 = this;
     // Inline function 'kotlin.collections.filter' call
     // Inline function 'kotlin.collections.filterTo' call
@@ -2796,7 +2705,7 @@ class TaskParse {
       tmp_41 = null;
     } else {
       // Inline function 'kotlin.let' call
-      var tmp0_safe_receiver_10 = Regex.m9("(?<![\\p{L}\\p{N}])(?:(?:at|in|a|al|alla|allo|presso)\\s+|all')(?:the\\s+)?(" + joinToString_0(tmp0_safe_receiver_9, '|', VOID, VOID, VOID, VOID, TaskParse$knownLoc$lambda_0) + ')(?![\\p{L}\\p{N}])', RegexOption_IGNORE_CASE_getInstance()).q9(this.wd_1);
+      var tmp0_safe_receiver_10 = Regex.m9("(?<![\\p{L}\\p{N}])(?:(?:at|in|a|al|alla|allo|presso)\\s+|all')(?:the\\s+)?(" + joinToString_0(tmp0_safe_receiver_9, '|', VOID, VOID, VOID, VOID, TaskParse$knownLoc$lambda_0) + ')(?![\\p{L}\\p{N}])', RegexOption_IGNORE_CASE_getInstance()).q9(this.sd_1);
       var tmp_42;
       if (tmp0_safe_receiver_10 == null) {
         tmp_42 = null;
@@ -2824,22 +2733,22 @@ class TaskParse {
       }
       tmp_41 = tmp_42;
     }
-    tmp_38.ze_1 = tmp_41;
+    tmp_38.ve_1 = tmp_41;
     var tmp_43 = this;
-    var tmp0_safe_receiver_11 = this.ze_1;
+    var tmp0_safe_receiver_11 = this.ve_1;
     var tmp1_elvis_lhs_5 = tmp0_safe_receiver_11 == null ? null : tmp0_safe_receiver_11.ib_1;
-    tmp_43.af_1 = tmp1_elvis_lhs_5 == null ? Companion_getInstance_9().fh_1.q9(this.wd_1) : tmp1_elvis_lhs_5;
-    this.bf_1 = !(this.ne_1 == null) || !(this.ue_1 == null) || !(this.fe_1 == null) || !(this.oe_1 == null);
+    tmp_43.we_1 = tmp1_elvis_lhs_5 == null ? Companion_getInstance_9().bh_1.q9(this.sd_1) : tmp1_elvis_lhs_5;
+    this.xe_1 = !(this.je_1 == null) || !(this.qe_1 == null) || !(this.be_1 == null) || !(this.ke_1 == null);
     var tmp_44 = this;
-    var tmp0_safe_receiver_12 = this.ne_1;
+    var tmp0_safe_receiver_12 = this.je_1;
     var tmp1_safe_receiver_1 = tmp0_safe_receiver_12 == null ? null : tmp0_safe_receiver_12.wa();
-    tmp_44.cf_1 = tmp1_safe_receiver_1 == null ? null : tmp1_safe_receiver_1.b1(1);
+    tmp_44.ye_1 = tmp1_safe_receiver_1 == null ? null : tmp1_safe_receiver_1.b1(1);
     var tmp_45 = this;
     var tmp_46;
-    if (this.te_1) {
-      tmp_46 = this.se_1;
+    if (this.pe_1) {
+      tmp_46 = this.oe_1;
     } else {
-      var tmp0_safe_receiver_13 = this.qe_1;
+      var tmp0_safe_receiver_13 = this.me_1;
       var tmp1_safe_receiver_2 = tmp0_safe_receiver_13 == null ? null : tmp0_safe_receiver_13.wa();
       var tmp2_safe_receiver_1 = tmp1_safe_receiver_2 == null ? null : tmp1_safe_receiver_2.b1(1);
       var tmp_47;
@@ -2847,36 +2756,36 @@ class TaskParse {
         tmp_47 = null;
       } else {
         // Inline function 'kotlin.let' call
-        tmp_47 = inPart(tmp2_safe_receiver_1, this.pe_1);
+        tmp_47 = inPart(tmp2_safe_receiver_1, this.le_1);
       }
       tmp_46 = tmp_47;
     }
     var tmp3_elvis_lhs_0 = tmp_46;
     var tmp_48;
     if (tmp3_elvis_lhs_0 == null) {
-      var tmp4_safe_receiver = this.pe_1;
+      var tmp4_safe_receiver = this.le_1;
       var tmp_49;
       if (tmp4_safe_receiver == null) {
         tmp_49 = null;
       } else {
         // Inline function 'kotlin.let' call
-        tmp_49 = hhmm(this.yd_1.gd(tmp4_safe_receiver));
+        tmp_49 = hhmm(this.ud_1.gd(tmp4_safe_receiver));
       }
       tmp_48 = tmp_49;
     } else {
       tmp_48 = tmp3_elvis_lhs_0;
     }
-    tmp_45.df_1 = tmp_48;
+    tmp_45.ze_1 = tmp_48;
     var tmp_50 = this;
-    var tmp0_safe_receiver_14 = this.ee_1;
-    var tmp1_safe_receiver_3 = tmp0_safe_receiver_14 == null ? null : tmp0_safe_receiver_14.kd(this.zd_1, this.xd_1);
+    var tmp0_safe_receiver_14 = this.ae_1;
+    var tmp1_safe_receiver_3 = tmp0_safe_receiver_14 == null ? null : tmp0_safe_receiver_14.kd(this.vd_1, this.td_1);
     var tmp_51;
     if (tmp1_safe_receiver_3 == null) {
       tmp_51 = null;
     } else {
       // Inline function 'kotlin.takeIf' call
       var tmp_52;
-      if (!(tmp1_safe_receiver_3 === this.zd_1)) {
+      if (!(tmp1_safe_receiver_3 === this.vd_1)) {
         tmp_52 = tmp1_safe_receiver_3;
       } else {
         tmp_52 = null;
@@ -2889,29 +2798,29 @@ class TaskParse {
       tmp_53 = null;
     } else {
       // Inline function 'kotlin.let' call
-      tmp_53 = this.xd_1.zc_1(tmp2_safe_receiver_2);
+      tmp_53 = this.td_1.zc_1(tmp2_safe_receiver_2);
     }
-    tmp_50.ef_1 = tmp_53;
+    tmp_50.af_1 = tmp_53;
     var tmp_54 = this;
     var tmp_55;
-    if (this.bf_1) {
-      var tmp0_safe_receiver_15 = this.cf_1;
+    if (this.xe_1) {
+      var tmp0_safe_receiver_15 = this.ye_1;
       var tmp_56;
       if (tmp0_safe_receiver_15 == null) {
         tmp_56 = null;
       } else {
         // Inline function 'kotlin.let' call
-        tmp_56 = this.xd_1.bd(tmp0_safe_receiver_15, this.zd_1);
+        tmp_56 = this.td_1.bd(tmp0_safe_receiver_15, this.vd_1);
       }
       var tmp1_elvis_lhs_6 = tmp_56;
-      var tmp2_elvis_lhs = tmp1_elvis_lhs_6 == null ? this.ef_1 : tmp1_elvis_lhs_6;
-      tmp_55 = joinToString_0(listOfNotNull([tmp2_elvis_lhs == null ? 'Today' : tmp2_elvis_lhs, this.df_1]), ' \xB7 ');
+      var tmp2_elvis_lhs = tmp1_elvis_lhs_6 == null ? this.af_1 : tmp1_elvis_lhs_6;
+      tmp_55 = joinToString_0(listOfNotNull([tmp2_elvis_lhs == null ? 'Today' : tmp2_elvis_lhs, this.ze_1]), ' \xB7 ');
     } else {
       tmp_55 = '';
     }
-    tmp_54.ff_1 = tmp_55;
+    tmp_54.bf_1 = tmp_55;
     var tmp_57 = this;
-    var tmp0_safe_receiver_16 = this.ve_1;
+    var tmp0_safe_receiver_16 = this.re_1;
     var tmp1_safe_receiver_4 = tmp0_safe_receiver_16 == null ? null : tmp0_safe_receiver_16.wa();
     var tmp2_safe_receiver_3 = tmp1_safe_receiver_4 == null ? null : tmp1_safe_receiver_4.b1(1);
     var tmp_58;
@@ -2921,9 +2830,9 @@ class TaskParse {
       // Inline function 'kotlin.let' call
       tmp_58 = 4 - tmp2_safe_receiver_3.length | 0;
     }
-    tmp_57.gf_1 = tmp_58;
+    tmp_57.cf_1 = tmp_58;
     var tmp_59 = this;
-    var tmp0_safe_receiver_17 = this.gf_1;
+    var tmp0_safe_receiver_17 = this.cf_1;
     var tmp_60;
     if (tmp0_safe_receiver_17 == null) {
       tmp_60 = null;
@@ -2932,14 +2841,14 @@ class TaskParse {
       tmp_60 = prioLabel(tmp0_safe_receiver_17);
     }
     var tmp1_elvis_lhs_7 = tmp_60;
-    tmp_59.hf_1 = tmp1_elvis_lhs_7 == null ? '' : tmp1_elvis_lhs_7;
+    tmp_59.df_1 = tmp1_elvis_lhs_7 == null ? '' : tmp1_elvis_lhs_7;
     var tmp_61 = this;
-    var tmp0_safe_receiver_18 = this.we_1;
+    var tmp0_safe_receiver_18 = this.se_1;
     var tmp1_safe_receiver_5 = tmp0_safe_receiver_18 == null ? null : tmp0_safe_receiver_18.wa();
-    tmp_61.if_1 = tmp1_safe_receiver_5 == null ? null : tmp1_safe_receiver_5.b1(1);
+    tmp_61.ef_1 = tmp1_safe_receiver_5 == null ? null : tmp1_safe_receiver_5.b1(1);
     var tmp_62 = this;
     // Inline function 'kotlin.collections.map' call
-    var this_8 = this.xe_1;
+    var this_8 = this.te_1;
     // Inline function 'kotlin.collections.mapTo' call
     var destination_1 = ArrayList.a1(collectionSizeOrDefault(this_8, 10));
     var _iterator__ex2g4s_5 = this_8.w();
@@ -2948,10 +2857,10 @@ class TaskParse {
       var tmp$ret$82 = item_0.wa().b1(1);
       destination_1.v(tmp$ret$82);
     }
-    tmp_62.jf_1 = capTags(destination_1);
+    tmp_62.ff_1 = capTags(destination_1);
     var tmp_63 = this;
     // Inline function 'kotlin.collections.map' call
-    var this_9 = this.xe_1;
+    var this_9 = this.te_1;
     // Inline function 'kotlin.collections.mapTo' call
     var destination_2 = ArrayList.a1(collectionSizeOrDefault(this_9, 10));
     var _iterator__ex2g4s_6 = this_9.w();
@@ -2984,14 +2893,14 @@ class TaskParse {
         list.v(e);
       }
     }
-    tmp_63.kf_1 = list;
-    this.lf_1 = this.jf_1.e1() ? '' : '#' + this.jf_1.b1(0) + (this.jf_1.z() > 1 ? ' +' + (this.jf_1.z() - 1 | 0) : '');
+    tmp_63.gf_1 = list;
+    this.hf_1 = this.ff_1.e1() ? '' : '#' + this.ff_1.b1(0) + (this.ff_1.z() > 1 ? ' +' + (this.ff_1.z() - 1 | 0) : '');
     var tmp_64 = this;
-    var tmp0_safe_receiver_19 = this.ye_1;
+    var tmp0_safe_receiver_19 = this.ue_1;
     var tmp1_safe_receiver_6 = tmp0_safe_receiver_19 == null ? null : tmp0_safe_receiver_19.wa();
-    tmp_64.mf_1 = tmp1_safe_receiver_6 == null ? null : tmp1_safe_receiver_6.b1(1);
+    tmp_64.if_1 = tmp1_safe_receiver_6 == null ? null : tmp1_safe_receiver_6.b1(1);
     var tmp_65 = this;
-    var tmp0_safe_receiver_20 = this.mf_1;
+    var tmp0_safe_receiver_20 = this.if_1;
     var tmp_66;
     if (tmp0_safe_receiver_20 == null) {
       tmp_66 = null;
@@ -3000,10 +2909,10 @@ class TaskParse {
       tmp_66 = '@' + cap(tmp0_safe_receiver_20);
     }
     var tmp1_elvis_lhs_8 = tmp_66;
-    tmp_65.nf_1 = tmp1_elvis_lhs_8 == null ? '' : tmp1_elvis_lhs_8;
-    this.of_1 = !(this.ke_1 == null);
+    tmp_65.jf_1 = tmp1_elvis_lhs_8 == null ? '' : tmp1_elvis_lhs_8;
+    this.kf_1 = !(this.ge_1 == null);
     var tmp_67 = this;
-    var tmp0_safe_receiver_21 = this.ke_1;
+    var tmp0_safe_receiver_21 = this.ge_1;
     var tmp1_safe_receiver_7 = tmp0_safe_receiver_21 == null ? null : tmp0_safe_receiver_21.wa();
     var tmp2_safe_receiver_4 = tmp1_safe_receiver_7 == null ? null : tmp1_safe_receiver_7.b1(1);
     var tmp_68;
@@ -3020,15 +2929,15 @@ class TaskParse {
       }
       tmp_68 = tmp_69;
     }
-    tmp_67.pf_1 = tmp_68;
+    tmp_67.lf_1 = tmp_68;
     var tmp_70 = this;
-    var tmp0_elvis_lhs_2 = this.pf_1;
+    var tmp0_elvis_lhs_2 = this.lf_1;
     var tmp_71;
     if (tmp0_elvis_lhs_2 == null) {
       // Inline function 'kotlin.takeIf' call
-      var this_10 = this.cf_1;
+      var this_10 = this.ye_1;
       var tmp_72;
-      if (this.of_1) {
+      if (this.kf_1) {
         tmp_72 = this_10;
       } else {
         tmp_72 = null;
@@ -3037,37 +2946,37 @@ class TaskParse {
     } else {
       tmp_71 = tmp0_elvis_lhs_2;
     }
-    tmp_70.qf_1 = tmp_71;
+    tmp_70.mf_1 = tmp_71;
     var tmp_73 = this;
     var tmp_74;
-    if (this.of_1) {
-      var tmp0_safe_receiver_22 = this.qf_1;
+    if (this.kf_1) {
+      var tmp0_safe_receiver_22 = this.mf_1;
       var tmp1_elvis_lhs_9 = tmp0_safe_receiver_22 == null ? null : cap(tmp0_safe_receiver_22);
-      tmp_74 = joinToString_0(listOfNotNull([tmp1_elvis_lhs_9 == null ? 'Today' : tmp1_elvis_lhs_9, this.le_1]), ' \xB7 ');
+      tmp_74 = joinToString_0(listOfNotNull([tmp1_elvis_lhs_9 == null ? 'Today' : tmp1_elvis_lhs_9, this.he_1]), ' \xB7 ');
     } else {
       tmp_74 = '';
     }
-    tmp_73.rf_1 = tmp_74;
+    tmp_73.nf_1 = tmp_74;
     var tmp_75 = this;
     var tmp_76;
-    if (this.of_1) {
-      var tmp0_safe_receiver_23 = this.qf_1;
+    if (this.kf_1) {
+      var tmp0_safe_receiver_23 = this.mf_1;
       var tmp_77;
       if (tmp0_safe_receiver_23 == null) {
         tmp_77 = null;
       } else {
         // Inline function 'kotlin.let' call
-        tmp_77 = this.xd_1.cd(tmp0_safe_receiver_23, this.zd_1);
+        tmp_77 = this.td_1.cd(tmp0_safe_receiver_23, this.vd_1);
       }
       var tmp1_elvis_lhs_10 = tmp_77;
-      tmp_76 = this.zd_1 + (tmp1_elvis_lhs_10 == null ? 0 : tmp1_elvis_lhs_10) | 0;
+      tmp_76 = this.vd_1 + (tmp1_elvis_lhs_10 == null ? 0 : tmp1_elvis_lhs_10) | 0;
     } else {
       tmp_76 = null;
     }
-    tmp_75.sf_1 = tmp_76;
+    tmp_75.of_1 = tmp_76;
     var tmp_78 = this;
     // Inline function 'kotlin.collections.map' call
-    var this_11 = this.he_1;
+    var this_11 = this.de_1;
     // Inline function 'kotlin.collections.mapTo' call
     var destination_4 = ArrayList.a1(collectionSizeOrDefault(this_11, 10));
     var _iterator__ex2g4s_9 = this_11.w();
@@ -3076,70 +2985,70 @@ class TaskParse {
       var tmp$ret$105 = item_2.jb_1;
       destination_4.v(tmp$ret$105);
     }
-    tmp_78.tf_1 = destination_4;
+    tmp_78.pf_1 = destination_4;
     var tmp_79 = this;
-    var tmp0_safe_receiver_24 = this.af_1;
+    var tmp0_safe_receiver_24 = this.we_1;
     var tmp1_safe_receiver_8 = tmp0_safe_receiver_24 == null ? null : tmp0_safe_receiver_24.wa();
-    tmp_79.uf_1 = tmp1_safe_receiver_8 == null ? null : tmp1_safe_receiver_8.b1(1);
+    tmp_79.qf_1 = tmp1_safe_receiver_8 == null ? null : tmp1_safe_receiver_8.b1(1);
     var tmp_80 = this;
-    var tmp0_safe_receiver_25 = this.ze_1;
+    var tmp0_safe_receiver_25 = this.ve_1;
     var tmp1_elvis_lhs_11 = tmp0_safe_receiver_25 == null ? null : tmp0_safe_receiver_25.jb_1;
     var tmp_81;
     if (tmp1_elvis_lhs_11 == null) {
-      var tmp2_safe_receiver_5 = this.uf_1;
+      var tmp2_safe_receiver_5 = this.qf_1;
       tmp_81 = tmp2_safe_receiver_5 == null ? null : cap(tmp2_safe_receiver_5);
     } else {
       tmp_81 = tmp1_elvis_lhs_11;
     }
     var tmp3_elvis_lhs_1 = tmp_81;
-    tmp_80.vf_1 = tmp3_elvis_lhs_1 == null ? '' : tmp3_elvis_lhs_1;
+    tmp_80.rf_1 = tmp3_elvis_lhs_1 == null ? '' : tmp3_elvis_lhs_1;
     var tmp_82 = this;
     // Inline function 'kotlin.collections.buildList' call
     // Inline function 'kotlin.collections.buildListInternal' call
     // Inline function 'kotlin.apply' call
     var this_12 = ArrayList.u();
-    if (this.bf_1) {
-      this_12.v(this.ff_1);
+    if (this.xe_1) {
+      this_12.v(this.bf_1);
     }
-    var tmp0_safe_receiver_26 = this.be_1;
+    var tmp0_safe_receiver_26 = this.xd_1;
     if (tmp0_safe_receiver_26 == null)
       null;
     else {
       // Inline function 'kotlin.let' call
       this_12.v(durationLabel(tmp0_safe_receiver_26));
     }
-    var tmp1_safe_receiver_9 = this.fe_1;
+    var tmp1_safe_receiver_9 = this.be_1;
     if (tmp1_safe_receiver_9 == null)
       null;
     else {
       // Inline function 'kotlin.let' call
-      this_12.v(tmp1_safe_receiver_9.qd());
+      this_12.v(tmp1_safe_receiver_9.hh());
     }
-    if (this.of_1) {
-      this_12.v('Deadline ' + this.rf_1);
+    if (this.kf_1) {
+      this_12.v('Deadline ' + this.nf_1);
     }
-    if (!(this.gf_1 == null)) {
+    if (!(this.cf_1 == null)) {
+      this_12.v(this.df_1);
+    }
+    if (!(this.ef_1 == null)) {
+      this_12.v('&' + this.ef_1);
+    }
+    // Inline function 'kotlin.collections.isNotEmpty' call
+    if (!this.ff_1.e1()) {
       this_12.v(this.hf_1);
     }
     if (!(this.if_1 == null)) {
-      this_12.v('&' + this.if_1);
+      this_12.v(this.jf_1);
     }
-    // Inline function 'kotlin.collections.isNotEmpty' call
-    if (!this.jf_1.e1()) {
-      this_12.v(this.lf_1);
-    }
-    if (!(this.mf_1 == null)) {
-      this_12.v(this.nf_1);
-    }
-    if (!(this.uf_1 == null)) {
-      this_12.v(this.vf_1);
+    if (!(this.qf_1 == null)) {
+      this_12.v(this.rf_1);
     }
     // Inline function 'kotlin.collections.forEach' call
-    var _iterator__ex2g4s_10 = this.tf_1.w();
+    var _iterator__ex2g4s_10 = this.pf_1.w();
     while (_iterator__ex2g4s_10.x()) {
       var element_5 = _iterator__ex2g4s_10.y();
       // Inline function 'kotlin.text.replaceFirstChar' call
-      var this_13 = reminderLabel(element_5, this.zd_1, this.xd_1);
+      var this_13 = reminderLabel(element_5, this.vd_1, this.td_1);
       var tmp_83;
       // Inline function 'kotlin.text.isNotEmpty' call
       if (charSequenceLength(this_13) > 0) {
@@ -3155,44 +3064,44 @@ class TaskParse {
       var tmp$ret$117 = tmp_83;
       this_12.v('Remind ' + tmp$ret$117);
     }
-    tmp_82.wf_1 = this_12.g4();
+    tmp_82.sf_1 = this_12.g4();
     var tmp_84 = this;
-    var tmp0_safe_receiver_27 = this.ne_1;
+    var tmp0_safe_receiver_27 = this.je_1;
     var tmp_85;
     if (tmp0_safe_receiver_27 == null) {
       tmp_85 = null;
     } else {
       // Inline function 'kotlin.let' call
-      var before = this.ee_1 == null ? null : Companion_getInstance_9().gh_1.q9(substring(this.de_1, 0, tmp0_safe_receiver_27.x9().kc_1));
+      var before = this.ae_1 == null ? null : Companion_getInstance_9().ch_1.q9(substring(this.zd_1, 0, tmp0_safe_receiver_27.x9().kc_1));
       var tmp1_safe_receiver_10 = before == null ? null : before.x9();
       var tmp2_elvis_lhs_0 = tmp1_safe_receiver_10 == null ? null : tmp1_safe_receiver_10.kc_1;
       tmp_85 = numberRangeToNumber(tmp2_elvis_lhs_0 == null ? tmp0_safe_receiver_27.x9().kc_1 : tmp2_elvis_lhs_0, tmp0_safe_receiver_27.x9().lc_1);
     }
-    tmp_84.xf_1 = tmp_85;
+    tmp_84.tf_1 = tmp_85;
     var tmp_86 = this;
     var tmp_87;
-    if (this.te_1) {
-      var tmp0_safe_receiver_28 = this.re_1;
+    if (this.pe_1) {
+      var tmp0_safe_receiver_28 = this.ne_1;
       tmp_87 = tmp0_safe_receiver_28 == null ? null : tmp0_safe_receiver_28.x9();
     } else {
-      var tmp1_safe_receiver_11 = this.ue_1;
+      var tmp1_safe_receiver_11 = this.qe_1;
       var tmp_88;
       if (tmp1_safe_receiver_11 == null) {
         tmp_88 = null;
       } else {
         // Inline function 'kotlin.let' call
-        var before_0 = Companion_getInstance_9().hh_1.q9(substring(this.de_1, 0, tmp1_safe_receiver_11.x9().kc_1));
+        var before_0 = Companion_getInstance_9().dh_1.q9(substring(this.zd_1, 0, tmp1_safe_receiver_11.x9().kc_1));
         var tmp1_safe_receiver_12 = before_0 == null ? null : before_0.x9();
         var tmp2_elvis_lhs_1 = tmp1_safe_receiver_12 == null ? null : tmp1_safe_receiver_12.kc_1;
         tmp_88 = numberRangeToNumber(tmp2_elvis_lhs_1 == null ? tmp1_safe_receiver_11.x9().kc_1 : tmp2_elvis_lhs_1, tmp1_safe_receiver_11.x9().lc_1);
       }
       tmp_87 = tmp_88;
     }
-    tmp_86.yf_1 = tmp_87;
+    tmp_86.uf_1 = tmp_87;
     var tmp_89 = this;
-    tmp_89.zf_1 = lazy(TaskParse$marks$delegate$lambda(this));
+    tmp_89.vf_1 = lazy(TaskParse$marks$delegate$lambda(this));
     var tmp_90 = this;
-    var tmp0_safe_receiver_29 = this.oe_1;
+    var tmp0_safe_receiver_29 = this.ke_1;
     var tmp_91;
     if (tmp0_safe_receiver_29 == null) {
       tmp_91 = null;
@@ -3209,40 +3118,40 @@ class TaskParse {
       }
       tmp_91 = tmp_92;
     }
-    tmp_90.ag_1 = tmp_91;
+    tmp_90.wf_1 = tmp_91;
     var tmp_93 = this;
-    var tmp0_safe_receiver_30 = this.oe_1;
+    var tmp0_safe_receiver_30 = this.ke_1;
     var tmp_94;
     if (tmp0_safe_receiver_30 == null) {
       tmp_94 = null;
     } else {
       // Inline function 'kotlin.takeIf' call
       var tmp_95;
-      if (!(this.ee_1 == null) && tmp0_safe_receiver_30.x9().kc_1 === (this.ee_1.id_1.lc_1 + 1 | 0)) {
+      if (!(this.ae_1 == null) && tmp0_safe_receiver_30.x9().kc_1 === (this.ae_1.id_1.lc_1 + 1 | 0)) {
         tmp_95 = tmp0_safe_receiver_30;
       } else {
         tmp_95 = null;
       }
       tmp_94 = tmp_95;
     }
-    tmp_93.bg_1 = tmp_94;
+    tmp_93.xf_1 = tmp_94;
     var tmp_96 = this;
-    var tmp0_safe_receiver_31 = this.ee_1;
+    var tmp0_safe_receiver_31 = this.ae_1;
     var tmp_97 = tmp0_safe_receiver_31 == null ? null : tmp0_safe_receiver_31.id_1;
-    var tmp1_safe_receiver_13 = this.ke_1;
+    var tmp1_safe_receiver_13 = this.ge_1;
     var tmp_98 = tmp1_safe_receiver_13 == null ? null : tmp1_safe_receiver_13.x9();
-    var tmp2_safe_receiver_6 = this.oe_1;
+    var tmp2_safe_receiver_6 = this.ke_1;
     var tmp_99 = tmp2_safe_receiver_6 == null ? null : tmp2_safe_receiver_6.x9();
-    var tmp3_safe_receiver_0 = this.ve_1;
+    var tmp3_safe_receiver_0 = this.re_1;
     var tmp_100 = tmp3_safe_receiver_0 == null ? null : tmp3_safe_receiver_0.x9();
-    var tmp4_safe_receiver_0 = this.ye_1;
+    var tmp4_safe_receiver_0 = this.ue_1;
     var tmp_101 = tmp4_safe_receiver_0 == null ? null : tmp4_safe_receiver_0.x9();
-    var tmp5_safe_receiver = this.af_1;
+    var tmp5_safe_receiver = this.we_1;
     var tmp_102 = tmp5_safe_receiver == null ? null : tmp5_safe_receiver.x9();
-    var tmp6_safe_receiver = this.we_1;
-    var tmp_103 = listOf_0([tmp_97, tmp_98, this.xf_1, tmp_99, this.yf_1, tmp_100, tmp_101, tmp_102, tmp6_safe_receiver == null ? null : tmp6_safe_receiver.x9(), this.ce_1]);
+    var tmp6_safe_receiver = this.se_1;
+    var tmp_103 = listOf_0([tmp_97, tmp_98, this.tf_1, tmp_99, this.uf_1, tmp_100, tmp_101, tmp_102, tmp6_safe_receiver == null ? null : tmp6_safe_receiver.x9(), this.yd_1]);
     // Inline function 'kotlin.collections.map' call
-    var this_16 = this.xe_1;
+    var this_16 = this.te_1;
     // Inline function 'kotlin.collections.mapTo' call
     var destination_5 = ArrayList.a1(collectionSizeOrDefault(this_16, 10));
     var _iterator__ex2g4s_11 = this_16.w();
@@ -3253,7 +3162,7 @@ class TaskParse {
     }
     var tmp_104 = plus(tmp_103, destination_5);
     // Inline function 'kotlin.collections.map' call
-    var this_17 = this.ie_1;
+    var this_17 = this.ee_1;
     // Inline function 'kotlin.collections.mapTo' call
     var destination_6 = ArrayList.a1(collectionSizeOrDefault(this_17, 10));
     var _iterator__ex2g4s_12 = this_17.w();
@@ -3262,31 +3171,31 @@ class TaskParse {
       var tmp$ret$139 = item_4.x9();
       destination_6.v(tmp$ret$139);
     }
-    tmp_96.cg_1 = cap(trimEnd(without(this, plus(tmp_104, destination_6)), charArrayOf([_Char___init__impl__6a9atx(44), _Char___init__impl__6a9atx(46), _Char___init__impl__6a9atx(59)])));
+    tmp_96.yf_1 = cap(trimEnd(without(this, plus(tmp_104, destination_6)), charArrayOf([_Char___init__impl__6a9atx(44), _Char___init__impl__6a9atx(46), _Char___init__impl__6a9atx(59)])));
     var tmp_105 = this;
     // Inline function 'kotlin.text.ifBlank' call
-    var this_18 = this.cg_1;
+    var this_18 = this.yf_1;
     var tmp_106;
     if (isBlank(this_18)) {
       tmp_106 = 'Untitled task';
     } else {
       tmp_106 = this_18;
     }
-    tmp_105.dg_1 = tmp_106;
+    tmp_105.zf_1 = tmp_106;
     var tmp_107 = this;
-    var tmp0_safe_receiver_32 = this.cf_1;
+    var tmp0_safe_receiver_32 = this.ye_1;
     var tmp_108;
     if (tmp0_safe_receiver_32 == null) {
       tmp_108 = null;
     } else {
       // Inline function 'kotlin.let' call
-      tmp_108 = this.zd_1 + this.xd_1.cd(tmp0_safe_receiver_32, this.zd_1) | 0;
+      tmp_108 = this.vd_1 + this.td_1.cd(tmp0_safe_receiver_32, this.vd_1) | 0;
     }
     var tmp1_elvis_lhs_12 = tmp_108;
     var tmp_109;
     if (tmp1_elvis_lhs_12 == null) {
-      var tmp2_safe_receiver_7 = this.ee_1;
-      tmp_109 = tmp2_safe_receiver_7 == null ? null : tmp2_safe_receiver_7.kd(this.zd_1, this.xd_1);
+      var tmp2_safe_receiver_7 = this.ae_1;
+      tmp_109 = tmp2_safe_receiver_7 == null ? null : tmp2_safe_receiver_7.kd(this.vd_1, this.td_1);
     } else {
       tmp_109 = tmp1_elvis_lhs_12;
     }
@@ -3294,41 +3203,41 @@ class TaskParse {
     var tmp_110;
     if (tmp3_elvis_lhs_2 == null) {
       var tmp_111;
-      if (this.df_1 == null) {
+      if (this.ze_1 == null) {
         tmp_111 = null;
       } else {
         // Inline function 'kotlin.let' call
-        tmp_111 = this.zd_1;
+        tmp_111 = this.vd_1;
       }
       tmp_110 = tmp_111;
     } else {
       tmp_110 = tmp3_elvis_lhs_2;
     }
-    tmp_107.eg_1 = tmp_110;
-    this.fg_1 = this.mf_1 == null ? '' : equals_0(this.mf_1, 'me', true) || equals_0(this.mf_1, 'io', true) ? 'me' : cap(this.mf_1);
+    tmp_107.ag_1 = tmp_110;
+    this.bg_1 = this.if_1 == null ? '' : equals_0(this.if_1, 'me', true) || equals_0(this.if_1, 'io', true) ? 'me' : cap(this.if_1);
   }
-  kh() {
-    var tmp0 = this.zf_1;
+  gh() {
+    var tmp0 = this.vf_1;
     var tmp = KProperty1;
     // Inline function 'kotlin.getValue' call
     getPropertyCallableRef('marks', 1, tmp, TaskParse$_get_marks_$ref_t3bun0(), null);
     return tmp0.m1();
   }
-  lh(word) {
-    var tmp0_safe_receiver = this.oe_1;
-    var tmp = without(this, listOf_0([this.xf_1, tmp0_safe_receiver == null ? null : tmp0_safe_receiver.x9()]));
+  ih(word) {
+    var tmp0_safe_receiver = this.ke_1;
+    var tmp = without(this, listOf_0([this.tf_1, tmp0_safe_receiver == null ? null : tmp0_safe_receiver.x9()]));
     var tmp_0;
     if (word == null) {
       tmp_0 = null;
     } else {
       // Inline function 'kotlin.let' call
-      tmp_0 = joinToString_0(listOfNotNull([word, this.ag_1]), ' ');
+      tmp_0 = joinToString_0(listOfNotNull([word, this.wf_1]), ' ');
     }
     return append(this, tmp, tmp_0);
   }
-  mh(t) {
-    var tmp0_safe_receiver = this.oe_1;
-    var tmp = without(this, listOf_0([this.yf_1, tmp0_safe_receiver == null ? null : tmp0_safe_receiver.x9()]));
+  jh(t) {
+    var tmp0_safe_receiver = this.ke_1;
+    var tmp = without(this, listOf_0([this.uf_1, tmp0_safe_receiver == null ? null : tmp0_safe_receiver.x9()]));
     var tmp_0;
     if (t == null) {
       tmp_0 = null;
@@ -3338,12 +3247,12 @@ class TaskParse {
     }
     return append(this, tmp, tmp_0);
   }
-  nh() {
-    var tmp0_safe_receiver = this.oe_1;
-    return without(this, listOf_0([this.xf_1, this.yf_1, tmp0_safe_receiver == null ? null : tmp0_safe_receiver.x9()]));
+  kh() {
+    var tmp0_safe_receiver = this.ke_1;
+    return without(this, listOf_0([this.tf_1, this.uf_1, tmp0_safe_receiver == null ? null : tmp0_safe_receiver.x9()]));
   }
-  oh(p) {
-    var tmp0_safe_receiver = this.ve_1;
+  lh(p) {
+    var tmp0_safe_receiver = this.re_1;
     var tmp = without(this, listOf(tmp0_safe_receiver == null ? null : tmp0_safe_receiver.x9()));
     var tmp_0;
     if (p == null) {
@@ -3368,8 +3277,8 @@ class TaskParse {
     }
     return append(this, tmp, tmp_2);
   }
-  ph(d) {
-    var tmp = without(this, listOf(this.ce_1));
+  mh(d) {
+    var tmp = without(this, listOf(this.yd_1));
     var tmp_0;
     if (d == null) {
       tmp_0 = null;
@@ -3379,8 +3288,8 @@ class TaskParse {
     }
     return append(this, tmp, tmp_0);
   }
-  qh(slug) {
-    var tmp0_safe_receiver = this.we_1;
+  nh(slug) {
+    var tmp0_safe_receiver = this.se_1;
     var tmp = without(this, listOf(tmp0_safe_receiver == null ? null : tmp0_safe_receiver.x9()));
     var tmp_0;
     if (slug == null) {
@@ -3391,16 +3300,16 @@ class TaskParse {
     }
     return append(this, tmp, tmp_0);
   }
-  rh() {
-    return this.le_1;
+  oh() {
+    return this.he_1;
   }
-  sh(day, time) {
-    var tmp0_safe_receiver = this.ke_1;
+  ph(day, time) {
+    var tmp0_safe_receiver = this.ge_1;
     return append(this, without(this, listOf(tmp0_safe_receiver == null ? null : tmp0_safe_receiver.x9())), day == null && time == null ? null : joinToString_0(listOfNotNull(['by', day, time]), ' '));
   }
-  th(token) {
+  qh(token) {
     // Inline function 'kotlin.collections.map' call
-    var this_0 = this.ie_1;
+    var this_0 = this.ee_1;
     // Inline function 'kotlin.collections.mapTo' call
     var destination = ArrayList.a1(collectionSizeOrDefault(this_0, 10));
     var _iterator__ex2g4s = this_0.w();
@@ -3419,10 +3328,10 @@ class TaskParse {
     }
     return append(this, tmp, tmp_0);
   }
-  uh(phrase) {
-    var tmp0_safe_receiver = this.ee_1;
+  rh(phrase) {
+    var tmp0_safe_receiver = this.ae_1;
     var tmp = tmp0_safe_receiver == null ? null : tmp0_safe_receiver.id_1;
-    var tmp1_safe_receiver = this.bg_1;
+    var tmp1_safe_receiver = this.xf_1;
     var tmp_0 = without(this, listOf_0([tmp, tmp1_safe_receiver == null ? null : tmp1_safe_receiver.x9()]));
     var tmp_1;
     if (phrase == null) {
@@ -3430,22 +3339,22 @@ class TaskParse {
     } else {
       // Inline function 'kotlin.let' call
       var tmp_2;
-      if (this.bg_1 == null) {
+      if (this.xf_1 == null) {
         tmp_2 = null;
       } else {
         // Inline function 'kotlin.let' call
-        tmp_2 = this.ag_1;
+        tmp_2 = this.wf_1;
       }
       tmp_1 = joinToString_0(listOfNotNull([phrase, tmp_2]), ' ');
     }
     return append(this, tmp_0, tmp_1);
   }
-  vh(tag) {
+  sh(tag) {
     var tmp = without(this, emptyList());
     // Inline function 'kotlin.takeIf' call
     var this_0 = '#' + tag;
     var tmp_0;
-    var tmp0 = this.xe_1;
+    var tmp0 = this.te_1;
     var tmp$ret$2;
     $l$block_0: {
       // Inline function 'kotlin.collections.none' call
@@ -3477,9 +3386,9 @@ class TaskParse {
     var tmp$ret$0 = tmp_0;
     return append(this, tmp, tmp$ret$0);
   }
-  wh(tag) {
+  th(tag) {
     // Inline function 'kotlin.collections.filter' call
-    var tmp0 = this.xe_1;
+    var tmp0 = this.te_1;
     // Inline function 'kotlin.collections.filterTo' call
     var destination = ArrayList.u();
     var _iterator__ex2g4s = tmp0.w();
@@ -3500,8 +3409,8 @@ class TaskParse {
     }
     return without(this, destination_0);
   }
-  xh(mention) {
-    var tmp0_safe_receiver = this.ye_1;
+  uh(mention) {
+    var tmp0_safe_receiver = this.ue_1;
     var tmp = without(this, listOf(tmp0_safe_receiver == null ? null : tmp0_safe_receiver.x9()));
     var tmp_0;
     if (mention == null) {
@@ -3512,8 +3421,8 @@ class TaskParse {
     }
     return append(this, tmp, tmp_0);
   }
-  yh(place) {
-    var tmp0_safe_receiver = this.af_1;
+  vh(place) {
+    var tmp0_safe_receiver = this.we_1;
     var tmp = without(this, listOf(tmp0_safe_receiver == null ? null : tmp0_safe_receiver.x9()));
     var tmp_0;
     if (place == null) {
@@ -3548,17 +3457,239 @@ class TaskParse {
     return append(this, tmp, tmp_3);
   }
 }
+class HabitProgress {
+  constructor(total, streak, best, lastCompleted, lastScheduled) {
+    total = total === VOID ? 0 : total;
+    streak = streak === VOID ? 0 : streak;
+    best = best === VOID ? 0 : best;
+    lastCompleted = lastCompleted === VOID ? null : lastCompleted;
+    lastScheduled = lastScheduled === VOID ? null : lastScheduled;
+    this.wh_1 = total;
+    this.xh_1 = streak;
+    this.yh_1 = best;
+    this.zh_1 = lastCompleted;
+    this.ai_1 = lastScheduled;
+  }
+  toString() {
+    return 'HabitProgress(total=' + this.wh_1 + ', streak=' + this.xh_1 + ', best=' + this.yh_1 + ', lastCompleted=' + this.zh_1 + ', lastScheduled=' + this.ai_1 + ')';
+  }
+  hashCode() {
+    var result = this.wh_1;
+    result = imul_0(result, 31) + this.xh_1 | 0;
+    result = imul_0(result, 31) + this.yh_1 | 0;
+    result = imul_0(result, 31) + (this.zh_1 == null ? 0 : this.zh_1) | 0;
+    result = imul_0(result, 31) + (this.ai_1 == null ? 0 : this.ai_1) | 0;
+    return result;
+  }
+  equals(other) {
+    if (this === other)
+      return true;
+    if (!(other instanceof HabitProgress))
+      return false;
+    if (!(this.wh_1 === other.wh_1))
+      return false;
+    if (!(this.xh_1 === other.xh_1))
+      return false;
+    if (!(this.yh_1 === other.yh_1))
+      return false;
+    if (!(this.zh_1 == other.zh_1))
+      return false;
+    if (!(this.ai_1 == other.ai_1))
+      return false;
+    return true;
+  }
+}
+class OccurrencePlan {
+  constructor(day, anchorDay, habit, shift) {
+    this.bi_1 = day;
+    this.ci_1 = anchorDay;
+    this.di_1 = habit;
+    this.ei_1 = shift;
+  }
+  fi(day, recurring, reopen) {
+    if (!recurring) {
+      reopen(day == null ? null : day + this.ei_1 | 0);
+    }
+  }
+}
+class Recurrence {
+  constructor(unit, interval, fromCompletion, anchorDay) {
+    unit = unit === VOID ? RepeatUnit_Day_getInstance() : unit;
+    interval = interval === VOID ? 1 : interval;
+    fromCompletion = fromCompletion === VOID ? false : fromCompletion;
+    anchorDay = anchorDay === VOID ? null : anchorDay;
+    this.ld_1 = unit;
+    this.md_1 = interval;
+    this.nd_1 = fromCompletion;
+    this.od_1 = anchorDay;
+    var containsArg = this.md_1;
+    // Inline function 'kotlin.require' call
+    // Inline function 'kotlin.require' call
+    if (!(1 <= containsArg ? containsArg <= 999 : false)) {
+      var message = 'Failed requirement.';
+      throw IllegalArgumentException.o(toString_1(message));
+    }
+    var tmp;
+    if (this.od_1 == null) {
+      tmp = true;
+    } else {
+      var containsArg_0 = this.od_1;
+      tmp = 1 <= containsArg_0 ? containsArg_0 <= 31 : false;
+    }
+    // Inline function 'kotlin.require' call
+    // Inline function 'kotlin.require' call
+    if (!tmp) {
+      var message_0 = 'Failed requirement.';
+      throw IllegalArgumentException.o(toString_1(message_0));
+    }
+    // Inline function 'kotlin.require' call
+    // Inline function 'kotlin.require' call
+    if (!(!this.ld_1.equals(RepeatUnit_Weekday_getInstance()) || this.md_1 === 1)) {
+      var message_1 = 'Failed requirement.';
+      throw IllegalArgumentException.o(toString_1(message_1));
+    }
+  }
+  hh() {
+    return (this.ld_1.equals(RepeatUnit_Weekday_getInstance()) ? 'Every weekday' : 'Every ' + (this.md_1 === 1 ? '' : '' + this.md_1 + ' ') + this.ld_1.ii_1 + (this.md_1 === 1 ? '' : 's')) + (this.nd_1 ? ' after completion' : '');
+  }
+  pd(today) {
+    var tmp;
+    if (this.ld_1.equals(RepeatUnit_Weekday_getInstance())) {
+      switch (dayOfWeek(today)) {
+        case 6:
+          tmp = today + 2 | 0;
+          break;
+        case 7:
+          tmp = today + 1 | 0;
+          break;
+        default:
+          tmp = today;
+          break;
+      }
+    } else {
+      tmp = today;
+    }
+    return tmp;
+  }
+  ji(scheduled, completed, calendar) {
+    var base = this.nd_1 ? completed : scheduled;
+    var tmp;
+    switch (this.ld_1.r1_1) {
+      case 4:
+        // Inline function 'kotlin.comparisons.maxOf' call
+
+        var tmp$ret$0 = Math.max(scheduled, completed);
+        tmp = this.pd(tmp$ret$0 + 1 | 0);
+        break;
+      case 0:
+      case 1:
+        var step = this.ld_1.equals(RepeatUnit_Day_getInstance()) ? this.md_1 : imul_0(this.md_1, 7);
+        // Inline function 'kotlin.comparisons.maxOf' call
+
+        var b = completed - base | 0;
+        var tmp$ret$1 = Math.max(0, b);
+        tmp = base + imul_0((tmp$ret$1 / step | 0) + 1 | 0, step) | 0;
+        break;
+      case 2:
+      case 3:
+        var step_0 = this.ld_1.equals(RepeatUnit_Month_getInstance()) ? this.md_1 : imul_0(this.md_1, 12);
+        var tmp_0;
+        if (this.nd_1) {
+          tmp_0 = calendar.li_1(completed);
+        } else {
+          var tmp1_elvis_lhs = this.od_1;
+          tmp_0 = tmp1_elvis_lhs == null ? calendar.li_1(base) : tmp1_elvis_lhs;
+        }
+
+        var anchor = tmp_0;
+        var start = calendar.ki_1(base);
+        var elapsed = calendar.ki_1(completed) - start | 0;
+        // Inline function 'kotlin.comparisons.maxOf' call
+
+        var b_0 = elapsed / step_0 | 0;
+        var tmp$ret$2 = Math.max(1, b_0);
+        var target = start + imul_0(tmp$ret$2, step_0) | 0;
+        var candidate = calendar.mi_1(target, anchor);
+        tmp = candidate > completed ? candidate : calendar.mi_1(target + step_0 | 0, anchor);
+        break;
+      default:
+        noWhenBranchMatchedException();
+        break;
+    }
+    return tmp;
+  }
+  ni(scheduled, today, previous, calendar) {
+    var anchored = this.od_1 == null ? this.oi(VOID, VOID, VOID, calendar.li_1(scheduled)) : this;
+    var day = anchored.ji(scheduled, today, calendar);
+    var consecutive = today <= scheduled && !(previous.ai_1 == null) && !(previous.zh_1 == null) && anchored.ji(previous.ai_1, previous.zh_1, calendar) === scheduled;
+    var streak = consecutive ? incrementCount(previous.xh_1) : 1;
+    var tmp = incrementCount(previous.wh_1);
+    // Inline function 'kotlin.comparisons.maxOf' call
+    var a = previous.yh_1;
+    var tmp$ret$0 = Math.max(a, streak);
+    var habit = new HabitProgress(tmp, streak, tmp$ret$0, today, scheduled);
+    return new OccurrencePlan(day, ensureNotNull(anchored.od_1), habit, day - scheduled | 0);
+  }
+  pi(unit, interval, fromCompletion, anchorDay) {
+    return new Recurrence(unit, interval, fromCompletion, anchorDay);
+  }
+  oi(unit, interval, fromCompletion, anchorDay, $super) {
+    unit = unit === VOID ? this.ld_1 : unit;
+    interval = interval === VOID ? this.md_1 : interval;
+    fromCompletion = fromCompletion === VOID ? this.nd_1 : fromCompletion;
+    anchorDay = anchorDay === VOID ? this.od_1 : anchorDay;
+    return $super === VOID ? this.pi(unit, interval, fromCompletion, anchorDay) : $super.pi.call(this, unit, interval, fromCompletion, anchorDay);
+  }
+  toString() {
+    return 'Recurrence(unit=' + this.ld_1.toString() + ', interval=' + this.md_1 + ', fromCompletion=' + this.nd_1 + ', anchorDay=' + this.od_1 + ')';
+  }
+  hashCode() {
+    var result = this.ld_1.hashCode();
+    result = imul_0(result, 31) + this.md_1 | 0;
+    result = imul_0(result, 31) + getBooleanHashCode(this.nd_1) | 0;
+    result = imul_0(result, 31) + (this.od_1 == null ? 0 : this.od_1) | 0;
+    return result;
+  }
+  equals(other) {
+    if (this === other)
+      return true;
+    if (!(other instanceof Recurrence))
+      return false;
+    if (!this.ld_1.equals(other.ld_1))
+      return false;
+    if (!(this.md_1 === other.md_1))
+      return false;
+    if (!(this.nd_1 === other.nd_1))
+      return false;
+    if (!(this.od_1 == other.od_1))
+      return false;
+    return true;
+  }
+}
+class RecurrenceCalendar {
+  constructor(monthIndex, dayOfMonth, inMonth) {
+    this.ki_1 = monthIndex;
+    this.li_1 = dayOfMonth;
+    this.mi_1 = inMonth;
+  }
+}
+class RepeatUnit extends Enum {
+  constructor(name, ordinal, label) {
+    super(name, ordinal);
+    this.ii_1 = label;
+  }
+}
 class AddReading {
   constructor(text, places, now, morning, afternoon, evening, yearOf, dateOf, dateLabel, weekdayName) {
-    this.zh_1 = new TaskParse(text, asList(places), now, new AddCalendar(yearOf, dateOf, dateLabel, weekdayName), new DayParts(morning, afternoon, evening));
-    this.title = this.zh_1.dg_1;
-    this.dateWord = this.zh_1.cf_1;
-    this.dateSet = this.zh_1.bf_1;
-    this.dateVal = this.zh_1.ff_1;
-    this.day = this.zh_1.eg_1;
-    this.time = this.zh_1.df_1;
+    this.qi_1 = new TaskParse(text, asList(places), now, new AddCalendar(yearOf, dateOf, dateLabel, weekdayName), new DayParts(morning, afternoon, evening));
+    this.title = this.qi_1.zf_1;
+    this.dateWord = this.qi_1.ye_1;
+    this.dateSet = this.qi_1.xe_1;
+    this.dateVal = this.qi_1.bf_1;
+    this.day = this.qi_1.ag_1;
+    this.time = this.qi_1.ze_1;
     var tmp = this;
-    var tmp0_safe_receiver = this.zh_1.df_1;
+    var tmp0_safe_receiver = this.qi_1.ze_1;
     var tmp_0;
     if (tmp0_safe_receiver == null) {
       tmp_0 = null;
@@ -3568,13 +3699,13 @@ class AddReading {
     }
     var tmp1_elvis_lhs = tmp_0;
     tmp.taskTime = tmp1_elvis_lhs == null ? '' : tmp1_elvis_lhs;
-    this.deadlineWord = this.zh_1.pf_1;
-    this.deadlineSet = this.zh_1.of_1;
-    this.deadlineAt = this.zh_1.rh();
-    this.deadlineVal = this.zh_1.rf_1;
-    this.deadline = this.zh_1.sf_1;
+    this.deadlineWord = this.qi_1.lf_1;
+    this.deadlineSet = this.qi_1.kf_1;
+    this.deadlineAt = this.qi_1.oh();
+    this.deadlineVal = this.qi_1.nf_1;
+    this.deadline = this.qi_1.of_1;
     var tmp_1 = this;
-    var tmp0_safe_receiver_0 = this.zh_1.rh();
+    var tmp0_safe_receiver_0 = this.qi_1.oh();
     var tmp_2;
     if (tmp0_safe_receiver_0 == null) {
       tmp_2 = null;
@@ -3584,43 +3715,43 @@ class AddReading {
     }
     var tmp1_elvis_lhs_0 = tmp_2;
     tmp_1.deadlineTime = tmp1_elvis_lhs_0 == null ? '' : tmp1_elvis_lhs_0;
-    this.durationMinutes = this.zh_1.be_1;
-    this.prio = this.zh_1.gf_1;
-    this.prioVal = this.zh_1.hf_1;
-    this.projectToken = this.zh_1.if_1;
+    this.durationMinutes = this.qi_1.xd_1;
+    this.prio = this.qi_1.cf_1;
+    this.prioVal = this.qi_1.df_1;
+    this.projectToken = this.qi_1.ef_1;
     var tmp_3 = this;
     // Inline function 'kotlin.collections.toTypedArray' call
-    var this_0 = this.zh_1.jf_1;
+    var this_0 = this.qi_1.ff_1;
     tmp_3.tags = copyToArray(this_0);
     var tmp_4 = this;
     // Inline function 'kotlin.collections.toTypedArray' call
-    var this_1 = this.zh_1.kf_1;
+    var this_1 = this.qi_1.gf_1;
     tmp_4.tagsWritten = copyToArray(this_1);
-    this.tagVal = this.zh_1.lf_1;
-    this.who = this.zh_1.mf_1;
-    this.whoVal = this.zh_1.nf_1;
-    this.assignedTo = this.zh_1.fg_1;
-    this.location = this.zh_1.uf_1;
-    this.locVal = this.zh_1.vf_1;
+    this.tagVal = this.qi_1.hf_1;
+    this.who = this.qi_1.if_1;
+    this.whoVal = this.qi_1.jf_1;
+    this.assignedTo = this.qi_1.bg_1;
+    this.location = this.qi_1.qf_1;
+    this.locVal = this.qi_1.rf_1;
     var tmp_5 = this;
     // Inline function 'kotlin.collections.toTypedArray' call
-    var this_2 = this.zh_1.wf_1;
+    var this_2 = this.qi_1.sf_1;
     tmp_5.chips = copyToArray(this_2);
     var tmp_6 = this;
-    var tmp0_safe_receiver_1 = this.zh_1.fe_1;
+    var tmp0_safe_receiver_1 = this.qi_1.be_1;
     var tmp1_safe_receiver = tmp0_safe_receiver_1 == null ? null : tmp0_safe_receiver_1.ld_1;
     tmp_6.unit = tmp1_safe_receiver == null ? null : tmp1_safe_receiver.q1_1;
     var tmp_7 = this;
-    var tmp0_safe_receiver_2 = this.zh_1.fe_1;
+    var tmp0_safe_receiver_2 = this.qi_1.be_1;
     var tmp1_elvis_lhs_1 = tmp0_safe_receiver_2 == null ? null : tmp0_safe_receiver_2.md_1;
     tmp_7.interval = tmp1_elvis_lhs_1 == null ? 1 : tmp1_elvis_lhs_1;
     var tmp_8 = this;
-    var tmp0_safe_receiver_3 = this.zh_1.fe_1;
+    var tmp0_safe_receiver_3 = this.qi_1.be_1;
     var tmp1_elvis_lhs_2 = tmp0_safe_receiver_3 == null ? null : tmp0_safe_receiver_3.nd_1;
     tmp_8.fromCompletion = tmp1_elvis_lhs_2 == null ? false : tmp1_elvis_lhs_2;
     var tmp_9 = this;
     // Inline function 'kotlin.collections.map' call
-    var this_3 = this.zh_1.tf_1;
+    var this_3 = this.qi_1.pf_1;
     // Inline function 'kotlin.collections.mapTo' call
     var destination = ArrayList.a1(collectionSizeOrDefault(this_3, 10));
     var _iterator__ex2g4s = this_3.w();
@@ -3628,10 +3759,10 @@ class AddReading {
       var item = _iterator__ex2g4s.y();
       var tmp_10;
       if (item instanceof Before) {
-        tmp_10 = new Alarm(true, item.ud_1);
+        tmp_10 = new Alarm(true, item.qd_1);
       } else {
         if (item instanceof At) {
-          tmp_10 = new Alarm(false, item.vd_1);
+          tmp_10 = new Alarm(false, item.rd_1);
         } else {
           noWhenBranchMatchedException();
         }
@@ -3643,7 +3774,7 @@ class AddReading {
     tmp_9.reminders = copyToArray(destination);
     var tmp_11 = this;
     // Inline function 'kotlin.collections.map' call
-    var this_4 = this.zh_1.kh();
+    var this_4 = this.qi_1.gh();
     // Inline function 'kotlin.collections.mapTo' call
     var destination_0 = ArrayList.a1(collectionSizeOrDefault(this_4, 10));
     var _iterator__ex2g4s_0 = this_4.w();
@@ -3657,137 +3788,137 @@ class AddReading {
     // Inline function 'kotlin.collections.toTypedArray' call
     tmp_11.marks = copyToArray(destination_0);
   }
-  ai() {
+  ri() {
     return this.title;
   }
-  bi() {
+  si() {
     return this.dateWord;
   }
-  ci() {
+  ti() {
     return this.dateSet;
   }
-  di() {
+  ui() {
     return this.dateVal;
   }
-  ei() {
+  vi() {
     return this.day;
   }
-  fi() {
+  wi() {
     return this.time;
   }
-  gi() {
+  xi() {
     return this.taskTime;
   }
-  hi() {
+  yi() {
     return this.deadlineWord;
   }
-  ii() {
+  zi() {
     return this.deadlineSet;
   }
-  rh() {
+  oh() {
     return this.deadlineAt;
   }
-  ji() {
+  aj() {
     return this.deadlineVal;
   }
-  ki() {
+  bj() {
     return this.deadline;
   }
-  li() {
+  cj() {
     return this.deadlineTime;
   }
-  mi() {
+  dj() {
     return this.durationMinutes;
   }
-  ni() {
+  ej() {
     return this.prio;
   }
-  oi() {
+  fj() {
     return this.prioVal;
   }
-  pi() {
+  gj() {
     return this.projectToken;
   }
-  qi() {
+  hj() {
     return this.tags;
   }
-  ri() {
+  ij() {
     return this.tagsWritten;
   }
-  si() {
+  jj() {
     return this.tagVal;
   }
-  ti() {
+  kj() {
     return this.who;
   }
-  ui() {
+  lj() {
     return this.whoVal;
   }
-  vi() {
+  mj() {
     return this.assignedTo;
   }
-  wi() {
+  nj() {
     return this.location;
   }
-  xi() {
+  oj() {
     return this.locVal;
   }
-  yi() {
+  pj() {
     return this.chips;
   }
-  zi() {
+  qj() {
     return this.unit;
   }
-  aj() {
+  rj() {
     return this.interval;
   }
-  bj() {
+  sj() {
     return this.fromCompletion;
   }
-  cj() {
+  tj() {
     return this.reminders;
   }
-  kh() {
+  gh() {
     return this.marks;
   }
   withDate(word) {
-    return this.zh_1.lh(word);
+    return this.qi_1.ih(word);
   }
   withTime(time) {
-    return this.zh_1.mh(time);
+    return this.qi_1.jh(time);
   }
   withoutDate() {
-    return this.zh_1.nh();
+    return this.qi_1.kh();
   }
   withPrio(priority) {
-    return this.zh_1.oh(priority);
+    return this.qi_1.lh(priority);
   }
   withDuration(minutes) {
-    return this.zh_1.ph(minutes);
+    return this.qi_1.mh(minutes);
   }
   withProject(slug) {
-    return this.zh_1.qh(slug);
+    return this.qi_1.nh(slug);
   }
   withDeadline(day, time) {
-    return this.zh_1.sh(day, time);
+    return this.qi_1.ph(day, time);
   }
   withReminder(token) {
-    return this.zh_1.th(token);
+    return this.qi_1.qh(token);
   }
   withRepeat(phrase) {
-    return this.zh_1.uh(phrase);
+    return this.qi_1.rh(phrase);
   }
   withTag(tag) {
-    return this.zh_1.vh(tag);
+    return this.qi_1.sh(tag);
   }
   withoutTag(tag) {
-    return this.zh_1.wh(tag);
+    return this.qi_1.th(tag);
   }
   withPerson(mention) {
-    return this.zh_1.xh(mention);
+    return this.qi_1.uh(mention);
   }
   withPlace(place) {
-    return this.zh_1.yh(place);
+    return this.qi_1.vh(place);
   }
 }
 class Alarm {
@@ -3795,11 +3926,47 @@ class Alarm {
     this.before = before;
     this.minutes = minutes;
   }
-  dj() {
+  uj() {
     return this.before;
   }
-  ej() {
+  vj() {
     return this.minutes;
+  }
+}
+class CompletedOccurrence {
+  constructor(plan) {
+    this.wj_1 = plan;
+    this.day = this.wj_1.bi_1;
+    this.anchorDay = this.wj_1.ci_1;
+    this.total = this.wj_1.di_1.wh_1;
+    this.streak = this.wj_1.di_1.xh_1;
+    this.best = this.wj_1.di_1.yh_1;
+    this.lastCompleted = ensureNotNull(this.wj_1.di_1.zh_1);
+    this.lastScheduled = ensureNotNull(this.wj_1.di_1.ai_1);
+  }
+  vi() {
+    return this.day;
+  }
+  xj() {
+    return this.anchorDay;
+  }
+  yj() {
+    return this.total;
+  }
+  zj() {
+    return this.streak;
+  }
+  ak() {
+    return this.best;
+  }
+  bk() {
+    return this.lastCompleted;
+  }
+  ck() {
+    return this.lastScheduled;
+  }
+  resetChild(day, recurring, reopen) {
+    return this.wj_1.fi(day, recurring, reopen);
   }
 }
 class Mark {
@@ -3808,14 +3975,30 @@ class Mark {
     this.start = start;
     this.end = end;
   }
-  fj() {
+  dk() {
     return this.mark;
   }
   ba() {
     return this.start;
   }
-  gj() {
+  ek() {
     return this.end;
+  }
+}
+class RepeatSchedule {
+  constructor(monthIndex, dayOfMonth, inMonth) {
+    this.fk_1 = new RecurrenceCalendar(monthIndex, dayOfMonth, inMonth);
+  }
+  next(unit, interval, fromCompletion, anchorDay, scheduled, completed) {
+    return (new Recurrence(valueOf(unit), interval, fromCompletion, anchorDay)).ji(scheduled, completed, this.fk_1);
+  }
+  complete(unit, interval, fromCompletion, anchorDay, scheduled, today, total, streak, best, lastCompleted, lastScheduled) {
+    var previous = new HabitProgress(total, streak, best, lastCompleted, lastScheduled);
+    var rule = new Recurrence(valueOf(unit), interval, fromCompletion, anchorDay);
+    return new CompletedOccurrence(rule.ni(scheduled, today, previous, this.fk_1));
+  }
+  currentStreak(streak, day, done, today) {
+    return visibleStreak(streak, day, done, today);
   }
 }
 //endregion
@@ -5115,6 +5298,9 @@ function THROW_NPE() {
 }
 function THROW_CCE() {
   throw ClassCastException.s2();
+}
+function THROW_IAE(msg) {
+  throw IllegalArgumentException.o(msg);
 }
 function ensureNotNull(v) {
   var tmp;
@@ -7065,12 +7251,6 @@ function get_nextWord() {
   return nextWord;
 }
 var nextWord;
-function dayOfWeek(day) {
-  _init_properties_AddCalendar_kt__uswsab();
-  // Inline function 'kotlin.mod' call
-  var r = (day + 3 | 0) % 7 | 0;
-  return (r + (7 & ((r ^ 7) & (r | (-r | 0))) >> 31) | 0) + 1 | 0;
-}
 var properties_initialized_AddCalendar_kt_dt89jj;
 function _init_properties_AddCalendar_kt__uswsab() {
   if (!properties_initialized_AddCalendar_kt_dt89jj) {
@@ -7508,7 +7688,7 @@ function reminderLabel(r, today, calendar) {
   _init_properties_Reminders_kt__j0imz3();
   var tmp;
   if (r instanceof At) {
-    var date = dayOfMoment(r.vd_1);
+    var date = dayOfMoment(r.rd_1);
     var day;
     switch (date - today | 0) {
       case 0:
@@ -7521,10 +7701,10 @@ function reminderLabel(r, today, calendar) {
         day = calendar.yc_1(date);
         break;
     }
-    tmp = day + ', ' + formatTime(hhmm(numberToInt(r.vd_1 - date * 1440.0)));
+    tmp = day + ', ' + formatTime(hhmm(numberToInt(r.rd_1 - date * 1440.0)));
   } else {
     if (r instanceof Before) {
-      tmp = r.ud_1 === 0 ? 'At its time' : durationLabel(r.ud_1) + ' before';
+      tmp = r.qd_1 === 0 ? 'At its time' : durationLabel(r.qd_1) + ' before';
     } else {
       noWhenBranchMatchedException();
     }
@@ -7550,42 +7730,6 @@ function static_init_1() {
   if (static_init_called_1)
     return Unit_instance;
   static_init_called_1 = true;
-  RepeatUnit_Day_instance = new RepeatUnit('Day', 0, 'day');
-  RepeatUnit_Week_instance = new RepeatUnit('Week', 1, 'week');
-  RepeatUnit_Month_instance = new RepeatUnit('Month', 2, 'month');
-  RepeatUnit_Year_instance = new RepeatUnit('Year', 3, 'year');
-  RepeatUnit_Weekday_instance = new RepeatUnit('Weekday', 4, 'weekday');
-}
-var RepeatUnit_Day_instance;
-var RepeatUnit_Week_instance;
-var RepeatUnit_Month_instance;
-var RepeatUnit_Year_instance;
-var RepeatUnit_Weekday_instance;
-function RepeatUnit_Day_getInstance() {
-  static_init_1();
-  return RepeatUnit_Day_instance;
-}
-function RepeatUnit_Week_getInstance() {
-  static_init_1();
-  return RepeatUnit_Week_instance;
-}
-function RepeatUnit_Month_getInstance() {
-  static_init_1();
-  return RepeatUnit_Month_instance;
-}
-function RepeatUnit_Year_getInstance() {
-  static_init_1();
-  return RepeatUnit_Year_instance;
-}
-function RepeatUnit_Weekday_getInstance() {
-  static_init_1();
-  return RepeatUnit_Weekday_instance;
-}
-var static_init_called_2;
-function static_init_2() {
-  if (static_init_called_2)
-    return Unit_instance;
-  static_init_called_2 = true;
   TaskMark_Day_instance = new TaskMark('Day', 0);
   TaskMark_Time_instance = new TaskMark('Time', 1);
   TaskMark_Priority_instance = new TaskMark('Priority', 2);
@@ -7610,47 +7754,47 @@ var TaskMark_Reminder_instance;
 var TaskMark_Repeat_instance;
 var TaskMark_Place_instance;
 function TaskMark_Day_getInstance() {
-  static_init_2();
+  static_init_1();
   return TaskMark_Day_instance;
 }
 function TaskMark_Time_getInstance() {
-  static_init_2();
+  static_init_1();
   return TaskMark_Time_instance;
 }
 function TaskMark_Priority_getInstance() {
-  static_init_2();
+  static_init_1();
   return TaskMark_Priority_instance;
 }
 function TaskMark_Tag_getInstance() {
-  static_init_2();
+  static_init_1();
   return TaskMark_Tag_instance;
 }
 function TaskMark_Project_getInstance() {
-  static_init_2();
+  static_init_1();
   return TaskMark_Project_instance;
 }
 function TaskMark_Person_getInstance() {
-  static_init_2();
+  static_init_1();
   return TaskMark_Person_instance;
 }
 function TaskMark_Duration_getInstance() {
-  static_init_2();
+  static_init_1();
   return TaskMark_Duration_instance;
 }
 function TaskMark_Deadline_getInstance() {
-  static_init_2();
+  static_init_1();
   return TaskMark_Deadline_instance;
 }
 function TaskMark_Reminder_getInstance() {
-  static_init_2();
+  static_init_1();
   return TaskMark_Reminder_instance;
 }
 function TaskMark_Repeat_getInstance() {
-  static_init_2();
+  static_init_1();
   return TaskMark_Repeat_instance;
 }
 function TaskMark_Place_getInstance() {
-  static_init_2();
+  static_init_1();
   return TaskMark_Place_instance;
 }
 function get_HOUR_MINUTES() {
@@ -7664,7 +7808,7 @@ function get_TIME_WRITTEN() {
 }
 var TIME_WRITTEN;
 function without($this, ranges) {
-  var chars = toCharArray($this.wd_1);
+  var chars = toCharArray($this.sd_1);
   // Inline function 'kotlin.collections.forEach' call
   var _iterator__ex2g4s = filterNotNull_0(ranges).w();
   while (_iterator__ex2g4s.x()) {
@@ -7680,7 +7824,7 @@ function without($this, ranges) {
   var tmp0 = concatToString(chars);
   // Inline function 'kotlin.text.replace' call
   // Inline function 'kotlin.text.trim' call
-  var this_0 = Companion_getInstance_9().ih_1.v9(tmp0, ' ');
+  var this_0 = Companion_getInstance_9().eh_1.v9(tmp0, ' ');
   return toString_1(trim(isCharSequence(this_0) ? this_0 : THROW_CCE()));
 }
 function append($this, base, token) {
@@ -7705,7 +7849,7 @@ function Companion_getInstance_9() {
 }
 function TaskParse$validReminders$lambda($now, this$0) {
   return (m) => {
-    var tmp0_safe_receiver = parseReminder(m.wa().b1(1), $now, this$0.xd_1);
+    var tmp0_safe_receiver = parseReminder(m.wa().b1(1), $now, this$0.td_1);
     var tmp;
     if (tmp0_safe_receiver == null) {
       tmp = null;
@@ -7734,35 +7878,35 @@ function TaskParse$marks$delegate$lambda(this$0) {
     // Inline function 'kotlin.collections.buildListInternal' call
     // Inline function 'kotlin.apply' call
     var this_0 = ArrayList.u();
-    var tmp0_safe_receiver = this$0.ee_1;
+    var tmp0_safe_receiver = this$0.ae_1;
     if (tmp0_safe_receiver == null)
       null;
     else {
       // Inline function 'kotlin.let' call
       this_0.v(to(TaskMark_Repeat_getInstance(), tmp0_safe_receiver.id_1));
     }
-    var tmp1_safe_receiver = this$0.xf_1;
+    var tmp1_safe_receiver = this$0.tf_1;
     if (tmp1_safe_receiver == null)
       null;
     else {
       // Inline function 'kotlin.let' call
       this_0.v(to(TaskMark_Day_getInstance(), tmp1_safe_receiver));
     }
-    var tmp2_safe_receiver = this$0.oe_1;
+    var tmp2_safe_receiver = this$0.ke_1;
     if (tmp2_safe_receiver == null)
       null;
     else {
       // Inline function 'kotlin.let' call
       this_0.v(to(TaskMark_Time_getInstance(), tmp2_safe_receiver.x9()));
     }
-    var tmp3_safe_receiver = this$0.yf_1;
+    var tmp3_safe_receiver = this$0.uf_1;
     if (tmp3_safe_receiver == null)
       null;
     else {
       // Inline function 'kotlin.let' call
       this_0.v(to(TaskMark_Time_getInstance(), tmp3_safe_receiver));
     }
-    var tmp4_safe_receiver = this$0.ke_1;
+    var tmp4_safe_receiver = this$0.ge_1;
     if (tmp4_safe_receiver == null)
       null;
     else {
@@ -7770,19 +7914,19 @@ function TaskParse$marks$delegate$lambda(this$0) {
       this_0.v(to(TaskMark_Deadline_getInstance(), tmp4_safe_receiver.x9()));
     }
     // Inline function 'kotlin.collections.forEach' call
-    var _iterator__ex2g4s = this$0.ie_1.w();
+    var _iterator__ex2g4s = this$0.ee_1.w();
     while (_iterator__ex2g4s.x()) {
       var element = _iterator__ex2g4s.y();
       this_0.v(to(TaskMark_Reminder_getInstance(), element.x9()));
     }
-    var tmp5_safe_receiver = this$0.ve_1;
+    var tmp5_safe_receiver = this$0.re_1;
     if (tmp5_safe_receiver == null)
       null;
     else {
       // Inline function 'kotlin.let' call
       this_0.v(to(TaskMark_Priority_getInstance(), tmp5_safe_receiver.x9()));
     }
-    var tmp6_safe_receiver = this$0.we_1;
+    var tmp6_safe_receiver = this$0.se_1;
     if (tmp6_safe_receiver == null)
       null;
     else {
@@ -7790,26 +7934,26 @@ function TaskParse$marks$delegate$lambda(this$0) {
       this_0.v(to(TaskMark_Project_getInstance(), tmp6_safe_receiver.x9()));
     }
     // Inline function 'kotlin.collections.forEach' call
-    var _iterator__ex2g4s_0 = this$0.xe_1.w();
+    var _iterator__ex2g4s_0 = this$0.te_1.w();
     while (_iterator__ex2g4s_0.x()) {
       var element_0 = _iterator__ex2g4s_0.y();
       this_0.v(to(TaskMark_Tag_getInstance(), element_0.x9()));
     }
-    var tmp7_safe_receiver = this$0.ye_1;
+    var tmp7_safe_receiver = this$0.ue_1;
     if (tmp7_safe_receiver == null)
       null;
     else {
       // Inline function 'kotlin.let' call
       this_0.v(to(TaskMark_Person_getInstance(), tmp7_safe_receiver.x9()));
     }
-    var tmp8_safe_receiver = this$0.af_1;
+    var tmp8_safe_receiver = this$0.we_1;
     if (tmp8_safe_receiver == null)
       null;
     else {
       // Inline function 'kotlin.let' call
       this_0.v(to(TaskMark_Place_getInstance(), tmp8_safe_receiver.x9()));
     }
-    var tmp9_safe_receiver = this$0.ce_1;
+    var tmp9_safe_receiver = this$0.yd_1;
     if (tmp9_safe_receiver == null)
       null;
     else {
@@ -7825,7 +7969,7 @@ function TaskParse$marks$delegate$lambda(this$0) {
       var item = _iterator__ex2g4s_1.y();
       var mark = item.kb();
       var range = item.lb();
-      var tmp$ret$30 = to(mark, trimmedIn(range, this$0.wd_1));
+      var tmp$ret$30 = to(mark, trimmedIn(range, this$0.sd_1));
       destination.v(tmp$ret$30);
     }
     // Inline function 'kotlin.collections.filter' call
@@ -7843,7 +7987,7 @@ function TaskParse$marks$delegate$lambda(this$0) {
   };
 }
 function TaskParse$_get_marks_$ref_t3bun0() {
-  return constructCallableReference((p0) => p0.kh(), 1, 0, 0);
+  return constructCallableReference((p0) => p0.gh(), 1, 0, 0);
 }
 function dayPartOf(word) {
   _init_properties_TaskParse_kt__z1rzyc();
@@ -7917,7 +8061,7 @@ function prioMarks(p) {
 }
 function prioLabel(p) {
   _init_properties_TaskParse_kt__z1rzyc();
-  return (1 <= p ? p <= 3 : false) ? prioMarks(p) + ' ' + Companion_getInstance_9().rg_1.o1(p) : 'No priority';
+  return (1 <= p ? p <= 3 : false) ? prioMarks(p) + ' ' + Companion_getInstance_9().ng_1.o1(p) : 'No priority';
 }
 function cap(_this__u8e3s4) {
   _init_properties_TaskParse_kt__z1rzyc();
@@ -8014,6 +8158,71 @@ function _init_properties_TaskParse_kt__z1rzyc() {
     HOUR_MINUTES = Regex.n9('(\\d{1,2}):(\\d{2})');
     TIME_WRITTEN = Regex.n9('(\\d{1,2})(?::(\\d{2}))?\\s?(am|pm)?');
   }
+}
+function visibleStreak(streak, day, done, today) {
+  return !done && !(day == null) && day < today ? 0 : streak;
+}
+function incrementCount(_this__u8e3s4) {
+  return _this__u8e3s4 === 2147483647 ? _this__u8e3s4 : _this__u8e3s4 + 1 | 0;
+}
+function dayOfWeek(day) {
+  // Inline function 'kotlin.mod' call
+  var r = day % 7 | 0;
+  return (((r + (7 & ((r ^ 7) & (r | (-r | 0))) >> 31) | 0) + 3 | 0) % 7 | 0) + 1 | 0;
+}
+var static_init_called_2;
+function static_init_2() {
+  if (static_init_called_2)
+    return Unit_instance;
+  static_init_called_2 = true;
+  RepeatUnit_Day_instance = new RepeatUnit('Day', 0, 'day');
+  RepeatUnit_Week_instance = new RepeatUnit('Week', 1, 'week');
+  RepeatUnit_Month_instance = new RepeatUnit('Month', 2, 'month');
+  RepeatUnit_Year_instance = new RepeatUnit('Year', 3, 'year');
+  RepeatUnit_Weekday_instance = new RepeatUnit('Weekday', 4, 'weekday');
+}
+var RepeatUnit_Day_instance;
+var RepeatUnit_Week_instance;
+var RepeatUnit_Month_instance;
+var RepeatUnit_Year_instance;
+var RepeatUnit_Weekday_instance;
+function valueOf(value) {
+  static_init_2();
+  switch (value) {
+    case 'Day':
+      return RepeatUnit_Day_getInstance();
+    case 'Week':
+      return RepeatUnit_Week_getInstance();
+    case 'Month':
+      return RepeatUnit_Month_getInstance();
+    case 'Year':
+      return RepeatUnit_Year_getInstance();
+    case 'Weekday':
+      return RepeatUnit_Weekday_getInstance();
+    default:
+      THROW_IAE('No enum constant me.pallino.logic.recurrence.RepeatUnit.' + value);
+      break;
+  }
+}
+function RepeatUnit_Day_getInstance() {
+  static_init_2();
+  return RepeatUnit_Day_instance;
+}
+function RepeatUnit_Week_getInstance() {
+  static_init_2();
+  return RepeatUnit_Week_instance;
+}
+function RepeatUnit_Month_getInstance() {
+  static_init_2();
+  return RepeatUnit_Month_instance;
+}
+function RepeatUnit_Year_getInstance() {
+  static_init_2();
+  return RepeatUnit_Year_instance;
+}
+function RepeatUnit_Weekday_getInstance() {
+  static_init_2();
+  return RepeatUnit_Weekday_instance;
 }
 //region block: post-declaration
 initMetadataForInterface(CharSequence, 'CharSequence');
@@ -8119,17 +8328,22 @@ initMetadataForClass(AddCalendar, 'AddCalendar');
 initMetadataForClass(DayPart, 'DayPart');
 initMetadataForClass(DayParts, 'DayParts');
 initMetadataForClass(ParsedRecurrence, 'ParsedRecurrence');
-initMetadataForClass(Recurrence, 'Recurrence', Recurrence);
 initMetadataForClass(Before, 'Before');
 initMetadataForClass(At, 'At');
-initMetadataForClass(RepeatUnit, 'RepeatUnit');
 initMetadataForClass(TaskMark, 'TaskMark');
 initMetadataForCompanion(Companion_9);
 initMetadataForClass(sam$kotlin_Comparator$0_0, 'sam$kotlin_Comparator$0', VOID, VOID, [Comparator, FunctionAdapter]);
 initMetadataForClass(TaskParse, 'TaskParse');
+initMetadataForClass(HabitProgress, 'HabitProgress', HabitProgress);
+initMetadataForClass(OccurrencePlan, 'OccurrencePlan');
+initMetadataForClass(Recurrence, 'Recurrence', Recurrence);
+initMetadataForClass(RecurrenceCalendar, 'RecurrenceCalendar');
+initMetadataForClass(RepeatUnit, 'RepeatUnit');
 initMetadataForClass(AddReading, 'AddReading');
 initMetadataForClass(Alarm, 'Alarm');
+initMetadataForClass(CompletedOccurrence, 'CompletedOccurrence');
 initMetadataForClass(Mark, 'Mark');
+initMetadataForClass(RepeatSchedule, 'RepeatSchedule');
 //endregion
 //region block: init
 Companion_instance = new Companion();
@@ -8147,6 +8361,8 @@ UNINITIALIZED_VALUE_instance = new UNINITIALIZED_VALUE();
 export {
   AddReading as AddReading,
   Alarm as Alarm,
+  CompletedOccurrence as CompletedOccurrence,
   Mark as Mark,
+  RepeatSchedule as RepeatSchedule,
 };
 //endregion

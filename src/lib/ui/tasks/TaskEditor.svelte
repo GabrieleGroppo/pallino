@@ -9,7 +9,7 @@
 	import { reminderLabel, timeOf } from '$lib/logic/tasks/reminders';
 	import { formatTime } from '$lib/logic/tasks/TaskLanguage';
 	import { parentCandidates, childrenOf } from '$lib/logic/tasks/tasks';
-	import { isoDate, isoTime, parseIsoDate, parseIsoDateTime, partsOf } from '$lib/logic/time';
+	import { isoDate, isoTime, parseIsoDate, parseIsoDateTime } from '$lib/logic/time';
 	import Dialog from '$lib/ui/components/Dialog.svelte';
 	import { shell } from '$lib/ui/context';
 	import { paletteOf, spaceStyle } from '$lib/ui/theme/palettes';
@@ -93,7 +93,7 @@
 						unit: repeat,
 						interval: repeat === 'Weekday' ? 1 : Math.min(999, Math.max(1, Math.floor(interval) || 1)),
 						fromCompletion,
-						anchorDay: repeat === 'Month' || repeat === 'Year' ? (day ? partsOf(parseIsoDate(day)!).dayOfMonth : null) : null
+						anchorDay: task.recurrence?.unit === repeat ? task.recurrence.anchorDay : null
 					};
 		const minutes = duration === '' ? null : (parseDuration(duration, true) ?? task.durationMinutes);
 		const parsedDay = parseIsoDate(day);
@@ -103,8 +103,8 @@
 			desc: desc.trim(),
 			space,
 			projectId: (project || null) as ProjectId | null,
-			// a habit without a day starts today
-			day: parsedDay ?? (rule ? today : null),
+			// The repository picks the first eligible day if a repeat has no date.
+			day: parsedDay,
 			time: time ? formatTime(time) : '',
 			deadline: parseIsoDate(deadline),
 			deadlineTime: deadline && deadlineTime ? formatTime(deadlineTime) : '',
