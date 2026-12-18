@@ -7,8 +7,8 @@ import { WB, WE, dayOffset } from './words';
 const UNIT_LABEL: Record<RepeatUnit, string> = { Day: 'day', Week: 'week', Month: 'month', Year: 'year', Weekday: 'weekday' };
 
 export function recurrence(unit: RepeatUnit, interval = 1, fromCompletion = false, anchorDay: number | null = null): Recurrence {
-	if (interval < 1 || interval > 999) throw new RangeError('interval must be 1..999');
-	if (anchorDay != null && (anchorDay < 1 || anchorDay > 31)) throw new RangeError('anchorDay must be 1..31');
+	if (!Number.isInteger(interval) || interval < 1 || interval > 999) throw new RangeError('interval must be 1..999');
+	if (anchorDay != null && (!Number.isInteger(anchorDay) || anchorDay < 1 || anchorDay > 31)) throw new RangeError('anchorDay must be 1..31');
 	if (unit === 'Weekday' && interval !== 1) throw new RangeError('weekdays repeat every day');
 	return { unit, interval, fromCompletion, anchorDay };
 }
@@ -82,14 +82,44 @@ export function habitCompleted(h: HabitProgress, rule: Recurrence, scheduled: Lo
 		h.lastCompleted != null &&
 		nextOccurrence(rule, h.lastScheduled, h.lastCompleted) === scheduled &&
 		today <= scheduled;
-	const streak = consecutive ? h.streak + 1 : 1;
-	return { total: h.total + 1, streak, best: Math.max(h.best, streak), lastCompleted: today, lastScheduled: scheduled };
+	const streak = consecutive ? Math.min(h.streak + 1, 2_147_483_647) : 1;
+	return { total: Math.min(h.total + 1, 2_147_483_647), streak, best: Math.max(h.best, streak), lastCompleted: today, lastScheduled: scheduled };
 }
 
 /** No streak while the current occurrence is overdue; its best and total are never lost. */
 export function currentStreak(t: Task, today: LocalDate): number {
 	return t.day != null && t.day < today && !t.done ? 0 : t.habit.streak;
 }
+
+export interface OccurrencePlan {
+	day: LocalDate;
+	anchorDay: number;
+	habit: HabitProgress;
+	resetChild(day: LocalDate | null, recurring: boolean, reopen: (date: LocalDate | null) => void): void;
+}
+
+export interface RecurrenceCore {
+	next: typeof nextOccurrence;
+	currentStreak: typeof currentStreak;
+	complete(rule: Recurrence, scheduled: LocalDate, today: LocalDate, previous: HabitProgress): OccurrencePlan;
+}
+
+export const webRecurrence: RecurrenceCore = {
+	next: nextOccurrence,
+	currentStreak,
+	complete(rule, scheduled, today, previous) {
+		const anchorDay = rule.anchorDay ?? partsOf(scheduled).dayOfMonth;
+		const anchored = { ...rule, anchorDay };
+		const day = nextOccurrence(anchored, scheduled, today);
+		return {
+			day, anchorDay,
+			habit: habitCompleted(previous, anchored, scheduled, today),
+			resetChild(date, recurring, reopen) {
+				if (!recurring) reopen(date == null ? null : date + (day - scheduled));
+			}
+		};
+	}
+};
 
 /** A recognised repeat phrase. Masked before dates are parsed, so `every Monday` is one token. */
 export interface ParsedRecurrence {

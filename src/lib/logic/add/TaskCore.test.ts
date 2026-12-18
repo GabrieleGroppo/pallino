@@ -62,7 +62,7 @@ describe('core selection', () => {
 
 	it('runs just the active parser once per request', () => {
 		const parse = vi.fn(webCore.parse);
-		activeCore.use({ name: 'Test', parse });
+		activeCore.use({ ...webCore, name: 'Test', parse });
 		parseTask('A', [], now);
 		activeCore.use(webCore);
 		parseTask('AB', [], now);
@@ -70,7 +70,7 @@ describe('core selection', () => {
 	});
 
 	it('preserves the input on parser failure and restores TypeScript', async () => {
-		activeCore.use({ name: 'Broken', parse() { throw new Error('test'); } });
+		activeCore.use({ ...webCore, name: 'Broken', parse() { throw new Error('test'); } });
 		expect(parseTask('Call Ada tomorrow', [], now).toTask(space))
 			.toEqual(webCore.parse('Call Ada tomorrow', [], now).toTask(space));
 		await Promise.resolve();

@@ -705,9 +705,9 @@ prima e dopo il lavoro sulle note senza testo; tre esecuzioni per condizione, va
   (`pallino-web`), con la stessa struttura (`src/lib/data`, `logic`, `ui`). Lo schema di Room è copiato in
   `schema/room/`; il job `room-schema` della CI lo confronta con quello dell'app quando ha un token di lettura
   (`PALLINO_APP_TOKEN`).
-- **Logica**. Add può usare il [parser Kotlin/JS condiviso con Android](CORE-KOTLIN.md) attraverso
-  `src/lib/logic/add/TaskCore.ts`. TypeScript rimane il predefinito e gestisce anche il completamento delle
-  ricorrenze, le notifiche, i filtri, le note e la ricerca. Due differenze volute: il Markdown in
+- **Logica**. Il [core Kotlin/JS condiviso con Android](CORE-KOTLIN.md) copre Add, il calcolo delle
+  ricorrenze nel calendario, il completamento e le serie. Si sceglie in Add per la scheda corrente.
+  TypeScript rimane il predefinito e gestisce notifiche, filtri, note e ricerca. Il Markdown in
   linea è uno scanner invece della regex con quantificatori possessivi (che JavaScript non ha), e uno stile non cerca
   la chiusura oltre 4.000 caratteri sulla stessa riga; il titolo automatico di una nota lunga cerca il `# titolo` nelle
   prime 2.000 righe.

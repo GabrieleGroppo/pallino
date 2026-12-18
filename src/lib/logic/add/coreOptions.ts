@@ -27,6 +27,9 @@ function snapshot(core: TaskCore, input: Input) {
 		Place: t.location,
 		Minutes: t.durationMinutes,
 		Repeat: t.recurrence,
+		...(t.recurrence && t.day != null
+			? { 'Next if on time': isoDate(core.recurrence.next(t.recurrence, t.day, t.day)) }
+			: {}),
 		Reminders: t.reminders,
 		Chips: p.chips,
 		Highlights: p.marks,
@@ -37,7 +40,7 @@ function snapshot(core: TaskCore, input: Input) {
 /** Run only on an explicit click. Limit the synchronous work on slower machines. */
 export function compare(cores: TaskCore[], ...input: Input) {
 	const readings = cores.map((core) => snapshot(core, input));
-	const fields = (Object.keys(readings[0]) as (keyof ReturnType<typeof snapshot>)[]).map((field) => {
+	const fields = ([...new Set(readings.flatMap(r => Object.keys(r)))] as (keyof ReturnType<typeof snapshot>)[]).map((field) => {
 		const values = readings.map((r) => r[field]);
 		const same = values.every((v) => JSON.stringify(v) === JSON.stringify(values[0]));
 		return { field, same, values: values.map((v) => v == null || v === '' ? '—' :

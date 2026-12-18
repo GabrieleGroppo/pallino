@@ -1,5 +1,6 @@
 import type { Task } from '$lib/data/tasks/Task';
-import { nextOccurrence } from '$lib/logic/tasks/recurrence';
+import { withTaskCore } from '$lib/logic/add/activeCore.svelte';
+import type { RecurrenceCore } from '$lib/logic/tasks/recurrence';
 import { timeOf } from '$lib/logic/tasks/reminders';
 import { MINUTES_PER_DAY, partsOf, type LocalDate, type LocalTime } from '$lib/logic/time';
 
@@ -30,6 +31,10 @@ const MAX_REPEATS = 60;
  * ahead to show: the next one depends on when it is done.
  */
 export function calendarEntries(tasks: readonly Task[], from: LocalDate, to: LocalDate): Map<LocalDate, CalendarEntry[]> {
+	return withTaskCore(core => entriesFor(tasks, from, to, core.recurrence));
+}
+
+function entriesFor(tasks: readonly Task[], from: LocalDate, to: LocalDate, recurrence: RecurrenceCore) {
 	const byDay = new Map<LocalDate, CalendarEntry[]>();
 	const put = (e: CalendarEntry) => {
 		const list = byDay.get(e.day);
@@ -47,15 +52,12 @@ export function calendarEntries(tasks: readonly Task[], from: LocalDate, to: Loc
 				// the day of the month it keeps, as the task's own (the 31st stays the 31st after a shorter month)
 				const rule = r.anchorDay == null ? { ...r, anchorDay: partsOf(t.day).dayOfMonth } : r;
 				let d = t.day;
-				let shown = 0;
-				// a bound on the steps too: a daily task left undone long ago walks up to the days shown
-				for (let step = 0; step < 5_000 && shown < MAX_REPEATS; step++) {
-					const next = nextOccurrence(rule, d, d);
+				// Jump to the first visible date even for a habit last completed decades ago.
+				for (let shown = 0; shown < MAX_REPEATS; shown++) {
+					const next = recurrence.next(rule, d, Math.max(d, from - 1));
 					if (next <= d || next > to) break;
 					d = next;
-					if (d < from) continue;
 					put({ kind: 'repeat', task: t, day: d, time, minutes, due: false, key: `${t.id}@${d}` });
-					shown++;
 				}
 			}
 		}

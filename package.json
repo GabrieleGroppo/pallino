@@ -21,7 +21,8 @@
 		"test:cloud": "playwright test --config playwright.cloud.config.ts --trace off",
 		"test:sync": "vitest run src/lib/data/sync/cloud.test.ts",
 		"build:core": "node scripts/core.mjs",
-		"check:core": "node scripts/core.mjs --check"
+		"check:core": "node scripts/core.mjs --check",
+		"test:recurrence": "vitest run src/lib/logic/tasks/recurrence.test.ts src/lib/data/tasks/local/recurrence.test.ts src/lib/logic/calendar/calendar.test.ts"
 	},
 	"devDependencies": {
 		"@playwright/test": "1.63.0",

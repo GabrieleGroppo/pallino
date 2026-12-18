@@ -1,10 +1,9 @@
 import type { TaskId } from '$lib/data/ids';
 import type { Task, TaskStatus } from '$lib/data/tasks/Task';
 import { atTime, type LocalDate, type LocalDateTime } from '$lib/logic/time';
-import { habitCompleted, nextOccurrence } from './recurrence';
 import { timeOf } from './reminders';
 
-/* Ports of logic/tasks/Status.kt, logic/tasks/TaskTree.kt and of the completion rule of DataEditor. */
+/* Ports of logic/tasks/Status.kt and logic/tasks/TaskTree.kt. */
 
 /** When a task starts: its day at its time. null without a day or without a time (those start only by hand). */
 export function startsAt(t: Task): LocalDateTime | null {
@@ -30,17 +29,31 @@ export function childrenOf(tasks: Task[], id: TaskId): Task[] {
 	return tasks.filter((t) => t.parentId === id);
 }
 
-/** Every task below [id], at any depth; safe against loops in old data. */
-export function descendantsOf(tasks: Task[], id: TaskId): Task[] {
+/** Group once for completion and its Undo snapshot, even for thousands of siblings. */
+export function indexChildren(tasks: Task[]): Map<TaskId, Task[]> {
+	const index = new Map<TaskId, Task[]>();
+	for (const t of tasks) {
+		if (t.parentId == null) continue;
+		const children = index.get(t.parentId);
+		if (children) children.push(t);
+		else index.set(t.parentId, [t]);
+	}
+	return index;
+}
+
+/** Every task below [id] in breadth-first order, safe against loops in old data. */
+export function descendantsOf(tasks: Task[], id: TaskId, index = indexChildren(tasks)): Task[] {
 	const out: Task[] = [];
 	const seen = new Set<TaskId>([id]);
-	let level = childrenOf(tasks, id);
-	while (level.length > 0) {
-		const fresh = level.filter((t) => !seen.has(t.id));
-		fresh.forEach((t) => seen.add(t.id));
-		out.push(...fresh);
-		level = fresh.flatMap((t) => childrenOf(tasks, t.id));
+	function append(parent: TaskId) {
+		for (const child of index.get(parent) ?? []) {
+			if (seen.has(child.id)) continue;
+			seen.add(child.id);
+			out.push(child);
+		}
 	}
+	append(id);
+	for (const t of out) append(t.id);
 	return out;
 }
 
@@ -65,43 +78,6 @@ export function parentCandidates(tasks: Task[], childId: TaskId): Task[] {
 	const child = tasks.find((t) => t.id === childId);
 	if (!child || childrenOf(tasks, childId).length > 0) return [];
 	return tasks.filter((t) => t.id !== childId && t.parentId == null && t.space === child.space && !t.done);
-}
-
-/**
- * Completing one occurrence: a plain task is done; a habit stays open with the same id at its next date, its
- * statistics counted, its one-off reminders dropped, and its plain subtasks open again, moved with it. Returns the
- * tasks that change (none for one done already).
- */
-export function completeOccurrence(tasks: Task[], id: TaskId, today: LocalDate): Task[] {
-	const t = tasks.find((x) => x.id === id);
-	if (!t || t.done) return [];
-	const r = t.recurrence;
-	if (r == null) return [{ ...t, done: true, started: false }];
-	const scheduled = t.day ?? today;
-	const next = nextOccurrence(r, scheduled, today);
-	const shift = next - scheduled;
-	const changed: Task[] = [
-		{
-			...t,
-			day: next,
-			done: false,
-			started: false,
-			habit: habitCompleted(t.habit, r, scheduled, today),
-			reminders: t.reminders.filter((x) => x.kind === 'before')
-		}
-	];
-	for (const child of tasks) {
-		if (child.parentId === id && child.recurrence == null) {
-			changed.push({
-				...child,
-				done: false,
-				started: false,
-				day: child.day == null ? null : child.day + shift,
-				reminders: child.reminders.filter((x) => x.kind === 'before')
-			});
-		}
-	}
-	return changed;
 }
 
 /**

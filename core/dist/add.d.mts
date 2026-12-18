@@ -64,6 +64,23 @@ export declare namespace Alarm {
         const constructor: abstract new () => Alarm;
     }
 }
+export declare class CompletedOccurrence {
+    private constructor();
+    get day(): number;
+    get anchorDay(): number;
+    get total(): number;
+    get streak(): number;
+    get best(): number;
+    get lastCompleted(): number;
+    get lastScheduled(): number;
+    resetChild(day: Nullable<number>, recurring: boolean, reopen: (p0: Nullable<number>) => void): void;
+}
+export declare namespace CompletedOccurrence {
+    /** @deprecated $metadata$ is used for internal purposes, please don't use it in your code, because it can be removed at any moment */
+    namespace $metadata$ {
+        const constructor: abstract new () => CompletedOccurrence;
+    }
+}
 export declare class Mark {
     constructor(mark: string, start: number, end: number);
     get mark(): string;
@@ -74,5 +91,17 @@ export declare namespace Mark {
     /** @deprecated $metadata$ is used for internal purposes, please don't use it in your code, because it can be removed at any moment */
     namespace $metadata$ {
         const constructor: abstract new () => Mark;
+    }
+}
+export declare class RepeatSchedule {
+    constructor(monthIndex: (p0: number) => number, dayOfMonth: (p0: number) => number, inMonth: (p0: number, p1: number) => number);
+    next(unit: string, interval: number, fromCompletion: boolean, anchorDay: Nullable<number>, scheduled: number, completed: number): number;
+    complete(unit: string, interval: number, fromCompletion: boolean, anchorDay: Nullable<number>, scheduled: number, today: number, total: number, streak: number, best: number, lastCompleted: Nullable<number>, lastScheduled: Nullable<number>): CompletedOccurrence;
+    currentStreak(streak: number, day: Nullable<number>, done: boolean, today: number): number;
+}
+export declare namespace RepeatSchedule {
+    /** @deprecated $metadata$ is used for internal purposes, please don't use it in your code, because it can be removed at any moment */
+    namespace $metadata$ {
+        const constructor: abstract new () => RepeatSchedule;
     }
 }

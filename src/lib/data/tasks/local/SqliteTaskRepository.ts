@@ -7,9 +7,12 @@ import type { SpaceRepository } from '$lib/data/spaces/SpaceRepository';
 import { personKey } from '$lib/data/spaces/Space';
 import { settingsFromRows } from '$lib/data/settings/AppSettings';
 import type { Relink } from '$lib/data/trash/Trash';
+import { firstOccurrence } from '$lib/logic/tasks/recurrence';
+import { partsOf } from '$lib/logic/time';
 import { projectNameFrom } from '$lib/logic/tasks/TaskLanguage';
 import { TASK_REF_OPEN, withRefRetitled, withRefUnlinked } from '$lib/logic/notes/noteTaskRefs';
-import { childrenOf, completeOccurrence, descendantsOf, movedToTomorrow, startsAt } from '$lib/logic/tasks/tasks';
+import { completeOccurrence } from '$lib/logic/tasks/completion';
+import { childrenOf, descendantsOf, movedToTomorrow, startsAt } from '$lib/logic/tasks/tasks';
 import { ME, capTags, type NewTask, type Task } from '../Task';
 import type { TaskRepository } from '../TaskRepository';
 
@@ -43,8 +46,9 @@ export class SqliteTaskRepository implements TaskRepository {
 		const before = await this.all();
 		const blocks: Statement[] = [];
 		const notes: string[] = [];
+		const titles = changed.length > 1 ? new Map(before.map(t => [t.id, t.title])) : null;
 		for (const t of changed) {
-			if (before.find((x) => x.id === t.id)?.title === t.title) continue;
+			if ((titles ? titles.get(t.id) : before.find(x => x.id === t.id)?.title) === t.title) continue;
 			const edits = await this.inBlocks(t.id, (body) => withRefRetitled(body, t.id, t.title));
 			blocks.push(...edits.statements);
 			notes.push(...edits.notes);
@@ -83,8 +87,16 @@ export class SqliteTaskRepository implements TaskRepository {
 		return (await this.spaces.addPerson(space, { name, role: '' })) ? name : '';
 	}
 
+	/** Store the intended day before a shorter month can hide it. Undo restores the original row verbatim. */
+	private anchored(t: Task): Task {
+		const r = t.recurrence;
+		if (!r || (t.day != null && r.anchorDay != null)) return t;
+		const day = t.day ?? firstOccurrence(r, this.store.clock.today());
+		return { ...t, day, recurrence: { ...r, anchorDay: r.anchorDay ?? partsOf(day).dayOfMonth } };
+	}
+
 	async add(task: NewTask, projectToken?: string | null): Promise<Task> {
-		const t: Task = { ...task, id: newTaskId(), tags: capTags(task.tags) };
+		const t = this.anchored({ ...task, id: newTaskId(), tags: capTags(task.tags) });
 		// a new project beyond the space's ten: the task is saved without it
 		if (projectToken) t.projectId = (await this.projects.ensure(t.space, projectNameFrom(projectToken)))?.id ?? t.projectId;
 		// yours, when it doesn't say who it is for (DataEditor.addTask)
@@ -106,7 +118,9 @@ export class SqliteTaskRepository implements TaskRepository {
 		const tasks = await this.all();
 		const old = tasks.find((x) => x.id === task.id);
 		if (!old) return;
-		const t: Task = { ...task, tags: capTags(task.tags) };
+		const rule = task.recurrence;
+		const recurrence = rule && old.day !== task.day ? { ...rule, anchorDay: null } : rule;
+		const t = this.anchored({ ...task, recurrence, tags: capTags(task.tags) });
 		t.who = await this.resolvePerson(t.space, t.who);
 		// moved to a later day or time, one started by hand is to do again, unless the same change starts it
 		const was = startsAt(old);
@@ -131,13 +145,8 @@ export class SqliteTaskRepository implements TaskRepository {
 	}
 
 	async completeTree(id: TaskId): Promise<void> {
-		let tasks = await this.all();
-		const changed = new Map<TaskId, Task>();
-		for (const target of [id, ...descendantsOf(tasks, id).map((d) => d.id)]) {
-			for (const c of completeOccurrence(tasks, target, this.store.clock.today())) changed.set(c.id, c);
-			tasks = tasks.map((x) => changed.get(x.id) ?? x);
-		}
-		await this.write([...changed.values()]);
+		const tasks = await this.all();
+		await this.write(completeOccurrence(tasks, id, this.store.clock.today(), true));
 	}
 
 	async restore(before: Task[]): Promise<void> {
@@ -153,7 +162,7 @@ export class SqliteTaskRepository implements TaskRepository {
 
 	async moveToTomorrow(id: TaskId): Promise<void> {
 		const t = (await this.all()).find((x) => x.id === id);
-		if (t) await this.write([movedToTomorrow(t, this.store.clock.today())]);
+		if (t) await this.write([this.anchored(movedToTomorrow(t, this.store.clock.today()))]);
 	}
 
 	async setParent(child: TaskId, parent: TaskId | null): Promise<boolean> {
