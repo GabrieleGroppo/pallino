@@ -7,7 +7,7 @@ import type { Project } from '$lib/data/projects/Project';
 import { DEFAULT_SETTINGS, settingsFromRows, type AppSettings } from '$lib/data/settings/AppSettings';
 import type { Space } from '$lib/data/spaces/Space';
 import { ME, type Task } from '$lib/data/tasks/Task';
-import { TaskParse } from '$lib/logic/tasks/TaskLanguage';
+import { parseTask } from '$lib/logic/add/activeCore.svelte';
 import {
 	NO_PROJECT,
 	NO_TASK_FILTERS,
@@ -237,7 +237,7 @@ export class TasksViewModel {
 
 	addSubtask(parent: Task, text: string) {
 		const settings = settingsFromRows(this.values);
-		const p = new TaskParse(text, this.places.map((x) => x.name), this.app.clock.now(), settings.dayParts);
+		const p = parseTask(text, this.places.map((x) => x.name), this.app.clock.now(), settings.dayParts);
 		return this.app.tasks.add({ ...p.toTask(parent.space), parentId: parent.id }, p.projectToken);
 	}
 

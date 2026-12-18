@@ -568,8 +568,9 @@ export function dateWordLabel(word: string, today: LocalDate): string {
 export function dateWordFor(day: LocalDate, today: LocalDate): string {
 	if (day === today) return 'today';
 	if (day === today + 1) return 'tomorrow';
-	const { month, dayOfMonth } = partsOf(day);
-	return `${dayOfMonth}/${month}`;
+	const { year, month, dayOfMonth } = partsOf(day);
+	const short = `${dayOfMonth}/${month}`;
+	return today + dayOffset(short, today) === day ? short : `${short}/${year}`;
 }
 
 /** "5pm" → "5:00 PM", "17:30" → "5:30 PM". */

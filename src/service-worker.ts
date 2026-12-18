@@ -13,7 +13,33 @@ import { NavigationRoute, registerRoute } from 'workbox-routing';
 
 declare const self: ServiceWorkerGlobalScope;
 
-precacheAndRoute(self.__WB_MANIFEST);
+// The parser lab is optional. Only cache its hashed files after a user asks for them.
+// Keep the original application available offline even if Kotlin has never been fetched.
+const manifest = self.__WB_MANIFEST;
+const extras = new Set<string>();
+precacheAndRoute(manifest.filter((entry) => {
+	const url = new URL(typeof entry === 'string' ? entry : entry.url, self.location.href);
+	if (!/\/(?:CoreChooser|kotlinCore)\.[^/]+\.(?:js|css)$/.test(url.pathname)) return true;
+	extras.add(url.href);
+	return false;
+}));
+const coreCache = 'pallino-optional-cores';
+registerRoute(({ url }) => extras.has(url.href), async ({ request }) => {
+	const cache = await caches.open(coreCache);
+	const hit = await cache.match(request);
+	if (hit) return hit;
+	const response = await fetch(request);
+	if (response.ok && !response.headers.get('content-type')?.includes('text/html')) {
+		await cache.put(request, response.clone()).catch(() => {});
+	}
+	return response;
+});
+self.addEventListener('activate', (event) => {
+	event.waitUntil((async () => {
+		const cache = await caches.open(coreCache);
+		for (const request of await cache.keys()) if (!extras.has(request.url)) await cache.delete(request);
+	})());
+});
 cleanupOutdatedCaches();
 
 // every page of the app is index.html; /v1 is the server's API and never comes from the cache

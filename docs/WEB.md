@@ -705,10 +705,9 @@ prima e dopo il lavoro sulle note senza testo; tre esecuzioni per condizione, va
   (`pallino-web`), con la stessa struttura (`src/lib/data`, `logic`, `ui`). Lo schema di Room è copiato in
   `schema/room/`; il job `room-schema` della CI lo confronta con quello dell'app quando ha un token di lettura
   (`PALLINO_APP_TOKEN`).
-- **Logica**: la fase 1 (Kotlin multiplatform con `@JsExport`) non c'è ancora. `src/lib/logic` è un port in
-  TypeScript degli stessi file (`TaskLanguage.kt`, `Recurrence.kt`, `Reminders.kt`, `TaskFilters.kt`,
-  `NoteFilters.kt`, `MarkdownBlocks.kt`, `MarkdownInline.kt`, `NoteLanguage.kt`, `Search.kt`…), con gli stessi nomi e
-  i casi dei test Kotlin, da sostituire con la facciata Kotlin quando ci sarà. Due differenze volute: il Markdown in
+- **Logica**. Add può usare il [parser Kotlin/JS condiviso con Android](CORE-KOTLIN.md) attraverso
+  `src/lib/logic/add/TaskCore.ts`. TypeScript rimane il predefinito e gestisce anche il completamento delle
+  ricorrenze, le notifiche, i filtri, le note e la ricerca. Due differenze volute: il Markdown in
   linea è uno scanner invece della regex con quantificatori possessivi (che JavaScript non ha), e uno stile non cerca
   la chiusura oltre 4.000 caratteri sulla stessa riga; il titolo automatico di una nota lunga cerca il `# titolo` nelle
   prime 2.000 righe.
@@ -915,4 +914,4 @@ con `WEB_DIR` (branch `ccr-70a9ec08-i5pknj` di pallino-cloud), anche per le imma
 - La selezione di più note in Notes (con il loro *Pin* insieme, come sul telefono dalla 0.23).
 - Il resto di «Cosa c'è sul telefono e non qui», dal più utile.
 - Fase 4: Web Push (il service worker ha già `push` e `notificationclick`).
-- Fase 1: la logica Kotlin in JavaScript al posto del port.
+- Consolidare Add e confrontare il calcolo della prossima occorrenza su Android e web.
