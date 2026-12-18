@@ -32,6 +32,10 @@ backup automatici non sono raggiungibili perché stanno dentro l'app.
 
 ## Dati salvati male senza avviso
 
+Con il parser condiviso di Add i casi D1–D14 qui sotto sono coperti dal
+[contratto comune](../core/contracts/add.json) e dai test di Add. La tabella riporta i risultati storici
+della build indicata in apertura. Il controllo automatico confronta i dati letti dal parser.
+
 | # | Scritto su Add | Risultato |
 |---|---|---|
 | D1 | `Pay 31/02`, `Pay 32/13` | data **oggi**: quella scritta viene persa |

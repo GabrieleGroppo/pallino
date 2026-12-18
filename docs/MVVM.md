@@ -867,3 +867,11 @@ Punto 9 di `docs/PERFORMANCE.md`: ciò che `RoomStore` carica per una modifica o
 - Verifica: emulatore Pixel_10a (l'AVD `Pixel_10` non c'è), build Play debug sopra i dati del punto 8: avvio da freddo,
   Notes, cestino, eliminazione e ripristino di una nota, task completata, tema cambiato e rimesso, nota pesante aperta,
   nessun crash.
+
+## Parser di Add condiviso (18 dicembre 2026)
+
+Il [modulo Kotlin Multiplatform](../core/README.md) contiene le regole di lettura e riscrittura del testo.
+Android passa l’ora locale, le preferenze e le funzioni di calendario tramite `logic/tasks/TaskParse` e
+`AddConversions`. La risoluzione di persone e progetti, il salvataggio e il completamento restano nei client.
+`TaskParseTest` verifica le regole su JVM e JS. `AddContractTest` legge gli stessi esempi della suite web.
+L’AVD `Pixel_10` non è disponibile su questa macchina, quindi manca la verifica su quel dispositivo.
