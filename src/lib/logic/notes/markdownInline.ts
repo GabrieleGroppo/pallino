@@ -400,7 +400,7 @@ function linkAt(s: string, i: number, refs: References, image: boolean): Piece |
 }
 
 /** "\]" in a link's words is "]". */
-function unescape(s: string): string {
+export function unescape(s: string): string {
 	return s.replace(/\\([!-/:-@[-`{-~])/g, '$1');
 }
 

@@ -1,0 +1,238 @@
+{
+  "context": {
+    "localDateTime": "2026-12-17T10:00",
+    "places": [],
+    "dayParts": "default",
+    "space": "space"
+  },
+  "cases": [
+    {
+      "text": "Pay 31/02",
+      "expected": {
+        "title": "Pay 31/02",
+        "day": null,
+        "time": "",
+        "deadline": null,
+        "location": "",
+        "who": "",
+        "reminderCount": 0
+      }
+    },
+    {
+      "text": "Pay 32/13",
+      "expected": {
+        "title": "Pay 32/13",
+        "day": null,
+        "time": "",
+        "deadline": null,
+        "location": "",
+        "who": "",
+        "reminderCount": 0
+      }
+    },
+    {
+      "text": "Pay 31/12/2026",
+      "expected": {
+        "title": "Pay",
+        "day": "2026-12-31",
+        "time": "",
+        "deadline": null,
+        "location": "",
+        "who": "",
+        "reminderCount": 0
+      }
+    },
+    {
+      "text": "Pay rent 12/31/2026",
+      "expected": {
+        "title": "Pay rent 12/31/2026",
+        "day": null,
+        "time": "",
+        "deadline": null,
+        "location": "",
+        "who": "",
+        "reminderCount": 0
+      }
+    },
+    {
+      "text": "Meet tomorrow at 25:00",
+      "expected": {
+        "title": "Meet at 25:00",
+        "day": "2026-12-18",
+        "time": "",
+        "deadline": null,
+        "location": "",
+        "who": "",
+        "reminderCount": 0
+      }
+    },
+    {
+      "text": "Meet today at 24:00",
+      "expected": {
+        "title": "Meet at 24:00",
+        "day": "2026-12-17",
+        "time": "",
+        "deadline": null,
+        "location": "",
+        "who": "",
+        "reminderCount": 0
+      }
+    },
+    {
+      "text": "Meet today at 13pm",
+      "expected": {
+        "title": "Meet at 13pm",
+        "day": "2026-12-17",
+        "time": "",
+        "deadline": null,
+        "location": "",
+        "who": "",
+        "reminderCount": 0
+      }
+    },
+    {
+      "text": "email a@b.com about invoice",
+      "expected": {
+        "title": "Email a@b.com about invoice",
+        "day": null,
+        "time": "",
+        "deadline": null,
+        "location": "",
+        "who": "",
+        "reminderCount": 0
+      }
+    },
+    {
+      "text": "Hand in homework",
+      "expected": {
+        "title": "Hand in homework",
+        "day": null,
+        "time": "",
+        "deadline": null,
+        "location": "",
+        "who": "",
+        "reminderCount": 0
+      }
+    },
+    {
+      "text": "Scrivere in inglese",
+      "expected": {
+        "title": "Scrivere in inglese",
+        "day": null,
+        "time": "",
+        "deadline": null,
+        "location": "",
+        "who": "",
+        "reminderCount": 0
+      }
+    },
+    {
+      "text": "Check in at 18",
+      "expected": {
+        "title": "Check in at 18",
+        "day": null,
+        "time": "",
+        "deadline": null,
+        "location": "",
+        "who": "",
+        "reminderCount": 0
+      }
+    },
+    {
+      "text": "Task at the",
+      "expected": {
+        "title": "Task at the",
+        "day": null,
+        "time": "",
+        "deadline": null,
+        "location": "",
+        "who": "",
+        "reminderCount": 0
+      }
+    },
+    {
+      "text": "Pay rent next monday",
+      "expected": {
+        "title": "Pay rent",
+        "day": "2026-12-21",
+        "time": "",
+        "deadline": null,
+        "location": "",
+        "who": "",
+        "reminderCount": 0
+      }
+    },
+    {
+      "text": "Task by friday by monday",
+      "expected": {
+        "title": "Task by monday",
+        "day": null,
+        "time": "",
+        "deadline": "2026-12-18",
+        "location": "",
+        "who": "",
+        "reminderCount": 0
+      }
+    },
+    {
+      "text": "Overdue thing 01/11",
+      "expected": {
+        "title": "Overdue thing",
+        "day": "2027-11-01",
+        "time": "",
+        "deadline": null,
+        "location": "",
+        "who": "",
+        "reminderCount": 0
+      }
+    },
+    {
+      "text": "BadRem ;18:75",
+      "expected": {
+        "title": "BadRem ;18:75",
+        "day": null,
+        "time": "",
+        "deadline": null,
+        "location": "",
+        "who": "",
+        "reminderCount": 0
+      }
+    },
+    {
+      "text": "Pagare 31/12/2028",
+      "expected": {
+        "title": "Pagare",
+        "day": "2028-12-31",
+        "time": "",
+        "deadline": null,
+        "location": "",
+        "who": "",
+        "reminderCount": 0
+      }
+    },
+    {
+      "text": "Invia entro 31/12/2028",
+      "expected": {
+        "title": "Invia",
+        "day": null,
+        "time": "",
+        "deadline": "2028-12-31",
+        "location": "",
+        "who": "",
+        "reminderCount": 0
+      }
+    },
+    {
+      "text": "Comprare il pane ;18:75",
+      "expected": {
+        "title": "Comprare il pane ;18:75",
+        "day": null,
+        "time": "",
+        "deadline": null,
+        "location": "",
+        "who": "",
+        "reminderCount": 0
+      }
+    }
+  ]
+}

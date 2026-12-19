@@ -1,17 +1,21 @@
-import { EditorState, Facet, Prec, StateEffect, StateField, type Extension, type Range, type Transaction } from '@codemirror/state';
+import { EditorState, Facet, Prec, StateEffect, StateField, type Extension, type Range, type Text, type Transaction } from '@codemirror/state';
 import { Decoration, EditorView, ViewPlugin, WidgetType, keymap, type DecorationSet, type ViewUpdate } from '@codemirror/view';
 import { blockEmbed, liveBlocks, liveLine, tableOf, type Embed, type LiveBlock, type LiveLine } from '$lib/logic/notes/liveMarkdown';
-import { noteReferences } from '$lib/logic/notes/markdownBlocks';
+import { bulletLineRe, headingLineRe, noteReferences, numberedLineRe } from '$lib/logic/notes/markdownBlocks';
+import { calloutLook, calloutTitle, quoteLine } from '$lib/logic/notes/callouts';
+import { imageLineRe, unescapeCaption } from '$lib/logic/notes/noteImages';
 import { doneOf, hasButton, isDoneLast, isDoneLastLine, isItemLine, noteLists, tickedTodo, todosOf, type NoteList } from '$lib/logic/notes/noteLists';
 import { TASK_REF_OPEN, caretOffTaskLines, refsAsTodosIn, taskRefs } from '$lib/logic/notes/noteTaskRefs';
 import type { TaskId } from '$lib/data/ids';
-import { mount, unmount } from 'svelte';
+import { createRawSnippet, mount, unmount } from 'svelte';
 import NoteTaskBlock from './NoteTaskBlock.svelte';
+import NotePicture from './NotePicture.svelte';
+import NoteDiagram from './NoteDiagram.svelte';
+import { picturesContext, type NotePictures } from './pictures';
 import type { NoteTaskActions } from './noteTasks.svelte';
 import { PATHS } from '$lib/ui/components/Icon.svelte';
 import { inlinePlainText, inlineSegments, NO_REFERENCES, type References } from '$lib/logic/notes/markdownInline';
 import { build as buildInline } from './Inline.svelte';
-import { drawDiagram, lookOf } from './diagrams';
 import { drawFormula } from './math';
 
 /*
@@ -24,6 +28,9 @@ import { drawFormula } from './math';
  * click opens one in its editor (EmbedPanel); one being written stays as it is written until the cursor leaves it.
  * A list has a button at the end of its first line (LiveLists.kt): its to-dos ticked out of all ("2/5"), or a handle;
  * a click opens it in its panel (ListPanel), to tick, move and untick its items.
+ *
+ * Locked (EditorView.editable false) it is the note's only view to read: no line shows its marks, whatever the
+ * selection; a click opens a link, ticks a to-do, folds a callout, and changes nothing else.
  *
  * Only the lines in sight are decorated, so a note of 150 KB types as a short one; the blocks are found in the whole
  * text, once for each change. What is drawn on lines of its own has no margin, only padding: CodeMirror measures a
@@ -38,6 +45,8 @@ export interface LiveHandlers {
 	list?(list: NoteList): void;
 	/** The tasks of the note's blocks ("[[ts:<id>|Title]]"), drawn as the tasks themselves; without, their lines as written. */
 	tasks?: NoteTaskActions;
+	/** The note's pictures ("![caption](img/….webp)" on a line of its own), drawn as they are; without, as written. */
+	pictures?: NotePictures | null;
 }
 
 export const liveHandlers = Facet.define<LiveHandlers, LiveHandlers | null>({ combine: (v) => v[0] ?? null });
@@ -54,9 +63,12 @@ const focusField = StateField.define<boolean>({
 });
 const focusTracker = EditorView.focusChangeEffect.of((_state, focusing) => focusEffect.of(focusing));
 
-/** The lines with the cursor (from 0, both included), or null while the editor hasn't the focus. */
+/** Whether the text can be written in: locked, it is only read. */
+const writable = (state: EditorState) => state.facet(EditorView.editable);
+
+/** The lines with the cursor (from 0, both included), or null while the editor hasn't the focus or is locked. */
 function revealedLines(state: EditorState): [number, number] | null {
-	if (!state.field(focusField)) return null;
+	if (!state.field(focusField) || !writable(state)) return null;
 	const { from, to } = state.selection.main;
 	return [state.doc.lineAt(from).number - 1, state.doc.lineAt(to).number - 1];
 }
@@ -97,14 +109,21 @@ const blocksField = StateField.define<Blocks>({
 	update: (v, tr) => (tr.docChanged && structural(tr) ? readBlocks(tr.state) : v)
 });
 
+/**
+ * Block [b] as an embed. Only its own lines are read (blockEmbed reads nothing else), their places moved back to the
+ * whole text's: reading the text from its start for each block made a note of many blocks quadratic (900 ms to open
+ * a note of 150 KB with the CPU 4× slower).
+ */
 function embedOf(state: EditorState, b: LiveBlock): Embed {
 	const doc = state.doc;
-	return blockEmbed(
-		doc.sliceString(0, doc.line(b.to + 1).to),
+	const base = doc.line(b.from + 1).from;
+	const e = blockEmbed(
+		doc.sliceString(base, doc.line(b.to + 1).to),
 		b,
-		(n) => doc.line(n + 1).from,
-		(n) => doc.line(n + 1).to
+		(n) => doc.line(n + 1).from - base,
+		(n) => doc.line(n + 1).to - base
 	);
+	return { ...e, start: e.start + base, end: e.end + base, innerStart: e.innerStart + base, innerEnd: e.innerEnd + base };
 }
 
 /** Whether [tr] changed the text between [from] and [to] (places after it). */
@@ -164,7 +183,7 @@ const redraw = StateEffect.define<null>();
 const drawnField = StateField.define<Drawn>({
 	create: (state) => drawn(state, null, null),
 	update(value, tr) {
-		const focus = tr.effects.some((e) => e.is(focusEffect) || e.is(redraw));
+		const focus = tr.reconfigured || tr.effects.some((e) => e.is(focusEffect) || e.is(redraw));
 		if (!tr.docChanged && !tr.selection && !focus) return value;
 		return drawn(tr.state, value.deco.map(tr.changes), tr);
 	},
@@ -286,6 +305,330 @@ const copyTasksAsTodos = EditorView.clipboardOutputFilter.of((text, state) => {
 	return refsAsTodosIn(text, (id) => actions?.task(id)?.done);
 });
 
+// ---- callouts ("> [!TIP] Title"), in their box (MarkdownBlock's, CalloutBlock.kt) ----
+
+/** A callout: its lines (from 0, both included), its kind, title and fold; where its "[!KIND]" starts and its title. */
+interface CalloutBox {
+	from: number;
+	to: number;
+	kind: string;
+	title: string;
+	fold: '+' | '-' | null;
+	head: number;
+	titleAt: number;
+}
+
+const calloutHeadRe = /^( {0,3}>[ \t]?)(\[!([\p{L}][\p{L}\p{N}_-]*)\]([+-]?)[ \t]*)(.*)$/u;
+const quoteStartRe = /^ {0,3}>/;
+
+function readCallouts(doc: Text): CalloutBox[] {
+	const out: CalloutBox[] = [];
+	let open: CalloutBox | null = null;
+	for (let n = 0; n < doc.lines; n++) {
+		const t = doc.line(n + 1).text;
+		if (!t.includes('>')) {
+			open = null;
+			continue;
+		}
+		const m = t.length < 2000 ? calloutHeadRe.exec(t) : null;
+		if (m) {
+			open = { from: n, to: n, kind: m[3].toUpperCase(), title: m[5].trim(), fold: (m[4] || null) as '+' | '-' | null, head: m[1].length, titleAt: m[1].length + m[2].length };
+			out.push(open);
+		} else if (open && quoteStartRe.test(t)) open.to = n;
+		else open = null;
+	}
+	return out;
+}
+
+/** What can make or unmake a callout: a ">", "[!", a line come or gone. */
+const CALLOUT_STRUCTURE = /[>\n]|\[!/u;
+function touchesCallouts(tr: Transaction): boolean {
+	let found = false;
+	tr.changes.iterChanges((fromA, toA, fromB, toB, inserted) => {
+		if (found) return;
+		const before = tr.startState.doc;
+		const after = tr.state.doc;
+		if (CALLOUT_STRUCTURE.test(before.sliceString(fromA, toA)) || CALLOUT_STRUCTURE.test(inserted.toString())) found = true;
+		else if (before.lineAt(fromA).text.includes('>') || after.lineAt(fromB).text.includes('>') || after.lineAt(toB).text.includes('>')) found = true;
+	});
+	return found;
+}
+
+const calloutsField = StateField.define<CalloutBox[]>({
+	create: (state) => (state.doc.length > 0 ? readCallouts(state.doc) : []),
+	update: (v, tr) => (tr.docChanged && touchesCallouts(tr) ? readCallouts(tr.state.doc) : v)
+});
+
+/** Whether line [n] (from 0) is in a callout: asked of the lines in sight, one after the other. */
+function calloutLines(state: EditorState): (n: number) => boolean {
+	const boxes = state.field(calloutsField, false) ?? [];
+	let i = 0;
+	return (n) => {
+		if (boxes.length === 0) return false;
+		if (i > 0 && boxes[i - 1].to >= n) i = 0;
+		while (i < boxes.length && boxes[i].to < n) i++;
+		return i < boxes.length && boxes[i].from <= n;
+	};
+}
+
+/** A callout opened or closed by its chevron: the line of its head (from 0). */
+const foldEffect = StateEffect.define<number>();
+/** The callouts opened or closed here, by the line of their head; the others as written ("[!TIP]-" closed). */
+const foldsField = StateField.define<Map<number, boolean>>({
+	create: () => new Map(),
+	update(v, tr) {
+		for (const e of tr.effects) {
+			if (!e.is(foldEffect)) continue;
+			const box = tr.state.field(calloutsField).find((c) => c.from === e.value);
+			if (!box) continue;
+			v = new Map(v);
+			v.set(e.value, !(v.get(e.value) ?? box.fold === '-'));
+		}
+		return v;
+	}
+});
+
+function svgIcon(name: string, size: number): SVGSVGElement {
+	const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+	svg.setAttribute('viewBox', '0 0 24 24');
+	svg.setAttribute('width', String(size));
+	svg.setAttribute('height', String(size));
+	svg.setAttribute('aria-hidden', 'true');
+	// the paths are Icon.svelte's own constants, never text from a note
+	svg.innerHTML = PATHS[name] ?? '';
+	return svg;
+}
+
+const quoteMarkRe = /^ {0,3}>[ \t]?/u;
+
+/**
+ * A callout drawn whole, as the preview draws it (MarkdownBlock): its box in its kind's colours, its head (a button
+ * that opens and closes it when it folds) and its lines. A click on it, while the note can be written in, puts the
+ * cursor at the end of its head: its lines are written out, in their box.
+ */
+class CalloutWidget extends WidgetType {
+	constructor(
+		readonly kind: string,
+		readonly title: string,
+		readonly fold: '+' | '-' | null,
+		readonly lines: string,
+		readonly folded: boolean,
+		readonly refs: References
+	) {
+		super();
+	}
+	eq(o: CalloutWidget) {
+		return o.kind === this.kind && o.title === this.title && o.fold === this.fold && o.lines === this.lines && o.folded === this.folded && o.refs === this.refs;
+	}
+	get estimatedHeight() {
+		return 54 + (this.folded || this.lines === '' ? 0 : this.lines.split('\n').length * 28);
+	}
+	toDOM(view: EditorView) {
+		const look = calloutLook(this.kind);
+		const wrap = document.createElement('div');
+		wrap.className = 'cm-live-callout-wrap';
+		const box = document.createElement('div');
+		box.className = `cm-live-callout-box tone-${look.tone}`;
+		box.dataset.callout = this.kind.toLowerCase();
+		const head = document.createElement(this.fold ? 'button' : 'div');
+		head.className = 'cm-live-callout-head';
+		head.append(svgIcon(look.icon, 18));
+		const title = document.createElement('span');
+		title.className = 'cm-live-callout-title';
+		buildInline(title, inlineSegments(calloutTitle({ kind: this.kind, title: this.title, fold: this.fold }), this.refs));
+		head.append(title);
+		const lineOfBox = () => view.state.doc.lineAt(view.posAtDOM(wrap)).number - 1;
+		if (this.fold) {
+			const b = head as HTMLButtonElement;
+			b.type = 'button';
+			b.setAttribute('aria-expanded', String(!this.folded));
+			const chevron = document.createElement('span');
+			chevron.className = 'cm-live-callout-chevron' + (this.folded ? '' : ' open');
+			chevron.append(svgIcon('chevronDown', 16));
+			b.append(chevron);
+			b.addEventListener('mousedown', (e) => {
+				e.preventDefault();
+				e.stopPropagation();
+			});
+			b.addEventListener('click', (e) => {
+				e.stopPropagation();
+				view.dispatch({ effects: foldEffect.of(lineOfBox()) });
+			});
+		}
+		box.append(head);
+		if (!this.folded && this.lines !== '') {
+			const text = document.createElement('div');
+			text.className = 'cm-live-callout-text';
+			for (const l of this.lines.split('\n')) {
+				const p = document.createElement('p');
+				buildInline(p, inlineSegments(quoteLine(l), this.refs));
+				text.append(p);
+			}
+			box.append(text);
+		}
+		wrap.append(box);
+		wrap.addEventListener('mousedown', (e) => {
+			if (e.button !== 0 || !writable(view.state) || (e.target as HTMLElement).closest('a')) return;
+			e.preventDefault();
+			view.dispatch({ selection: { anchor: view.state.doc.line(lineOfBox() + 1).to } });
+			view.focus();
+		});
+		return wrap;
+	}
+	ignoreEvent() {
+		return true;
+	}
+}
+
+/**
+ * The callouts (they are few, read in the whole text): drawn whole, as the preview draws them; one being written, the
+ * cursor in it, has its lines written out in its box.
+ */
+function calloutDecorations(state: EditorState): DecorationSet {
+	const boxes = state.field(calloutsField);
+	if (boxes.length === 0) return Decoration.none;
+	const open = revealedLines(state);
+	const folds = state.field(foldsField);
+	const { refs } = state.field(blocksField);
+	const doc = state.doc;
+	const out: Range<Decoration>[] = [];
+	for (const c of boxes) {
+		const writing = open != null && open[0] <= c.to && open[1] >= c.from;
+		if (!writing) {
+			const folded = c.fold != null && (folds.get(c.from) ?? c.fold === '-');
+			const lines: string[] = [];
+			for (let n = c.from + 1; n <= c.to; n++) lines.push(doc.line(n + 1).text.replace(quoteMarkRe, ''));
+			const widget = new CalloutWidget(c.kind, c.title, c.fold, lines.join('\n'), folded, refs);
+			out.push(Decoration.replace({ widget, block: true }).range(doc.line(c.from + 1).from, doc.line(c.to + 1).to));
+			continue;
+		}
+		const tone = calloutLook(c.kind).tone;
+		for (let n = c.from; n <= c.to; n++) {
+			let cls = `cm-live-callout tone-${tone}`;
+			if (n === c.from) cls += ' cm-live-callout-first';
+			if (n === c.to) cls += ' cm-live-callout-last';
+			out.push(lineOf(cls).range(doc.line(n + 1).from));
+		}
+	}
+	return Decoration.set(out, true);
+}
+
+const calloutDecoField = StateField.define<DecorationSet>({
+	create: calloutDecorations,
+	update(value, tr) {
+		const again = tr.reconfigured || tr.effects.some((e) => e.is(focusEffect) || e.is(foldEffect) || e.is(redraw));
+		if (!tr.docChanged && !tr.selection && !again) return value;
+		return calloutDecorations(tr.state);
+	},
+	provide: (f) => EditorView.decorations.from(f)
+});
+
+// ---- the pictures of the note, on lines of their own (NotePicture, as in the preview) ----
+
+/** A picture, drawn as the preview draws it; a click puts the cursor on its line, written out (not locked). */
+class PictureWidget extends WidgetType {
+	private mounted: Record<string, unknown> | null = null;
+	constructor(
+		readonly path: string,
+		readonly caption: string,
+		readonly pictures: NotePictures
+	) {
+		super();
+	}
+	eq(o: PictureWidget) {
+		return o.path === this.path && o.caption === this.caption && o.pictures === this.pictures;
+	}
+	get estimatedHeight() {
+		return 360;
+	}
+	toDOM(view: EditorView) {
+		const at = document.createElement('div');
+		at.className = 'cm-live-picture';
+		this.mounted = mount(NotePicture, { target: at, props: { path: this.path, caption: this.caption }, context: picturesContext(this.pictures) });
+		// its height comes with the picture
+		at.addEventListener('load', () => view.requestMeasure(), true);
+		at.addEventListener('mousedown', (e) => {
+			if (e.button !== 0 || !writable(view.state) || (e.target as HTMLElement).closest('a')) return;
+			e.preventDefault();
+			view.dispatch({ selection: { anchor: view.posAtDOM(at) } });
+			view.focus();
+		});
+		return at;
+	}
+	destroy() {
+		if (this.mounted) void unmount(this.mounted);
+		this.mounted = null;
+	}
+	ignoreEvent() {
+		return true;
+	}
+}
+
+interface Pictures {
+	/** The lines (from 0) that are a picture, with its path and caption. */
+	lines: { n: number; path: string; caption: string }[];
+	deco: DecorationSet;
+}
+
+function pictureLines(state: EditorState): Pictures['lines'] {
+	if (!state.facet(liveHandlers)?.pictures) return [];
+	const text = state.doc.toString();
+	const out: Pictures['lines'] = [];
+	let last = -1;
+	for (let i = text.indexOf('](img/'); i >= 0; i = text.indexOf('](img/', i + 1)) {
+		const line = state.doc.lineAt(i);
+		if (line.number === last) continue;
+		last = line.number;
+		const m = imageLineRe.exec(line.text);
+		if (m) out.push({ n: line.number - 1, path: m[2], caption: unescapeCaption(m[1]) });
+	}
+	return out;
+}
+
+function pictureDecorations(state: EditorState, lines: Pictures['lines']): DecorationSet {
+	const pictures = state.facet(liveHandlers)?.pictures;
+	if (!pictures || lines.length === 0) return Decoration.none;
+	const open = revealedLines(state);
+	const out: Range<Decoration>[] = [];
+	for (const p of lines) {
+		if (open != null && p.n >= open[0] && p.n <= open[1]) continue;
+		const line = state.doc.line(p.n + 1);
+		out.push(Decoration.replace({ widget: new PictureWidget(p.path, p.caption, pictures), block: true }).range(line.from, line.to));
+	}
+	return Decoration.set(out);
+}
+
+const picturesField = StateField.define<Pictures>({
+	create(state) {
+		const lines = pictureLines(state);
+		return { lines, deco: pictureDecorations(state, lines) };
+	},
+	update(value, tr) {
+		const again = tr.reconfigured || tr.effects.some((e) => e.is(focusEffect) || e.is(redraw));
+		if (!tr.docChanged && !tr.selection && !again) return value;
+		const lines = tr.docChanged ? pictureLines(tr.state) : value.lines;
+		return { lines, deco: pictureDecorations(tr.state, lines) };
+	},
+	provide: (f) => EditorView.decorations.from(f, (v) => v.deco)
+});
+
+// ---- links: a click opens one locked, Ctrl or ⌘ and a click while writing (the preview's, in a new tab) ----
+
+const openLinks = EditorView.domEventHandlers({
+	click(e, view) {
+		if (e.button !== 0) return false;
+		const a = (e.target as HTMLElement | null)?.closest?.('[data-href]');
+		if (!a || !view.contentDOM.contains(a)) return false;
+		if (writable(view.state) && !(e.ctrlKey || e.metaKey)) return false;
+		// words being selected over the link aren't a click on it
+		const sel = window.getSelection();
+		if (!writable(view.state) && sel && !sel.isCollapsed) return false;
+		e.preventDefault();
+		window.open(a.getAttribute('data-href')!, '_blank', 'noopener,noreferrer');
+		return true;
+	}
+});
+
 // ---- a list's done-last line, out of sight ----
 
 /**
@@ -315,7 +658,7 @@ function hiddenLines(state: EditorState): DecorationSet {
 const hiddenField = StateField.define<DecorationSet>({
 	create: hiddenLines,
 	update(value, tr) {
-		const focus = tr.effects.some((e) => e.is(focusEffect));
+		const focus = tr.reconfigured || tr.effects.some((e) => e.is(focusEffect));
 		if (!tr.docChanged && !tr.selection && !focus) return value;
 		return hiddenLines(tr.state);
 	},
@@ -477,9 +820,10 @@ class EmbedWidget extends WidgetType {
 		box.className = `cm-live-embed cm-live-${this.kind}`;
 		box.setAttribute('role', 'button');
 		box.setAttribute('aria-label', { code: 'Code', diagram: 'Diagram', math: 'Formula', table: 'Table', formula: 'Formula' }[this.kind] + ': edit');
-		if (this.kind === 'table') box.title = 'Click to edit';
+		if (this.kind === 'table' && writable(view.state)) box.title = 'Click to edit';
 		box.addEventListener('mousedown', (e) => {
-			if ((e.target as HTMLElement).closest('.cm-live-copy') || e.button !== 0) return;
+			// locked, a part is only read: a click selects in it, as in any text
+			if ((e.target as HTMLElement).closest('.cm-live-copy') || e.button !== 0 || !writable(view.state)) return;
 			e.preventDefault();
 			clickInto(view, box, e.clientX, e.clientY);
 		});
@@ -499,6 +843,7 @@ class EmbedWidget extends WidgetType {
 
 	private code(box: HTMLElement) {
 		const pre = document.createElement('pre');
+		pre.className = 'code';
 		const code = document.createElement('code');
 		code.textContent = this.source;
 		pre.append(code);
@@ -544,24 +889,40 @@ class EmbedWidget extends WidgetType {
 		box.append(wrap);
 	}
 
+	/** The preview's own (NoteDiagram): drawn in the page's colours, its code and what went wrong when it can't be, a
+	 * click opening it on the whole screen while locked; written in, a click goes into its code (clickInto). */
 	private diagram(box: HTMLElement, view: EditorView) {
-		const shown = document.createElement('pre');
-		shown.textContent = this.source;
-		box.append(shown);
-		// the colours of what it is on, once it is in the page
-		requestAnimationFrame(() => {
-			if (!box.isConnected) return;
-			void drawDiagram(this.source, lookOf(box)).then((d) => {
-				if (d?.kind !== 'drawn' || !box.isConnected) return;
-				const img = document.createElement('img');
-				img.src = d.src;
-				img.alt = 'Diagram';
-				img.width = d.width;
-				img.height = d.height;
-				shown.replaceWith(img);
-				view.requestMeasure();
-			});
-		});
+		const source = this.source;
+		const children = createRawSnippet(() => ({
+			render: () => '<pre class="code"><code></code></pre>',
+			setup(node: Element) {
+				// the note's text as text, never HTML
+				node.querySelector('code')!.textContent = source;
+			}
+		}));
+		this.mounted = mount(NoteDiagram, { target: box, props: { source, children } });
+		box.addEventListener('load', () => view.requestMeasure(), true);
+		this.resized = new ResizeObserver(() => view.requestMeasure());
+		this.resized.observe(box);
+		// written in, the click is the editor's (into the code), not the picture's
+		box.addEventListener(
+			'click',
+			(e) => {
+				if (!writable(view.state)) return;
+				e.stopPropagation();
+				e.preventDefault();
+			},
+			true
+		);
+	}
+
+	private mounted: Record<string, unknown> | null = null;
+	private resized: ResizeObserver | null = null;
+	destroy() {
+		this.resized?.disconnect();
+		this.resized = null;
+		if (this.mounted) void unmount(this.mounted);
+		this.mounted = null;
 	}
 
 	ignoreEvent() {
@@ -572,13 +933,22 @@ class EmbedWidget extends WidgetType {
 // ---- what is drawn in a line ----
 
 class BulletWidget extends WidgetType {
-	eq() {
-		return true;
+	constructor(
+		readonly dot: boolean = false,
+		readonly hollow: boolean = false
+	) {
+		super();
+	}
+	eq(o: BulletWidget) {
+		return o.dot === this.dot && o.hollow === this.hollow;
 	}
 	toDOM() {
 		const s = document.createElement('span');
-		s.className = 'cm-live-bullet';
-		s.textContent = '•';
+		if (this.dot) s.className = 'cm-live-dot' + (this.hollow ? ' hollow' : '');
+		else {
+			s.className = 'cm-live-bullet';
+			s.textContent = '•';
+		}
 		return s;
 	}
 	ignoreEvent() {
@@ -586,6 +956,7 @@ class BulletWidget extends WidgetType {
 	}
 }
 const bullet = Decoration.replace({ widget: new BulletWidget() });
+const bullets = [false, true].map((hollow) => Decoration.replace({ widget: new BulletWidget(true, hollow) }));
 
 /** A to-do's box, over its "- [ ]", called by its words: a click ticks it. */
 class BoxWidget extends WidgetType {
@@ -666,7 +1037,7 @@ class FormulaWidget extends WidgetType {
 			s.classList.add('drawn');
 		});
 		s.addEventListener('mousedown', (e) => {
-			if (e.button !== 0) return;
+			if (e.button !== 0 || !writable(view.state)) return;
 			e.preventDefault();
 			const at = view.posAtDOM(s);
 			const marks = view.state.sliceDoc(at, at + 2) === '$$' ? 2 : 1;
@@ -694,20 +1065,85 @@ const lineOf = (cls: string) => {
 };
 const hidden = Decoration.replace({});
 
+const headingLines = [0, 1, 2, 3, 4].map((level) => Decoration.line({ attributes: { role: 'heading', 'aria-level': String(level) } }));
+
+/** A link's words, with the address a click opens (openLinks). */
+const linkMarks = new Map<string, Decoration>();
+function linkOf(href: string): Decoration {
+	let d = linkMarks.get(href);
+	if (!d) {
+		if (linkMarks.size > 500) linkMarks.clear();
+		linkMarks.set(href, (d = Decoration.mark({ tagName: 'a', class: 'cm-live-link', attributes: { href, 'data-href': href, target: '_blank', rel: 'noopener noreferrer nofollow' } })));
+	}
+	return d;
+}
+
+/**
+ * A list item [level] in: its words a step further in for each level, and the lines it wraps on under its words, after
+ * its bullet, box or number (the room LIST_MARK keeps).
+ */
+const LIST_STEP = 1.5;
+const LIST_MARK = 1.5;
+const itemLines: Decoration[] = [];
+function itemLine(level: number): Decoration {
+	return (itemLines[level] ??= Decoration.line({
+		class: 'cm-live-li',
+		attributes: { style: `padding-left: ${level * LIST_STEP + LIST_MARK}em; text-indent: -${LIST_MARK}em` }
+	}));
+}
+
+/** What a line is among the others, for how it is drawn: its list level, if it is an item; in a callout; a heading's room above. */
+interface LineContext {
+	level: number;
+	callout: boolean;
+	/** A heading at the top of the note ('top') or just under another ('tight'): less room above it. */
+	heading: 'top' | 'tight' | null;
+}
+
 /**
  * [l]'s decorations, line [text] from [at]: its marks faint when [open] (the cursor on it), else out of sight or drawn
  * as what they mean.
  */
-function decorate(out: Range<Decoration>[], l: LiveLine, text: string, at: number, open: boolean) {
+function decorate(out: Range<Decoration>[], l: LiveLine, text: string, at: number, open: boolean, ctx: LineContext) {
 	if (l.look && !(l.look === 'rule' && open)) out.push(lineOf(`cm-live-${l.look}`).range(at));
-	for (const [a, b] of l.marks) out.push((open ? markOf('cm-live-mark') : hidden).range(at + a, at + b));
-	for (const s of l.spans) out.push(markOf(`cm-live-${s.look}`).range(at + s.from, at + s.to));
-	if (l.bullet != null) out.push((open ? markOf('cm-live-mark') : bullet).range(at + l.bullet, at + l.bullet + 1));
-	if (l.todo) {
-		const box = open ? markOf('cm-live-mark') : Decoration.replace({ widget: new BoxWidget(l.todo.done, inlinePlainText(text.slice(l.todo.at + 5)).trim()) });
-		out.push(box.range(at + l.todo.at, at + l.todo.at + 5));
+	if (l.look === 'h1' || l.look === 'h2' || l.look === 'h3' || l.look === 'h4') {
+		// a heading to a screen reader too, as the preview's were
+		out.push(headingLines[Number(l.look[1])].range(at));
+		if (ctx.heading) out.push(lineOf(`cm-live-${ctx.heading}`).range(at));
 	}
-	for (const q of l.quotes) out.push((open ? markOf('cm-live-mark') : bar).range(at + q, at + q + 1));
+	for (const [a, b] of l.marks) out.push((open ? markOf('cm-live-mark') : hidden).range(at + a, at + b));
+	for (const s of l.spans) out.push((s.href ? linkOf(s.href) : markOf(`cm-live-${s.look}`)).range(at + s.from, at + s.to));
+	// an item of a list, not in a quote: as far in as its level, its bullet, box or number in the room before its words
+	const item = !open && ctx.level >= 0 && l.look !== 'quote';
+	const indent = item ? /^[ \t]*/.exec(text)![0].length : 0;
+	if (item) {
+		out.push(itemLine(ctx.level).range(at));
+		if (indent > 0) out.push(hidden.range(at, at + indent));
+	}
+	if (l.bullet != null) {
+		if (open) out.push(markOf('cm-live-mark').range(at + l.bullet, at + l.bullet + 1));
+		else if (item && !l.todo) {
+			let words = l.bullet + 1;
+			while (words < text.length && (text[words] === ' ' || text[words] === '\t')) words++;
+			out.push(bullets[ctx.level % 2].range(at + l.bullet, at + words));
+		} else if (!l.todo) out.push(bullet.range(at + l.bullet, at + l.bullet + 1));
+	}
+	if (l.todo) {
+		// the space after the box is in its room, as a bullet's
+		const end = l.todo.at + 5 + (item && text[l.todo.at + 5] === ' ' ? 1 : 0);
+		const box = open ? markOf('cm-live-mark') : Decoration.replace({ widget: new BoxWidget(l.todo.done, inlinePlainText(text.slice(l.todo.at + 5)).trim()) });
+		out.push(box.range(at + l.todo.at, at + (open ? l.todo.at + 5 : end)));
+	}
+	if (item && l.bullet == null && !l.todo) {
+		const num = numberedLineRe.exec(text);
+		if (num) out.push(markOf('cm-live-num').range(at + indent, at + text.length - num[3].length));
+	}
+	// a callout's ">" go with the space after them: its box has its edge
+	for (const q of l.quotes) {
+		if (open) out.push(markOf('cm-live-mark').range(at + q, at + q + 1));
+		else if (ctx.callout) out.push(hidden.range(at + q, at + q + (text[q + 1] === ' ' ? 2 : 1)));
+		else out.push(bar.range(at + q, at + q + 1));
+	}
 	for (const f of l.formulas) {
 		const from = at + f.from;
 		const to = at + f.to;
@@ -722,6 +1158,63 @@ function decorate(out: Range<Decoration>[], l: LiveLine, text: string, at: numbe
 	}
 }
 
+const isListText = (t: string) => bulletLineRe.test(t) || numberedLineRe.test(t);
+
+function indentWidth(t: string): number {
+	let w = 0;
+	for (const c of t) {
+		if (c === ' ') w++;
+		else if (c === '\t') w += 4;
+		else break;
+	}
+	return w;
+}
+
+/**
+ * The level of each list item, as the preview reads it (markdownBlocks, nested): an item further in than the one above
+ * is under it, up to 3; -1 for a line that isn't an item. Asked line after line, each answer is a step; asked out of
+ * order, the list is read again from its start above (at most 300 lines up).
+ */
+function listLevels(doc: Text): (n: number, text: string) => number {
+	let stack: number[] = [];
+	let next = -1;
+	const feed = (t: string): number => {
+		if (t.trim() === '') return -1;
+		if (!isListText(t)) {
+			stack = [];
+			return -1;
+		}
+		const w = indentWidth(t);
+		while (stack.length > 0 && stack[stack.length - 1] > w) stack.pop();
+		if (stack.length === 0 || stack[stack.length - 1] < w) stack.push(w);
+		return Math.min(stack.length - 1, 3);
+	};
+	return (n, text) => {
+		if (n !== next) {
+			stack = [];
+			let start = n;
+			while (start > 0 && n - start < 300) {
+				const above = doc.line(start).text;
+				if (above.trim() !== '' && !isListText(above)) break;
+				start--;
+			}
+			for (let i = start; i < n; i++) feed(doc.line(i + 1).text);
+		}
+		next = n + 1;
+		return feed(text);
+	};
+}
+
+/** The room above heading [n] (from 0): none at the top of the note, a little under another heading. */
+function headingRoom(doc: Text, n: number): 'top' | 'tight' | null {
+	for (let i = n - 1; i >= 0 && n - i <= 50; i--) {
+		const t = doc.line(i + 1).text;
+		if (t.trim() === '') continue;
+		return headingLineRe.test(t) ? 'tight' : null;
+	}
+	return n > 50 ? null : 'top';
+}
+
 class LiveLines {
 	decorations: DecorationSet;
 
@@ -730,7 +1223,7 @@ class LiveLines {
 	}
 
 	update(u: ViewUpdate) {
-		if (u.docChanged || u.viewportChanged || u.selectionSet || u.transactions.some((t) => t.effects.some((e) => e.is(focusEffect) || e.is(redraw)))) {
+		if (u.docChanged || u.viewportChanged || u.selectionSet || u.transactions.some((t) => t.reconfigured || t.effects.some((e) => e.is(focusEffect) || e.is(redraw) || e.is(foldEffect)))) {
 			this.decorations = this.build(u.view);
 		}
 	}
@@ -741,6 +1234,8 @@ class LiveLines {
 		const { blocks, refs } = state.field(blocksField);
 		const open = revealedLines(state);
 		const out: Range<Decoration>[] = [];
+		const levels = listLevels(doc);
+		const inCallout = calloutLines(state);
 		let k = 0;
 		for (const { from, to } of view.visibleRanges) {
 			let pos = from;
@@ -770,8 +1265,16 @@ class LiveLines {
 					}
 					continue;
 				}
-				if (line.length > 4000 || line.length === 0) continue;
-				decorate(out, liveLine(line.text, refs), line.text, line.from, open != null && n >= open[0] && n <= open[1]);
+				const here = open != null && n >= open[0] && n <= open[1];
+				// an empty line is a little room between blocks, not a line's height (but the one being written)
+				if (line.length === 0 || (line.length < 200 && line.text.trim() === '')) {
+					if (!here) out.push(lineOf('cm-live-blank').range(line.from));
+					continue;
+				}
+				if (line.length > 4000) continue;
+				const l = liveLine(line.text, refs);
+				const heading = l.look === 'h1' || l.look === 'h2' || l.look === 'h3' || l.look === 'h4' ? headingRoom(doc, n) : null;
+				decorate(out, l, line.text, line.from, here, { level: levels(n, line.text), callout: inCallout(n), heading });
 			}
 		}
 		return Decoration.set(out, true);
@@ -936,10 +1439,88 @@ export function redrawLive(view: EditorView) {
 }
 
 const theme = EditorView.baseTheme({
-	'.cm-live-h1': { fontSize: '1.45em', fontWeight: '700', lineHeight: '1.3' },
-	'.cm-live-h2': { fontSize: '1.2em', fontWeight: '700' },
-	'.cm-live-h3': { fontSize: '1.05em', fontWeight: '700' },
-	'.cm-live-h4': { fontWeight: '700', opacity: '0.8' },
+	// a heading stands apart by its size and the room above it, more than under it; at the top of the note none, and
+	// little under another heading. Padding only, never a margin (see the top)
+	'.cm-line.cm-live-h1': { fontSize: '1.75em', fontWeight: '700', lineHeight: '1.25', letterSpacing: '-0.015em', paddingTop: '26px', paddingBottom: '4px' },
+	'.cm-line.cm-live-h2': { fontSize: '1.4em', fontWeight: '700', lineHeight: '1.3', letterSpacing: '-0.01em', paddingTop: '20px', paddingBottom: '4px' },
+	'.cm-line.cm-live-h3': { fontSize: '1.18em', fontWeight: '600', lineHeight: '1.35', paddingTop: '14px', paddingBottom: '3px' },
+	'.cm-line.cm-live-h4': { fontWeight: '600', opacity: '0.78', paddingTop: '10px', paddingBottom: '3px' },
+	'.cm-line.cm-live-tight': { paddingTop: '6px' },
+	'.cm-line.cm-live-top': { paddingTop: '0' },
+	// an empty line: about 10 px between the blocks around it, not a line's height
+	'.cm-line.cm-live-blank': { lineHeight: '4px', fontSize: '4px' },
+	// an item's room before its words: its bullet, box or number (the line's padding and text-indent, itemLine)
+	'.cm-live-dot': { display: 'inline-block', width: '1.5em', textIndent: '0', textAlign: 'center' },
+	'.cm-live-dot::before': {
+		content: '""',
+		display: 'inline-block',
+		width: '0.36em',
+		height: '0.36em',
+		borderRadius: '50%',
+		background: 'currentColor',
+		verticalAlign: '0.2em'
+	},
+	'.cm-live-dot.hollow::before': { background: 'transparent', boxShadow: 'inset 0 0 0 1.5px currentColor' },
+	'.cm-live-num': { display: 'inline-block', minWidth: '1.5em', textIndent: '0', fontVariantNumeric: 'tabular-nums' },
+	'.cm-line.cm-live-li .cm-live-box': { textIndent: '0' },
+	// a callout: a pale box in its kind's colour (the tones are in app.css), an edge on the left, its icon and title
+	'.cm-line.cm-live-callout': {
+		background: 'var(--c-bg)',
+		color: 'var(--callout-text, #1b1b21)',
+		boxShadow: 'inset 4px 0 0 var(--c-accent)',
+		paddingLeft: '16px',
+		paddingRight: '14px',
+		opacity: '1'
+	},
+	'.cm-line.cm-live-callout-first': { borderTopLeftRadius: '12px', borderTopRightRadius: '12px', paddingTop: '10px' },
+	'.cm-line.cm-live-callout-last': { borderBottomLeftRadius: '12px', borderBottomRightRadius: '12px', paddingBottom: '10px' },
+	'.cm-live-callout .cm-live-quote': { opacity: '1' },
+	'.cm-live-callout .hl, .cm-live-callout .cm-live-highlight': { color: '#1b1b21' },
+	// drawn whole: MarkdownBlock's callout
+	'.cm-live-callout-wrap': { padding: '4px 0' },
+	'.cm-live-callout-box': {
+		borderRadius: '12px',
+		background: 'var(--c-bg)',
+		color: 'var(--callout-text, #1b1b21)',
+		boxShadow: 'inset 4px 0 0 var(--c-accent)',
+		padding: '10px 14px 10px 16px',
+		display: 'flex',
+		flexDirection: 'column',
+		gap: '4px',
+		cursor: 'text'
+	},
+	'.cm-live-callout-head': {
+		display: 'flex',
+		alignItems: 'center',
+		gap: '8px',
+		color: 'var(--c-accent)',
+		fontWeight: '700',
+		fontSize: '0.88em',
+		lineHeight: '1.35',
+		border: '0',
+		background: 'none',
+		padding: '0',
+		textAlign: 'left',
+		width: '100%',
+		font: 'inherit'
+	},
+	'button.cm-live-callout-head': { cursor: 'pointer', fontWeight: '700', fontSize: '0.88em' },
+	'.cm-live-callout-head svg': { fill: 'none', stroke: 'currentColor', strokeWidth: '2', strokeLinecap: 'round', strokeLinejoin: 'round', flex: 'none' },
+	'.cm-live-callout-title': { minWidth: '0' },
+	'.cm-live-callout-chevron': { display: 'flex', transition: 'transform 0.15s ease' },
+	'.cm-live-callout-chevron.open': { transform: 'rotate(180deg)' },
+	'.cm-live-callout-text p': { margin: '0' },
+	'.cm-live-callout-box .hl': { background: 'var(--highlight, #ffe07a)', color: '#1b1b21' },
+	'.cm-live-callout-box .b': { fontWeight: '700' },
+	'.cm-live-callout-box .i': { fontStyle: 'italic' },
+	'.cm-live-callout-box .u': { textDecoration: 'underline' },
+	'.cm-live-callout-box .s': { textDecoration: 'line-through' },
+	'.cm-live-callout-box .code': { fontFamily: 'var(--code-font)', fontSize: '0.9em' },
+	'.cm-live-callout-box a': { color: 'inherit' },
+	'a.cm-live-link': { color: 'inherit' },
+	'.cm-live-picture': { padding: '4px 0' },
+	// locked, a link is a link
+	'.cm-content[contenteditable=false] [data-href]': { cursor: 'pointer' },
 	'.cm-live-mark': { opacity: '0.38' },
 	'.cm-live-faint': { opacity: '0.55' },
 	'.cm-live-bold': { fontWeight: '700' },
@@ -973,7 +1554,7 @@ const theme = EditorView.baseTheme({
 		backgroundPosition: '0 50%',
 		backgroundRepeat: 'no-repeat'
 	},
-	'.cm-live-bullet': { display: 'inline-block', width: '0.9em', fontWeight: '700' },
+	'.cm-live-bullet': { display: 'inline-block', width: '0.9em' },
 	'.cm-live-bar': {
 		display: 'inline-block',
 		width: '3px',
@@ -1000,7 +1581,7 @@ const theme = EditorView.baseTheme({
 	},
 	// a list's button, at the end of its first line: the line keeps room for it
 	'.cm-line.cm-live-listed': { position: 'relative', paddingRight: '5em' },
-	'.cm-live-list-at': { position: 'absolute', right: '0', top: '0', height: '1lh', display: 'flex', alignItems: 'center' },
+	'.cm-live-list-at': { position: 'absolute', right: '0', top: '0', height: '1lh', display: 'flex', alignItems: 'center', textIndent: '0' },
 	'.cm-live-list': {
 		height: '24px',
 		boxSizing: 'border-box',
@@ -1082,6 +1663,11 @@ export function live(handlers: LiveHandlers): Extension {
 		drawnField,
 		hiddenField,
 		...(handlers.tasks ? [taskField, caretOffTasks, Prec.high(taskKeys), copyTasksAsTodos] : []),
+		calloutsField,
+		foldsField,
+		calloutDecoField,
+		picturesField,
+		openLinks,
 		livePlugin,
 		...(handlers.list ? [listPlugin] : []),
 		keepBlocks,

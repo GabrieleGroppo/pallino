@@ -16,9 +16,24 @@ const katexWoff2Only: Plugin = {
 	}
 };
 
+// Keep optional parser experiments identifiable in the PWA manifest. Leave all other
+// SvelteKit chunk names (including workers and SSR) alone.
+const coreChunks: Plugin = {
+	name: 'optional-task-cores',
+	apply: 'build',
+	outputOptions(output) {
+		const pattern = output.chunkFileNames;
+		if (typeof pattern !== 'string' || !pattern.endsWith('/chunks/[hash].js')) return;
+		output.chunkFileNames = (chunk) =>
+			['CoreChooser', 'kotlinCore'].includes(chunk.name)
+				? pattern.replace('[hash]', '[name].[hash]') : pattern;
+	}
+};
+
 export default defineConfig({
 	plugins: [
 		katexWoff2Only,
+		coreChunks,
 		sveltekit(),
 		SvelteKitPWA({
 			// our own service worker (src/service-worker.ts): app cache now, push and notification clicks later

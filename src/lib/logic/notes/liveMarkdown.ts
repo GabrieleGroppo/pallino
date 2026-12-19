@@ -13,7 +13,7 @@ import {
 	type ColumnAlign,
 	type MarkdownTable
 } from './markdownBlocks';
-import { inlinePieces, NO_REFERENCES, type References } from './markdownInline';
+import { inlinePieces, NO_REFERENCES, unescape, webAddress, type References } from './markdownInline';
 
 /*
  * A note's text as it looks while it is written, its Markdown rendered as it is typed (logic/notes/LiveMarkdown.kt):
@@ -38,6 +38,8 @@ export interface Span {
 	from: number;
 	to: number;
 	look: Look;
+	/** A link's address, when it is one a click can open (webAddress): the preview's own. */
+	href?: string | null;
 }
 
 /** A formula in a line: from [from] to [to] of it, with its marks; [latex] what it holds. */
@@ -68,8 +70,8 @@ const commentRe = /<!--.*?(?:-->|$)/gu;
 export function liveLine(l: string, refs: References = NO_REFERENCES): LiveLine {
 	const out: LiveLine = { look: null, marks: [], spans: [], bullet: null, todo: null, quotes: [], formulas: [] };
 	if (l.trim() === '') return out;
-	const style = (from: number, to: number, look: Look) => {
-		if (from < to) out.spans.push({ from, to, look });
+	const style = (from: number, to: number, look: Look, href?: string | null) => {
+		if (from < to) out.spans.push(href ? { from, to, look, href } : { from, to, look });
 	};
 	const hide = (from: number, to: number) => {
 		if (from < to) out.marks.push([from, to]);
@@ -107,7 +109,7 @@ export function liveLine(l: string, refs: References = NO_REFERENCES): LiveLine 
 	return out;
 }
 
-type Styler = (from: number, to: number, look: Look) => void;
+type Styler = (from: number, to: number, look: Look, href?: string | null) => void;
 type Hider = (from: number, to: number) => void;
 
 /** What a line holds after its quote marks, if any: [s], at [at] of the line. */
@@ -189,15 +191,22 @@ function styles(s: string, at: number, refs: References, out: LiveLine, style: S
 				out.formulas.push({ from: a, to: b, latex: v.slice(p.marks, v.length - p.marks) });
 				break;
 			case 'Url':
-			case 'Reference':
+				style(a, b, 'link', webAddress(v));
+				break;
+			case 'Reference': {
+				const address = refs.links.get(p.target!);
+				style(a, b, 'link', address ? webAddress(address) : null);
+				break;
+			}
 			case 'Footnote':
 				style(a, b, 'link');
 				break;
 			case 'Link': {
+				const href = webAddress(unescape(p.target ?? ''));
 				if (v.startsWith('<')) {
 					hide(a, a + 1);
 					hide(b - 1, b);
-					style(a + 1, b - 1, 'link');
+					style(a + 1, b - 1, 'link', href);
 					break;
 				}
 				// a picture can't be drawn in a line: it stays as it is written
@@ -207,12 +216,12 @@ function styles(s: string, at: number, refs: References, out: LiveLine, style: S
 				}
 				const words = p.words ?? '';
 				if (words === '') {
-					style(a, b, 'link');
+					style(a, b, 'link', href);
 					break;
 				}
 				hide(a, a + 1);
 				hide(a + 1 + words.length, b);
-				style(a + 1, a + 1 + words.length, 'link');
+				style(a + 1, a + 1 + words.length, 'link', href);
 				styles(words, a + 1, refs, out, style, hide, depth + 1);
 				break;
 			}

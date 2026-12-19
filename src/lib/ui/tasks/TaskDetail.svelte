@@ -3,6 +3,7 @@
 	import { dateLabel } from '$lib/logic/time';
 	import { dayLabel, deadlineLabel, whenLabel } from '$lib/logic/dates';
 	import { durationLabel } from '$lib/logic/tasks/durations';
+	import { withTaskCore } from '$lib/logic/add/activeCore.svelte';
 	import { recurrenceLabel } from '$lib/logic/tasks/recurrence';
 	import { reminderLabel } from '$lib/logic/tasks/reminders';
 	import { prioLabel } from '$lib/logic/tasks/TaskLanguage';
@@ -78,7 +79,7 @@
 		if (t.noteId == null && t.source.trim() !== '' && t.source !== t.title) f.push({ icon: 'sparkle', label: 'Written as', value: `“${t.source}”` });
 		if (t.recurrence) {
 			const h = t.habit;
-			f.push({ icon: 'repeat', label: 'Repeat', value: recurrenceLabel(t.recurrence) + (h.total > 0 ? ` · streak ${h.streak}, best ${h.best}` : '') });
+			f.push({ icon: 'repeat', label: 'Repeat', value: recurrenceLabel(t.recurrence) + (h.total > 0 ? ` · streak ${withTaskCore(core => core.recurrence.currentStreak(t, today))}, best ${h.best}` : '') });
 		}
 		if (detail.note) f.push({ icon: 'note', label: 'Note', value: detail.note.title, href: noteHref(detail.note.id) });
 		return f;

@@ -154,11 +154,14 @@ Stato, misure, differenze dal piano e dall'app Android (sessione di test dell'8 
   rimette le lettere). La (i) in alto, o `Ctrl /`, apre la guida: la racconta Pallino, la mascotte. **Search** (`Ctrl K` o `/`): task e note, anche
   "due this week", "assigned to me", il nome di uno spazio; sotto ogni nota trovata, la riga dove compare la parola.
   Le note si cercano in un indice FTS5 (trigrammi: una parola si trova anche dentro un'altra, come sul telefono).
+- In Add, **Core · TypeScript** permette di [provare il parser Kotlin/JS condiviso con Android](docs/CORE-KOTLIN.md).
+  **Compare** confronta i risultati sulla bozza corrente. La scelta vale fino alla ricarica della scheda.
 - **Tasto destro** su una task o sulla scheda di una nota: ciò che vi si fa senza aprirla. Task: Edit, Complete, In
   progress, il giorno e la priorità, Assign to, la sua nota, Delete; note: Open, Edit, Open in a new tab, Pin, Archive,
   Save as template, Delete. Il menu ha la tastiera; con `Shift` e su parole selezionate resta quello del browser. Sul
   telefono è la **pressione lunga**: lo stesso menu, sotto ciò che si tiene premuto.
-- **Profile**: nome, **tema** come sul telefono dalla 0.26 (*Pallino*, carta e cacao dal beige e dal marrone del marchio,
+- In **Profile**, **Save name** salva nome e cognome insieme. Se hai effettuato l’accesso, Pallino Cloud richiede
+  entrambi e il salvataggio avvia la sincronizzazione. Il **tema** è come sul telefono dalla 0.26 (*Pallino*, carta e cacao dal beige e dal marrone del marchio,
   titoli in Literata e testo in Inter; *Typewriter*, carta e inchiostro, tutto in iA Writer Quattro; *Fireworks*, Pallino
   con i colori degli spazi liberi: cornice e intestazioni nel colore dello spazio, con *All spaces* la cornice che passa
   per i colori di tutti, e le note, le loro schede e la nota aperta su una sfumatura del colore del loro spazio;
@@ -265,6 +268,7 @@ npm run build && npm run check:size && npm run test:e2e && npm run test:perf
 - `check`: svelte-check con TypeScript stretto, senza avvisi.
 - `test`: Vitest sulla logica portata dal Kotlin (casi presi dai test dell'app, i casi lenti di `docs/MARKDOWN.md`).
 - `check:schema`: lo schema web è quello generato da Room (`schema/room/<n>.json`).
+- `check:core` verifica le impronte del modulo Kotlin/JS, dei tipi, dei casi condivisi e della licenza. Viene eseguito anche da `build`.
 - `check:size`: JavaScript iniziale compresso sotto i 200 KB.
 - `test:e2e`: Playwright su Chromium e Firefox (Welcome, Add, filtri, editor, note affiancate, ricarica, due schede,
   offline, template, la scheda chiusa subito dopo aver scritto, la board, la pressione lunga e il dito sulla board, le

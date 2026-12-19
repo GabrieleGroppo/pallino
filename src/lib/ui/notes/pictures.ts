@@ -22,8 +22,8 @@ export interface NotePictures {
 const KEY = Symbol('pallino-note-pictures');
 
 /** The pictures of the note of [space] for what is drawn under this component. */
-export function providePictures(app: AppContainer, space: () => string | null) {
-	setContext<NotePictures>(KEY, {
+export function providePictures(app: AppContainer, space: () => string | null): NotePictures {
+	return setContext<NotePictures>(KEY, {
 		load: (file) => loadPicture(app, space(), file),
 		async size(file) {
 			const hash = imageHash(file);
@@ -38,6 +38,11 @@ export function providePictures(app: AppContainer, space: () => string | null) {
 
 export function notePictures(): NotePictures | null {
 	return getContext<NotePictures | undefined>(KEY) ?? null;
+}
+
+/** What a picture drawn out of the page's components needs (one in the note's editor, live.ts): [pictures], as context. */
+export function picturesContext(pictures: NotePictures): Map<symbol, NotePictures> {
+	return new Map([[KEY, pictures]]);
 }
 
 /** Object URLs of the pictures shown in this page, and the loads on their way: one each, for the page's life. */

@@ -71,7 +71,15 @@ test.describe('Diagrams', () => {
 			quadrantChart: 'quadrantChart\n  x-axis Low --> High\n  y-axis Few --> Many\n  A: [0.3, 0.6]'
 		};
 		const pane = await note(page, 'Kinds', Object.values(kinds).map(block).join('\n\n'));
-		for (const kind of Object.keys(kinds)) await expect(pane.getByRole('img', { name: `Diagram: ${kind}`, exact: true })).toBeVisible({ timeout: 20_000 });
+		// the note's editor draws the lines in sight: each diagram, in order, as the page scrolls down to it
+		const scroller = pane.locator('.preview');
+		for (const kind of Object.keys(kinds)) {
+			const img = pane.getByRole('img', { name: `Diagram: ${kind}`, exact: true });
+			await expect(async () => {
+				if ((await img.count()) === 0) await scroller.evaluate((el) => el.scrollBy(0, el.clientHeight / 2));
+				await expect(img).toBeVisible({ timeout: 2_000 });
+			}).toPass({ timeout: 40_000 });
+		}
 		await expect(pane.locator('[data-diagram="failed"]')).toHaveCount(0);
 		// each one a picture the browser can show
 		for (const img of await pane.locator('.diagram img').all()) await expect.poll(() => img.evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth)).toBeGreaterThan(20);

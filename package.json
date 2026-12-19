@@ -9,7 +9,7 @@
 		"gen:schema": "node scripts/gen-schema.mjs",
 		"gen:dataset": "node scripts/gen-dataset.mjs",
 		"dev": "npm run gen:schema && vite dev",
-		"build": "npm run gen:schema && vite build",
+		"build": "npm run check:core && npm run gen:schema && vite build",
 		"preview": "vite preview --port 4173 --strictPort",
 		"check": "npm run gen:schema && svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --fail-on-warnings",
 		"check:schema": "node scripts/gen-schema.mjs --check",
@@ -19,7 +19,11 @@
 		"test:perf": "playwright test --trace off --grep @perf",
 		"serve": "node scripts/serve.mjs",
 		"test:cloud": "playwright test --config playwright.cloud.config.ts --trace off",
-		"test:sync": "vitest run src/lib/data/sync/cloud.test.ts"
+		"test:sync": "vitest run src/lib/data/sync/cloud.test.ts",
+		"build:core": "node scripts/core.mjs",
+		"check:core": "node scripts/core.mjs --check",
+		"test:recurrence": "vitest run src/lib/logic/tasks/recurrence.test.ts src/lib/data/tasks/local/recurrence.test.ts src/lib/logic/calendar/calendar.test.ts",
+		"test:reminders": "vitest run src/lib/logic/tasks/reminderSchedule.test.ts src/lib/logic/tasks/reminders.test.ts src/lib/ui/notify/reminders.test.ts"
 	},
 	"devDependencies": {
 		"@playwright/test": "1.63.0",
@@ -41,6 +45,7 @@
 		"@codemirror/commands": "6.11.1",
 		"@codemirror/lang-markdown": "6.5.2",
 		"@codemirror/language": "6.13.1",
+		"@codemirror/search": "6.7.3",
 		"@codemirror/state": "6.7.6",
 		"@codemirror/view": "6.43.15",
 		"@fontsource-variable/atkinson-hyperlegible-next": "5.3.1",

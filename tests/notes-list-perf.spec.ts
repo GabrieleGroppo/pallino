@@ -52,7 +52,7 @@ async function openAndBack(page: Page, index: number) {
 		const frame = () => new Promise((r) => requestAnimationFrame(r));
 		const t0 = performance.now();
 		(document.querySelectorAll('[data-note]')[i] as HTMLElement).click();
-		while (!document.querySelector('.pane .preview .flow > *, .pane .preview .item')) await frame();
+		while (!document.querySelector('.pane .cm-line, .pane .preview .flow > *, .pane .preview .item')) await frame();
 		await frame();
 		const opened = performance.now() - t0;
 		await new Promise((r) => setTimeout(r, 300));

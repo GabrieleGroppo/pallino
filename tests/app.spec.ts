@@ -417,9 +417,9 @@ test.describe('Notes', () => {
 		await expect(note.getByRole('heading', { name: 'Thesis ideas' })).toHaveCount(0);
 		await expect(note.locator('.cm-live-highlight')).toHaveText('trade-offs');
 		await expect(note.getByRole('button', { name: 'Lock: read only' })).toBeVisible();
-		// locked, only read: its preview
+		// locked, only read: the same editor, drawn as Live
 		await lockNote(page);
-		await expect(note.locator('.hl')).toHaveText('trade-offs');
+		await expect(note.locator('.cm-live-highlight')).toHaveText('trade-offs');
 	});
 
 	test('a note opens as it was left, locked or written, Live or as Markdown; Rename gives it another name', async ({ page }) => {
@@ -429,7 +429,7 @@ test.describe('Notes', () => {
 		await lockNote(page);
 		await page.reload();
 		await expect(page.getByRole('button', { name: 'Unlock to write' })).toBeVisible();
-		await expect(page.locator('.cm-content')).toHaveCount(0);
+		await expect(page.locator('.cm-content')).toHaveAttribute('contenteditable', 'false');
 		// E unlocks it, where the cursor was
 		await page.keyboard.press('e');
 		await expect(page.locator('.cm-content')).toBeFocused();

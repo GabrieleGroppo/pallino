@@ -149,7 +149,7 @@ jobs:
         with:
           node-version: 22
       - if: env.HAS_TOKEN == 'true'
-        run: node scripts/gen-schema.mjs --room pallino/app/schemas/com.gabriele.pallino.data.local.PallinoDatabase
+        run: node scripts/gen-schema.mjs --room pallino/app/schemas/me.pallino.data.local.PallinoDatabase
 
   # The sync against a real Pallino Cloud: pallino-cloud's server (dev, or the ref in PALLINO_CLOUD_REF) with
   # PostgreSQL, serving this build. The engine from Node (test:sync), then two browsers (test:cloud).

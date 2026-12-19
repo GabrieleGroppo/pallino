@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { ME } from '$lib/data/tasks/Task';
 import { VersionsApi } from '$lib/data/notes/remote/VersionsApi';
+import { kotlinCore } from '$lib/logic/add/kotlinCore';
+import { webCore } from '$lib/logic/add/TaskCore';
+import { isoDateTime, parseIsoDateTime } from '$lib/logic/time';
 import { TestClient, someone } from './testing/TestClient';
 
 /*
@@ -53,7 +56,12 @@ cloud('sync with a real Pallino Cloud', () => {
 		const personal = a.space('Personal');
 		a.write([{ sql: "INSERT INTO projects (id, space_id, position, name) VALUES ('11111111-1111-4111-8111-111111111111', ?, 0, 'Thesis')", bind: [personal] }]);
 		const note = a.addNote(personal, 'Chapter 2', '# Chapter 2\n- [ ] write it', { tags: ['idee'], projectId: '11111111-1111-4111-8111-111111111111' as never });
-		const task = a.addTask(personal, 'Write chapter 2', { noteId: note.id, projectId: '11111111-1111-4111-8111-111111111111' as never, prio: 2, tags: ['docs'], who: ME, reminders: [{ kind: 'before', minutes: 30 }] });
+		const draft = kotlinCore.parse('Write chapter 2 tomorrow at 10am by tomorrow at 7pm ;30m ;tomorrow 9am',
+			[], parseIsoDateTime('2030-01-03T08:00')!).toTask(personal);
+		const task = a.addTask(personal, draft.title, {
+			day: draft.day, time: draft.time, deadline: draft.deadline, deadlineTime: draft.deadlineTime, reminders: draft.reminders,
+			noteId: note.id, projectId: '11111111-1111-4111-8111-111111111111' as never, prio: 2, tags: ['docs'], who: ME
+		});
 		a.addTask(personal, 'Outline', { parentId: task.id });
 		a.rest();
 		await a.synced();
@@ -66,7 +74,11 @@ cloud('sync with a real Pallino Cloud', () => {
 		expect(bNote).toMatchObject({ body: '# Chapter 2\n- [ ] write it', tags: ['idee'] });
 		expect(b.rows('SELECT name FROM projects')).toEqual([{ name: 'Thesis' }]);
 		const bTask = b.task('Write chapter 2')!;
-		expect(bTask).toMatchObject({ prio: 2, tags: ['docs'], who: ME, noteId: bNote.id, reminders: [{ kind: 'before', minutes: 30 }] });
+		expect(bTask).toMatchObject({ prio: 2, tags: ['docs'], who: ME, noteId: bNote.id,
+			reminders: draft.reminders, deadline: draft.deadline, deadlineTime: '7:00 PM' });
+		expect(bTask.reminders).toContainEqual({ kind: 'before', minutes: 30 });
+		expect(webCore.reminders.times(bTask, 30).map(isoDateTime)).toEqual(['2030-01-04T09:00', '2030-01-04T09:30']);
+		expect(webCore.reminders.deadlinePassed(bTask, parseIsoDateTime('2030-01-04T19:01')!)).toBe(true);
 		expect(bTask.projectId).not.toBeNull();
 		expect(bNote.projectId).toBe(bTask.projectId);
 		expect(b.task('Outline')!.parentId).toBe(bTask.id);
@@ -78,6 +90,7 @@ cloud('sync with a real Pallino Cloud', () => {
 		await b.synced();
 		await a.synced();
 		expect(a.task('Write chapter 2')!.done).toBe(true);
+		expect(kotlinCore.reminders.times(a.task('Write chapter 2')!, 30)).toEqual([]);
 		expect(a.note('Chapter 2')!.body).toBe('# Chapter 2\n- [x] write it');
 		// nothing new: one request, nothing written
 		const before = a.rows('SELECT * FROM note_sync');

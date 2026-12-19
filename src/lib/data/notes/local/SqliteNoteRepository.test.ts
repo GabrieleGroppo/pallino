@@ -1,10 +1,9 @@
 import sqlite3InitModule, { type Database as SqliteDb } from '@sqlite.org/sqlite-wasm';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { NoteId, SpaceId } from '$lib/data/ids';
-import type { ChangeListener, Database } from '$lib/data/local/Database';
+import { memoryDatabase } from '$lib/data/local/testing/memoryDatabase';
 import { LocalStore } from '$lib/data/local/LocalStore';
 import { NOTE_HEADER_SELECT, insertNote, updateNote, deleteNote } from '$lib/data/local/codecs';
-import type { ChangeHint, SqlValue, Statement } from '$lib/data/local/protocol';
 import { SETUP, TABLES } from '$lib/data/local/schema.generated';
 import { addFunctions, dropSearchIndex, indexNotes, prepareSearchIndex, setUpWebSchema } from '$lib/data/local/webSchema';
 import { first } from '$lib/data/Flow';
@@ -20,36 +19,6 @@ import { SqliteNoteRepository } from './SqliteNoteRepository';
  */
 
 const sqlite3 = await sqlite3InitModule();
-
-/** The page's Database over an SQLite in memory: what the worker does, without the worker. */
-function memoryDatabase(sql: SqliteDb): Database {
-	const listeners = new Set<ChangeListener>();
-	const fake = {
-		async query(q: string, bind?: SqlValue[]) {
-			const rows: SqlValue[][] = [];
-			const columns: string[] = [];
-			sql.exec({ sql: q, bind: bind as never, rowMode: 'array', resultRows: rows as never, columnNames: columns });
-			return { columns, rows };
-		},
-		async transaction(statements: Statement[], hints?: ChangeHint[]) {
-			let changes = 0;
-			sql.transaction(() => {
-				for (const st of statements) {
-					sql.exec({ sql: st.sql, bind: st.bind as never });
-					changes += sql.changes();
-				}
-			});
-			const tables = new Set(statements.map((st) => /(?:INTO|UPDATE|FROM)\s+[`"]?(\w+)/i.exec(st.sql)?.[1]?.toLowerCase() ?? ''));
-			for (const l of listeners) l(tables, hints);
-			return { changes };
-		},
-		onChange(listener: ChangeListener) {
-			listeners.add(listener);
-			return () => listeners.delete(listener);
-		}
-	};
-	return fake as unknown as Database;
-}
 
 function open(): SqliteDb {
 	const sql = new sqlite3.oo1.DB(':memory:');

@@ -56,6 +56,11 @@
 	}
 
 	const s = $derived(vm.uiState);
+	let minute = $state(app.clock.now());
+	$effect(() => {
+		const timer = setInterval(() => (minute = app.clock.now()), 20_000);
+		return () => clearInterval(timer);
+	});
 	const initials = $derived(shellVm.uiState.initials);
 
 	// ---- the panel beside the list, or a dialog in the centre ----
@@ -522,6 +527,7 @@
 										{row}
 										selected={row.key === selectedId}
 										armed={row.key === armed}
+										now={minute}
 										today={s.today}
 										myInitials={initials}
 										onopen={() => open(row.key === selectedId ? null : row.task.id)}
