@@ -84,8 +84,10 @@ Stato, misure, differenze dal piano e dall'app Android (sessione di test dell'8 
 - **Filtri salvati** in Notes: **+** accanto alle schede sceglie tipo, pinned, checklist e tag e li tiene con un nome; un clic
   li applica o li toglie, ⋯ (o il tasto destro) li rinomina o li elimina, con Undo. Spazio e progetto non ne fanno parte; uno
   su un tag che lì non c'è non si vede. Vanno nei backup, con quelli del telefono.
-- **Notes**: schede (Pinned e Others) o una nota per riga (*Grid | List*, sul telefono ⋯ → *Show as list*), filtri Pinned, With unchecked items, tag e checklist; la **nota** in una vista veloce sopra la lista (sul computer), a tutta pagina (*Quick view* o *Whole page* nella sua barra: le prossime si aprono così) o **due note affiancate** con la maniglia
-  per ridimensionarle. Una nota è il suo testo, senza titolo sopra: il primo `# titolo` lo apre, nella scheda e nella
+- **Notes** mostra le note a schede o in elenco, con filtri per preferiti, tag e checklist. Ogni nota si apre **a tutta
+  pagina**. Il pulsante Indietro riporta all’elenco con i filtri e la posizione precedenti. Durante la scrittura
+  `Esc` fa uscire dal testo e un secondo `Esc` torna all’elenco. Sul computer `B` riduce la barra laterale.
+  Una nota è il suo testo, senza titolo sopra: il primo `# titolo` lo apre, nella scheda e nella
   riga; il nome (del file, per Search e per le task) segue il testo finché ⋯ → *Rename* non gliene dà un altro. La nota si apre **già scritta come si vede** (*Live*): titoli, stili, link, punti,
   citazioni, linee e to-do da spuntare; come in Obsidian, sulla riga del cursore si vedono deboli i segni che la
   formattano (`**`, `-`, `$`, i recinti ```` ``` ````, `$$`), altrove la riga è disegnata. Codice, diagrammi e formule si
@@ -99,7 +101,7 @@ Stato, misure, differenze dal piano e dall'app Android (sessione di test dell'8 
   `<!-- pallino: done-last -->` sopra la lista, nascosto in Live). Chiuso (la spunta, `Esc`, un clic sotto) la lista
   torna nel testo, un solo passo di `Ctrl Z`. **Task nella nota** (dalla 0.25 del telefono): una riga
   `[[ts:<id>|Titolo]]` è la task stessa, in Live e nell'anteprima, con il suo cerchio da spuntare, quando, scadenza,
-  priorità e per chi; un clic la apre in un pannello dall'alto (*Open*, *Take off the note*). Nella barra, *Tasks*: *New
+  priorità e per chi; un clic la apre in un pannello dall'alto (*Open*, *Take off the note*). Nel menu *More formatting* trovi *New
   task* (Add, nello spazio e nel progetto della nota), *Attach task* (fra quelle aperte), *Make task* (le righe scelte,
   ognuna una task con i tag della nota). Rinominata la task, i suoi blocchi la seguono; eliminata, tornano i to-do che
   erano; copiata, esportata o stampata, la nota li ha come to-do. Una lista di prima si salva come nota alla prima
@@ -112,21 +114,30 @@ Stato, misure, differenze dal piano e dall'app Android (sessione di test dell'8 
   [Mermaid](https://mermaid.js.org) (un blocco ```` ```mermaid ````: flowchart, sequence, class, state, ER, gantt, pie,
   mindmap e gli altri), nei colori della pagina e senza rete: un clic lo apre a schermo intero, dove si ingrandisce; nella
   scheda la miniatura, nel PDF nero su bianco; uno con un errore si vede come codice, con l'errore sotto; to-do
-  spuntabili; i blocchi di codice hanno *Copy*; **callout** (`> [!TIP] Titolo`, `[!WARNING]-` chiuso) col colore e l'icona del loro tipo, come sul
-  telefono; editor **CodeMirror 6** caricato a richiesta (senza titoli Setext, come l'app; con delle parole
+  spuntabili; i blocchi di codice hanno *Copy*; **callout** (`> [!TIP] Titolo`, `[!WARNING]-` chiuso) modificabili direttamente in Live.
+  Un clic posiziona il cursore nel titolo o nel corpo. Con `Invio` continui il riquadro, con un altro `Invio` sull’ultima
+  riga vuota ne esci. L’editor **CodeMirror 6** caricato a richiesta (senza titoli Setext, come l'app; con delle parole
   selezionate `*`, `_`, `=`, `~`, `` ` ``, `$`, `[`, `(` le mettono tra i loro segni: `**` per il grassetto, `=` fa
   `==evidenziato==`, anche nei campi di Add); archivio, cestino, esporta
   `.md` / `.pallino` e **PDF** (menu ⋯ o `Ctrl P`: la nota come pagina HTML a sé, poi la stampa del browser, "Salva
   come PDF" in Chrome).
-- **Barra dell'editor**: titoli, liste (to-do, puntate, numerate, e rientri) in un solo menu, grassetto, corsivo, evidenziato, sottolineato, barrato, codice,
-  link, tabella, citazione, callout, blocco di codice, formula, linea, annulla e ripeti, con un clic; acceso ciò in cui è
-  il cursore. In basso sul computer, sopra la tastiera sul telefono. `Ctrl B`, `I`, `U`.
+- **Barra dell’editor** con titoli, liste, grassetto, corsivo, altri stili, link e immagini. Il menu ⋯ della barra
+  raccoglie callout, citazioni, linea, tabelle, blocchi di codice, formule, azioni sulle task, Annulla e Ripeti.
+  `Invio` continua un elenco puntato, numerato o una checklist. Su una voce vuota, rimuove il marcatore e lascia
+  il cursore sulla stessa riga. In un callout resta il riquadro.
+  Le scorciatoie `Ctrl B`, `Ctrl I` e `Ctrl U` applicano grassetto, corsivo e sottolineato.
 - **Template** come sul telefono: Library → *Templates* (sul telefono nel menu di Notes), *New template*, *Use template* (con `@date` e `@datetime` scritti
   come il giorno), *Save as template* dal menu di una nota, e nell'editor `@` seguito dal nome di un template.
 - **Immagini delle note** (`![parole](img/<sha256>.webp)`, quelle del telefono): si aggiungono dalla barra, incollandole o
   trascinandole nel testo, ridotte a 2048 px e senza ciò che la fotocamera ci ha scritto (luogo, ora); stanno in questo
   browser e vanno allo spazio della nota su Pallino Cloud. Quelle degli altri dispositivi si disegnano dalla cache o si
-  scaricano da lì, controllate sull'impronta. Vanno e tornano con le note nello `.zip`; il backup `.json` non le ha.
+  scaricano da lì, controllate sull'impronta. In Live un clic seleziona l’immagine con un contorno. Le frecce tornano
+  al testo, `Invio` passa alla riga sotto e `Canc` elimina l’immagine selezionata. Per cambiarne la didascalia passa
+  a *Markdown*. Trascina la maniglia destra per scegliere dal 20% al 100% della colonna mantenendo le proporzioni.
+  Con la maniglia selezionata usa le frecce, anche con Maiusc per passi dell’1%.
+  Un doppio clic ripristina la larghezza piena. Ogni immagine conserva la sua misura nel Markdown, per esempio
+  `<!-- pallino: width=60% -->` dopo il percorso. Il file originale resta invariato. Il backup `.zip` include le immagini,
+  il backup `.json` le esclude.
 - **Una nota si riapre dov'era**: il cursore e il punto a cui si stava leggendo, in questo browser; aperta per scrivere
   il testo è dove era, e `E` (o un clic) rimette il cursore lì; sbloccata dall'anteprima riparte dal cursore se è in
   vista, altrimenti da ciò che si sta leggendo. Sul computer una nota lunga ha la **timeline**: un punto
@@ -270,7 +281,7 @@ npm run build && npm run check:size && npm run test:e2e && npm run test:perf
 - `check:schema`: lo schema web è quello generato da Room (`schema/room/<n>.json`).
 - `check:core` verifica le impronte del modulo Kotlin/JS, dei tipi, dei casi condivisi e della licenza. Viene eseguito anche da `build`.
 - `check:size`: JavaScript iniziale compresso sotto i 200 KB.
-- `test:e2e`: Playwright su Chromium e Firefox (Welcome, Add, filtri, editor, note affiancate, ricarica, due schede,
+- `test:e2e`: Playwright su Chromium e Firefox (Welcome, Add, filtri, editor, note a pagina intera, ricarica, due schede,
   offline, template, la scheda chiusa subito dopo aver scritto, la board, la pressione lunga e il dito sulla board, le
   liste numerate, Notes come elenco, la settimana e il mese della Timeline, i colori, i coriandoli).
 - `test:perf`: le soglie di `docs/WEB.md` §2 sul dataset di 10.000 task e 2.000 note (`npm run gen:dataset`), e

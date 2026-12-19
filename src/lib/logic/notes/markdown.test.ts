@@ -202,3 +202,12 @@ describe('notes', () => {
 		expect(readBookmark(body)).toEqual({ url: 'https://example.org/a', title: 'A #page', description: 'What it says', imageUrl: null });
 	});
 });
+
+it('indexes tags in a long note with hundreds of code blocks, inline links and definitions', () => {
+	const lines = Array.from({ length: 600 }, (_, i) => [
+		'~~~', '#sample' + i, '~~~', 'See [#link][ref] and `#literal` and #group' + i % 4
+	]).flat();
+	const body = [...lines, '[ref]: https://example.org/#ignored', '#last'].join('\n');
+	expect(noteTags(body)).toEqual(['group0', 'group1', 'group2', 'group3', 'last']);
+	expect(proseOnly(body)).toHaveLength(body.length);
+});

@@ -18,7 +18,7 @@ const parsers = describe.each([webCore, kotlinCore]);
 const inDays = (n: number) => today + n;
 
 parsers('$name TaskParse', (core) => {
-	const parse = (s: string, places: string[] = []) => core.parse(s, places, now);
+	const parse = (s: string) => core.parse(s, now);
 	const text = 'Call the notary tomorrow at 5pm by friday !!! #docs';
 
 	it('reads priority as exclamation marks on their own', () => {
@@ -43,15 +43,6 @@ parsers('$name TaskParse', (core) => {
 		expect(projectTokenAtCursor('Book &', 6)).toBe('');
 		expect(projectTokenAtCursor('Book &cha now', 13)).toBeNull();
 		expect(projectNameFrom('charity-dinner')).toBe('Charity dinner');
-	});
-
-	it('knows locations with spaces', () => {
-		const places = ['Main library', 'Home'];
-		const p = parse('Return the books at the main library tomorrow', places);
-		expect(p.locVal).toBe('Main library');
-		expect(p.toTask(sid).title).toBe('Return the books');
-		expect(parse('Return the books at the main library').locVal).toBe('Main');
-		expect(parse('Water plants at home', places).locVal).toBe('Home');
 	});
 
 	it('gives no date without one', () => {
@@ -205,7 +196,7 @@ describe('durations and reminders', () => {
 
 // what is left as written (BUGS.md of the app, D1–D14): a word Add can't read stays in the title, seen
 parsers('$name TaskParse leaves as written what it cannot read', (core) => {
-	const task = (s: string, places: string[] = []) => core.parse(s, places, now).toTask(sid);
+	const task = (s: string) => core.parse(s, now).toTask(sid);
 
 	it('takes a day in figures that exists, with its year if written', () => {
 		// D1, D3: no such day, so not today either: it stays in the title
@@ -236,19 +227,16 @@ parsers('$name TaskParse leaves as written what it cannot read', (core) => {
 		expect(parseReminder('31/02', now)).toBeNull();
 	});
 
-	it('takes an address for no person, and a little word for no place', () => {
+	it('takes an address for no person, and leaves location phrases in the title', () => {
 		// D7
 		expect([task('email a@b.com about invoice').title, task('email a@b.com about invoice').who]).toEqual(['Email a@b.com about invoice', '']);
 		expect(task('Call @luca at home').who).toBe('Luca');
-		// D8–D10: a place nobody saved only after "at", and never "the", a number or another little word
-		for (const s of ['Hand in homework', 'Scrivere in inglese', 'Check in at 18', 'Task at the', 'Walk in the morning']) {
+		expect(task('Call @luca at home').title).toBe('Call at home');
+		for (const s of ['Lunch at the office', 'Meet at the main library', 'Hand in homework', 'Scrivere in inglese', 'Check in at 18', 'Task at the', 'Walk in the morning']) {
 			const t = task(s);
 			expect(t.title).toBe(s);
 			expect(t.location).toBe('');
 		}
-		expect(task('Lunch at the office').location).toBe('Office');
-		// a saved place is found after "in" too, and in Italian
-		expect(task('Studiare in biblioteca', ['Biblioteca']).location).toBe('Biblioteca');
 	});
 
 	it('reads next monday, and only the first deadline', () => {
@@ -264,7 +252,7 @@ parsers('$name TaskParse leaves as written what it cannot read', (core) => {
 });
 
 parsers('$name What Add reads, coloured, and written anew by its shortcuts (TaskParse.marks, with…)', (core) => {
-	const parse = (s: string, places: string[] = []) => core.parse(s, places, now);
+	const parse = (s: string) => core.parse(s, now);
 	it('marks each thing read, without the spaces around it', () => {
 		const text = 'Call Ada tomorrow at 5pm !!! #work &thesis @luca ~30m';
 		const marks = parse(text).marks.map((m) => [m.mark, text.slice(m.start, m.end)]);
@@ -290,12 +278,11 @@ parsers('$name What Add reads, coloured, and written anew by its shortcuts (Task
 		expect(parse('Report by monday').withDeadline(null)).toBe('Report');
 	});
 
-	it('writes a reminder, a duration, a repeat, a person, a place and tags', () => {
+	it('writes a reminder, a duration, a repeat, a person and tags', () => {
 		expect(parse('Call Ada ;evening').withReminder('30m')).toBe('Call Ada ;30m');
 		expect(parse('Run ~1h').withDuration(90)).toBe('Run ~1h30');
 		expect(parse('Run every monday').withRepeat('every day')).toBe('Run every day');
 		expect(parse('Call @luca').withPerson('me')).toBe('Call @me');
-		expect(parse('Print at the library').withPlace('office')).toBe('Print at office');
 		expect(parse('Print #docs').withTag('docs')).toBe('Print #docs');
 		expect(parse('Print #docs').withTag('work')).toBe('Print #docs #work');
 		expect(parse('Print #docs #work').withoutTag('DOCS')).toBe('Print #work');
@@ -306,7 +293,7 @@ parsers('$name What Add reads, coloured, and written anew by its shortcuts (Task
 parsers('$name Add, as on the phone since 0.27', (core) => {
 	const monday = atTime(dateOf(2026, 12, 14), timeOfDay(9));
 	const mondayDay = dateOf(2026, 12, 14);
-	const at = (s: string, m = monday) => core.parse(s, [], m);
+	const at = (s: string, m = monday) => core.parse(s, m);
 
 	it('reads a person only with nothing before the @', () => {
 		expect(at('Call @luca').who).toBe('luca');

@@ -33,7 +33,6 @@
 		if (deadline) f.push({ icon: 'deadline', label: 'Deadline', value: deadline });
 		if (t.prio < 4) f.push({ icon: 'flag', label: 'Priority', value: prioLabel(t.prio) });
 		if (t.who && t.who !== ME) f.push({ icon: 'person', label: 'Assigned to', value: t.who });
-		if (t.location) f.push({ icon: 'place', label: 'Place', value: t.location });
 		if (t.tags.length > 0) f.push({ icon: 'tag', label: 'Tags', value: t.tags.map((x) => `#${x}`).join(' ') });
 		return f;
 	});

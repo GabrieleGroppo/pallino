@@ -30,6 +30,10 @@ describe('marks around selected words', () => {
 		expect(wrap('one ⟨two\n\nthree⟩ four', '`')).toBe('one `«two`\n\n`three»` four');
 	});
 
+	it('keeps callout markers and fold flags out of styled text', () => {
+		expect(wrap('⟨> [!TIP]- Title\n> Words⟩', '**')).toBe('> [!TIP]- **«Title**\n> **Words»**');
+	});
+
 	it('changes nothing when only spaces are selected', () => {
 		expect(wrap('a⟨   ⟩b', '*')).toBe('a   b');
 	});

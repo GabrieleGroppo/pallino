@@ -34,9 +34,9 @@ export class TidyTask {
 
 	/**
 	 * [written] tidied, given [rules]: the task the rules of Add read in it (with its space and project).
-	 * [projectToken] is the project written with "&"; [places] the known ones, which the AI may name.
+	 * [projectToken] is the project written with "&".
 	 */
-	async run(written: string, rules: NewTask, places: string[], projectToken: string | null, signal?: AbortSignal): Promise<TidyResult> {
+	async run(written: string, rules: NewTask, projectToken: string | null, signal?: AbortSignal): Promise<TidyResult> {
 		const problem = (reason: TidyProblem): TidyResult => ({ kind: 'problem', reason });
 		if (written.trim() === '') return problem('invalidResponse');
 		if (new TextEncoder().encode(written).length > MAX_INPUT_BYTES) return problem('inputTooLong');
@@ -54,7 +54,6 @@ export class TidyTask {
 			rules: rulesReading,
 			now,
 			zone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
-			places,
 			morning: s.dayParts.morning,
 			afternoon: s.dayParts.afternoon,
 			evening: s.dayParts.evening,

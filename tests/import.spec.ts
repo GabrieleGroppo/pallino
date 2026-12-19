@@ -30,6 +30,8 @@ test.describe('Import from Notes', () => {
 		await page.setViewportSize({ width: 1440, height: 960 });
 		await page.goto('/notes?archived=1');
 		await expect(page.getByRole('group', { name: 'Views' })).toBeVisible();
-		await expect(page.getByRole('button', { name: 'Notes menu' })).toHaveCount(0);
+		await page.getByRole('button', { name: 'Notes menu' }).click();
+		await expect(page.getByRole('menuitem', { name: /Show as/ })).toBeVisible();
+		await expect(page.getByRole('menuitem', { name: 'Import' })).toHaveCount(0);
 	});
 });

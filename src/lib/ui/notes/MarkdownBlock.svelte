@@ -121,7 +121,7 @@
 		</table>
 	</div>
 {:else if b.kind === 'Image'}
-	<NotePicture path={b.marker} caption={b.segs.map((x) => x.text).join('')} />
+	<NotePicture path={b.marker} caption={b.segs.map((x) => x.text).join('')} width={b.imageWidth} />
 {:else if b.kind === 'Footnote'}
 	<div class="footnote"><sup>{b.level || b.marker}</sup> <Inline segs={b.segs} /></div>
 {:else}

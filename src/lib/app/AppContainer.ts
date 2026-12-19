@@ -6,8 +6,6 @@ import { database, type Database } from '$lib/data/local/Database';
 import { LocalStore } from '$lib/data/local/LocalStore';
 import type { NoteRepository } from '$lib/data/notes/NoteRepository';
 import { SqliteNoteRepository } from '$lib/data/notes/local/SqliteNoteRepository';
-import type { PlaceRepository } from '$lib/data/places/PlaceRepository';
-import { SqlitePlaceRepository } from '$lib/data/places/local/SqlitePlaceRepository';
 import type { ProjectRepository } from '$lib/data/projects/ProjectRepository';
 import { SqliteProjectRepository } from '$lib/data/projects/local/SqliteProjectRepository';
 import type { SettingsRepository } from '$lib/data/settings/SettingsRepository';
@@ -39,7 +37,6 @@ export interface AppContainer {
 	notes: NoteRepository;
 	spaces: SpaceRepository;
 	projects: ProjectRepository;
-	places: PlaceRepository;
 	settings: SettingsRepository;
 	trash: TrashRepository;
 	transfer: TransferRepository;
@@ -110,7 +107,6 @@ export function app(): AppContainer {
 		notes,
 		spaces,
 		projects,
-		places: new SqlitePlaceRepository(store),
 		settings,
 		trash,
 		transfer: new SqliteTransferRepository(store, notes, projects, attachments),

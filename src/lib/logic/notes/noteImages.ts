@@ -10,11 +10,27 @@ export const IMAGE_DIR = 'img';
 
 const IMAGE_RE = /\bimg\/(([0-9a-f]{64})\.(?:webp|png|jpe?g|gif))/g;
 
-/** "![words](img/…)" alone on a line: group 1 the words (escaped), 2 the path. */
-export const imageLineRe = /^ {0,3}!\[((?:\\.|[^\]\\\n])*)\]\((img\/[0-9a-f]{64}\.(?:webp|png|jpe?g|gif))\)[ \t]*$/;
+// Width belongs to this occurrence, not to the file. Other Markdown readers can ignore the comment.
+export const MIN_PICTURE_WIDTH = 20;
+/** Group 1 the words (escaped), 2 the path, 3 the optional width in percent. */
+export const imageLineRe = /^ {0,3}!\[((?:\\.|[^\]\\\n])*)\]\((img\/[0-9a-f]{64}\.(?:webp|png|jpe?g|gif))\)(?: <!-- pallino: width=(\d{1,3})% -->)?[ \t]*$/;
+
+export function pictureWidth(value: number): number {
+	return Number.isFinite(value) ? Math.max(MIN_PICTURE_WIDTH, Math.min(100, Math.round(value))) : 100;
+}
+
+/** Leave indentation, caption escapes and trailing spaces exactly as written. */
+export function resizePicture(line: string, width: number): string {
+	const match = imageLineRe.exec(line);
+	if (!match) return line;
+	const size = pictureWidth(width);
+	const end = line.lastIndexOf(')') + 1;
+	const trailing = line.slice(line.trimEnd().length);
+	return line.slice(0, end) + (size === 100 ? '' : ' <!-- pallino: width=' + size + '% -->') + trailing;
+}
 
 /** "![words](img/…)" anywhere, for what reads a note's text without its pictures. */
-const imageRefRe = /!\[((?:\\.|[^\]\\\n])*)\]\(img\/[0-9a-f]{64}\.(?:webp|png|jpe?g|gif)\)/g;
+const imageRefRe = /!\[((?:\\.|[^\]\\\n])*)\]\(img\/[0-9a-f]{64}\.(?:webp|png|jpe?g|gif)\)(?: <!-- pallino: width=\d{1,3}% -->)?/g;
 
 /** The pictures a text shows, by file name ("<sha256>.webp"), each once, in order. */
 export function imageFiles(text: string): string[] {

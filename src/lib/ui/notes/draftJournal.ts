@@ -22,6 +22,8 @@ export interface NoteDraft {
 	/** The note as it was saved before: its title, and its text's hash ([textHash]). */
 	baseTitle: string;
 	baseBody: string;
+	/** The sole write still in flight when the page closed, if any. */
+	pending?: { title: string; hash: string };
 	/** When it was written down (epoch ms). */
 	at: number;
 }
@@ -47,7 +49,9 @@ export function textHash(text: string): string {
 export function draftFate(draft: NoteDraft, note: { title: string; body: string } | null): DraftFate {
 	if (!note) return 'gone';
 	if (note.body === draft.body && note.title === draft.title) return 'saved';
-	if (textHash(note.body) === draft.baseBody && note.title === draft.baseTitle) return 'write';
+	const hash = textHash(note.body);
+	if (hash === draft.baseBody && note.title === draft.baseTitle) return 'write';
+	if (hash === draft.pending?.hash && note.title === draft.pending.title) return 'write';
 	return 'older';
 }
 
@@ -62,7 +66,7 @@ export function readDrafts(storage: Storage | null): Record<string, NoteDraft> {
 		for (const [id, v] of Object.entries(parsed as Record<string, unknown>)) {
 			const d = v as Partial<NoteDraft> | null;
 			if (d && typeof d.title === 'string' && typeof d.body === 'string' && typeof d.baseTitle === 'string' && typeof d.baseBody === 'string') {
-				out[id] = { title: d.title, body: d.body, baseTitle: d.baseTitle, baseBody: d.baseBody, at: typeof d.at === 'number' ? d.at : 0 };
+				out[id] = { title: d.title, body: d.body, baseTitle: d.baseTitle, baseBody: d.baseBody, pending: d.pending, at: typeof d.at === 'number' ? d.at : 0 };
 			}
 		}
 		return out;

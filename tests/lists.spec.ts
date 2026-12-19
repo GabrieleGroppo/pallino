@@ -5,10 +5,10 @@ test.describe('Notes as a list', () => {
 	test('one note per row, kept after a reload; the grid again', async ({ page }) => {
 		await start(page);
 		await page.goto('/notes');
-		const views = page.getByRole('group', { name: 'Show notes as' });
-		await expect(views.getByRole('button', { name: 'Grid' })).toHaveAttribute('aria-pressed', 'true');
+		await expect(page.getByRole('group', { name: 'Show notes as' })).toHaveCount(0);
 		await expect(page.locator('a.card[data-note]').first()).toBeVisible();
-		await views.getByRole('button', { name: 'List' }).click();
+		await page.getByRole('button', { name: 'Notes menu' }).click();
+		await page.getByRole('menuitem', { name: 'Show as list' }).click();
 		const rows = page.locator('a.row[data-note]');
 		await expect(rows.first()).toBeVisible();
 		await expect(page.locator('a.card[data-note]')).toHaveCount(0);
@@ -29,7 +29,8 @@ test.describe('Notes as a list', () => {
 		await thesis.click();
 		await expect(page.getByRole('article', { name: 'Thesis ideas' })).toBeVisible();
 		await page.keyboard.press('Escape');
-		await views.getByRole('button', { name: 'Grid' }).click();
+		await page.getByRole('button', { name: 'Notes menu' }).click();
+		await page.getByRole('menuitem', { name: 'Show as grid' }).click();
 		await expect(page.locator('a.card[data-note]').first()).toBeVisible();
 	});
 

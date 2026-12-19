@@ -2,7 +2,7 @@ import { capTags } from '$lib/data/tasks/Task';
 import type { Note, NoteType } from '$lib/data/notes/Note';
 import { PROJECT_RE } from '$lib/logic/tasks/TaskLanguage';
 import { bookmarkNotes, readBookmark } from './bookmarks';
-import { parseBlocks, proseOnly, replaceInProse, numberedLineRe, todoLineRe, type Block, type BlockKind } from './markdownBlocks';
+import { parseBlocks, proseLines, replaceInProse, numberedLineRe, todoLineRe, type Block, type BlockKind } from './markdownBlocks';
 import { inlinePlainText } from './markdownInline';
 
 /* Port of logic/NoteLanguage.kt and logic/notes/NoteTitle.kt (the parts the computer uses). */
@@ -21,7 +21,7 @@ export function plainText(s: string): string {
 export function noteTags(text: string): string[] {
 	const seen = new Set<string>();
 	const out: string[] = [];
-	for (const m of proseOnly(text).matchAll(tagRe)) {
+	for (const m of proseLines(text, '#').join('\n').matchAll(tagRe)) {
 		const t = m[0].slice(1);
 		const k = t.toLowerCase();
 		if (!seen.has(k)) {
@@ -47,7 +47,7 @@ export function writtenTags(had: string[], title: string, body: string): string[
 
 /** The first &project written in a note ("&thesis"), as typed. */
 export function noteProjectToken(text: string): string | null {
-	return new RegExp(PROJECT_RE, 'u').exec(proseOnly(text))?.[1] ?? null;
+	return new RegExp(PROJECT_RE, 'u').exec(proseLines(text, '&').join('\n'))?.[1] ?? null;
 }
 
 function tidy(line: string): string {

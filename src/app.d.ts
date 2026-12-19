@@ -6,8 +6,7 @@ declare global {
 		// interface Locals {}
 		// interface PageData {}
 		interface PageState {
-			/** The note open over the list of notes. */
-			note?: import('$lib/ui/navigation').NoteOver;
+			fromNotes?: boolean;
 		}
 		// interface Platform {}
 	}

@@ -24,7 +24,6 @@ function snapshot(core: TaskCore, input: Input) {
 		Project: p.projectToken,
 		Tags: t.tags,
 		Person: t.who,
-		Place: t.location,
 		Minutes: t.durationMinutes,
 		Repeat: t.recurrence,
 		...(t.recurrence && t.day != null

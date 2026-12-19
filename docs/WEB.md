@@ -12,7 +12,7 @@ fatto, le misure delle soglie, e dove il codice si discosta dal piano, con il pe
   leader con Web Locks e `BroadcastChannel`; Playwright con le soglie.
 - **Fase 2** in gran parte: schema generato dai `createSql` di Room (versione 7, `PRAGMA user_version`, prova in CI),
   repository SQLite per dominio (task, note, spazi, progetti, luoghi, impostazioni, cestino, trasferimenti); Tasks,
-  Notes/Lists/Bookmarks, nota (anteprima, editor, vista veloce, pagina intera, affiancate), Add, Search, Profile, Trash;
+  Notes/Lists/Bookmarks, nota a pagina intera (anteprima, Live, Markdown), Add, Search, Profile, Trash;
   scorciatoie da tastiera; backup JSON v8 e note `.pallino`/`.md`/`.zip` con `fflate`; `navigator.storage.persist()`;
   promemoria con l'app aperta (API Notification, solo dalla scheda leader); formule con KaTeX (`ui/notes/math.ts`,
   stessi limiti di `NoteMath.kt`), tollerante come la libreria del telefono: una formula che KaTeX rifiuterebbe si
@@ -141,12 +141,13 @@ fatto, le misure delle soglie, e dove il codice si discosta dal piano, con il pe
 - **Dove si era rimasti e la timeline** (23 novembre): `ui/notes/notePlace.ts` tiene cursore e riga in cima delle ultime
   300 note in `localStorage` (righe e un'impronta della riga del cursore, mai le parole), ritrovando la riga se il testo
   è cambiato; `logic/notes/outline.ts` legge i titoli fuori da codice e formule, `NoteTimeline.svelte` li mostra.
-- **La vista veloce di una nota** (24 novembre, solo sul computer): una nota scelta in Notes si apre sopra la lista, che
-  resta la pagina e si vede attorno attraverso il colore della cornice (`ui/notes/NoteQuickView.svelte`). È nello stato
-  della cronologia (`page.state.note`, shallow routing), con l'indirizzo della nota: Indietro la chiude, un ricarico apre
-  la sua pagina, la lista non si rimonta. *Whole page* le dà tutta la pagina, accanto alla barra laterale: è lo stesso
-  `NotePane`, ciò che si sta scrivendo continua; la lista sotto si ferma. La pagina `/note/…` (dalla ricerca, da una task,
-  da Add) è sempre intera, e torna alla vista veloce. Non ci sono più la nota centrata sulla cornice e *Full screen*.
+- **Le note si aprono sempre a pagina intera**. La lista porta direttamente a `/note/…` e mantiene filtri e posizione
+  al ritorno. Il pulsante Indietro usa la cronologia se `page.state.fromNotes` è attivo. I link aperti direttamente
+  hanno come destinazione di ritorno l’elenco. I vecchi link con `?with=` aprono la nota principale.
+- **Scrittura in Live**. Durante il trascinamento CodeMirror mantiene la formattazione delle righe, così le parole
+  restano sotto il puntatore. Il titolo e il corpo di un callout fanno parte del testo modificabile. Solo i prefissi
+  e l’eventuale corpo ripiegato sono nascosti. La larghezza di un’immagine è una percentuale salvata nella riga
+  Markdown. Il trascinamento genera una sola modifica alla fine, annullabile con `Ctrl Z`.
 - **La barra laterale si chiude** (24 novembre): il suo pulsante, o `B`, la riduce a una striscia di 56 px
   (`pallino.sidebar` in `localStorage`); col puntatore sulla striscia compare sopra la pagina, e il pulsante la riapre.
 - **Diagrammi** (25 novembre): un blocco ```` ```mermaid ```` è disegnato, come sul telefono. Il contratto è
@@ -219,22 +220,13 @@ fatto, le misure delle soglie, e dove il codice si discosta dal piano, con il pe
     righe di chip; Assign to, con le persone dello spazio; la sua nota; Delete. Un'abitudine prende il nuovo giorno come
     quello della sua regola, e una task rimandata a un giorno dopo oggi non è più in corso (`logic/tasks/tasks.ts`,
     `plannedOn`, con i suoi test).
-  - **Note**: Open ed Edit sopra la lista, Open in a new tab; Pin, Archive, Save as template (Use this template per un
+  - **Note**: Open ed Edit a pagina intera, Open in a new tab; Pin, Archive, Save as template (Use this template per un
     template); Delete, che chiede prima, con Undo.
-- **Una nota aperta è sul grigio anche in High colour** (27 novembre, sul computer): nella vista veloce, a pagina intera
-  e affiancata non è più nel colore pieno del suo spazio, ma sul grigio della pagina con il suo testo, come in Low
-  colour, e un bordo di 3 px nel colore dello spazio dice di chi è (`data-quiet` su `NotePane`; a pagina intera il bordo
-  è della sua area). Delle due affiancate quella scelta ha anche un anello bianco. Dal 27 novembre anche sul telefono
-  (vedi sotto).
-- **Vista veloce o pagina intera, a scelta** (27 novembre): *Expand* e *Back to the quick view* sono diventati un
-  interruttore nella barra della nota, *Quick view | Whole page*, come *di lato* e *al centro* delle task. La nota scelta
-  dopo in una lista si apre come è stata lasciata l'ultima (`pallino.noteView` in `localStorage`), anche dopo un
-  ricarico, se la cronologia non dice altro.
+- **In High colour** la nota usa lo sfondo neutro della pagina. Un bordo di 3 px riprende il colore dello spazio.
 - **La cornice di tutti gli spazi** (27 novembre, High colour): con *All spaces* la cornice passa per i colori degli
   spazi, nell'ordine delle loro tinte, come il loro pallino (`ui/theme/palettes.ts`, `spectrumStyle`): sul computer una
   sfumatura scura di ciascuno, come la cornice di ogni spazio; sul telefono i loro colori, come le testate. È dipinta
-  fissa alla finestra (`--frame-paint` in `app.css`), così la nota a pagina intera sopra la lista e la barra laterale
-  sopra la pagina la continuano; ciò che vi sta sopra è più chiaro, perché la sfumatura si veda.
+  fissa alla finestra (`--frame-paint` in `app.css`), così la barra laterale sopra la pagina la continua; ciò che vi sta sopra è più chiaro, perché la sfumatura si veda.
 - **La board delle task** (27 novembre, sul computer e sul telefono): *List | Board* nella testata di Tasks (`V`; sul
   telefono in ⋯) mostra le task in colonne, come una kanban; *Group by* sceglie le colonne (dal 2 dicembre un chip con la
   sua lista, `ui/components/ChoiceMenu.svelte`, nella riga dei chip: non più una riga sua, che rendeva l'intestazione
@@ -793,7 +785,7 @@ pagina, misure dei titoli e dello spazio fra i blocchi, conferma prima di elimin
 
 - iPhone: provato su WebKit (Playwright, profilo iPhone 15), non su un telefono vero: notch, tastiera e app installata
   sono scritti secondo Safari ma non visti girare.
-- *Side by side*, la vista veloce e la timeline ci sono solo sul computer.
+- La timeline delle note è disponibile solo sul computer.
 - Da sistemare: il test «a note saved from Add with the page reloaded at once» (`tests/stability.spec.ts`) ogni tanto
   fallisce su Firefox (24 novembre: 1 volta in un giro intero, 0 su 80 ripetizioni; in CI già il 23, `22784c6` e `65d506d`,
   passato al secondo tentativo). Quando la nota è ancora in Add preme

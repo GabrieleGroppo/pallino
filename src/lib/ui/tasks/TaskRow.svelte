@@ -79,7 +79,6 @@
 			{#if t.deadline != null}<span class:late={!t.done && withTaskCore(core => core.reminders.deadlinePassed(t, now))}><Icon name="deadline" size={15} />Deadline {deadlineLabel(t)}</span>{/if}
 			{#if t.prio < 4}<span class="prio"><Icon name="flag" size={15} />{prioMarks(t.prio)}</span>{/if}
 			{#if t.recurrence}<span><Icon name="repeat" size={15} />{recurrenceLabel(t.recurrence)}</span>{/if}
-			{#if t.location}<span><Icon name="place" size={15} />{t.location}</span>{/if}
 			{#each t.tags as tag (tag)}<span class="tag">#{tag}</span>{/each}
 		</div>
 	</div>
