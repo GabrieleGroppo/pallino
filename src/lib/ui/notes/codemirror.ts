@@ -1,6 +1,7 @@
 import { defaultKeymap, history, historyKeymap, indentLess, indentMore, indentWithTab, isolateHistory, redo, undo } from '@codemirror/commands';
 import { markdown, markdownKeymap, markdownLanguage } from '@codemirror/lang-markdown';
 import { HighlightStyle, syntaxHighlighting } from '@codemirror/language';
+import { openSearchPanel, search, searchKeymap } from '@codemirror/search';
 import { Annotation, Compartment, EditorSelection, EditorState, Transaction, type Extension } from '@codemirror/state';
 import { EditorView, drawSelection, keymap, placeholder } from '@codemirror/view';
 import { tags } from '@lezer/highlight';
@@ -34,7 +35,8 @@ const theme = EditorView.theme({
 	'&.cm-focused': { outline: 'none' },
 	// as tall as the text: what is around it scrolls, the title with it (NotePane), and only the lines in view are drawn
 	'.cm-scroller': { fontFamily: 'var(--note-font)', lineHeight: '1.55', overflow: 'visible' },
-	'.cm-content': { caretColor: 'currentColor', padding: '0 0 40vh', minHeight: '60vh' },
+	// under the last line, the room of the bar that floats over the bottom of the note (NotePane, --foot)
+	'.cm-content': { caretColor: 'currentColor', padding: '0 0 var(--foot, 96px)', minHeight: '60vh' },
 	'.cm-cursor, .cm-dropCursor': { borderLeftColor: 'currentColor', borderLeftWidth: '2px' },
 	'&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground, .cm-selectionBackground, ::selection': {
 		backgroundColor: 'color-mix(in srgb, currentColor 28%, transparent) !important'
@@ -42,8 +44,36 @@ const theme = EditorView.theme({
 	'.cm-placeholder': { color: 'inherit', opacity: '0.55' },
 	// a little room between lines, as between the preview's blocks (a wrapped line keeps its own height); the lines of
 	// code keep theirs, close together (live.ts)
-	'.cm-line': { padding: '3px 0' }
+	'.cm-line': { padding: '3px 0' },
+	// Ctrl F: over the text, in the note's colours, staying in sight as the page scrolls
+	'.cm-panels': { backgroundColor: 'var(--float, var(--ground, transparent))', color: 'inherit', borderRadius: '12px' },
+	'.cm-panels-top': { borderBottom: '0', top: '0' },
+	'.cm-panel.cm-search': { padding: '8px 36px 8px 10px', fontSize: '14px', display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '6px' },
+	'.cm-panel.cm-search br': { display: 'none' },
+	'.cm-panel.cm-search input, .cm-panel.cm-search button': { font: 'inherit', fontSize: '13px', color: 'inherit', margin: '0' },
+	'.cm-panel.cm-search .cm-textfield': {
+		background: 'color-mix(in srgb, currentColor 10%, transparent)',
+		border: '1px solid color-mix(in srgb, currentColor 25%, transparent)',
+		borderRadius: '8px',
+		padding: '4px 8px'
+	},
+	'.cm-panel.cm-search .cm-button': { background: 'color-mix(in srgb, currentColor 12%, transparent)', backgroundImage: 'none', border: '0', borderRadius: '8px', padding: '4px 10px' },
+	'.cm-panel.cm-search label': { fontSize: '13px', display: 'inline-flex', alignItems: 'center', gap: '4px' },
+	'.cm-panel.cm-search [name=close]': { color: 'inherit', fontSize: '20px', top: '6px', right: '8px' },
+	'.cm-searchMatch': { backgroundColor: 'color-mix(in srgb, var(--highlight, #ffe07a) 45%, transparent)', borderRadius: '2px' },
+	'.cm-searchMatch.cm-searchMatch-selected': { backgroundColor: 'var(--highlight, #ffe07a)', color: '#1b1b21' },
+	// locked, what is found is only found: nothing to replace
+	'&.cm-locked .cm-search [name=replace], &.cm-locked .cm-search [name=replaceAll]': { display: 'none' }
 });
+
+/**
+ * Locked: the note only read, in this same editor (EditorView.editable, not EditorState.readOnly: no cursor, and live.ts
+ * shows no line's marks). What the page itself does still changes it: a to-do ticked, a list from its panel. What
+ * Ctrl F would replace doesn't.
+ */
+const lock = new Compartment();
+const keepText = EditorState.transactionFilter.of((tr) => (tr.docChanged && (tr.isUserEvent('input.replace') || tr.isUserEvent('input.paste') || tr.isUserEvent('input.drop')) ? [] : tr));
+const lockOf = (editable: boolean): Extension => (editable ? [] : [EditorView.editable.of(false), EditorView.editorAttributes.of({ class: 'cm-locked' }), keepText]);
 
 /**
  * A mark typed over selected words goes around them (wrapMarks.ts): "*" on "word" makes "*word*", and "word" stays
@@ -171,6 +201,15 @@ export interface NoteEditorHandle {
 	edit(next: string, cursor?: number, focus?: boolean): void;
 	/** Live, with what it asks the page for; or Markdown as it is written (null). */
 	setLive(handlers: LiveHandlers | null): void;
+	/** Locked (only read) or to be written in: the same editor, where it is. */
+	setEditable(editable: boolean): void;
+	/** Ctrl F: what to find in the whole text, also the lines out of sight. */
+	search(): void;
+	/**
+	 * The cursor in the text, ready to write: where it was if that line is in sight, else at the start of the first line
+	 * in sight; nothing scrolls.
+	 */
+	focusInSight(): void;
 }
 
 /** Where the editor is: the cursor's line (from 0) and column, the first and last lines in sight. */
@@ -203,7 +242,9 @@ export function createEditor(
 	/** Pictures pasted or dropped. */
 	onPictures?: (files: File[]) => void,
 	/** Live (the note drawn as it is written), with what it asks the page for; null: Markdown as it is written. */
-	live: LiveHandlers | null = null
+	live: LiveHandlers | null = null,
+	/** False: locked, only read. */
+	editable = true
 ): NoteEditorHandle {
 	/** What scrolls the text: the title is in it, over the text. */
 	const scroller = parent.closest<HTMLElement>('[data-scroller]');
@@ -219,6 +260,8 @@ export function createEditor(
 			doc,
 			selection: { anchor: cursor },
 			extensions: [
+				lock.of(lockOf(editable)),
+				search({ top: true }),
 				history(),
 				drawSelection(),
 				EditorView.lineWrapping,
@@ -230,8 +273,9 @@ export function createEditor(
 				look.of(lookOf(live)),
 				wrapOnType,
 				EditorView.domEventHandlers({
-					paste(e) {
+					paste(e, view) {
 						const files = picturesOf(e.clipboardData);
+						if (!view.state.facet(EditorView.editable)) return false;
 						// words copied with a picture of them (from a spreadsheet, a page) are words
 						if (!onPictures || files.length === 0 || e.clipboardData?.getData('text/plain')) return false;
 						e.preventDefault();
@@ -240,6 +284,7 @@ export function createEditor(
 					},
 					drop(e, view) {
 						const files = picturesOf(e.dataTransfer);
+						if (!view.state.facet(EditorView.editable)) return false;
 						if (!onPictures || files.length === 0) return false;
 						e.preventDefault();
 						const at = view.posAtCoords({ x: e.clientX, y: e.clientY });
@@ -248,7 +293,7 @@ export function createEditor(
 						return true;
 					}
 				}),
-				keymap.of([...formatKeys, ...markdownKeymap, ...defaultKeymap, ...historyKeymap, indentWithTab]),
+				keymap.of([...searchKeymap, ...formatKeys, ...markdownKeymap, ...defaultKeymap, ...historyKeymap, indentWithTab]),
 				placeholder(hint),
 				theme,
 				EditorView.contentAttributes.of({ 'aria-label': 'Note text', spellcheck: 'true' }),
@@ -336,7 +381,8 @@ export function createEditor(
 			const first = to.number === 1;
 			view.dispatch({ selection: { anchor: to.from }, effects: first ? [] : EditorView.scrollIntoView(to.from, { y: 'start', yMargin: 4 }) });
 			if (first) scrollBox().scrollTop = 0;
-			view.focus();
+			// locked, only read: no cursor to put there
+			if (view.state.facet(EditorView.editable)) view.focus();
 		},
 		getText: () => view.state.doc.toString(),
 		selection: () => ({ from: view.state.selection.main.from, to: view.state.selection.main.to }),
@@ -357,6 +403,20 @@ export function createEditor(
 		},
 		setLive(handlers) {
 			view.dispatch({ effects: look.reconfigure(lookOf(handlers)) });
+		},
+		setEditable(on) {
+			if (view.state.facet(EditorView.editable) === on) return;
+			view.dispatch({ effects: lock.reconfigure(lockOf(on)) });
+			if (!on && view.hasFocus) view.contentDOM.blur();
+		},
+		search() {
+			openSearchPanel(view);
+		},
+		focusInSight() {
+			const { top, bottom } = place();
+			const head = view.state.doc.lineAt(view.state.selection.main.head).number - 1;
+			if (head < top || head > bottom) view.dispatch({ selection: { anchor: view.state.doc.line(top + 1).from } });
+			view.focus();
 		},
 		replace(from, to, insert) {
 			const length = view.state.doc.length;
