@@ -90,11 +90,11 @@ export async function unlockNote(page: Page) {
 	await expect(page.locator('.cm-content')).toBeVisible();
 }
 
-/** The open note locked: only read, its preview. */
+/** The open note locked: only read, in the same editor (.preview), which can't be written in. */
 export async function lockNote(page: Page) {
 	await page.getByRole('button', { name: 'Lock: read only' }).click();
 	await expect(page.getByRole('button', { name: 'Unlock to write' })).toBeVisible();
-	await expect(page.locator('.cm-content')).toHaveCount(0);
+	await expect(page.locator('.cm-content')).toHaveAttribute('contenteditable', 'false');
 }
 
 /** The open note written as Markdown, its marks as they are written (⋯ → Markdown): kept for it in this browser. */

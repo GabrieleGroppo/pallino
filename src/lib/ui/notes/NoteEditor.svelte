@@ -14,7 +14,8 @@
 		onformat = undefined,
 		onpictures = undefined,
 		live = null,
-		autofocus = true
+		autofocus = true,
+		editable = true
 	}: {
 		text: string;
 		onchange: (t: string) => void;
@@ -31,6 +32,8 @@
 		live?: LiveHandlers | null;
 		/** The cursor in the text as it opens, ready to write. */
 		autofocus?: boolean;
+		/** False: locked, the note only read, in this same editor (live.ts draws no line's marks). */
+		editable?: boolean;
 	} = $props();
 
 	let host = $state<HTMLDivElement>();
@@ -58,10 +61,12 @@
 			(p) => onplace?.(p),
 			(f) => onformat?.(f),
 			onpictures ? (files) => onpictures?.(files) : undefined,
-			live
+			live,
+			editable
 		);
 		shownLive = live;
-		if (autofocus) editor.focus();
+		shownEditable = editable;
+		if (autofocus && editable) editor.focus();
 		for (const command of asked) editor.format(command);
 		asked = [];
 	});
@@ -91,6 +96,16 @@
 		editor?.goTo(line);
 	}
 
+	/** Ctrl F: what to find in the whole note, the lines out of sight too. */
+	export function search() {
+		editor?.search();
+	}
+
+	/** Unlocked: the cursor in the text, where it was if in sight, else at the first line in sight. */
+	export function focusInSight() {
+		editor?.focusInSight();
+	}
+
 	/** What the bar asks for, done where the cursor is. */
 	export function format(command: FormatCommand) {
 		if (editor) editor.format(command);
@@ -104,6 +119,15 @@
 		if (!editor || l === shownLive) return;
 		shownLive = l;
 		editor.setLive(l);
+	});
+
+	// locked or not, the same editor where it is
+	let shownEditable = true;
+	$effect(() => {
+		const e = editable;
+		if (!editor || e === shownEditable) return;
+		shownEditable = e;
+		editor.setEditable(e);
 	});
 
 	// a change from elsewhere (another tab, a to-do ticked) comes into the editor; its own echo doesn't
@@ -128,5 +152,9 @@
 	}
 	.editor :global(.cm-editor) {
 		flex: 1 0 auto;
+	}
+	/* a callout's words, dark on its pale box; light on its deep one in the dark theme (MarkdownBlock's) */
+	:global(:root[data-theme='dark']) .editor {
+		--callout-text: #ededf2;
 	}
 </style>

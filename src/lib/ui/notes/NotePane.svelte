@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onDestroy } from 'svelte';
+	import { onDestroy, tick } from 'svelte';
 	import { goto } from '$app/navigation';
 	import type { NoteId } from '$lib/data/ids';
 	import { bookmarkNotes, readBookmark } from '$lib/logic/notes/bookmarks';
@@ -77,12 +77,14 @@
 	onDestroy(() => void vm.dispose());
 	const s = $derived(vm.uiState);
 	// its pictures come from its space on Pallino Cloud, when this browser hasn't them
-	providePictures(app, () => s.note?.space ?? null);
+	const pictures = providePictures(app, () => s.note?.space ?? null);
 
 	/*
 	 * How the note is shown (NotesScreen.kt since 0.22): it opens drawn and ready to be written in, Live, or locked (only
-	 * read: its preview, where its to-dos can still be ticked), as it was left in this browser; lists and bookmarks open
-	 * locked. The lock at the top switches; ⋯ has Preview, Live and Markdown.
+	 * read, where its to-dos can still be ticked), as it was left in this browser; lists and bookmarks open locked. The
+	 * lock at the top switches; ⋯ has Preview, Live and Markdown. Locked, it is the same editor drawn as Live, only read
+	 * (codemirror.ts, live.ts): the two look alike by being one, and the lock keeps the place. A bookmark's locked view
+	 * is its card and its notes (NotePreview).
 	 */
 	let mode = $state<NoteMode | null>(null);
 	$effect(() => {
@@ -113,13 +115,18 @@
 	function choose(locked: boolean, w: Writing = writing) {
 		menuOpen = false;
 		if (!mode) return;
+		const wasEditing = editing;
 		if (locked && editing) settle();
-		// unlocked to write: back where the cursor was left, the cursor in the text
-		if (!locked && !editing) startEditingHere();
+		// unlocked to write: a bookmark's editor comes where the cursor was left; a note's is there, where it was read
+		if (!locked && !editing && s.note?.type === 'bookmark') startEditingHere();
 		else if (!locked) autofocus = true;
 		mode = { locked, writing: w };
 		keepMode(id, mode);
-		if (!locked && editor) editor.focus();
+		if (!locked && editor) {
+			// the cursor in the text once it can be written in: where it was if in sight, else at what is being read
+			if (wasEditing) editor.focus();
+			else void tick().then(() => editor?.focusInSight());
+		}
 	}
 
 	/**
@@ -194,10 +201,18 @@
 		const inEditor = !!target.closest('.cm-editor');
 		const inField = ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName) || inEditor;
 		if (e.key === 'Escape') {
+			// what the editor took (Ctrl F's panel closed) is done
+			if (e.defaultPrevented) return;
 			if (menuOpen) menuOpen = false;
 			// out of the text, which is settled: Esc once more closes a note over its list
 			else if (inEditor) (document.activeElement as HTMLElement | null)?.blur();
 			else if (view === 'quick' && !split) onback();
+			return;
+		}
+		// the editor draws only the lines in sight, and the browser's find wouldn't see the others: Ctrl F is the editor's
+		if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'f' && editor && !e.defaultPrevented) {
+			e.preventDefault();
+			editor.search();
 			return;
 		}
 		// the browser's print would print the app around the note: Ctrl P prints the note, as Export as PDF
@@ -227,6 +242,8 @@
 		edit(next: string, cursor?: number, focus?: boolean): void;
 		focus(): void;
 		current(): { text: string; from: number; to: number } | null;
+		search(): void;
+		focusInSight(): void;
 	}>();
 	/** What the cursor is in, for the bar. */
 	let formatting = $state.raw<FormatState>({ line: 'text', marks: [] });
@@ -361,7 +378,8 @@
 			listFromWriting = writingNow;
 			listPanel = list;
 		},
-		tasks: noteTasks
+		tasks: noteTasks,
+		pictures
 	};
 	/** What the part's editor wrote, in the text: one step for Ctrl Z, the cursor in the text again. */
 	function fromPanel(source: string | null, info = '') {
@@ -444,8 +462,8 @@
 	let autofocus = $state(startEditing);
 	let started = false;
 	$effect(() => {
-		// the first time it is shown to be written: where it was left
-		if (started || !editing) return;
+		// the first time the editor is shown, locked or not: where it was left
+		if (started || mode == null) return;
 		started = true;
 		if (!autofocus) editorStart = here();
 	});
@@ -518,7 +536,7 @@
 		};
 	});
 	function goTo(line: number) {
-		if (editing) editor?.goTo(line);
+		if (editor) editor.goTo(line);
 		else preview?.goTo(line);
 	}
 
@@ -703,8 +721,9 @@
 			style:--pad-left={around ? `${around.left}px` : null}
 			style:--pad-right={around ? `${around.right}px` : null}
 		>
-			{#if editing}
-				<div class="write" data-scroller>
+			{#if editing || !bookmark}
+				<!-- locked, the note's view to read (.preview), the same editor -->
+				<div class="write" class:preview={!editing} data-scroller>
 					<div class="meta">{@render edited()}</div>
 					<div
 						class="text"
@@ -726,7 +745,8 @@
 							onplace={onEditorPlace}
 							onformat={(f) => (formatting = f)}
 							onpictures={addPictures}
-							live={writing === 'live' ? live : null}
+							live={writing === 'live' || !editing ? live : null}
+							editable={editing}
 							{autofocus}
 						/>
 					</div>
@@ -950,8 +970,8 @@
 		/* the colours of a diagram on it (NoteDiagrams.kt, diagramLook) */
 		--diagram-fill: color-mix(in srgb, black 18%, var(--main));
 		--diagram-accent: #fff;
-		--md-size: 19px;
-		--md-gap: 6px;
+		--md-size: 17px;
+		--md-gap: 10px;
 	}
 	.pane.edge {
 		border-radius: 0;
@@ -965,8 +985,8 @@
 		--foot: 96px;
 		max-width: none;
 		box-shadow: none;
-		--md-size: 19px;
-		--md-gap: 6px;
+		--md-size: 17px;
+		--md-gap: 10px;
 	}
 	.pane.split.focused {
 		box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.85);
