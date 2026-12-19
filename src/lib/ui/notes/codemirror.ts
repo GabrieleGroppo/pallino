@@ -15,9 +15,10 @@ import { live as liveLook, type LiveHandlers } from './live';
  */
 
 const highlight = HighlightStyle.define([
-	{ tag: tags.heading1, fontSize: '1.45em', fontWeight: '700' },
-	{ tag: tags.heading2, fontSize: '1.2em', fontWeight: '700' },
-	{ tag: [tags.heading3, tags.heading4, tags.heading5, tags.heading6], fontWeight: '700' },
+	{ tag: tags.heading1, fontSize: '1.75em', fontWeight: '700' },
+	{ tag: tags.heading2, fontSize: '1.4em', fontWeight: '700' },
+	{ tag: tags.heading3, fontSize: '1.18em', fontWeight: '600' },
+	{ tag: [tags.heading4, tags.heading5, tags.heading6], fontWeight: '600' },
 	{ tag: tags.strong, fontWeight: '700' },
 	{ tag: tags.emphasis, fontStyle: 'italic' },
 	{ tag: tags.strikethrough, textDecoration: 'line-through' },
@@ -29,7 +30,7 @@ const highlight = HighlightStyle.define([
 ]);
 
 const theme = EditorView.theme({
-	'&': { color: 'inherit', backgroundColor: 'transparent', fontSize: 'var(--md-size, 19px)' },
+	'&': { color: 'inherit', backgroundColor: 'transparent', fontSize: 'var(--md-size, 17px)' },
 	'&.cm-focused': { outline: 'none' },
 	// as tall as the text: what is around it scrolls, the title with it (NotePane), and only the lines in view are drawn
 	'.cm-scroller': { fontFamily: 'var(--note-font)', lineHeight: '1.55', overflow: 'visible' },
@@ -39,7 +40,9 @@ const theme = EditorView.theme({
 		backgroundColor: 'color-mix(in srgb, currentColor 28%, transparent) !important'
 	},
 	'.cm-placeholder': { color: 'inherit', opacity: '0.55' },
-	'.cm-line': { padding: '0' }
+	// a little room between lines, as between the preview's blocks (a wrapped line keeps its own height); the lines of
+	// code keep theirs, close together (live.ts)
+	'.cm-line': { padding: '3px 0' }
 });
 
 /**

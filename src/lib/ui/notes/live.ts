@@ -936,10 +936,11 @@ export function redrawLive(view: EditorView) {
 }
 
 const theme = EditorView.baseTheme({
-	'.cm-live-h1': { fontSize: '1.45em', fontWeight: '700', lineHeight: '1.3' },
-	'.cm-live-h2': { fontSize: '1.2em', fontWeight: '700' },
-	'.cm-live-h3': { fontSize: '1.05em', fontWeight: '700' },
-	'.cm-live-h4': { fontWeight: '700', opacity: '0.8' },
+	// the preview's steps (MarkdownBlock): a heading stands apart from the next by its size and the room above it
+	'.cm-line.cm-live-h1': { fontSize: '1.75em', fontWeight: '700', lineHeight: '1.25', letterSpacing: '-0.015em', paddingTop: '18px' },
+	'.cm-line.cm-live-h2': { fontSize: '1.4em', fontWeight: '700', lineHeight: '1.3', letterSpacing: '-0.01em', paddingTop: '12px' },
+	'.cm-line.cm-live-h3': { fontSize: '1.18em', fontWeight: '600', lineHeight: '1.35', paddingTop: '8px' },
+	'.cm-line.cm-live-h4': { fontWeight: '600', opacity: '0.78', paddingTop: '4px' },
 	'.cm-live-mark': { opacity: '0.38' },
 	'.cm-live-faint': { opacity: '0.55' },
 	'.cm-live-bold': { fontWeight: '700' },

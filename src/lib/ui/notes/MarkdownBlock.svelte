@@ -135,31 +135,32 @@
 	p {
 		margin: 0;
 	}
-	/* the phone's sizes (ui/notes/NoteText.kt), a step down from one another against a text of 17: # 23, ## 20,
-	   ### 18, #### to ###### the text's size, semibold and a little lighter; more room above a bigger one */
+	/* clear steps, as in Notion, against a text of 17: # 30, ## 24, ### 20, #### to ###### the text's size,
+	   semibold and a little lighter; much more room above a bigger one, so a section starts where it is seen */
 	.h1 {
-		font-size: 1.353em;
-		line-height: 1.26;
+		font-size: 1.75em;
+		line-height: 1.25;
 		font-weight: 700;
-		letter-spacing: -0.01em;
-		padding-top: 14px;
+		letter-spacing: -0.015em;
+		padding-top: 22px;
 	}
 	.h2 {
-		font-size: 1.176em;
+		font-size: 1.4em;
 		line-height: 1.3;
 		font-weight: 700;
-		padding-top: 10px;
+		letter-spacing: -0.01em;
+		padding-top: 16px;
 	}
 	.h3 {
-		font-size: 1.059em;
-		line-height: 1.33;
+		font-size: 1.18em;
+		line-height: 1.35;
 		font-weight: 600;
-		padding-top: 6px;
+		padding-top: 10px;
 	}
 	.h3.h4 {
 		font-size: 1em;
 		line-height: inherit;
-		padding-top: 4px;
+		padding-top: 6px;
 		color: color-mix(in srgb, currentColor 78%, transparent);
 	}
 	.item {

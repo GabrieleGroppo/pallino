@@ -950,8 +950,8 @@
 		/* the colours of a diagram on it (NoteDiagrams.kt, diagramLook) */
 		--diagram-fill: color-mix(in srgb, black 18%, var(--main));
 		--diagram-accent: #fff;
-		--md-size: 19px;
-		--md-gap: 6px;
+		--md-size: 17px;
+		--md-gap: 10px;
 	}
 	.pane.edge {
 		border-radius: 0;
@@ -965,8 +965,8 @@
 		--foot: 96px;
 		max-width: none;
 		box-shadow: none;
-		--md-size: 19px;
-		--md-gap: 6px;
+		--md-size: 17px;
+		--md-gap: 10px;
 	}
 	.pane.split.focused {
 		box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.85);
