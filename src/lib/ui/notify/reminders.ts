@@ -1,8 +1,7 @@
 import type { AppContainer } from '$lib/app/AppContainer';
 import { DEFAULT_SETTINGS, type AppSettings } from '$lib/data/settings/AppSettings';
-import type { Task } from '$lib/data/tasks/Task';
-import { alarms } from '$lib/logic/tasks/reminders';
-import { dateOfMoment } from '$lib/logic/time';
+import { withTaskCore } from '$lib/logic/add/activeCore.svelte';
+import { reminderWindow } from '$lib/logic/tasks/reminderWindow';
 
 /*
  * Reminders while Pallino is open (docs/WEB.md, phase 2): the Notification API, from the leader tab only, so two
@@ -13,7 +12,7 @@ const CHECK_MS = 20_000;
 
 export function startReminders(app: AppContainer): () => void {
 	if (typeof Notification === 'undefined') return () => {};
-	let tasks: Task[] = [];
+	let dueIn = reminderWindow([]);
 	let settings: AppSettings = DEFAULT_SETTINGS;
 	// what went off before this start isn't shown again
 	let since = Date.now();
@@ -21,11 +20,11 @@ export function startReminders(app: AppContainer): () => void {
 	let stopTasks: (() => void) | null = null;
 	const stopSettings = app.settings.observeSettings().subscribe((v) => {
 		settings = v;
-		if (v.webReminders && !stopTasks) stopTasks = app.tasks.observeTasks().subscribe((t) => (tasks = t));
+		if (v.webReminders && !stopTasks) stopTasks = app.tasks.observeTasks().subscribe(tasks => (dueIn = reminderWindow(tasks)));
 		else if (!v.webReminders && stopTasks) {
 			stopTasks();
 			stopTasks = null;
-			tasks = [];
+			dueIn = reminderWindow([]);
 		}
 	});
 
@@ -35,17 +34,12 @@ export function startReminders(app: AppContainer): () => void {
 			since = now;
 			return;
 		}
-		const byId = new Map(tasks.map((t) => [t.id, t]));
-		for (const a of alarms(tasks, settings.reminderLead)) {
-			const at = dateOfMoment(a.at).getTime();
-			if (at <= since) continue;
-			if (at > now) break;
-			const t = byId.get(a.taskId);
-			if (!t) continue;
+		const due = withTaskCore(core => dueIn(core.reminders, settings.reminderLead, since, now));
+		since = now;
+		for (const t of due) {
 			// one notification per task: a new one replaces the one before
 			new Notification(t.title, { body: t.time ? `${t.time}${t.desc ? ` · ${t.desc}` : ''}` : t.desc || 'Reminder', tag: t.id, icon: '/icons/icon-192.png' });
 		}
-		since = now;
 	};
 	const timer = setInterval(check, CHECK_MS);
 	return () => {

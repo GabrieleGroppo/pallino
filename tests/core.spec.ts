@@ -272,3 +272,19 @@ test('Kotlin completes a mixed tree once, undoes it and restores it after reload
 	await expect(meter).toContainText('Tomorrow');
 	await expect(filter).toContainText('11 Nov');
 });
+
+test('Compare shows explicit reminder times from the start, excluding the fixed deadline and automatic lead', async ({ page }) => {
+	await start(page, false);
+	const { add, field, chooser, button } = await openAdd(page);
+	const text = 'Call tomorrow at 10am by tomorrow at 7pm ;1h ;tomorrow 9am';
+	await field.fill(text);
+	await button.click();
+	await chooser.getByRole('button', { name: 'Compare' }).click();
+	await expect(chooser.getByRole('status')).toHaveText('Same result');
+	const row = chooser.getByRole('row').filter({ hasText: 'Explicit reminders at' });
+	await expect(row.getByText('2026-11-05T09:00', { exact: true })).toHaveCount(2);
+	await chooser.getByRole('button', { name: 'Kotlin/JS' }).click();
+	await expect(field).toHaveValue(text);
+	await expect(add.getByRole('button', { name: /Core · Kotlin/ })).toBeVisible();
+	await expect(page.locator('[data-task]')).toHaveCount(0);
+});
