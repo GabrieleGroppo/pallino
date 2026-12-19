@@ -129,12 +129,12 @@ function readTime(label: string): LocalTime | null {
 }
 
 /** When a task is due: its day at its time, in the morning when it has no time; null when it has no day. */
-export function taskMoment(t: Task): LocalDateTime | null {
+export function taskMoment(t: Pick<Task, 'day' | 'time'>): LocalDateTime | null {
 	return t.day == null ? null : atTime(t.day, timeOf(t.time) ?? MORNING);
 }
 
 /** When [r] goes off for [t]; null for one that counts back from a task with no date. */
-export function reminderTime(r: Reminder, t: Task): LocalDateTime | null {
+export function reminderTime(r: Reminder, t: Pick<Task, 'day' | 'time'>): LocalDateTime | null {
 	if (r.kind === 'at') return r.time;
 	const m = taskMoment(t);
 	return m == null ? null : m - r.minutes;
@@ -174,22 +174,35 @@ export interface Alarm {
 	at: LocalDateTime;
 }
 
-/**
- * Every reminder of the open tasks that are yours ([isYours]), in time order: the ones set on each task, and for a task
- * with a time the one [lead] minutes before it (null: none). The same minute twice for a task counts once.
- */
-export function alarms(tasks: Task[], lead: number | null): Alarm[] {
+export interface ReminderCore {
+	times(t: Pick<Task, 'day' | 'time' | 'who' | 'done' | 'reminders'>, lead: number | null): LocalDateTime[];
+	deadlinePassed(t: Pick<Task, 'deadline' | 'deadlineTime'>, now: LocalDateTime): boolean;
+}
+
+export const webReminders: ReminderCore = {
+	times(t, lead) {
+		if (t.done || !isYours(t)) return [];
+		const times = new Set<number>();
+		for (const r of t.reminders) {
+			const at = reminderTime(r, t);
+			if (at != null) times.add(at);
+		}
+		if (lead != null && t.time !== '' && t.day != null) times.add(taskMoment(t)! - lead);
+		return [...times].sort((a, b) => a - b);
+	},
+	deadlinePassed(t, now) {
+		if (t.deadline == null) return false;
+		const time = timeOf(t.deadlineTime);
+		return time == null ? dayOfMoment(now) > t.deadline : now > atTime(t.deadline, time);
+	}
+};
+
+/** Local reminders in stable order. No dependency on tab state in this module shared with the worker. */
+export function alarms(tasks: Task[], lead: number | null, core: ReminderCore = webReminders): Alarm[] {
 	const out: Alarm[] = [];
 	for (const t of tasks) {
-		if (t.done || !isYours(t)) continue;
-		const all: Reminder[] = lead != null && t.time !== '' ? [...t.reminders, { kind: 'before', minutes: lead }] : t.reminders;
-		const seen = new Set<number>();
-		for (const r of all) {
-			const at = reminderTime(r, t);
-			if (at == null || seen.has(at)) continue;
-			seen.add(at);
-			out.push({ taskId: t.id, at });
-		}
+		if (!t.reminders.length && (lead == null || !t.time || t.day == null)) continue;
+		for (const at of core.times(t, lead)) out.push({ taskId: t.id, at });
 	}
 	return out.sort((a, b) => a.at - b.at);
 }

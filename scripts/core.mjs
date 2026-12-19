@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 const root = fileURLToPath(new URL('..', import.meta.url));
 const target = join(root, 'core');
 const manifest = join(target, 'manifest.json');
-const files = ['dist/add.mjs', 'dist/add.d.mts', 'contracts/add.json', 'contracts/recurrence.json', 'LICENSE'];
+const files = ['dist/add.mjs', 'dist/add.d.mts', 'contracts/add.json', 'contracts/recurrence.json', 'contracts/reminders.json', 'LICENSE'];
 const hash = (data) => createHash('sha256').update(data).digest('hex');
 
 function build() {

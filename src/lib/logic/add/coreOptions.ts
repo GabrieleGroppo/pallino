@@ -1,5 +1,5 @@
 import type { SpaceId } from '$lib/data/ids';
-import { isoDate } from '../time';
+import { isoDate, isoDateTime } from '../time';
 import { webCore, type TaskCore } from './TaskCore';
 
 /** One explicit import per experiment. No discovery, warmup or benchmarking on startup. */
@@ -31,6 +31,7 @@ function snapshot(core: TaskCore, input: Input) {
 			? { 'Next if on time': isoDate(core.recurrence.next(t.recurrence, t.day, t.day)) }
 			: {}),
 		Reminders: t.reminders,
+		...(t.reminders.length ? { 'Explicit reminders at': core.reminders.times(t, null).map(isoDateTime).join(', ') } : {}),
 		Chips: p.chips,
 		Highlights: p.marks,
 		'Written tags': p.tagsWritten

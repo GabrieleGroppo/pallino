@@ -1,4 +1,4 @@
-import { AddReading, RepeatSchedule } from '../../../../core/dist/add.mjs';
+import { AddReading, RepeatSchedule, TaskReminders } from '../../../../core/dist/add.mjs';
 import { DEFAULT_DAY_PARTS } from '$lib/data/settings/AppSettings';
 import { emptyTask, type Recurrence, type Reminder, type RepeatUnit } from '$lib/data/tasks/Task';
 import { dateLabel, dateOf, isValidDate, lengthOfMonth, partsOf, weekdayName } from '../time';
@@ -9,6 +9,7 @@ const yearOf = (day: number) => partsOf(day).year;
 const calendarDay = (y: number, m: number, d: number) => isValidDate(y, m, d) ? dateOf(y, m, d) : null;
 const weekday = (day: number) => weekdayName(day, true);
 
+const reminders = TaskReminders.getInstance();
 const schedule = new RepeatSchedule(
 	day => {
 		const { year, month } = partsOf(day);
@@ -25,6 +26,18 @@ const schedule = new RepeatSchedule(
 /** No Kotlin objects escape into Svelte state, the SQLite worker, or sync messages. */
 export const kotlinCore: TaskCore = {
 	name: 'Kotlin/JS',
+	reminders: {
+		times(t, lead) {
+			const at: number[] = [];
+			const before: number[] = [];
+			for (const r of t.reminders) {
+				if (r.kind === 'at') at.push(r.time);
+				else before.push(r.minutes);
+			}
+			return reminders.times(t.day, t.time, t.who, t.done, at, before, lead);
+		},
+		deadlinePassed: (t, now) => reminders.deadlinePassed(t.deadline, t.deadlineTime, now)
+	},
 	recurrence: {
 		next: (r, scheduled, completed) =>
 			schedule.next(r.unit, r.interval, r.fromCompletion, r.anchorDay, scheduled, completed),

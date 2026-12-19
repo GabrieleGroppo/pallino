@@ -105,3 +105,20 @@ export declare namespace RepeatSchedule {
         const constructor: abstract new () => RepeatSchedule;
     }
 }
+export declare abstract class TaskReminders {
+    static readonly getInstance: () => typeof TaskReminders.$metadata$.type;
+    private constructor();
+}
+export declare namespace TaskReminders {
+    /** @deprecated $metadata$ is used for internal purposes, please don't use it in your code, because it can be removed at any moment */
+    namespace $metadata$ {
+        abstract class type extends KtSingleton<constructor>() {
+            private constructor();
+        }
+        abstract class constructor {
+            times(day: Nullable<number>, time: string, who: string, done: boolean, at: Array<number>, before: Array<number>, lead: Nullable<number>): Array<number>;
+            deadlinePassed(day: Nullable<number>, time: string, now: number): boolean;
+            private constructor();
+        }
+    }
+}
