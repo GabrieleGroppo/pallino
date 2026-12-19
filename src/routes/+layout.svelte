@@ -371,7 +371,8 @@
 		<Sidebar {ui} {section} {scope} onclose={closeMenu} />
 	</SideMenu>
 {/if}
-<AddDialog open={addOpen} mode={addMode} when={addWhen} forNote={addForNote} {scope} onclose={() => (addOpen = false)} />
+<!-- Remember N during startup, but wait for the user's settings and spaces before accepting a draft. -->
+<AddDialog open={addOpen && ui.loaded && !welcome} mode={addMode} when={addWhen} forNote={addForNote} {scope} onclose={() => (addOpen = false)} />
 {#if SearchDialog}<SearchDialog open={searchOpen} text={searchText} onclose={() => (searchOpen = false)} />{/if}
 {#if NewSpaceDialog}<NewSpaceDialog open={newSpaceOpen} onclose={() => (newSpaceOpen = false)} />{/if}
 {#if ShortcutsDialog}<ShortcutsDialog open={shortcutsOpen} onclose={() => (shortcutsOpen = false)} />{/if}
