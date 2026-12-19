@@ -1,13 +1,15 @@
 import { defaultKeymap, history, historyKeymap, indentLess, indentMore, indentWithTab, isolateHistory, redo, undo } from '@codemirror/commands';
 import { markdown, markdownKeymap, markdownLanguage } from '@codemirror/lang-markdown';
 import { HighlightStyle, syntaxHighlighting } from '@codemirror/language';
-import { openSearchPanel, search, searchKeymap } from '@codemirror/search';
-import { Annotation, Compartment, EditorSelection, EditorState, Transaction, type Extension } from '@codemirror/state';
+import { closeSearchPanel, openSearchPanel, search, searchKeymap } from '@codemirror/search';
+import { Annotation, Compartment, EditorSelection, EditorState, Prec, Transaction, type Extension } from '@codemirror/state';
 import { EditorView, drawSelection, keymap, placeholder } from '@codemirror/view';
 import { tags } from '@lezer/highlight';
 import { blockEdit, insertBlock, lineKind, linkEdit, marksAt, toggleLines, toggleMark, type Block, type LineKind, type Mark, type TextEdit } from '$lib/logic/notes/format';
 import { WRAP_MARKS, wrapSelection } from '$lib/logic/notes/wrapMarks';
-import { live as liveLook, type LiveHandlers } from './live';
+import { emptyItemStart, isDoneLastLine } from '$lib/logic/notes/noteLists';
+import { fencedLines } from '$lib/logic/notes/markdownBlocks';
+import { isPictureSelection, live as liveLook, type LiveHandlers } from './live';
 
 /*
  * The note editor: CodeMirror 6 draws only the lines in view, so a note of 150 KB types like a short one
@@ -38,8 +40,10 @@ const theme = EditorView.theme({
 	// under the last line, the room of the bar that floats over the bottom of the note (NotePane, --foot)
 	'.cm-content': { caretColor: 'currentColor', padding: '0 0 var(--foot, 96px)', minHeight: '60vh' },
 	'.cm-cursor, .cm-dropCursor': { borderLeftColor: 'currentColor', borderLeftWidth: '2px' },
-	'&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground, .cm-selectionBackground, ::selection': {
-		backgroundColor: 'color-mix(in srgb, currentColor 28%, transparent) !important'
+	// CodeMirror puts selections behind the text by default. Opaque callouts and code hide them there.
+	'.cm-selectionLayer': { zIndex: '1 !important', pointerEvents: 'none' },
+	'&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground, .cm-selectionBackground': {
+		backgroundColor: 'rgba(77, 146, 242, 0.32) !important'
 	},
 	'.cm-placeholder': { color: 'inherit', opacity: '0.55' },
 	// a little room between lines, as between the preview's blocks (a wrapped line keeps its own height); the lines of
@@ -66,14 +70,15 @@ const theme = EditorView.theme({
 	'&.cm-locked .cm-search [name=replace], &.cm-locked .cm-search [name=replaceAll]': { display: 'none' }
 });
 
-/**
- * Locked: the note only read, in this same editor (EditorView.editable, not EditorState.readOnly: no cursor, and live.ts
- * shows no line's marks). What the page itself does still changes it: a to-do ticked, a list from its panel. What
- * Ctrl F would replace doesn't.
- */
+// Live draws a locked note itself. Only editing needs the Markdown parser and its typing commands.
+// CodeMirror's readOnly facet also disables search-and-replace and undo, while explicit checklist
+// actions and updates from the database can still dispatch a change.
 const lock = new Compartment();
-const keepText = EditorState.transactionFilter.of((tr) => (tr.docChanged && (tr.isUserEvent('input.replace') || tr.isUserEvent('input.paste') || tr.isUserEvent('input.drop')) ? [] : tr));
-const lockOf = (editable: boolean): Extension => (editable ? [] : [EditorView.editable.of(false), EditorView.editorAttributes.of({ class: 'cm-locked' }), keepText]);
+// Register Markdown commands once, below Live's block-specific keys.
+const writing = markdown({ base: markdownLanguage, addKeymap: false, extensions: [{ remove: ['SetextHeading'] }] });
+const lockOf = (editable: boolean): Extension => editable ? writing : [
+	EditorState.readOnly.of(true), EditorView.editable.of(false), EditorView.editorAttributes.of({ class: 'cm-locked' })
+];
 
 /**
  * A mark typed over selected words goes around them (wrapMarks.ts): "*" on "word" makes "*word*", and "word" stays
@@ -126,8 +131,42 @@ export interface FormatState {
 	marks: Mark[];
 }
 
+function formatState({ doc, selection }: EditorState): FormatState {
+	const { from, to } = selection.main;
+	const line = doc.lineAt(from);
+	// Avoid parsing a whole pasted blob on every keystroke.
+	const marks = line.length > 4000 ? [] : marksAt(line.text, from - line.from, Math.min(to, line.to) - line.from);
+	return { line: lineKind(line.length > 4000 ? line.text.slice(0, 40) : line.text), marks };
+}
+
+/** Keep the selection (including its direction) or select the word directly under the pointer. */
+function formatTarget(view: EditorView, mouse?: MouseEvent) {
+	const { state } = view;
+	if (state.readOnly || view.composing) return null;
+	const sel = state.selection.main;
+	const caret = mouse ? null : view.coordsAtPos(sel.head);
+	const point = mouse ? { x: mouse.clientX, y: mouse.clientY } : caret && { x: caret.left, y: caret.bottom };
+	if (!point) return null;
+	const pos = mouse ? view.posAtCoords(point) : sel.head;
+	if (pos == null) return null;
+	if (sel.empty || pos < sel.from || pos > sel.to) {
+		const word = state.wordAt(pos);
+		if (!word) return null;
+		// CodeMirror maps the empty space past a line to the end of its last word.
+		if (mouse && (pos === word.from || pos === word.to)) {
+			const edge = view.coordsForChar(pos === word.from ? pos : pos - 1);
+			if (!edge || point.x < edge.left || point.x > edge.right || point.y < edge.top || point.y > edge.bottom) return null;
+		}
+		view.dispatch({ selection: word, userEvent: 'select.pointer' });
+	} else if (isPictureSelection(state) || !state.sliceDoc(sel.from, sel.to).trim()) return null;
+	view.focus();
+	return point;
+}
+
 /** [command] done in [view], in one step that Ctrl Z takes back. Only the lines selected are read, however long the note. */
 function format(view: EditorView, command: FormatCommand): boolean {
+	if (view.state.readOnly) return false;
+	if (isPictureSelection(view.state) && !('insert' in command) && !('do' in command && (command.do === 'undo' || command.do === 'redo'))) return true;
 	if ('do' in command && command.do !== 'link') return { indent: indentMore, outdent: indentLess, undo, redo }[command.do](view);
 	const { state } = view;
 	const { from, to } = state.selection.main;
@@ -147,9 +186,36 @@ function format(view: EditorView, command: FormatCommand): boolean {
 	} else edit = linkEdit(text, a, b);
 	view.dispatch({
 		changes: { from: first.from + edit.from, to: first.from + edit.to, insert: edit.insert },
-		selection: EditorSelection.range(first.from + edit.start, first.from + edit.end),
+		selection: state.selection.main.anchor > state.selection.main.head
+			? EditorSelection.range(first.from + edit.end, first.from + edit.start)
+			: EditorSelection.range(first.from + edit.start, first.from + edit.end),
 		scrollIntoView: true,
 		userEvent: 'input',
+		annotations: isolateHistory.of('full')
+	});
+	return true;
+}
+
+// CodeMirror can turn a second empty item into a loose list. Exit it in one step instead,
+// including a checkbox with no trailing space and a bullet directly under a paragraph.
+function exitEmptyList(view: EditorView) {
+	const { state } = view;
+	const { main } = state.selection;
+	if (state.readOnly || !main.empty || state.selection.ranges.length !== 1) return false;
+	const line = state.doc.lineAt(main.head);
+	const start = emptyItemStart(line.text);
+	if (start == null || fencedLines(state.doc.toString(), true).has(line.number - 1)) return false;
+	let from = line.from + start;
+	// If this was the only item, remove the hidden checked-to-bottom setting with it.
+	if (!start && line.number > 1) {
+		const previous = state.doc.line(line.number - 1);
+		if (isDoneLastLine(previous.text)) from = previous.from;
+	}
+	view.dispatch({
+		changes: { from, to: line.to },
+		selection: { anchor: from },
+		scrollIntoView: true,
+		userEvent: 'delete',
 		annotations: isolateHistory.of('full')
 	});
 	return true;
@@ -163,7 +229,6 @@ const formatKeys = [
 
 /** How the text looks: Live, or its Markdown as it is written, highlighted. */
 const look = new Compartment();
-const lookOf = (live: LiveHandlers | null): Extension => (live ? liveLook(live) : syntaxHighlighting(highlight));
 
 /** The one change that makes [current] into [next]: what differs between their common start and end; null if none. */
 function difference(current: string, next: string): { from: number; to: number; insert: string } | null {
@@ -244,7 +309,11 @@ export function createEditor(
 	/** Live (the note drawn as it is written), with what it asks the page for; null: Markdown as it is written. */
 	live: LiveHandlers | null = null,
 	/** False: locked, only read. */
-	editable = true
+	editable = true,
+	formatMenu?: {
+		open(point: { x: number; y: number }, state: FormatState): void;
+		isOpen(): boolean;
+	}
 ): NoteEditorHandle {
 	/** What scrolls the text: the title is in it, over the text. */
 	const scroller = parent.closest<HTMLElement>('[data-scroller]');
@@ -253,6 +322,14 @@ export function createEditor(
 	const from = start ? lineAt(start.line) : null;
 	const cursor = from ? Math.min(from.from + start!.column, from.to) : 0;
 	const scroll = start && start.top > 0 ? EditorView.scrollIntoView(lineAt(start.top).from, { y: 'start' }) : undefined;
+	const lookOf = (handlers: LiveHandlers | null): Extension => handlers ? liveLook(handlers, formatMenu?.isOpen) : syntaxHighlighting(highlight);
+	function showMenu(view: EditorView, mouse?: MouseEvent) {
+		if (!formatMenu) return false;
+		const point = formatTarget(view, mouse);
+		if (!point) return false;
+		formatMenu.open(point, formatState(view.state));
+		return true;
+	}
 	const view: EditorView = new EditorView({
 		parent,
 		scrollTo: scroll,
@@ -263,16 +340,27 @@ export function createEditor(
 				lock.of(lockOf(editable)),
 				search({ top: true }),
 				history(),
-				drawSelection(),
+				drawSelection({ drawRangeCursor: false }),
 				EditorView.lineWrapping,
 				// the line being written stays over what floats at the bottom of the note (NotePane, .foot)
 				EditorView.scrollMargins.of(() => ({ bottom: 96 })),
-				// no Setext headings, as on the phone (docs/MARKDOWN.md): "Words" with "-" or "---" typed under it
-				// stays words, and "---" is a line
-				markdown({ base: markdownLanguage, extensions: [{ remove: ['SetextHeading'] }] }),
 				look.of(lookOf(live)),
 				wrapOnType,
-				EditorView.domEventHandlers({
+				Prec.highest(EditorView.domEventHandlers({
+					contextmenu(e, view) {
+						if (e.shiftKey || e.pointerType === 'touch') return false;
+						return showMenu(view, e);
+					},
+					keydown(e, view) {
+						if (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) return showMenu(view);
+						// Some keyboards report lowercase z even with Shift. Never turn redo into a second undo.
+						if (e.shiftKey && (e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'z') {
+							e.preventDefault();
+							if (!view.state.readOnly) redo(view);
+							return true;
+						}
+						return false;
+					},
 					paste(e, view) {
 						const files = picturesOf(e.clipboardData);
 						if (!view.state.facet(EditorView.editable)) return false;
@@ -292,7 +380,8 @@ export function createEditor(
 						onPictures(files);
 						return true;
 					}
-				}),
+				})),
+				Prec.highest(keymap.of([{ key: 'Enter', run: exitEmptyList }])),
 				keymap.of([...searchKeymap, ...formatKeys, ...markdownKeymap, ...defaultKeymap, ...historyKeymap, indentWithTab]),
 				placeholder(hint),
 				theme,
@@ -303,7 +392,7 @@ export function createEditor(
 						tellPlace();
 						tellFormat();
 					}
-					if (onCursor && (u.docChanged || u.selectionSet)) {
+					if (onCursor && !u.state.readOnly && (u.docChanged || u.selectionSet)) {
 						const sel = u.state.selection.main;
 						if (!sel.empty) onCursor(null, sel.head);
 						else {
@@ -340,12 +429,7 @@ export function createEditor(
 		if (!onFormat || tellingFormat) return;
 		tellingFormat = requestAnimationFrame(() => {
 			tellingFormat = 0;
-			const { doc, selection } = view.state;
-			const { from, to } = selection.main;
-			const line = doc.lineAt(from);
-			// a line of a whole page (a pasted blob) isn't read at each key
-			const marks = line.length > 4000 ? [] : marksAt(line.text, from - line.from, Math.min(to, line.to) - line.from);
-			onFormat({ line: lineKind(line.length > 4000 ? line.text.slice(0, 40) : line.text), marks });
+			onFormat(formatState(view.state));
 		});
 	}
 	scrollBox().addEventListener('scroll', tellPlace, { passive: true });
@@ -395,7 +479,7 @@ export function createEditor(
 					changes: change,
 					selection: cursor != null ? { anchor: Math.min(cursor, next.length) } : { anchor: moved(sel.anchor), head: moved(sel.head) },
 					userEvent: 'input',
-					scrollIntoView: true,
+					scrollIntoView: focus && !view.state.readOnly,
 					annotations: isolateHistory.of('full')
 				});
 			} else if (cursor != null) view.dispatch({ selection: { anchor: Math.min(cursor, next.length) } });
@@ -406,6 +490,8 @@ export function createEditor(
 		},
 		setEditable(on) {
 			if (view.state.facet(EditorView.editable) === on) return;
+			// The find panel creates its replace controls once, when opened.
+			closeSearchPanel(view);
 			view.dispatch({ effects: lock.reconfigure(lockOf(on)) });
 			if (!on && view.hasFocus) view.contentDOM.blur();
 		},
@@ -419,6 +505,7 @@ export function createEditor(
 			view.focus();
 		},
 		replace(from, to, insert) {
+			if (view.state.readOnly) return;
 			const length = view.state.doc.length;
 			const f = Math.max(0, Math.min(from, length));
 			const t = Math.max(f, Math.min(to, length));

@@ -26,7 +26,6 @@ async function fakeGemini(page: Page) {
 			deadline: null,
 			deadlineTime: null,
 			priority: null,
-			location: null,
 			space: 'University',
 			project: 'Thesis'
 		};

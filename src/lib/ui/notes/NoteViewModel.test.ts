@@ -23,13 +23,13 @@ const NOTE: Note = {
 function slowDatabase() {
 	const note = new StateFlow<Note | null>(NOTE);
 	const edits = new StateFlow<Map<NoteId, number>>(new Map());
-	const saves: { note: Note; done: () => void }[] = [];
+	const saves: { note: Note; done: () => void; fail: () => void }[] = [];
 	const app = {
 		clock: { nowMs: () => 1_000, today: () => 0, now: () => null },
 		notes: {
 			observeNote: () => note,
 			observeEdits: () => edits,
-			update: (n: Note) => new Promise<Note>((resolve) => saves.push({ note: n, done: () => resolve(n) })),
+			update: (n: Note) => new Promise<Note>((resolve, reject) => saves.push({ note: n, done: () => resolve(n), fail: () => reject(new Error('disk full')) })),
 			commit: async () => {},
 			toggleTodo: async (n: Note) => void toggled.push(n.body)
 		},
@@ -98,6 +98,52 @@ describe('a note being written, with a database that takes its time', () => {
 		db.note.value = { ...NOTE, body: 'from the phone' };
 		await settle();
 		expect(vm.uiState.body).toBe('from the phone');
+	});
+
+	it('waits for the body to land before renaming, and callers see the last write', async () => {
+		vm.setBody('Latest text');
+		const first = vm.flush();
+		const renaming = vm.rename('Trip');
+		let finished = false;
+		const exporting = vm.flush().then(() => (finished = true));
+		await settle();
+		expect(db.saves).toHaveLength(1);
+		expect(finished).toBe(false);
+		db.saves[0].done();
+		await first;
+		await settle();
+		expect(db.saves[1].note).toMatchObject({ title: 'Trip', body: 'Latest text' });
+		expect(finished).toBe(false);
+		db.saves[1].done();
+		await Promise.all([renaming, exporting]);
+		expect(vm.uiState.body).toBe('Latest text');
+	});
+
+	it('keeps unsaved text on a failed write and retries the latest edit', async () => {
+		vm.setBody('Draft');
+		const saving = vm.flush();
+		vm.setBody('Draft 👩🏻‍💻 with the last keys');
+		db.saves[0].fail();
+		expect(await saving).toBe(false);
+		await settle();
+		expect(vm.uiState.body).toBe('Draft 👩🏻‍💻 with the last keys');
+		expect(vm.uiState.saveFailed).toBe(true);
+		const retry = vm.flush();
+		expect(db.saves[1].note.body).toBe('Draft 👩🏻‍💻 with the last keys');
+		db.saves[1].done();
+		expect(await retry).toBe(true);
+		await settle();
+		expect(vm.uiState.saveFailed).toBe(false);
+	});
+
+	it('a failed save without further typing never brings the old body back', async () => {
+		vm.setBody('Only version');
+		const saving = vm.flush();
+		db.saves[0].fail();
+		expect(await saving).toBe(false);
+		db.edits.value = new Map([[ID, 4]]);
+		await settle();
+		expect(vm.uiState.body).toBe('Only version');
 	});
 
 	it('ticks a to-do on the text as it was saved a moment ago', async () => {

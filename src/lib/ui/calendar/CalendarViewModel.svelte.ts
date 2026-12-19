@@ -2,7 +2,6 @@ import type { AppContainer } from '$lib/app/AppContainer';
 import { celebrateDone } from '$lib/ui/components/celebrate';
 import type { ProjectId, SpaceId, TaskId } from '$lib/data/ids';
 import type { NoteHeader } from '$lib/data/notes/Note';
-import type { Place } from '$lib/data/places/Place';
 import type { Project } from '$lib/data/projects/Project';
 import { DEFAULT_SETTINGS, type AppSettings } from '$lib/data/settings/AppSettings';
 import type { Space } from '$lib/data/spaces/Space';
@@ -37,7 +36,7 @@ export interface CalendarUiState {
 	selected: TaskDetailState | null;
 	settings: AppSettings;
 	/** What the editor of the task picked chooses from. */
-	all: { tasks: Task[]; spaces: Space[]; projects: Project[]; places: Place[]; notes: NoteHeader[] };
+	all: { tasks: Task[]; spaces: Space[]; projects: Project[]; notes: NoteHeader[] };
 }
 
 const MODE_KEY = 'pallino.calendarMode';
@@ -66,7 +65,6 @@ export class CalendarViewModel {
 	private tasks: Task[] = [];
 	private spaces: Space[] = [];
 	private projects: Project[] = [];
-	private places: Place[] = [];
 	private notes: NoteHeader[] = [];
 	private others: OthersTasks = NO_OTHERS;
 	private settings: AppSettings = DEFAULT_SETTINGS;
@@ -96,7 +94,7 @@ export class CalendarViewModel {
 			projectNames: new Map(),
 			selected: null,
 			settings: DEFAULT_SETTINGS,
-			all: { tasks: [], spaces: [], projects: [], places: [], notes: [] }
+			all: { tasks: [], spaces: [], projects: [], notes: [] }
 		};
 		const got = (bit: number, assign: () => void) => {
 			assign();
@@ -108,11 +106,7 @@ export class CalendarViewModel {
 			app.spaces.observeSpaces().subscribe((v) => got(1, () => (this.spaces = v))),
 			app.projects.observeProjects().subscribe((v) => got(2, () => (this.projects = v))),
 			app.settings.observeSettings().subscribe((v) => got(3, () => (this.settings = v))),
-			// the places and the notes, for the task picked and its editor: the calendar doesn't wait for them
-			app.places.observePlaces().subscribe((v) => {
-				this.places = v;
-				this.compute();
-			}),
+			// the notes, for the task picked and its editor: the calendar doesn't wait for them
 			app.notes.observeNoteHeaders().subscribe((v) => {
 				this.notes = v;
 				this.compute();
@@ -217,7 +211,7 @@ export class CalendarViewModel {
 	}
 
 	addSubtask(parent: Task, text: string) {
-		const p = parseTask(text, this.places.map((x) => x.name), this.app.clock.now(), this.settings.dayParts);
+		const p = parseTask(text, this.app.clock.now(), this.settings.dayParts);
 		return this.app.tasks.add({ ...p.toTask(parent.space), parentId: parent.id }, p.projectToken);
 	}
 
@@ -274,7 +268,7 @@ export class CalendarViewModel {
 			projectNames: new Map(this.projects.map((p) => [p.id, p.name])),
 			selected: this.detail(),
 			settings: this.settings,
-			all: { tasks: this.tasks, spaces: this.spaces, projects: this.projects, places: this.places, notes: this.notes }
+			all: { tasks: this.tasks, spaces: this.spaces, projects: this.projects, notes: this.notes }
 		};
 	}
 

@@ -1,13 +1,13 @@
 <script lang="ts">
-	import { onDestroy, onMount, tick, untrack } from 'svelte';
-	import { goto, pushState, replaceState } from '$app/navigation';
+	import { onDestroy, tick, untrack } from 'svelte';
+	import { afterNavigate, goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { createVirtualizer } from '@tanstack/svelte-virtual';
 	import { measureLater } from '$lib/ui/components/measureLater';
 	import type { NoteId } from '$lib/data/ids';
 	import type { NoteHeader } from '$lib/data/notes/Note';
-	import { sameFilters, suggestedName, type SavedNoteFilter } from '$lib/data/settings/SavedNoteFilters';
-	import { NO_NOTE_FILTERS, NOTE_CONTENT_LABELS, NO_TAG, type NoteContent, type NoteFilters } from '$lib/logic/notes/NoteFilters';
+	import { suggestedName, type SavedNoteFilter } from '$lib/data/settings/SavedNoteFilters';
+	import { anyInTab, NO_NOTE_FILTERS, NOTE_CONTENT_LABELS, NO_TAG, type NoteContent, type NoteFilters } from '$lib/logic/notes/NoteFilters';
 	import { NO_PROJECT } from '$lib/logic/tasks/TaskFilters';
 	import BackToTop from '$lib/ui/components/BackToTop.svelte';
 	import Chip from '$lib/ui/components/Chip.svelte';
@@ -16,11 +16,10 @@
 	import ContextMenu, { menuTarget, type ContextMenuState } from '$lib/ui/components/ContextMenu.svelte';
 	import { longPress, underHeld, type Hold } from '$lib/ui/components/longPress';
 	import Dialog from '$lib/ui/components/Dialog.svelte';
-	import Icon from '$lib/ui/components/Icon.svelte';
 	import MoreMenu from '$lib/ui/components/MoreMenu.svelte';
 	import PageHeader from '$lib/ui/components/PageHeader.svelte';
 	import { shell } from '$lib/ui/context';
-	import { kindParam, noteHref, notesOpenFull, scopeFrom, sectionHref, type NoteKind } from '$lib/ui/navigation';
+	import { kindParam, noteHref, scopeFrom, sectionHref, type NoteKind } from '$lib/ui/navigation';
 	import { phone, titleGone } from '$lib/ui/phone.svelte';
 	import { spaceStyle } from '$lib/ui/theme/palettes';
 	import { importNoteFiles, NOTE_FILES } from './importNotes';
@@ -39,7 +38,6 @@
 	/** This screen, to the model: another list screen may come before this one has gone. */
 	const me = {};
 
-	// the same words again (a note closed over the list gives the page the same address) aren't another list
 	const search = $derived(page.url.search);
 	const searchParams = $derived(new URLSearchParams(search));
 	const scope = $derived(scopeFrom({ searchParams }));
@@ -56,9 +54,7 @@
 	/** The list shown (kind, scope, filters): where it was scrolled to is kept under it. */
 	let listKey = untrack(() => search);
 	$effect(() => {
-		// a note over it that has the whole page: nobody sees the list, it waits as when another page is shown
-		if (covered) vm.hide(me);
-		else vm.show(me, kind, scope, quick);
+		vm.show(me, kind, scope, quick);
 		listKey = search;
 	});
 	onDestroy(() => vm.hide(me));
@@ -70,10 +66,23 @@
 		else url.searchParams.set(key, value);
 		void goto(url.pathname + url.search, { replaceState: true, keepFocus: true, noScroll: true });
 	}
-	const flip = (key: string, on: boolean) => setParam(key, on ? null : '1');
 	const ANY_TAG = '\u0000';
 
-	/** The checklist filter; "With unchecked items" is the header's button too, and one of the two says it. */
+	/** Switch between Notes and Bookmarks; bookmarks don't have checklists. */
+	function pickKind(next: NoteKind) {
+		if (next === kind) return;
+		const url = new URL(page.url);
+		const param = kindParam(next);
+		if (param == null) url.searchParams.delete('kind');
+		else url.searchParams.set('kind', param);
+		if (next === 'bookmarks') {
+			url.searchParams.delete('content');
+			url.searchParams.delete('open');
+		}
+		void goto(url.pathname + url.search, { replaceState: true, keepFocus: true, noScroll: true });
+	}
+
+	/** The checklist filter. */
 	function setContent(content: NoteContent) {
 		const url = new URL(page.url);
 		url.searchParams.delete('open');
@@ -84,7 +93,7 @@
 
 	// ---- the filters kept: Notes' own, the archive and the templates have none ----
 	const keeps = $derived(!quick.templates && !quick.archived);
-	const KIND_PARAM: Record<NoteFilters['kind'], string | null> = { Any: null, Text: 'notes', Bookmarks: 'bookmarks' };
+	const KIND_PARAM: Record<NoteFilters['kind'], string | null> = { Any: null, Text: null, Bookmarks: 'bookmarks' };
 
 	/** Shows what [f] lets through, in the space and the project shown. */
 	function applyFilters(f: NoteFilters) {
@@ -93,13 +102,12 @@
 		put('kind', KIND_PARAM[f.kind]);
 		put('pinned', f.pin === 'Any' ? null : f.pin === 'Pinned' ? '1' : '0');
 		put('tag', f.tag);
-		// "With unchecked items" is the header's button too
-		put('open', f.content === 'Open' ? '1' : null);
-		put('content', f.content === 'Any' || f.content === 'Open' ? null : f.content);
+		put('open', null);
+		put('content', f.content === 'Any' ? null : f.content);
 		void goto(url.pathname + url.search, { replaceState: true, keepFocus: true, noScroll: true });
 	}
-	// what is kept isn't the project: with nothing else chosen there is nothing to keep, and one kept isn't kept again
-	const canKeep = $derived(keeps && s.applied == null && !sameFilters(s.filters, NO_NOTE_FILTERS));
+	// what is kept isn't the tab or the project: with nothing else chosen there is nothing to keep, and one kept isn't kept again
+	const canKeep = $derived(keeps && s.applied == null && anyInTab(s.filters));
 	/** A filter being named: kept from what is applied, or one of those kept renamed. */
 	let naming = $state.raw<'new' | SavedNoteFilter | null>(null);
 
@@ -118,74 +126,16 @@
 		if (undo) toast(`“${f.name}” deleted`, undo);
 	}
 
-	// ---- a note over the list, on the computer: in the quick view, or with the whole page ----
-	/** In the history's state: the list stays the page, the browser's Back closes the note. */
-	const over = $derived(phone.current ? null : (page.state.note ?? null));
-	// in the view the last note was left in, unless the history says which (its switch: NotePane)
-	const covered = $derived(over != null && (over.full ?? notesOpenFull()));
-	const overId = $derived(over?.id ?? null);
-	/**
-	 * The note of the quick view, kept while the view goes: its parts read it one last time on their way out, after a
-	 * window made as narrow as a phone has taken [over] away (Firefox: they did, and the page stopped).
-	 */
-	let lastOverId: NoteId | null = null;
-	const shownId = $derived.by(() => (overId ? (lastOverId = overId) : lastOverId));
-	// a window made as narrow as a phone: there a note is a page of its own
-	$effect(() => {
-		if (phone.current && page.state.note) void goto(noteHref(page.state.note.id), { replaceState: true });
-	});
+	function openNote(id: NoteId, edit = false) {
+		void goto(noteHref(id, edit ? { edit: '1' } : {}), { state: { fromNotes: true } });
+	}
 
-	function openNote(id: NoteId) {
-		pushState(noteHref(id), { note: { id, below: true } });
-	}
-	function setFull(full: boolean) {
-		if (over) replaceState(noteHref(over.id), { note: { id: over.id, full, below: over.below } });
-	}
-	/** A step back is on its way: asked twice, it would leave the list too. */
-	let closing = false;
-	function closeNote() {
-		if (!over || closing) return;
-		if (!over.below) return replaceState(page.url, {});
-		closing = true;
-		history.back();
-	}
-	// closed, its card has the keyboard again
-	let opened: NoteId | null = null;
-	$effect(() => {
-		const id = overId;
-		closing = false;
-		const was = opened;
-		opened = id;
-		if (id || !was) return;
+	afterNavigate(({ from }) => {
+		const id = from?.params?.id;
+		if (!id || !from.url.pathname.startsWith('/note/')) return;
 		void tick().then(() => {
-			if (document.activeElement === document.body) scrollEl?.querySelector<HTMLElement>(`[data-note="${CSS.escape(was)}"]`)?.focus({ preventScroll: true });
+			if (document.activeElement === document.body) scrollEl?.querySelector<HTMLElement>(`[data-note="${CSS.escape(id)}"]`)?.focus({ preventScroll: true });
 		});
-	});
-
-	/** Its title is the tab's, and its space's colour is around it. */
-	let headers = $state.raw<NoteHeader[]>([]);
-	$effect(() => {
-		if (overId) return app.notes.observeNoteHeaders().subscribe((v) => (headers = v));
-	});
-	const overNote = $derived(overId ? headers.find((n) => n.id === overId) : undefined);
-
-	// its code comes apart from the list's, when the list is at rest: before the first click, usually
-	let QuickView = $state.raw<typeof import('./NoteQuickView.svelte').default | null>(null);
-	const loadQuickView = () =>
-		import('./NoteQuickView.svelte').then(
-			(m) => (QuickView = m.default),
-			() => {
-				// not here (a new version, no network): its page, from the server
-				if (over) location.reload();
-			}
-		);
-	$effect(() => {
-		if (overId && !QuickView) void loadQuickView();
-	});
-	onMount(() => {
-		if (phone.current) return;
-		const timer = setTimeout(() => void loadQuickView(), 1500);
-		return () => clearTimeout(timer);
 	});
 
 	// ---- a grid of cards, drawn a row at a time where it is seen ----
@@ -269,9 +219,6 @@
 		const row = rows[Number(at.el.closest<HTMLElement>('[data-index]')?.dataset.index)];
 		const n = row?.kind === 'cards' ? row.notes.find((x) => x.id === at.el.dataset.note) : undefined;
 		if (!n) return false;
-		// over the list on the computer; a page of its own on a phone, as a tap opens it
-		const over = (edit: boolean) =>
-			phone.current ? goto(noteHref(n.id, edit ? { edit: '1' } : {})) : pushState(noteHref(n.id), { note: { id: n.id, below: true, edit } });
 		menuOf = n.id;
 		menu = {
 			x: at.x,
@@ -279,8 +226,8 @@
 			label: n.title,
 			style: spaceStyle(s.spaces.get(n.space)),
 			items: [
-				{ label: 'Open', icon: 'noteDoc', onclick: () => over(false) },
-				{ label: 'Edit', icon: 'edit', onclick: () => over(true) },
+				{ label: 'Open', icon: 'noteDoc', onclick: () => openNote(n.id) },
+				{ label: 'Edit', icon: 'edit', onclick: () => openNote(n.id, true) },
 				...(phone.current ? [] : [{ label: 'Open in a new tab', icon: 'expand', onclick: () => void window.open(noteHref(n.id), '_blank') }]),
 				{ kind: 'rule' },
 				...(n.type === 'template'
@@ -333,9 +280,8 @@
 		creating = making;
 		filtersOpen = true;
 	}
-	const ADD_MODE = { all: 'note', notes: 'note', bookmarks: 'bookmark' } as const;
+	const ADD_MODE = { notes: 'note', bookmarks: 'bookmark' } as const;
 	const KINDS: { id: NoteKind; label: string; icon: string }[] = [
-		{ id: 'all', label: 'All', icon: 'all' },
 		{ id: 'notes', label: 'Notes', icon: 'notes' },
 		{ id: 'bookmarks', label: 'Bookmarks', icon: 'bookmark' }
 	];
@@ -343,11 +289,9 @@
 	const keep = $derived({ kind: kindParam(kind), archived: quick.archived ? '1' : null, templates: quick.templates ? '1' : null });
 	const filterCount = $derived(
 		(quick.tag != null ? 1 : 0) +
-			(quick.content !== 'Any' ? 1 : 0) +
-			(quick.unpinned ? 1 : 0) +
-			(quick.project != null && !scope.inbox ? 1 : 0) +
-			// on a phone these two are in Filters only
-			(phone.current ? (quick.pinned ? 1 : 0) + (quick.open ? 1 : 0) : 0)
+			(quick.content !== 'Any' || quick.open ? 1 : 0) +
+			(quick.pinned || quick.unpinned ? 1 : 0) +
+			(quick.project != null && !scope.inbox ? 1 : 0)
 	);
 
 	// ---- the header of a phone, its title going as the notes scroll ----
@@ -373,9 +317,9 @@
 		}
 	}
 	const more = $derived([
-		{ label: 'Import', icon: 'upload', onclick: () => importInput?.click() },
-		...(phone.current ? [{ label: asList ? 'Show as grid' : 'Show as list', icon: asList ? 'grid' : 'rows', onclick: () => setLayout(!asList) }] : []),
-		...(phone.current
+		...(keeps ? [{ label: 'Import', icon: 'upload', onclick: () => importInput?.click() }] : []),
+		{ label: asList ? 'Show as grid' : 'Show as list', icon: asList ? 'grid' : 'rows', onclick: () => setLayout(!asList) },
+		...(phone.current && keeps
 			? [
 					{ label: 'Templates', icon: 'template', href: sectionHref('notes', scope, { templates: '1' }) },
 					{ label: 'Archive', icon: 'archive', href: sectionHref('notes', scope, { archived: '1' }) }
@@ -392,13 +336,13 @@
 	}
 </script>
 
-<svelte:head><title>{overNote?.title ?? (kind === 'bookmarks' ? 'Bookmarks' : 'Notes')} · Pallino</title></svelte:head>
+<svelte:head><title>{kind === 'bookmarks' ? 'Bookmarks' : 'Notes'} · Pallino</title></svelte:head>
 
 {#snippet savedFilters()}
 	<SavedFilters
 		saved={s.saved}
 		applied={s.applied}
-		onpick={(f) => applyFilters(f.id === s.applied?.id ? NO_NOTE_FILTERS : f.filters)}
+		onpick={(f) => applyFilters(f.id === s.applied?.id ? { ...NO_NOTE_FILTERS, kind: s.filters.kind } : f.filters)}
 		onrename={(f) => (naming = f)}
 		ondelete={deleteFilter}
 		onnew={() => openFilters(true)}
@@ -418,7 +362,7 @@
 	}}
 />
 
-<div class="list" class:covered inert={over != null}>
+<div class="list">
 	<PageHeader title={s.title} subtitle={s.loaded ? s.subtitle : ''} {collapsed} more={phone.current && !quick.templates && !quick.archived ? more : []}>
 		{#snippet tabs()}
 			{#if quick.templates}
@@ -426,10 +370,10 @@
 			{:else}
 				{#each KINDS as k (k.id)}
 					<Chip
-						icon={k.id === 'all' ? undefined : k.icon}
+						icon={k.icon}
 						pressed={kind === k.id}
 						count={s.loaded ? s.kinds[k.id] : undefined}
-						onclick={() => setParam('kind', kindParam(k.id))}>{k.label}</Chip
+						onclick={() => pickKind(k.id)}>{k.label}</Chip
 					>
 				{/each}
 				{#if keeps && !phone.current}<span class="sep"></span>{@render savedFilters()}{/if}
@@ -442,17 +386,8 @@
 					<Chip round icon="close" label={quick.templates ? 'Close templates' : 'Close the archive'} onclick={() => goto(sectionHref('notes', scope))} />
 				{/if}
 			{:else}
-				{#if !quick.templates}
-					<Chip icon="pin" pressed={quick.pinned} onclick={() => flip('pinned', quick.pinned)}>Pinned</Chip>
-					{#if kind !== 'bookmarks'}<Chip icon="listCheck" pressed={quick.open} onclick={() => flip('open', quick.open)}>With unchecked items</Chip>{/if}
-				{/if}
-				<div class="views" role="group" aria-label="Show notes as">
-					<button aria-pressed={!asList} title="As cards" onclick={() => setLayout(false)}><Icon name="grid" size={18} />Grid</button>
-					<button aria-pressed={asList} title="One note per row" onclick={() => setLayout(true)}><Icon name="rows" size={18} />List</button>
-				</div>
 				<Chip solid icon="filters" badge={filterCount} onclick={() => openFilters(false)}>Filters</Chip>
-				<!-- a note over the list has a menu of its own, More -->
-				{#if keeps}<MoreMenu label="Notes menu" items={more} />{/if}
+				<MoreMenu label="Notes menu" items={more} />
 			{/if}
 		{/snippet}
 		{#snippet rows()}
@@ -480,7 +415,7 @@
 								? 'No templates here yet: make one with New template, or save a note as a template from its menu.'
 								: quick.archived
 									? 'Nothing archived. A note you archive waits here, out of the way.'
-									: `No ${kind === 'all' ? 'notes' : kind} here yet.`}
+									: `No ${kind} here yet.`}
 					</p>
 					{#if quick.templates}<button onclick={newTemplate}>New template</button>
 					{:else if !quick.archived}<button onclick={() => openAdd(ADD_MODE[kind])}>Add one</button>{/if}
@@ -503,7 +438,7 @@
 											project={n.projectId ? s.projects.get(n.projectId) : undefined}
 											showSpace={scope.space == null}
 											armed={n.id === armed}
-											onopen={phone.current ? undefined : openNote}
+											onopen={openNote}
 										/>
 									</div>
 								{:else}
@@ -515,7 +450,7 @@
 											project={n.projectId ? s.projects.get(n.projectId) : undefined}
 											showSpace={scope.space == null}
 											armed={n.id === armed}
-											onopen={phone.current ? undefined : openNote}
+											onopen={openNote}
 										/>
 									{/each}
 								</div>
@@ -550,19 +485,6 @@
 	/>
 {/if}
 
-{#if over && QuickView && shownId}
-	{#key shownId}
-		<QuickView
-			id={shownId}
-			space={overNote ? (s.spaces.get(overNote.space) ?? null) : null}
-			full={covered}
-			startEditing={over?.edit}
-			onfull={setFull}
-			onclose={closeNote}
-		/>
-	{/key}
-{/if}
-
 <Dialog open={filtersOpen} label={creating ? 'New filter' : 'Filters'} onclose={() => (filtersOpen = false)} width={540}>
 	<div class="sheet" style={s.space ? `${spaceStyle(s.space)};--pick:var(--main);--on-pick:#fff` : undefined}>
 		<header>
@@ -570,7 +492,6 @@
 			<button class="reset" onclick={() => goto(sectionHref('notes', scope, keep), { replaceState: true })}>Reset</button>
 		</header>
 		{#if !quick.templates}
-			<Choices title="Type" value={kind} choices={KINDS.map((k) => ({ value: k.id, label: k.id === 'all' ? 'Any' : k.label }))} onpick={(v) => setParam('kind', kindParam(v))} />
 			<Choices
 				title="Pinned"
 				value={quick.pinned ? '1' : quick.unpinned ? '0' : ''}
@@ -629,7 +550,7 @@
 	{@const renamed = naming === 'new' ? null : naming}
 	<FilterNameDialog
 		title={renamed ? 'Rename filter' : 'Save filter'}
-		name={renamed?.name ?? suggestedName(s.filters)}
+		name={renamed?.name ?? suggestedName({ ...s.filters, kind: 'Any' })}
 		taken={s.savedNames.filter((n) => n !== renamed?.name)}
 		replaces={!renamed}
 		onsave={nameFilter}
@@ -638,12 +559,8 @@
 {/if}
 
 <style>
-	/* the header and the page are the frame's: this is only what a note over them keeps the keyboard from */
 	.list {
 		display: contents;
-	}
-	.list.covered {
-		visibility: hidden;
 	}
 	.panel {
 		flex-direction: column;
@@ -685,36 +602,6 @@
 		margin-left: auto;
 		margin-right: auto;
 		padding-left: 4px;
-	}
-	/* the views of the header (Grid, List), as Tasks' List and Board */
-	.views {
-		height: 36px;
-		padding: 2px;
-		border-radius: 999px;
-		border: 1px solid var(--frame-outline);
-		display: flex;
-		gap: 2px;
-	}
-	.views button {
-		height: 30px;
-		padding: 0 13px 0 10px;
-		border: 0;
-		border-radius: 999px;
-		background: transparent;
-		color: var(--frame-title);
-		font-size: 14px;
-		font-weight: 500;
-		display: flex;
-		align-items: center;
-		gap: 6px;
-	}
-	.views button:hover {
-		background: var(--frame-hover);
-	}
-	.views button[aria-pressed='true'] {
-		background: var(--frame-pill);
-		color: var(--frame-on-pill);
-		font-weight: 700;
 	}
 	/* the cards of a row are as tall as its tallest: no holes between one row and the next */
 	.grid {

@@ -38,6 +38,17 @@ describe('a draft written down as the page went', () => {
 		expect(draftFate(draft(), { title: 'Passport', body: 'Renew it.\nTyped last' })).toBe('saved');
 	});
 
+	it('recovers the last keys if the previous save landed while the tab closed', () => {
+		const store = memoryStorage();
+		const middle = { title: 'Passport', body: 'Renew it. Typed' };
+		keepDraft(store, 'n', draft({ pending: { title: middle.title, hash: textHash(middle.body) } }));
+		const d = readDrafts(store).n;
+		expect(draftFate(d, BEFORE)).toBe('write');
+		expect(draftFate(d, middle)).toBe('write');
+		expect(draftFate(d, { ...middle, title: 'Different' })).toBe('older');
+		expect(draftFate(d, { ...middle, body: 'Another tab' })).toBe('older');
+	});
+
 	it('never takes the place of something newer: the note changed another way since', () => {
 		expect(draftFate(draft(), { title: 'Passport', body: 'Renew it. Written on the phone.' })).toBe('older');
 		expect(draftFate(draft(), { title: 'Renamed', body: BEFORE.body })).toBe('older');

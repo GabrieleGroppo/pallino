@@ -57,6 +57,13 @@ function partsOf(line: string): Parts | null {
 	return m ? { indent: m[1], mark: m[2], space: m[3] ?? '', tick: m[4] ?? '', words: m[5] ?? '' } : null;
 }
 
+/** Enter on an empty item leaves its enclosing quote or callout intact. */
+export function emptyItemStart(line: string): number | null {
+	const start = /^(?: {0,3}>[ \t]?)+/.exec(line)?.[0].length ?? 0;
+	const item = partsOf(line.slice(start));
+	return item && !item.words.trim() ? start : null;
+}
+
 /** It has a box. */
 export function isTodo(item: NoteListItem): boolean {
 	return (partsOf(item.lines[0])?.tick ?? '') !== '';

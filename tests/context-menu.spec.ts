@@ -140,13 +140,12 @@ test.describe('The right click on a note', () => {
 		await expect(card(page)).toHaveCount(1);
 	});
 
-	test('Edit opens it over the list, in the editor', async ({ page }) => {
+	test('Edit opens the full page ready to write', async ({ page }) => {
 		await start(page);
 		await page.goto('/notes');
 		await card(page).click({ button: 'right' });
 		await menu(page, 'Passport renewal').getByRole('menuitem', { name: 'Edit', exact: true }).click();
-		const quick = page.getByRole('dialog', { name: 'Quick view' });
-		await expect(quick.getByRole('article', { name: 'Passport renewal' })).toBeVisible();
-		await expect(quick.locator('.cm-editor')).toBeVisible();
+		await expect(page.getByRole('article', { name: 'Passport renewal' })).toBeVisible();
+		await expect(page.locator('.cm-content')).toBeFocused();
 	});
 });

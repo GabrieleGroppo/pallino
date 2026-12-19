@@ -14,6 +14,7 @@ import { dropDraft, keepDraft, localDrafts, textHash } from './draftJournal';
 export interface NoteUiState {
 	loaded: boolean;
 	missing: boolean;
+	saveFailed: boolean;
 	note: Note | null;
 	/** The text as it is being written (ahead of the database by a moment). */
 	body: string;
@@ -37,6 +38,7 @@ export class NoteViewModel {
 	uiState = $state.raw<NoteUiState>({
 		loaded: false,
 		missing: false,
+		saveFailed: false,
 		note: null,
 		body: '',
 		title: '',
@@ -66,7 +68,8 @@ export class NoteViewModel {
 	private saving: { title?: string; body?: string } | null = null;
 	/** The title as it was last typed here: the note's own is trimmed, the field keeps its space while one writes. */
 	private typedTitle: string | null = null;
-	private savesUnderway = 0;
+	private inFlight: Promise<boolean> | null = null;
+	private saveFailed = false;
 	private timer: ReturnType<typeof setTimeout> | null = null;
 	private seen = 0;
 	private dirty = false;
@@ -124,8 +127,8 @@ export class NoteViewModel {
 	async dispose() {
 		clearInterval(this.clockTimer);
 		this.stops.forEach((s) => s());
-		await this.flush();
-		if (this.dirty) await this.app.notes.commit(this.id);
+		this.journal();
+		await this.finishEditing();
 	}
 
 	/**
@@ -133,17 +136,26 @@ export class NoteViewModel {
 	 * at once, and the save starts without waiting for the 350 ms.
 	 */
 	private leaving() {
+		this.journal();
+		void this.flush();
+	}
+
+	private journal() {
 		const n = this.note;
 		const d = { ...this.saving, ...this.draft };
 		if (!n || (d.body == null && d.title == null)) return;
-		keepDraft(localDrafts(), this.id, { ...this.written(n, d), baseTitle: n.title, baseBody: textHash(n.body), at: Date.now() });
-		void this.flush();
+		// A tab can close after the first save lands but before the last keys reach SQLite.
+		const pending = this.saving && this.written(n, this.saving);
+		keepDraft(localDrafts(), this.id, {
+			...this.written(n, d), baseTitle: n.title, baseBody: textHash(n.body), at: Date.now(),
+			pending: pending ? { title: pending.title, hash: textHash(pending.body) } : undefined
+		});
 	}
 
 	/** The title and text [d] makes of note [n]: an empty title is the text's, and follows it. */
 	private written(n: Note, d: { title?: string; body?: string }): { title: string; body: string } {
 		const body = d.body ?? n.body;
-		const title = d.title == null ? n.title : d.title.trim() === '' ? autoTitle(n.type, body) : d.title.trim();
+		const title = d.title == null && !hasAutoTitle(n) ? n.title : d.title?.trim() || autoTitle(n.type, body);
 		return { title, body };
 	}
 
@@ -171,11 +183,12 @@ export class NoteViewModel {
 	/** Leaving the editor: what was written is saved, and its #tags and &project settle. */
 	async finishEditing() {
 		this.typedTitle = null;
-		await this.flush();
-		if (this.dirty) {
+		if (!(await this.flush())) return false;
+		if (this.dirty && this.draft.body == null && this.draft.title == null) {
 			this.dirty = false;
 			await this.app.notes.commit(this.id);
 		}
+		return true;
 	}
 
 	private schedule() {
@@ -185,28 +198,43 @@ export class NoteViewModel {
 		this.compute();
 	}
 
-	async flush() {
+	/** Serialize writes so a title-only edit cannot write an older body back over the last keys. */
+	async flush(): Promise<boolean> {
 		if (this.timer) clearTimeout(this.timer);
 		this.timer = null;
+		while (this.inFlight) {
+			if (!(await this.inFlight)) return false;
+		}
 		const n = this.note;
 		const d = this.draft;
-		if (!n || (d.body == null && d.title == null)) return;
+		if (!n || (d.body == null && d.title == null)) return true;
 		this.draft = {};
-		this.saving = { ...this.saving, ...d };
-		this.savesUnderway++;
+		this.saving = d;
+		this.inFlight = this.save(n, d).finally(() => {
+			this.inFlight = null;
+			this.saving = null;
+			this.compute();
+		});
+		return this.inFlight;
+	}
+
+	private async save(n: Note, d: { title?: string; body?: string }): Promise<boolean> {
 		const written = this.written(n, d);
 		try {
-			// written at once, from the note this page has: no reading it first
 			const saved = await this.app.notes.update({ ...n, ...written }, n);
-			// the note is now what was written: the database gives it back a moment later, and until then the one before
-			// must not come back on the page (the editor would take it, and save it over what was written)
-			if (saved && this.note) this.note = { ...this.note, title: saved.title, body: saved.body };
-			// in the database: the journal can let it go, unless a newer draft was written down meanwhile
-			dropDraft(localDrafts(), this.id, written);
-		} finally {
-			if (--this.savesUnderway === 0) this.saving = null;
-			this.compute();
+			if (saved) {
+				if (this.note) this.note = { ...this.note, title: saved.title, body: saved.body };
+				this.saveFailed = false;
+				dropDraft(localDrafts(), this.id, written);
+				return true;
+			}
+		} catch {
+			// A refused write has the same recovery path as a missing acknowledgement.
 		}
+		this.draft = { ...d, ...this.draft };
+		this.saveFailed = true;
+		this.journal();
+		return false;
 	}
 
 	togglePin() {
@@ -214,12 +242,14 @@ export class NoteViewModel {
 		if (n) void this.app.notes.setPinned(n.id, !n.pinned);
 	}
 
-	archive(archived: boolean) {
-		return this.app.notes.archive(this.id, archived);
+	async archive(archived: boolean) {
+		if (!(await this.flush())) return false;
+		await this.app.notes.archive(this.id, archived);
+		return true;
 	}
 
 	async delete(): Promise<number | null> {
-		if (this.timer) clearTimeout(this.timer);
+		if (!(await this.flush())) return null;
 		this.draft = {};
 		this.dirty = false;
 		dropDraft(localDrafts(), this.id);
@@ -227,14 +257,14 @@ export class NoteViewModel {
 	}
 
 	async toggleTodo(line: number) {
-		await this.flush();
+		if (!(await this.flush())) return;
 		const n = this.note;
 		if (n) await this.app.notes.toggleTodo({ ...n, body: this.draft.body ?? this.saving?.body ?? n.body }, line);
 	}
 
 	/** A list written again in [style], ticks, dots or numbers: the same items, in their order (ListDraft.style). */
 	async setListStyle(style: ListStyle) {
-		await this.flush();
+		if (!(await this.flush())) return;
 		const n = this.note;
 		if (!n || n.type !== 'list') return;
 		const body = this.draft.body ?? this.saving?.body ?? n.body;
@@ -243,13 +273,15 @@ export class NoteViewModel {
 	}
 
 	/** Puts the note in project [project] of its space, or in none. */
-	setProject(project: ProjectId | null) {
+	async setProject(project: ProjectId | null) {
+		if (!(await this.flush())) return;
 		const n = this.note;
 		if (n && n.projectId !== project && (project == null || this.projects.some((p) => p.id === project && p.space === n.space)))
 			void this.app.notes.update({ ...n, projectId: project }, n);
 	}
 
-	moveTo(space: SpaceId) {
+	async moveTo(space: SpaceId) {
+		if (!(await this.flush())) return;
 		const n = this.note;
 		if (n && n.space !== space) void this.app.notes.update({ ...n, space, projectId: null }, n);
 	}
@@ -294,6 +326,7 @@ export class NoteViewModel {
 		this.uiState = {
 			loaded: true,
 			missing: false,
+			saveFailed: this.saveFailed,
 			note: n,
 			body,
 			title,

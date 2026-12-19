@@ -64,7 +64,6 @@
 		if (reminders.length > 0) f.push({ icon: 'bell', label: 'Reminders', value: [...new Set(reminders)].join(', ') });
 		if (t.tags.length > 0) f.push({ icon: 'tag', label: 'Tags', value: t.tags.map((x) => `#${x}`).join(' ') });
 		if (t.who) f.push({ icon: 'person', label: 'Assigned to', value: t.who === ME ? 'You' : t.who });
-		if (t.location) f.push({ icon: 'place', label: 'Place', value: t.location });
 		if (t.recurrence) f.push({ icon: 'repeat', label: 'Repeat', value: recurrenceLabel(t.recurrence) });
 		if (detail.note) f.push({ icon: 'note', label: 'Note', value: detail.note.title, href: noteHref(detail.note.id) });
 		if (detail.subtasks.length > 0) {

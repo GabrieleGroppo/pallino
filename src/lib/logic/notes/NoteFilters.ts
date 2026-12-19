@@ -69,3 +69,8 @@ export function noteMatches(f: NoteFilters, note: NoteHeader, content: (note: No
 export function anyNoteFilter(f: NoteFilters): boolean {
 	return f.pin !== 'Any' || f.project != null || f.tag != null || f.content !== 'Any';
 }
+
+/** Something is chosen besides the tab of Notes ([kind]) and the project. */
+export function anyInTab(f: NoteFilters): boolean {
+	return f.pin !== 'Any' || f.tag != null || f.content !== 'Any';
+}

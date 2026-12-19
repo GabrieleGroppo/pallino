@@ -74,7 +74,6 @@
 		if (t.durationMinutes) f.push({ icon: 'hourglass', label: 'Duration', value: durationLabel(t.durationMinutes) });
 		if (t.tags.length > 0) f.push({ icon: 'tag', label: 'Tags', value: t.tags.map((x) => `#${x}`).join(' ') });
 		if (t.who) f.push({ icon: 'person', label: 'Assigned to', value: t.who === ME ? 'You' : t.who });
-		if (t.location) f.push({ icon: 'place', label: 'Place', value: t.location });
 		// what was written on Add, before AI tidied it (a task from a note keeps its words for Extract)
 		if (t.noteId == null && t.source.trim() !== '' && t.source !== t.title) f.push({ icon: 'sparkle', label: 'Written as', value: `“${t.source}”` });
 		if (t.recurrence) {

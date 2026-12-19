@@ -2,7 +2,6 @@ import type { AppContainer } from '$lib/app/AppContainer';
 import { celebrateDone } from '$lib/ui/components/celebrate';
 import type { NoteId, ProjectId, SpaceId, TaskId } from '$lib/data/ids';
 import type { NoteHeader } from '$lib/data/notes/Note';
-import type { Place } from '$lib/data/places/Place';
 import type { Project } from '$lib/data/projects/Project';
 import { DEFAULT_SETTINGS, settingsFromRows, type AppSettings } from '$lib/data/settings/AppSettings';
 import type { Space } from '$lib/data/spaces/Space';
@@ -65,7 +64,6 @@ export interface TasksUiState {
 	selected: TaskDetailState | null;
 	spaces: Space[];
 	projects: Project[];
-	places: Place[];
 	notes: NoteHeader[];
 	settings: AppSettings;
 	allTasks: Task[];
@@ -89,7 +87,6 @@ export class TasksViewModel {
 		selected: null,
 		spaces: [],
 		projects: [],
-		places: [],
 		notes: [],
 		settings: DEFAULT_SETTINGS,
 		allTasks: [],
@@ -99,7 +96,6 @@ export class TasksViewModel {
 	private tasks: Task[] = [];
 	private spaces: Space[] = [];
 	private projects: Project[] = [];
-	private places: Place[] = [];
 	private notes: NoteHeader[] = [];
 	private values: Record<string, string> = {};
 	private scope: Scope = { space: null, project: null };
@@ -127,16 +123,15 @@ export class TasksViewModel {
 			seen |= 1 << bit;
 			this.listDirty = true;
 			// the notes (for a task's link) can come after: the list doesn't wait for them
-			this.got = (seen & 0b101111) === 0b101111;
+			this.got = (seen & 0b10111) === 0b10111;
 			this.recompute();
 		};
 		this.stops.push(
 			app.tasks.observeTasks().subscribe((v) => got(0, () => (this.tasks = v))),
 			app.spaces.observeSpaces().subscribe((v) => got(1, () => (this.spaces = v))),
 			app.projects.observeProjects().subscribe((v) => got(2, () => (this.projects = v))),
-			app.places.observePlaces().subscribe((v) => got(3, () => (this.places = v))),
-			app.notes.observeNoteHeaders().subscribe((v) => got(4, () => (this.notes = v))),
-			app.settings.observeValues().subscribe((v) => got(5, () => (this.values = v)))
+			app.notes.observeNoteHeaders().subscribe((v) => got(3, () => (this.notes = v))),
+			app.settings.observeValues().subscribe((v) => got(4, () => (this.values = v)))
 		);
 	}
 
@@ -237,7 +232,7 @@ export class TasksViewModel {
 
 	addSubtask(parent: Task, text: string) {
 		const settings = settingsFromRows(this.values);
-		const p = parseTask(text, this.places.map((x) => x.name), this.app.clock.now(), settings.dayParts);
+		const p = parseTask(text, this.app.clock.now(), settings.dayParts);
 		return this.app.tasks.add({ ...p.toTask(parent.space), parentId: parent.id }, p.projectToken);
 	}
 
@@ -301,7 +296,6 @@ export class TasksViewModel {
 			selected,
 			spaces: this.spaces,
 			projects: this.projects,
-			places: this.places,
 			notes: this.notes,
 			settings,
 			allTasks: this.tasks,

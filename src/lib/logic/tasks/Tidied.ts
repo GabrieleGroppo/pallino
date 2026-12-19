@@ -16,7 +16,7 @@ import type { TaskReading } from './TaskTidyProtocol';
  */
 
 /** What the rules of Add and the AI can read differently in a task, and where they put it. */
-export type TaskField = 'Day' | 'Time' | 'Deadline' | 'DeadlineTime' | 'Priority' | 'Location' | 'Space' | 'Project';
+export type TaskField = 'Day' | 'Time' | 'Deadline' | 'DeadlineTime' | 'Priority' | 'Space' | 'Project';
 
 /**
  * A task as written on Add ([written]), read by the rules ([rules]) and by the AI ([ai]). Where the two agree, the AI
@@ -42,7 +42,6 @@ export class Tidied {
 		if (rules.deadline !== ai.deadline) d.push('Deadline');
 		if (rules.deadlineTime !== ai.deadlineTime) d.push('DeadlineTime');
 		if (rules.priority !== ai.priority) d.push('Priority');
-		if (place(rules.location) !== place(ai.location)) d.push('Location');
 		const sameSpace = same(rules.space, ai.space, sameSpaceName);
 		if (!sameSpace && aiSpace != null) d.push('Space');
 		// a project is of its space: another space is another project, even of the same name
@@ -91,9 +90,6 @@ export class Tidied {
 				case 'Priority':
 					t.prio = ai.priority ?? NO_PRIORITY;
 					break;
-				case 'Location':
-					t.location = ai.location ?? '';
-					break;
 				case 'Space':
 					// its project goes with it: the AI's in that space, or none
 					t.space = this.aiSpace ?? t.space;
@@ -118,10 +114,10 @@ export class Tidied {
 	 * Of the ways of putting the words, the first the rules read as the AI read the task is the one given (a time after a
 	 * deadline would be the deadline's, so it goes before); if none is, the first all the same: the chips show what it is.
 	 */
-	textOnAdd(places: string[], now: LocalDateTime, dayParts: DayParts = DEFAULT_DAY_PARTS): string {
+	textOnAdd(now: LocalDateTime, dayParts: DayParts = DEFAULT_DAY_PARTS): string {
 		const written = this.written;
 		const ai = this.ai;
-		const before = parseTask(written, places, now, dayParts);
+		const before = parseTask(written, now, dayParts);
 		const today = dayOfMoment(now);
 		const d = this.disagreements;
 		const moved = this.movesProject(true);
@@ -141,8 +137,6 @@ export class Tidied {
 						return deadlineChanged;
 					case 'Priority':
 						return d.includes('Priority');
-					case 'Place':
-						return d.includes('Location');
 					case 'Project':
 						return moved;
 					default:
@@ -163,7 +157,6 @@ export class Tidied {
 			if ((d.includes('Day') || (redate && dateChanged)) && ai.day != null) out.push(dayWord(ai.day, today));
 			if ((d.includes('Time') || (redate && dateChanged)) && ai.time != null) out.push(`at ${timeWord(ai.time)}`);
 			if (d.includes('Priority') && ai.priority != null && ai.priority >= 1 && ai.priority <= 3) out.push(prioMarks(ai.priority));
-			if (d.includes('Location') && ai.location != null) out.push(`at ${ai.location}`);
 			return out;
 		};
 		// a deadline last: a time after it would be its own
@@ -181,13 +174,13 @@ export class Tidied {
 				})
 			)
 		];
-		return ways.find((w) => this.readsAsAi(w, before, places, now, dayParts, moved)) ?? ways[0];
+		return ways.find((w) => this.readsAsAi(w, before, now, dayParts, moved)) ?? ways[0];
 	}
 
 	/** Whether [text], read by the rules, is the task as the AI read it: what it reads, and what the rules alone do. */
-	private readsAsAi(text: string, before: ParsedTask, places: string[], now: LocalDateTime, dayParts: DayParts, moved: boolean): boolean {
+	private readsAsAi(text: string, before: ParsedTask, now: LocalDateTime, dayParts: DayParts, moved: boolean): boolean {
 		const ai = this.ai;
-		const parse = parseTask(text, places, now, dayParts);
+		const parse = parseTask(text, now, dayParts);
 		const task = parse.toTask('' as SpaceId);
 		const was = before.toTask('' as SpaceId);
 		const read = readingOf(task);
@@ -202,7 +195,6 @@ export class Tidied {
 			read.deadline === ai.deadline &&
 			read.deadlineTime === deadlineTime &&
 			read.priority === ai.priority &&
-			place(read.location) === place(ai.location) &&
 			key(parse.projectToken) === key(project) &&
 			json(task.tags) === json(was.tags) &&
 			task.who === was.who &&
@@ -214,7 +206,7 @@ export class Tidied {
 }
 
 /** What the rules read in [task]: the reading the AI is given to check. */
-export function readingOf(task: Pick<NewTask, 'title' | 'day' | 'time' | 'deadline' | 'deadlineTime' | 'prio' | 'location'>): TaskReading {
+export function readingOf(task: Pick<NewTask, 'title' | 'day' | 'time' | 'deadline' | 'deadlineTime' | 'prio'>): TaskReading {
 	return {
 		title: task.title,
 		day: task.day,
@@ -222,18 +214,12 @@ export function readingOf(task: Pick<NewTask, 'title' | 'day' | 'time' | 'deadli
 		deadline: task.deadline,
 		deadlineTime: timeOf(task.deadlineTime),
 		priority: task.prio >= 1 && task.prio <= 3 ? task.prio : null,
-		location: task.location.trim() === '' ? null : task.location,
 		space: null,
 		project: null
 	};
 }
 
 const NO_PRIORITY = 4;
-
-function place(name: string | null): string | null {
-	const p = name?.trim().toLowerCase();
-	return p ? p : null;
-}
 
 function same(a: string | null, b: string | null, sameName: (a: string, b: string) => boolean): boolean {
 	return a == null || b == null ? a === b : sameName(a, b);

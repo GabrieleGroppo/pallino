@@ -2,7 +2,7 @@ import { AddReading, RepeatSchedule, TaskReminders } from '../../../../core/dist
 import { DEFAULT_DAY_PARTS } from '$lib/data/settings/AppSettings';
 import { emptyTask, type Recurrence, type Reminder, type RepeatUnit } from '$lib/data/tasks/Task';
 import { dateLabel, dateOf, isValidDate, lengthOfMonth, partsOf, weekdayName } from '../time';
-import type { TaskMark } from '../tasks/TaskLanguage';
+import { TaskParse, type TaskMark } from '../tasks/TaskLanguage';
 import type { TaskCore } from './TaskCore';
 
 const yearOf = (day: number) => partsOf(day).year;
@@ -53,9 +53,12 @@ export const kotlinCore: TaskCore = {
 			};
 		}
 	},
-	parse(text, places, now, parts = DEFAULT_DAY_PARTS) {
-		const p = new AddReading(text, places, now, parts.morning, parts.afternoon, parts.evening,
+	parse(text, now, parts = DEFAULT_DAY_PARTS) {
+		const p = new AddReading(text, [], now, parts.morning, parts.afternoon, parts.evening,
 			yearOf, calendarDay, dateLabel, weekday);
+		// The Android parser still extracts "at home" even with no saved places. Keep those
+		// words in the web title and use the same reading for highlights and shortcut edits.
+		if (p.location != null) return new TaskParse(text, now, parts);
 		const recurrence: Recurrence | null = p.unit == null ? null : {
 			unit: p.unit as RepeatUnit, interval: p.interval, fromCompletion: p.fromCompletion, anchorDay: null
 		};
@@ -68,11 +71,11 @@ export const kotlinCore: TaskCore = {
 			dateSet: p.dateSet, dateVal: p.dateVal, dateWord: p.dateWord ?? null, time: p.time ?? null,
 			prio: p.prio ?? null, prioVal: p.prioVal, projectToken: p.projectToken ?? null,
 			tags: p.tags, tagsWritten: p.tagsWritten, tagVal: p.tagVal,
-			who: p.who ?? null, whoVal: p.whoVal, location: p.location ?? null, locVal: p.locVal,
+			who: p.who ?? null, whoVal: p.whoVal,
 			deadlineSet: p.deadlineSet, deadlineWord: p.deadlineWord ?? null,
 			deadlineVal: p.deadlineVal, deadlineAt: p.deadlineAt ?? null,
 			reminders, chips: p.chips,
-			marks: p.marks.map(({mark, start, end}) => ({mark: mark as TaskMark, start, end})),
+			marks: p.marks.map(({ mark, start, end }) => ({ mark: mark as TaskMark, start, end })),
 			withDate: (word) => p.withDate(word),
 			withTime: (t) => p.withTime(t),
 			withoutDate: () => p.withoutDate(),
@@ -85,13 +88,12 @@ export const kotlinCore: TaskCore = {
 			withTag: (tag) => p.withTag(tag),
 			withoutTag: (tag) => p.withoutTag(tag),
 			withPerson: (mention) => p.withPerson(mention),
-			withPlace: (place) => p.withPlace(place),
 			toTask: (space) => ({
 				...emptyTask(space),
 				title: p.title, day: p.day ?? null, time: p.taskTime,
 				deadline: p.deadline ?? null, deadlineTime: p.deadlineTime, prio: p.prio ?? 4,
 				durationMinutes: p.durationMinutes ?? null, tags: p.tags,
-				who: p.assignedTo, location: p.locVal, reminders, recurrence
+				who: p.assignedTo, reminders, recurrence
 			})
 		};
 	}

@@ -1,7 +1,6 @@
 <script lang="ts">
 	import type { NoteId, ProjectId, SpaceId, TaskId } from '$lib/data/ids';
 	import type { NoteHeader } from '$lib/data/notes/Note';
-	import type { Place } from '$lib/data/places/Place';
 	import type { Project } from '$lib/data/projects/Project';
 	import type { Space } from '$lib/data/spaces/Space';
 	import { ME, capTags, type Recurrence, type Reminder, type RepeatUnit, type Task } from '$lib/data/tasks/Task';
@@ -19,7 +18,6 @@
 		task,
 		spaces,
 		projects,
-		places,
 		notes,
 		allTasks,
 		today,
@@ -29,7 +27,6 @@
 		task: Task;
 		spaces: Space[];
 		projects: Project[];
-		places: Place[];
 		notes: NoteHeader[];
 		allTasks: Task[];
 		today: number;
@@ -53,7 +50,6 @@
 	let duration = $state(t0.durationMinutes == null ? '' : String(t0.durationMinutes));
 	let who = $state(t0.who);
 	let tags = $state(t0.tags.map((x) => `#${x}`).join(' '));
-	let location = $state(t0.location);
 	let reminders = $state<Reminder[]>([...t0.reminders]);
 	let newReminder = $state('');
 	let customReminder = $state('');
@@ -117,7 +113,6 @@
 					.map((x) => x.replace(/^#/, '').trim())
 					.filter(Boolean)
 			),
-			location: location.trim(),
 			reminders,
 			recurrence: rule,
 			parentId: (parent || null) as TaskId | null,
@@ -178,10 +173,6 @@
 					{#each people as p (p.name)}<option value={p.name}>{p.name}{p.role ? ` · ${p.role}` : ''}</option>{/each}
 					{#if who && who !== ME && !people.some((p) => p.name === who)}<option value={who}>{who}</option>{/if}
 				</select></label
-			>
-			<label
-				>Place<input bind:value={location} list="known-places" placeholder="Home, Main library…" />
-				<datalist id="known-places">{#each places as p (p.id)}<option value={p.name}></option>{/each}</datalist></label
 			>
 			<label class="wide">Tags <span class="hint">(three at most)</span><input bind:value={tags} placeholder="#exam #thesis" /></label>
 			<fieldset class="wide">

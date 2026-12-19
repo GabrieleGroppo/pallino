@@ -67,7 +67,7 @@ export interface LiveLine {
 const commentRe = /<!--.*?(?:-->|$)/gu;
 
 /** Line [l] as it looks, with the links its note defines ([refs]). */
-export function liveLine(l: string, refs: References = NO_REFERENCES): LiveLine {
+export function liveLine(l: string, refs: References = NO_REFERENCES, titleAt = 0): LiveLine {
 	const out: LiveLine = { look: null, marks: [], spans: [], bullet: null, todo: null, quotes: [], formulas: [] };
 	if (l.trim() === '') return out;
 	const style = (from: number, to: number, look: Look, href?: string | null) => {
@@ -76,6 +76,10 @@ export function liveLine(l: string, refs: References = NO_REFERENCES): LiveLine 
 	const hide = (from: number, to: number) => {
 		if (from < to) out.marks.push([from, to]);
 	};
+	if (titleAt) {
+		inline(l.slice(titleAt), titleAt, refs, out, style, hide);
+		return out;
+	}
 	// what only says where a link goes is faint
 	if (isLinkDefinition(l)) {
 		style(0, l.length, 'faint');

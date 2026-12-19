@@ -13,6 +13,7 @@ export interface DrawnBlock {
 	level: number;
 	done: boolean;
 	marker: string;
+	imageWidth?: number;
 	segs: Seg[];
 	/** A quote's or callout's lines, each read; a code block's or formula's text as it is. */
 	lines?: Seg[][];
@@ -33,6 +34,7 @@ function draw(b: Block, refs: References): DrawnBlock {
 		segs: b.kind === 'Code' || b.kind === 'Math' || b.kind === 'Table' || b.kind === 'Quote' ? [] : inlineSegments(b.text, refs)
 	};
 	if (b.kind === 'Code' || b.kind === 'Math') out.raw = b.text;
+	if (b.imageWidth) out.imageWidth = b.imageWidth;
 	// a task: its id, and the title its line keeps for where the task isn't
 	if (b.kind === 'Task') {
 		out.marker = b.task ?? '';

@@ -1,12 +1,34 @@
 import { describe, expect, it } from 'vitest';
 import { parseBlocks } from './markdownBlocks';
-import { imageFiles, imageHash, imageHashes, imageLine, pictureExtension, pictureName, pictureType, unescapeCaption, withoutImages } from './noteImages';
+import { imageFiles, imageHash, imageHashes, imageLine, pictureExtension, pictureName, pictureType, resizePicture, unescapeCaption, withoutImages } from './noteImages';
+import { drawBlock, parseNote, referencesOf } from './preview';
 
 /* NoteImagesTest.kt and the pictures of MarkdownBlocksTest.kt. */
 
 const H = 'ab'.repeat(32);
 
 describe('pictures in a note', () => {
+	it('keeps widths per occurrence and the same original, even through the preview parser', () => {
+		const original = '  ' + imageLine(H + '.png', 'Drawings [1]') + '  ';
+		const small = resizePicture(original, 37.6);
+		const medium = resizePicture(small, 60);
+		const body = [small, medium, original].join('\n');
+		const parsed = parseNote(body);
+		expect(parsed.blocks.map((b) => drawBlock(b, referencesOf(parsed)).imageWidth)).toEqual([38, 60, undefined]);
+		expect(imageFiles(body)).toEqual([H + '.png']);
+		expect(withoutImages(small)).toBe('  Drawings [1]  ');
+		expect(resizePicture(medium, 100)).toBe(original);
+	});
+
+	it('limits the width, leaves arbitrary Markdown alone and never formats an image in a code sample', () => {
+		const original = imageLine(H + '.webp');
+		const small = resizePicture(original, -80);
+		expect(parseBlocks(small)[0].imageWidth).toBe(20);
+		expect(resizePicture(small, 112)).toBe(original);
+		expect(resizePicture('See ' + original, 50)).toBe('See ' + original);
+		expect(parseBlocks('~~~\n' + small + '\n~~~')[0]).toMatchObject({ kind: 'Code', text: small });
+	});
+
 	it('is a block alone on its line, its words the caption and its path the marker', () => {
 		const [b] = parseBlocks(`![A cat \\[asleep\\]](img/${H}.webp)`);
 		expect(b).toMatchObject({ kind: 'Image', text: 'A cat [asleep]', marker: `img/${H}.webp` });

@@ -76,7 +76,7 @@ test.describe('The bar of a note', () => {
 
 	test('a table, a link and a callout are ready to be written in, and drawn', async ({ page }) => {
 		await write(page, 'Before');
-		await button(page, 'Table').click();
+		await choose(page, 'More formatting', 'Table');
 		await page.keyboard.type('City');
 		expect(await lines(page)).toEqual(['Before', '', '| City | Column |', '| --- | --- |', '|  |  |', '']);
 		await page.keyboard.press('Control+End');
@@ -151,14 +151,14 @@ test.describe('The bar before its editor', () => {
 
 test.describe('On a phone', () => {
 	test.use({ viewport: { width: 360, height: 640 } });
-	test('the bar is one row on the screen, and scrolls', async ({ page }) => {
+	test('the bar fits one row on the screen', async ({ page }) => {
 		await write(page, 'one');
 		const box = (await bar(page).boundingBox())!;
 		expect(box.x).toBeGreaterThanOrEqual(0);
 		expect(box.x + box.width).toBeLessThanOrEqual(360);
 		expect(box.height).toBeLessThan(60);
 		expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
-		await button(page, 'Table').click();
+		await choose(page, 'More formatting', 'Table');
 		expect((await lines(page)).join('\n')).toContain('| Column | Column |');
 		// the list at the bar's end stays on the screen
 		await button(page, 'More formatting').click();
