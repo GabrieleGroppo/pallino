@@ -897,3 +897,16 @@ Prova su AVD temporaneo `Pixel_10` con il profilo ufficiale Pixel 10, API 37 e P
 Aggiunta offline di `Routine every day`, due completamenti e Undo del secondo. Dopo il riavvio
 la task compare una volta sola per domani. Controllati schermate e registro dei crash, nessun crash
 di Pallino. L’AVD temporaneo è stato eliminato insieme ai dati della prova.
+
+## Promemoria e scadenze condivisi (18 dicembre 2026)
+
+`logic/reminders/ReminderSchedule` in `:core` calcola gli orari locali, verifica il destinatario
+e distingue la scadenza con orario da quella che comprende tutto il giorno. `ReminderAlarms` ordina
+gli avvisi nel fuso corrente e conserva l’istante dell’ultimo controllo. Anche la rimozione dei
+promemoria trascorsi usa lo stesso fuso. I due allarmi di sistema condividono un solo controllo alla volta.
+
+Su AVD temporaneo `Pixel_10`, API 37 e Play debug 0.29.0 (35), una task offline delle 17:59 con
+scadenza alle 19 ha mantenuto i dati dopo arresto e riapertura dell’app. I promemoria assoluto e
+relativo delle 17:58 hanno prodotto una sola notifica visibile. Alle 17:59 l’avviso automatico
+l’ha sostituita. Verificati schermate, allarme successivo e registro dei crash. Nessun crash di
+Pallino. L’AVD e i dati di prova sono stati rimossi.

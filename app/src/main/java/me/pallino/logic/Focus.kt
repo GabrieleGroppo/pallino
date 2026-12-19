@@ -111,7 +111,7 @@ fun rank(t: Task, context: FocusContext = FocusContext()): Ranked {
     t.deadline?.let { date ->
         val d = daysFrom(context.now.toLocalDate(), date)
         val at = if (t.deadlineTime.isEmpty()) "" else " ${t.deadlineTime}"
-        val passed = d < 0 || (d == 0 && timeOf(t.deadlineTime)?.isBefore(context.now.toLocalTime()) == true)
+        val passed = t.deadlinePassed(context.now)
         when {
             passed -> { score += 60; reasons += "Deadline passed" }
             d == 0 -> { score += 55; reasons += "Deadline today$at" }

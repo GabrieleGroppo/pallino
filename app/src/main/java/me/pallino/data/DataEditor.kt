@@ -35,6 +35,7 @@ import me.pallino.logic.notes.fillTemplateDates
 import java.time.Clock
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.ZonedDateTime
 import me.pallino.data.settings.DayParts
 import me.pallino.data.settings.PomodoroLengths
 import me.pallino.data.settings.NoteFont
@@ -1769,11 +1770,11 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
      * Takes off the reminders set at a moment that has come: they have gone off. Ones before the task stay, and so do
      * those of someone else's task: they go off on their phone, which may not have shown them yet.
      */
-    fun dropPastReminders(now: LocalDateTime) {
+    fun dropPastReminders(now: ZonedDateTime) {
         var changed = false
         tasks.forEachIndexed { i, t ->
             if (!t.isYours) return@forEachIndexed
-            val left = t.reminders.filterNot { it is Reminder.At && !it.time.isAfter(now) }
+            val left = t.reminders.filterNot { it is Reminder.At && !it.time.atZone(now.zone).isAfter(now) }
             if (left.size != t.reminders.size) {
                 tasks[i] = t.copy(reminders = left)
                 changed = true

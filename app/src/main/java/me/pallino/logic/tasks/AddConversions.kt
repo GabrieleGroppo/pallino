@@ -32,12 +32,19 @@ internal val addCalendar = AddCalendar(
     weekdayName = { it.asDate().dayOfWeek.getDisplayName(TextStyle.FULL, Locale.ENGLISH) },
 )
 
+internal fun Double.asLocalMoment(): LocalDateTime {
+    val day = Math.floorDiv(toLong(), 1440L)
+    return LocalDate.ofEpochDay(day).atStartOfDay().plusMinutes(toLong() - day * 1440L)
+}
+
 internal fun CoreReminder.asReminder(): Reminder = when (this) {
     is CoreReminder.Before -> Reminder.Before(minutes)
-    is CoreReminder.At -> {
-        val day = Math.floorDiv(time.toLong(), 1440L)
-        Reminder.At(LocalDate.ofEpochDay(day).atStartOfDay().plusMinutes(time.toLong() - day * 1440L))
-    }
+    is CoreReminder.At -> Reminder.At(time.asLocalMoment())
+}
+
+internal fun Reminder.asCoreReminder(): CoreReminder = when (this) {
+    is Reminder.Before -> CoreReminder.Before(minutes)
+    is Reminder.At -> CoreReminder.At(time.localMinutes())
 }
 
 internal fun CoreRecurrence.asRecurrence() =

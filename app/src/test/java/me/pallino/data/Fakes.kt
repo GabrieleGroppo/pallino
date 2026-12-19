@@ -25,6 +25,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import java.time.LocalDate
+import me.pallino.logic.isYours
 
 /* Repositories in memory, for ViewModel tests: each keeps its data in a flow the test can set. */
 
@@ -95,8 +96,8 @@ class FakeTaskRepository(tasks: List<Task> = emptyList()) : TaskRepository {
     override suspend fun delete(id: TaskId): Long? { tasks.value = tasks.value.filterNot { it.id == id }; return 1L }
     override suspend fun deleteTree(id: TaskId): Long? { tasks.value = tasks.value.filterNot { it.id == id || it.parentId == id }; return 1L }
     override suspend fun deleteKeepingSubtasks(id: TaskId): Long? = delete(id)
-    override suspend fun dropPastReminders(now: java.time.LocalDateTime) {
-        tasks.value = tasks.value.map { t -> t.copy(reminders = t.reminders.filterNot { it is Reminder.At && !it.time.isAfter(now) }) }
+    override suspend fun dropPastReminders(now: java.time.ZonedDateTime) {
+        tasks.value = tasks.value.map { t -> if (!t.isYours) t else t.copy(reminders = t.reminders.filterNot { it is Reminder.At && !it.time.atZone(now.zone).isAfter(now) }) }
     }
 }
 

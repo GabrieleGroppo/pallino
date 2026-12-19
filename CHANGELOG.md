@@ -20,6 +20,7 @@ Tests, docs, refactors and CI get no line.
 
 ### Fixed
 
+- Reminders keep their order when the clocks move forward. When an hour repeats, a reminder for that hour rings once.
 - Habit totals and streaks stay at the maximum supported count instead of rolling over to a negative number.
 - Add keeps the year in dates such as `31/12/2028`, including deadlines and dates picked from the calendar.
   An extra deadline stays in the title.

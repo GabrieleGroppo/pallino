@@ -2,6 +2,7 @@ package me.pallino.logic.focus
 
 import me.pallino.data.Task
 import me.pallino.logic.daysFrom
+import me.pallino.logic.deadlinePassed
 import me.pallino.logic.timeOf
 import java.time.Duration
 import java.time.LocalDateTime
@@ -40,13 +41,8 @@ val HAPPY_FOR: Duration = Duration.ofMinutes(10)
 fun pallinoMood(open: List<Task>, now: LocalDateTime, lastDone: LocalDateTime? = null): PallinoMood {
     val today = now.toLocalDate()
     val todo = open.filter { !it.done }
-    fun deadlinePassed(t: Task): Boolean {
-        val d = t.deadline ?: return false
-        val days = daysFrom(today, d)
-        return days < 0 || (days == 0 && timeOf(t.deadlineTime)?.isBefore(now.toLocalTime()) == true)
-    }
-    val overdue = todo.count { t -> t.day?.isBefore(today) == true || deadlinePassed(t) }
-    val close = todo.filter { t -> t.deadline?.let { !deadlinePassed(t) && daysFrom(today, it) <= CLOSE_DAYS } == true }
+    val overdue = todo.count { t -> t.day?.isBefore(today) == true || t.deadlinePassed(now) }
+    val close = todo.filter { t -> t.deadline?.let { !t.deadlinePassed(now) && daysFrom(today, it) <= CLOSE_DAYS } == true }
         .sortedWith(compareBy<Task>({ it.deadline }, { timeOf(it.deadlineTime) }))
     // a moment ago, or a moment from now when the minute shown is behind the tick
     val justDone = lastDone != null && Duration.between(lastDone, now) < HAPPY_FOR

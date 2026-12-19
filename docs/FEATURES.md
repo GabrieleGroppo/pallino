@@ -802,6 +802,12 @@ imposta solo il prossimo allarme e lo si ricalcola a ogni modifica, dopo un riav
 d'ora o di fuso; i promemoria persi a telefono spento compaiono alla riaccensione se hanno meno di un giorno. Tutto
 locale: nessun server, nessun permesso di rete.
 
+L’anticipo si calcola sull’ora locale della task, anche quando il risultato cade nel giorno precedente.
+La scadenza rimane indipendente. Per la stessa task gli avvisi che coincidono vengono accorpati.
+Al cambio d’ora, un orario inesistente slitta in avanti della durata del salto. A Roma le 02:30
+diventano le 03:30 e un avviso delle 03:05 arriva prima. Se le 02:30 si ripetono in autunno,
+l’avviso arriva alla prima delle due.
+
 **Riepilogo del mattino** (spento di default; Profilo → *Reminders* → *Morning summary*: un interruttore, e l'orario
 scelto sull'orologio, 8:30 se non lo cambi):
 una notifica al giorno con le task di oggi (in ordine d'ora), quelle in ritardo e le scadenze di oggi e di domani (in

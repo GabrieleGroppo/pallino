@@ -4,13 +4,16 @@ import me.pallino.data.Reminder
 import me.pallino.data.Task
 import me.pallino.data.TaskId
 import me.pallino.logic.add.REMINDER_RE
+import me.pallino.logic.reminders.ReminderSchedule
 import me.pallino.logic.tasks.addCalendar
+import me.pallino.logic.tasks.asCoreReminder
+import me.pallino.logic.tasks.asLocalMoment
+import me.pallino.logic.tasks.epochDay
 import me.pallino.logic.tasks.asReminder
 import me.pallino.logic.tasks.localMinutes
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
-import java.time.temporal.ChronoUnit
 
 private val REMINDER = Regex(REMINDER_RE)
 private val REMINDER_AT_CURSOR = Regex("(?<!\\S);([\\p{L}\\p{N}:]*)$")
@@ -25,22 +28,19 @@ fun parseReminder(expr: String, now: LocalDateTime = LocalDateTime.now()): Remin
  * "5:00 PM" (a task's time) → 17:00; null for what isn't a time. A label can hold minutes that don't exist, from a
  * backup or from before they were refused: this runs at every start, so it must not throw.
  */
-fun timeOf(label: String): LocalTime? {
-    val m = Regex("(\\d{1,2}):(\\d{2})\\s*(AM|PM)", RegexOption.IGNORE_CASE).matchEntire(label.trim()) ?: return null
-    val h12 = m.groupValues[1].toInt() % 12
-    val minute = m.groupValues[2].toInt()
-    if (minute > 59) return null
-    return LocalTime.of(if (m.groupValues[3].equals("PM", true)) h12 + 12 else h12, minute)
-}
+fun timeOf(label: String): LocalTime? =
+    ReminderSchedule.timeOf(label)?.let { LocalTime.MIN.plusMinutes(it.toLong()) }
 
-/** When a task is due: its day at its time, in the morning when it has no time; null when it has no day. */
-fun taskMoment(t: Task): LocalDateTime? = t.day?.atTime(timeOf(t.time) ?: MORNING)
+fun taskMoment(t: Task): LocalDateTime? = ReminderSchedule.taskMoment(t.day?.epochDay(), t.time)?.asLocalMoment()
 
-/** When [r] goes off for [t]; null for one that counts back from a task with no date. */
 fun reminderTime(r: Reminder, t: Task): LocalDateTime? = when (r) {
     is Reminder.At -> r.time
-    is Reminder.Before -> taskMoment(t)?.minusMinutes(r.minutes.toLong())
+    is Reminder.Before -> ReminderSchedule.reminderTime(r.asCoreReminder(),
+        ReminderSchedule.taskMoment(t.day?.epochDay(), t.time))?.asLocalMoment()
 }
+
+internal fun Task.deadlinePassed(now: LocalDateTime): Boolean =
+    ReminderSchedule.deadlinePassed(deadline?.epochDay(), deadlineTime, now.localMinutes(), now.second != 0 || now.nano != 0)
 
 /** "10 min", "1 h 30 min", "2 days". */
 fun durationLabel(minutes: Int) = me.pallino.logic.add.durationLabel(minutes)
@@ -94,9 +94,9 @@ data class Alarm(val taskId: TaskId?, val at: LocalDateTime, val kind: AlarmKind
  * still to come.
  */
 fun alarms(tasks: List<Task>, today: LocalDate, lead: Int?, morningAt: LocalTime? = null, eveningAt: LocalTime? = null): List<Alarm> {
-    val reminders = tasks.filter { !it.done && it.isYours }.flatMap { t ->
-        val atItsTime = if (lead != null && t.time.isNotEmpty()) listOf(Reminder.Before(lead)) else emptyList()
-        (t.reminders + atItsTime).mapNotNull { reminderTime(it, t)?.truncatedTo(ChronoUnit.MINUTES) }.distinct().map { Alarm(t.id, it) }
+    val reminders = tasks.flatMap { t ->
+        ReminderSchedule.times(t.day?.epochDay(), t.time, t.who, t.done, t.reminders.map { it.asCoreReminder() }, lead)
+            .map { Alarm(t.id, it.asLocalMoment()) }
     }
     fun summaries(at: LocalTime?, kind: AlarmKind) =
         at?.let { listOf(Alarm(null, today.atTime(it), kind), Alarm(null, today.plusDays(1).atTime(it), kind)) }.orEmpty()
