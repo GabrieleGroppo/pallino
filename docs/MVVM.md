@@ -910,3 +910,19 @@ scadenza alle 19 ha mantenuto i dati dopo arresto e riapertura dell’app. I pro
 relativo delle 17:58 hanno prodotto una sola notifica visibile. Alle 17:59 l’avviso automatico
 l’ha sostituita. Verificati schermate, allarme successivo e registro dei crash. Nessun crash di
 Pallino. L’AVD e i dati di prova sono stati rimossi.
+
+## Confronto e anteprima di Tidy (19 dicembre 2026)
+
+`TidyTask` interroga il provider scelto sul telefono. Dopo la validazione della risposta,
+`logic/tidy/TidyReview` in `:core` confronta la lettura di Add con quella del provider.
+`TidyText` verifica l’anteprima ripassandola al parser con gli stessi luoghi, orari e calendario.
+Il client risolve gli ID di spazio e progetto, applica le modifiche alla task e gestisce Undo.
+`TidyContractTest` usa le stesse 20 risposte sintetiche del web e il validatore Android.
+
+Prova su AVD temporaneo `Pixel_10`, API 37. In una copia di Play debug 0.29.0 (35) il solo trasporto
+HTTP di Gemini forniva una risposta di prova. Da `Please check the project today #work ;30m`,
+Tidy ha prodotto `Check the project #work ;30m !!! by 15/1 19:00`. **As written** ha ripristinato
+il testo esatto. Un secondo Tidy ha riusato la risposta, con una sola richiesta di generazione
+simulata in totale. Dopo il salvataggio, la build Play debug normale installata sopra quella di
+prova ha riaperto offline la task con scadenza, priorità, tag, promemoria e testo di origine.
+Controllate le schermate e il registro dei crash, senza crash dell’app. L’AVD e i dati sono stati rimossi.

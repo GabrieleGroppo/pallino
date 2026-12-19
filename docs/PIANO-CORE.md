@@ -1,8 +1,8 @@
 # Piano di migrazione del core di Pallino
 
-Piano del 17 dicembre 2026, aggiornato il 18 dicembre dopo la migrazione di Add, ricorrenze, promemoria e scadenze.
+Piano del 17 dicembre 2026, aggiornato il 19 dicembre dopo la migrazione di Add, ricorrenze, promemoria, scadenze e Tidy.
 
-Il prossimo passo proposto riguarda Tidy. Sul web Kotlin/JS rimane facoltativo. Prima di cambiare il motore predefinito vanno verificati il primo uso offline e i tempi sulle liste grandi.
+Il prossimo passo proposto riguarda le task nelle note. Sul web Kotlin/JS rimane facoltativo. Prima di cambiare il motore predefinito vanno verificati il primo uso offline e i tempi sulle liste grandi.
 
 ## Punto di partenza
 
@@ -23,6 +23,12 @@ Il [contratto dei promemoria](../core/contracts/reminders.json) definisce 22 ese
 Il core calcola i minuti locali. I client li convertono in istanti prima di ordinare e consegnare gli avvisi. A Roma, quando si salta dalle 2 alle 3, le 02:30 diventano le 03:30 e l’avviso delle 03:05 arriva per primo. Quando l’ora si ripete, l’avviso delle 02:30 arriva solo la prima volta. Entrambi i casi sono coperti su Android e nei due browser. Vedi anche [la prova di riavvio](MVVM.md#promemoria-e-scadenze-condivisi-18-dicembre-2026).
 
 **Bilancio.** Le regole comuni hanno permesso di verificare le stesse scelte su entrambi i client e di individuare un errore nell’ordine di consegna. Ricalcolare via Kotlin/JS tutti gli orari di 10.000 task ha un costo visibile. Il web riusa gli orari finché elenco, anticipo e motore rimangono invariati e verifica il fuso a ogni controllo. Per i prossimi incrementi privilegiare operazioni circoscritte come la revisione di una sola bozza.
+
+## Checkpoint della fase 3 · 19 dicembre 2026
+
+Il [contratto di Tidy](../core/contracts/tidy.json) riproduce 20 risposte sintetiche del protocollo v2 senza chiamare servizi esterni. Dopo la validazione della risposta, il core confronta otto campi, applica la preferenza in caso di disaccordo e ricostruisce il testo modificabile. Il parser di Add verifica la collocazione delle parole prima di proporre l’anteprima. Le 256 combinazioni dei campi sono coperte su JVM e JS.
+
+I client conservano la gestione dei provider, gli identificativi, il salvataggio e il ripristino del testo. Android mantiene i modelli locali e il cloud. Nel browser il profilo offre solo *Off* e *Cloud*. Una risposta già ottenuta può essere riutilizzata senza inviare di nuovo la bozza.
 
 ## Caso ancora da decidere
 
@@ -88,4 +94,4 @@ Una prova separata ha coperto sette combinazioni di testo e luoghi salvati, con 
 
 ## Prossimo incremento consigliato
 
-Per Tidy, preparare esempi di bozza, regole e risposta AI già ricevuta da riprodurre offline. Confrontare in anteprima i conflitti, il progetto, la data e la scadenza. Verificare che si possa ripristinare il testo originale senza una seconda richiesta. Conservare le regole attuali di Add finché resta aperta la scelta sul conflitto tra data esplicita e giorno settimanale.
+Valutare la fase 4 a partire dai riferimenti alle task dentro le note e dal testo delle checklist. Confrontare ID, ordine e testo dopo spunta, spostamento, annullamento e riapertura, includendo emoji e note da 150 KB. Mantenere editor e rendering nei client.

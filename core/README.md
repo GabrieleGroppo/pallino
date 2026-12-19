@@ -1,4 +1,4 @@
-# Add, recurring tasks and reminders on Android and Pallino Web
+# Add, recurring tasks, reminders and Tidy on Android and Pallino Web
 
 Android consumes the JVM 17 artifact of this Kotlin Multiplatform module through `implementation(project(":core"))`. The Svelte client can load its ES module at runtime. Both compile the same sources under `src/commonMain`. There is no Android SDK, Compose, SQL, network or browser dependency in the rules. The two targets currently configured are JVM and JavaScript.
 
@@ -7,6 +7,7 @@ Android consumes the JVM 17 artifact of this Kotlin Multiplatform module through
 - [Recurrence](src/commonMain/kotlin/me/pallino/logic/recurrence/Recurrence.kt) computes the next date and habit statistics. The result tells the client which subtasks to reopen and how to shift their dates. [RepeatSchedule](src/jsMain/kotlin/RepeatSchedule.kt) exposes these rules to the browser. The client applies the changes atomically and keeps the original rows for Undo.
 - [contracts/recurrence.json](contracts/recurrence.json) covers fixed dates, completion dates, weekends, short months, leap years, late completions and streaks. Android also checks 50,000 schedules against a step-by-step calculation with `java.time`.
 - [ReminderSchedule](src/commonMain/kotlin/me/pallino/logic/reminders/ReminderSchedule.kt) calculates unique local reminder minutes per task and evaluates deadlines. [TaskReminders](src/jsMain/kotlin/TaskReminders.kt) is the browser adapter. Hosts resolve local minutes in their own time zone before deciding what to deliver. [contracts/reminders.json](contracts/reminders.json) has 22 cases, including midnight, daylight saving transitions, unassigned tasks and older stored time labels.
+- [TidyReview](src/commonMain/kotlin/me/pallino/logic/tidy/TidyReview.kt) compares validated readings and decides which changes take effect. [TidyText](src/commonMain/kotlin/me/pallino/logic/tidy/TidyText.kt) rebuilds the preview and checks it with Add. [TidyDecision](src/jsMain/kotlin/TidyDecision.kt) exports these operations. The clients handle providers, validation, IDs and persistence. [contracts/tidy.json](contracts/tidy.json) contains 20 synthetic protocol v2 responses and expected results for offline replay.
 - Add portable parser cases in `src/commonTest`. Add regression examples and their expected saved fields to [contracts/add.json](contracts/add.json). Android tests read that file as a test resource. Web tests use a copy produced with the same build. The fixtures are excluded from the APK and the browser bundle.
 
 ## Build and check
@@ -15,19 +16,20 @@ Use the repository Gradle wrapper and Android's JDK. The existing Kotlin Gradle 
 
 ```sh
 ./gradlew :core:check :core:exportAdd
-./gradlew :app:testPlayDebugUnitTest --tests '*AddContractTest' --tests '*Recurrence*' --tests '*HabitsTest' --tests '*Reminder*' :app:assemblePlayDebug
+./gradlew :app:testPlayDebugUnitTest --tests '*AddContractTest' --tests '*Recurrence*' --tests '*HabitsTest' --tests '*Reminder*' --tests '*Tidy*' --tests '*Tidied*' :app:assemblePlayDebug
 scripts/check.sh
 ```
 
 ## Update the optional web core
 
-The export in `core/build/web/` contains `dist/add.mjs`, `dist/add.d.mts`, `contracts/add.json`, `contracts/recurrence.json`, `contracts/reminders.json` and the license. The web checkout builds from its last export. Refresh it explicitly when changing the shared rules. No registry or publishing step is required.
+The export in `core/build/web/` contains `dist/add.mjs`, `dist/add.d.mts`, `contracts/add.json`, `contracts/recurrence.json`, `contracts/reminders.json`, `contracts/tidy.json` and the license. The web checkout builds from its last export. Refresh it explicitly when changing the shared rules. No registry or publishing step is required.
 
 ```sh
 cd ../pallino-web
 npm run build:core
 npm run check
 npm run test:recurrence
+npm run test:tidy
 npm run test:reminders
 npm test
 npm run build
