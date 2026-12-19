@@ -19,6 +19,27 @@ Tests, docs, refactors and CI get no line.
 
 ## [Unreleased]
 
+## [0.17.0] - 2026-12-19
+
+### Added
+
+- The release stack serves pallino-web `4bd39fd`. The web app now syncs project icons with Pallino Cloud, including
+  changes made offline and edits that only change or remove an icon.
+- In Add, **Compare** shows how TypeScript and Kotlin/JS read a task, when it repeats and when its reminders fire.
+  You can choose either engine for the current tab. Reloading the page restores TypeScript.
+
+### Changed
+
+- Locking a note keeps the same layout and scroll position. **Ctrl+F** searches the whole note, and links open with
+  one click while the note is locked.
+- **Save name** in Profile saves both names together and starts syncing them with Pallino Cloud.
+
+### Fixed
+
+- A monthly task due on the 31st returns to the 31st after February. Reminders stay in order across clock changes,
+  and simultaneous reminders for the same task produce one notification.
+- Long notes with many code blocks, formulas or tables open and update faster.
+
 ## [0.16.0] - 2026-12-17
 
 ### Added
