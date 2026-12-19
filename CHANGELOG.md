@@ -19,6 +19,8 @@ Tests, docs, refactors and CI get no line.
 
 ## [Unreleased]
 
+## [0.17.0] - 2026-12-19
+
 ### Added
 
 - The release stack serves pallino-web `4bd39fd`. The web app now syncs project icons with Pallino Cloud, including
