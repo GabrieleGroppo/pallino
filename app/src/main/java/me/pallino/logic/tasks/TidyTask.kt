@@ -14,6 +14,7 @@ import me.pallino.data.sameProjectName
 import me.pallino.data.sameSpaceName
 import me.pallino.data.settings.SettingsRepository
 import me.pallino.data.spaces.SpaceRepository
+import me.pallino.logic.tidy.tidyDay
 import java.time.Clock
 import java.time.LocalDateTime
 import kotlinx.coroutines.flow.Flow
@@ -93,7 +94,8 @@ class TidyTask(
             is AiTidy.Success -> {
                 val answer = result.reading
                 // as when it's written: a repeat starts on its first day, which the rules know; a time alone is today
-                val day = answer.day ?: rules.day.takeIf { rules.recurrence != null } ?: today.takeIf { answer.time != null }
+                val day = tidyDay(answer.day?.epochDay(), answer.time?.minutesOfDay(),
+                    rules.day?.takeIf { rules.recurrence != null }?.epochDay(), today.epochDay())?.asDate()
                 // the names it gave, as the space and project they are
                 val space = allSpaces.firstOrNull { s -> answer.space?.let { sameSpaceName(s.name, it) } == true }
                 val project = space?.let { s -> allProjects.firstOrNull { it.space == s.id && answer.project?.let { n -> sameProjectName(it.name, n) } == true } }

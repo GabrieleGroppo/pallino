@@ -18,6 +18,10 @@ Tests, docs, refactors and CI get no line.
 
 ## [Unreleased]
 
+### Changed
+
+- Tidy now uses the same rules as the optional Kotlin engine on the web to compare the AI answer with what you wrote and rebuild the editable preview in Add.
+
 ### Fixed
 
 - Reminders keep their order when the clocks move forward. When an hour repeats, a reminder for that hour rings once.
