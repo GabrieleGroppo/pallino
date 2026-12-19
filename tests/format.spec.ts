@@ -126,17 +126,14 @@ test.describe('The bar before its editor', () => {
 		await start(page);
 		await page.goto('/notes');
 		await page.locator('[data-note][aria-label="Passport renewal"]').click();
-		// locked, as Markdown, and opened again: its editor isn't there until it is unlocked
+		// written as Markdown, and opened again: its editor's code comes slowly, and what is pressed meanwhile waits for it
 		await markdownMode(page);
-		await lockNote(page);
-		await page.reload();
-		await expect(page.getByRole('button', { name: 'Unlock to write' })).toBeVisible();
 		await page.waitForTimeout(400);
 		await page.route('**/_app/immutable/chunks/*.js', async (route) => {
 			await new Promise((go) => setTimeout(go, 1500));
 			await route.continue();
 		});
-		await page.getByRole('button', { name: 'Unlock to write' }).click();
+		await page.reload();
 		await choose(page, 'Lists', 'To-do list');
 		const png = await page.evaluate(async () => {
 			const canvas = new OffscreenCanvas(20, 10);

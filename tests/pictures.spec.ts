@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
-import { lockNote, start, unlockNote } from './helpers';
+import { lockNote, markdownMode, start, unlockNote } from './helpers';
 
 /* Pictures added to a note: chosen, pasted, dropped; kept in this browser, drawn, and exported with the notes. */
 
@@ -19,11 +19,13 @@ async function png(page: Page, width: number, height: number, colour = '#c03'): 
 	return Buffer.from(bytes);
 }
 
+/** The note written as Markdown: a picture's line is as it is written (Live draws it, as locked). */
 async function edit(page: Page) {
 	await start(page);
 	await page.goto('/notes');
 	await page.locator('[data-note][aria-label="Passport renewal"]').click();
 	await unlockNote(page);
+	await markdownMode(page);
 	await page.locator('.cm-content').click();
 	await page.keyboard.press('Control+End');
 }

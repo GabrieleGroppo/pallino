@@ -722,7 +722,8 @@
 			style:--pad-right={around ? `${around.right}px` : null}
 		>
 			{#if editing || !bookmark}
-				<div class="write" data-scroller>
+				<!-- locked, the note's view to read (.preview), the same editor -->
+				<div class="write" class:preview={!editing} data-scroller>
 					<div class="meta">{@render edited()}</div>
 					<div
 						class="text"

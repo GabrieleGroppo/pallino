@@ -50,7 +50,7 @@ async function frames(page: Page, action: () => Promise<void>): Promise<number> 
 	});
 }
 
-/** Note [id] opens locked, its preview: what is measured here (a note opens written, Live, since the phone's 0.22). */
+/** Note [id] opens locked, only read (the same editor as Live): what is measured here (a note opens written, Live, since the phone's 0.22). */
 export async function locked(page: Page, id: string) {
 	await page.evaluate((id) => {
 		const all = JSON.parse(localStorage.getItem('pallino.noteModes') ?? '{}');
@@ -71,10 +71,10 @@ async function openNote(page: Page, title: string, during?: (gap: number) => voi
 	let allMs = 0;
 	const gap = await frames(page, async () => {
 		await card.click();
-		await expect(page.locator('.preview .h1, .preview p, .preview .item').first()).toBeVisible({ timeout: 20_000 });
+		await expect(page.locator('.preview .cm-line').first()).toBeVisible({ timeout: 20_000 });
 		firstMs = (await now(page)) - t0;
-		await expect(page.locator('.preview[aria-busy="false"]')).toBeVisible({ timeout: 20_000 });
-		allMs = (await now(page)) - t0;
+		// the editor reads the whole text as it opens: what shows is all there is to wait for
+		allMs = firstMs;
 		await page.waitForTimeout(500);
 	});
 	during?.(gap);
@@ -100,8 +100,7 @@ test('a heavy Markdown note opens, scrolls and ticks without blocking @perf', as
 	m.openFirstBlocksMs = opened.firstMs;
 	m.openAllReadMs = opened.allMs;
 	m.openLongTaskMs = await longest(page, opened.t0);
-	m.blocks = Number(await page.locator('.preview').getAttribute('data-blocks'));
-	m.drawnBlocks = await page.locator('.preview .item').count();
+	m.drawnBlocks = await page.locator('.preview .cm-line, .preview .cm-live-embed').count();
 
 	// 2. scroll from top to bottom with the wheel, as fast as a flick (400 px a frame: four notches)
 	const preview = page.locator('.preview');
@@ -133,13 +132,16 @@ test('a heavy Markdown note opens, scrolls and ticks without blocking @perf', as
 	await page.waitForTimeout(300);
 	m.jumpLongTaskMs = await longest(page, jumpStart);
 
-	// 4. tick a to-do in the middle: the box answers at once, the text is read again in the worker
-	const box = page.locator('.preview input[type="checkbox"]:not(:checked)').first();
+	// 4. tick a to-do in the middle: the box answers at once
+	const box = page.locator('.preview .cm-live-box[aria-checked="false"]').first();
 	await expect(box).toBeVisible();
+	// [box] is the first one unticked: once ticked it is another, so the ticked ones are counted
+	const ticked = page.locator('.preview .cm-live-box[aria-checked="true"]');
+	const before = await ticked.count();
 	const tickStart = await now(page);
 	m.tickFrameMs = await frames(page, async () => {
-		await box.check();
-		await expect(page.locator('.preview[aria-busy="false"]')).toBeVisible({ timeout: 20_000 });
+		await box.click();
+		await expect(ticked).toHaveCount(before + 1);
 		await page.waitForTimeout(500);
 	});
 	m.tickLongTaskMs = await longest(page, tickStart);
