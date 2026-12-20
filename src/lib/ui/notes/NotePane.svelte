@@ -35,7 +35,7 @@
 	import { celebrateDone } from '$lib/ui/components/celebrate';
 	import { ALL } from '$lib/ui/navigation';
 	import { NoteTaskLookup, provideNoteTasks, type NoteTaskActions } from './noteTasks.svelte';
-	import NoteTaskPanel from './NoteTaskPanel.svelte';
+	import ContextMenu, { type ContextMenuState } from '$lib/ui/components/ContextMenu.svelte';
 	import AttachTaskDialog from './AttachTaskDialog.svelte';
 
 	let {
@@ -209,8 +209,8 @@
 	// ---- tasks in the note (0.25): a task's block is the task itself, ticked and opened from the note ----
 	const lookup = new NoteTaskLookup(app);
 	onDestroy(() => lookup.destroy());
-	/** The task open in its panel, from its block, and the title its line keeps. */
-	let taskPanel = $state.raw<{ id: TaskId; kept: string } | null>(null);
+	/** The menu of a task's block: open it, take it off the note, delete it. */
+	let taskMenu = $state.raw<ContextMenuState | null>(null);
 	const noteTasks: NoteTaskActions = {
 		task: (t) => lookup.byId.get(t),
 		today: () => dayOfMoment(app.clock.now()),
@@ -220,8 +220,32 @@
 			if (!was.done) celebrateDone(was.prio);
 			void app.tasks.toggle(t);
 		},
-		open: (t, kept) => (taskPanel = { id: t, kept })
+		open: (t) => void goto(taskHref(ALL, t)),
+		menu: (t, kept, x, y) => {
+			const task = lookup.byId.get(t);
+			taskMenu = {
+				x,
+				y,
+				label: `Task: ${task?.title ?? kept}`,
+				items: [
+					...(task ? [{ label: 'Open', icon: 'expand', onclick: () => noteTasks.open(t) }] : []),
+					{ label: 'Take off the note', icon: 'close', onclick: () => writeText(withoutRef(textHere().text, t)) },
+					...(task ? [{ kind: 'rule' as const }, { label: 'Delete task', icon: 'trash', danger: true, onclick: () => void deleteTask(task) }] : [])
+				]
+			};
+		}
 	};
+
+	/** Deletes [t] (to the trash, with its subtasks) and its blocks in the note; Undo brings back both. */
+	async function deleteTask(t: Task) {
+		const text = textHere().text;
+		writeText(withoutRef(text, t.id));
+		const entry = await app.tasks.deleteTree(t.id);
+		toast(`Deleted “${t.title}”`, async () => {
+			if (entry) await app.trash.restore(entry);
+			writeText(text);
+		});
+	}
 	provideNoteTasks(noteTasks);
 
 	/** The text as it is, and where the cursor is: the editor's when it is open, else the note's end. */
@@ -642,25 +666,7 @@
 
 <NoteWritingPanels writing={w} />
 
-{#if taskPanel}
-	{@const p = taskPanel}
-	<NoteTaskPanel
-		id={p.id}
-		kept={p.kept}
-		actions={noteTasks}
-		onclose={() => (taskPanel = null)}
-		onopen={() => {
-			const task = p.id;
-			taskPanel = null;
-			void goto(taskHref(ALL, task));
-		}}
-		ontakeoff={() => {
-			const task = p.id;
-			taskPanel = null;
-			writeText(withoutRef(textHere().text, task));
-		}}
-	/>
-{/if}
+<ContextMenu menu={taskMenu} onclose={() => (taskMenu = null)} />
 
 {#if attachAt != null}
 	{@const at = attachAt}

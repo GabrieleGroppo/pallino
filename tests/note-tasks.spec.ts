@@ -23,16 +23,42 @@ test.describe('Tasks in a note', () => {
 		await block.getByRole('checkbox').click();
 		await expect(block.getByRole('checkbox')).toHaveAttribute('aria-checked', 'false');
 
-		// in its panel: Take off the note, the task stays
-		await block.getByRole('button', { name: 'Open task: Privacy budget trade-offs' }).click();
-		const panel = page.getByRole('dialog', { name: 'Task' });
-		await expect(panel.getByRole('button', { name: 'Open' })).toBeVisible();
-		await panel.getByRole('button', { name: 'Take off the note' }).click();
+		// a right click has its menu: Take off the note, the task stays
+		await block.click({ button: 'right' });
+		const menu = page.getByRole('menu', { name: 'Task: Privacy budget trade-offs' });
+		await expect(menu.getByRole('menuitem', { name: 'Open' })).toBeVisible();
+		await menu.getByRole('menuitem', { name: 'Take off the note' }).click();
 		await expect(block).toHaveCount(0);
 		await expect(content).not.toContainText('Privacy budget trade-offs');
 
 		await page.goto('/tasks');
 		await expect(page.getByText('Privacy budget trade-offs').first()).toBeVisible();
+	});
+
+	test('a click on a task of the note goes to it; Delete task deletes it, with its block, and Undo brings both back', async ({ page }) => {
+		await start(page);
+		await page.goto('/notes');
+		await page.locator('[data-note][aria-label="Thesis ideas"]').click();
+		await unlockNote(page);
+		const content = page.locator('.cm-content');
+		await content.locator('.cm-line', { hasText: 'Privacy budget trade-offs' }).click();
+		await page.getByRole('button', { name: 'More formatting' }).click();
+		await page.getByRole('menuitemcheckbox', { name: /Make task/ }).click();
+		const block = page.locator('[data-task-block]', { hasText: 'Privacy budget trade-offs' });
+		await expect(block).toBeVisible();
+
+		await block.click({ button: 'right' });
+		await page.getByRole('menu', { name: 'Task: Privacy budget trade-offs' }).getByRole('menuitem', { name: 'Delete task' }).click();
+		await expect(block).toHaveCount(0);
+		await expect(page.getByText('Deleted “Privacy budget trade-offs”')).toBeVisible();
+		await page.getByRole('button', { name: 'Undo' }).click();
+		await expect(block).toBeVisible();
+		await expect(block.getByRole('checkbox')).toBeEnabled();
+
+		// no panel in between: the task itself
+		await block.getByRole('button', { name: 'Open task: Privacy budget trade-offs' }).click();
+		await expect(page).toHaveURL(/\/tasks\?.*task=/);
+		await expect(page.getByRole('dialog', { name: 'Task' })).toHaveCount(0);
 	});
 
 	test('a task attached from the note is drawn there, written and read', async ({ page }) => {

@@ -9,6 +9,7 @@ import { blockEdit, insertBlock, lineKind, linkEdit, marksAt, toggleLines, toggl
 import { WRAP_MARKS, wrapSelection } from '$lib/logic/notes/wrapMarks';
 import { emptyItemStart, isDoneLastLine } from '$lib/logic/notes/noteLists';
 import { fencedLines } from '$lib/logic/notes/markdownBlocks';
+import { numberedItem, numberedList, renumbered, type NumberedItem } from '$lib/logic/notes/numberedLists';
 import { isPictureSelection, live as liveLook, type LiveHandlers } from './live';
 
 /*
@@ -244,6 +245,62 @@ function difference(current: string, next: string): { from: number; to: number; 
 /** A change that comes from elsewhere (another tab, the sync): it is not something written here, to be saved. */
 const fromElsewhere = Annotation.define<boolean>();
 
+/**
+ * The number a numbered list starts from after [tr]: the one just written on its first item, or the one it started
+ * from before (its first item taken out, the next one is first and counts from there).
+ */
+function listStart(tr: Transaction, firstFrom: number, item: NumberedItem): number {
+	const from = firstFrom + item.from;
+	const to = firstFrom + item.to;
+	let written = false;
+	tr.changes.iterChangedRanges((_fA, _tA, fB, tB) => {
+		if (tB > fB ? tB > from && fB < to : fB > from && fB <= to) written = true;
+	});
+	if (written) return item.number;
+	const old = tr.startState.doc;
+	const line = old.lineAt(tr.changes.invertedDesc.mapPos(firstFrom, 1)).number - 1;
+	const items = numberedList((i) => old.line(i + 1).text, old.lines, line);
+	return items ? numberedItem(old.line(items[0] + 1).text)!.number : item.number;
+}
+
+/**
+ * An item put in, taken out or moved, or a number written: the numbered list around it counts on from its first
+ * (numberedLists.ts), in the same step for Ctrl Z. Words typed in an item change nothing, and nor does a change from
+ * elsewhere (sync, another tab).
+ */
+const renumberLists = EditorState.transactionFilter.of((tr) => {
+	if (!tr.docChanged || tr.annotation(fromElsewhere) || !(tr.isUserEvent('input') || tr.isUserEvent('delete') || tr.isUserEvent('move'))) return tr;
+	const doc = tr.newDoc;
+	const near = new Set<number>();
+	tr.changes.iterChanges((fromA, toA, fromB, toB, inserted) => {
+		const line = doc.lineAt(fromB);
+		const item = numberedItem(line.text);
+		const lines = inserted.lines > 1 || tr.startState.doc.sliceString(fromA, toA).includes('\n');
+		if (!lines && !(item && fromB - line.from <= item.to + 1)) return;
+		const last = doc.lineAt(toB).number;
+		for (let n = Math.max(1, line.number - 1); n <= Math.min(doc.lines, last + 1); n++) near.add(n - 1);
+	});
+	if (near.size === 0) return tr;
+	const text = (i: number) => doc.line(i + 1).text;
+	const done = new Set<number>();
+	const changes: { from: number; to: number; insert: string }[] = [];
+	let fenced: Set<number> | null = null;
+	for (const n of near) {
+		if (done.has(n)) continue;
+		const items = numberedList(text, doc.lines, n);
+		if (!items || items.length === 0) continue;
+		for (const i of items) done.add(i);
+		fenced ??= fencedLines(doc.toString(), true);
+		if (fenced.has(items[0])) continue;
+		const first = doc.line(items[0] + 1);
+		for (const c of renumbered(text, items, listStart(tr, first.from, numberedItem(first.text)!))) {
+			const at = doc.line(c.line + 1).from;
+			changes.push({ from: at + c.from, to: at + c.to, insert: c.insert });
+		}
+	}
+	return changes.length === 0 ? tr : [tr, { changes, sequential: true }];
+});
+
 export interface NoteEditorHandle {
 	destroy(): void;
 	focus(): void;
@@ -340,6 +397,7 @@ export function createEditor(
 				lock.of(lockOf(editable)),
 				search({ top: true }),
 				history(),
+				renumberLists,
 				drawSelection({ drawRangeCursor: false }),
 				EditorView.lineWrapping,
 				// the line being written stays over what floats at the bottom of the note (NotePane, .foot)
