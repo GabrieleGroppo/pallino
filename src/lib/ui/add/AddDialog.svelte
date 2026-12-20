@@ -2,7 +2,6 @@
 	import { tick, untrack } from 'svelte';
 	import { goto } from '$app/navigation';
 	import type { NoteId, ProjectId, SpaceId } from '$lib/data/ids';
-	import type { NoteType } from '$lib/data/notes/Note';
 	import { first } from '$lib/data/Flow';
 	import { DAY_PART_ORDER, dayPartAt, settingsFromRows } from '$lib/data/settings/AppSettings';
 	import type { Space } from '$lib/data/spaces/Space';
@@ -17,22 +16,18 @@
 		type AddMode,
 		type ModeWord
 	} from '$lib/logic/add/AddCommands';
-	import { bookmarkUrl, writeBookmark } from '$lib/logic/notes/bookmarks';
 	import { parseTask } from '$lib/logic/core/sharedCore';
 	import { dateWordFor, personTokenAtCursor, prioLabel, projectSlug, projectTokenAtCursor, type TaskMark } from '$lib/logic/tasks/TaskLanguage';
 	import { durationLabel, durationSuggestions, durationToken } from '$lib/logic/tasks/durations';
 	import { reminderLabel, reminderSuggestions } from '$lib/logic/tasks/reminders';
 	import { recurrenceLabel } from '$lib/logic/tasks/recurrence';
 	import { dateOf, dayOfMoment, partsOf, timeOfMoment } from '$lib/logic/time';
-	import { removed, rewritten, type Embed } from '$lib/logic/notes/liveMarkdown';
-	import { fillTemplateDates, noteDate, noteShortcuts, type ShortcutChoice, type TemplateChoice } from '$lib/logic/notes/templates';
 	// the bar of a note's editor, loaded when a note is first written here (as the editor is)
 	const formatBar = () => import('$lib/ui/notes/FormatBar.svelte');
 	import NoteEditor from '$lib/ui/notes/NoteEditor.svelte';
-	import type { FormatCommand, FormatState } from '$lib/ui/notes/codemirror';
-	import { providePictures } from '$lib/ui/notes/pictures';
-	import { imageLine } from '$lib/logic/notes/noteImages';
-	import type { LiveHandlers } from '$lib/ui/notes/live';
+	import { NoteWriting, type NoteEditorHandle } from '$lib/ui/notes/NoteWriting.svelte';
+	import NoteShortcuts from '$lib/ui/notes/NoteShortcuts.svelte';
+	import NoteWritingPanels from '$lib/ui/notes/NoteWritingPanels.svelte';
 	import Dialog from '$lib/ui/components/Dialog.svelte';
 	import { grow } from '$lib/ui/components/grow';
 	import Icon from '$lib/ui/components/Icon.svelte';
@@ -42,7 +37,6 @@
 	import type { Task } from '$lib/data/tasks/Task';
 	import type { Tidied } from '$lib/logic/tasks/Tidied';
 	import { phone } from '$lib/ui/phone.svelte';
-	import { wrapMarks } from '$lib/ui/components/wrapMarks';
 	import { shell, type ForNote } from '$lib/ui/context';
 	import { noteHref, type Scope } from '$lib/ui/navigation';
 	import SpaceIcon from '$lib/ui/spaces/SpaceIcon.svelte';
@@ -67,17 +61,14 @@
 	const { app, vm, toast } = shell();
 	const MODES: { id: Mode; label: string; icon: string }[] = [
 		{ id: 'task', label: 'Task', icon: 'taskCircle' },
-		{ id: 'note', label: 'Note', icon: 'notes' },
-		{ id: 'bookmark', label: 'Bookmark', icon: 'bookmark' }
+		{ id: 'note', label: 'Note', icon: 'notes' }
 	];
 
 	let current = $state<Mode>('task');
 	let spaceId = $state<SpaceId | null>(null);
 	let projectId = $state<ProjectId | null>(null);
 	let text = $state('');
-	let title = $state('');
 	let body = $state('');
-	let url = $state('');
 	let values = $state<Record<string, string>>({});
 
 	$effect(() => app.settings.observeValues().subscribe((v) => (values = v)));
@@ -113,17 +104,17 @@
 		/** What was shown as it was written ([shown]): opened over something else, Add goes there. */
 		from?: string;
 		text: string;
-		title: string;
 		body: string;
-		url: string;
 	}
-	const hasWords = (d: Pick<Draft, 'text' | 'title' | 'body' | 'url'>) => [d.text, d.title, d.body, d.url].some((x) => x.trim() !== '');
+	const hasWords = (d: Pick<Draft, 'text' | 'body'>) => [d.text, d.body].some((x) => x.trim() !== '');
 	let restored = false;
 
 	function readDraft(): Draft | null {
 		try {
 			const d = JSON.parse(localStorage.getItem(DRAFT_KEY) ?? 'null') as Draft | null;
-			return d && typeof d === 'object' && hasWords(d) ? d : null;
+			// one of a kind Add doesn't make any more is left
+			if (!d || typeof d !== 'object' || (d.mode !== 'task' && d.mode !== 'note') || typeof d.text !== 'string' || typeof d.body !== 'string') return null;
+			return hasWords(d) ? d : null;
 		} catch {
 			return null;
 		}
@@ -137,7 +128,7 @@
 
 	// written as it changes; an empty form leaves nothing behind
 	$effect(() => {
-		const d: Draft = { mode: current, space: spaceId, project: projectId, from, text, title, body, url };
+		const d: Draft = { mode: current, space: spaceId, project: projectId, from, text, body };
 		if (!restored || saving) return;
 		try {
 			if (hasWords(d)) localStorage.setItem(DRAFT_KEY, JSON.stringify(d));
@@ -160,18 +151,15 @@
 				restored = true;
 				const d = readDraft();
 				if (d) {
-					// a list left in Add when Add still made them is a note now: its lines are its text
-					current = (d.mode as string) === 'list' ? 'note' : d.mode;
+					current = d.mode;
 					text = d.text;
-					title = d.title;
 					body = d.body;
-					url = d.url;
 					spaceId = d.space;
 					projectId = d.project ?? null;
 					from = d.from ?? shown;
 				}
 			}
-			const draft = hasWords({ text, title, body, url });
+			const draft = hasWords({ text, body });
 			if (wanted) current = wanted;
 			const elsewhere = scope.space != null && from !== shown;
 			if (!draft || elsewhere || !spaces.some((s) => s.id === spaceId)) {
@@ -208,46 +196,35 @@
 	 * Clear: everything written goes, mode and space stay. Its Undo is in Add itself (a toast would be under the
 	 * dialog): the button says "Undo clear" until something is written again.
 	 */
-	let cleared = $state.raw<{ text: string; title: string; body: string; url: string } | null>(null);
+	let cleared = $state.raw<{ text: string; body: string } | null>(null);
 	function clear() {
-		cleared = { text, title, body, url };
-		text = title = body = url = '';
+		cleared = { text, body };
+		text = body = '';
 	}
 	function undoClear() {
-		if (cleared) ({ text, title, body, url } = cleared);
+		if (cleared) ({ text, body } = cleared);
 		cleared = null;
 	}
 	$effect(() => {
 		// writing again, or closing Add, forgets what was cleared
-		if (hasWords({ text, title, body, url }) || !open) untrack(() => (cleared = null));
+		if (hasWords({ text, body }) || !open) untrack(() => (cleared = null));
 	});
 
 	const parse = $derived(current === 'task' && text.trim() ? parseTask(text, app.clock.now(), settingsFromRows(values).dayParts) : null);
 
 	// ---- what is typed to steer Add: "tt " and the other kinds, "/space"; and the suggestions after / & @ ----
 
-	/** A kind's first field, which a command can be typed in. The body of a note is its own: none works there. */
-	type Field = 'text' | 'title' | 'url';
+	/** The field a command can be typed in: a task's. The body of a note is its own: none works there. */
+	type Field = 'text';
 	let taskField = $state<HTMLTextAreaElement>();
-	let titleField = $state<HTMLInputElement>();
-	let urlField = $state<HTMLInputElement>();
 	/** The field being written in, and where its cursor is. */
 	let caret = $state<{ field: Field; at: number } | null>(null);
 
-	const valueOf = (f: Field) => (f === 'text' ? text : f === 'title' ? title : url);
-	function setValue(f: Field, v: string) {
-		if (f === 'text') text = v;
-		else if (f === 'title') title = v;
-		else url = v;
+	const valueOf = (_f: Field) => text;
+	function setValue(_f: Field, v: string) {
+		text = v;
 	}
-	const fieldEl = (f: Field) => (f === 'text' ? taskField : f === 'title' ? titleField : urlField);
-
-	/** The first field of [m]; a bookmark's is its link, unless what comes is no link. */
-	function firstField(m: Mode, moved = ''): Field {
-		if (m === 'task') return 'text';
-		if (m !== 'bookmark') return 'title';
-		return moved.trim() === '' || (!/\s/u.test(moved.trim()) && bookmarkUrl(moved.trim()) != null) ? 'url' : 'title';
-	}
+	const fieldEl = (_f: Field) => taskField;
 
 	/** The cursor of [f] at [at], once the page has what was just written. */
 	function place(f: Field, at: number) {
@@ -268,34 +245,29 @@
 	 * The kind changed by a word ("nn "): what it was, to give it back with Backspace right after, or with Undo
 	 * before anything else is written.
 	 */
-	let switched = $state.raw<{ mode: Mode; word: string; field: Field; at: number; text: string; title: string; url: string; body: string } | null>(null);
+	let switched = $state.raw<{ mode: Mode; word: string; field: Field | 'body'; at: number; text: string; body: string } | null>(null);
 	/** A word given back: while it is there, it is a word, not a command. */
-	let keptWord: { field: Field; at: number; word: string } | null = null;
+	let keptWord: { field: Field | 'body'; at: number; word: string } | null = null;
+	/** Where the cursor goes in a note's text as its editor comes back (Undo after "tt "). */
+	let noteStart = $state.raw<{ line: number; column: number; top: number } | null>(null);
 
 	function switchKind(f: Field, w: ModeWord) {
-		const before = { mode: current, word: w.word, field: f, at: w.cursor + w.word.length, text, title, url, body };
+		const before = { mode: current, word: w.word, field: f, at: w.cursor + w.word.length, text, body };
 		// the field as it was before the space: the word back in its place
 		const value = valueOf(f);
 		before[f] = value.slice(0, w.cursor) + w.word + value.slice(w.cursor + w.word.length + 1);
 		current = w.mode;
 		if (w.mode === 'note') {
 			// a note is its text (since the phone's 0.20): what was written goes on in it, in its editor
+			noteStart = null;
 			setValue(f, '');
 			body = carried(body, w.text);
 			void tick().then(() => noteEditor?.focus());
 			switched = before;
 			return;
 		}
-		const to = firstField(w.mode, w.text);
-		if (to === f) {
-			setValue(f, w.text);
-			place(f, w.cursor);
-		} else {
-			setValue(f, '');
-			const into = carried(valueOf(to), w.text);
-			setValue(to, into);
-			place(to, into.length);
-		}
+		setValue(f, w.text);
+		place(f, w.cursor);
 		switched = before;
 	}
 
@@ -303,10 +275,32 @@
 		const s = switched;
 		if (!s) return;
 		switched = null;
-		current = s.mode;
-		({ text, title, url, body } = s);
 		keptWord = { field: s.field, at: s.at - s.word.length, word: s.word };
-		place(s.field, s.at);
+		if (s.field === 'body') noteStart = { line: 0, column: s.at, top: 0 };
+		current = s.mode;
+		({ text, body } = s);
+		if (s.field !== 'body') place(s.field, s.at);
+	}
+
+	/**
+	 * The note's text changed. "tt " just typed in a note of one line makes it a task, as "nn " makes a task a note: in a
+	 * longer note the letters are its words. Backspace right after, or Undo, gives them back.
+	 */
+	function noteTyped(t: string) {
+		const was = body;
+		body = t;
+		noteStart = null;
+		if (keptWord?.field === 'body' && t.slice(keptWord.at, keptWord.at + keptWord.word.length) !== keptWord.word) keptWord = null;
+		if (current !== 'note' || t.includes('\n') || t.length !== was.length + 1) return;
+		const at = noteEditor?.current()?.from;
+		if (at == null || t[at - 1] !== ' ' || t.slice(0, at - 1) + t.slice(at) !== was) return;
+		const word = modeWordAt(t, at);
+		if (word?.mode !== 'task' || (keptWord?.field === 'body' && keptWord.at === word.cursor)) return;
+		switched = { mode: 'note', word: word.word, field: 'body', at: word.cursor + word.word.length, text, body: was };
+		current = 'task';
+		text = carried(text, word.text);
+		body = '';
+		place('text', word.cursor);
 	}
 
 	/** A field changed: a command just finished with a space does its job. */
@@ -317,14 +311,12 @@
 		const value = valueOf(f);
 		if (keptWord && (keptWord.field !== f || value.slice(keptWord.at, keptWord.at + keptWord.word.length) !== keptWord.word)) keptWord = null;
 		if (!kind.startsWith('insert') || kind === 'insertFromPaste' || kind === 'insertFromDrop' || !caret) return;
-		if (f !== 'url') {
-			const done = spaceCommandDone(value, caret.at, spaces);
-			if (done) {
-				setValue(f, done.text);
-				chooseSpace(done.space.id);
-				place(f, done.cursor);
-				return;
-			}
+		const done = spaceCommandDone(value, caret.at, spaces);
+		if (done) {
+			setValue(f, done.text);
+			chooseSpace(done.space.id);
+			place(f, done.cursor);
+			return;
 		}
 		const word = modeWordAt(value, caret.at);
 		if (!word) return;
@@ -349,7 +341,7 @@
 	}
 
 	const offered = $derived.by((): Suggestions | null => {
-		if (!caret || caret.field === 'url') return null;
+		if (!caret) return null;
 		const value = valueOf(caret.field);
 		const at = caret.at;
 		const slash = spaceTokenAt(value, at);
@@ -529,14 +521,14 @@
 	/** The task just added, said in Add itself (a toast would be under it), with its Undo, until the next is written. */
 	let added = $state.raw<{ where: string; undo: () => Promise<void> } | null>(null);
 	$effect(() => {
-		if (hasWords({ text, title, body, url }) || !open) untrack(() => (added = null));
+		if (hasWords({ text, body }) || !open) untrack(() => (added = null));
 	});
 	$effect(() => {
-		if (!open) untrack(() => (switched = null));
+		if (!open) untrack(() => ((switched = null), (noteStart = null)));
 	});
 
 	async function save() {
-		if (!space || saving || (current === 'note' && adding)) return;
+		if (!space || saving || (current === 'note' && writing.adding)) return;
 		noteError = '';
 		switched = null;
 		keptWord = null;
@@ -569,19 +561,13 @@
 			else toast(where, undo);
 			return;
 		}
-		let noteBody = body;
-		const type: NoteType = current === 'bookmark' ? 'bookmark' : 'note';
-		if (current === 'bookmark') {
-			const link = bookmarkUrl(url);
-			if (!link) return;
-			noteBody = writeBookmark({ url: link, title: title.trim() || link, description: '', imageUrl: null }, body);
-		}
-		if (!noteBody.trim() && !title.trim()) return;
+		const noteBody = body;
+		if (!noteBody.trim()) return;
 		// the form empties as the note is saved (a second Ctrl Enter makes nothing), and comes back if it isn't; the
 		// draft goes only once the note is in the database, so a page closed or reloaded meanwhile finds it in Add
-		const kept = { title, body, url };
+		const kept = body;
 		saving = true;
-		title = body = url = '';
+		body = '';
 		const n = await app.notes
 			.add({
 				space: space.id,
@@ -590,11 +576,11 @@
 				body: noteBody,
 				pinned: false,
 				projectId: project?.id ?? null,
-				type,
+				type: 'note',
 				archived: false
 			})
 			.catch(() => {
-				({ title, body, url } = kept);
+				body = kept;
 				noteError = 'Couldn’t save. Your draft is still here. Try again.';
 				return null;
 			})
@@ -612,7 +598,7 @@
 	});
 
 	const canSave = $derived(
-		current === 'task' ? !!parse : current === 'bookmark' ? bookmarkUrl(url) != null : current === 'note' ? body.trim() !== '' : title.trim() !== '' || body.trim() !== ''
+		current === 'task' ? !!parse : body.trim() !== ''
 	);
 
 	// ---- a task's bar (CaptureScreen.kt, AddShortcuts.kt since 0.22): its project and shortcuts, each opening its
@@ -1067,71 +1053,29 @@
 		return out;
 	});
 
-	// ---- a note: written in the editor of its page (since the phone's 0.20), Live, with its bar ----
-	let noteEditor = $state<{ focus(): void; replace(from: number, to: number, insert: string): void; format(c: FormatCommand): void; edit(next: string, cursor?: number, focus?: boolean): void }>();
-	let formatting = $state.raw<FormatState>({ line: 'text', marks: [] });
-	let templates = $state.raw<TemplateChoice[]>([]);
-	$effect(() => {
-		if (!open || current !== 'note') return;
-		return app.notes.observeNoteHeaders().subscribe((all) => {
-			templates = all.filter((n) => n.type === 'template').map((n) => ({ id: n.id, title: n.title, space: n.space, hasText: n.preview.trim() !== '' }));
-		});
-	});
-	/** The shortcuts after "@" in a note: the dates and the templates (ui/NoteShortcuts.kt). */
-	let noteShortcutsAt = $state.raw<{ from: number; to: number; choices: ShortcutChoice[] } | null>(null);
-	function onNoteCursor(lineBefore: string | null, head: number) {
-		const found = lineBefore == null ? null : noteShortcuts(lineBefore, templates, (id) => spaces.find((sp) => sp.id === id)?.name);
-		noteShortcutsAt = found ? { from: head - lineBefore!.length + found.start, to: head, choices: found.choices } : null;
-	}
-	async function pickNoteShortcut(c: ShortcutChoice) {
-		const at = noteShortcutsAt;
-		if (!at) return;
-		const now = app.clock.now();
-		let insert: string;
-		if ('date' in c) insert = noteDate(c.date, now);
-		else {
-			const template = await first(app.notes.observeNote(c.template as NoteId));
-			if (!template) return;
-			insert = fillTemplateDates(template.body, now);
-		}
-		noteShortcutsAt = null;
-		noteEditor?.replace(at.from, at.to, insert);
-	}
+	// ---- a note: written as on its page (since the phone's 0.20), with the same editor, bar and mechanics (NoteWriting):
+	// "@", pictures, a table's and a list's panels. A note not saved yet has no tasks of its own: no Tasks in its bar ----
+	let noteEditor = $state<NoteEditorHandle>();
 	let noteError = $state('');
 	$effect(() => {
 		if (!open) noteError = '';
 	});
-	let adding = $state(false);
-	async function addPictures(files: File[]) {
-		const target = noteEditor;
-		if (adding || !target || saving) return;
-		noteError = '';
-		adding = true;
-		try {
-			for (const f of files) {
-				const picture = await app.attachments.addImage(f).catch(() => null);
-				if (!open || current !== 'note' || target !== noteEditor) return;
-				if (picture) target.format({ insert: imageLine(picture.file) });
-				else noteError = 'Couldn’t add that picture';
-			}
-		} finally {
-			adding = false;
+	const writing = new NoteWriting({
+		app,
+		editor: () => noteEditor,
+		text: () => body,
+		space: () => space?.id ?? null,
+		spaceName: (id) => spaces.find((sp) => sp.id === id)?.name,
+		canInsert: () => open && current === 'note' && !saving,
+		// Add has no toasts of its own: a problem is said over its bar, and Ctrl Z takes back a table deleted
+		toast: (message, undo) => {
+			if (!undo) noteError = message;
 		}
-	}
-	/** A table drawn whole in Live, in its editor. */
-	let panel = $state.raw<{ embed: Embed } | null>(null);
-	const live: LiveHandlers = {
-		pictures: providePictures(app, () => space?.id ?? null),
-		open: (embed) => (panel = { embed })
-	};
-	function fromPanel(source: string | null, info = '') {
-		const p = panel;
-		panel = null;
-		if (!p || !noteEditor) return;
-		const next = source == null ? removed(p.embed, body) : rewritten(p.embed, body, source, info);
-		if (next === body) noteEditor.focus();
-		else noteEditor.edit(next);
-	}
+	});
+	$effect(() => {
+		if (!open || current !== 'note') return;
+		return writing.watchTemplates();
+	});
 </script>
 <Dialog {open} label="Add" {onclose} width={780} full>
 	<!-- svelte-ignore a11y_no_noninteractive_element_interactions (Ctrl Enter saves from any field) -->
@@ -1241,14 +1185,9 @@
 						}}
 					></textarea>
 				</div>
-			{:else if current === 'bookmark'}
-				<!-- svelte-ignore a11y_autofocus -->
-				<input class="big" bind:this={urlField} bind:value={url} autofocus aria-label="Link" placeholder="https://…" inputmode="url" {...field('url')} onkeydown={commandKey} />
-				<input class="line" bind:this={titleField} bind:value={title} aria-label="Title" placeholder="Title (the page's, if you leave it empty)" {...field('title')} onkeydown={commandKey} />
-				<textarea class="text" use:wrapMarks bind:value={body} rows="5" aria-label="Notes" placeholder="Your notes"></textarea>
 			{:else}
 				<!-- a note is its text, written in the editor of its page (since the phone's 0.20), Live -->
-				<!-- Backspace right after "nn " gives the letters back to the task -->
+				<!-- Backspace right after "nn " gives the letters back to the task (and in the task's field, after "tt ", to the note) -->
 				<div
 					class="note-text"
 					data-scroller
@@ -1264,12 +1203,13 @@
 					<NoteEditor
 						bind:this={noteEditor}
 						text={body}
-						onchange={(t) => (body = t)}
+						onchange={noteTyped}
+						start={noteStart}
 						placeholder="Start writing…"
-						oncursor={onNoteCursor}
-						onformat={(f) => (formatting = f)}
-						onpictures={addPictures}
-						{live}
+						oncursor={writing.onCursor}
+						onformat={(f) => (writing.formatting = f)}
+						onpictures={writing.addPictures}
+						live={writing.live}
 					/>
 				</div>
 			{/if}
@@ -1278,14 +1218,10 @@
 		<!-- above the bar: a shortcut's choices, or what can follow what is typed -->
 		{#if choices}
 			{@render choicesRow(choices)}
-		{:else if suggestions && caret && caret.field !== 'url'}
+		{:else if suggestions && caret}
 			{@render suggestionRow(suggestions)}
-		{:else if current === 'note' && noteShortcutsAt}
-			<div class="suggest" role="toolbar" aria-label="Shortcuts">
-				{#each noteShortcutsAt.choices as c (c.label)}
-					<button type="button" onmousedown={(e) => e.preventDefault()} onclick={() => void pickNoteShortcut(c)}>{c.label}</button>
-				{/each}
-			</div>
+		{:else if current === 'note' && writing.shortcuts}
+			<div class="at"><NoteShortcuts {writing} /></div>
 		{/if}
 
 		<div class="status">
@@ -1328,13 +1264,13 @@
 			{:else}
 				<span class="hint">{current === 'task' ? 'Enter adds it' : 'Ctrl Enter saves'}</span>
 			{/if}
-			{#if hasWords({ text, title, body, url })}<button type="button" class="ghost" onclick={clear}><Icon name="trash" size={16} />Clear</button>
+			{#if hasWords({ text, body })}<button type="button" class="ghost" onclick={clear}><Icon name="trash" size={16} />Clear</button>
 			{:else if cleared}<button type="button" class="ghost" onclick={undoClear}><Icon name="undo" size={16} />Undo clear</button>{/if}
 		</div>
 
 		<!-- one bar, with the project and what fits what is written, and the send button beside it -->
 		<div class="barrow">
-			<div class="bar" role="toolbar" aria-label={current === 'task' ? 'Task shortcuts' : current === 'note' ? 'Note' : 'Bookmark'}>
+			<div class="bar" role="toolbar" aria-label={current === 'task' ? 'Task shortcuts' : 'Note'}>
 				{#if projects.length > 0 || written}
 					<button
 						type="button"
@@ -1367,7 +1303,7 @@
 					<button type="button" class="tool" aria-label="Undo" title="Undo" disabled={!canUndo} onmousedown={(e) => e.preventDefault()} onclick={undo}><Icon name="undo" size={18} /></button>
 					<button type="button" class="tool" aria-label="Redo" title="Redo" disabled={!canRedo} onmousedown={(e) => e.preventDefault()} onclick={redo}><Icon name="redo" size={18} /></button>
 				{:else if current === 'note'}
-					<div class="format">{#await formatBar() then { default: FormatBar }}<FormatBar state={formatting} busy={adding} oncommand={(c) => noteEditor?.format(c)} onpictures={addPictures} />{/await}</div>
+					<div class="format">{#await formatBar() then { default: FormatBar }}<FormatBar state={writing.formatting} busy={writing.adding} oncommand={(c) => noteEditor?.format(c)} onpictures={writing.addPictures} />{/await}</div>
 				{/if}
 			</div>
 			{#if current === 'task' && aiCloud}
@@ -1386,7 +1322,7 @@
 					><Icon name={tidied ? 'undo' : 'sparkle'} size={20} />{#if !phone.current}<span>{tidied ? 'As written' : 'Tidy'}</span>{/if}</button
 				>
 			{/if}
-			<button type="submit" class="send" disabled={!canSave || saving || (current === 'note' && adding)} aria-label={current === 'task' ? 'Add task' : 'Save'} title={current === 'task' ? 'Add task (Enter)' : 'Save (Ctrl Enter)'}>
+			<button type="submit" class="send" disabled={!canSave || saving || (current === 'note' && writing.adding)} aria-label={current === 'task' ? 'Add task' : 'Save'} title={current === 'task' ? 'Add task (Enter)' : 'Save (Ctrl Enter)'}>
 				<Icon name="send" size={22} />{#if !phone.current}<span>{current === 'task' ? 'Add task' : 'Save'}</span>{/if}
 			</button>
 		</div>
@@ -1395,14 +1331,7 @@
 
 <AddGuide open={guideOpen} {space} {spaces} onclose={() => (guideOpen = false)} />
 
-{#if panel}
-	<!-- a table's editor, loaded when one is opened -->
-	{#await import('$lib/ui/notes/EmbedPanel.svelte') then { default: EmbedPanel }}
-		{#key panel}
-			<EmbedPanel embed={panel.embed} ondone={(source, info) => fromPanel(source, info)} ondelete={() => fromPanel(null)} />
-		{/key}
-	{/await}
-{/if}
+<NoteWritingPanels {writing} />
 
 {#snippet suggestionRow(list: Suggestions)}
 	<div class="suggest" role="listbox" aria-label={{ space: 'Spaces', project: 'Projects', person: 'People', reminder: 'Reminders', duration: 'Durations', tag: 'Tags' }[list.kind]}>
@@ -1611,14 +1540,6 @@
 		resize: none;
 		overflow: hidden;
 	}
-	.line {
-		font-size: 15px;
-	}
-	.text {
-		font-size: 15px;
-		resize: vertical;
-		line-height: 1.5;
-	}
 	.body input:focus,
 	.body textarea:focus {
 		box-shadow: inset 0 0 0 2px var(--main);
@@ -1688,6 +1609,13 @@
 		min-height: 200px;
 	}
 	/* above the bar: what can follow what is typed; the one Tab takes is filled */
+	/* the choices after "@" in a note, as on its page (NoteShortcuts) */
+	.at {
+		margin: 0 24px;
+		display: grid;
+		justify-items: start;
+		min-width: 0;
+	}
 	.suggest,
 	.choices {
 		margin: 0 24px;
@@ -2121,15 +2049,6 @@
 			line-height: 1.28;
 			font-weight: 500;
 			letter-spacing: -0.3px;
-		}
-		.line {
-			font-size: 18px;
-		}
-		.text {
-			flex: 1;
-			min-height: 120px;
-			font-size: 18px;
-			resize: none;
 		}
 		.suggest,
 		.choices {

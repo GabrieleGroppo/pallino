@@ -8,7 +8,7 @@ import { noteExport, noteFileName } from '$lib/data/transfer/NoteFiles';
 import { first } from '$lib/data/Flow';
 import { TASK_REF_OPEN } from '$lib/logic/notes/noteTaskRefs';
 import { createdLabel, editedLabel } from '$lib/logic/dates';
-import { hasAutoTitle, autoTitle, listAsNote, listStyle, restyleList, type ListStyle } from '$lib/logic/notes/NoteLanguage';
+import { hasAutoTitle, autoTitle } from '$lib/logic/notes/NoteLanguage';
 import { dropDraft, keepDraft, localDrafts, textHash } from './draftJournal';
 
 export interface NoteUiState {
@@ -73,7 +73,6 @@ export class NoteViewModel {
 	private timer: ReturnType<typeof setTimeout> | null = null;
 	private seen = 0;
 	private dirty = false;
-	private listSaved = false;
 	private readonly stops: (() => void)[] = [];
 	private readonly clockTimer: ReturnType<typeof setInterval>;
 
@@ -90,14 +89,7 @@ export class NoteViewModel {
 		this.stops.push(
 			// this note alone, with its text, and its own tasks: never every note's text, nor every task
 			app.notes.observeNote(id).subscribe((v) =>
-				got(0, () => {
-					this.note = v;
-					// a list made before (when Notes had lists of their own) opened becomes a note, once (0.23)
-					if (v?.type === 'list' && !this.listSaved) {
-						this.listSaved = true;
-						void app.notes.update(listAsNote(v), v);
-					}
-				})
+				got(0, () => (this.note = v))
 			),
 			app.spaces.observeSpaces().subscribe((v) => got(1, () => (this.spaces = v))),
 			app.projects.observeProjects().subscribe((v) => got(2, () => (this.projects = v))),
@@ -155,7 +147,7 @@ export class NoteViewModel {
 	/** The title and text [d] makes of note [n]: an empty title is the text's, and follows it. */
 	private written(n: Note, d: { title?: string; body?: string }): { title: string; body: string } {
 		const body = d.body ?? n.body;
-		const title = d.title == null && !hasAutoTitle(n) ? n.title : d.title?.trim() || autoTitle(n.type, body);
+		const title = d.title == null && !hasAutoTitle(n) ? n.title : d.title?.trim() || autoTitle(body);
 		return { title, body };
 	}
 
@@ -262,16 +254,6 @@ export class NoteViewModel {
 		if (n) await this.app.notes.toggleTodo({ ...n, body: this.draft.body ?? this.saving?.body ?? n.body }, line);
 	}
 
-	/** A list written again in [style], ticks, dots or numbers: the same items, in their order (ListDraft.style). */
-	async setListStyle(style: ListStyle) {
-		if (!(await this.flush())) return;
-		const n = this.note;
-		if (!n || n.type !== 'list') return;
-		const body = this.draft.body ?? this.saving?.body ?? n.body;
-		if (body.trim() === '' || listStyle(body) === style) return;
-		await this.app.notes.update({ ...n, body: restyleList(body, style) }, n);
-	}
-
 	/** Puts the note in project [project] of its space, or in none. */
 	async setProject(project: ProjectId | null) {
 		if (!(await this.flush())) return;
@@ -335,7 +317,7 @@ export class NoteViewModel {
 			project: this.projects.find((p) => p.id === n.projectId) ?? null,
 			edited,
 			linkedTasks: this.tasks.length,
-			textTitle: autoTitle(n.type, body),
+			textTitle: autoTitle(body),
 			spaces: this.spaces,
 			projects: this.projects.filter((p) => p.space === n.space)
 		};

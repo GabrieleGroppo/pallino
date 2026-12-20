@@ -1,10 +1,8 @@
-import type { NoteType } from '$lib/data/notes/Note';
-
 /*
  * How a note's page shows it (data/notes/NoteModeRepository.kt): locked, it is only read (its preview, where a to-do
  * can still be ticked); else it is written, Live (rendered as it is typed) or as Markdown. Chosen for each note and kept
  * in this browser only: a way of looking at it, not the user's data, so neither in backups nor on Pallino Cloud.
- * Elsewhere the note opens in its kind's mode.
+ * Elsewhere the note opens to be written, Live.
  */
 
 export const MODES_KEY = 'pallino.noteModes';
@@ -18,10 +16,8 @@ export interface NoteMode {
 	writing: Writing;
 }
 
-/** A note never given a mode (NoteViewModel.kt, modeOf): bookmarks open locked, the rest (a list too, now a note) to be written, Live. */
-export function modeOf(type: NoteType): NoteMode {
-	return { locked: type === 'bookmark', writing: 'live' };
-}
+/** A note never given a mode (NoteViewModel.kt, modeOf): to be written, Live. */
+export const FIRST_MODE: NoteMode = { locked: false, writing: 'live' };
 
 type Stored = Record<string, [locked: 0 | 1, writing: 'l' | 'm', at: number]>;
 
@@ -34,10 +30,10 @@ function read(): Stored {
 	}
 }
 
-/** The mode chosen for note [id], or its kind's. */
-export function readMode(id: string, type: NoteType): NoteMode {
+/** The mode chosen for note [id], or the first one. */
+export function readMode(id: string): NoteMode {
 	const m = read()[id];
-	if (!Array.isArray(m) || (m[0] !== 0 && m[0] !== 1) || (m[1] !== 'l' && m[1] !== 'm')) return modeOf(type);
+	if (!Array.isArray(m) || (m[0] !== 0 && m[0] !== 1) || (m[1] !== 'l' && m[1] !== 'm')) return { ...FIRST_MODE };
 	return { locked: m[0] === 1, writing: m[1] === 'm' ? 'markdown' : 'live' };
 }
 
@@ -49,7 +45,7 @@ export function keepMode(id: string, mode: NoteMode) {
 		if (ids.length > KEPT) for (const old of ids.sort((a, b) => all[a][2] - all[b][2]).slice(0, ids.length - KEPT)) delete all[old];
 		localStorage.setItem(MODES_KEY, JSON.stringify(all));
 	} catch {
-		// no storage: the note opens in its kind's mode
+		// no storage: the note opens in the first mode
 	}
 }
 

@@ -1,15 +1,14 @@
 import type { NoteId, ProjectId, SpaceId } from '$lib/data/ids';
 
 /**
- * What a note is, saved with it ("type" in the database, the backup and the .pallino front matter): text, or a
- * list, bookmark or reusable Markdown template. A list's body is Markdown too (one "- " or "- [ ] " per item).
+ * What a note is, saved with it ("type" in the database, the backup and the .pallino front matter): text, or a reusable
+ * Markdown template. Any other type read (one the phone writes) is a note.
  */
-export type NoteType = 'note' | 'list' | 'template' | 'bookmark';
+export type NoteType = 'note' | 'template';
 
 /** The type written as [key]; anything else (or nothing, as in older files) is a plain note. */
 export function noteTypeOf(key: string | null | undefined): NoteType {
-	const k = (key ?? '').trim().toLowerCase();
-	return k === 'list' || k === 'template' || k === 'bookmark' ? k : 'note';
+	return (key ?? '').trim().toLowerCase() === 'template' ? 'template' : 'note';
 }
 
 /** A note: a title, a Markdown body and its tags (kept apart from the text). */
@@ -33,15 +32,14 @@ export interface Note {
  * what it costs depends on how many notes there are, not on how much is written in them.
  */
 export interface NoteHeader extends Omit<Note, 'body'> {
-	/** The start of the text, enough for a card ([NOTE_PREVIEW_CHARS] after a bookmark's site); a list's whole text. */
+	/** The start of the text, enough for a card ([NOTE_PREVIEW_CHARS]). */
 	preview: string;
 	/** The tags it is listed under: its own and the #tags written in it (filterTags), worked out as it was saved. */
 	filterTags: string[];
 }
 
-/** How many notes of a [type] a space has in a project (or none): out of the archive, templates aside. */
+/** How many notes a space has in a project (or none): out of the archive, templates aside. */
 export interface NoteCount {
-	type: NoteType;
 	space: SpaceId;
 	project: ProjectId | null;
 	count: number;

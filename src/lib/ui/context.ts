@@ -11,13 +11,13 @@ import type { ShellViewModel } from './shell/ShellViewModel.svelte';
 export interface Shell {
 	app: AppContainer;
 	vm: ShellViewModel;
-	/** The model of Notes (lists and bookmarks too): one for the app's life, made the first time a list is shown. */
+	/** The model of Notes: one for the app's life, made the first time a list is shown. */
 	notesList(): NotesViewModel;
 	/**
 	 * Add, in [mode]; with [when] a task on that day (at that time), as a day of the calendar clicked; with [forNote] a
 	 * task for a note (its Tasks → New task), in its space and project, given to [forNote.onadded] once saved.
 	 */
-	openAdd(mode?: 'task' | 'note' | 'bookmark', when?: { day: LocalDate; time?: LocalTime | null } | null, forNote?: ForNote | null): void;
+	openAdd(mode?: 'task' | 'note', when?: { day: LocalDate; time?: LocalTime | null } | null, forNote?: ForNote | null): void;
 	openSearch(text?: string): void;
 	openNewSpace(): void;
 	/** A message at the bottom, with an action ([undo], called [label], Undo unless told) when given. */

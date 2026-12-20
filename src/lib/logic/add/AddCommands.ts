@@ -1,16 +1,16 @@
 import { personKey } from '$lib/data/spaces/Space';
 
 /*
- * What is typed on Add to steer Add itself, not the task or the note: a word that turns it into another kind
- * ("tt ", "nn ", "bb "), and "/" or "\" followed by a space's name, which moves it to that space. Both are taken
+ * What is typed on Add to steer Add itself, not the task or the note: a word that turns it into the other kind
+ * ("tt ", "nn "), and "/" or "\" followed by a space's name, which moves it to that space. Both are taken
  * out of the text once they have done their job, so the task or the note never says them.
  */
 
 /** What Add writes. */
-export type AddMode = 'task' | 'note' | 'bookmark';
+export type AddMode = 'task' | 'note';
 
 /** The word that turns Add into each kind, typed on its own and followed by a space. */
-export const MODE_WORDS: Record<AddMode, string> = { task: 'tt', note: 'nn', bookmark: 'bb' };
+export const MODE_WORDS: Record<AddMode, string> = { task: 'tt', note: 'nn' };
 
 const MODE_OF: Record<string, AddMode> = Object.fromEntries(Object.entries(MODE_WORDS).map(([m, w]) => [w, m as AddMode]));
 
@@ -116,8 +116,7 @@ export function cut(text: string, start: number, end: number): Cut {
 }
 
 /**
- * What a kind's first field gets when Add turns into it: what was written in the other one, after what it had. A
- * bookmark takes it as its link when it is one, else as its title.
+ * What a kind's first field gets when Add turns into it: what was written in the other one, after what it had.
  */
 export function carried(into: string, moved: string): string {
 	const a = into.trimEnd();

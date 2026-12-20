@@ -98,6 +98,7 @@ test.describe('A note chosen in the list', () => {
 		await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: /^Personal/ }).click();
 		await expect(page.getByRole('heading', { name: 'Personal', level: 1 })).toBeVisible();
 		await expect(pane(page)).toHaveCount(0);
+		await page.locator('[data-folder]').filter({ hasText: 'Paperwork' }).click();
 		await card(page, 'Passport renewal').click();
 		await expect(pane(page)).toBeVisible();
 		await page.setViewportSize({ width: 700, height: 900 });

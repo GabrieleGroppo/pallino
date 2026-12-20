@@ -2,7 +2,6 @@ import { suggestProjectIcon } from '$lib/logic/projects/projectIcons';
 import type { Database } from '@sqlite.org/sqlite-wasm';
 import { contentMatches, type NoteContent } from '$lib/logic/notes/NoteFilters';
 import { filterTags } from '$lib/logic/notes/NoteLanguage';
-import { noteTypeOf } from '$lib/data/notes/Note';
 import { noteStats } from '$lib/logic/notes/noteStats';
 import { snippet } from '$lib/logic/search/snippet';
 import { notePreviewSql } from './notePreview';
@@ -43,23 +42,22 @@ const WEB_INDICES = [
 const bodyOf = (id: string) => `coalesce((SELECT body FROM main.note_bodies WHERE note_id = ${id}), '')`;
 
 /** What web_meta says under 'previews' once web_note_previews has every note: a change to the previews changes it. */
-const PREVIEWS = 'previews-2';
+const PREVIEWS = 'previews-3';
 /*
  * Each trigger deletes a row before writing it again rather than INSERT OR REPLACE: in a trigger, the conflict clause of
  * the statement that fired it (an INSERT OR IGNORE, say) would take the place of its own, and a start would stay old.
  */
-/** The start of note [id]'s text, written again from its kind [type] and its text [body] (SQL expressions). */
-const writePreview = (id: string, type: string, body: string) =>
-	`DELETE FROM web_note_previews WHERE note_id = ${id}; INSERT INTO web_note_previews (note_id, preview) VALUES (${id}, ${notePreviewSql(type, body)});`;
+/** The start of note [id]'s text, written again from its text [body] (SQL expressions). */
+const writePreview = (id: string, body: string) =>
+	`DELETE FROM web_note_previews WHERE note_id = ${id}; INSERT INTO web_note_previews (note_id, preview) VALUES (${id}, ${notePreviewSql(body)});`;
 /** The start of the note of text [row] ("new" of note_bodies) written again; nothing while there is no note. */
 const writePreviewByText = (row: string) =>
 	`DELETE FROM web_note_previews WHERE note_id = ${row}.note_id AND EXISTS (SELECT 1 FROM main.notes WHERE id = ${row}.note_id);
-	 INSERT INTO web_note_previews (note_id, preview) SELECT n.id, ${notePreviewSql('n.type', `${row}.body`)} FROM main.notes n WHERE n.id = ${row}.note_id;`;
+	 INSERT INTO web_note_previews (note_id, preview) SELECT n.id, ${notePreviewSql(`${row}.body`)} FROM main.notes n WHERE n.id = ${row}.note_id;`;
 
 const PREVIEW_TRIGGERS: [string, string][] = [
 	// a note, with its text if that came first
-	['web_preview_note_insert', `AFTER INSERT ON main.notes BEGIN ${writePreview('new.id', 'new.type', bodyOf('new.id'))} END`],
-	['web_preview_note_type', `AFTER UPDATE OF type ON main.notes WHEN old.type IS NOT new.type BEGIN ${writePreview('new.id', 'new.type', bodyOf('new.id'))} END`],
+	['web_preview_note_insert', `AFTER INSERT ON main.notes BEGIN ${writePreview('new.id', bodyOf('new.id'))} END`],
 	// a note given a new id (the sync does, with its text and the rest): its start goes with it
 	[
 		'web_preview_note_id',
@@ -117,7 +115,7 @@ export function setUpWebSchema(db: Database) {
 		db.exec('DELETE FROM web_note_previews');
 		db.exec(
 			`INSERT INTO web_note_previews (note_id, preview)
-			 SELECT n.id, ${notePreviewSql('n.type', "coalesce(b.body, '')")} FROM notes n LEFT JOIN note_bodies b ON b.note_id = n.id`
+			 SELECT n.id, ${notePreviewSql("coalesce(b.body, '')")} FROM notes n LEFT JOIN note_bodies b ON b.note_id = n.id`
 		);
 		db.exec({ sql: "INSERT OR REPLACE INTO web_meta (key, value) VALUES ('previews', ?)", bind: [PREVIEWS] });
 	});
@@ -125,7 +123,7 @@ export function setUpWebSchema(db: Database) {
 }
 
 /** What web_meta says under 'filter_tags' once note_filter_tags has every note's (codecs.ts writes them from then on). */
-const FILTER_TAGS = 'filter-tags-1';
+const FILTER_TAGS = 'filter-tags-2';
 
 /**
  * Room's note_filter_tags for every note, once: the tags each is listed under (its own and the #tags written in it),
@@ -137,18 +135,17 @@ function fillFilterTags(db: Database) {
 	db.transaction(() => {
 		db.exec('DELETE FROM note_filter_tags');
 		const read = db.prepare(
-			`SELECT n.id, n.type, n.title, coalesce(b.body, ''), (SELECT group_concat(tag, char(31) ORDER BY position) FROM note_tags WHERE note_id = n.id)
+			`SELECT n.id, n.title, coalesce(b.body, ''), (SELECT group_concat(tag, char(31) ORDER BY position) FROM note_tags WHERE note_id = n.id)
 			 FROM notes n LEFT JOIN note_bodies b ON b.note_id = n.id`
 		);
 		const write = db.prepare('INSERT INTO note_filter_tags (note_id, position, tag) VALUES (?, ?, ?)');
 		try {
 			while (read.step()) {
 				const id = String(read.get(0));
-				const tags = read.get(4);
+				const tags = read.get(3);
 				const listed = filterTags({
-					type: noteTypeOf(String(read.get(1))),
-					title: String(read.get(2) ?? ''),
-					body: String(read.get(3) ?? ''),
+					title: String(read.get(1) ?? ''),
+					body: String(read.get(2) ?? ''),
 					tags: tags == null || tags === '' ? [] : String(tags).split('\u001f')
 				});
 				listed.forEach((tag, i) => write.bind([id, i, tag]).stepReset());

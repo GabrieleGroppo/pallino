@@ -14,6 +14,8 @@ test.describe('Import from Notes', () => {
 		await page.getByRole('menuitem', { name: 'Import' }).click();
 		await (await chooser).setFiles(NOTE);
 		await expect(page.getByText('Imported 1 note into Rotaract')).toBeVisible();
+		// the space shows its folders: the note is in its Inbox
+		await page.locator('[data-folder]').filter({ hasText: 'Inbox' }).click();
 		await expect(page.locator('[data-note]').filter({ hasText: 'Mascarpone, eggs, coffee.' })).toBeVisible();
 	});
 
@@ -29,7 +31,7 @@ test.describe('Import from Notes', () => {
 		await expect(page.locator('[data-note]').filter({ hasText: 'Mascarpone, eggs, coffee.' })).toBeVisible();
 		await page.setViewportSize({ width: 1440, height: 960 });
 		await page.goto('/notes?archived=1');
-		await expect(page.getByRole('group', { name: 'Views' })).toBeVisible();
+		await expect(page.getByRole('heading', { name: 'Archived notes', level: 1 })).toBeVisible();
 		await page.getByRole('button', { name: 'Notes menu' }).click();
 		await expect(page.getByRole('menuitem', { name: /Show as/ })).toBeVisible();
 		await expect(page.getByRole('menuitem', { name: 'Import' })).toHaveCount(0);

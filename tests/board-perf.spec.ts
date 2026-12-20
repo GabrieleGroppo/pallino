@@ -61,18 +61,18 @@ async function during(page: Page, action: () => Promise<void>) {
 	return r;
 }
 
-/** Clicks the button [name] of [group] and waits, a frame at a time, until [done] is in the page: how long that took. */
-async function clickUntil(page: Page, group: string, name: string, done: string) {
+/** Clicks the button [name] in [within] (a selector) and waits, a frame at a time, until [done] is in the page: how long that took. */
+async function clickUntil(page: Page, within: string, name: string, done: string) {
 	return page.evaluate(
-		async ({ group, name, done }) => {
-			const box = document.querySelector(`[aria-label="${group}"]`)!;
+		async ({ within, name, done }) => {
+			const box = document.querySelector(within)!;
 			const button = [...box.querySelectorAll('button')].find((b) => b.textContent?.trim() === name)!;
 			const t0 = performance.now();
 			button.click();
 			while (!document.querySelector(done)) await new Promise((r) => requestAnimationFrame(r));
 			return Math.round(performance.now() - t0);
 		},
-		{ group, name, done }
+		{ within, name, done }
 	);
 }
 
@@ -95,7 +95,8 @@ test('the board of 10,000 tasks @perf', async ({ page, browserName }, info) => {
 	// 1. from the list to the board (by status: every task, the completed ones too)
 	let ms = 0;
 	let watched = await during(page, async () => {
-		ms = await clickUntil(page, 'Show tasks as', 'Board', '[data-column="Todo"] [data-task]');
+		await page.getByRole('button', { name: 'Tasks menu' }).click();
+		ms = await clickUntil(page, '[role="menu"]', 'Show as a board', '[data-column="Todo"] [data-task]');
 	});
 	Object.assign(measures, { toBoardMs: ms, toBoardFrameMs: watched.frame, toBoardLongTaskMs: watched.longTask });
 
@@ -116,7 +117,7 @@ test('the board of 10,000 tasks @perf', async ({ page, browserName }, info) => {
 			// the first column of the new ones, drawn (the Group by chip's list opened before)
 			await page.getByRole('button', { name: /^Group by:/ }).click();
 			await expect(page.getByRole('menu', { name: 'Group by' })).toBeVisible();
-			ms = await clickUntil(page, 'Group by', name, `[data-column="${first}"]:first-child`);
+			ms = await clickUntil(page, '[aria-label="Group by"]', name, `[data-column="${first}"]:first-child`);
 		});
 		measures[`group${name.replace(/ /g, '')}Ms`] = ms;
 		worstGroup = Math.max(worstGroup, ms);

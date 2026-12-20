@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { start, unlockNote } from './helpers';
+import { showTasksAs, start, unlockNote } from './helpers';
 
 /* Add, repeats and reminders computed by the shared Kotlin/JS core, the only one: loaded with the database, cached. */
 
@@ -74,7 +74,7 @@ test.describe('core not reachable', () => {
 
 test('keeps the date seeded by the calendar', async ({ page }) => {
 	await start(page, false);
-	await page.getByRole('group', { name: 'Show tasks as' }).getByRole('button', { name: 'Calendar' }).click();
+	await showTasksAs(page, 'Calendar');
 	const day = page.getByRole('gridcell', { name: 'Fri 13 Nov', exact: true });
 	await day.click({ position: { x: 60, y: 70 } });
 	const add = page.getByRole('dialog', { name: 'Add', exact: true });

@@ -109,33 +109,3 @@ test.describe('A list in a note', () => {
 		await expect(pane.getByRole('menuitem', { name: 'Pin', exact: true })).toBeVisible();
 	});
 });
-
-test.describe('A list made before', () => {
-	test('opens as a note and is saved as one: its title a heading its name follows, no list style', async ({ page }) => {
-		await start(page);
-		await page.goto('/notes');
-		await page.getByRole('button', { name: 'Notes menu' }).click();
-		const chooser = page.waitForEvent('filechooser');
-		await page.getByRole('menuitem', { name: 'Import' }).click();
-		const file = '---\nTitle: Groceries\nType: list\nTags: \nTasks: \n---\n\n- [ ] milk\n- [x] eggs\n';
-		await (await chooser).setFiles({ name: 'Groceries.pallino', mimeType: 'text/plain', buffer: Buffer.from(file) });
-		await expect(page.getByText(/^Imported 1 note/)).toBeVisible();
-		// among the notes: Lists isn't a kind any more
-		await page.getByRole('group', { name: 'Views' }).getByRole('button', { name: 'Notes' }).click();
-		await page.locator('[data-note]').filter({ hasText: 'milk' }).click();
-		const pane = page.locator('.pane');
-		// written in Live, as a note, without a title over its text
-		await expect(page.locator('.cm-content')).toBeVisible();
-		await expect(pane.getByRole('textbox', { name: 'Title' })).toHaveCount(0);
-		await expect(page.getByRole('button', { name: 'List, 1 of 2 done' })).toBeVisible();
-		await pane.getByRole('button', { name: 'More', exact: true }).click();
-		await expect(pane.getByRole('menuitemradio', { name: /^Live/ })).toHaveAttribute('aria-checked', 'true');
-		await expect(pane.getByRole('group', { name: 'List style' })).toHaveCount(0);
-		// its title a heading over its items, which its name follows
-		await expect(page.locator('.cm-content .cm-line').first()).toHaveText('Groceries');
-		await pane.getByRole('menuitem', { name: 'Rename' }).click();
-		const name = page.getByRole('dialog', { name: 'Rename note' }).getByLabel('Name');
-		await expect(name).toHaveValue('');
-		await expect(name).toHaveAttribute('placeholder', 'Groceries');
-	});
-});

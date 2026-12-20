@@ -412,15 +412,12 @@ function outdent(line: string, indent: number): string {
 	return line.slice(Math.min(indent, own));
 }
 
-/**
- * The blocks of a note's text, each with the number of its line. With [perLine] every line is a block of its own and
- * an item is at most one step in, as a list reads its items.
- */
-export function parseBlocks(body: string, perLine = false): Block[] {
+/** The blocks of a note's text, each with the number of its line. */
+export function parseBlocks(body: string): Block[] {
 	const raw = body.split('\n');
 	const lines = withoutMarkdownComments(body).split('\n');
 	const fences = new Map<number, Fence>();
-	if (!perLine) for (const f of fencesIn(raw)) fences.set(f.open, f);
+	for (const f of fencesIn(raw)) fences.set(f.open, f);
 	const out: Block[] = [];
 	let i = 0;
 	while (i < lines.length) {
@@ -434,19 +431,17 @@ export function parseBlocks(body: string, perLine = false): Block[] {
 			i = fence.close + 1;
 			continue;
 		}
-		if (!perLine) {
-			// what "[words][id]" opens isn't shown
-			if (isLinkDefinition(lines[i])) {
-				i++;
-				continue;
-			}
-			const table = lines[i].includes('|') ? tableAt(lines, i) : null;
-			if (table) {
-				const [t, end] = table;
-				out.push({ kind: 'Table', text: [t.header, ...t.rows].map((r) => r.join(' · ')).join('\n'), line: i, table: t });
-				i = end + 1;
-				continue;
-			}
+		// what "[words][id]" opens isn't shown
+		if (isLinkDefinition(lines[i])) {
+			i++;
+			continue;
+		}
+		const table = lines[i].includes('|') ? tableAt(lines, i) : null;
+		if (table) {
+			const [t, end] = table;
+			out.push({ kind: 'Table', text: [t.header, ...t.rows].map((r) => r.join(' · ')).join('\n'), line: i, table: t });
+			i = end + 1;
+			continue;
 		}
 		const b = lineBlock(lines[i], i);
 		// Comments have already been stripped for display. Only an actual picture can carry a width.
@@ -457,7 +452,6 @@ export function parseBlocks(body: string, perLine = false): Block[] {
 		if (b) out.push(b);
 		i++;
 	}
-	if (perLine) return out.map((b) => (b.kind === 'Quote' ? { ...b, level: 0 } : b));
 	return quotes(nested(out, raw));
 }
 

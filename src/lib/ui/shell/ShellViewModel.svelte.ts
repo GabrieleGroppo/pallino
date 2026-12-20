@@ -35,7 +35,7 @@ export interface ShellUiState {
 	settings: AppSettings;
 	userName: string;
 	initials: string;
-	/** Open tasks; notes of every kind (lists and bookmarks too) out of the archive. */
+	/** Open tasks; notes out of the archive. */
 	counts: Record<Section, number>;
 	/** The spaces with what the section shown has in each. */
 	spaces: SidebarSpace[];
@@ -145,7 +145,7 @@ export class ShellViewModel {
 		};
 		for (const c of this.taskCounts) count('tasks', c.space, c.project, c.count);
 		// the templates have their library: they aren't notes to count
-		for (const c of this.noteCounts) if (c.type !== 'template') count('notes', c.space, c.project, c.count);
+		for (const c of this.noteCounts) count('notes', c.space, c.project, c.count);
 		const s = this.settings;
 		this.uiState = {
 			...this.uiState,

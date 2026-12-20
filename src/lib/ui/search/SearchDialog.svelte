@@ -190,7 +190,7 @@
 				<li role="option" aria-selected={i === active}>
 					<button class:active={i === active} onclick={() => go(hit)} onmouseenter={() => (active = i)}>
 						<span class="mark" style:background={paletteOf(sp).container} style:color={paletteOf(sp).dark}>
-							<Icon name={hit.kind === 'task' ? 'tasks' : hit.note.type === 'list' ? 'lists' : hit.note.type === 'bookmark' ? 'bookmark' : 'notes'} size={16} />
+							<Icon name={hit.kind === 'task' ? 'tasks' : 'notes'} size={16} />
 						</span>
 						<span class="what">
 							<span class="title" class:done={hit.kind === 'task' && hit.task.done}>{hit.kind === 'task' ? hit.task.title : hit.note.title}</span>

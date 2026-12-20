@@ -2,29 +2,25 @@
 	import { onDestroy, tick } from 'svelte';
 	import { goto } from '$app/navigation';
 	import type { NoteId } from '$lib/data/ids';
-	import { bookmarkNotes, readBookmark } from '$lib/logic/notes/bookmarks';
-	import { removed, rewritten, type Embed } from '$lib/logic/notes/liveMarkdown';
-	import { linesOf, withList, type NoteList, type NoteListItem } from '$lib/logic/notes/noteLists';
 	import Icon from '$lib/ui/components/Icon.svelte';
 	import { shell } from '$lib/ui/context';
 	import { download } from '$lib/ui/download';
 	import { noteHref, sectionHref, taskHref } from '$lib/ui/navigation';
-	import { fillTemplateDates, noteDate, noteShortcuts, templateShortcut, type ShortcutChoice, type TemplateChoice } from '$lib/logic/notes/templates';
+	import { templateShortcut } from '$lib/logic/notes/templates';
 	import { first } from '$lib/data/Flow';
-	import { imageLine } from '$lib/logic/notes/noteImages';
 	import { phone } from '$lib/ui/phone.svelte';
-	import { providePictures } from './pictures';
 	import { spaceStyle } from '$lib/ui/theme/palettes';
 	import FormatBar from './FormatBar.svelte';
 	import NoteEditor from './NoteEditor.svelte';
-	import NotePreview from './NotePreview.svelte';
 	import NoteTimeline from './NoteTimeline.svelte';
 	import RenameDialog from './RenameDialog.svelte';
 	import { forgetPlaces, keepPlace, mark, placeIn, readPlace, type NotePlace } from './notePlace';
 	import { forgetModes, keepMode, readMode, type NoteMode, type Writing } from './noteModes';
 	import { outline, type OutlinePoint } from '$lib/logic/notes/outline';
-	import type { EditorPlace, FormatCommand, FormatState } from './codemirror';
-	import type { LiveHandlers } from './live';
+	import type { EditorPlace, FormatCommand } from './codemirror';
+	import { NoteWriting } from './NoteWriting.svelte';
+	import NoteShortcuts from './NoteShortcuts.svelte';
+	import NoteWritingPanels from './NoteWritingPanels.svelte';
 	import { printNote } from './printNote';
 	import { NoteViewModel } from './NoteViewModel.svelte';
 	import NoteHistoryDialog from '$lib/ui/cloud/NoteHistoryDialog.svelte';
@@ -58,20 +54,17 @@
 	const vm = new NoteViewModel(app, id);
 	onDestroy(() => void vm.dispose());
 	const s = $derived(vm.uiState);
-	// its pictures come from its space on Pallino Cloud, when this browser hasn't them
-	const pictures = providePictures(app, () => s.note?.space ?? null);
 
 	/*
 	 * How the note is shown (NotesScreen.kt since 0.22): it opens drawn and ready to be written in, Live, or locked (only
-	 * read, where its to-dos can still be ticked), as it was left in this browser; lists and bookmarks open locked. The
-	 * lock at the top switches; ⋯ has Preview, Live and Markdown. Locked, it is the same editor drawn as Live, only read
-	 * (codemirror.ts, live.ts): the two look alike by being one, and the lock keeps the place. A bookmark's locked view
-	 * is its card and its notes (NotePreview).
+	 * read, where its to-dos can still be ticked), as it was left in this browser. The lock at the top switches; ⋯ has
+	 * Preview, Live and Markdown. Locked, it is the same editor drawn as Live, only read (codemirror.ts, live.ts): the two
+	 * look alike by being one, and the lock keeps the place.
 	 */
 	let mode = $state<NoteMode | null>(null);
 	$effect(() => {
 		const n = s.note;
-		if (n && mode == null) mode = startEditing ? { ...readMode(id, n.type), locked: false } : readMode(id, n.type);
+		if (n && mode == null) mode = startEditing ? { ...readMode(id), locked: false } : readMode(id);
 	});
 	const editing = $derived(mode != null && !mode.locked);
 	const writing = $derived<Writing>(mode?.writing ?? 'live');
@@ -98,9 +91,8 @@
 		if (!mode) return;
 		const wasEditing = editing;
 		if (locked && editing) settle();
-		// unlocked to write: a bookmark's editor comes where the cursor was left; a note's is there, where it was read
-		if (!locked && !editing && s.note?.type === 'bookmark') startEditingHere();
-		else if (!locked) autofocus = true;
+		// unlocked to write: the editor is there, where it was read
+		if (!locked) autofocus = true;
 		mode = { locked, writing: w };
 		keepMode(id, mode);
 		if (!locked && editor) {
@@ -204,12 +196,6 @@
 		}
 	}
 
-	// ---- the shortcuts after "@" (ui/NoteShortcuts.kt): the dates, and the templates by name ----
-	let templates = $state.raw<TemplateChoice[]>([]);
-	const stopTemplates = app.notes.observeNoteHeaders().subscribe((all) => {
-		templates = all.filter((n) => n.type === 'template').map((n) => ({ id: n.id, title: n.title, space: n.space, hasText: n.preview.trim() !== '' }));
-	});
-	onDestroy(stopTemplates);
 	let editor = $state<{
 		replace(from: number, to: number, insert: string): void;
 		goTo(line: number): void;
@@ -220,49 +206,6 @@
 		search(): void;
 		focusInSight(): void;
 	}>();
-	/** What the cursor is in, for the bar. */
-	let formatting = $state.raw<FormatState>({ line: 'text', marks: [] });
-	// ---- pictures: chosen, pasted or dropped, each on its own line where the cursor is (NotesScreen.kt, pickPicture) ----
-	let adding = $state(false);
-	async function addPictures(files: File[]) {
-		if (adding) return;
-		adding = true;
-		let unread = 0;
-		try {
-			for (const f of files) {
-				const picture = await app.attachments.addImage(f).catch(() => null);
-				if (picture && editing) editor?.format({ insert: imageLine(picture.file) });
-				else if (!picture) unread++;
-			}
-		} finally {
-			adding = false;
-		}
-		if (unread > 0) toast(unread === 1 ? 'Couldn’t add that picture' : `Couldn’t add ${unread} pictures`);
-	}
-	let shortcuts = $state.raw<{ from: number; to: number; choices: ShortcutChoice[] } | null>(null);
-	function onCursor(before: string | null, head: number) {
-		const found = before == null ? null : noteShortcuts(before, templates, (id) => s.spaces.find((sp) => sp.id === id)?.name);
-		shortcuts = found ? { from: head - before!.length + found.start, to: head, choices: found.choices } : null;
-	}
-	async function pick(c: ShortcutChoice) {
-		const at = shortcuts;
-		if (!at) return;
-		const now = app.clock.now();
-		let insert: string;
-		if ('date' in c) insert = noteDate(c.date, now);
-		else {
-			const template = await first(app.notes.observeNote(c.template as NoteId));
-			if (!template) return;
-			// its "@date" and "@datetime" become today's
-			insert = fillTemplateDates(template.body, now);
-		}
-		shortcuts = null;
-		editor?.replace(at.from, at.to, insert);
-	}
-
-	// ---- a table drawn whole in Live, in its editor (EmbedPanel), coming down from the top ----
-	/** The part open in its editor. */
-	let panel = $state.raw<{ embed: Embed } | null>(null);
 	// ---- tasks in the note (0.25): a task's block is the task itself, ticked and opened from the note ----
 	const lookup = new NoteTaskLookup(app);
 	onDestroy(() => lookup.destroy());
@@ -346,43 +289,20 @@
 		writeText(next, Math.min(Math.max(end, 0), next.length));
 	}
 
-	const live: LiveHandlers = {
-		open: (embed) => (panel = { embed }),
-		list: (list) => {
-			listFromWriting = writingNow;
-			listPanel = list;
-		},
+	// ---- the editor's mechanics, the same as Add's (NoteWriting): "@", pictures, a table's and a list's panels ----
+	// its pictures come from its space on Pallino Cloud, when this browser hasn't them
+	const w = new NoteWriting({
+		app,
+		editor: () => editor,
+		text: () => s.body,
+		space: () => s.note?.space ?? null,
+		spaceName: (id) => s.spaces.find((sp) => sp.id === id)?.name,
+		canInsert: () => editing,
+		writingNow: () => writingNow,
 		tasks: noteTasks,
-		pictures
-	};
-	/** What the part's editor wrote, in the text: one step for Ctrl Z, the cursor in the text again. */
-	function fromPanel(source: string | null, info = '') {
-		const p = panel;
-		panel = null;
-		if (!p || !editor) return;
-		const text = s.body;
-		const next = source == null ? removed(p.embed, text) : rewritten(p.embed, text, source, info);
-		if (next === text) return editor.focus();
-		editor.edit(next);
-		if (source == null) toast('Deleted', () => editor?.edit(text));
-	}
-
-	// ---- a list, from the button beside it in Live, in its panel (ListPanel), coming down from the top ----
-	let listPanel = $state.raw<NoteList | null>(null);
-	/** The text was being written when the panel opened: the cursor goes back in it. */
-	let listFromWriting = false;
-	/** What the list's panel made of its items, in the text: one step for Ctrl Z, the cursor by the words it was by. */
-	function fromListPanel(items: NoteListItem[], doneLast: boolean) {
-		const list = listPanel;
-		listPanel = null;
-		if (!list || !editor) return;
-		const text = s.body;
-		// the text changed under the panel: the list is not where it was
-		const unchanged = text.length >= list.end && text.slice(list.start, list.end) === linesOf(list).join('\n');
-		const next = unchanged ? withList(text, list, items, doneLast) : text;
-		if (next !== text) editor.edit(next, undefined, listFromWriting);
-		else if (listFromWriting) editor.focus();
-	}
+		toast
+	});
+	onDestroy(w.watchTemplates());
 
 	// ---- where the note was left: it opens there, to read and to write (notePlace.ts) ----
 	// svelte-ignore state_referenced_locally (a pane is made again for another note: see {#key})
@@ -407,21 +327,6 @@
 	function here(): NotePlace | null {
 		return place ? placeIn(place, s.body.split('\n')) : null;
 	}
-	/** Where the preview opens. A bookmark's notes are only a part of its text: they open at their start. */
-	function previewStart(): number {
-		const p = s.note?.type === 'bookmark' ? null : here();
-		if (!p || p.top === 0) return 0;
-		// an empty line between two blocks: the one after it
-		const lines = s.body.split('\n');
-		let top = p.top;
-		while (top < lines.length - 1 && lines[top].trim() === '') top++;
-		return top;
-	}
-	function onPreviewPlace(top: number, bottom: number) {
-		seen = { top, bottom };
-		if (s.note?.type === 'bookmark') return;
-		if (place ? place.top !== top : top > 0) keep({ line: place?.line ?? top, column: place?.column ?? 0, mark: place?.mark ?? mark(s.body.split('\n')[top] ?? ''), top });
-	}
 	function onEditorPlace(p: EditorPlace) {
 		seen = { top: p.top, bottom: p.bottom };
 		keep({ line: p.line, column: p.column, top: p.top, mark: mark(p.words) });
@@ -443,7 +348,7 @@
 	});
 	function startEditingHere() {
 		const p = here();
-		if (s.note?.type === 'bookmark' || !p) editorStart = p;
+		if (!p) editorStart = p;
 		else if (p.line >= seen.top && (seen.bottom === 0 || p.line <= seen.bottom)) editorStart = { ...p, top: seen.top };
 		else editorStart = { line: seen.top, column: 0, top: seen.top };
 		started = true;
@@ -489,10 +394,9 @@
 
 	// ---- the timeline of a long note, on the computer ----
 	let points = $state.raw<OutlinePoint[]>([]);
-	let preview = $state<{ goTo(line: number, smooth?: boolean): void }>();
 	$effect(() => {
 		const body = s.body;
-		if (phone.current || s.note?.type === 'bookmark') {
+		if (phone.current) {
 			points = [];
 			return;
 		}
@@ -509,16 +413,9 @@
 		};
 	});
 	function goTo(line: number) {
-		if (editor) editor.goTo(line);
-		else preview?.goTo(line);
+		editor?.goTo(line);
 	}
 
-	const bookmark = $derived(s.note?.type === 'bookmark' ? readBookmark(s.body) : null);
-	/*
-	 * A list made when lists were a kind of their own opens as a note: its text written in Live, its title its name
-	 * (⋯ → Rename), as a note renamed. It stays a list in the data, for the phone that still has them.
-	 */
-	const KINDS = { note: 'note', list: 'note', bookmark: 'bookmark', template: 'template' } as const;
 	const hint = 'Start writing…';
 	const MODES: { locked: boolean; writing: Writing; name: string; what: string; icon: 'lock' | 'eye' | 'edit' }[] = [
 		{ locked: true, writing: 'live', name: 'Preview', what: 'Read only, locked', icon: 'lock' },
@@ -549,9 +446,25 @@
 	>
 		<div class="bar">
 				<button class="round" aria-label="Back to notes" title="Back (Esc)" onclick={back}><Icon name="back" /></button>
-			<a class="crumb" href={sectionHref('notes', { space: s.note.space, project: s.note.projectId })}>
-				<span class="dot"></span><span class="crumb-name">{s.space?.name ?? ''}</span>{#if s.project}<Icon name="chevronRight" size={14} /><Icon name={projectIconName(s.project.icon)} size={14} /><span class="crumb-name">{s.project.name}</span>{/if}{#if s.note.type === 'template'}<span class="crumb-kind">· Template</span>{:else if s.note.archived}<span class="crumb-kind">· Archived</span>{/if}
-			</a>
+			<!-- where the note is, each step a way back to it: its space (Inbox and projects), its project or Inbox (its
+			     archive for an archived note), the templates for a template -->
+			<nav class="crumbs" aria-label="Where the note is">
+				<a class="crumb" href={sectionHref('notes', { space: s.note.space, project: null })}><span class="dot"></span><span class="crumb-name">{s.space?.name ?? ''}</span></a>
+				<Icon name="chevronRight" size={14} />
+				{#if s.note.type === 'template'}
+					<a class="crumb" href={sectionHref('notes', { space: s.note.space, project: null }, { templates: '1' })}><Icon name="template" size={14} /><span class="crumb-name">Templates</span></a>
+				{:else}
+					<a
+						class="crumb"
+						href={sectionHref('notes', { space: s.note.space, project: s.project?.id ?? null, inbox: s.project == null }, s.note.archived ? { archived: '1' } : {})}
+						><Icon name={s.project ? projectIconName(s.project.icon) : 'inbox'} size={14} /><span class="crumb-name">{s.project?.name ?? 'Inbox'}</span>{#if s.note.archived}<span
+								class="crumb-kind">· Archived</span
+							>{/if}</a
+					>
+				{/if}
+				<Icon name="chevronRight" size={14} />
+				<span class="crumb here" aria-current="page"><span class="crumb-name">{s.note.title || 'Untitled'}</span></span>
+			</nav>
 			<!-- locked, the note is only read: nothing written by a click that meant to select -->
 			<button
 				class="round push"
@@ -681,59 +594,35 @@
 			style:--pad-left={around ? `${around.left}px` : null}
 			style:--pad-right={around ? `${around.right}px` : null}
 		>
-			{#if editing || !bookmark}
-				<!-- locked, the note's view to read (.preview), the same editor -->
-				<div class="write" class:preview={!editing} data-scroller>
-					<div class="meta">{@render edited()}</div>
-					<div
-						class="text"
-						onfocusin={() => (writingNow = true)}
-						onfocusout={(e) => {
-							// the text left (not for the bar over it, nor the part's editor): what is written settles
-							if (e.relatedTarget instanceof Node && e.currentTarget.closest('.pane')?.contains(e.relatedTarget)) return;
-							writingNow = false;
-							if (!panel && !listPanel) settle();
-						}}
-					>
-						<NoteEditor
-							bind:this={editor}
-							text={s.body}
-							onchange={(t) => vm.setBody(t)}
-							placeholder={hint}
-							oncursor={onCursor}
-							start={editorStart}
-							onplace={onEditorPlace}
-							onformat={(f) => (formatting = f)}
-							onpictures={addPictures}
-							live={writing === 'live' || !editing ? live : null}
-							editable={editing}
-							{autofocus}
-						/>
-					</div>
-				</div>
-			{:else}
-				<NotePreview
-					bind:this={preview}
-					start={previewStart()}
-					onplace={onPreviewPlace}
-					body={bookmark ? bookmarkNotes(s.body) : s.body}
-					ontodo={bookmark ? undefined : (line) => vm.toggleTodo(line)}
+			<!-- locked, the note's view to read (.preview), the same editor -->
+			<div class="write" class:preview={!editing} data-scroller>
+				<div class="meta">{@render edited()}</div>
+				<div
+					class="text"
+					onfocusin={() => (writingNow = true)}
+					onfocusout={(e) => {
+						// the text left (not for the bar over it, nor the part's editor): what is written settles
+						if (e.relatedTarget instanceof Node && e.currentTarget.closest('.pane')?.contains(e.relatedTarget)) return;
+						writingNow = false;
+						if (!w.panel && !w.listPanel) settle();
+					}}
 				>
-					{#snippet head()}
-						<div class="head" class:bare={!bookmark}>
-							{@render edited()}
-							{#if bookmark}
-								<a class="bookmark" href={bookmark.url} target="_blank" rel="noopener noreferrer nofollow">
-									{#if bookmark.imageUrl}<img src={bookmark.imageUrl} alt="" referrerpolicy="no-referrer" />{/if}
-									<span class="b-title">{bookmark.title}</span>
-									{#if bookmark.description}<span class="b-desc">{bookmark.description}</span>{/if}
-									<span class="b-url"><Icon name="link" size={14} />{bookmark.url}</span>
-								</a>
-							{/if}
-						</div>
-					{/snippet}
-				</NotePreview>
-			{/if}
+					<NoteEditor
+						bind:this={editor}
+						text={s.body}
+						onchange={(t) => vm.setBody(t)}
+						placeholder={hint}
+						oncursor={w.onCursor}
+						start={editorStart}
+						onplace={onEditorPlace}
+						onformat={(f) => (w.formatting = f)}
+						onpictures={w.addPictures}
+						live={writing === 'live' || !editing ? w.live : null}
+						editable={editing}
+						{autofocus}
+					/>
+				</div>
+			</div>
 		</div>
 
 		{#if points.length > 0}<NoteTimeline {points} top={seen.top} onpick={goTo} />{/if}
@@ -742,39 +631,16 @@
 		{#if editing}
 			<!-- the bar under the text, as in the middle of the window as it is (--shift) -->
 			<div class="foot editing" style:--shift={around ? `${(around.left - around.right) / 2}px` : null}>
-				{#if shortcuts}
-					<div class="shortcuts" role="toolbar" aria-label="Shortcuts">
-						{#each shortcuts.choices as c (c.label)}
-							<!-- the editor keeps the focus: a click doesn't take it -->
-							<button onmousedown={(e) => e.preventDefault()} onclick={() => void pick(c)}>{c.label}</button>
-						{/each}
-					</div>
-				{/if}
+				{#if w.shortcuts}<div class="shortcuts"><NoteShortcuts writing={w} /></div>{/if}
 				<div class="format">
-					<FormatBar state={formatting} busy={adding} oncommand={(c) => editor?.format(c)} onpictures={addPictures} ontasks={s.note.type === 'template' ? undefined : onTasks} />
+					<FormatBar state={w.formatting} busy={w.adding} oncommand={(c) => editor?.format(c)} onpictures={w.addPictures} ontasks={s.note.type === 'template' ? undefined : onTasks} />
 				</div>
 			</div>
 		{/if}
 	</article>
 {/if}
 
-{#if panel}
-	<!-- a table's editor, loaded when one is opened -->
-	{#await import('$lib/ui/notes/EmbedPanel.svelte') then { default: EmbedPanel }}
-		{#key panel}
-			<EmbedPanel embed={panel.embed} ondone={(source, info) => fromPanel(source, info)} ondelete={() => fromPanel(null)} />
-		{/key}
-	{/await}
-{/if}
-
-{#if listPanel}
-	<!-- a list's panel, loaded when one is opened -->
-	{#await import('$lib/ui/notes/ListPanel.svelte') then { default: ListPanel }}
-		{#key listPanel}
-			<ListPanel list={listPanel} ondone={fromListPanel} />
-		{/key}
-	{/await}
-{/if}
+<NoteWritingPanels writing={w} />
 
 {#if taskPanel}
 	{@const p = taskPanel}
@@ -815,7 +681,7 @@
 
 {#if renaming && s.note}
 	<RenameDialog
-		kind={KINDS[s.note.type]}
+		kind={s.note.type}
 		name={s.autoTitle ? '' : s.note.title}
 		fromText={s.textTitle}
 		template={s.note.type === 'template'}
@@ -842,34 +708,8 @@
 <style>
 	.shortcuts {
 		grid-area: shortcuts;
-		justify-self: center;
-		max-width: 100%;
-		display: flex;
-		gap: 6px;
-		overflow-x: auto;
-		padding: 6px;
-		border-radius: 20px;
-		background: var(--float);
-		box-shadow: var(--shadow-float);
-		scrollbar-width: thin;
-	}
-	.shortcuts button {
-		flex: none;
-		border: 0;
-		border-radius: 16px;
-		height: 32px;
-		padding: 0 12px;
-		background: rgba(255, 255, 255, 0.16);
-		color: inherit;
-		font: inherit;
-		font-size: 14px;
-		cursor: pointer;
-	}
-	.shortcuts button:hover {
-		background: rgba(255, 255, 255, 0.26);
-	}
-	:global(:root[data-colour='low']) .shortcuts button {
-		background: color-mix(in srgb, var(--neutral-container) 88%, var(--text));
+		display: grid;
+		min-width: 0;
 	}
 	.template {
 		display: flex;
@@ -971,7 +811,20 @@
 	.push {
 		margin-left: auto;
 	}
+	.crumbs {
+		display: flex;
+		align-items: center;
+		gap: 2px;
+		min-width: 0;
+		color: var(--muted);
+	}
+	.crumbs > :global(.ico) {
+		flex: none;
+		opacity: 0.55;
+	}
 	.crumb {
+		flex: 0 1 auto;
+		max-width: 240px;
 		height: 40px;
 		padding: 0 16px;
 		border-radius: 999px;
@@ -1069,6 +922,16 @@
 	.crumb-kind {
 		opacity: 0.8;
 	}
+	/* the note itself: where one is, not a way; it gives way first when the bar is short */
+	.crumb.here {
+		flex: 0 1000 auto;
+		max-width: none;
+	}
+	.pane[data-quiet] .bar .crumb.here,
+	.pane[data-quiet] .bar .crumb.here:hover {
+		background: transparent;
+		color: var(--text);
+	}
 	.move {
 		display: flex;
 		align-items: center;
@@ -1096,13 +959,6 @@
 		flex: 1;
 		min-height: 0;
 	}
-	/* the title and its line, over the text: they go with it */
-	.head {
-		display: flex;
-		flex-direction: column;
-		gap: 18px;
-		padding: 46px 0 18px;
-	}
 	.write {
 		flex: 1;
 		min-height: 0;
@@ -1115,9 +971,6 @@
 		/* the page doesn't move when the text is at its end */
 		overscroll-behavior: contain;
 	}
-	.write .head {
-		flex: none;
-	}
 	/* the text, as tall as it is: what is around it scrolls */
 	.text {
 		flex: 1 0 auto;
@@ -1125,48 +978,15 @@
 		flex-direction: column;
 	}
 	/* a note is its text: when it was edited, small, over it */
-	.meta,
-	.head.bare {
+	.meta {
 		padding: 30px 0 10px;
 		gap: 0;
 	}
-	.meta .edited,
-	.head.bare .edited {
+	.meta .edited {
 		margin-top: 0;
 	}
 	.edge .page {
 		--column: 704px;
-	}
-	.bookmark {
-		display: flex;
-		flex-direction: column;
-		gap: 6px;
-		padding: 14px 16px;
-		border-radius: 16px;
-		background: rgba(0, 0, 0, 0.17);
-		color: #fff;
-		text-decoration: none;
-	}
-	.bookmark img {
-		width: 100%;
-		max-height: 220px;
-		object-fit: cover;
-		border-radius: 12px;
-	}
-	.b-title {
-		font-size: 18px;
-		font-weight: 700;
-	}
-	.b-desc {
-		opacity: 0.9;
-	}
-	.b-url {
-		display: flex;
-		align-items: center;
-		gap: 6px;
-		opacity: 0.8;
-		font-size: 14px;
-		overflow-wrap: anywhere;
 	}
 	.foot {
 		position: absolute;
@@ -1258,10 +1078,6 @@
 		--diagram-fill: color-mix(in srgb, var(--main) 12%, var(--tint-faint));
 		background: linear-gradient(180deg, var(--tint), var(--tint-faint));
 	}
-	[data-quiet] .bookmark {
-		background: var(--float);
-		color: var(--text);
-	}
 	.pane.missing .edit,
 	[data-quiet] .template .use {
 		background: var(--main);
@@ -1326,15 +1142,15 @@
 			gap: 7px;
 			font-size: 14px;
 		}
+		/* a phone has the note's words under the bar: the space and the project are enough */
+		.crumb.here,
+		.crumbs > :global(.ico:last-of-type) {
+			display: none;
+		}
 		.page {
 			margin-top: 8px;
 		}
-		.head {
-			gap: 14px;
-			padding: 10px 0 14px;
-		}
-		.meta,
-		.head.bare {
+		.meta {
 			padding: 6px 0 8px;
 		}
 		.foot {

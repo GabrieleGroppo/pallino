@@ -147,7 +147,7 @@
 			</form>
 		{/if}
 		<p class="help">
-			Tasks, notes, lists, bookmarks, projects and spaces stay in step with the phone and with other computers. Everything stays here too: Pallino
+			Tasks, notes, projects and spaces stay in step with the phone and with other computers. Everything stays here too: Pallino
 			works offline, and what changes meanwhile goes when the network is back.
 		</p>
 	{:else}

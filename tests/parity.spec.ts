@@ -142,15 +142,31 @@ test.describe('A note’s page', () => {
 		await start(page);
 		await page.goto('/notes');
 		await page.locator('[data-note][aria-label="Passport renewal"]').click();
-		const crumb = page.locator('.pane .crumb');
-		await expect(crumb).toHaveText(/Personal.*Paperwork/);
+		const crumbs = page.getByRole('navigation', { name: 'Where the note is' });
+		await expect(crumbs).toHaveText(/Personal.*Paperwork.*Passport renewal/);
 		await page.getByRole('button', { name: 'More', exact: true }).click();
 		await page.getByLabel('Project', { exact: true }).selectOption({ label: 'No project' });
-		await expect(crumb).toHaveText('Personal');
+		await expect(crumbs).toHaveText(/Personal.*Inbox.*Passport renewal/);
 		await page.getByRole('button', { name: 'More', exact: true }).click();
 		await page.getByLabel('Project', { exact: true }).selectOption({ label: 'Paperwork' });
-		await expect(crumb).toHaveText(/Personal.*Paperwork/);
+		await expect(crumbs).toHaveText(/Personal.*Paperwork/);
 		await page.reload();
-		await expect(page.locator('.pane .crumb')).toHaveText(/Personal.*Paperwork/);
+		await expect(crumbs).toHaveText(/Personal.*Paperwork/);
+	});
+
+	test('the bar over it leads to its project and to its space', async ({ page }) => {
+		await start(page);
+		await page.goto('/notes');
+		await page.locator('[data-note][aria-label="Passport renewal"]').click();
+		const crumbs = page.getByRole('navigation', { name: 'Where the note is' });
+		await expect(crumbs.locator('[aria-current="page"]')).toHaveText('Passport renewal');
+		await crumbs.getByRole('link', { name: 'Paperwork' }).click();
+		await expect(page.getByRole('heading', { name: 'Paperwork', level: 1 })).toBeVisible();
+		await expect(page.locator('[data-note][aria-label="Passport renewal"]')).toBeVisible();
+		await page.locator('[data-note][aria-label="Passport renewal"]').click();
+		await crumbs.getByRole('link', { name: 'Personal' }).click();
+		await expect(page.getByRole('heading', { name: 'Personal', level: 1 })).toBeVisible();
+		// the space: its Inbox and projects, as folders
+		await expect(page.locator('[data-folder]').filter({ hasText: 'Paperwork' })).toBeVisible();
 	});
 });

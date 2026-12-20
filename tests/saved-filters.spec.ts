@@ -3,10 +3,10 @@ import { start, TODAY } from './helpers';
 
 const saved = (page: Page) => page.getByRole('group', { name: 'Saved filters' });
 
-/** Keeps pinned notes under a name, from the + of the filters kept. */
+/** Keeps pinned notes under a name, from Filters at the top. */
 async function keepPinned(page: Page, name: string) {
-	await saved(page).getByRole('button', { name: 'New filter' }).click();
-	const sheet = page.getByRole('dialog', { name: 'New filter' });
+	await page.getByRole('button', { name: /^Filters/ }).click();
+	const sheet = page.getByRole('dialog', { name: 'Filters' });
 	// with nothing chosen there is nothing to keep
 	await expect(sheet.getByRole('button', { name: 'Save filter' })).toBeDisabled();
 	await sheet.getByRole('radiogroup', { name: 'Pinned' }).getByRole('radio', { name: 'Pinned', exact: true }).click();
@@ -37,7 +37,7 @@ test.describe('The filters kept for Notes', () => {
 		await expect(chip).toHaveAttribute('aria-pressed', 'true');
 		// the archive and the templates have none
 		await page.goto('/notes?archived=1');
-		await expect(page.getByRole('group', { name: 'Views' })).toBeVisible();
+		await expect(page.getByRole('heading', { name: 'Archived notes', level: 1 })).toBeVisible();
 		await expect(saved(page)).toHaveCount(0);
 	});
 
@@ -76,7 +76,7 @@ test.describe('The filters kept for Notes', () => {
 		await expect(saved(page).getByRole('button', { name: words, exact: true })).toHaveCount(0);
 	});
 
-	test('one is renamed, not to a name that is there, and deleted with Undo', async ({ page }) => {
+	test('one is renamed, not to a name that is there, and deleted with Undo, from Filters at the top', async ({ page }) => {
 		await start(page);
 		await page.goto('/notes');
 		await keepPinned(page, 'My pinned');
@@ -88,8 +88,10 @@ test.describe('The filters kept for Notes', () => {
 		await page.getByRole('dialog', { name: 'Save filter' }).getByRole('button', { name: 'Save', exact: true }).click();
 		await expect(saved(page).getByRole('button', { name: 'With unchecked items', exact: true })).toHaveAttribute('aria-pressed', 'true');
 
-		await page.getByRole('button', { name: 'Rename or delete “With unchecked items”' }).click();
-		await page.getByRole('menuitem', { name: 'Rename' }).click();
+		// the chips only apply them: what is done to them is done in Filters
+		await expect(saved(page).getByRole('button')).toHaveText(['My pinned', 'With unchecked items']);
+		await page.getByRole('button', { name: /^Filters/ }).click();
+		await sheet.getByRole('button', { name: 'Rename “With unchecked items”' }).click();
 		const naming = page.getByRole('dialog', { name: 'Rename filter' });
 		await naming.getByLabel('Name').fill('my PINNED');
 		await expect(naming.getByText('Another filter has this name.')).toBeVisible();
@@ -98,9 +100,10 @@ test.describe('The filters kept for Notes', () => {
 		await naming.getByRole('button', { name: 'Save', exact: true }).click();
 		await expect(saved(page).getByRole('button', { name: 'Open checklists', exact: true })).toBeVisible();
 
-		// the one that isn't applied, with a right click
-		await saved(page).getByRole('button', { name: 'My pinned', exact: true }).click({ button: 'right' });
-		await page.getByRole('menuitem', { name: 'Delete' }).click();
+		// the one that isn't applied too
+		await sheet.getByRole('button', { name: 'Delete “My pinned”' }).click();
+		await expect(sheet.getByRole('button', { name: 'Delete “My pinned”' })).toHaveCount(0);
+		await sheet.getByRole('button', { name: 'Done' }).click();
 		await expect(saved(page).getByRole('button', { name: 'My pinned', exact: true })).toHaveCount(0);
 		await page.getByRole('button', { name: 'Undo' }).click();
 		await expect(saved(page).getByRole('button').first()).toHaveText(/My pinned/);

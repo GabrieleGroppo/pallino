@@ -298,16 +298,34 @@ test.describe('Tasks', () => {
 		await expect(add.getByRole('radio', { name: 'Task' })).toHaveAttribute('aria-checked', 'true');
 		await field.fill('Book the hall tomorrow');
 
-		// "bb ": a bookmark, the words its title; "tt ": a task again, with its title
-		await field.press('End');
-		await field.pressSequentially(' bb ');
-		await expect(add.getByRole('radio', { name: 'Bookmark' })).toHaveAttribute('aria-checked', 'true');
-		const title = add.getByLabel('Title');
-		await expect(title).toHaveValue('Book the hall tomorrow');
-		await title.pressSequentially(' tt ');
+		// and back: "tt " in a note of one line makes it a task again; Backspace right after, a note
+		await field.pressSequentially(' nn ');
+		await expect(text).toHaveText('Book the hall tomorrow');
+		await text.press('End');
+		await text.pressSequentially(' tt ');
 		await expect(add.getByRole('radio', { name: 'Task' })).toHaveAttribute('aria-checked', 'true');
 		await expect(field).toHaveValue('Book the hall tomorrow');
-		await expect(title).toHaveCount(0);
+		await expect(field).toBeFocused();
+		await expect(add.getByRole('status')).toHaveText('Now a task');
+		await field.press('Backspace');
+		await expect(add.getByRole('radio', { name: 'Note' })).toHaveAttribute('aria-checked', 'true');
+		await expect(text).toHaveText('Book the hall tomorrow tt');
+		// given back, the word stays a word; in a note of more lines "tt " is words
+		await text.press('End');
+		await text.pressSequentially(' ');
+		await expect(add.getByRole('radio', { name: 'Note' })).toHaveAttribute('aria-checked', 'true');
+		await text.press('Enter');
+		await text.pressSequentially('Then tt ');
+		await expect(add.getByRole('radio', { name: 'Note' })).toHaveAttribute('aria-checked', 'true');
+		await add.getByRole('radio', { name: 'Task' }).click();
+		await field.fill('Book the hall tomorrow');
+
+		// "bb " made a bookmark once: now it is two letters like any others
+		await field.press('End');
+		await field.pressSequentially(' bb ');
+		await expect(add.getByRole('radio', { name: 'Task' })).toHaveAttribute('aria-checked', 'true');
+		await expect(add.getByRole('radio')).toHaveCount(2);
+		await field.fill('Book the hall tomorrow');
 		await field.press('Enter');
 		await expect(add.getByRole('status')).toContainText('Added to Personal');
 		await add.getByRole('button', { name: 'Close' }).click();
@@ -389,10 +407,13 @@ test.describe('Tasks', () => {
 		await expect(page.getByRole('heading', { name: 'University', level: 1 })).toBeVisible();
 		// a note's page says no space: the one chosen stays
 		await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: /^Notes/ }).click();
+		await page.locator('[data-folder]', { hasText: 'Thesis' }).click();
 		await page.locator('[data-note][aria-label="Thesis ideas"]').click();
 		await expect(page.getByRole('button', { name: 'Space: University' })).toBeVisible();
+		// Tasks of the same place: the project of the folder opened
 		await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: /^Tasks/ }).click();
-		await expect(page.getByRole('heading', { name: 'University', level: 1 })).toBeVisible();
+		await expect(page.getByRole('heading', { name: 'Thesis', level: 1 })).toBeVisible();
+		await expect(page.getByRole('button', { name: 'Space: University' })).toBeVisible();
 		await page.goto('/');
 		await expect(page.getByRole('heading', { name: 'University', level: 1 })).toBeVisible();
 	});
@@ -579,17 +600,6 @@ test.describe('Notes, as on the phone', () => {
 		await expect(page.locator('.cm-line').nth(-2)).toHaveText('- _milk_');
 		await expect(page.locator('.cm-line').last()).toHaveText('- _eggs_');
 		await lockNote(page);
-
-		await page.keyboard.press('n');
-		const add = page.getByRole('dialog', { name: 'Add' });
-		await add.getByRole('radio', { name: 'Bookmark' }).click();
-		const text = add.getByLabel('Notes');
-		await text.fill('a formula x^2 here');
-		await text.evaluate((t: HTMLTextAreaElement) => t.setSelectionRange(10, 13));
-		await page.keyboard.type('$');
-		await expect(text).toHaveValue('a formula $x^2$ here');
-		await page.keyboard.type('`');
-		await expect(text).toHaveValue('a formula $`x^2`$ here');
 	});
 
 	test('draws callouts in their kind\'s colour, with an icon; a folded one opens', async ({ page }) => {
@@ -677,46 +687,61 @@ test.describe('Notes, as on the phone', () => {
 		await expect(text()).not.toContainText('Not finished');
 	});
 
-	test('bookmarks are notes, and the tabs filter them; lists are not a kind any more', async ({ page }) => {
+	test('Add makes tasks and notes, and Notes has no tabs of kinds', async ({ page }) => {
 		await start(page);
 		const main = page.getByRole('navigation', { name: 'Main' });
 		// two sections, and no more
 		await expect(main.locator('.section')).toHaveCount(2);
 		await page.keyboard.press('n');
 		const add = page.getByRole('dialog', { name: 'Add' });
-		// a list is written in a note: Add makes none
-		await expect(add.getByRole('radio', { name: 'List' })).toHaveCount(0);
-		await add.getByRole('radio', { name: 'Bookmark' }).click();
-		await add.getByLabel('Link').fill('https://example.com/reading');
-		await add.getByLabel('Title').fill('Reading');
-		await add.getByRole('button', { name: 'Save' }).click();
-		await expect(page.getByRole('article', { name: /Reading/ })).toBeVisible();
+		await expect(add.getByRole('radio')).toHaveText(['Task', 'Note']);
+		await add.getByRole('button', { name: 'Close' }).click();
 
 		await main.getByRole('link', { name: /^Notes/ }).click();
-		const views = page.getByRole('group', { name: 'Views' });
 		await expect(page.getByText('7 notes · all spaces')).toBeVisible();
 		await expect(page.locator('[data-note]')).toHaveCount(7);
-		await expect(views.getByRole('button', { name: 'All' })).toHaveCount(0);
-		await expect(views.getByRole('button', { name: 'Lists' })).toHaveCount(0);
-		await expect(views.getByRole('button', { name: 'Notes' })).toHaveAttribute('aria-pressed', 'true');
+		await expect(page.getByRole('button', { name: 'Bookmarks' })).toHaveCount(0);
+		await expect(page.getByRole('button', { name: 'Lists' })).toHaveCount(0);
 		// Pinned and With unchecked items are inside Filters, not in the header
 		const filters = page.getByRole('group', { name: 'Filters' });
 		await expect(filters.getByRole('button', { name: 'Pinned' })).toHaveCount(0);
 		await expect(filters.getByRole('button', { name: 'With unchecked items' })).toHaveCount(0);
-		await views.getByRole('button', { name: 'Bookmarks' }).click();
-		await expect(page.locator('[data-note]')).toHaveCount(1);
-		await expect(page.locator('[data-note]')).toContainText('Reading');
-		// back from a note, the tab it was opened from
-		await page.locator('[data-note]').click();
-		await page.getByRole('button', { name: 'Back to notes' }).click();
-		await expect(views.getByRole('button', { name: 'Bookmarks' })).toHaveAttribute('aria-pressed', 'true');
-		await views.getByRole('button', { name: 'Notes' }).click();
-		await expect(page.locator('[data-note]')).toHaveCount(7);
-		// an address of before, of a list or of Lists, leads to Notes
-		await page.goto('/lists');
-		await expect(page).toHaveURL(/\/notes$/);
-		await page.goto('/notes?kind=lists');
-		await expect(views.getByRole('button', { name: 'Notes' })).toHaveAttribute('aria-pressed', 'true');
+	});
+
+	test('a space shows its inbox and projects as folders, or all its notes', async ({ page }) => {
+		await start(page);
+		await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: /^Notes/ }).click();
+		await page.keyboard.press('s');
+		await page.getByRole('group', { name: 'Spaces', exact: true }).getByRole('link', { name: /University/ }).click();
+		await expect(page.getByRole('heading', { name: 'University', level: 1 })).toBeVisible();
+		const menu = page.getByRole('button', { name: 'Notes menu' });
+		const folders = page.locator('[data-folder]');
+		await expect(folders).toHaveText([/Inbox/, /Thesis/, /Exams/]);
+		await expect(page.locator('[data-note]')).toHaveCount(0);
+		// a folder is its project's notes, without folders
+		await folders.nth(1).click();
+		await expect(page).toHaveURL(/project=/);
+		await expect(page.getByRole('heading', { name: 'Thesis', level: 1 })).toBeVisible();
+		await expect(folders).toHaveCount(0);
+		await menu.click();
+		await expect(page.getByRole('menuitem', { name: /folders|all notes/i })).toHaveCount(0);
+		await page.keyboard.press('Escape');
+		await page.goBack();
+		// all the notes together, from the ⋯, kept for the next time
+		await menu.click();
+		await page.getByRole('menuitem', { name: 'Show all notes' }).click();
+		await expect(folders).toHaveCount(0);
+		await expect(page.locator('[data-note]').first()).toBeVisible();
+		await page.reload();
+		await expect(page.locator('[data-note]').first()).toBeVisible();
+		await expect(folders).toHaveCount(0);
+		await menu.click();
+		await page.getByRole('menuitem', { name: 'Show as folders' }).click();
+		await expect(folders.first()).toContainText('Inbox');
+		// of all spaces, every note: no folders
+		await page.goto('/notes');
+		await expect(page.locator('[data-note]').first()).toBeVisible();
+		await expect(folders).toHaveCount(0);
 	});
 });
 

@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { start, TODAY } from './helpers';
+import { showTasksAs, start, TODAY } from './helpers';
 
 /*
  * A finger: a long press is the right click (the menu of a task or a note), and on the board it picks a card up to drag
@@ -78,7 +78,7 @@ test.describe('A long press on a phone', () => {
 test.describe('A finger on the board', () => {
 	test('a card held is picked up: its menu goes as it moves, and it goes where it is let go', async ({ page }) => {
 		await start(page);
-		await page.getByRole('group', { name: 'Show tasks as' }).getByRole('button', { name: 'Board' }).click();
+		await showTasksAs(page, 'Board');
 		const todo = page.getByRole('region', { name: 'To do', exact: true });
 		const doing = page.getByRole('region', { name: 'In progress', exact: true });
 		const card = todo.locator('[data-task]').filter({ hasNot: page.locator('.count, .parent') }).first();

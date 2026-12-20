@@ -7,7 +7,7 @@
 	import type { NoteId } from '$lib/data/ids';
 	import type { NoteHeader } from '$lib/data/notes/Note';
 	import { suggestedName, type SavedNoteFilter } from '$lib/data/settings/SavedNoteFilters';
-	import { anyInTab, NO_NOTE_FILTERS, NOTE_CONTENT_LABELS, NO_TAG, type NoteContent, type NoteFilters } from '$lib/logic/notes/NoteFilters';
+	import { anyBesidesProject, NO_NOTE_FILTERS, NOTE_CONTENT_LABELS, NO_TAG, type NoteContent, type NoteFilters } from '$lib/logic/notes/NoteFilters';
 	import { NO_PROJECT } from '$lib/logic/tasks/TaskFilters';
 	import BackToTop from '$lib/ui/components/BackToTop.svelte';
 	import Chip from '$lib/ui/components/Chip.svelte';
@@ -19,18 +19,18 @@
 	import MoreMenu from '$lib/ui/components/MoreMenu.svelte';
 	import PageHeader from '$lib/ui/components/PageHeader.svelte';
 	import { shell } from '$lib/ui/context';
-	import { kindParam, noteHref, scopeFrom, sectionHref, type NoteKind } from '$lib/ui/navigation';
-	import { phone, titleGone } from '$lib/ui/phone.svelte';
+	import Icon from '$lib/ui/components/Icon.svelte';
+	import { noteHref, scopeFrom, sectionHref } from '$lib/ui/navigation';
+	import { projectIconName } from '$lib/ui/projects/projectIcons';
+	import { phone } from '$lib/ui/phone.svelte';
 	import { spaceStyle } from '$lib/ui/theme/palettes';
 	import { importNoteFiles, NOTE_FILES } from './importNotes';
 	import FilterNameDialog from './FilterNameDialog.svelte';
 	import NoteCard from './NoteCard.svelte';
 	import NoteRow from './NoteRow.svelte';
-	import type { NoteQuick } from './NotesViewModel.svelte';
+	import { noteFolders, showNoteFolders } from './noteFolders.svelte';
+	import type { NoteFolder, NoteQuick } from './NotesViewModel.svelte';
 	import SavedFilters from './SavedFilters.svelte';
-
-	/** Notes, or one [kind] of them: lists and bookmarks are notes too, its tabs filter them. */
-	let { kind }: { kind: NoteKind } = $props();
 
 	// the frame keeps the list's view model: coming back from a note finds the cards worked out, and the scroll
 	const { app, vm: shellVm, notesList, openAdd, toast } = shell();
@@ -49,12 +49,13 @@
 		archived: searchParams.get('archived') === '1',
 		templates: searchParams.get('templates') === '1',
 		tag: searchParams.get('tag'),
-		content: (searchParams.get('content') as NoteContent | null) ?? 'Any'
+		content: (searchParams.get('content') as NoteContent | null) ?? 'Any',
+		folders: noteFolders.shown
 	});
-	/** The list shown (kind, scope, filters): where it was scrolled to is kept under it. */
+	/** The list shown (scope, filters): where it was scrolled to is kept under it. */
 	let listKey = untrack(() => search);
 	$effect(() => {
-		vm.show(me, kind, scope, quick);
+		vm.show(me, scope, quick);
 		listKey = search;
 	});
 	onDestroy(() => vm.hide(me));
@@ -68,20 +69,6 @@
 	}
 	const ANY_TAG = '\u0000';
 
-	/** Switch between Notes and Bookmarks; bookmarks don't have checklists. */
-	function pickKind(next: NoteKind) {
-		if (next === kind) return;
-		const url = new URL(page.url);
-		const param = kindParam(next);
-		if (param == null) url.searchParams.delete('kind');
-		else url.searchParams.set('kind', param);
-		if (next === 'bookmarks') {
-			url.searchParams.delete('content');
-			url.searchParams.delete('open');
-		}
-		void goto(url.pathname + url.search, { replaceState: true, keepFocus: true, noScroll: true });
-	}
-
 	/** The checklist filter. */
 	function setContent(content: NoteContent) {
 		const url = new URL(page.url);
@@ -93,21 +80,19 @@
 
 	// ---- the filters kept: Notes' own, the archive and the templates have none ----
 	const keeps = $derived(!quick.templates && !quick.archived);
-	const KIND_PARAM: Record<NoteFilters['kind'], string | null> = { Any: null, Text: null, Bookmarks: 'bookmarks' };
 
 	/** Shows what [f] lets through, in the space and the project shown. */
 	function applyFilters(f: NoteFilters) {
 		const url = new URL(page.url);
 		const put = (key: string, value: string | null) => (value == null ? url.searchParams.delete(key) : url.searchParams.set(key, value));
-		put('kind', KIND_PARAM[f.kind]);
 		put('pinned', f.pin === 'Any' ? null : f.pin === 'Pinned' ? '1' : '0');
 		put('tag', f.tag);
 		put('open', null);
 		put('content', f.content === 'Any' ? null : f.content);
 		void goto(url.pathname + url.search, { replaceState: true, keepFocus: true, noScroll: true });
 	}
-	// what is kept isn't the tab or the project: with nothing else chosen there is nothing to keep, and one kept isn't kept again
-	const canKeep = $derived(keeps && s.applied == null && anyInTab(s.filters));
+	// what is kept isn't the project: with nothing else chosen there is nothing to keep, and one kept isn't kept again
+	const canKeep = $derived(keeps && s.applied == null && anyBesidesProject(s.filters));
 	/** A filter being named: kept from what is applied, or one of those kept renamed. */
 	let naming = $state.raw<'new' | SavedNoteFilter | null>(null);
 
@@ -153,6 +138,8 @@
 	type GridRow = { kind: 'header'; key: string; label: string; first: boolean } | { kind: 'cards'; key: string; notes: NoteHeader[] };
 	const rows = $derived.by<GridRow[]>(() => {
 		const out: GridRow[] = [];
+		// the folders are drawn in place of the notes
+		if (s.folders) return out;
 		const add = (label: string | null, list: NoteHeader[]) => {
 			if (list.length === 0) return;
 			if (label) out.push({ kind: 'header', key: `h-${label}`, label, first: out.length === 0 });
@@ -274,34 +261,25 @@
 	}
 
 	let filtersOpen = $state(false);
-	/** The sheet was opened to keep a filter (the + of those kept): keeping it is its main button. */
-	let creating = $state(false);
-	function openFilters(making: boolean) {
-		creating = making;
+	function openFilters() {
 		filtersOpen = true;
 	}
-	const ADD_MODE = { notes: 'note', bookmarks: 'bookmark' } as const;
-	const KINDS: { id: NoteKind; label: string; icon: string }[] = [
-		{ id: 'notes', label: 'Notes', icon: 'notes' },
-		{ id: 'bookmarks', label: 'Bookmarks', icon: 'bookmark' }
-	];
-	/** The kind, the archive and the templates' library keep themselves through the filters: the address has them all. */
-	const keep = $derived({ kind: kindParam(kind), archived: quick.archived ? '1' : null, templates: quick.templates ? '1' : null });
+	/** The archive and the templates' library keep themselves through the filters: the address has them all. */
+	const keep = $derived({ archived: quick.archived ? '1' : null, templates: quick.templates ? '1' : null });
 	const filterCount = $derived(
 		(quick.tag != null ? 1 : 0) +
 			(quick.content !== 'Any' || quick.open ? 1 : 0) +
 			(quick.pinned || quick.unpinned ? 1 : 0) +
 			(quick.project != null && !scope.inbox ? 1 : 0)
 	);
+	/** A space's notes of all its projects, nothing filtered: they can be shown as folders, or all together. */
+	const canFold = $derived(scope.space != null && scope.project == null && !scope.inbox && keeps && filterCount === 0);
+	const folderHref = (f: NoteFolder) => sectionHref('notes', { space: scope.space, project: f.project?.id ?? null, inbox: f.project == null });
 
-	// ---- the header of a phone, its title going as the notes scroll ----
-	let collapsed = $state(false);
 	let scrolled = $state(false);
 	function onscroll(e: Event) {
-		const el = e.currentTarget as HTMLElement;
-		scrollTop = el.scrollTop;
-		collapsed = titleGone(el, collapsed);
-		scrolled = el.scrollTop > 400;
+		scrollTop = (e.currentTarget as HTMLElement).scrollTop;
+		scrolled = scrollTop > 400;
 	}
 
 	// ---- the header's ⋯: what is brought here; on a phone the sidebar's Library too ----
@@ -318,7 +296,15 @@
 	}
 	const more = $derived([
 		...(keeps ? [{ label: 'Import', icon: 'upload', onclick: () => importInput?.click() }] : []),
-		{ label: asList ? 'Show as grid' : 'Show as list', icon: asList ? 'grid' : 'rows', onclick: () => setLayout(!asList) },
+		// a space's notes of all its projects: as folders, or all of them together
+		...(canFold
+			? [
+					noteFolders.shown
+						? { label: 'Show all notes', icon: 'notes', onclick: () => showNoteFolders(false) }
+						: { label: 'Show as folders', icon: 'folder', onclick: () => showNoteFolders(true) }
+				]
+			: []),
+		...(s.folders ? [] : [{ label: asList ? 'Show as grid' : 'Show as list', icon: asList ? 'grid' : 'rows', onclick: () => setLayout(!asList) }]),
 		...(phone.current && keeps
 			? [
 					{ label: 'Templates', icon: 'template', href: sectionHref('notes', scope, { templates: '1' }) },
@@ -336,16 +322,13 @@
 	}
 </script>
 
-<svelte:head><title>{kind === 'bookmarks' ? 'Bookmarks' : 'Notes'} · Pallino</title></svelte:head>
+<svelte:head><title>Notes · Pallino</title></svelte:head>
 
 {#snippet savedFilters()}
 	<SavedFilters
 		saved={s.saved}
 		applied={s.applied}
-		onpick={(f) => applyFilters(f.id === s.applied?.id ? { ...NO_NOTE_FILTERS, kind: s.filters.kind } : f.filters)}
-		onrename={(f) => (naming = f)}
-		ondelete={deleteFilter}
-		onnew={() => openFilters(true)}
+		onpick={(f) => applyFilters(f.id === s.applied?.id ? NO_NOTE_FILTERS : f.filters)}
 	/>
 {/snippet}
 
@@ -363,35 +346,27 @@
 />
 
 <div class="list">
-	<PageHeader title={s.title} subtitle={s.loaded ? s.subtitle : ''} {collapsed} more={phone.current && !quick.templates && !quick.archived ? more : []}>
+	<PageHeader title={s.title} subtitle={s.loaded ? s.subtitle : ''} more={phone.current && !quick.templates && !quick.archived ? more : []}>
 		{#snippet tabs()}
 			{#if quick.templates}
 				<Chip icon="plus" onclick={newTemplate}>New template</Chip>
 			{:else}
-				{#each KINDS as k (k.id)}
-					<Chip
-						icon={k.icon}
-						pressed={kind === k.id}
-						count={s.loaded ? s.kinds[k.id] : undefined}
-						onclick={() => pickKind(k.id)}>{k.label}</Chip
-					>
-				{/each}
-				{#if keeps && !phone.current}<span class="sep"></span>{@render savedFilters()}{/if}
+				{#if keeps && !phone.current}{@render savedFilters()}{/if}
 			{/if}
 		{/snippet}
 		{#snippet actions()}
 			{#if phone.current}
-				<Chip round icon="filters" label={filterCount > 0 ? 'Filters (active)' : 'Filters'} badge={filterCount} onclick={() => openFilters(false)} />
+				<Chip round icon="filters" label={filterCount > 0 ? 'Filters (active)' : 'Filters'} badge={filterCount} onclick={openFilters} />
 				{#if quick.templates || quick.archived}
 					<Chip round icon="close" label={quick.templates ? 'Close templates' : 'Close the archive'} onclick={() => goto(sectionHref('notes', scope))} />
 				{/if}
 			{:else}
-				<Chip solid icon="filters" badge={filterCount} onclick={() => openFilters(false)}>Filters</Chip>
+				<Chip solid icon="filters" badge={filterCount} onclick={openFilters}>Filters</Chip>
 				<MoreMenu label="Notes menu" items={more} />
 			{/if}
 		{/snippet}
 		{#snippet rows()}
-			{#if phone.current && keeps}
+			{#if phone.current && keeps && s.saved.length > 0}
 				<div class="more scroll-row">{@render savedFilters()}</div>
 			{:else if phone.current && s.tags.length > 0}
 				<div class="more scroll-row" role="group" aria-label="Tags">
@@ -406,7 +381,22 @@
 	<div class="panel">
 		<!-- svelte-ignore a11y_no_static_element_interactions (the right click is the cards' own menu, which the keyboard has on the card's page) -->
 		<div class="scroller" bind:this={scrollEl} bind:clientWidth={width} {onscroll} oncontextmenu={onContextMenu} use:longPress={{ selector: '[data-note]', onpress: (at) => void openMenu(underHeld(at)) }} data-ready={s.loaded ? 'true' : undefined}>
-			{#if s.loaded && rows.length === 0}
+			{#if s.folders}
+				<div class="folders" style={spaceStyle(s.space)}>
+					{#each s.folders as f (f.key)}
+						<a class="folder" href={folderHref(f)} data-folder={f.key}>
+							<span class="folder-icon"><Icon name={f.project ? projectIconName(f.project.icon) : 'inbox'} size={22} /></span>
+							<span class="folder-name">{f.name}</span>
+							<span class="folder-count">{f.count === 0 ? 'Empty' : `${f.count} ${f.count === 1 ? 'note' : 'notes'}`}</span>
+							{#if f.titles.length > 0}
+								<ul class="folder-titles">
+									{#each f.titles as t, i (i)}<li>{t}</li>{/each}
+								</ul>
+							{/if}
+						</a>
+					{/each}
+				</div>
+			{:else if s.loaded && rows.length === 0}
 				<div class="empty">
 					<p>
 						{quick.pinned || quick.unpinned || (quick.project != null && !scope.inbox) || quick.open || quick.tag || quick.content !== 'Any'
@@ -415,10 +405,10 @@
 								? 'No templates here yet: make one with New template, or save a note as a template from its menu.'
 								: quick.archived
 									? 'Nothing archived. A note you archive waits here, out of the way.'
-									: `No ${kind} here yet.`}
+									: 'No notes here yet.'}
 					</p>
 					{#if quick.templates}<button onclick={newTemplate}>New template</button>
-					{:else if !quick.archived}<button onclick={() => openAdd(ADD_MODE[kind])}>Add one</button>{/if}
+					{:else if !quick.archived}<button onclick={() => openAdd('note')}>Add one</button>{/if}
 				</div>
 			{/if}
 			<div class="sizer" style:height={`${$virtualizer.getTotalSize()}px`}>
@@ -463,10 +453,7 @@
 		</div>
 		<BackToTop
 			shown={scrolled}
-			onclick={() => {
-				collapsed = false;
-				scrollEl?.scrollTo({ top: 0, behavior: 'smooth' });
-			}}
+			onclick={() => scrollEl?.scrollTo({ top: 0, behavior: 'smooth' })}
 		/>
 	</div>
 </div>
@@ -485,10 +472,10 @@
 	/>
 {/if}
 
-<Dialog open={filtersOpen} label={creating ? 'New filter' : 'Filters'} onclose={() => (filtersOpen = false)} width={540}>
+<Dialog open={filtersOpen} label="Filters" onclose={() => (filtersOpen = false)} width={540}>
 	<div class="sheet" style={s.space ? `${spaceStyle(s.space)};--pick:var(--main);--on-pick:#fff` : undefined}>
 		<header>
-			<h2>{creating ? 'New filter' : 'Filters'}</h2>
+			<h2>Filters</h2>
 			<button class="reset" onclick={() => goto(sectionHref('notes', scope, keep), { replaceState: true })}>Reset</button>
 		</header>
 		{#if !quick.templates}
@@ -503,8 +490,7 @@
 				onpick={(v) => setParam('pinned', v || null)}
 			/>
 		{/if}
-		<!-- a filter being made isn't of one project -->
-		{#if !scope.project && !creating}
+		{#if !scope.project}
 			<Choices
 				title="Project"
 				value={quick.project === NO_PROJECT ? 'none' : ''}
@@ -520,7 +506,7 @@
 				}}
 			/>
 		{/if}
-		{#if kind !== 'bookmarks' && !quick.templates}
+		{#if !quick.templates}
 			<Choices
 				title="Checklist"
 				value={quick.open ? 'Open' : quick.content}
@@ -534,14 +520,24 @@
 			choices={[{ value: ANY_TAG, label: 'Any' }, { value: NO_TAG, label: 'No tags' }, ...s.tags.map((t) => ({ value: t, label: `#${t}` }))]}
 			onpick={(v) => setParam('tag', v === ANY_TAG ? null : v)}
 		/>
+		<!-- the filters kept: made from what is chosen above, renamed and deleted here, applied from the page's chips -->
+		{#if keeps && s.allSaved.length > 0}
+			<section class="kept" aria-labelledby="kept-title">
+				<h3 id="kept-title">Saved filters</h3>
+				<ul>
+					{#each s.allSaved as f (f.id)}
+						<li>
+							<span class="kept-name">{f.name}</span>
+							<button class="kept-action" aria-label={`Rename “${f.name}”`} title="Rename" onclick={() => (naming = f)}><Icon name="edit" size={18} /></button>
+							<button class="kept-action danger" aria-label={`Delete “${f.name}”`} title="Delete" onclick={() => deleteFilter(f)}><Icon name="trash" size={18} /></button>
+						</li>
+					{/each}
+				</ul>
+			</section>
+		{/if}
 		<div class="foot">
-			{#if creating}
-				<button class="keep" onclick={() => (filtersOpen = false)}>Done</button>
-				<button class="primary" disabled={!canKeep} onclick={() => (naming = 'new')}>Save filter</button>
-			{:else}
-				{#if canKeep}<button class="keep" onclick={() => (naming = 'new')}>Save filter</button>{/if}
-				<button class="primary" onclick={() => (filtersOpen = false)}>Done</button>
-			{/if}
+			{#if keeps}<button class="keep" disabled={!canKeep} onclick={() => (naming = 'new')}>Save filter</button>{/if}
+			<button class="primary" onclick={() => (filtersOpen = false)}>Done</button>
 		</div>
 	</div>
 </Dialog>
@@ -550,7 +546,7 @@
 	{@const renamed = naming === 'new' ? null : naming}
 	<FilterNameDialog
 		title={renamed ? 'Rename filter' : 'Save filter'}
-		name={renamed?.name ?? suggestedName({ ...s.filters, kind: 'Any' })}
+		name={renamed?.name ?? suggestedName(s.filters)}
 		taken={s.savedNames.filter((n) => n !== renamed?.name)}
 		replaces={!renamed}
 		onsave={nameFilter}
@@ -657,12 +653,128 @@
 	.reset:hover {
 		background: var(--chip);
 	}
-	.sep {
-		width: 1px;
-		align-self: stretch;
-		margin: 6px 4px;
-		flex: none;
-		background: color-mix(in srgb, var(--frame-outline) 50%, transparent);
+	/* a space's projects as folders, its inbox first: what each holds at a glance, on the cards' ground */
+	.folders {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(236px, 1fr));
+		gap: 14px;
+	}
+	.folder {
+		display: grid;
+		grid-template-columns: auto minmax(0, 1fr);
+		grid-template-rows: auto auto 1fr;
+		column-gap: 12px;
+		align-content: start;
+		min-height: 136px;
+		padding: 16px 18px;
+		border-radius: 20px;
+		background: var(--chip);
+		color: var(--text);
+		text-decoration: none;
+		transition: box-shadow 0.15s ease;
+	}
+	/* extra high colour: the space's tint, as the cards have it */
+	:global(:root[data-colour='extra']) .folder {
+		background: linear-gradient(135deg, var(--tint), color-mix(in srgb, var(--tint) 40%, var(--tint-faint)));
+		color: var(--ink);
+	}
+	.folder:hover {
+		box-shadow: 0 0 0 2px color-mix(in srgb, var(--main) 35%, transparent);
+	}
+	.folder:focus-visible {
+		outline: 2px solid var(--main);
+		outline-offset: 2px;
+	}
+	.folder-icon {
+		grid-row: 1 / 3;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		width: 40px;
+		height: 40px;
+		border-radius: 12px;
+		background: color-mix(in srgb, var(--main) 14%, transparent);
+		color: var(--main);
+	}
+	.folder-name {
+		align-self: end;
+		font-size: 16px;
+		font-weight: 600;
+		line-height: 1.3;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	.folder-count {
+		font-size: 13px;
+		opacity: 0.7;
+	}
+	.folder-titles {
+		grid-column: 1 / -1;
+		margin: 14px 0 0;
+		padding: 12px 0 0;
+		border-top: 1px solid color-mix(in srgb, var(--ink) 10%, transparent);
+		list-style: none;
+		display: flex;
+		flex-direction: column;
+		gap: 5px;
+		font-size: 13.5px;
+		line-height: 1.35;
+		opacity: 0.8;
+	}
+	.folder-titles li {
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	.kept h3 {
+		margin: 0 0 8px;
+		font-size: 14px;
+		font-weight: 600;
+		color: var(--muted);
+	}
+	.kept ul {
+		margin: 0;
+		padding: 0;
+		list-style: none;
+		display: flex;
+		flex-direction: column;
+		gap: 2px;
+	}
+	.kept li {
+		display: flex;
+		align-items: center;
+		gap: 4px;
+		min-height: 44px;
+		padding: 0 4px 0 14px;
+		border-radius: 12px;
+		background: var(--chip);
+	}
+	.kept-name {
+		flex: 1;
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+		font-size: 15px;
+	}
+	.kept-action {
+		width: 36px;
+		height: 36px;
+		border: 0;
+		border-radius: 999px;
+		background: none;
+		color: var(--muted);
+		display: flex;
+		align-items: center;
+		justify-content: center;
+	}
+	.kept-action:hover {
+		background: var(--hover, color-mix(in srgb, var(--text) 8%, transparent));
+		color: var(--text);
+	}
+	.kept-action.danger:hover {
+		color: var(--danger);
 	}
 	.foot {
 		display: flex;
@@ -697,8 +809,27 @@
 			padding: 20px 16px 88px;
 			scrollbar-width: none;
 		}
-		.grid {
+		.grid,
+		.folders {
 			gap: 10px;
+		}
+		.folders {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+		}
+		.folder {
+			min-height: 0;
+			padding: 14px;
+			grid-template-columns: minmax(0, 1fr);
+			grid-template-rows: auto;
+		}
+		.folder-icon {
+			grid-row: auto;
+			margin-bottom: 10px;
+			width: 36px;
+			height: 36px;
+		}
+		.folder-titles {
+			display: none;
 		}
 		.item {
 			padding-bottom: 10px;

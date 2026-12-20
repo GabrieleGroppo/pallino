@@ -1,13 +1,7 @@
 import type { NoteId, ProjectId, SpaceId, TaskId } from '$lib/data/ids';
 
-/** The two sections of Pallino, each a route. Bookmarks are a kind of notes: Notes' filter shows them. */
+/** The two sections of Pallino, each a route. */
 export type Section = 'tasks' | 'notes';
-
-/**
- * What Notes shows: notes or bookmarks (its two fixed tabs, as on the phone). Lists aren't a kind of their own
- * any more: a list is written in a note, and the lists made before are among the notes.
- */
-export type NoteKind = 'notes' | 'bookmarks';
 
 /** What part of the data a list shows: everything, a space, a project of a space, or its inbox. */
 export interface Scope {
@@ -23,27 +17,13 @@ const LAST_SECTION = 'pallino.section';
 const LAST_SPACE = 'pallino.space';
 const SIDEBAR = 'pallino.sidebar';
 
-/**
- * The section of [pathname] ("/notes?space=…" → notes), or null for another page (a note, Profile). "/lists" and
- * "/bookmarks", sections of their own once, are Notes: their addresses lead to it.
- */
+/** The section of [pathname] ("/notes?space=…" → notes), or null for another page (a note, Profile). */
 export function sectionOf(pathname: string): Section | null {
 	const first = pathname.split('/')[1];
-	if (first === 'tasks') return 'tasks';
-	return first === 'notes' || first === 'lists' || first === 'bookmarks' ? 'notes' : null;
+	return first === 'tasks' || first === 'notes' ? first : null;
 }
 
-/** The kind of notes [url] shows (its "kind"): notes, unless it says bookmarks. */
-export function kindFrom(url: URL): NoteKind {
-	return url.searchParams.get('kind') === 'bookmarks' ? 'bookmarks' : 'notes';
-}
-
-/** [kind] as an address has it: notes is the default and says nothing. */
-export function kindParam(kind: NoteKind): string | null {
-	return kind === 'bookmarks' ? 'bookmarks' : null;
-}
-
-/** The place shown last on this computer ("tasks", "notes", or Notes on a kind: "bookmarks"). */
+/** The place shown last on this computer: "tasks" or "notes". */
 function lastPlace(): string {
 	try {
 		return localStorage.getItem(LAST_SECTION) ?? '';
@@ -58,11 +38,6 @@ export function lastSection(): Section {
 	return sectionOf(`/${lastPlace()}`) ?? 'tasks';
 }
 
-/** The kind of notes shown last, when the last section was Notes on one. */
-export function lastKind(): NoteKind {
-	return lastPlace() === 'bookmarks' ? 'bookmarks' : 'notes';
-}
-
 /** The space chosen last on this computer, or null for all of them: Pallino opens in it, as the phone does. */
 export function lastSpace(): SpaceId | null {
 	try {
@@ -72,9 +47,9 @@ export function lastSpace(): SpaceId | null {
 	}
 }
 
-export function rememberPlace(section: Section, kind: NoteKind, space: SpaceId | null) {
+export function rememberPlace(section: Section, space: SpaceId | null) {
 	try {
-		localStorage.setItem(LAST_SECTION, section === 'notes' && kind === 'bookmarks' ? kind : section);
+		localStorage.setItem(LAST_SECTION, section);
 		if (space) localStorage.setItem(LAST_SPACE, space);
 		else localStorage.removeItem(LAST_SPACE);
 	} catch {
@@ -118,12 +93,12 @@ export function sectionHref(section: Section, scope: Scope = ALL, extra: Record<
 	return `/${section}${query({ space: scope.space, project: scope.project, noProject: scope.inbox ? '1' : null, ...extra })}`;
 }
 
-/** What of [url]'s page stays when the space or the project changes: the days of Tasks; the tab, the archive, the templates of Notes. */
+/** What of [url]'s page stays when the space or the project changes: the days of Tasks; the archive, the templates of Notes. */
 export function keptView(url: URL): Record<string, string | null> {
 	const p = url.searchParams;
 	const section = sectionOf(url.pathname);
 	if (section === 'tasks') return { when: p.get('when') };
-	if (section === 'notes') return { kind: kindParam(kindFrom(url)), archived: p.get('archived'), templates: p.get('templates') };
+	if (section === 'notes') return { archived: p.get('archived'), templates: p.get('templates') };
 	return {};
 }
 

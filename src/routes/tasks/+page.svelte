@@ -6,7 +6,7 @@
 </script>
 
 <!--
-	the tasks as a list or a board, or the third view (Show tasks as, V): the day's timeline on a phone, a calendar on a
+	the tasks as a list or a board, or the third view (the ⋯ of the header, V): the day's timeline on a phone, a calendar on a
 	computer, each loaded when it is shown
 -->
 <svelte:head><title>{view === 'timeline' ? 'Timeline' : view === 'calendar' ? 'Calendar' : 'Tasks'} · Pallino</title></svelte:head>

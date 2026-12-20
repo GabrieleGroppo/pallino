@@ -7,11 +7,11 @@
 		[
 			'Everywhere',
 			[
-				['N', 'Add a task, note, list or bookmark'],
+				['N', 'Add a task or a note'],
 				['Ctrl K  or  /', 'Search'],
 				['S', 'Choose the space'],
 				['B', 'Collapse the sidebar, or keep it open'],
-				['G then T, N, B', 'Go to Tasks, Notes, Bookmarks'],
+				['G then T, N', 'Go to Tasks, Notes'],
 				['G then D, F', 'Tasks as the timeline (the day), Pomodoro (the focus)'],
 				['G then P', 'Profile & settings'],
 				['?', 'These shortcuts']
@@ -34,7 +34,7 @@
 		[
 			'Add',
 			[
-				['tt  nn  ll  bb  then Space', 'Make it a task, a note, a list, a bookmark'],
+				['tt  nn  then Space', 'Make it a task, a note'],
 				['/  or  \\  then a space’s name', 'Move it to that space'],
 				['& @ /  then Tab', 'Write the project, the person, the space suggested'],
 				['Enter  /  Ctrl Enter', 'Add the task / save the note'],

@@ -80,7 +80,7 @@ export async function openSpace(page: Page, name: string) {
 const noteLock = (page: Page) => page.getByRole('button', { name: /^(Unlock to write|Lock: read only)$/ });
 
 /**
- * The open note to be written in (since the phone's 0.22 a note opens written, Live; a list or a bookmark opens locked):
+ * The open note to be written in (since the phone's 0.22 a note opens written, Live, unless it was locked):
  * unlocked, its text there.
  */
 export async function unlockNote(page: Page) {
@@ -103,4 +103,10 @@ export async function markdownMode(page: Page) {
 	await page.getByRole('button', { name: 'More', exact: true }).click();
 	await page.getByRole('menuitemradio', { name: /^Markdown/ }).click();
 	await expect(page.locator('.cm-content')).toBeVisible();
+}
+
+/** Tasks shown as [view], from the ⋯ of its header (on a computer: the views not shown are there). */
+export async function showTasksAs(page: Page, view: 'List' | 'Board' | 'Calendar') {
+	await page.getByRole('button', { name: 'Tasks menu' }).click();
+	await page.getByRole('menuitem', { name: `Show as a ${view.toLowerCase()}` }).click();
 }

@@ -5,7 +5,7 @@
 	import { page } from '$app/state';
 	import { app } from '$lib/app/AppContainer';
 	import { provideShell, type ForNote } from '$lib/ui/context';
-	import { ALL, kindFrom, lastSpace, rememberPlace, rememberSidebar, scopeFrom, sectionOf, sidebarCollapsed, type Scope, type Section } from '$lib/ui/navigation';
+	import { ALL, lastSpace, rememberPlace, rememberSidebar, scopeFrom, sectionOf, sidebarCollapsed, type Scope, type Section } from '$lib/ui/navigation';
 	import { phone } from '$lib/ui/phone.svelte';
 	import { spaceStyle, spectrumStyle } from '$lib/ui/theme/palettes';
 	import type { Space } from '$lib/data/spaces/Space';
@@ -61,7 +61,7 @@
 	let toasts = $state.raw<Toast[]>([]);
 	let nextToast = 1;
 	let addOpen = $state(false);
-	let addMode = $state<'task' | 'note' | 'bookmark' | null>(null);
+	let addMode = $state<'task' | 'note' | null>(null);
 	/** The day (and time) Add writes in a task, from the calendar; null for none. */
 	let addWhen = $state.raw<{ day: number; time?: number | null } | null>(null);
 	let addForNote = $state.raw<ForNote | null>(null);
@@ -143,7 +143,7 @@
 	// the next start opens here
 	$effect(() => {
 		if (!section || !ui.loaded) return;
-		rememberPlace(section, kindFrom(page.url), phone.current ? scope.space : known(selector.space) ? selector.space : null);
+		rememberPlace(section, phone.current ? scope.space : known(selector.space) ? selector.space : null);
 	});
 
 	// the frame is in the colour of the space chosen; on a phone, where a note is the whole screen, of the note's, and
@@ -252,11 +252,10 @@
 		rememberSidebar(collapsed);
 	}
 
-	/** Add in what is shown: a task in Tasks, and in Notes what its tab has. */
+	/** Add in what is shown: a task in Tasks, a note in Notes. */
 	function addHere() {
-		const kind = kindFrom(page.url);
 		addWhen = null;
-		addMode = section === 'tasks' ? 'task' : kind === 'bookmarks' ? 'bookmark' : 'note';
+		addMode = section === 'tasks' ? 'task' : 'note';
 		addOpen = true;
 	}
 
@@ -278,7 +277,7 @@
 		if (anyDialog || typing(e.target) || e.ctrlKey || e.metaKey || e.altKey) return;
 		if (pendingG) {
 			pendingG = false;
-			const to = { t: '/tasks', n: '/notes', b: '/notes?kind=bookmarks', d: '/tasks?view=timeline', f: '/pomodoro', p: '/profile' }[e.key];
+			const to = { t: '/tasks', n: '/notes', d: '/tasks?view=timeline', f: '/pomodoro', p: '/profile' }[e.key];
 			if (to) {
 				e.preventDefault();
 				goto(to);

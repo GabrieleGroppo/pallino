@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { addTasks, start, TODAY } from './helpers';
+import { addTasks, showTasksAs, start, TODAY } from './helpers';
 
 /** Half past ten of the design's day (Wednesday 4 November 2026), on a computer: Tasks as the calendar. */
 async function open(page: Page) {
@@ -14,7 +14,7 @@ async function open(page: Page) {
 		'Gym 9/11 at 7pm ~1h every week',
 		'Report 10/11 by 12/11'
 	);
-	await page.getByRole('group', { name: 'Show tasks as' }).getByRole('button', { name: 'Calendar' }).click();
+	await showTasksAs(page, 'Calendar');
 	await expect(page.locator('[data-ready="true"]')).toBeVisible();
 }
 
@@ -24,11 +24,13 @@ test.describe('Calendar', () => {
 	test('a computer shows Tasks as a list, a board or a calendar, the header as tall in each', async ({ page }) => {
 		await page.clock.install({ time: new Date(`${TODAY}T10:30:00`) });
 		await start(page, false);
-		const views = page.getByRole('group', { name: 'Show tasks as' });
-		await expect(views.getByRole('button')).toHaveText(['List', 'Board', 'Calendar']);
+		// the views not shown are in the header's ⋯
+		await page.getByRole('button', { name: 'Tasks menu' }).click();
+		await expect(page.getByRole('menuitem')).toHaveText(['Show as a board', 'Show as a calendar']);
+		await page.keyboard.press('Escape');
 		const head = page.locator('header.head');
 		const height = (await head.boundingBox())!.height;
-		await views.getByRole('button', { name: 'Calendar' }).click();
+		await showTasksAs(page, 'Calendar');
 		await expect(page).toHaveTitle('Calendar · Pallino');
 		await expect(page.getByRole('heading', { name: 'November 2026', level: 1 })).toBeVisible();
 		// the row under the title has the two calendars only
@@ -36,10 +38,13 @@ test.describe('Calendar', () => {
 		expect(Math.abs((await head.boundingBox())!.height - height)).toBeLessThanOrEqual(1);
 		// the timeline's address (a bookmark, G D) is the calendar on a computer
 		await page.goto(`/timeline?today=${TODAY}`);
-		await expect(views.getByRole('button', { name: 'Calendar' })).toHaveAttribute('aria-pressed', 'true');
+		await expect(page).toHaveTitle('Calendar · Pallino');
 		// V goes on to the list
 		await page.keyboard.press('v');
-		await expect(views.getByRole('button', { name: 'List' })).toHaveAttribute('aria-pressed', 'true');
+		await expect(page).not.toHaveTitle('Calendar · Pallino');
+		await expect(page.locator('[data-column]')).toHaveCount(0);
+		await page.getByRole('button', { name: 'Tasks menu' }).click();
+		await expect(page.getByRole('menuitem')).toHaveText(['Show as a board', 'Show as a calendar']);
 	});
 
 	test('the month: each task on its day, the days it repeats on and the day it is due by', async ({ page }) => {

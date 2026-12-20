@@ -3,7 +3,6 @@
 	import type { NoteHeader } from '$lib/data/notes/Note';
 	import type { Project } from '$lib/data/projects/Project';
 	import type { Space } from '$lib/data/spaces/Space';
-	import { listStyle, noteStats } from '$lib/logic/notes/NoteLanguage';
 	import { isDiagram } from '$lib/logic/notes/diagrams';
 	import { cardPreview, type DrawnBlock } from '$lib/logic/notes/preview';
 	import Icon from '$lib/ui/components/Icon.svelte';
@@ -13,8 +12,8 @@
 
 	/**
 	 * A note as one row of Notes' list (⋯ → Show as list, NoteRow.kt): what kind it is, the first line of its text in
-	 * bold (a list's title), what comes after it on two lines at most, and where it is with its tags. Drawn from the same start of the text as its card,
-	 * on the same colours.
+	 * bold, what comes after it on two lines at most, and where it is with its tags. Drawn from the same start of the
+	 * text as its card, on the same colours.
 	 */
 	let {
 		note,
@@ -38,7 +37,7 @@
 		onopen(note.id);
 	}
 
-	const KIND_ICON = { note: 'noteDoc', list: 'lists', bookmark: 'bookmark', template: 'template' } as const;
+	const KIND_ICON = { note: 'noteDoc', template: 'template' } as const;
 
 	/** A block said on one line (NoteRow.kt, blockLines): a to-do with its circle or tick, a picture or a formula in a word. */
 	function line(b: DrawnBlock): string | null {
@@ -73,34 +72,18 @@
 	const preview = $derived(cardPreview(note));
 	/**
 	 * The row as two parts (NoteRow.kt, rowLines): the line in bold and what follows it. A note has no title over its
-	 * text: its first block leads; a list has its title, a bookmark its page's. Both empty when nothing is written.
+	 * text: its first block leads. Both empty when nothing is written.
 	 */
 	const parts = $derived.by((): [lead: string, words: string] => {
-		const b = preview.bookmark;
-		if (b) {
-			let site = '';
-			try {
-				site = new URL(b.url).hostname.replace(/^www\./, '');
-			} catch {
-				// a link that isn't one: its words alone
-			}
-			return [b.title, [site, b.description].filter((x) => x.trim() !== '').join(' · ')];
-		}
 		const lines = preview.blocks.map(line).filter((x): x is string => x != null && x.trim() !== '');
-		if (note.type === 'list') return [note.title, lines.join('  ·  ')];
 		return [lines[0] ?? '', lines.slice(1).join('  ·  ')];
 	});
 	const lead = $derived(parts[0]);
 	const words = $derived(parts[1]);
-	const progress = $derived.by(() => {
-		if (note.type !== 'list' || listStyle(note.preview) !== 'Checks') return null;
-		const st = noteStats(note.preview);
-		return st.todos > 0 ? `${st.todos - st.todosOpen}/${st.todos}` : null;
-	});
 </script>
 
-<!-- a note's name, never over its text, is what the row is called; a list's title is in the row -->
-<a class="row" class:armed href={noteHref(note.id)} style={spaceStyle(space)} data-note={note.id} aria-label={note.type === 'list' ? undefined : note.title} {onclick}>
+<!-- a note's name, never over its text, is what the row is called -->
+<a class="row" class:armed href={noteHref(note.id)} style={spaceStyle(space)} data-note={note.id} aria-label={note.title} {onclick}>
 	<span class="kind" aria-hidden="true"><Icon name={KIND_ICON[note.type]} size={18} /></span>
 	<span class="body">
 		<span class="head">
@@ -109,11 +92,10 @@
 			{#if note.archived}<Icon name="archive" size={14} label="Archived" />{:else if note.pinned}<Icon name="pin" size={14} label="Pinned" />{/if}
 		</span>
 		{#if words}<span class="words">{words}</span>{/if}
-		{#if showSpace || project || note.tags.length > 0 || progress}
+		{#if showSpace || project || note.tags.length > 0}
 			<span class="foot">
 				{#if showSpace || project}<span class="where"><span class="dot"></span>{showSpace ? (space?.name ?? '') : ''}{showSpace && project ? ' · ' : ''}{#if project}<span class="picon"><Icon name={projectIconName(project.icon)} size={13} /></span>{project.name}{/if}</span>{/if}
 				{#if note.tags.length > 0}<span class="tags">{note.tags.map((t) => `#${t}`).join(' ')}</span>{/if}
-				{#if progress}<span class="progress" aria-label={`${progress} ticked`}>{progress}</span>{/if}
 			</span>
 		{/if}
 	</span>
@@ -224,11 +206,6 @@
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
-	}
-	.progress {
-		margin-left: auto;
-		font-weight: 500;
-		opacity: 0.8;
 	}
 	.picon {
 		display: inline-flex;
