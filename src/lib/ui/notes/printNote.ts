@@ -189,6 +189,7 @@ function blockNode(b: DrawnBlock, diagrams: Diagrams): HTMLElement | null {
 			if (url) {
 				const img = el('img');
 				img.src = url;
+				if (b.imageWidth) img.style.width = b.imageWidth + '%';
 				img.alt = caption || 'Picture';
 				fig.append(img);
 			}

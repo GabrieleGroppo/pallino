@@ -33,7 +33,7 @@ describe.each([webCore, kotlinCore])('$name schedules', core => {
 	it('moves only the relative reminder when completing a repeat and keeps the fixed deadline', () => {
 		activeCore.use(core);
 		const now = parseIsoDateTime('2026-12-17T08:30')!;
-		const p = core.parse('Call tomorrow morning every friday by tomorrow at 7pm ;1h ;today 6pm', [], now);
+		const p = core.parse('Call tomorrow morning every friday by tomorrow at 7pm ;1h ;today 6pm', now);
 		const t = task('call', p.toTask(space));
 		expect(core.reminders.times(t, 60).map(isoDateTime)).toEqual(['2026-12-17T18:00', '2026-12-18T09:00']);
 		const [next] = completeOccurrence([t], t.id, t.day!);

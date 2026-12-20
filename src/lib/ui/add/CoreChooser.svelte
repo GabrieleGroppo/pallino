@@ -6,8 +6,8 @@
 	import Dialog from '$lib/ui/components/Dialog.svelte';
 	import Icon from '$lib/ui/components/Icon.svelte';
 
-	let { text, places, now, dayParts, onclose }: {
-		text: string; places: string[]; now: number; dayParts: DayParts; onclose: () => void;
+	let { text, now, dayParts, onclose }: {
+		text: string; now: number; dayParts: DayParts; onclose: () => void;
 	} = $props();
 
 	let busy = $state(false);
@@ -26,12 +26,12 @@
 				const core = await choice.load();
 				if (closed) return;
 				// Don't replace a working parser until the new one can read this draft.
-				core.parse(sample, places, now, dayParts);
+				core.parse(sample, now, dayParts);
 				activeCore.use(core);
 				onclose();
 			} else {
 				const cores = await Promise.all(options.map((option) => option.load()));
-				if (!closed) result = compare(cores, sample, places, now, dayParts);
+				if (!closed) result = compare(cores, sample, now, dayParts);
 			}
 		} catch {
 			error = true;

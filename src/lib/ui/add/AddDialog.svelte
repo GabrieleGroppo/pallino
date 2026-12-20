@@ -30,6 +30,8 @@
 	const formatBar = () => import('$lib/ui/notes/FormatBar.svelte');
 	import NoteEditor from '$lib/ui/notes/NoteEditor.svelte';
 	import type { FormatCommand, FormatState } from '$lib/ui/notes/codemirror';
+	import { providePictures } from '$lib/ui/notes/pictures';
+	import { imageLine } from '$lib/logic/notes/noteImages';
 	import type { LiveHandlers } from '$lib/ui/notes/live';
 	import Dialog from '$lib/ui/components/Dialog.svelte';
 	import { grow } from '$lib/ui/components/grow';
@@ -76,10 +78,8 @@
 	let title = $state('');
 	let body = $state('');
 	let url = $state('');
-	let places = $state<string[]>([]);
 	let values = $state<Record<string, string>>({});
 
-	$effect(() => app.places.observePlaces().subscribe((p) => (places = p.map((x) => x.name))));
 	$effect(() => app.settings.observeValues().subscribe((v) => (values = v)));
 
 	const spaces = $derived(vm.uiState.spaces.map((r) => r.space));
@@ -189,7 +189,7 @@
 			if (seed) {
 				// the day (and time) clicked in the calendar, in place of those written: the words written stay
 				current = 'task';
-				const read = (t: string) => parseTask(t, places, app.clock.now(), settingsFromRows(values).dayParts);
+				const read = (t: string) => parseTask(t, app.clock.now(), settingsFromRows(values).dayParts);
 				let next = read(text).withDate(seedDay(seed.day));
 				if (seed.time != null) next = read(next).withTime(clockWord(seed.time));
 				text = `${next.trim()} `;
@@ -222,7 +222,7 @@
 		if (hasWords({ text, title, body, url }) || !open) untrack(() => (cleared = null));
 	});
 
-	const parse = $derived(current === 'task' && text.trim() ? parseTask(text, places, app.clock.now(), settingsFromRows(values).dayParts) : null);
+	const parse = $derived(current === 'task' && text.trim() ? parseTask(text, app.clock.now(), settingsFromRows(values).dayParts) : null);
 
 	// ---- what is typed to steer Add: "tt " and the other kinds, "/space"; and the suggestions after / & @ ----
 
@@ -340,7 +340,7 @@
 		insert?: string;
 	}
 	interface Suggestions {
-		kind: 'space' | 'project' | 'person' | 'reminder' | 'duration' | 'tag' | 'place';
+		kind: 'space' | 'project' | 'person' | 'reminder' | 'duration' | 'tag';
 		/** Where what they take the place of starts (its / & or @), up to the cursor. */
 		start: number;
 		items: Suggestion[];
@@ -402,16 +402,6 @@
 				.slice(0, 8)
 				.map((t) => ({ key: t, label: `#${t}`, insert: `#${t} ` }));
 			return items.length === 0 ? null : { kind: 'tag', start: at - tag[1].length - 1, items, id: `tag:${at}:${tag[1]}` };
-		}
-		const where = /(?:^|\s)(at\s+)([^\s\d][^\s]*)?$/iu.exec(before);
-		if (where && places.length > 0) {
-			const typed = (where[2] ?? '').toLowerCase();
-			const items = places
-				.filter((p) => p.toLowerCase().startsWith(typed) && p.toLowerCase() !== typed)
-				.slice(0, 8)
-				.map((p) => ({ key: p, label: p, insert: `at ${p} ` }));
-			const start = at - where[1].length - (where[2] ?? '').length;
-			return items.length === 0 ? null : { kind: 'place', start, items, id: `place:${at}:${typed}` };
 		}
 		return null;
 	});
@@ -547,7 +537,8 @@
 	});
 
 	async function save() {
-		if (!space) return;
+		if (!space || saving || (current === 'note' && adding)) return;
+		noteError = '';
 		switched = null;
 		keptWord = null;
 		void app.settings.update((s) => ({ ...s, currentSpace: space.id }));
@@ -603,12 +594,13 @@
 				type,
 				archived: false
 			})
-			.catch((e) => {
-				// not saved: what was written comes back
+			.catch(() => {
 				({ title, body, url } = kept);
-				throw e;
+				noteError = 'Couldn’t save. Your draft is still here. Try again.';
+				return null;
 			})
 			.finally(() => (saving = false));
+		if (!n) return;
 		onclose();
 		void goto(noteHref(n.id));
 	}
@@ -627,7 +619,7 @@
 	// ---- a task's bar (CaptureScreen.kt, AddShortcuts.kt since 0.22): its project and shortcuts, each opening its
 	// choices right above the bar, writing in the task what would be typed ----
 
-	type Shortcut = 'project' | 'date' | 'priority' | 'reminder' | 'deadline' | 'duration' | 'tags' | 'person' | 'place' | 'repeat';
+	type Shortcut = 'project' | 'date' | 'priority' | 'reminder' | 'deadline' | 'duration' | 'tags' | 'person' | 'repeat';
 	/** The choices open above the bar. */
 	let opened = $state<Shortcut | null>(null);
 	$effect(() => {
@@ -761,7 +753,7 @@
 		try {
 			const rules = rulesTask(space.id);
 			const token = parse.projectToken;
-			result = await (await app.tidy()).run(written, rules, places, token, stop.signal);
+			result = await (await app.tidy()).run(written, rules, token, stop.signal);
 		} catch {
 			// stopped with Cancel, or Add closed
 			return;
@@ -786,7 +778,7 @@
 			return;
 		}
 		const was = { text, space: spaceId, project: projectId };
-		writeTask(done.textOnAdd(places, app.clock.now(), settingsFromRows(values).dayParts));
+		writeTask(done.textOnAdd(app.clock.now(), settingsFromRows(values).dayParts));
 		const moved = done.movesProject(true);
 		const to = done.disagreements.includes('Space') ? done.aiSpace : null;
 		if (to) spaceId = to;
@@ -818,7 +810,7 @@
 		const tidy = await app.tidy();
 		const { on, aiWins } = await tidy.onSave();
 		if (!on) return;
-		const result = await tidy.run(written, saved, places, null);
+		const result = await tidy.run(written, saved, null);
 		if (result.kind === 'problem') {
 			if (TOLD_ON_SAVE.includes(result.reason)) toast(`Not tidied. ${tidyProblemMessage(result.reason)}`);
 			return;
@@ -858,7 +850,6 @@
 			{ id: 'duration', label: 'Duration', icon: 'hourglass', set: p?.durationMinutes != null, value: p?.durationMinutes != null ? durationLabel(p.durationMinutes) : '', starts: '~' },
 			{ id: 'tags', label: 'Tags', icon: 'tag', set: (p?.tags.length ?? 0) > 0, value: p?.tagVal ?? '', starts: '#' },
 			{ id: 'person', label: 'Person', icon: 'person', set: p?.who != null, value: p?.whoVal ?? '', starts: '@' },
-			{ id: 'place', label: 'Place', icon: 'place', set: p?.location != null, value: p?.locVal ?? '', starts: 'at ' },
 			{ id: 'repeat', label: 'Repeat', icon: 'repeat', set: p?.recurrence != null, value: p?.recurrence ? recurrenceLabel(p.recurrence) : '' }
 		];
 	});
@@ -918,7 +909,7 @@
 	const REPEATS = ['every day', 'every weekday', 'every week', 'every month', 'every year'];
 
 	const choices = $derived.by((): Choices | null => {
-		const p = parse ?? parseTask(text, places, app.clock.now(), settingsFromRows(values).dayParts);
+		const p = parse ?? parseTask(text, app.clock.now(), settingsFromRows(values).dayParts);
 		const write = (next: string) => writeTask(next);
 		switch (opened) {
 			case 'project':
@@ -1035,13 +1026,6 @@
 					]
 				};
 			}
-			case 'place':
-				return {
-					title: 'Place',
-					remove: p.location != null ? () => write(p.withPlace(null)) : undefined,
-					empty: 'None known yet: type where after “at”',
-					groups: [{ name: null, items: places.map((x) => ({ label: x, icon: 'place', on: p.locVal.toLowerCase() === x.toLowerCase(), act: () => write(p.withPlace(x)) })) }]
-				};
 			case 'tags': {
 				const has = (t: string) => p.tagsWritten.some((x) => x.toLowerCase() === t.toLowerCase());
 				const all = [...p.tagsWritten, ...knownTags].filter((t, i, a) => a.findIndex((x) => x.toLowerCase() === t.toLowerCase()) === i);
@@ -1114,14 +1098,22 @@
 		noteShortcutsAt = null;
 		noteEditor?.replace(at.from, at.to, insert);
 	}
+	let noteError = $state('');
+	$effect(() => {
+		if (!open) noteError = '';
+	});
 	let adding = $state(false);
 	async function addPictures(files: File[]) {
-		if (adding) return;
+		const target = noteEditor;
+		if (adding || !target || saving) return;
+		noteError = '';
 		adding = true;
 		try {
 			for (const f of files) {
-				const picture = await app.attachments.addImage(f);
-				if (picture) noteEditor?.format({ insert: `![](${picture.file})` });
+				const picture = await app.attachments.addImage(f).catch(() => null);
+				if (!open || current !== 'note' || target !== noteEditor) return;
+				if (picture) target.format({ insert: imageLine(picture.file) });
+				else noteError = 'Couldn’t add that picture';
 			}
 		} finally {
 			adding = false;
@@ -1130,6 +1122,7 @@
 	/** A table drawn whole in Live, in its editor. */
 	let panel = $state.raw<{ embed: Embed } | null>(null);
 	const live: LiveHandlers = {
+		pictures: providePictures(app, () => space?.id ?? null),
 		open: (embed) => (panel = { embed })
 	};
 	function fromPanel(source: string | null, info = '') {
@@ -1273,7 +1266,7 @@
 						bind:this={noteEditor}
 						text={body}
 						onchange={(t) => (body = t)}
-						placeholder="Write in Markdown: # heading, - list, - [ ] to-do, **bold**, #tag, &project"
+						placeholder="Start writing…"
 						oncursor={onNoteCursor}
 						onformat={(f) => (formatting = f)}
 						onpictures={addPictures}
@@ -1297,7 +1290,9 @@
 		{/if}
 
 		<div class="status">
-			{#if current === 'task' && busyTidying}
+			{#if current !== 'task' && noteError}
+				<span class="added problem" role="alert">{noteError}</span>
+			{:else if current === 'task' && busyTidying}
 				<span class="added tidying" role="status"
 					><span class="thinking" aria-hidden="true"><Mascot size={30} /></span>Tidying…<span class="where">In the cloud, with your key</span></span
 				>
@@ -1396,7 +1391,7 @@
 					><Icon name={tidied ? 'undo' : 'sparkle'} size={20} />{#if !phone.current}<span>{tidied ? 'As written' : 'Tidy'}</span>{/if}</button
 				>
 			{/if}
-			<button type="submit" class="send" disabled={!canSave} aria-label={current === 'task' ? 'Add task' : 'Save'} title={current === 'task' ? 'Add task (Enter)' : 'Save (Ctrl Enter)'}>
+			<button type="submit" class="send" disabled={!canSave || saving || (current === 'note' && adding)} aria-label={current === 'task' ? 'Add task' : 'Save'} title={current === 'task' ? 'Add task (Enter)' : 'Save (Ctrl Enter)'}>
 				<Icon name="send" size={22} />{#if !phone.current}<span>{current === 'task' ? 'Add task' : 'Save'}</span>{/if}
 			</button>
 		</div>
@@ -1405,7 +1400,7 @@
 
 {#if open && coreOpen}
 	{#await import('./CoreChooser.svelte') then { default: CoreChooser }}
-		<CoreChooser {text} {places} now={app.clock.now()} dayParts={settingsFromRows(values).dayParts}
+		<CoreChooser {text} now={app.clock.now()} dayParts={settingsFromRows(values).dayParts}
 			onclose={() => { coreOpen = false; taskField?.focus(); }} />
 	{:catch}
 		<Dialog open label="Task core" onclose={() => (coreOpen = false)}>
@@ -1426,7 +1421,7 @@
 {/if}
 
 {#snippet suggestionRow(list: Suggestions)}
-	<div class="suggest" role="listbox" aria-label={{ space: 'Spaces', project: 'Projects', person: 'People', reminder: 'Reminders', duration: 'Durations', tag: 'Tags', place: 'Places' }[list.kind]}>
+	<div class="suggest" role="listbox" aria-label={{ space: 'Spaces', project: 'Projects', person: 'People', reminder: 'Reminders', duration: 'Durations', tag: 'Tags' }[list.kind]}>
 		{#each list.items as item, i (item.key)}
 			<button
 				type="button"
@@ -1439,7 +1434,7 @@
 				onmouseenter={() => (chosen = i)}
 			>
 				{#if item.space}<SpaceIcon space={item.space} size={16} />{:else}<Icon
-						name={{ project: 'folder', person: 'person', reminder: 'bell', duration: 'hourglass', tag: 'tag', place: 'place', space: 'folder' }[list.kind]}
+						name={{ project: 'folder', person: 'person', reminder: 'bell', duration: 'hourglass', tag: 'tag', space: 'folder' }[list.kind]}
 						size={15}
 					/>{/if}{item.label}
 			</button>
@@ -1690,11 +1685,11 @@
 	.mk[data-mark='Deadline'] { --hue: #f97316; }
 	.mk[data-mark='Reminder'] { --hue: #ec4899; }
 	.mk[data-mark='Repeat'] { --hue: #6366f1; }
-	.mk[data-mark='Place'] { --hue: #84cc16; }
 	/* a note's editor, as on its page, on the field's grey */
 	.note-text {
-		min-height: 240px;
-		max-height: min(52vh, 520px);
+		--ground: var(--chip);
+		/* Reserve the space up front so diagrams loading in the draft never move Save under the pointer. */
+		height: clamp(240px, 44dvh, 480px);
 		overflow-y: auto;
 		background: var(--chip);
 		border-radius: 16px;
@@ -1891,6 +1886,9 @@
 		background: var(--chip);
 		overflow-x: auto;
 		scrollbar-width: thin;
+	}
+	.add.note .bar {
+		overflow: visible;
 	}
 	.bar .gap {
 		flex: 1;
@@ -2124,7 +2122,8 @@
 		}
 		.note-text {
 			flex: 1;
-			max-height: none;
+			height: auto;
+			min-height: 0;
 		}
 		.body input:focus,
 		.body textarea:focus {
@@ -2189,6 +2188,9 @@
 		.status .ghost {
 			background: var(--fill);
 			color: var(--on);
+		}
+		.add.note .bar .value {
+			display: none;
 		}
 		.barrow {
 			padding: 10px 0 0;

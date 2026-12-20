@@ -38,7 +38,7 @@ describe.each(cores)('$name recurring tasks', core => {
 		activeCore.use(core);
 		for (const start of [17, 18, 19]) {
 			const now = parseIsoDateTime('2026-12-' + start + 'T09:00')!;
-			const p = core.parse('Call tomorrow morning every friday by tomorrow at 7pm ;1h', [], now);
+			const p = core.parse('Call tomorrow morning every friday by tomorrow at 7pm ;1h', now);
 			const t = task('call', p.toTask(space));
 			const first = dateOf(2026, 12, start + 1);
 			expect(t.day).toBe(first);

@@ -57,7 +57,7 @@ cloud('sync with a real Pallino Cloud', () => {
 		a.write([{ sql: "INSERT INTO projects (id, space_id, position, name) VALUES ('11111111-1111-4111-8111-111111111111', ?, 0, 'Thesis')", bind: [personal] }]);
 		const note = a.addNote(personal, 'Chapter 2', '# Chapter 2\n- [ ] write it', { tags: ['idee'], projectId: '11111111-1111-4111-8111-111111111111' as never });
 		const draft = kotlinCore.parse('Write chapter 2 tomorrow at 10am by tomorrow at 7pm ;30m ;tomorrow 9am',
-			[], parseIsoDateTime('2030-01-03T08:00')!).toTask(personal);
+			parseIsoDateTime('2030-01-03T08:00')!).toTask(personal);
 		const task = a.addTask(personal, draft.title, {
 			day: draft.day, time: draft.time, deadline: draft.deadline, deadlineTime: draft.deadlineTime, reminders: draft.reminders,
 			noteId: note.id, projectId: '11111111-1111-4111-8111-111111111111' as never, prio: 2, tags: ['docs'], who: ME

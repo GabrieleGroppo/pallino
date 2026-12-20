@@ -4,17 +4,31 @@
 
 ### Added
 
+- Nell’editor delle note il tasto destro su testo selezionato o su una parola apre il menu di formattazione (evidenziazione, stili, link, citazione, callout, copia).
+- In Live puoi ridimensionare ogni immagine con la maniglia destra o le frecce. Un doppio clic ripristina la larghezza piena.
 - In Add, **Compare** mostra a che ora scatterebbero i promemoria scritti nella bozza. Il motore scelto calcola anche gli avvisi automatici e verifica le scadenze.
 - In Add, **Compare** mostra anche la prossima data prevista per una task ricorrente completata in tempo. Il motore scelto calcola anche le date nel calendario e le serie.
 - In Add puoi confrontare la lettura di una task in TypeScript e Kotlin/JS e scegliere quale usare nella scheda corrente. Ricaricando la pagina si torna a TypeScript.
 
 ### Changed
 
+- Le note si aprono sempre a pagina intera. La barra di formattazione raccoglie i comandi meno frequenti nel menu ⋯.
+- In Notes restano le schede **Notes** e **Bookmarks** (senza *All*); i filtri *Pinned* e *With unchecked items* stanno nel pannello *Filters*.
+- L’eliminazione di uno spazio chiede esplicitamente se spostare i contenuti in un altro spazio o mandarli nel cestino, con anteprima dei progetti uniti.
+- Rimossi i luoghi (*places*) da Add, dalle task e da Tidy.
+- Con il lucchetto chiuso le maniglie e i contatori delle liste restano nascosti, lasciando le caselle di spunta cliccabili.
 - In Profile, **Save name** salva nome e cognome insieme. Con Pallino Cloud richiede entrambi i campi e avvia la sincronizzazione.
 - Con il lucchetto chiuso la nota resta nello stesso editor, solo in lettura: le due modalità sono identiche e il lucchetto non sposta la pagina. **Ctrl+F** cerca in tutta la nota, anche nelle parti fuori schermo, e un clic su un link lo apre.
 - Le note hanno un testo un po’ più piccolo, titoli più distinti e più spazio tra i blocchi. Le righe vuote sono basse e il secondo livello di un elenco ha un cerchio vuoto.
 
 ### Fixed
+
+- I blocchi di codice conservano font, righe e spaziatura quando il cursore entra o esce dal blocco.
+- Con **Invio** su una voce vuota esci dalla lista e puoi scrivere sulla stessa riga.
+- Le immagini restano nella nota. In Live un clic le seleziona con un contorno preciso sull’immagine e nasconde il cursore di testo.
+- Nei callout puoi modificare titolo, tipo (`> [!TIPO]`) e corpo nel punto in cui fai clic, incollare più righe e uscire con due Invio.
+- Le selezioni restano visibili sui blocchi colorati, attraversano le righe vuote senza salti, mantengono la direzione dopo la formattazione e non mostrano doppie evidenziazioni sulle formule in blocco.
+- In Add i comandi di formattazione lasciano aperta la bozza e puoi vedere e ridimensionare le immagini prima di salvare.
 
 - Se premi **N** durante l’avvio, Add aspetta che siano pronti gli spazi e accetta il primo invio.
 - Al cambio dell’ora i promemoria arrivano nell’ordine corretto. Gli avvisi della stessa task che coincidono producono una sola notifica.

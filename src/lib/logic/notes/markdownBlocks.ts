@@ -1,6 +1,6 @@
 import { taskRefOf } from './noteTaskRefs';
 import { inlinePieces, opaqueRanges, referenceKey, webAddress, type References, NO_REFERENCES } from './markdownInline';
-import { imageLineRe, unescapeCaption } from './noteImages';
+import { imageLineRe, pictureWidth, unescapeCaption } from './noteImages';
 
 /*
  * The Markdown notes understand, line by line (logic/notes/MarkdownBlocks.kt and MarkdownTables.kt): # headings,
@@ -55,6 +55,7 @@ export interface Block {
 	level?: number;
 	table?: MarkdownTable;
 	callout?: Callout;
+	imageWidth?: number;
 	/** A task (noteTaskRefs.ts, kind Task): its id; [text] the title its line keeps. Whether it is done is the task's. */
 	task?: string;
 }
@@ -379,13 +380,17 @@ const calloutRe = /^\[!([\p{L}][\p{L}\p{N}_-]*)\]([+-]?)[ \t]*(.*)$/u;
 function quotes(blocks: Block[]): Block[] {
 	const out: Block[] = [];
 	let lastLine = -2;
+	let inCallout = false;
 	for (const b of blocks) {
 		const prev = out[out.length - 1];
 		const next = b.line === lastLine + 1 && prev?.kind === 'Quote';
 		const opensCallout = b.kind === 'Quote' && calloutRe.test(b.text.trim());
-		if (next && !opensCallout && ((b.kind === 'Quote' && prev.level === b.level) || b.kind === 'Paragraph')) {
+		if (next && !opensCallout && ((b.kind === 'Quote' && prev.level === b.level) || (!inCallout && b.kind === 'Paragraph'))) {
 			out[out.length - 1] = { ...prev, text: prev.text + '\n' + b.text };
-		} else out.push(b);
+		} else {
+			inCallout = opensCallout;
+			out.push(b);
+		}
 		lastLine = b.line;
 	}
 	return out.map((b) => {
@@ -444,6 +449,11 @@ export function parseBlocks(body: string, perLine = false): Block[] {
 			}
 		}
 		const b = lineBlock(lines[i], i);
+		// Comments have already been stripped for display. Only an actual picture can carry a width.
+		if (b?.kind === 'Image' && raw[i] !== lines[i]) {
+			const width = imageLineRe.exec(raw[i])?.[3];
+			if (width) b.imageWidth = pictureWidth(Number(width));
+		}
 		if (b) out.push(b);
 		i++;
 	}
@@ -458,29 +468,35 @@ export function parseBlocks(body: string, perLine = false): Block[] {
  * Spaces take their place, so lines and positions stay. A "#" or "&" in there isn't a #tag or an &project.
  */
 export function proseOnly(text: string): string {
+	return proseLines(text).join('\n');
+}
+
+/** Tags and projects need only the lines with their marker. Fences and link definitions still span the whole note. */
+export function proseLines(text: string, marker?: '#' | '&'): string[] {
+	if (marker && !text.includes(marker)) return [];
 	const lines = text.split('\n');
 	const fences = fencesIn(lines);
-	const gone = new Set<number>();
-	lines.forEach((l, i) => {
-		if (fences.some((f) => i >= f.open && i <= f.close) || isLinkDefinition(l)) gone.add(i);
-	});
-	const outside = gone.size === 0 ? text : lines.map((l, i) => (gone.has(i) ? ' '.repeat(l.length) : l)).join('\n');
 	const refs = noteReferences(text);
-	// line by line: a range never crosses a line
 	const out: string[] = [];
-	let changed = false;
-	for (const line of outside.split('\n')) {
+	let fence = 0;
+	for (let i = 0; i < lines.length; i++) {
+		const line = lines[i];
+		if (marker && !line.includes(marker)) continue;
+		while (fence < fences.length && fences[fence].close < i) fence++;
+		if ((fence < fences.length && fences[fence].open <= i) || isLinkDefinition(line)) {
+			if (!marker) out.push(' '.repeat(line.length));
+			continue;
+		}
 		const ranges = /[\\`$[<hHwW*_~=#]/.test(line) ? opaqueRanges(line, refs) : [];
 		if (ranges.length === 0) {
 			out.push(line);
 			continue;
 		}
-		changed = true;
 		const chars = line.split('');
 		for (const [a, b] of ranges) for (let k = a; k < b; k++) chars[k] = ' ';
 		out.push(chars.join(''));
 	}
-	return changed ? out.join('\n') : outside;
+	return out;
 }
 
 /** [text] with each match of [regex] (global) in its prose given by [transform]. */

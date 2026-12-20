@@ -4,10 +4,10 @@ import type { NoteId, ProjectId, SpaceId, TaskId } from '$lib/data/ids';
 export type Section = 'tasks' | 'notes';
 
 /**
- * What Notes shows: everything written, as on the phone, or one kind of it (its tabs). Lists aren't a kind of their own
+ * What Notes shows: notes or bookmarks (its two fixed tabs, as on the phone). Lists aren't a kind of their own
  * any more: a list is written in a note, and the lists made before are among the notes.
  */
-export type NoteKind = 'all' | 'notes' | 'bookmarks';
+export type NoteKind = 'notes' | 'bookmarks';
 
 /** What part of the data a list shows: everything, a space, a project of a space, or its inbox. */
 export interface Scope {
@@ -19,24 +19,9 @@ export interface Scope {
 
 export const ALL: Scope = { space: null, project: null };
 
-/**
- * A note open over the list it was chosen in, on the computer: what the history keeps of it. The list stays the page,
- * under it, and the address is the note's (NotesScreen.svelte).
- */
-export interface NoteOver {
-	id: NoteId;
-	/** To the edges of the page, instead of the quick view; unsaid, as notes open on this computer (notesOpenFull). */
-	full?: boolean;
-	/** It opens in the editor. */
-	edit?: boolean;
-	/** The step before it in the history is the list alone. */
-	below?: boolean;
-}
-
 const LAST_SECTION = 'pallino.section';
 const LAST_SPACE = 'pallino.space';
 const SIDEBAR = 'pallino.sidebar';
-const NOTE_VIEW = 'pallino.noteView';
 
 /**
  * The section of [pathname] ("/notes?space=…" → notes), or null for another page (a note, Profile). "/lists" and
@@ -48,15 +33,14 @@ export function sectionOf(pathname: string): Section | null {
 	return first === 'notes' || first === 'lists' || first === 'bookmarks' ? 'notes' : null;
 }
 
-/** The kind of notes [url] shows (its "kind"): everything, unless it says. */
+/** The kind of notes [url] shows (its "kind"): notes, unless it says bookmarks. */
 export function kindFrom(url: URL): NoteKind {
-	const kind = url.searchParams.get('kind');
-	return kind === 'notes' || kind === 'bookmarks' ? kind : 'all';
+	return url.searchParams.get('kind') === 'bookmarks' ? 'bookmarks' : 'notes';
 }
 
-/** [kind] as an address has it: everything says nothing. */
+/** [kind] as an address has it: notes is the default and says nothing. */
 export function kindParam(kind: NoteKind): string | null {
-	return kind === 'all' ? null : kind;
+	return kind === 'bookmarks' ? 'bookmarks' : null;
 }
 
 /** The place shown last on this computer ("tasks", "notes", or Notes on a kind: "bookmarks"). */
@@ -76,8 +60,7 @@ export function lastSection(): Section {
 
 /** The kind of notes shown last, when the last section was Notes on one. */
 export function lastKind(): NoteKind {
-	const place = lastPlace();
-	return place === 'bookmarks' ? place : 'all';
+	return lastPlace() === 'bookmarks' ? 'bookmarks' : 'notes';
 }
 
 /** The space chosen last on this computer, or null for all of them: Pallino opens in it, as the phone does. */
@@ -114,27 +97,6 @@ export function rememberSidebar(collapsed: boolean) {
 		else localStorage.removeItem(SIDEBAR);
 	} catch {
 		// not kept: it is open at the next start
-	}
-}
-
-/**
- * Whether a note chosen in a list opens on the whole page, as the last one was left on this computer (the switch in its
- * bar, as the tasks' side or centre); the quick view the first time.
- */
-export function notesOpenFull(): boolean {
-	try {
-		return localStorage.getItem(NOTE_VIEW) === 'full';
-	} catch {
-		return false;
-	}
-}
-
-export function rememberNoteView(full: boolean) {
-	try {
-		if (full) localStorage.setItem(NOTE_VIEW, 'full');
-		else localStorage.removeItem(NOTE_VIEW);
-	} catch {
-		// kept for this visit: the history has it
 	}
 }
 

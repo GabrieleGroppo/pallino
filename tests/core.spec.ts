@@ -133,7 +133,7 @@ test('Kotlin adds one dated task to the open note', async ({ page }) => {
 	await page.locator('[data-note][aria-label="Thesis ideas"]').click();
 	await unlockNote(page);
 	await page.locator('.cm-content .cm-line').first().click();
-	await page.getByRole('button', { name: 'Tasks' }).click();
+	await page.getByRole('button', { name: 'More formatting' }).click();
 	await page.getByRole('menuitemcheckbox', { name: /New task/ }).click();
 	const { add, button, chooser, field } = await openAdd(page);
 	await button.click();

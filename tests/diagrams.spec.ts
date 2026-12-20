@@ -31,8 +31,7 @@ test.describe('Diagrams', () => {
 		await expect.poll(() => img.evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth)).toBeGreaterThan(50);
 		expect(await svgOf(img)).toContain('Ready?');
 		// its code isn't shown, the other block's is
-		await expect(pane.locator('pre.code')).toHaveCount(1);
-		await expect(pane.locator('pre.code')).toHaveText('const a = 1');
+		await expect(pane.locator('.cm-live-code-body')).toHaveText(['const a = 1']);
 		// never wider than the page
 		const [i, p] = [(await img.boundingBox())!, (await pane.boundingBox())!];
 		expect(i.x).toBeGreaterThanOrEqual(p.x);

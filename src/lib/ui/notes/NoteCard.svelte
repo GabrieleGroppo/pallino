@@ -29,7 +29,6 @@
 		showSpace: boolean;
 		/** Its right-click menu is open. */
 		armed?: boolean;
-		/** Opens it over the list, instead of at its address. */
 		onopen?: (id: NoteId) => void;
 	} = $props();
 

@@ -1,6 +1,9 @@
 <script lang="ts">
 	import { onDestroy, onMount } from 'svelte';
+	import type { Mark } from '$lib/logic/notes/format';
+	import ContextMenu, { type ContextMenuState, type MenuEntry } from '$lib/ui/components/ContextMenu.svelte';
 	import type { CursorListener, EditorPlace, FormatCommand, FormatState, NoteEditorHandle } from './codemirror';
+	import { textStyles } from './formatChoices';
 	import type { LiveHandlers } from './live';
 
 	/** The Markdown editor of a note; CodeMirror comes in its own chunk, the first time a note is edited. */
@@ -38,6 +41,38 @@
 
 	let host = $state<HTMLDivElement>();
 	let editor: NoteEditorHandle | null = null;
+	let menu = $state.raw<ContextMenuState | null>(null);
+
+	function copySelection() {
+		// CodeMirror copies the source of formulas and converts task references to to-dos.
+		editor?.focus();
+		document.execCommand('copy');
+	}
+
+	function openFormatMenu(point: { x: number; y: number }, state: FormatState) {
+		const style = (mark: Mark): MenuEntry => ({
+			...textStyles[mark], checked: state.marks.includes(mark), onclick: () => format({ mark })
+		});
+		menu = {
+			...point,
+			label: 'Format text',
+			items: [
+				style('highlight'),
+				style('bold'),
+				style('italic'),
+				style('underline'),
+				style('strike'),
+				style('code'),
+				{ label: 'Link', icon: 'link', onclick: () => format({ do: 'link' }) },
+				{ kind: 'rule' },
+				{ label: 'Quote', icon: 'quote', checked: state.line === 'quote', onclick: () => format({ line: 'quote' }) },
+				{ label: 'Callout', icon: 'info', onclick: () => format({ block: 'callout' }) },
+				{ kind: 'rule' },
+				{ label: 'Copy', icon: 'copy', hint: 'Ctrl C', onclick: copySelection }
+			]
+		};
+	}
+
 	/** What the bar asked before the editor came (its chunk is on its way, the first time): done as it comes. */
 	let asked: FormatCommand[] = [];
 	// svelte-ignore state_referenced_locally (what the editor starts with; later changes come through the effect)
@@ -62,7 +97,8 @@
 			(f) => onformat?.(f),
 			onpictures ? (files) => onpictures?.(files) : undefined,
 			live,
-			editable
+			editable,
+			{ open: openFormatMenu, isOpen: () => menu != null }
 		);
 		shownLive = live;
 		shownEditable = editable;
@@ -117,6 +153,7 @@
 	$effect(() => {
 		const l = live;
 		if (!editor || l === shownLive) return;
+		menu = null;
 		shownLive = l;
 		editor.setLive(l);
 	});
@@ -126,6 +163,7 @@
 	$effect(() => {
 		const e = editable;
 		if (!editor || e === shownEditable) return;
+		menu = null;
 		shownEditable = e;
 		editor.setEditable(e);
 	});
@@ -134,6 +172,7 @@
 	$effect(() => {
 		const t = text;
 		if (!editor || t === lastSent) return;
+		menu = null;
 		lastSent = t;
 		editor.setText(t);
 	});
@@ -142,6 +181,7 @@
 </script>
 
 <div class="editor" bind:this={host} data-editor></div>
+<ContextMenu {menu} onclose={() => (menu = null)} />
 
 <style>
 	/* as tall as its text: what is around it scrolls (data-scroller) */

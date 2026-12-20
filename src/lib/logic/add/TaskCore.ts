@@ -11,12 +11,12 @@ export interface TaskCore {
 	readonly name: string;
 	readonly recurrence: RecurrenceCore;
 	readonly reminders: ReminderCore;
-	parse(text: string, places: string[], now: LocalDateTime, dayParts?: DayParts): ParsedTask;
+	parse(text: string, now: LocalDateTime, dayParts?: DayParts): ParsedTask;
 }
 
 export const webCore: TaskCore = {
 	name: 'TypeScript',
 	recurrence: webRecurrence,
 	reminders: webReminders,
-	parse: (text, places, now, dayParts) => new TaskParse(text, places, now, dayParts)
+	parse: (text, now, dayParts) => new TaskParse(text, now, dayParts)
 };

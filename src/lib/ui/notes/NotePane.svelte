@@ -8,7 +8,7 @@
 	import Icon from '$lib/ui/components/Icon.svelte';
 	import { shell } from '$lib/ui/context';
 	import { download } from '$lib/ui/download';
-	import { noteHref, rememberNoteView, sectionHref, taskHref } from '$lib/ui/navigation';
+	import { noteHref, sectionHref, taskHref } from '$lib/ui/navigation';
 	import { fillTemplateDates, noteDate, noteShortcuts, templateShortcut, type ShortcutChoice, type TemplateChoice } from '$lib/logic/notes/templates';
 	import { first } from '$lib/data/Flow';
 	import { imageLine } from '$lib/logic/notes/noteImages';
@@ -42,33 +42,15 @@
 	import NoteTaskPanel from './NoteTaskPanel.svelte';
 	import AttachTaskDialog from './AttachTaskDialog.svelte';
 
-	type View = 'quick' | 'full';
 	let {
 		id,
-		split = false,
-		focused = true,
-		view = 'full',
-		onview = () => {},
 		onback,
-		onclose = undefined,
-		onkeep = undefined,
-		onsideBySide = undefined,
 		startEditing = false
 	}: {
 		id: NoteId;
 		/** The cursor in its text at once: a note just made. */
 		startEditing?: boolean;
-		/** One of two notes side by side: a smaller header. */
-		split?: boolean;
-		focused?: boolean;
-		/** On the computer: over the list it was chosen in, to look at it quickly, or the whole page. */
-		view?: View;
-		/** The other view is asked for, writing (the cursor in the text) or not. */
-		onview?: (v: View, editing: boolean) => void;
 		onback: () => void;
-		onclose?: () => void;
-		onkeep?: () => void;
-		onsideBySide?: () => void;
 	} = $props();
 
 	const { app, toast, openAdd } = shell();
@@ -93,7 +75,6 @@
 	});
 	const editing = $derived(mode != null && !mode.locked);
 	const writing = $derived<Writing>(mode?.writing ?? 'live');
-	/** The cursor in the text: writing now, as the other view should go on. */
 	let writingNow = $state(false);
 	let menuOpen = $state(false);
 	let historyOpen = $state(false);
@@ -129,16 +110,9 @@
 		}
 	}
 
-	/**
-	 * Its other view: what is written, and where, is kept first, so that another page finds it. The next note chosen in a
-	 * list opens in it too.
-	 */
-	async function show(v: View) {
-		if (v === view) return;
-		rememberNoteView(v === 'full');
+	async function back() {
 		if (keeping) keepNow();
-		await vm.flush();
-		onview(v, editing && writingNow);
+		if (await vm.flush()) onback();
 	}
 
 	// as on the phone, deleting a note asks first (it goes to the trash for 30 days, and Undo brings it back)
@@ -149,6 +123,7 @@
 		menuOpen = false;
 		const title = s.note?.title ?? '';
 		const entry = await vm.delete();
+		if (entry == null) return;
 		if (keeping) clearTimeout(keeping);
 		keeping = null;
 		forgetPlaces(id);
@@ -159,7 +134,7 @@
 
 	/** A note made from this template, opened to write in it (App.kt, useTemplate). */
 	async function useTemplate() {
-		await vm.finishEditing();
+		if (!(await vm.finishEditing())) return;
 		const made = await app.notes.useTemplate(id);
 		if (!made) return;
 		toast('Note created from template');
@@ -169,7 +144,7 @@
 	/** A copy of this note kept as a template; the note stays as it is. */
 	async function saveAsTemplate() {
 		menuOpen = false;
-		await vm.flush();
+		if (!(await vm.flush())) return;
 		const template = await app.notes.saveAsTemplate(id);
 		if (template) toast('Template saved', () => void goto(noteHref(template.id)), 'Open');
 	}
@@ -177,7 +152,7 @@
 	async function exportAs(format: 'pallino' | 'md') {
 		menuOpen = false;
 		// what was typed a moment ago is in the file too
-		await vm.flush();
+		if (!(await vm.flush())) return;
 		const f = await vm.exportFile(format);
 		if (f) download(f.name, f.text, format === 'md' ? 'text/markdown' : 'text/plain');
 	}
@@ -196,7 +171,7 @@
 	}
 
 	function onKeydown(e: KeyboardEvent) {
-		if (!focused || document.querySelector('dialog[open]')) return;
+		if (document.querySelector('dialog[open]')) return;
 		const target = e.target as HTMLElement;
 		const inEditor = !!target.closest('.cm-editor');
 		const inField = ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName) || inEditor;
@@ -204,9 +179,9 @@
 			// what the editor took (Ctrl F's panel closed) is done
 			if (e.defaultPrevented) return;
 			if (menuOpen) menuOpen = false;
-			// out of the text, which is settled: Esc once more closes a note over its list
+			// Leave the text first. A second Escape returns to the list.
 			else if (inEditor) (document.activeElement as HTMLElement | null)?.blur();
-			else if (view === 'quick' && !split) onback();
+			else if (!inField) void back();
 			return;
 		}
 		// the editor draws only the lines in sight, and the browser's find wouldn't see the others: Ctrl F is the editor's
@@ -255,7 +230,7 @@
 		let unread = 0;
 		try {
 			for (const f of files) {
-				const picture = await app.attachments.addImage(f);
+				const picture = await app.attachments.addImage(f).catch(() => null);
 				if (picture && editing) editor?.format({ insert: imageLine(picture.file) });
 				else if (!picture) unread++;
 			}
@@ -352,11 +327,10 @@
 		const to = lineOf(here.text, here.to);
 		const lines = taskLinesIn(here.text, from, to);
 		if (lines.length === 0) return toast('Write something to do on the line first');
-		const places = (await first(app.places.observePlaces())).map((p) => p.name);
 		const settings = await first(app.settings.observeSettings());
 		const made = new Map<number, { id: TaskId; title: string }>();
 		for (const l of lines) {
-			const parsed = parseTask(plainText(l.words), places, app.clock.now(), settings.dayParts).toTask(n.space);
+			const parsed = parseTask(plainText(l.words), app.clock.now(), settings.dayParts).toTask(n.space);
 			const t = await app.tasks.add({ ...parsed, noteId: n.id, projectId: n.projectId, done: l.done, source: l.words, tags: capTags([...parsed.tags, ...n.tags]) });
 			made.set(l.line, { id: t.id, title: t.title });
 		}
@@ -478,14 +452,13 @@
 	// svelte-ignore state_referenced_locally
 	if (startEditing) editorStart = place;
 
-	// ---- the text in the middle of the window, not of the pane beside the sidebar (on the computer, one note on the
-	// whole page: in the quick view the pane itself is in the middle of the window, NoteQuickView) ----
+	// Centre the writing column in the window, accounting for the sidebar.
 	let pageEl = $state<HTMLDivElement>();
 	/** The room left and right of the text, in px, for it to be in the middle of the window; null: in the pane's. */
 	let around = $state.raw<{ left: number; right: number } | null>(null);
 	$effect(() => {
 		const page = pageEl;
-		if (!page || phone.current || split || view === 'quick') {
+		if (!page || phone.current) {
 			around = null;
 			return;
 		}
@@ -519,7 +492,7 @@
 	let preview = $state<{ goTo(line: number, smooth?: boolean): void }>();
 	$effect(() => {
 		const body = s.body;
-		if (phone.current || split || s.note?.type === 'bookmark') {
+		if (phone.current || s.note?.type === 'bookmark') {
 			points = [];
 			return;
 		}
@@ -546,7 +519,7 @@
 	 * (⋯ → Rename), as a note renamed. It stays a list in the data, for the phone that still has them.
 	 */
 	const KINDS = { note: 'note', list: 'note', bookmark: 'bookmark', template: 'template' } as const;
-	const hint = 'Write in Markdown: # heading, - list, - [ ] to-do, **bold**, ==highlight==, #tag';
+	const hint = 'Start writing…';
 	const MODES: { locked: boolean; writing: Writing; name: string; what: string; icon: 'lock' | 'eye' | 'edit' }[] = [
 		{ locked: true, writing: 'live', name: 'Preview', what: 'Read only, locked', icon: 'lock' },
 		{ locked: false, writing: 'live', name: 'Live', what: 'Markdown rendered as you write', icon: 'eye' },
@@ -561,7 +534,7 @@
 {/snippet}
 
 {#if s.loaded && s.missing}
-	<article class="pane missing" class:split>
+	<article class="pane missing">
 		<p>This note isn't here any more.</p>
 		<button class="edit" onclick={onback}>Back</button>
 	</article>
@@ -569,17 +542,13 @@
 	<!-- data-quiet: on the page's grey in high colour too (its edge in its space's colour), as in low colour -->
 	<article
 		class="pane"
-		class:split
-		class:edge={view === 'full' && !split && !phone.current}
-		class:focused={split && focused}
+		class:edge={!phone.current}
 		data-quiet=""
 		style={spaceStyle(s.space)}
 		aria-label={s.note.title}
 	>
 		<div class="bar">
-			{#if !split && view === 'full'}
-				<button class="round" aria-label="Back to notes" title="Back" onclick={onback}><Icon name="back" /></button>
-			{/if}
+				<button class="round" aria-label="Back to notes" title="Back (Esc)" onclick={back}><Icon name="back" /></button>
 			<a class="crumb" href={sectionHref('notes', { space: s.note.space, project: s.note.projectId })}>
 				<span class="dot"></span><span class="crumb-name">{s.space?.name ?? ''}</span>{#if s.project}<Icon name="chevronRight" size={14} /><Icon name={projectIconName(s.project.icon)} size={14} /><span class="crumb-name">{s.project.name}</span>{/if}{#if s.note.type === 'template'}<span class="crumb-kind">· Template</span>{:else if s.note.archived}<span class="crumb-kind">· Archived</span>{/if}
 			</a>
@@ -590,7 +559,7 @@
 				aria-pressed={!editing}
 				aria-label={editing ? 'Lock: read only' : 'Unlock to write'}
 				title={editing ? 'Lock: read only' : 'Unlock to write (E)'}
-				onclick={() => choose(editing)}><Icon name={editing ? 'unlock' : 'lock'} size={split ? 18 : 20} /></button
+				onclick={() => choose(editing)}><Icon name={editing ? 'unlock' : 'lock'} size={20} /></button
 			>
 			<div class="menu-wrap">
 				<button
@@ -617,7 +586,7 @@
 										}}><Icon name="pin" size={18} />{s.note.pinned ? 'Unpin' : 'Pin'}</button
 									>
 								{/if}
-								<button role="menuitem" onclick={() => { menuOpen = false; void vm.archive(!s.note!.archived); toast(s.note!.archived ? 'Back from the archive' : 'Archived'); }}
+								<button role="menuitem" onclick={async () => { menuOpen = false; const archive = !s.note!.archived; if (await vm.archive(archive)) toast(!archive ? 'Back from the archive' : 'Archived'); }}
 									><Icon name="archive" size={18} />{s.note.archived ? 'Unarchive' : 'Archive'}</button
 								>
 							</div>
@@ -690,23 +659,14 @@
 					</div>
 				{/if}
 			</div>
-			{#if split}
-				<button class="round" aria-label="Keep only this note" title="Keep only this note" onclick={onkeep}><Icon name="expand" size={18} /></button>
-				<button class="round" aria-label="Close this note" title="Close this note" onclick={onclose}><Icon name="close" size={16} /></button>
-			{:else if !phone.current}
-				<span class="sep"></span>
-				<button class="pill" title="Open another note side by side" aria-label="Side by side" onclick={onsideBySide}><Icon name="split" /><span class="words">Side by side</span></button>
-				<!-- as the tasks' side or centre: the notes chosen next open as this one is left -->
-				<div class="seg" role="group" aria-label="Open notes">
-					<button aria-pressed={view === 'quick'} aria-label="Quick view" title="Quick view" onclick={() => show('quick')}><Icon name="centerPanel" size={20} /></button>
-					<button aria-pressed={view === 'full'} aria-label="Whole page" title="Whole page" onclick={() => show('full')}><Icon name="expand" size={20} /></button>
-				</div>
-				{#if view === 'quick'}
-					<button class="round" aria-label="Close" title="Close (Esc)" onclick={onback}><Icon name="close" size={18} /></button>
-				{/if}
-			{/if}
 		</div>
 
+		{#if s.saveFailed}
+			<div class="template" role="alert">
+				<p>Couldn’t save this note. Keep it open or copy your text before leaving.</p>
+				<button class="use" onclick={() => vm.finishEditing()}>Try again</button>
+			</div>
+		{/if}
 		{#if s.note.type === 'template'}
 			<div class="template">
 				<p>Type <code>@{templateShortcut(s.note.title) || 'its-title'}</code> in a note to insert this template's Markdown. Use <code>&lt;!-- comments --&gt;</code> for instructions hidden in preview.</p>
@@ -978,19 +938,6 @@
 		max-width: none;
 		box-shadow: none;
 	}
-	.pane.split {
-		border-radius: 22px;
-		padding: 16px 20px 0;
-		--pad-x: 20px;
-		--foot: 96px;
-		max-width: none;
-		box-shadow: none;
-		--md-size: 17px;
-		--md-gap: 10px;
-	}
-	.pane.split.focused {
-		box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.85);
-	}
 	.missing {
 		align-items: center;
 		justify-content: center;
@@ -999,16 +946,8 @@
 	}
 	.bar {
 		display: flex;
-		flex-wrap: wrap;
 		align-items: center;
 		gap: 10px;
-	}
-	/* one row: the crumb gets shorter */
-	.pane:not(.split) .bar {
-		flex-wrap: nowrap;
-	}
-	.split .bar {
-		gap: 8px;
 	}
 	.round {
 		width: 44px;
@@ -1022,12 +961,7 @@
 		justify-content: center;
 		flex: none;
 	}
-	.split .round {
-		width: 36px;
-		height: 36px;
-	}
-	.round:hover,
-	.pill:hover {
+	.round:hover {
 		background: rgba(0, 0, 0, 0.27);
 	}
 	.round.on {
@@ -1057,12 +991,6 @@
 		overflow: hidden;
 		text-overflow: ellipsis;
 	}
-	.split .crumb {
-		height: 36px;
-		padding: 0 14px;
-		font-size: 14px;
-		gap: 8px;
-	}
 	.crumb :global(.ico) {
 		opacity: 0.7;
 	}
@@ -1071,37 +999,6 @@
 		height: 8px;
 		border-radius: 50%;
 		background: #fff;
-	}
-	.sep {
-		width: 1px;
-		height: 28px;
-		background: rgba(255, 255, 255, 0.3);
-		margin: 0 4px;
-	}
-	.pill {
-		height: 44px;
-		padding: 0 16px;
-		border-radius: 999px;
-		border: 0;
-		background: rgba(0, 0, 0, 0.17);
-		color: #fff;
-		display: flex;
-		align-items: center;
-		gap: 8px;
-		font-size: 15px;
-		font-weight: 500;
-		flex: none;
-		white-space: nowrap;
-	}
-	@container pane (max-width: 660px) {
-		.pill {
-			width: 44px;
-			padding: 0;
-			justify-content: center;
-		}
-		.pill .words {
-			display: none;
-		}
 	}
 	.menu-wrap {
 		position: relative;
@@ -1112,6 +1009,10 @@
 		top: 52px;
 		z-index: 10;
 		min-width: 230px;
+		max-height: calc(100dvh - 130px - var(--safe-top) - var(--safe-bottom));
+		overflow-y: auto;
+		overscroll-behavior: contain;
+		scrollbar-width: thin;
 		background: var(--elevated);
 		color: var(--text);
 		border-radius: 18px;
@@ -1195,19 +1096,12 @@
 		flex: 1;
 		min-height: 0;
 	}
-	.split .page {
-		--column: 560px;
-	}
 	/* the title and its line, over the text: they go with it */
 	.head {
 		display: flex;
 		flex-direction: column;
 		gap: 18px;
 		padding: 46px 0 18px;
-	}
-	.split .head {
-		gap: 16px;
-		padding: 34px 0 16px;
 	}
 	.write {
 		flex: 1;
@@ -1240,12 +1134,8 @@
 	.head.bare .edited {
 		margin-top: 0;
 	}
-	.split .meta,
-	.split .head.bare {
-		padding-top: 22px;
-	}
 	.edge .page {
-		--column: 760px;
+		--column: 704px;
 	}
 	.bookmark {
 		display: flex;
@@ -1292,11 +1182,6 @@
 	.foot > :global(*) {
 		pointer-events: auto;
 	}
-	.split .foot {
-		left: 20px;
-		right: 20px;
-		bottom: 18px;
-	}
 	/* writing: the bar in the middle; where there isn't room for it there, scrolling */
 	.foot.editing {
 		display: grid;
@@ -1309,16 +1194,17 @@
 		transform: translateX(var(--shift, 0px));
 		min-width: 0;
 		display: flex;
-		border-radius: 16px;
-		background: var(--float);
-		box-shadow: var(--shadow-float);
+		border-radius: 14px;
+		background: var(--surface);
+		color: var(--text);
+		box-shadow: 0 0 0 1px color-mix(in srgb, currentColor 8%, transparent), 0 3px 8px #0001, 0 8px 26px #0001;
 	}
 	@container pane (max-width: 800px) {
 		.foot.editing {
 			grid-template: 'shortcuts' auto 'format' auto / minmax(0, 1fr);
 		}
 		.format {
-			justify-self: start;
+			justify-self: center;
 			max-width: 100%;
 			transform: none;
 		}
@@ -1343,41 +1229,6 @@
 		gap: 10px;
 		box-shadow: var(--shadow-float);
 	}
-	.split .edit {
-		height: 46px;
-		padding: 0 20px;
-		font-size: 16px;
-		gap: 8px;
-	}
-	/* the switch of the views, as the tasks' (TaskDetail.svelte): the one it is in, white */
-	.seg {
-		height: 44px;
-		padding: 3px;
-		border-radius: 999px;
-		background: rgba(0, 0, 0, 0.17);
-		display: flex;
-		gap: 2px;
-		flex: none;
-	}
-	.seg button {
-		width: 44px;
-		height: 38px;
-		border-radius: 999px;
-		border: 0;
-		background: transparent;
-		color: #fff;
-		display: flex;
-		align-items: center;
-		justify-content: center;
-	}
-	.seg button[aria-pressed='true'] {
-		background: #fff;
-		color: var(--main);
-		cursor: default;
-	}
-	.seg button:not([aria-pressed='true']):hover {
-		background: rgba(0, 0, 0, 0.12);
-	}
 	/*
 	 * Low colour, and in high colour too (data-quiet): the note on the page's grey with the page's text (ui/theme/Theme.kt,
 	 * Space.header). The title is in the space's ink; its dot, a chosen button and Edit keep the space's colour. On a
@@ -1394,20 +1245,8 @@
 		box-shadow: var(--pane-shadow, 0 12px 36px rgba(0, 0, 0, 0.14));
 	}
 	:global(:root[data-colour='low']) .pane.edge,
-	:global(:root[data-colour='low']) .pane.split,
-	.pane[data-quiet].edge,
-	.pane[data-quiet].split:not(.focused) {
+	.pane[data-quiet].edge {
 		box-shadow: none;
-	}
-	:global(:root[data-colour='low']) .pane.split.focused {
-		box-shadow: 0 0 0 3px var(--main);
-	}
-	/*
-	 * High colour on the grey: the edge is the space's colour, to be seen at a glance; one of two side by side is chosen
-	 * with a white ring around it. On the whole page the edge is its area's (NoteScreen, NoteQuickView).
-	 */
-	:global(:root:not([data-colour])) .pane[data-quiet]:not(.edge) {
-		border: 3px solid var(--main);
 	}
 	/*
 	 * Extra high colour: the note on a soft gradient of its space's tint, from its top down (Space.noteBrush); what is on it
@@ -1419,53 +1258,11 @@
 		--diagram-fill: color-mix(in srgb, var(--main) 12%, var(--tint-faint));
 		background: linear-gradient(180deg, var(--tint), var(--tint-faint));
 	}
-	:global(:root[data-colour='extra']) [data-quiet] .round,
-	:global(:root[data-colour='extra']) [data-quiet] .pill,
-	:global(:root[data-colour='extra']) [data-quiet] .crumb,
-	:global(:root[data-colour='extra']) [data-quiet] .bookmark,
-	:global(:root[data-colour='extra']) [data-quiet] .seg {
-		background: color-mix(in srgb, var(--main) 14%, var(--tint));
-		color: var(--ink);
-	}
-	:global(:root[data-colour='extra']) [data-quiet] .seg button {
-		color: var(--ink);
-	}
-	:global(:root[data-colour='extra']) [data-quiet] .round:hover,
-	:global(:root[data-colour='extra']) [data-quiet] .pill:hover,
-	:global(:root[data-colour='extra']) [data-quiet] .seg button:not([aria-pressed='true']):hover {
-		background: color-mix(in srgb, var(--main) 24%, var(--tint));
-	}
-	:global(:root[data-colour='low']) .round,
-	:global(:root[data-colour='low']) .pill,
-	:global(:root[data-colour='low']) .crumb,
-	:global(:root[data-colour='low']) .bookmark,
-	:global(:root[data-colour='low']) .seg,
-	[data-quiet] .round,
-	[data-quiet] .pill,
-	[data-quiet] .crumb,
-	[data-quiet] .bookmark,
-	[data-quiet] .seg {
-		background: var(--neutral-container);
+	[data-quiet] .bookmark {
+		background: var(--float);
 		color: var(--text);
 	}
-	:global(:root[data-colour='low']) .seg button,
-	[data-quiet] .seg button {
-		color: var(--text);
-	}
-	:global(:root[data-colour='low']) .round:hover,
-	:global(:root[data-colour='low']) .pill:hover,
-	:global(:root[data-colour='low']) .seg button:not([aria-pressed='true']):hover,
-	[data-quiet] .round:hover,
-	[data-quiet] .pill:hover,
-	[data-quiet] .seg button:not([aria-pressed='true']):hover {
-		background: color-mix(in srgb, var(--neutral-container) 88%, var(--text));
-	}
-	:global(:root[data-colour='low']) .round.on,
-	:global(:root[data-colour='low']) .edit,
-	:global(:root[data-colour='low']) .seg button[aria-pressed='true'],
-	:global(:root[data-colour='low']) .template .use,
-	[data-quiet] .round.on,
-	[data-quiet] .seg button[aria-pressed='true'],
+	.pane.missing .edit,
 	[data-quiet] .template .use {
 		background: var(--main);
 		color: #fff;
@@ -1478,13 +1275,31 @@
 	[data-quiet] .dot {
 		background: var(--main);
 	}
-	:global(:root[data-colour='low']) .sep,
-	[data-quiet] .sep {
-		background: color-mix(in srgb, var(--text) 18%, transparent);
-	}
 	:global(:root[data-colour='low']) .edited,
 	[data-quiet] .edited {
+		color: var(--faint);
+		font-size: 13px;
+	}
+	.pane[data-quiet] .bar {
+		gap: 4px;
+	}
+	.pane[data-quiet] .bar :is(.round, .crumb) {
+		background: transparent;
 		color: var(--muted);
+		border-radius: 11px;
+	}
+	.pane[data-quiet] .bar .crumb {
+		padding: 0 10px;
+		gap: 8px;
+		font-size: 14px;
+	}
+	.pane[data-quiet] .bar :is(.round, .crumb):hover {
+		background: color-mix(in srgb, currentColor 8%, transparent);
+		color: var(--text);
+	}
+	.pane[data-quiet] .bar .round.on {
+		background: var(--main);
+		color: #fff;
 	}
 	@media (max-width: 860px) {
 		/* to the edges of the screen: the space's colour is a band along its top, under the bar in that colour */
@@ -1538,7 +1353,7 @@
 		}
 		.format {
 			max-width: 100%;
-			justify-self: start;
+			justify-self: center;
 		}
 		.edited {
 			font-size: 13px;

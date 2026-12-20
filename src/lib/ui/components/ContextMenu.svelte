@@ -16,7 +16,7 @@
 
 	/** What a menu holds: commands, a line between groups of them, a row of choices under a caption, a list opened by a command. */
 	export type MenuEntry =
-		| { kind?: 'item'; label: string; icon: string; /** Its key in the list ("E"). */ hint?: string; danger?: boolean; onclick: () => void }
+		| { kind?: 'item'; label: string; icon: string; /** Its key in the list ("E"). */ hint?: string; checked?: boolean; danger?: boolean; onclick: () => void }
 		| { kind: 'rule' }
 		| { kind: 'chips'; label: string; options: MenuOption[] }
 		| { kind: 'group'; label: string; icon: string; options: MenuOption[] };
@@ -182,7 +182,7 @@
 
 {#if menu}
 	<!-- a click outside closes it, and does nothing to what is under it -->
-	<button class="cover" aria-label="Close" tabindex="-1" onclick={onclose} oncontextmenu={again} onwheel={onclose}></button>
+	<button type="button" class="cover" aria-label="Close" tabindex="-1" onclick={onclose} oncontextmenu={again} onwheel={onclose}></button>
 	<div bind:this={box} class="menu" role="menu" tabindex="-1" aria-label={menu.label} style={menu.style} use:place={{ x: menu.x, y: menu.y }} {onkeydown}>
 		{#each menu.items as item, i (i)}
 			{#if item.kind === 'rule'}
@@ -192,7 +192,7 @@
 					<span class="caption" aria-hidden="true">{item.label}</span>
 					<span class="options">
 						{#each item.options as o (o.label)}
-							<button role="menuitemradio" aria-checked={o.on} class:on={o.on} class:icon={o.icon} title={o.title} aria-label={o.icon || o.short ? o.label : undefined} onclick={() => pick(o.onclick)}
+							<button type="button" role="menuitemradio" aria-checked={o.on} class:on={o.on} class:icon={o.icon} title={o.title} aria-label={o.icon || o.short ? o.label : undefined} onclick={() => pick(o.onclick)}
 								>{#if o.icon}<Icon name={o.icon} size={16} />{:else}{o.short ?? o.label}{/if}</button
 							>
 						{/each}
@@ -201,7 +201,7 @@
 			{:else if item.kind === 'group'}
 				{@const open = opened === item.label}
 				{@const now = item.options.find((o) => o.on)}
-				<button role="menuitem" aria-expanded={open} class="command" class:open data-row data-group={item.label} onclick={() => (opened = open ? null : item.label)}>
+				<button type="button" role="menuitem" aria-expanded={open} class="command" class:open data-row data-group={item.label} onclick={() => (opened = open ? null : item.label)}>
 					<Icon name={item.icon} size={18} /><span class="label">{item.label}</span>
 					{#if now && !open}<span class="now">{now.label}</span>{/if}
 					<span class="chev"><Icon name="chevronDown" size={16} /></span>
@@ -209,7 +209,7 @@
 				{#if open}
 					<div class="sub" role="group" aria-label={item.label} data-of={item.label}>
 						{#each item.options as o (o.label)}
-							<button role="menuitemradio" aria-checked={o.on} class:on={o.on} data-row onclick={() => pick(o.onclick)}>
+							<button type="button" role="menuitemradio" aria-checked={o.on} class:on={o.on} data-row onclick={() => pick(o.onclick)}>
 								<span class="badge" class:nobody={!o.badge}>{o.badge ?? ''}</span><span class="label">{o.label}</span>
 								{#if o.on}<span class="tick"><Icon name="check" size={16} /></span>{/if}
 							</button>
@@ -217,8 +217,9 @@
 					</div>
 				{/if}
 			{:else}
-				<button role="menuitem" class="command" class:danger={item.danger} data-row onclick={() => pick(item.onclick)}>
+				<button type="button" role={item.checked == null ? 'menuitem' : 'menuitemcheckbox'} aria-checked={item.checked} class="command" class:danger={item.danger} data-row onclick={() => pick(item.onclick)}>
 					<Icon name={item.icon} size={18} /><span class="label">{item.label}</span>
+					{#if item.checked}<span class="tick"><Icon name="check" size={16} /></span>{/if}
 					{#if item.hint}<span class="kbd">{item.hint}</span>{/if}
 				</button>
 			{/if}

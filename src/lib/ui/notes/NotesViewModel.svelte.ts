@@ -15,7 +15,7 @@ import {
 } from '$lib/data/settings/SavedNoteFilters';
 import { first } from '$lib/data/Flow';
 import type { Space } from '$lib/data/spaces/Space';
-import { NO_NOTE_FILTERS, noteMatches, type NoteContent, type NoteFilters } from '$lib/logic/notes/NoteFilters';
+import { anyInTab, NO_NOTE_FILTERS, noteMatches, type NoteContent, type NoteFilters } from '$lib/logic/notes/NoteFilters';
 import { NO_PROJECT } from '$lib/logic/tasks/TaskFilters';
 import type { NoteKind, Scope } from '$lib/ui/navigation';
 
@@ -64,9 +64,8 @@ export interface NotesScroll {
 	measurements: unknown[];
 }
 
-const KIND: Record<NoteKind, NoteFilters['kind']> = { all: 'Any', notes: 'Text', bookmarks: 'Bookmarks' };
+const KIND: Record<NoteKind, NoteFilters['kind']> = { notes: 'Text', bookmarks: 'Bookmarks' };
 const NOUN: Record<NoteKind, [string, string]> = {
-	all: ['note', 'notes'],
 	notes: ['note', 'notes'],
 	bookmarks: ['bookmark', 'bookmarks']
 };
@@ -89,7 +88,7 @@ export class NotesViewModel {
 		spaces: new Map(),
 		projects: new Map(),
 		tags: [],
-		kinds: { all: 0, notes: 0, bookmarks: 0 },
+		kinds: { notes: 0, bookmarks: 0 },
 		space: null,
 		quick: { pinned: false, open: false, archived: false, tag: null, content: 'Any' },
 		filters: NO_NOTE_FILTERS,
@@ -108,7 +107,7 @@ export class NotesViewModel {
 	private edits = new Map<NoteId, number>();
 	private saved: SavedNoteFilters = [];
 	private savedText = '';
-	private kind: NoteKind = 'all';
+	private kind: NoteKind = 'notes';
 	private scope: Scope = { space: null, project: null };
 	private quick: NoteQuick = { pinned: false, open: false, archived: false, tag: null, content: 'Any' };
 	private seen = 0;
@@ -248,23 +247,24 @@ export class NotesViewModel {
 			? inScope.filter((n) => noteMatches({ ...NO_NOTE_FILTERS, project: filters.project, tag: filters.tag }, { ...n, type: 'note' }))
 			: inScope.filter((n) => noteMatches(filters, n, (x) => matches?.has(x.id) ?? true));
 		const tags = new Map<string, string>();
-		/** Those of the other kinds too: a kept filter may be on another kind than the one shown. */
-		const everyTag = new Set<string>();
 		const types = templates ? ['template'] : TYPES[filters.kind];
-		const kinds: Record<NoteKind, number> = { all: 0, notes: 0, bookmarks: 0 };
+		const kinds: Record<NoteKind, number> = { notes: 0, bookmarks: 0 };
 		for (const n of inScope) {
 			const of = KIND_OF[n.type];
 			// a template is not a note: the library counts its own
 			if (of == null && !templates) continue;
 			if (of && (inbox ? n.projectId == null : !project || n.projectId === project.id)) {
-				kinds.all++;
 				kinds[of]++;
 			}
-			for (const t of n.filterTags) everyTag.add(t);
 			if (types == null || types.includes(n.type)) for (const t of n.filterTags) if (!tags.has(t.toLowerCase())) tags.set(t.toLowerCase(), t);
 		}
 		const [one, many] = templates ? ['template', 'templates'] : NOUN[this.kind];
-		const saved = this.saved.filter((f) => appliesHere(f, [...everyTag]));
+		// the filters kept are of a tab too: those of bookmarks there, the others (including legacy 'Any') on notes
+		const tabKind = KIND[this.kind];
+		const saved = this.saved
+			.filter((f) => (f.filters.kind === 'Bookmarks' ? 'Bookmarks' : 'Text') === tabKind)
+			.map((f) => ({ ...f, filters: { ...f.filters, kind: tabKind } }))
+			.filter((f) => anyInTab(f.filters) && appliesHere(f, [...tags.values()]));
 		/** What the list is of, inside the space. */
 		const part = project ? project.name : inbox ? 'Inbox' : null;
 		const where = part ? ` · ${space?.name ?? ''}` : space ? '' : ' · all spaces';

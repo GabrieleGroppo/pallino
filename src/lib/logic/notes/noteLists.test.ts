@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { allUnticked, doneLast, doneOf, isDoneLast, listMove, tickedTodo, movedItem, noteLists, numberOf, todosOf, withList, wordsOf, type NoteListItem } from './noteLists';
+import { allUnticked, doneLast, doneOf, emptyItemStart, isDoneLast, listMove, tickedTodo, movedItem, noteLists, numberOf, todosOf, withList, wordsOf, type NoteListItem } from './noteLists';
 import { noteTitleFrom } from './NoteLanguage';
 
 // as NoteListsTest.kt
@@ -11,6 +11,16 @@ const single = (t: string) => {
 };
 
 describe('the lists of a note', () => {
+	it('only exits empty items, preserving any quote prefix', () => {
+		for (const item of ['-', '- ', '  *   ', '+\t', '3. ', '42) ', '- [ ]', '- [x]  ', '\t- [X] ']) {
+			expect(emptyItemStart(item)).toBe(0);
+			expect(emptyItemStart('> ' + item)).toBe(2);
+		}
+		for (const text of ['', ' ', '> ', '---', '2.5', '- words', '> - [ ] apples', '> [!NOTE]', '+1']) {
+			expect(emptyItemStart(text)).toBeNull();
+		}
+	});
+
 	it('are the runs of items in the text', () => {
 		const t = '# Shop\n- milk\n- [x] bread\n  - brown\nwords\n\n1. one\n2. two\n\n- [ ] alone';
 		const lists = noteLists(t);

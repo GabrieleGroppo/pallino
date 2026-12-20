@@ -598,7 +598,6 @@
 		task={editing}
 		spaces={s.spaces}
 		projects={s.projects}
-		places={s.places}
 		notes={s.notes}
 		allTasks={s.allTasks}
 		today={s.today}

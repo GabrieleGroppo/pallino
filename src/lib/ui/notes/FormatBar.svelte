@@ -1,7 +1,9 @@
 <script lang="ts">
 	import { tick } from 'svelte';
 	import Icon from '$lib/ui/components/Icon.svelte';
+	import type { Mark } from '$lib/logic/notes/format';
 	import type { FormatCommand, FormatState } from './codemirror';
+	import { textStyles } from './formatChoices';
 
 	/**
 	 * The bar of the note's editor: what Markdown would be written by hand, by a click. The editor keeps the focus (and a
@@ -19,7 +21,7 @@
 		busy?: boolean;
 		oncommand: (c: FormatCommand) => void;
 		onpictures: (files: File[]) => void;
-		/** Tasks, a button of its own (0.25): a new task, one there is attached, or the lines made tasks, where the cursor is. */
+		/** A new task, one attached, or the lines made tasks, where the cursor is. */
 		ontasks?: (what: 'new' | 'attach' | 'make') => void;
 	} = $props();
 	let picker = $state<HTMLInputElement>();
@@ -33,10 +35,12 @@
 		/** What it does when it isn't a command of the editor. */
 		act?: () => void;
 		on?: boolean;
+		divider?: boolean;
 	}
-	type List = 'heading' | 'lists' | 'marks' | 'more' | 'tasks';
+	type List = 'heading' | 'lists' | 'marks' | 'more';
 
-	const mark = (m: FormatState['marks'][number]) => now.marks.includes(m);
+	const mark = (m: Mark) => now.marks.includes(m);
+	const styleChoice = (m: Mark): Choice => ({ ...textStyles[m], command: { mark: m }, on: mark(m) });
 	const lists = $derived<Record<List, Choice[]>>({
 		heading: [
 			{ label: 'Heading 1', icon: 'heading', hint: '#', command: { line: 'h1' }, on: now.line === 'h1' },
@@ -51,24 +55,20 @@
 			{ label: 'Further in', icon: 'indent', hint: 'Tab', command: { do: 'indent' } },
 			{ label: 'Further out', icon: 'outdent', hint: 'Shift Tab', command: { do: 'outdent' } }
 		],
-		marks: [
-			{ label: 'Highlight', icon: 'highlighter', hint: '==', command: { mark: 'highlight' }, on: mark('highlight') },
-			{ label: 'Underline', icon: 'underline', hint: 'Ctrl U', command: { mark: 'underline' }, on: mark('underline') },
-			{ label: 'Strikethrough', icon: 'strike', hint: '~~', command: { mark: 'strike' }, on: mark('strike') },
-			{ label: 'Code', icon: 'code', hint: '`', command: { mark: 'code' }, on: mark('code') }
-		],
-		tasks: [
-			{ label: 'New task', icon: 'plus', hint: 'in Add', act: () => ontasks?.('new') },
-			{ label: 'Attach task', icon: 'link', act: () => ontasks?.('attach') },
-			{ label: 'Make task', icon: 'taskCircle', hint: 'the lines', act: () => ontasks?.('make') }
-		],
+		marks: [styleChoice('highlight'), styleChoice('underline'), styleChoice('strike'), styleChoice('code')],
 		more: [
-			{ label: 'Quote', icon: 'quote', hint: '>', command: { line: 'quote' }, on: now.line === 'quote' },
 			{ label: 'Callout', icon: 'info', hint: '> [!NOTE]', command: { block: 'callout' } },
+			{ label: 'Quote', icon: 'quote', hint: '>', command: { line: 'quote' }, on: now.line === 'quote' },
+			{ label: 'Line', icon: 'rule', hint: '---', command: { block: 'rule' } },
+			{ label: 'Table', icon: 'table', command: { block: 'table' } },
 			{ label: 'Code block', icon: 'codeBlock', hint: '```', command: { block: 'code' } },
 			{ label: 'Formula', icon: 'formula', hint: '$$', command: { block: 'formula' } },
-			{ label: 'Line', icon: 'rule', hint: '---', command: { block: 'rule' } },
-			{ label: 'Undo', icon: 'undo', hint: 'Ctrl Z', command: { do: 'undo' } },
+			...(ontasks ? [
+				{ label: 'New task', icon: 'plus', divider: true, act: () => ontasks?.('new') },
+				{ label: 'Attach task', icon: 'link', act: () => ontasks?.('attach') },
+				{ label: 'Make task', icon: 'taskCircle', hint: 'from lines', act: () => ontasks?.('make') }
+			] : []),
+			{ label: 'Undo', icon: 'undo', hint: 'Ctrl Z', divider: true, command: { do: 'undo' } },
 			{ label: 'Redo', icon: 'redo', hint: 'Ctrl Y', command: { do: 'redo' } }
 		]
 	});
@@ -76,8 +76,7 @@
 		heading: now.line === 'h1' || now.line === 'h2' || now.line === 'h3',
 		lists: now.line === 'todo' || now.line === 'bullet' || now.line === 'number',
 		marks: mark('highlight') || mark('underline') || mark('strike') || mark('code'),
-		more: now.line === 'quote',
-		tasks: false
+		more: false
 	});
 
 	let open = $state<List | null>(null);
@@ -136,7 +135,7 @@
 		const [back, on] = inDrop ? ['ArrowUp', 'ArrowDown'] : ['ArrowLeft', 'ArrowRight'];
 		if (e.key !== back && e.key !== on) return;
 		e.preventDefault();
-		const all = [...((inDrop ? drop : tools)?.querySelectorAll<HTMLElement>('button') ?? [])];
+		const all = [...((inDrop ? drop : tools)?.querySelectorAll<HTMLElement>('button:not(:disabled)') ?? [])];
 		const i = all.indexOf(document.activeElement as HTMLElement);
 		all[(i + (e.key === on ? 1 : -1) + all.length) % all.length]?.focus();
 	}
@@ -146,18 +145,20 @@
 </script>
 
 <svelte:window
+	onresize={place}
 	onkeydowncapture={onescape}
 	onpointerdown={(e) => {
 		if (open && !bar?.contains(e.target as Node)) open = null;
 	}}
 />
 
-{#snippet one(label: string, icon: string, command: FormatCommand, on: boolean, keys?: string)}
-	<button class:on aria-label={label} aria-pressed={on} title={keys ? `${label} (${keys})` : label} onmousedown={stay} onclick={() => run(command)}><Icon name={icon} size={19} /></button>
+{#snippet one(m: Mark)}
+	{@const { label, icon, hint } = textStyles[m]}
+	<button type="button" class:on={mark(m)} aria-label={label} aria-pressed={mark(m)} title={`${label} (${hint})`} onmousedown={stay} onclick={() => run({ mark: m })}><Icon name={icon} size={19} /></button>
 {/snippet}
 {#snippet many(list: List, label: string, icon: string)}
-	<button class="many" class:on={lit[list]} class:open={open === list} data-list={list} aria-label={label} title={label} aria-haspopup="menu" aria-expanded={open === list} onmousedown={stay} onclick={(e) => toggle(list, e)}>
-		<Icon name={icon} size={19} />{#if list !== 'more' && list !== 'tasks'}<Icon name="chevronDown" size={14} />{/if}
+	<button type="button" class:on={lit[list]} class:open={open === list} data-list={list} aria-label={label} title={label} aria-haspopup="menu" aria-expanded={open === list} onmousedown={stay} onclick={(e) => toggle(list, e)}>
+		<Icon name={icon} size={19} />
 	</button>
 {/snippet}
 
@@ -169,19 +170,15 @@
 			{@render many('lists', 'Lists', 'lists')}
 		</div>
 		<div class="group">
-			{@render one('Bold', 'bold', { mark: 'bold' }, mark('bold'), 'Ctrl B')}
-			{@render one('Italic', 'italic', { mark: 'italic' }, mark('italic'), 'Ctrl I')}
+			{@render one('bold')}
+			{@render one('italic')}
 			{@render many('marks', 'Highlight and more', 'highlighter')}
 		</div>
 		<div class="group">
-			<button aria-label="Link" title="Link" onmousedown={stay} onclick={() => run({ do: 'link' })}><Icon name="link" size={19} /></button>
-			<button aria-label="Table" title="Table" onmousedown={stay} onclick={() => run({ block: 'table' })}><Icon name="table" size={19} /></button>
-			<button aria-label="Picture" title="Picture" disabled={busy} aria-busy={busy} onmousedown={stay} onclick={() => ((open = null), picker?.click())}><Icon name="image" size={19} /></button>
+			<button type="button" aria-label="Link" title="Link" onmousedown={stay} onclick={() => run({ do: 'link' })}><Icon name="link" size={19} /></button>
+			<button type="button" aria-label="Picture" title="Picture" disabled={busy} aria-busy={busy} onmousedown={stay} onclick={() => ((open = null), picker?.click())}><Icon name="image" size={19} /></button>
 			{@render many('more', 'More formatting', 'more')}
 		</div>
-		{#if ontasks}
-			<div class="group">{@render many('tasks', 'Tasks', 'taskCircle')}</div>
-		{/if}
 	</div>
 	<input
 		bind:this={picker}
@@ -199,7 +196,8 @@
 	{#if open}
 		<div class="drop" role="menu" aria-label={open} bind:this={drop} style:left={`${left}px`}>
 			{#each lists[open] as c (c.label)}
-				<button role="menuitemcheckbox" aria-checked={c.on ?? false} class:on={c.on} onmousedown={stay} onclick={() => choose(c)}>
+				{#if c.divider}<hr />{/if}
+				<button type="button" role="menuitemcheckbox" aria-checked={c.on ?? false} class:on={c.on} onmousedown={stay} onclick={() => choose(c)}>
 					<Icon name={c.icon} size={18} /><span class="label">{c.label}</span>{#if c.hint}<span class="hint">{c.hint}</span>{/if}
 				</button>
 			{/each}
@@ -216,9 +214,9 @@
 	}
 	.tools {
 		display: flex;
-		gap: 12px;
-		padding: 4px;
-		border-radius: 16px;
+		gap: 6px;
+		padding: 5px;
+		border-radius: 14px;
 		overflow-x: auto;
 		scrollbar-width: none;
 		overscroll-behavior-x: contain;
@@ -231,49 +229,63 @@
 		gap: 2px;
 		flex: none;
 	}
+	.group + .group::before {
+		content: '';
+		align-self: center;
+		height: 18px;
+		width: 1px;
+		background: color-mix(in srgb, currentColor 14%, transparent);
+		margin-right: 4px;
+	}
 	.tools button {
-		min-width: 38px;
+		width: 38px;
 		height: 38px;
-		padding: 0 9px;
+		padding: 0;
 		border: 0;
-		border-radius: 12px;
+		border-radius: 9px;
 		background: none;
 		color: inherit;
 		display: flex;
 		align-items: center;
 		justify-content: center;
-		gap: 2px;
 		flex: none;
 	}
 	.tools button:disabled {
 		opacity: 0.45;
 	}
-	.tools .many {
-		padding: 0 7px 0 9px;
-	}
 	.tools button:hover,
 	.tools .open {
-		background: rgba(255, 255, 255, 0.16);
+		background: var(--chip);
 	}
 	.tools .on {
-		background: rgba(255, 255, 255, 0.26);
+		background: var(--tint);
+		color: var(--ink);
 	}
-	.tools :global(.ico + .ico) {
-		opacity: 0.7;
+	.tools button:focus-visible {
+		outline-offset: -2px;
 	}
 	.drop {
 		position: absolute;
 		z-index: 12;
 		bottom: calc(100% + 8px);
-		min-width: 218px;
+		width: min(236px, 100%);
+		max-height: min(60dvh, calc(100dvh - 154px));
+		overflow-y: auto;
+		overscroll-behavior: contain;
+		scrollbar-width: thin;
 		padding: 6px;
-		border-radius: 18px;
+		border-radius: 14px;
 		background: var(--elevated);
 		color: var(--text);
-		box-shadow: 0 12px 36px rgba(0, 0, 0, 0.3);
+		box-shadow: 0 0 0 1px #0001, 0 6px 26px #0002;
 		display: flex;
 		flex-direction: column;
 		animation: rise 0.12s ease-out;
+	}
+	.drop hr {
+		border: 0;
+		border-top: 1px solid var(--line);
+		margin: 5px 8px;
 	}
 	@keyframes rise {
 		from {
@@ -315,24 +327,19 @@
 	.drop .on .hint {
 		color: inherit;
 	}
-	/* on the grey of low colour, and of a note on the computer (NotePane, data-quiet) */
-	:global(:root[data-colour='low']) .tools button:hover,
-	:global(:root[data-colour='low']) .tools .open,
-	:global([data-quiet]) .tools button:hover,
-	:global([data-quiet]) .tools .open {
-		background: color-mix(in srgb, var(--neutral-container) 86%, var(--text));
-	}
-	:global(:root[data-colour='low']) .tools .on,
-	:global([data-quiet]) .tools .on {
-		background: var(--main);
-		color: #fff;
-	}
 	@media (max-width: 860px) {
 		.tools {
-			gap: 8px;
+			gap: 3px;
+			padding: 4px;
+		}
+		.group {
+			gap: 0;
+		}
+		.group + .group::before {
+			margin-right: 3px;
 		}
 		.tools button {
-			min-width: 42px;
+			width: clamp(36px, calc((100vw - 54px) / 8), 44px);
 			height: 42px;
 		}
 		.drop button {

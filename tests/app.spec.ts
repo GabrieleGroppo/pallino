@@ -492,15 +492,15 @@ test.describe('Notes', () => {
 		await expect(page.getByRole('checkbox', { name: 'Pay the fee online' })).toBeVisible();
 	});
 
-	test('two notes side by side', async ({ page }) => {
+	test('legacy paired links open just the primary note', async ({ page }) => {
 		await start(page);
 		await page.goto('/notes');
-		await page.locator('[data-note][aria-label="Thesis ideas"]').click();
-		await page.getByRole('button', { name: 'Side by side' }).click();
-		await page.getByRole('dialog', { name: 'Open a note side by side' }).getByRole('button', { name: /Algorithms – midterm topics/ }).click();
+		const first = await page.locator('[data-note][aria-label="Thesis ideas"]').getAttribute('href');
+		const second = await page.locator('[data-note][aria-label="Passport renewal"]').getAttribute('data-note');
+		await page.goto(`${first}?with=${second}`);
 		await expect(page.getByRole('article', { name: 'Thesis ideas' })).toBeVisible();
-		await expect(page.getByRole('article', { name: 'Algorithms – midterm topics' })).toBeVisible();
-		await expect(page.getByRole('separator', { name: 'Resize notes' })).toBeVisible();
+		await expect(page.locator('article.pane')).toHaveCount(1);
+		await expect(page.getByRole('separator', { name: 'Resize notes' })).toHaveCount(0);
 	});
 
 	test('adds a note from Add', async ({ page }) => {
@@ -694,15 +694,21 @@ test.describe('Notes, as on the phone', () => {
 
 		await main.getByRole('link', { name: /^Notes/ }).click();
 		const views = page.getByRole('group', { name: 'Views' });
-		await expect(page.getByText('8 notes · all spaces')).toBeVisible();
-		await expect(page.locator('[data-note]')).toHaveCount(8);
+		await expect(page.getByText('7 notes · all spaces')).toBeVisible();
+		await expect(page.locator('[data-note]')).toHaveCount(7);
+		await expect(views.getByRole('button', { name: 'All' })).toHaveCount(0);
 		await expect(views.getByRole('button', { name: 'Lists' })).toHaveCount(0);
+		await expect(views.getByRole('button', { name: 'Notes' })).toHaveAttribute('aria-pressed', 'true');
+		// Pinned and With unchecked items are inside Filters, not in the header
+		const filters = page.getByRole('group', { name: 'Filters' });
+		await expect(filters.getByRole('button', { name: 'Pinned' })).toHaveCount(0);
+		await expect(filters.getByRole('button', { name: 'With unchecked items' })).toHaveCount(0);
 		await views.getByRole('button', { name: 'Bookmarks' }).click();
 		await expect(page.locator('[data-note]')).toHaveCount(1);
 		await expect(page.locator('[data-note]')).toContainText('Reading');
 		// back from a note, the tab it was opened from
 		await page.locator('[data-note]').click();
-		await page.locator('.pane').getByRole('button', { name: 'Close', exact: true }).click();
+		await page.getByRole('button', { name: 'Back to notes' }).click();
 		await expect(views.getByRole('button', { name: 'Bookmarks' })).toHaveAttribute('aria-pressed', 'true');
 		await views.getByRole('button', { name: 'Notes' }).click();
 		await expect(page.locator('[data-note]')).toHaveCount(7);
@@ -710,7 +716,7 @@ test.describe('Notes, as on the phone', () => {
 		await page.goto('/lists');
 		await expect(page).toHaveURL(/\/notes$/);
 		await page.goto('/notes?kind=lists');
-		await expect(views.getByRole('button', { name: 'All' })).toHaveAttribute('aria-pressed', 'true');
+		await expect(views.getByRole('button', { name: 'Notes' })).toHaveAttribute('aria-pressed', 'true');
 	});
 });
 

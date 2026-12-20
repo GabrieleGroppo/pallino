@@ -60,9 +60,6 @@ const TAG_RE = re('#([\\w-]+)', 'g');
 // not inside a word: "a@b.com" is an address, not who the task is for
 // "@" with nothing before it: "a@b.com" is an address, not a person
 const WHO_RE = re('(?<!\\S)@([\\p{L}\\p{N}_]+)');
-// a place nobody saved only after "at" ("in homework", "in the morning" aren't places), and never a little word or a
-// number ("at the", "check in at 18"); known places also after "in" and the Italian words (TaskParse)
-const LOC_RE = re("\\bat\\s+(?!\\d|today|tomorrow|tonight)(?:the\\s+)?(?!(?:the|a|an|at|in|on|by|to)\\b)([a-z][\\w'-]*)", 'i');
 const STARTING_RE = re(`${WB}(?:starting|from|a partire da|da)\\s+$`);
 const AT_BEFORE_RE = re('\\bat\\s+$');
 
@@ -103,7 +100,7 @@ function blank(s: string, start: number, end: number): string {
 type Range = [number, number] | null;
 
 /** What a stretch of a task's text is read as (TaskMark.kt): Add shows each in its colour as it is typed. */
-export type TaskMark = 'Day' | 'Time' | 'Priority' | 'Tag' | 'Project' | 'Person' | 'Duration' | 'Deadline' | 'Reminder' | 'Repeat' | 'Place';
+export type TaskMark = 'Day' | 'Time' | 'Priority' | 'Tag' | 'Project' | 'Person' | 'Duration' | 'Deadline' | 'Reminder' | 'Repeat';
 
 export { DW, WB, WE, cap, dayOffset };
 
@@ -128,8 +125,6 @@ export class TaskParse {
 	readonly deadlineWord: string | null;
 	readonly deadlineVal: string;
 	readonly reminders: Reminder[];
-	readonly location: string | null;
-	readonly locVal: string;
 	/** Feedback chips shown under the field, in the design's order. */
 	readonly chips: string[];
 
@@ -156,7 +151,6 @@ export class TaskParse {
 		project: Range;
 		tags: { word: string; range: Range }[];
 		who: Range;
-		loc: Range;
 		duration: Range;
 	};
 	/** The word of the part of the day, without "this" ("morning", "mattina" for "stamattina"), or null. */
@@ -166,7 +160,6 @@ export class TaskParse {
 
 	constructor(
 		private readonly src: string,
-		places: string[] = [],
 		now: LocalDateTime,
 		dayParts: DayParts = DEFAULT_DAY_PARTS
 	) {
@@ -218,19 +211,6 @@ export class TaskParse {
 		const projectMatch = find(re(PROJECT_RE), src);
 		const tagMatches = findAll(TAG_RE, src);
 		const whoMatch = find(WHO_RE, src);
-		const names = places.filter((p) => p.trim() !== '').sort((a, b) => b.length - a.length);
-		let knownLoc: { m: Found; name: string } | null = null;
-		if (names.length > 0) {
-			const placeRe = re(
-				`${WB}(?:(?:at|in|a|al|alla|allo|presso)\\s+|all')(?:the\\s+)?(` +
-					names.map((n) => escapeRegExp(n.trim())).join('|') +
-					')(?![\\p{L}\\p{N}])',
-				'i'
-			);
-			const m = find(placeRe, src);
-			if (m) knownLoc = { m, name: names.find((n) => n.trim().toLowerCase() === m.g[1].toLowerCase())!.trim() };
-		}
-		const locMatch = knownLoc?.m ?? find(LOC_RE, src);
 
 		this.dateSet = dateMatch != null || timeMatch != null || this.recurrence != null || partMatch != null;
 		this.dateWord = dateMatch?.g[1] ?? null;
@@ -259,8 +239,6 @@ export class TaskParse {
 		this.deadlineDay = this.deadlineSet ? today + (deadlineDayWord ? dayOffset(deadlineDayWord, today) : 0) : null;
 
 		this.reminders = reminderMatches.map((m) => parseReminder(m.g[1], now)).filter((r): r is Reminder => r != null);
-		this.location = locMatch?.g[1] ?? null;
-		this.locVal = knownLoc?.name ?? (this.location ? cap(this.location) : '');
 
 		const chips: string[] = [];
 		if (this.dateSet) chips.push(this.dateVal);
@@ -271,7 +249,6 @@ export class TaskParse {
 		if (this.projectToken != null) chips.push(`&${this.projectToken}`);
 		if (this.tags.length > 0) chips.push(this.tagVal);
 		if (this.who != null) chips.push(this.whoVal);
-		if (this.location != null) chips.push(this.locVal);
 		for (const r of this.reminders) {
 			const l = reminderLabel(r, today);
 			chips.push('Remind ' + l.charAt(0).toLowerCase() + l.slice(1));
@@ -306,7 +283,6 @@ export class TaskParse {
 			project: r(projectMatch),
 			tags: tagMatches.map((m) => ({ word: m.g[1], range: r(m) })),
 			who: r(whoMatch),
-			loc: r(locMatch),
 			duration: durationRange
 		};
 		this.partWord = partMatch ? partMatch.g[1] || 'mattina' : null;
@@ -324,7 +300,6 @@ export class TaskParse {
 			['Project', r(projectMatch)],
 			...tagMatches.map((m): [TaskMark, Range] => ['Tag', r(m)]),
 			['Person', r(whoMatch)],
-			['Place', r(locMatch)],
 			['Duration', durationRange]
 		];
 		this.marks = marks.flatMap(([mark, range]) => {
@@ -344,7 +319,6 @@ export class TaskParse {
 				timeRange,
 				r(prioMatch),
 				r(whoMatch),
-				r(locMatch),
 				r(projectMatch),
 				durationRange,
 				...tagMatches.map(r),
@@ -431,12 +405,6 @@ export class TaskParse {
 		return this.append(this.without([this.at.who]), mention == null ? null : `@${mention}`);
 	}
 
-	/** The text with "at [place]" as where (null takes it away). */
-	withPlace(place: string | null): string {
-		const p = place?.trim();
-		return this.append(this.without([this.at.loc]), p ? `at ${p}` : null);
-	}
-
 	private without(ranges: Range[]): string {
 		const chars = this.src.split('');
 		for (const range of ranges) {
@@ -468,15 +436,10 @@ export class TaskParse {
 			durationMinutes: this.durationMinutes,
 			tags: this.tags,
 			who: who == null ? '' : who.toLowerCase() === 'me' || who.toLowerCase() === 'io' ? ME : cap(who),
-			location: this.locVal,
 			reminders: this.reminders,
 			recurrence: this.recurrence
 		};
 	}
-}
-
-function escapeRegExp(s: string): string {
-	return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
 /** "morning", "mattina", "stamattina" → Morning; "afternoon", "pomeriggio" → Afternoon; "evening", "sera", "tonight", "stasera" → Evening. */

@@ -11,7 +11,7 @@ test.describe('Tasks in a note', () => {
 		await unlockNote(page);
 		const content = page.locator('.cm-content');
 		await content.locator('.cm-line', { hasText: 'Privacy budget trade-offs' }).click();
-		await page.getByRole('button', { name: 'Tasks' }).click();
+		await page.getByRole('button', { name: 'More formatting' }).click();
 		await page.getByRole('menuitemcheckbox', { name: /Make task/ }).click();
 		await expect(page.getByText('Task made: “Privacy budget trade-offs”')).toBeVisible();
 
@@ -43,7 +43,7 @@ test.describe('Tasks in a note', () => {
 		const content = page.locator('.cm-content');
 		await content.locator('.cm-line').last().click();
 		await page.keyboard.press('End');
-		await page.getByRole('button', { name: 'Tasks' }).click();
+		await page.getByRole('button', { name: 'More formatting' }).click();
 		await page.getByRole('menuitemcheckbox', { name: /Attach task/ }).click();
 		const dialog = page.getByRole('dialog', { name: 'Attach task' });
 		await dialog.getByRole('searchbox').fill('dentist');
@@ -64,7 +64,7 @@ test.describe('Tasks in a note', () => {
 		await page.locator('[data-note][aria-label="Thesis ideas"]').click();
 		await unlockNote(page);
 		await page.locator('.cm-content .cm-line').first().click();
-		await page.getByRole('button', { name: 'Tasks' }).click();
+		await page.getByRole('button', { name: 'More formatting' }).click();
 		await page.getByRole('menuitemcheckbox', { name: /New task/ }).click();
 		const add = page.getByRole('dialog', { name: 'Add' });
 		await expect(add.getByRole('button', { name: /Thesis/ }).first()).toBeVisible();

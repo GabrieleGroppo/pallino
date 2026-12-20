@@ -118,10 +118,11 @@
 	}
 	h1 {
 		margin: 0;
+		padding-bottom: 0.08em;
 		/* the theme's typeface for big titles: Literata, a warm serif, in Pallino */
 		font-family: var(--display-font);
 		font-size: 38px;
-		line-height: 1.15;
+		line-height: 1.28;
 		font-weight: 600;
 		letter-spacing: -0.4px;
 		color: var(--frame-title);
@@ -182,6 +183,7 @@
 		min-width: 0;
 		padding: 0 6px;
 		font-size: 20px;
+		line-height: 1.35;
 		font-weight: 700;
 		color: var(--frame-title);
 		overflow: hidden;
@@ -224,11 +226,12 @@
 			overflow: hidden;
 			flex-wrap: nowrap;
 			align-items: flex-start;
-			padding: 10px 20px 0 24px;
+			padding: 10px 20px 4px 24px;
 			gap: 12px;
 		}
 		.collapsed .top {
 			padding-top: 0;
+			padding-bottom: 0;
 		}
 		.head :global(.lead) {
 			flex: none;
@@ -242,7 +245,7 @@
 		}
 		h1 {
 			font-size: 40px;
-			line-height: 44px;
+			line-height: 1.25;
 			letter-spacing: -0.3px;
 		}
 		p {
@@ -254,7 +257,8 @@
 		}
 		.with-lead h1 {
 			font-size: 26px;
-			line-height: 1.15;
+			line-height: 1.24;
+			padding-bottom: 0;
 			white-space: normal;
 			display: -webkit-box;
 			-webkit-box-orient: vertical;
@@ -267,7 +271,7 @@
 			flex: none;
 		}
 		.bar {
-			padding-top: 16px;
+			padding-top: 14px;
 			transition: padding-top 0.22s ease;
 		}
 		.collapsed .bar {

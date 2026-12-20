@@ -1,9 +1,10 @@
 import { EditorState, Facet, Prec, StateEffect, StateField, type Extension, type Range, type Text, type Transaction } from '@codemirror/state';
+import { isolateHistory } from '@codemirror/commands';
 import { Decoration, EditorView, ViewPlugin, WidgetType, keymap, type DecorationSet, type ViewUpdate } from '@codemirror/view';
 import { blockEmbed, liveBlocks, liveLine, tableOf, type Embed, type LiveBlock, type LiveLine } from '$lib/logic/notes/liveMarkdown';
 import { bulletLineRe, headingLineRe, noteReferences, numberedLineRe } from '$lib/logic/notes/markdownBlocks';
 import { calloutLook, calloutTitle, quoteLine } from '$lib/logic/notes/callouts';
-import { imageLineRe, unescapeCaption } from '$lib/logic/notes/noteImages';
+import { imageLineRe, pictureWidth, resizePicture, unescapeCaption } from '$lib/logic/notes/noteImages';
 import { doneOf, hasButton, isDoneLast, isDoneLastLine, isItemLine, noteLists, tickedTodo, todosOf, type NoteList } from '$lib/logic/notes/noteLists';
 import { TASK_REF_OPEN, caretOffTaskLines, refsAsTodosIn, taskRefs } from '$lib/logic/notes/noteTaskRefs';
 import type { TaskId } from '$lib/data/ids';
@@ -22,11 +23,11 @@ import { drawFormula } from './math';
  * Live (ui/notes/LiveMarkdownLook.kt, LiveEmbeds.kt): the note drawn as it is written, in CodeMirror's decorations.
  * The text stays the one written; what LiveMarkdown says a line holds is drawn over it: its marks out of sight (faint
  * on the lines with the cursor, while the editor has the focus), a bullet's "•", a to-do's box to tick, a quote's bar,
- * a rule's line. Code blocks, diagrams and formulas are drawn whole, and written out with their marks (the fences, the
- * "$") while the cursor is on their lines, as Obsidian does: a formula of its own lines is drawn under them as it is
- * written, and a click on one drawn puts the cursor in it. Tables are drawn whole, the cursor going over them, and a
+ * a rule's line. Code blocks keep their editor lines and typography even while locked. Diagrams and formulas are
+ * drawn whole until the cursor enters them, and a formula of its own lines is also drawn beneath its source.
+ * Tables are drawn whole, the cursor going over them, and a
  * click opens one in its editor (EmbedPanel); one being written stays as it is written until the cursor leaves it.
- * A list has a button at the end of its first line (LiveLists.kt): its to-dos ticked out of all ("2/5"), or a handle;
+ * While writing, a list has a button at the end of its first line (LiveLists.kt): a count ("2/5") or a handle;
  * a click opens it in its panel (ListPanel), to tick, move and untick its items.
  *
  * Locked (EditorView.editable false) it is the note's only view to read: no line shows its marks, whatever the
@@ -61,16 +62,54 @@ const focusField = StateField.define<boolean>({
 		return v;
 	}
 });
-const focusTracker = EditorView.focusChangeEffect.of((_state, focusing) => focusEffect.of(focusing));
 
 /** Whether the text can be written in: locked, it is only read. */
 const writable = (state: EditorState) => state.facet(EditorView.editable);
 
-/** The lines with the cursor (from 0, both included), or null while the editor hasn't the focus or is locked. */
-function revealedLines(state: EditorState): [number, number] | null {
-	if (!state.field(focusField) || !writable(state)) return null;
-	const { from, to } = state.selection.main;
-	return [state.doc.lineAt(from).number - 1, state.doc.lineAt(to).number - 1];
+// Keep the layout fixed from mouse down to mouse up, including a drag released outside the editor.
+// Revealing Markdown in the middle of a selection moved the words under the pointer.
+const pointerEffect = StateEffect.define<boolean>();
+const selecting = ViewPlugin.fromClass(class {
+	constructor(readonly view: EditorView) {}
+	start() {
+		const win = this.view.dom.ownerDocument.defaultView!;
+		win.addEventListener('mouseup', this.finish);
+		win.addEventListener('blur', this.finish);
+		this.view.dispatch({ effects: pointerEffect.of(true) });
+	}
+	finish = () => {
+		this.destroy();
+		this.view.dispatch({ effects: pointerEffect.of(false) });
+	};
+	destroy() {
+		const win = this.view.dom.ownerDocument.defaultView!;
+		win.removeEventListener('mouseup', this.finish);
+		win.removeEventListener('blur', this.finish);
+	}
+}, {
+	eventHandlers: {
+		mousedown(e, view) {
+			if (e.button === 0 && writable(view.state) && view.contentDOM.contains(e.target as Node)) this.start();
+		}
+	}
+});
+
+const reveal = StateField.define<{ held: boolean; line: number | null }>({
+	create: () => ({ held: false, line: null }),
+	update(previous, tr) {
+		let held = previous.held;
+		for (const e of tr.effects) if (e.is(pointerEffect)) held = e.value;
+		const state = tr.state;
+		const sel = state.selection.main;
+		let line = previous.line;
+		if (!writable(state) || !state.field(focusField)) line = null;
+		else if (tr.docChanged || (!held && sel.empty)) line = state.doc.lineAt(sel.head).number - 1;
+		return held === previous.held && line === previous.line ? previous : { held, line };
+	}
+});
+
+function revealChanged(tr: Transaction) {
+	return tr.reconfigured || tr.startState.field(reveal).line !== tr.state.field(reveal).line;
 }
 
 // ---- the blocks, in the whole text ----
@@ -144,21 +183,21 @@ interface Drawn {
 }
 
 /**
- * The closed blocks drawn whole. With the cursor on one: code, a diagram or a formula is written out, with its marks
- * (a formula drawn under it); a table being written (the text changed there, or it was shown as written already)
+ * The closed diagrams, formulas and tables drawn whole. A diagram or formula shows its source under the cursor.
+ * A table being written (the text changed there, or it was shown as written already)
  * stays as it is written, and one drawn stays drawn, the cursor going over it.
  */
 function drawn(state: EditorState, before: DecorationSet | null, tr: Transaction | null): Drawn {
 	const { blocks } = state.field(blocksField);
-	const lines = revealedLines(state);
+	const active = state.field(reveal).line;
 	const doc = state.doc;
 	const out: Range<Decoration>[] = [];
 	const tables: Range<Decoration>[] = [];
 	for (const b of blocks) {
-		if (!b.closed) continue;
+		if (!b.closed || b.kind === 'code') continue;
 		const start = doc.line(b.from + 1).from;
 		const end = doc.line(b.to + 1).to;
-		const here = lines != null && lines[0] <= b.to && lines[1] >= b.from;
+		const here = active != null && active <= b.to && active >= b.from;
 		if (here && b.kind !== 'table') {
 			if (b.kind === 'math') out.push(Decoration.widget({ widget: new MathPreview(embedOf(state, b).source), block: true, side: 1 }).range(end));
 			continue;
@@ -184,7 +223,14 @@ const drawnField = StateField.define<Drawn>({
 	create: (state) => drawn(state, null, null),
 	update(value, tr) {
 		const focus = tr.reconfigured || tr.effects.some((e) => e.is(focusEffect) || e.is(redraw));
-		if (!tr.docChanged && !tr.selection && !focus) return value;
+		if (!tr.docChanged && !focus && !revealChanged(tr)) return value;
+		// Moving through a locked note and ticking a box leave every fenced block intact.
+		if (!focus && tr.state.readOnly && tr.startState.field(blocksField) === tr.state.field(blocksField)) {
+			if (!tr.docChanged) return value;
+			let inside = false;
+			tr.changes.iterChangedRanges((from, to) => value.deco.between(from, to, () => { inside = true; }));
+			if (!inside) return { deco: value.deco.map(tr.changes), tables: value.tables.map(tr.changes) };
+		}
 		return drawn(tr.state, value.deco.map(tr.changes), tr);
 	},
 	provide: (f) => [EditorView.decorations.from(f, (v) => v.deco), EditorView.atomicRanges.of((view) => view.state.field(f).tables)]
@@ -256,7 +302,7 @@ function taskLineAt(state: EditorState, n: number): boolean {
  * the line over it or to the start of the line under it, a new one when the text ends there.
  */
 const caretOffTasks = EditorState.transactionFilter.of((tr) => {
-	if (!tr.selection && !tr.docChanged) return tr;
+	if (tr.startState.readOnly || (!tr.selection && !tr.docChanged)) return tr;
 	const state = tr.state;
 	const sel = state.selection.main;
 	if (!sel.empty || state.field(taskField, false) == null) return tr;
@@ -276,7 +322,7 @@ const taskKeys = keymap.of([
 		run(view) {
 			const { state } = view;
 			const sel = state.selection.main;
-			if (!sel.empty) return false;
+			if (state.readOnly || !sel.empty) return false;
 			const line = state.doc.lineAt(sel.head);
 			if (sel.head !== line.from || !taskLineAt(state, line.number - 1)) return false;
 			const above = state.doc.line(line.number - 1);
@@ -289,7 +335,7 @@ const taskKeys = keymap.of([
 		run(view) {
 			const { state } = view;
 			const sel = state.selection.main;
-			if (!sel.empty) return false;
+			if (state.readOnly || !sel.empty) return false;
 			const line = state.doc.lineAt(sel.head);
 			if (sel.head !== line.to || !taskLineAt(state, line.number + 1)) return false;
 			const below = state.doc.line(line.number + 1);
@@ -307,24 +353,32 @@ const copyTasksAsTodos = EditorView.clipboardOutputFilter.of((text, state) => {
 
 // ---- callouts ("> [!TIP] Title"), in their box (MarkdownBlock's, CalloutBlock.kt) ----
 
-/** A callout: its lines (from 0, both included), its kind, title and fold; where its "[!KIND]" starts and its title. */
+/** A callout: its lines (from 0, both included), its kind, title and fold; where its title starts. */
 interface CalloutBox {
 	from: number;
 	to: number;
 	kind: string;
 	title: string;
 	fold: '+' | '-' | null;
-	head: number;
 	titleAt: number;
 }
 
 const calloutHeadRe = /^( {0,3}>[ \t]?)(\[!([\p{L}][\p{L}\p{N}_-]*)\]([+-]?)[ \t]*)(.*)$/u;
 const quoteStartRe = /^ {0,3}>/;
 
-function readCallouts(doc: Text): CalloutBox[] {
+function readCallouts(state: EditorState): CalloutBox[] {
+	const doc = state.doc;
+	if (!doc.toString().includes('[!')) return [];
+	const { blocks } = state.field(blocksField);
+	let block = 0;
 	const out: CalloutBox[] = [];
 	let open: CalloutBox | null = null;
 	for (let n = 0; n < doc.lines; n++) {
+		if (blocks[block]?.from === n) {
+			n = blocks[block++].to;
+			open = null;
+			continue;
+		}
 		const t = doc.line(n + 1).text;
 		if (!t.includes('>')) {
 			open = null;
@@ -332,7 +386,7 @@ function readCallouts(doc: Text): CalloutBox[] {
 		}
 		const m = t.length < 2000 ? calloutHeadRe.exec(t) : null;
 		if (m) {
-			open = { from: n, to: n, kind: m[3].toUpperCase(), title: m[5].trim(), fold: (m[4] || null) as '+' | '-' | null, head: m[1].length, titleAt: m[1].length + m[2].length };
+			open = { from: n, to: n, kind: m[3].toUpperCase(), title: m[5].trim(), fold: (m[4] || null) as '+' | '-' | null, titleAt: m[1].length + m[2].length };
 			out.push(open);
 		} else if (open && quoteStartRe.test(t)) open.to = n;
 		else open = null;
@@ -340,35 +394,45 @@ function readCallouts(doc: Text): CalloutBox[] {
 	return out;
 }
 
-/** What can make or unmake a callout: a ">", "[!", a line come or gone. */
-const CALLOUT_STRUCTURE = /[>\n]|\[!/u;
+// Normal typing after a quote marker leaves the boxes and their line numbers intact.
+// A line break, a header, or changing the prefix can split a box or join two of them.
 function touchesCallouts(tr: Transaction): boolean {
 	let found = false;
-	tr.changes.iterChanges((fromA, toA, fromB, toB, inserted) => {
+	tr.changes.iterChanges((from, to, next, _end, inserted) => {
 		if (found) return;
-		const before = tr.startState.doc;
-		const after = tr.state.doc;
-		if (CALLOUT_STRUCTURE.test(before.sliceString(fromA, toA)) || CALLOUT_STRUCTURE.test(inserted.toString())) found = true;
-		else if (before.lineAt(fromA).text.includes('>') || after.lineAt(fromB).text.includes('>') || after.lineAt(toB).text.includes('>')) found = true;
+		const before = tr.startState.doc.lineAt(from);
+		if (inserted.lines > 1 || to > before.to) {
+			found = true;
+			return;
+		}
+		const after = tr.newDoc.lineAt(next);
+		found = quoteMarkRe.exec(before.text)?.[0] !== quoteMarkRe.exec(after.text)?.[0]
+			|| calloutHeadRe.test(before.text) || calloutHeadRe.test(after.text);
 	});
 	return found;
 }
 
 const calloutsField = StateField.define<CalloutBox[]>({
-	create: (state) => (state.doc.length > 0 ? readCallouts(state.doc) : []),
-	update: (v, tr) => (tr.docChanged && touchesCallouts(tr) ? readCallouts(tr.state.doc) : v)
+	create: readCallouts,
+	update: (v, tr) => tr.docChanged && (touchesCallouts(tr) || tr.startState.field(blocksField) !== tr.state.field(blocksField)) ? readCallouts(tr.state) : v
 });
 
-/** Whether line [n] (from 0) is in a callout: asked of the lines in sight, one after the other. */
-function calloutLines(state: EditorState): (n: number) => boolean {
+/** The callout around line [n] (from 0), if any. */
+function calloutAt(state: EditorState, n: number): CalloutBox | undefined {
 	const boxes = state.field(calloutsField, false) ?? [];
-	let i = 0;
-	return (n) => {
-		if (boxes.length === 0) return false;
-		if (i > 0 && boxes[i - 1].to >= n) i = 0;
-		while (i < boxes.length && boxes[i].to < n) i++;
-		return i < boxes.length && boxes[i].from <= n;
-	};
+	let lo = 0, hi = boxes.length;
+	while (lo < hi) {
+		const mid = (lo + hi) >> 1;
+		if (boxes[mid].to < n) lo = mid + 1;
+		else hi = mid;
+	}
+	return boxes[lo]?.from <= n ? boxes[lo] : undefined;
+}
+
+// Follow the same caret as inline Markdown so a drag keeps the layout it started with.
+function activeCallout(state: EditorState) {
+	const line = state.field(reveal).line;
+	return line == null ? undefined : calloutAt(state, line);
 }
 
 /** A callout opened or closed by its chevron: the line of its head (from 0). */
@@ -377,6 +441,17 @@ const foldEffect = StateEffect.define<number>();
 const foldsField = StateField.define<Map<number, boolean>>({
 	create: () => new Map(),
 	update(v, tr) {
+		// Inserting a paragraph above an open callout must not close it or transfer its state to another box.
+		if (tr.docChanged && v.size) {
+			const moved = new Map<number, boolean>();
+			for (const [n, folded] of v) {
+				const pos = tr.changes.mapPos(tr.startState.doc.line(n + 1).from, 1);
+				const next = tr.newDoc.lineAt(pos).number - 1;
+				const box = calloutAt(tr.state, next);
+				if (box?.from === next && box.fold && box.fold === calloutAt(tr.startState, n)?.fold) moved.set(next, folded);
+			}
+			v = moved;
+		}
 		for (const e of tr.effects) {
 			if (!e.is(foldEffect)) continue;
 			const box = tr.state.field(calloutsField).find((c) => c.from === e.value);
@@ -403,8 +478,7 @@ const quoteMarkRe = /^ {0,3}>[ \t]?/u;
 
 /**
  * A callout drawn whole, as the preview draws it (MarkdownBlock): its box in its kind's colours, its head (a button
- * that opens and closes it when it folds) and its lines. A click on it, while the note can be written in, puts the
- * cursor at the end of its head: its lines are written out, in their box.
+ * that opens and closes it when it folds) and its lines. Only used when locked.
  */
 class CalloutWidget extends WidgetType {
 	constructor(
@@ -467,12 +541,6 @@ class CalloutWidget extends WidgetType {
 			box.append(text);
 		}
 		wrap.append(box);
-		wrap.addEventListener('mousedown', (e) => {
-			if (e.button !== 0 || !writable(view.state) || (e.target as HTMLElement).closest('a')) return;
-			e.preventDefault();
-			view.dispatch({ selection: { anchor: view.state.doc.line(lineOfBox() + 1).to } });
-			view.focus();
-		});
 		return wrap;
 	}
 	ignoreEvent() {
@@ -480,22 +548,60 @@ class CalloutWidget extends WidgetType {
 	}
 }
 
-/**
- * The callouts (they are few, read in the whole text): drawn whole, as the preview draws them; one being written, the
- * cursor in it, has its lines written out in its box.
- */
+/** In Live only the marker is a widget. The title and body are real editor text, even before the first click. */
+class CalloutMarker extends WidgetType {
+	constructor(readonly kind: string, readonly placeholder: string, readonly folded: boolean | null) {
+		super();
+	}
+	eq(other: CalloutMarker) {
+		return other.kind === this.kind && other.placeholder === this.placeholder && other.folded === this.folded;
+	}
+	toDOM(view: EditorView) {
+		const marker = document.createElement('span');
+		marker.className = 'cm-callout-marker';
+		marker.append(svgIcon(calloutLook(this.kind).icon, 18));
+		if (this.placeholder) marker.dataset.placeholder = this.placeholder;
+		const header = () => view.state.doc.lineAt(view.posAtDOM(marker));
+		if (this.folded != null) {
+			const toggle = document.createElement('button');
+			toggle.type = 'button';
+			toggle.setAttribute('aria-label', this.folded ? 'Expand callout' : 'Collapse callout');
+			toggle.setAttribute('aria-expanded', String(!this.folded));
+			toggle.append(svgIcon('chevronDown', 16));
+			toggle.addEventListener('click', (e) => {
+				e.preventDefault();
+				e.stopPropagation();
+				const line = header();
+				view.dispatch({ effects: foldEffect.of(line.number - 1), selection: { anchor: line.to } });
+				view.focus();
+			});
+			marker.prepend(toggle);
+		}
+		marker.addEventListener('mousedown', (e) => e.preventDefault());
+		marker.addEventListener('click', () => {
+			const line = header();
+			const c = calloutAt(view.state, line.number - 1);
+			if (c) view.dispatch({ selection: { anchor: line.from + c.titleAt } });
+			view.focus();
+		});
+		return marker;
+	}
+}
+
+function foldedCallout(state: EditorState, c: CalloutBox) {
+	return c.fold != null && (state.field(foldsField).get(c.from) ?? c.fold === '-');
+}
+
 function calloutDecorations(state: EditorState): DecorationSet {
 	const boxes = state.field(calloutsField);
 	if (boxes.length === 0) return Decoration.none;
-	const open = revealedLines(state);
-	const folds = state.field(foldsField);
+	const active = activeCallout(state);
 	const { refs } = state.field(blocksField);
 	const doc = state.doc;
 	const out: Range<Decoration>[] = [];
 	for (const c of boxes) {
-		const writing = open != null && open[0] <= c.to && open[1] >= c.from;
-		if (!writing) {
-			const folded = c.fold != null && (folds.get(c.from) ?? c.fold === '-');
+		const folded = foldedCallout(state, c);
+		if (!writable(state)) {
 			const lines: string[] = [];
 			for (let n = c.from + 1; n <= c.to; n++) lines.push(doc.line(n + 1).text.replace(quoteMarkRe, ''));
 			const widget = new CalloutWidget(c.kind, c.title, c.fold, lines.join('\n'), folded, refs);
@@ -503,11 +609,20 @@ function calloutDecorations(state: EditorState): DecorationSet {
 			continue;
 		}
 		const tone = calloutLook(c.kind).tone;
-		for (let n = c.from; n <= c.to; n++) {
+		const first = doc.line(c.from + 1);
+		const last = folded ? c.from : c.to;
+		const marker = new CalloutMarker(c.kind, c.title || c === active ? '' : calloutTitle(c), c.fold ? folded : null);
+		// In the active box the icon sits beside the editable Markdown. Only hidden text is atomic.
+		if (c === active) out.push(Decoration.widget({ widget: marker, side: -1 }).range(first.from));
+		else out.push(Decoration.replace({ widget: marker }).range(first.from, first.from + c.titleAt));
+		if (folded && c.to > c.from) out.push(hidden.range(first.to, doc.line(c.to + 1).to));
+		for (let n = c.from; n <= last; n++) {
+			const line = doc.line(n + 1);
 			let cls = `cm-live-callout tone-${tone}`;
 			if (n === c.from) cls += ' cm-live-callout-first';
-			if (n === c.to) cls += ' cm-live-callout-last';
-			out.push(lineOf(cls).range(doc.line(n + 1).from));
+			else if (c !== active) out.push(hidden.range(line.from, line.from + quoteMarkRe.exec(line.text)![0].length));
+			if (n === last) cls += ' cm-live-callout-last';
+			out.push(lineOf(cls).range(line.from));
 		}
 	}
 	return Decoration.set(out, true);
@@ -516,27 +631,139 @@ function calloutDecorations(state: EditorState): DecorationSet {
 const calloutDecoField = StateField.define<DecorationSet>({
 	create: calloutDecorations,
 	update(value, tr) {
-		const again = tr.reconfigured || tr.effects.some((e) => e.is(focusEffect) || e.is(foldEffect) || e.is(redraw));
-		if (!tr.docChanged && !tr.selection && !again) return value;
+		const again = tr.reconfigured || tr.effects.some((e) => e.is(foldEffect) || e.is(redraw))
+			|| activeCallout(tr.startState) !== activeCallout(tr.state);
+		if (!again) {
+			if (!tr.docChanged) return value;
+			if (writable(tr.state) && tr.startState.field(calloutsField) === tr.state.field(calloutsField)) return value.map(tr.changes);
+		}
 		return calloutDecorations(tr.state);
 	},
-	provide: (f) => EditorView.decorations.from(f)
+	provide: (f) => [EditorView.decorations.from(f), EditorView.atomicRanges.of((view) => view.state.field(f))]
+});
+
+/** The title or body starts after its Markdown prefix. */
+function calloutCursor(state: EditorState, head: number) {
+	if (state.readOnly) return null;
+	const line = state.doc.lineAt(head);
+	const c = calloutAt(state, line.number - 1);
+	if (!c) return null;
+	const header = c.from === line.number - 1;
+	const start = line.from + (header ? c.titleAt : quoteMarkRe.exec(line.text)![0].length);
+	return { line, c, header, start, head };
+}
+
+const keepCalloutCursor = EditorState.transactionFilter.of((tr) => {
+	if (!tr.selection && !tr.reconfigured && !tr.effects.some((e) => e.is(focusEffect))) return tr;
+	const sel = tr.state.selection.main;
+	const cursor = calloutCursor(tr.state, sel.from);
+	if (!cursor || (cursor.header && cursor.c === activeCallout(tr.state))) return tr;
+	const { start, head, c, header } = cursor;
+	if (!sel.empty) {
+		// Shift+Home and a drag to the left margin select just the words, keeping the prefix intact.
+		if (!tr.isUserEvent('select') || (sel.from === 0 && sel.to === tr.newDoc.length)) return tr;
+		if (sel.from >= start || calloutAt(tr.state, tr.newDoc.lineAt(sel.to).number - 1) !== c) return tr;
+		const from = Math.min(start, sel.to);
+		const selection = sel.anchor < sel.head ? { anchor: from, head: sel.to } : { anchor: sel.to, head: from };
+		return [tr, { selection, sequential: true }];
+	}
+	if (!header && foldedCallout(tr.state, c)) {
+		const last = tr.newDoc.line(c.to + 1);
+		const after = last.to < tr.newDoc.length && tr.startState.selection.main.head < head;
+		const anchor = after ? last.to + 1 : tr.newDoc.line(c.from + 1).to;
+		return [tr, { selection: { anchor }, sequential: true }];
+	}
+	if (head >= start) return tr;
+	return [tr, { selection: { anchor: start }, sequential: true }];
+});
+
+function calloutKey(view: EditorView, key: 'Enter' | 'Backspace' | 'Delete' | 'ArrowLeft') {
+	const { state } = view;
+	const sel = state.selection.main;
+	if (!sel.empty && key !== 'Enter') return false;
+	const cursor = calloutCursor(state, sel.from);
+	if (!cursor || sel.from < cursor.start || (!sel.empty && calloutAt(state, state.doc.lineAt(sel.to).number - 1) !== cursor.c)) return false;
+	const { line, c, header, start, head } = cursor;
+	const last = c.to === line.number - 1;
+	const blank = line.text.trim() === '>';
+	const change = (from: number, to: number, insert: string) => {
+		view.dispatch({
+			changes: { from, to, insert }, selection: { anchor: from + insert.length },
+			userEvent: insert ? 'input' : 'delete', scrollIntoView: true, annotations: isolateHistory.of('full')
+		});
+		return true;
+	};
+	if (key === 'Enter') {
+		// Let Markdown's list commands continue and renumber items inside the quote.
+		if (sel.empty && !header && /^(\s*[-+*]|\s*\d+[.)])\s/.test(line.text.slice(start - line.from))) return false;
+		if (last && blank) return change(line.from, line.to, '');
+		if (foldedCallout(state, c)) {
+			const end = state.doc.line(c.to + 1).to;
+			return change(end, end, '\n');
+		}
+		return change(head, sel.to, '\n> ');
+	}
+	if (key === 'Delete') {
+		if (last || head !== line.to) return false;
+		if (header) return true;
+		const next = state.doc.line(line.number + 1);
+		return change(head, next.from + quoteMarkRe.exec(next.text)![0].length, '');
+	}
+	if (head !== start) return false;
+	if (header) {
+		if (key === 'Backspace' && line.to === start && last) return change(line.from, start, '');
+		return false;
+	}
+	if (key === 'Backspace') {
+		if (blank && last) return change(line.from, line.to, '');
+		if (line.number > c.from + 2) return change(line.from - 1, start, '');
+	}
+	if (line.from) view.dispatch({ selection: { anchor: line.from - 1 }, scrollIntoView: true });
+	return true;
+}
+
+const calloutKeys = keymap.of((['Enter', 'Backspace', 'Delete', 'ArrowLeft'] as const).map((key) => ({
+	key, run: (view) => calloutKey(view, key)
+})));
+
+const pasteInCallout = EditorView.clipboardInputFilter.of((text, state) => {
+	if (!text.includes('\n')) return text;
+	const { from, to } = state.selection.main;
+	const cursor = calloutCursor(state, from);
+	if (!cursor || from < cursor.start || calloutAt(state, state.doc.lineAt(to).number - 1) !== cursor.c) return text;
+	return text.replace(/\n(?! {0,3}>)/g, '\n> ');
 });
 
 // ---- the pictures of the note, on lines of their own (NotePicture, as in the preview) ----
 
-/** A picture, drawn as the preview draws it; a click puts the cursor on its line, written out (not locked). */
+// A DOM node can outlive several equal decorations, including while its width is being changed.
+const mountedPictures = new WeakMap<HTMLElement, { setWidth(value: number): void }>();
+
 class PictureWidget extends WidgetType {
-	private mounted: Record<string, unknown> | null = null;
 	constructor(
 		readonly path: string,
 		readonly caption: string,
+		readonly width: number,
+		readonly editable: boolean,
+		readonly selected: boolean,
 		readonly pictures: NotePictures
 	) {
 		super();
 	}
+	samePicture(o: PictureWidget) {
+		return o.path === this.path && o.caption === this.caption && o.pictures === this.pictures && o.editable === this.editable;
+	}
 	eq(o: PictureWidget) {
-		return o.path === this.path && o.caption === this.caption && o.pictures === this.pictures;
+		return this.samePicture(o) && this.width === o.width && this.selected === o.selected;
+	}
+	updateDOM(at: HTMLElement, view: EditorView, previous: this) {
+		if (!this.samePicture(previous)) return false;
+		at.classList.toggle('selected', this.selected);
+		if (previous.width !== this.width) {
+			mountedPictures.get(at)?.setWidth(this.width);
+			view.requestMeasure();
+		}
+		return true;
 	}
 	get estimatedHeight() {
 		return 360;
@@ -544,20 +771,48 @@ class PictureWidget extends WidgetType {
 	toDOM(view: EditorView) {
 		const at = document.createElement('div');
 		at.className = 'cm-live-picture';
-		this.mounted = mount(NotePicture, { target: at, props: { path: this.path, caption: this.caption }, context: picturesContext(this.pictures) });
+		at.contentEditable = 'false';
+		at.classList.toggle('selected', this.selected);
+		const resize = (width: number) => {
+			if (!at.isConnected || !writable(view.state)) return;
+			const line = view.state.doc.lineAt(view.posAtDOM(at));
+			if (imageLineRe.exec(line.text)?.[2] !== this.path) return;
+			const next = resizePicture(line.text, width);
+			if (next === line.text) return;
+			const end = line.text.lastIndexOf(')') + 1;
+			view.dispatch({
+				changes: { from: line.from + end, to: line.to, insert: next.slice(end) },
+				selection: { anchor: line.from, head: line.from + next.length },
+				userEvent: 'input', annotations: isolateHistory.of('full')
+			});
+		};
+		mountedPictures.set(at, mount(NotePicture, {
+			target: at,
+			props: { path: this.path, caption: this.caption, width: this.width, resize: this.editable ? resize : undefined },
+			context: picturesContext(this.pictures)
+		}));
 		// its height comes with the picture
 		at.addEventListener('load', () => view.requestMeasure(), true);
 		at.addEventListener('mousedown', (e) => {
-			if (e.button !== 0 || !writable(view.state) || (e.target as HTMLElement).closest('a')) return;
+			if (e.button !== 0 || !writable(view.state)) return;
+			// Keep the editor's focus and prevent a double click selecting the hidden path.
 			e.preventDefault();
-			view.dispatch({ selection: { anchor: view.posAtDOM(at) } });
+			e.stopPropagation();
+			view.focus();
+		});
+		at.addEventListener('click', (e) => {
+			if (!writable(view.state) || (e.target as HTMLElement).closest('[role=slider]')) return;
+			const line = view.state.doc.lineAt(view.posAtDOM(at));
+			const anchor = e.shiftKey ? view.state.selection.main.anchor : line.from;
+			view.dispatch({ selection: { anchor, head: anchor > line.to ? line.from : line.to }, userEvent: 'select.pointer' });
 			view.focus();
 		});
 		return at;
 	}
-	destroy() {
-		if (this.mounted) void unmount(this.mounted);
-		this.mounted = null;
+	destroy(dom: HTMLElement) {
+		const mounted = mountedPictures.get(dom);
+		if (mounted) void unmount(mounted);
+		mountedPictures.delete(dom);
 	}
 	ignoreEvent() {
 		return true;
@@ -566,8 +821,17 @@ class PictureWidget extends WidgetType {
 
 interface Pictures {
 	/** The lines (from 0) that are a picture, with its path and caption. */
-	lines: { n: number; path: string; caption: string }[];
+	lines: { n: number; path: string; caption: string; width: number }[];
 	deco: DecorationSet;
+}
+
+function picturesChanged(tr: Transaction): boolean {
+	if (tr.startState.field(blocksField) !== tr.state.field(blocksField)) return true;
+	let changed = false;
+	tr.changes.iterChangedRanges((from, _to, next) => {
+		if (tr.startState.doc.lineAt(from).text.includes('](img/') || tr.newDoc.lineAt(next).text.includes('](img/')) changed = true;
+	});
+	return changed;
 }
 
 function pictureLines(state: EditorState): Pictures['lines'] {
@@ -579,8 +843,9 @@ function pictureLines(state: EditorState): Pictures['lines'] {
 		const line = state.doc.lineAt(i);
 		if (line.number === last) continue;
 		last = line.number;
+		if (state.field(blocksField).blocks.some(b => b.from < line.number && line.number <= b.to + 1)) continue;
 		const m = imageLineRe.exec(line.text);
-		if (m) out.push({ n: line.number - 1, path: m[2], caption: unescapeCaption(m[1]) });
+		if (m) out.push({ n: line.number - 1, path: m[2], caption: unescapeCaption(m[1]), width: pictureWidth(Number(m[3])) });
 	}
 	return out;
 }
@@ -588,12 +853,12 @@ function pictureLines(state: EditorState): Pictures['lines'] {
 function pictureDecorations(state: EditorState, lines: Pictures['lines']): DecorationSet {
 	const pictures = state.facet(liveHandlers)?.pictures;
 	if (!pictures || lines.length === 0) return Decoration.none;
-	const open = revealedLines(state);
+	const sel = state.selection.main;
 	const out: Range<Decoration>[] = [];
 	for (const p of lines) {
-		if (open != null && p.n >= open[0] && p.n <= open[1]) continue;
 		const line = state.doc.line(p.n + 1);
-		out.push(Decoration.replace({ widget: new PictureWidget(p.path, p.caption, pictures), block: true }).range(line.from, line.to));
+		const selected = writable(state) && sel.from < line.to && sel.to > line.from;
+		out.push(Decoration.replace({ widget: new PictureWidget(p.path, p.caption, p.width, writable(state), selected, pictures), block: true }).range(line.from, line.to));
 	}
 	return Decoration.set(out);
 }
@@ -604,13 +869,79 @@ const picturesField = StateField.define<Pictures>({
 		return { lines, deco: pictureDecorations(state, lines) };
 	},
 	update(value, tr) {
-		const again = tr.reconfigured || tr.effects.some((e) => e.is(focusEffect) || e.is(redraw));
-		if (!tr.docChanged && !tr.selection && !again) return value;
-		const lines = tr.docChanged ? pictureLines(tr.state) : value.lines;
+		if (!tr.docChanged && !tr.reconfigured && !tr.selection && !tr.effects.some((e) => e.is(redraw))) return value;
+		const lines = tr.reconfigured || (tr.docChanged && picturesChanged(tr)) ? pictureLines(tr.state) : value.lines;
 		return { lines, deco: pictureDecorations(tr.state, lines) };
 	},
-	provide: (f) => EditorView.decorations.from(f, (v) => v.deco)
+	provide: (f) => [EditorView.decorations.from(f, (v) => v.deco), EditorView.atomicRanges.of((view) => view.state.field(f).deco)]
 });
+
+/** Picture lines are a single selectable object in Live, including the optional width comment. */
+function pictureAt(state: EditorState, number: number) {
+	if (number < 1 || number > state.doc.lines) return null;
+	const line = state.doc.line(number);
+	let found = false;
+	state.field(picturesField).deco.between(line.from, line.to, (a, b) => { if (a === line.from && b === line.to) found = true; });
+	return found ? line : null;
+}
+
+export function isPictureSelection(state: EditorState) {
+	const sel = state.selection.main;
+	if (sel.empty || !state.field(picturesField, false)?.lines.length) return false;
+	const line = state.doc.lineAt(sel.from);
+	return line.from === sel.from && line.to === sel.to && pictureAt(state, line.number) != null;
+}
+
+const selectPicture = EditorState.transactionFilter.of((tr) => {
+	if (!tr.selection && !tr.reconfigured && !tr.effects.some((e) => e.is(focusEffect))) return tr;
+	const state = tr.state;
+	const sel = state.selection.main;
+	if (state.readOnly || !sel.empty || !state.field(picturesField, false)?.lines.length) return tr;
+	const picture = pictureAt(state, state.doc.lineAt(sel.head).number);
+	if (!picture) return tr;
+	return [tr, { selection: { anchor: picture.from, head: picture.to }, sequential: true }];
+});
+
+function pictureKey(view: EditorView, key: string) {
+	const { state } = view;
+	if (state.readOnly || !state.field(picturesField, false)?.lines.length) return false;
+	const sel = state.selection.main;
+	const line = state.doc.lineAt(sel.from);
+	const backwards = key === 'Backspace' || key === 'ArrowLeft' || key === 'ArrowUp';
+	const next = line.number + (backwards ? -1 : 1);
+	const adjacent = pictureAt(state, next);
+	if (sel.empty) {
+		if (!adjacent || key === 'Enter') return false;
+		if (key === 'ArrowUp' || key === 'ArrowDown') {
+			if (state.doc.lineAt(view.moveVertically(sel, !backwards).head).number === line.number) return false;
+		} else if (sel.head !== (backwards ? line.from : line.to)) return false;
+		// At a boundary the first Backspace or Delete only selects the picture.
+		view.dispatch({ selection: { anchor: adjacent.from, head: adjacent.to }, scrollIntoView: true });
+		return true;
+	}
+	if (!isPictureSelection(state)) return false;
+	if (key === 'Delete' || key === 'Backspace') {
+		const to = Math.min(line.to + 1, state.doc.length);
+		view.dispatch({
+			changes: { from: line.from, to }, selection: { anchor: line.from },
+			userEvent: 'delete', annotations: isolateHistory.of('full'), scrollIntoView: true
+		});
+	} else if (key === 'Enter') {
+		const blank = line.number < state.doc.lines && !state.doc.line(line.number + 1).length;
+		view.dispatch({
+			changes: blank ? undefined : { from: line.to, insert: '\n' },
+			selection: { anchor: line.to + 1 }, userEvent: 'input', scrollIntoView: true
+		});
+	} else if (next >= 1 && next <= state.doc.lines) {
+		const other = state.doc.line(next);
+		view.dispatch({ selection: { anchor: backwards ? other.to : other.from }, scrollIntoView: true });
+	}
+	return true;
+}
+
+const pictureKeys = keymap.of(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Backspace', 'Delete', 'Enter'].map((key) => ({
+	key, run: (view) => pictureKey(view, key)
+})));
 
 // ---- links: a click opens one locked, Ctrl or ⌘ and a click while writing (the preview's, in a new tab) ----
 
@@ -619,7 +950,11 @@ const openLinks = EditorView.domEventHandlers({
 		if (e.button !== 0) return false;
 		const a = (e.target as HTMLElement | null)?.closest?.('[data-href]');
 		if (!a || !view.contentDOM.contains(a)) return false;
-		if (writable(view.state) && !(e.ctrlKey || e.metaKey)) return false;
+		if (writable(view.state) && !(e.ctrlKey || e.metaKey)) {
+			// A normal click in the editor places the caret. The anchor otherwise navigates too.
+			e.preventDefault();
+			return true;
+		}
 		// words being selected over the link aren't a click on it
 		const sel = window.getSelection();
 		if (!writable(view.state) && sel && !sel.isCollapsed) return false;
@@ -638,8 +973,8 @@ const openLinks = EditorView.domEventHandlers({
  */
 function hiddenLines(state: EditorState): DecorationSet {
 	const text = state.doc.toString();
-	if (!text.includes('<!--')) return Decoration.none;
-	const open = revealedLines(state);
+	if (!/done-last/i.test(text)) return Decoration.none;
+	const open = state.field(reveal).line;
 	const { blocks } = state.field(blocksField);
 	const out: Range<Decoration>[] = [];
 	const doc = state.doc;
@@ -647,7 +982,7 @@ function hiddenLines(state: EditorState): DecorationSet {
 		const line = doc.line(n);
 		if (!line.text.includes('<!--') || !isDoneLastLine(line.text)) continue;
 		const i = n - 1;
-		if (open != null && i >= open[0] && i <= open[1]) continue;
+		if (i === open) continue;
 		if (blocks.some((b) => b.from <= i && b.to >= i)) continue;
 		if (!isItemLine(doc.line(n + 1).text)) continue;
 		out.push(Decoration.replace({}).range(line.from, line.to + 1));
@@ -659,7 +994,7 @@ const hiddenField = StateField.define<DecorationSet>({
 	create: hiddenLines,
 	update(value, tr) {
 		const focus = tr.reconfigured || tr.effects.some((e) => e.is(focusEffect));
-		if (!tr.docChanged && !tr.selection && !focus) return value;
+		if (!tr.docChanged && !focus && !revealChanged(tr)) return value;
 		return hiddenLines(tr.state);
 	},
 	provide: (f) => [EditorView.decorations.from(f), EditorView.atomicRanges.of((view) => view.state.field(f))]
@@ -686,54 +1021,20 @@ function drawnBlock(state: EditorState, start: number | null, end: number | null
 const drawnAt = (state: EditorState, start: number) => drawnBlock(state, start, null);
 const drawnEndingAt = (state: EditorState, end: number) => drawnBlock(state, null, end);
 
-/** Where in [node]'s text the point ([x], [y]) is: null when it isn't on its text. */
-function textOffsetAt(node: Element, x: number, y: number): number | null {
-	const doc = node.ownerDocument as unknown as {
-		caretPositionFromPoint?: (x: number, y: number) => { offsetNode: Node; offset: number } | null;
-		caretRangeFromPoint?: (x: number, y: number) => { startContainer: Node; startOffset: number } | null;
-		createTreeWalker: Document['createTreeWalker'];
-	};
-	let hit: { node: Node; offset: number } | null = null;
-	if (doc.caretPositionFromPoint) {
-		const p = doc.caretPositionFromPoint(x, y);
-		if (p) hit = { node: p.offsetNode, offset: p.offset };
-	} else if (doc.caretRangeFromPoint) {
-		const r = doc.caretRangeFromPoint(x, y);
-		if (r) hit = { node: r.startContainer, offset: r.startOffset };
-	}
-	if (!hit || hit.node.nodeType !== Node.TEXT_NODE || !node.contains(hit.node)) return null;
-	let n = 0;
-	const walk = doc.createTreeWalker(node, NodeFilter.SHOW_TEXT);
-	for (let t = walk.nextNode(); t; t = walk.nextNode()) {
-		if (t === hit.node) return n + hit.offset;
-		n += t.textContent?.length ?? 0;
-	}
-	return null;
-}
-
-/**
- * A part drawn whole, clicked at ([x], [y]) (its block is the one starting where [box] is): a table to its editor;
- * code, a diagram or a formula written out, the cursor where the code was clicked, else at the end of what it holds.
- */
-function clickInto(view: EditorView, box: HTMLElement, x: number, y: number) {
+/** Open a table's editor, or place the caret in the source of a diagram or formula. */
+function clickInto(view: EditorView, box: HTMLElement) {
 	const { state } = view;
-	const line = state.doc.lineAt(view.posAtDOM(box)).number - 1;
-	const b = state.field(blocksField).blocks.find((k) => k.from === line);
+	const line = state.doc.lineAt(view.posAtDOM(box));
+	const b = state.field(blocksField).blocks.find((block) => block.from === line.number - 1);
 	if (!b) return;
-	const e = embedOf(state, b);
+	const embed = embedOf(state, b);
 	if (b.kind === 'table') {
-		state.facet(liveHandlers)?.open(e);
+		state.facet(liveHandlers)?.open(embed);
 		return;
 	}
-	let at: number;
-	// nothing in it: after its opening marks, where Enter starts its first line
-	if (e.innerStart === e.innerEnd && b.from !== b.to) at = state.doc.line(b.from + 1).to;
-	else {
-		const code = b.kind === 'code' ? box.querySelector('code') : null;
-		const offset = code ? textOffsetAt(code, x, y) : null;
-		at = offset == null ? e.innerEnd : Math.min(e.innerEnd, e.innerStart + offset);
-	}
-	view.dispatch({ selection: { anchor: at } });
+	// In an empty block, Enter from the opening fence creates the first line.
+	const anchor = embed.innerStart === embed.innerEnd && b.from !== b.to ? line.to : embed.innerEnd;
+	view.dispatch({ selection: { anchor } });
 	view.focus();
 }
 
@@ -793,7 +1094,29 @@ async function copyFrom(button: HTMLElement, text: string) {
 const COPY_ICON =
 	'<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M9 9h10v12H9zM5 15H4V3h11v1"/></svg>';
 
-/** A code block, a diagram, a formula of its own lines or a table, drawn whole. */
+/** Copy the current code, using the button's position even after edits above it. */
+class CodeCopy extends WidgetType {
+	toDOM(view: EditorView) {
+		const button = document.createElement('button');
+		button.type = 'button';
+		button.className = 'cm-live-copy';
+		button.setAttribute('aria-label', 'Copy code');
+		button.title = 'Copy the code';
+		button.innerHTML = COPY_ICON;
+		button.addEventListener('mousedown', (e) => e.preventDefault());
+		button.addEventListener('click', () => {
+			const { state } = view;
+			const line = state.doc.lineAt(view.posAtDOM(button));
+			const block = state.field(blocksField).blocks.find((b) => b.from === line.number - 1);
+			if (block?.kind === 'code' && block.closed) void copyFrom(button, embedOf(state, block).source);
+		});
+		return button;
+	}
+}
+
+const codeCopy = Decoration.widget({ widget: new CodeCopy(), side: -1 });
+
+/** A diagram, a formula of its own lines or a table drawn whole. */
 class EmbedWidget extends WidgetType {
 	constructor(
 		readonly kind: Embed['kind'],
@@ -825,10 +1148,9 @@ class EmbedWidget extends WidgetType {
 			// locked, a part is only read: a click selects in it, as in any text
 			if ((e.target as HTMLElement).closest('.cm-live-copy') || e.button !== 0 || !writable(view.state)) return;
 			e.preventDefault();
-			clickInto(view, box, e.clientX, e.clientY);
+			clickInto(view, box);
 		});
-		if (this.kind === 'code') this.code(box);
-		else if (this.kind === 'math') {
+		if (this.kind === 'math') {
 			const shown = document.createElement('pre');
 			shown.textContent = this.source;
 			box.append(shown);
@@ -839,27 +1161,6 @@ class EmbedWidget extends WidgetType {
 		} else if (this.kind === 'table') this.table(box);
 		else this.diagram(box, view);
 		return box;
-	}
-
-	private code(box: HTMLElement) {
-		const pre = document.createElement('pre');
-		pre.className = 'code';
-		const code = document.createElement('code');
-		code.textContent = this.source;
-		pre.append(code);
-		if (this.info) pre.dataset.lang = this.info;
-		const copy = document.createElement('button');
-		copy.type = 'button';
-		copy.className = 'cm-live-copy';
-		copy.setAttribute('aria-label', 'Copy code');
-		copy.title = 'Copy the code';
-		copy.innerHTML = COPY_ICON;
-		copy.addEventListener('mousedown', (e) => e.preventDefault());
-		copy.addEventListener('click', (e) => {
-			e.stopPropagation();
-			void copyFrom(copy, this.source);
-		});
-		box.append(pre, copy);
 	}
 
 	private table(box: HTMLElement) {
@@ -975,7 +1276,9 @@ class BoxWidget extends WidgetType {
 		box.setAttribute('role', 'checkbox');
 		box.setAttribute('aria-checked', String(this.done));
 		box.setAttribute('aria-label', this.words || (this.done ? 'Done' : 'To do'));
-		box.addEventListener('mousedown', (e) => {
+		// A press that turns into a drag or scroll must not check the item.
+		box.addEventListener('mousedown', (e) => { if (e.button === 0) e.preventDefault(); });
+		box.addEventListener('click', (e) => {
 			if (e.button !== 0) return;
 			e.preventDefault();
 			const at = view.posAtDOM(box);
@@ -1138,10 +1441,9 @@ function decorate(out: Range<Decoration>[], l: LiveLine, text: string, at: numbe
 		const num = numberedLineRe.exec(text);
 		if (num) out.push(markOf('cm-live-num').range(at + indent, at + text.length - num[3].length));
 	}
-	// a callout's ">" go with the space after them: its box has its edge
-	for (const q of l.quotes) {
+	// The callout owns the first marker. Nested quotes still draw their own bars.
+	for (const q of ctx.callout ? l.quotes.slice(1) : l.quotes) {
 		if (open) out.push(markOf('cm-live-mark').range(at + q, at + q + 1));
-		else if (ctx.callout) out.push(hidden.range(at + q, at + q + (text[q + 1] === ' ' ? 2 : 1)));
 		else out.push(bar.range(at + q, at + q + 1));
 	}
 	for (const f of l.formulas) {
@@ -1223,7 +1525,7 @@ class LiveLines {
 	}
 
 	update(u: ViewUpdate) {
-		if (u.docChanged || u.viewportChanged || u.selectionSet || u.transactions.some((t) => t.reconfigured || t.effects.some((e) => e.is(focusEffect) || e.is(redraw) || e.is(foldEffect)))) {
+		if (u.docChanged || u.viewportChanged || u.transactions.some((t) => revealChanged(t) || t.effects.some((e) => e.is(focusEffect) || e.is(redraw) || e.is(foldEffect)))) {
 			this.decorations = this.build(u.view);
 		}
 	}
@@ -1232,10 +1534,10 @@ class LiveLines {
 		const { state } = view;
 		const doc = state.doc;
 		const { blocks, refs } = state.field(blocksField);
-		const open = revealedLines(state);
+		const open = state.field(reveal).line;
+		const active = activeCallout(state);
 		const out: Range<Decoration>[] = [];
 		const levels = listLevels(doc);
-		const inCallout = calloutLines(state);
 		let k = 0;
 		for (const { from, to } of view.visibleRanges) {
 			let pos = from;
@@ -1245,9 +1547,26 @@ class LiveLines {
 				pos = line.to + 1;
 				while (k < blocks.length && blocks[k].to < n) k++;
 				const b = k < blocks.length && blocks[k].from <= n ? blocks[k] : null;
+				if (b?.kind === 'code') {
+					const first = n === b.from;
+					const last = n === b.to;
+					const fence = first || (last && b.closed);
+					const quiet = fence && b.closed && open !== n;
+					let cls = 'cm-live-code';
+					if (first) cls += ' cm-live-code-first';
+					if (last) cls += ' cm-live-code-last';
+					if (!fence) cls += ' cm-live-code-body';
+					const style = first && quiet
+						? Decoration.line({ class: cls, attributes: { 'data-code-language': b.info || 'Code' } })
+						: lineOf(cls);
+					out.push(style.range(line.from));
+					if (fence) out.push(markOf(quiet ? 'cm-live-code-fence-hidden' : 'cm-live-mark').range(line.from, line.to));
+					if (first && b.closed) out.push(codeCopy.range(line.from));
+					continue;
+				}
 				if (b && b.closed && drawnAt(state, doc.line(b.from + 1).from)) continue;
 				if (b && b.kind !== 'table') {
-					// code, a diagram or a formula as it is written, in the typewriter font, on one box with its fences
+					// A diagram or formula being edited shows its source.
 					const single = b.kind === 'math' && b.from === b.to;
 					const fence = !single && (n === b.from || (b.closed && n === b.to));
 					let cls = 'cm-live-code';
@@ -1265,16 +1584,20 @@ class LiveLines {
 					}
 					continue;
 				}
-				const here = open != null && n >= open[0] && n <= open[1];
-				// an empty line is a little room between blocks, not a line's height (but the one being written)
+				const here = n === open;
 				if (line.length === 0 || (line.length < 200 && line.text.trim() === '')) {
-					if (!here) out.push(lineOf('cm-live-blank').range(line.from));
+					out.push(lineOf('cm-live-blank').range(line.from));
 					continue;
 				}
+				const box = calloutAt(state, n);
+				if (box && box === active) {
+					const prefix = box.from === n ? box.titleAt : quoteMarkRe.exec(line.text)![0].length;
+					out.push(markOf('cm-live-mark').range(line.from, line.from + prefix));
+				}
 				if (line.length > 4000) continue;
-				const l = liveLine(line.text, refs);
+				const l = liveLine(line.text, refs, box?.from === n ? box.titleAt : 0);
 				const heading = l.look === 'h1' || l.look === 'h2' || l.look === 'h3' || l.look === 'h4' ? headingRoom(doc, n) : null;
-				decorate(out, l, line.text, line.from, here, { level: levels(n, line.text), callout: inCallout(n), heading });
+				decorate(out, l, line.text, line.from, here, { level: levels(n, line.text), callout: !!box, heading });
 			}
 		}
 		return Decoration.set(out, true);
@@ -1304,9 +1627,8 @@ function enterBlock(view: EditorView, down: boolean): boolean {
 }
 
 /**
- * Backspace just after a block drawn whole, and Delete just before it, would break its fence or take it all. A table
- * stays as it is (LiveMarkdown.keptWhole), its editor takes it away; code, a diagram or a formula is written out, the
- * cursor going into it. ↓ and ↑ go into them too (enterBlock).
+ * Backspace just after a block drawn whole, and Delete just before it, would break its fence or take it all.
+ * Tables stay intact. For a diagram or formula these keys, along with ↑ and ↓, enter its source.
  */
 const keepBlocks = keymap.of([
 	{ key: 'ArrowDown', run: (view) => enterBlock(view, true) },
@@ -1397,22 +1719,53 @@ class ListButtonWidget extends WidgetType {
 
 const listedLine = Decoration.line({ class: 'cm-live-listed' });
 
-/** The buttons of the lists in sight; the lists are read again from the whole text at each change. */
+const LONG_NOTE = 16_000;
+
+/** A blank line ends a list. Read the visible paragraphs in full so a list crossing the viewport
+ * keeps its counts and its original offsets in the note, even when it has a done-last marker. */
+function listsInView(view: EditorView): NoteList[] {
+	const { state, viewport } = view;
+	const doc = state.doc;
+	if (doc.length < LONG_NOTE) return noteLists(doc.toString());
+	let first = doc.lineAt(viewport.from).number;
+	let last = doc.lineAt(viewport.to).number;
+	if (!doc.sliceString(doc.line(first).from, doc.line(last).to).split('\n').some(isItemLine)) return [];
+	while (first > 1 && doc.line(first - 1).text.trim()) first--;
+	while (last < doc.lines && doc.line(last + 1).text.trim()) last++;
+	// A blank line in a code example isn't a boundary. Include its opening and closing fences.
+	for (const b of state.field(blocksField).blocks) {
+		if (b.from + 1 > last) break;
+		if (b.to + 1 < first) continue;
+		first = Math.min(first, b.from + 1);
+		last = Math.max(last, b.to + 1);
+	}
+	const offset = doc.line(first).from;
+	return noteLists(doc.sliceString(offset, doc.line(last).to)).map((list) => ({
+		start: offset + list.start,
+		end: offset + list.end,
+		firstLine: first - 1 + list.firstLine,
+		markStart: list.markStart == null ? null : offset + list.markStart,
+		items: list.items.map((item) => ({ ...item, line: first - 1 + item.line }))
+	}));
+}
+
 class ListButtons {
 	lists: NoteList[];
 	decorations: DecorationSet;
 
 	constructor(view: EditorView) {
-		this.lists = noteLists(view.state.doc.toString());
+		this.lists = listsInView(view);
 		this.decorations = this.build(view);
 	}
 
 	update(u: ViewUpdate) {
-		if (u.docChanged) this.lists = noteLists(u.state.doc.toString());
-		if (u.docChanged || u.viewportChanged) this.decorations = this.build(u.view);
+		if (u.docChanged || (u.viewportChanged && u.state.doc.length >= LONG_NOTE)) this.lists = listsInView(u.view);
+		if (u.docChanged || u.viewportChanged || writable(u.startState) !== writable(u.state)) this.decorations = this.build(u.view);
 	}
 
 	build(view: EditorView): DecorationSet {
+		// Checkboxes still use the list offsets for done-last while locked. Only editing needs the buttons and their gutter.
+		if (!writable(view.state)) return Decoration.none;
 		const doc = view.state.doc;
 		const out: Range<Decoration>[] = [];
 		const ranges = view.visibleRanges;
@@ -1447,8 +1800,8 @@ const theme = EditorView.baseTheme({
 	'.cm-line.cm-live-h4': { fontWeight: '600', opacity: '0.78', paddingTop: '10px', paddingBottom: '3px' },
 	'.cm-line.cm-live-tight': { paddingTop: '6px' },
 	'.cm-line.cm-live-top': { paddingTop: '0' },
-	// an empty line: about 10 px between the blocks around it, not a line's height
-	'.cm-line.cm-live-blank': { lineHeight: '4px', fontSize: '4px' },
+	// Keep blank rows compact and tall enough for CodeMirror's vertical selection.
+	'.cm-line.cm-live-blank': { lineHeight: '1.15', padding: '0' },
 	// an item's room before its words: its bullet, box or number (the line's padding and text-indent, itemLine)
 	'.cm-live-dot': { display: 'inline-block', width: '1.5em', textIndent: '0', textAlign: 'center' },
 	'.cm-live-dot::before': {
@@ -1465,25 +1818,37 @@ const theme = EditorView.baseTheme({
 	'.cm-line.cm-live-li .cm-live-box': { textIndent: '0' },
 	// a callout: a pale box in its kind's colour (the tones are in app.css), an edge on the left, its icon and title
 	'.cm-line.cm-live-callout': {
-		background: 'var(--c-bg)',
+		background: 'color-mix(in srgb, var(--c-bg) 80%, var(--ground))',
 		color: 'var(--callout-text, #1b1b21)',
-		boxShadow: 'inset 4px 0 0 var(--c-accent)',
-		paddingLeft: '16px',
-		paddingRight: '14px',
+		boxShadow: 'inset 3px 0 0 var(--c-accent)',
+		padding: '0 16px',
 		opacity: '1'
 	},
-	'.cm-line.cm-live-callout-first': { borderTopLeftRadius: '12px', borderTopRightRadius: '12px', paddingTop: '10px' },
-	'.cm-line.cm-live-callout-last': { borderBottomLeftRadius: '12px', borderBottomRightRadius: '12px', paddingBottom: '10px' },
+	'.cm-line.cm-live-callout-first': {
+		borderRadius: '9px 9px 0 0', paddingTop: '12px', paddingBottom: '4px',
+		fontWeight: '650', fontSize: '0.92em', color: 'var(--c-accent)', lineHeight: '1.4'
+	},
+	'.cm-line.cm-live-callout-last': { borderBottomLeftRadius: '9px', borderBottomRightRadius: '9px', paddingBottom: '12px' },
+	'.cm-callout-marker': { position: 'relative', display: 'inline-flex', alignItems: 'center', gap: '6px', marginRight: '8px', verticalAlign: '-3px' },
+	'.cm-callout-marker[data-placeholder]::after': {
+		content: 'attr(data-placeholder)', position: 'absolute', left: 'calc(100% + 8px)', whiteSpace: 'nowrap', cursor: 'text'
+	},
+	'.cm-callout-marker button': {
+		display: 'grid', placeItems: 'center', height: '24px', width: '26px', padding: '0',
+		background: 'transparent', border: '0', borderRadius: '6px', color: 'inherit', margin: '-3px 0 -3px -6px'
+	},
+	'.cm-callout-marker button:hover': { background: 'color-mix(in srgb, currentColor 12%, transparent)' },
+	'.cm-callout-marker button[aria-expanded=false] svg': { transform: 'rotate(-90deg)' },
 	'.cm-live-callout .cm-live-quote': { opacity: '1' },
 	'.cm-live-callout .hl, .cm-live-callout .cm-live-highlight': { color: '#1b1b21' },
 	// drawn whole: MarkdownBlock's callout
-	'.cm-live-callout-wrap': { padding: '4px 0' },
+	'.cm-live-callout-wrap': { padding: '0' },
 	'.cm-live-callout-box': {
-		borderRadius: '12px',
-		background: 'var(--c-bg)',
+		borderRadius: '9px',
+		background: 'color-mix(in srgb, var(--c-bg) 80%, var(--ground))',
 		color: 'var(--callout-text, #1b1b21)',
-		boxShadow: 'inset 4px 0 0 var(--c-accent)',
-		padding: '10px 14px 10px 16px',
+		boxShadow: 'inset 3px 0 0 var(--c-accent)',
+		padding: '12px 16px',
 		display: 'flex',
 		flexDirection: 'column',
 		gap: '4px',
@@ -1494,18 +1859,18 @@ const theme = EditorView.baseTheme({
 		alignItems: 'center',
 		gap: '8px',
 		color: 'var(--c-accent)',
-		fontWeight: '700',
-		fontSize: '0.88em',
-		lineHeight: '1.35',
+		fontWeight: '650',
+		fontSize: '0.92em',
+		lineHeight: '1.4',
 		border: '0',
 		background: 'none',
 		padding: '0',
 		textAlign: 'left',
 		width: '100%',
-		font: 'inherit'
+		fontFamily: 'inherit'
 	},
-	'button.cm-live-callout-head': { cursor: 'pointer', fontWeight: '700', fontSize: '0.88em' },
-	'.cm-live-callout-head svg': { fill: 'none', stroke: 'currentColor', strokeWidth: '2', strokeLinecap: 'round', strokeLinejoin: 'round', flex: 'none' },
+	'button.cm-live-callout-head': { cursor: 'pointer' },
+	'.cm-live-callout-head svg, .cm-callout-marker svg': { fill: 'none', stroke: 'currentColor', strokeWidth: '2', strokeLinecap: 'round', strokeLinejoin: 'round', flex: 'none' },
 	'.cm-live-callout-title': { minWidth: '0' },
 	'.cm-live-callout-chevron': { display: 'flex', transition: 'transform 0.15s ease' },
 	'.cm-live-callout-chevron.open': { transform: 'rotate(180deg)' },
@@ -1518,7 +1883,11 @@ const theme = EditorView.baseTheme({
 	'.cm-live-callout-box .code': { fontFamily: 'var(--code-font)', fontSize: '0.9em' },
 	'.cm-live-callout-box a': { color: 'inherit' },
 	'a.cm-live-link': { color: 'inherit' },
-	'.cm-live-picture': { padding: '4px 0' },
+	'.cm-live-picture': { padding: '4px 0', userSelect: 'none' },
+	'.cm-content[contenteditable=true] .cm-live-picture': { cursor: 'default' },
+	'.cm-live-picture.selected': { position: 'relative', zIndex: '2' },
+	'&.cm-picture-selected .cm-selectionLayer': { display: 'none' },
+	'&.cm-picture-selected .cm-content': { caretColor: 'transparent' },
 	// locked, a link is a link
 	'.cm-content[contenteditable=false] [data-href]': { cursor: 'pointer' },
 	'.cm-live-mark': { opacity: '0.38' },
@@ -1545,7 +1914,15 @@ const theme = EditorView.baseTheme({
 		background: 'color-mix(in srgb, currentColor 7%, transparent)',
 		padding: '0 12px'
 	},
-	'.cm-line.cm-live-code-first': { borderTopLeftRadius: '10px', borderTopRightRadius: '10px', paddingTop: '6px' },
+	'.cm-line.cm-live-code-first': {
+		position: 'relative', borderTopLeftRadius: '10px', borderTopRightRadius: '10px',
+		paddingTop: '7px', paddingRight: '44px'
+	},
+	'.cm-live-code-first[data-code-language]::before': {
+		content: 'attr(data-code-language)', position: 'absolute', top: '7px', left: '12px', right: '44px',
+		overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', opacity: '0.55', pointerEvents: 'none'
+	},
+	'.cm-live-code-fence-hidden': { opacity: '0' },
 	'.cm-line.cm-live-code-last': { borderBottomLeftRadius: '10px', borderBottomRightRadius: '10px', paddingBottom: '6px' },
 	'.cm-line.cm-live-table': { fontFamily: 'var(--code-font)', fontVariantLigatures: 'none', fontSize: '0.85em' },
 	'.cm-line.cm-live-rule': {
@@ -1611,6 +1988,8 @@ const theme = EditorView.baseTheme({
 	'.cm-live-table:hover .cm-live-table-wrap': { boxShadow: '0 0 0 2px color-mix(in srgb, currentColor 22%, transparent)', borderRadius: '8px' },
 	'.cm-live-math-preview': { textAlign: 'center', padding: '4px 0 8px', overflowX: 'auto', overflowY: 'hidden' },
 	'.cm-live-math-preview .katex-display': { margin: '0' },
+	// Block formulas sit outside .cm-line, where CodeMirror normally hides the browser's second highlight.
+	'&:has(.cm-selectionBackground) .katex ::selection': { backgroundColor: 'transparent', color: 'inherit' },
 	'.cm-live-embed pre': {
 		margin: '0',
 		padding: '12px 44px 12px 14px',
@@ -1624,10 +2003,10 @@ const theme = EditorView.baseTheme({
 	},
 	'.cm-live-copy': {
 		position: 'absolute',
-		top: '12px',
-		right: '6px',
-		width: '32px',
-		height: '32px',
+		top: '3px',
+		right: '5px',
+		width: '30px',
+		height: '26px',
 		display: 'grid',
 		placeItems: 'center',
 		border: '0',
@@ -1654,11 +2033,14 @@ const theme = EditorView.baseTheme({
 });
 
 /** Live, with what it asks the page for. */
-export function live(handlers: LiveHandlers): Extension {
+export function live(handlers: LiveHandlers, menuOpen?: () => boolean): Extension {
 	return [
 		liveHandlers.of(handlers),
 		focusField,
-		focusTracker,
+		// The text menu temporarily takes keyboard focus. Keep its selection and Markdown in place.
+		EditorView.focusChangeEffect.of((_state, focusing) => focusEffect.of(focusing || !!menuOpen?.())),
+		selecting,
+		reveal,
 		blocksField,
 		drawnField,
 		hiddenField,
@@ -1666,7 +2048,15 @@ export function live(handlers: LiveHandlers): Extension {
 		calloutsField,
 		foldsField,
 		calloutDecoField,
+		keepCalloutCursor,
+		Prec.high(calloutKeys),
+		pasteInCallout,
 		picturesField,
+		selectPicture,
+		EditorView.editorAttributes.compute([picturesField, 'selection'], (state) => ({
+			class: isPictureSelection(state) ? 'cm-picture-selected' : ''
+		})),
+		Prec.high(pictureKeys),
 		openLinks,
 		livePlugin,
 		...(handlers.list ? [listPlugin] : []),

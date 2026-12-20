@@ -3,6 +3,13 @@ import { calloutLook, calloutTitle, quoteLine } from './callouts';
 import { parseBlocks } from './markdownBlocks';
 
 describe('callouts', () => {
+	it('keeps text typed after leaving a callout outside it in preview and print', () => {
+		const [tip, next, quote] = parseBlocks('> [!TIP] Supplies\n> Tea\nOutside\n\n> Ordinary quote\ncontinued');
+		expect(tip.text).toBe('Tea');
+		expect(next).toMatchObject({ kind: 'Paragraph', text: 'Outside' });
+		expect(quote.text).toBe('Ordinary quote\ncontinued');
+	});
+
 	it('take their colour and icon from their kind, as on the phone', () => {
 		expect(calloutLook('NOTE')).toEqual({ tone: 'blue', icon: 'info' });
 		expect(calloutLook('TIP')).toEqual({ tone: 'green', icon: 'lightbulb' });

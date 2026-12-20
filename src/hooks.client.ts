@@ -17,7 +17,6 @@ export function init() {
 	const path = location.pathname;
 	const section = path === '/' ? lastSection() : sectionOf(path);
 	if (section === 'tasks') {
-		a.places.observePlaces().subscribe(keep);
 		a.tasks.observeTasks().subscribe(keep);
 	} else if (section != null) {
 		a.notes.observeNoteHeaders().subscribe(keep);
