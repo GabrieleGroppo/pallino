@@ -46,7 +46,6 @@ object AppIcons {
     val TaskCircle = stroke("M20 12a8 8 0 1 1-16 0 8 8 0 0 1 16 0zM8.5 12l2.5 2.5 4.5-5", 2.2f)
     val Template = stroke("M9 3h10v14M5 7h10v14H5zM8 11h4M8 15h4M8 18h2")
     val NoteDoc = stroke("M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h5", 2.2f)
-    val Bookmark = stroke("M6 3h12v18l-6-4-6 4z", 2.2f)
     val Sparkle = stroke("M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 16l.7 1.8 1.8.7-1.8.7L19 21l-.7-1.8-1.8-.7 1.8-.7z")
     /** The filled half of a task's circle while it is in progress, drawn inside the ring. */
     val HalfDisk = stroke("M12 4a8 8 0 0 1 0 16z", 1f, filled = true)

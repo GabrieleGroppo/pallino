@@ -158,14 +158,14 @@ data class Note(
 }
 
 /**
- * What a note is, saved with it ("type" in the database, the backup and the .pallino front matter): text, or a
- * list, bookmark or reusable Markdown template. A list's body is Markdown too (one "- " or "- [ ] " per item).
- * A bookmark keeps its web link, description and image in its Markdown body, followed by personal notes.
+ * What a note is, saved with it ("type" in the database, the backup and the .pallino front matter): text, or a reusable
+ * Markdown template. Any other type read (the "list" and "bookmark" of earlier versions, or one this version doesn't
+ * know) is a note, its text as it was.
  */
 enum class NoteType {
-    Note, List, Template, Bookmark;
+    Note, Template;
 
-    /** As written in the database and in files: "note", "list", "template", "bookmark". */
+    /** As written in the database and in files: "note", "template". */
     val key: String get() = name.lowercase()
 
     companion object {

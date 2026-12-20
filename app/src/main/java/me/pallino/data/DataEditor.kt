@@ -11,24 +11,18 @@ import me.pallino.logic.DayFilter
 import me.pallino.logic.NO_PRIORITY
 import me.pallino.logic.NoteFilters
 import me.pallino.logic.projects.ProjectIconKeys
-import me.pallino.logic.NoteKind
-import me.pallino.logic.notesTab
 import me.pallino.logic.NotePin
 import me.pallino.logic.NoteContent
 import me.pallino.logic.TaskFilters
 import me.pallino.logic.noteProjectToken
 import me.pallino.logic.withTagsWritten
 import me.pallino.logic.notes.titleFollowingText
-import me.pallino.logic.notes.hasAutoTitle
-import me.pallino.logic.bookmarks.BookmarkMarkdown
 import me.pallino.logic.writtenTags
 import me.pallino.logic.projectNameFrom
 import me.pallino.logic.stripProjects
 import me.pallino.logic.focusContextOf
 import me.pallino.logic.isYours
-import me.pallino.logic.toggleTodoLine
 import me.pallino.logic.notes.tickedTodo
-import me.pallino.logic.sinkDone
 import me.pallino.logic.timeOf
 import me.pallino.data.tasks.Proposed
 import me.pallino.logic.notes.fillTemplateDates
@@ -49,8 +43,6 @@ import me.pallino.logic.tasks.epochDay
 import java.util.Locale
 import me.pallino.data.calendar.CalendarId
 import org.json.JSONArray
-import org.json.JSONObject
-import me.pallino.logic.notes.writtenText
 import me.pallino.logic.notes.TASK_REF_OPEN
 import me.pallino.logic.notes.taskRefOf
 import me.pallino.logic.notes.withRefRetitled
@@ -173,8 +165,6 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
     private var navigationState = NavigationPreferences()
     private var noteFiltersState = NoteFilters()
     private var savedNoteFiltersState = SavedNoteFilters()
-    /** The filters of the tab of Notes not shown, as it was left (none yet: any). */
-    private var otherNotesTabState: NoteFilters? = null
     private var overviewSpaceState: SpaceId? = null
     private var taskFiltersState = TaskFilters()
 
@@ -235,7 +225,6 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
         if (chosen != overviewSpaceState) {
             taskFilters = taskFiltersState.forOtherSpace(toAll = chosen == null)
             noteFilters = noteFiltersState.forOtherSpace(toAll = chosen == null)
-            otherNotesTabState?.let { otherNotesTab = it.forOtherSpace(toAll = chosen == null) }
         }
         overviewSpace = chosen
         if (chosen != null) {
@@ -514,31 +503,8 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
             persistence?.setSetting("savedNoteFilters", v.encode())
         }
 
-    /** The filters of the tab of Notes not shown, kept for when it is shown again. */
-    private var otherNotesTab: NoteFilters?
-        get() = otherNotesTabState
-        set(v) {
-            otherNotesTabState = v
-            persistence?.setSetting("notesOtherTab", v?.let(::encodeTabFilters).orEmpty())
-        }
-
-    /**
-     * Notes shows [tab] (bookmarks, or the notes for any other kind): each tab has filters of its own, those of the one
-     * left are kept for when it comes back. The project, the menu's choice, stays.
-     */
-    fun showNotesTab(tab: NoteKind) {
-        val now = noteFiltersState
-        if (notesTab(now.kind) == notesTab(tab)) {
-            if (now.kind != notesTab(tab)) noteFilters = now.copy(kind = notesTab(tab))
-            return
-        }
-        val left = otherNotesTabState
-        otherNotesTab = now.leaving
-        noteFilters = now.inTab(tab, left)
-    }
-
     private fun noteFilterSettings() = mapOf(
-        "notesKind" to noteFiltersState.kind.name, "notesPin" to noteFiltersState.pin.name,
+        "notesPin" to noteFiltersState.pin.name,
         "notesProject" to choice(noteFiltersState.project), "notesTag" to choice(noteFiltersState.tag),
         "notesContent" to noteFiltersState.content.name,
     )
@@ -740,14 +706,13 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
         spaceDotsState = get("sharedSpaceNavigation") == "true"
         pullToSearchState = get("pullToSearch") != "false"
         speechLanguageState = get("speechLanguage").orEmpty()
+        // "notesKind" and "notesOtherTab", Notes' tabs of notes and bookmarks until bookmarks went, aren't read any more
         noteFiltersState = NoteFilters(
-            kind = NoteKind.entries.firstOrNull { it.name == get("notesKind") } ?: NoteKind.Any,
             pin = NotePin.entries.firstOrNull { it.name == get("notesPin") } ?: NotePin.Any,
             project = choiceOf(get("notesProject")), tag = choiceOf(get("notesTag")),
             content = NoteContent.entries.firstOrNull { it.name == get("notesContent") } ?: NoteContent.Any,
         )
         savedNoteFiltersState = SavedNoteFilters.read(get("savedNoteFilters"))
-        otherNotesTabState = decodeTabFilters(get("notesOtherTab"))
         overviewSpaceState = get("tasksSpace")?.takeIf { it.isNotEmpty() }?.let(::SpaceId)?.takeIf { spaceOf(it) != null }
         val none = TaskFilters()
         taskFiltersState = TaskFilters(
@@ -829,7 +794,6 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
         put("tasksSpace", overviewSpaceState?.value.orEmpty())
         putAll(noteFilterSettings())
         put("savedNoteFilters", savedNoteFiltersState.encode())
-        put("notesOtherTab", otherNotesTabState?.let(::encodeTabFilters).orEmpty())
         putAll(navigationState.settings())
         put("recentSearches", JSONArray(recentSearchesState).toString())
     }
@@ -1434,16 +1398,13 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
         val i = notes.indexOfFirst { it.id == id }
         if (i < 0) return
         val n = withTagsWritten(notes[i])
-        val bookmark = n.type == NoteType.Bookmark && BookmarkMarkdown.read(n.body) != null
-        val writtenBody = n.writtenText
-        val writtenTitle = if (bookmark && hasAutoTitle(n)) "" else n.title
-        val tags = writtenTags(n.tags, writtenTitle, writtenBody)
-        val token = noteProjectToken(writtenTitle + "\n" + writtenBody)
+        val tags = writtenTags(n.tags, n.title, n.body)
+        val token = noteProjectToken(n.title + "\n" + n.body)
         val project = token?.let { resolveProject(n.space, it) }
         // a space with no room for it: "&name" stays in the text, so what was written isn't lost and can be tried again
         val strip: (String) -> String = if (token != null && project == null) { it -> it } else ::stripProjects
-        val title = if (bookmark && writtenTitle.isEmpty()) n.title else strip(n.title).ifBlank { n.title.trim() }
-        val body = if (bookmark) BookmarkMarkdown.withNotes(n.body, strip(writtenBody)) else strip(n.body)
+        val title = strip(n.title).ifBlank { n.title.trim() }
+        val body = strip(n.body)
         notes[i] = fit(n.copy(title = title, body = body, tags = tags, projectId = project?.id ?: n.projectId))
         saveNotes()
     }
@@ -1474,9 +1435,8 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
             if (task(ref.id) != null) toggleTask(ref.id) else updateNote(n.copy(body = withRefUnlinked(n.body, ref.id, done = true)))
             return
         }
-        // in a list note, a ticked item goes to the bottom; in a note, in a list that keeps them there (done-last)
-        val body = if (n.type == NoteType.List) sinkDone(toggleTodoLine(n.body, line)) else tickedTodo(n.body, line)
-        updateNote(n.copy(body = body))
+        // in a list that keeps them there (done-last), a ticked item goes to the bottom
+        updateNote(n.copy(body = tickedTodo(n.body, line)))
     }
 
     /** Saves a change to a note; a title taken from its text, left as it was, is taken from the new text ([titleFollowingText]). */
@@ -1485,7 +1445,7 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
         saveNotes()
     }
 
-    /** Puts a note (or a list) in the archive, or back in Notes with false; the rest stays as it is, its pin too. */
+    /** Puts a note in the archive, or back in Notes with false; the rest stays as it is, its pin too. */
     fun archiveNote(id: NoteId, archived: Boolean = true) = archiveNotes(listOf(id), archived)
 
     /** [archiveNote] for several at once, saved together. */
@@ -2078,13 +2038,6 @@ internal inline fun <T> MutableList<T>.changeFirst(match: (T) -> Boolean, change
     this[i] = change(this[i])
     return true
 }
-
-/** The filters of a tab of Notes as a setting: as a filter is kept ([SavedNoteFilters]), the project left out. */
-private fun encodeTabFilters(f: NoteFilters): String = SavedNoteFilters.encodeFilters(f).toString()
-
-/** What [encodeTabFilters] wrote; empty or unreadable is none. */
-private fun decodeTabFilters(text: String?): NoteFilters? =
-    text?.takeIf { it.isNotBlank() }?.let { runCatching { SavedNoteFilters.decodeFilters(JSONObject(it)) }.getOrNull() }
 
 /** In AiStep's order, so the same choice is always saved the same way. */
 private fun encodeAiSteps(steps: Set<AiStep>) = AiStep.entries.filter { it in steps }.joinToString(",") { it.name }

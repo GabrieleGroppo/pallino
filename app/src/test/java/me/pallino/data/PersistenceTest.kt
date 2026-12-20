@@ -239,16 +239,6 @@ class PersistenceTest {
     }
 
     @Test
-    fun aListStaysAListAfterARestart() {
-        val a = demoStore(db())
-        val list = a.addNote(Note(NoteId(""), sid(0), "Shopping", "- [ ] milk\n- [ ] bread", type = NoteType.List))
-        val text = a.addNote(Note(NoteId(""), sid(0), "Thoughts", "- [ ] milk"))
-        val b = editor(db())
-        assertEquals(NoteType.List, b.note(list.id)!!.type)
-        assertEquals(NoteType.Note, b.note(text.id)!!.type)
-    }
-
-    @Test
     fun remindersSurviveARestart() {
         val a = editor(db())
         val at = java.time.LocalDateTime.now().plusDays(1).withHour(9).withMinute(0).withSecond(0).withNano(0)

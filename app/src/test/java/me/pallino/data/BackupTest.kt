@@ -98,7 +98,7 @@ class BackupTest {
         val clients = a.addProject(work, "Clients")
         a.addPlace("Office")
         val sub = a.addSubtask(a.tasks.first { it.parentId == null }.id, Task(tid(0), sid(0), "Child", day = inDays(0), reminders = listOf(Reminder.Before(10))))!!
-        val list = a.addNote(Note(NoteId(""), sid(0), "Shopping", "- milk\n- bread", type = NoteType.List))
+        val list = a.addNote(Note(NoteId(""), sid(0), "Shopping", "- milk\n- bread"))
         val text = Backup.write(a)
         assertTrue(Backup.isBackup(text))
 
@@ -112,7 +112,7 @@ class BackupTest {
         assertEquals(sub.parentId, reopened.task(sub.id)?.parentId)
         assertEquals(listOf(Reminder.Before(10)), reopened.task(sub.id)?.reminders)
         assertEquals(demoNotes().map { it.id }.toSet() + list.id, reopened.notes.map { it.id }.toSet())
-        assertEquals(NoteType.List, reopened.note(list.id)!!.type)
+        assertEquals(NoteType.Note, reopened.note(list.id)!!.type)
         assertEquals(NoteType.Note, reopened.note(NOTE_THESIS)!!.type)
         assertEquals(a.tasks.map { it.noteId }, reopened.tasks.map { it.noteId })
         assertFalse(reopened.showKeyboardBar)
@@ -249,7 +249,7 @@ class BackupTest {
         val made = java.time.Instant.parse("2026-11-05T13:07:00Z")
         val s = editor(clock = java.time.Clock.fixed(made, java.time.ZoneOffset.UTC))
         // a new note is made now, whatever it was copied from
-        val n = s.addNote(Note(NoteId(""), sid(0), "Groceries", "- [ ] milk", type = NoteType.List, createdAt = java.time.Instant.EPOCH))
+        val n = s.addNote(Note(NoteId(""), sid(0), "Groceries", "- [ ] milk", createdAt = java.time.Instant.EPOCH))
         assertEquals(made, n.createdAt)
         val text = Backup.write(s)
         assertEquals(made, Backup.read(text).notes.single { it.id == n.id }.createdAt)

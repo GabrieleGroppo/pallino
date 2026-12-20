@@ -5,9 +5,7 @@ import me.pallino.data.NoteId
 import me.pallino.data.NoteType
 import me.pallino.data.ProjectId
 import me.pallino.data.SpaceId
-import me.pallino.data.bookmarks.BookmarkPreview
 import me.pallino.data.notes.NoteHeader
-import me.pallino.logic.bookmarks.BookmarkMarkdown
 import me.pallino.logic.notes.Block
 import me.pallino.logic.notes.cardBlocks
 import me.pallino.logic.notes.noteHeader
@@ -34,30 +32,17 @@ data class NoteCardUi(
     val links: Map<String, String> = emptyMap(),
     /** Every #tag written in it ([filterTags]). */
     val tags: List<String> = emptyList(),
-    /** A list with ticks: how many are ticked, of how many. */
-    val progress: Pair<Int, Int>? = null,
-    /** A bookmark's site: shown instead of the blocks. */
-    val bookmark: BookmarkPreview? = null,
     val createdAt: Instant? = null,
 ) {
     val isTemplate: Boolean get() = type == NoteType.Template
 }
 
-/**
- * [n]'s card, from what its text gives ([NoteHeader]): the start of its text, its tags, its to-dos. A list with ticks
- * (or nothing written yet) shows how many are ticked.
- */
-fun noteCardUi(n: NoteHeader): NoteCardUi {
-    val bookmark = if (n.type == NoteType.Bookmark) BookmarkMarkdown.read(n.preview) else null
-    return NoteCardUi(
-        id = n.id, space = n.space, project = n.projectId, title = n.title, type = n.type, pinned = n.pinned, archived = n.archived,
-        blocks = if (bookmark != null) emptyList() else cardBlocks(n.preview, titleLine = null),
-        links = if (bookmark != null) emptyMap() else noteReferences(n.preview).links,
-        tags = n.filterTags,
-        progress = if (n.type == NoteType.List && (n.todoTotal > 0 || n.preview.isBlank())) n.todoDone to n.todoTotal else null,
-        bookmark = bookmark, createdAt = n.createdAt,
-    )
-}
+/** [n]'s card, from what its text gives ([NoteHeader]): the start of its text and its tags. */
+fun noteCardUi(n: NoteHeader): NoteCardUi = NoteCardUi(
+    id = n.id, space = n.space, project = n.projectId, title = n.title, type = n.type, pinned = n.pinned, archived = n.archived,
+    blocks = cardBlocks(n.preview, titleLine = null), links = noteReferences(n.preview).links, tags = n.filterTags,
+    createdAt = n.createdAt,
+)
 
 /** [n]'s card, its text read now: for what has the whole note at hand (Search). */
 fun noteCardUi(n: Note): NoteCardUi = noteCardUi(noteHeader(n))

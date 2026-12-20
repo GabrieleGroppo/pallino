@@ -18,6 +18,10 @@ Tests, docs, refactors and CI get no line.
 
 ## [Unreleased]
 
+### Breaking
+
+- Bookmarks and the old list type are gone: Add writes tasks and notes, Notes has no Bookmarks tab, and Pallino no longer appears when sharing a link. Existing bookmarks and lists become notes with their text unchanged, also from older backups and files.
+
 ### Changed
 
 - Tidy now uses the same rules as the optional Kotlin engine on the web to compare the AI answer with what you wrote and rebuild the editable preview in Add.

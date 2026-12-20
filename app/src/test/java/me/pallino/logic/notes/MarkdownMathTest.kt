@@ -8,7 +8,6 @@ import me.pallino.data.sid
 import me.pallino.logic.NoteStats
 import me.pallino.ui.notes.continueLists
 import me.pallino.logic.extractTasks
-import me.pallino.logic.listItems
 import me.pallino.logic.mergeNotes
 import me.pallino.logic.noteProjectToken
 import me.pallino.logic.noteTags
@@ -106,11 +105,6 @@ class MarkdownMathTest {
     @Test
     fun aCommentInAFormulaIsPartOfIt() {
         assertEquals("a <!-- b --> c", parseBlocks("\$\$\na <!-- b --> c\n\$\$").single().text)
-    }
-
-    @Test
-    fun aListNoteReadsEachLineAsAnItem() {
-        assertEquals(listOf("\$\$", "x", "\$\$"), listItems("\$\$\nx\n\$\$").map { it.text })
     }
 
     @Test

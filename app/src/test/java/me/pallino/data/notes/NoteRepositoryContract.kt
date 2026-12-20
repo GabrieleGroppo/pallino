@@ -25,7 +25,7 @@ abstract class NoteRepositoryContract {
     @Test fun aListReadsTheNotesWithoutTheirTextButWithWhatItGives() = runBlocking {
         val notes = repository()
         val heavy = notes.add(Note(NoteId(""), sid(0), "Analisi", heavyMath(150) + "\n#maths #exam #week #more"))
-        val list = notes.add(Note(NoteId(""), sid(0), "Shopping", "- [x] bread\n- [ ] milk", type = NoteType.List))
+        val list = notes.add(Note(NoteId(""), sid(0), "Shopping", "- [x] bread\n- [ ] milk"))
         val headers = notes.observeNoteHeaders().first()
         assertEquals(listOf(list.id, heavy.id), headers.map { it.id })
         val h = headers.last()

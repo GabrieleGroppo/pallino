@@ -15,7 +15,7 @@ import org.robolectric.annotation.Config
 @Config(sdk = [35])
 class NoteFiltersPersistenceTest {
     private val context: Context get() = ApplicationProvider.getApplicationContext()
-    private val filters = NoteFilters(NoteKind.Bookmarks, NotePin.Pinned, NO_PROJECT, NO_TAG, NoteContent.Open)
+    private val filters = NoteFilters(NotePin.Pinned, NO_PROJECT, NO_TAG, NoteContent.Open)
 
     @Test fun spaceAndFiltersSurviveARestartAndABackup() {
         val a = editor(testPersistence(context))
@@ -60,7 +60,7 @@ class NoteFiltersPersistenceTest {
         assertEquals(sid(0), store.overviewSpace)
         val settings = Backup.read(Backup.write(store)).settings!!
         assertEquals(sid(0).value, settings["tasksSpace"])
-        assertEquals("Bookmarks", settings["notesKind"])
+        assertEquals("Pinned", settings["notesPin"])
         store.deleteSpace(sid(0), moveTo = sid(1))
         assertNull(store.overviewSpace)
     }

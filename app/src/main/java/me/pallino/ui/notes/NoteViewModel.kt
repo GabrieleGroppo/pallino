@@ -1,6 +1,5 @@
 package me.pallino.ui.notes
 
-import me.pallino.logic.notes.listAsNote
 import me.pallino.data.settings.SettingsRepository
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -9,7 +8,6 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import me.pallino.AppContainer
 import me.pallino.data.Note
 import me.pallino.data.NoteId
-import me.pallino.data.NoteType
 import me.pallino.data.Project
 import me.pallino.data.ProjectId
 import me.pallino.data.Space
@@ -34,7 +32,6 @@ import me.pallino.logic.notes.NoteExtraction
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.ensureActive
 import me.pallino.logic.autoTitle
-import me.pallino.logic.clearDone
 import me.pallino.logic.notePallino
 import me.pallino.logic.similarNotes
 import me.pallino.logic.withTagsWritten
@@ -69,8 +66,6 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import me.pallino.logic.notes.writtenText
-import me.pallino.logic.notes.writtenTitle
 import me.pallino.logic.notes.imageLine
 import me.pallino.logic.notes.imageFiles
 import me.pallino.data.attachments.Picture
@@ -122,8 +117,7 @@ data class NoteUiState(
     val titleFromText: String = "",
     /**
      * The note as it is shown and edited: with the tags older versions kept apart written in it ([withTagsWritten]);
-     * [shownTitle] is what Rename's field, or a list's title over its items, holds (empty when the name is taken from the
-     * text). Read off the main thread.
+     * [shownTitle] is what Rename's field holds (empty when the name is taken from the text). Read off the main thread.
      */
     val shown: Note? = null,
     val shownTitle: String = "",
@@ -131,17 +125,16 @@ data class NoteUiState(
     val pictures: Map<String, Picture> = emptyMap(),
     /** Where the cursor was left in the note, on this phone: writing goes on from there. */
     val cursor: NoteCursor? = null,
-    /** How the page shows the note, chosen on this phone or its kind's; null until it is read. */
+    /** How the page shows the note, chosen on this phone or else written in, Live; null until it is read. */
     val mode: NoteMode? = null,
 )
 
 sealed interface NoteAction {
     /**
-     * The text was changed in the editor; a name taken from the text follows it. A list has its [title] over its items
-     * too, as its field holds it: left empty, it is taken from the items. Kept as a draft and saved after a pause in
-     * writing ([SAVE_PAUSE_MS]), or at once before anything else is done with the note.
+     * The text was changed in the editor; a name taken from the text follows it. Kept as a draft and saved after a
+     * pause in writing ([SAVE_PAUSE_MS]), or at once before anything else is done with the note.
      */
-    data class Edited(val body: String, val title: String? = null) : NoteAction
+    data class Edited(val body: String) : NoteAction
     /**
      * The note's name, from its menu: what it is called where it is named (its file, Search, a task's note), never
      * shown over its text. Left empty, it is taken from the text again and follows it.
@@ -161,8 +154,6 @@ sealed interface NoteAction {
     data class Archive(val archived: Boolean) : NoteAction
     data class ProjectPicked(val project: ProjectId?) : NoteAction
     data class TodoToggled(val line: Int) : NoteAction
-    /** Takes the ticked items out of a list, with Undo. */
-    data object ClearDone : NoteAction
     data object Delete : NoteAction
     data object ExtractTasks : NoteAction
     data object ExtractWithRules : NoteAction
@@ -174,12 +165,6 @@ sealed interface NoteAction {
     /** A task there was already was put in the note: one that belonged to no note belongs to this one now. */
     data class TaskAttached(val task: TaskId) : NoteAction
 }
-
-/**
- * How a note opens when no mode was chosen for it: a text written in, rendered as it is typed; a list and a bookmark
- * read, as their previews are what they are opened for (ticking items, the page a link goes to).
- */
-fun modeOf(note: Note): NoteMode = NoteMode(locked = note.type == NoteType.List || note.type == NoteType.Bookmark)
 
 /** How long writing stops before what is written is saved. */
 const val SAVE_PAUSE_MS = 300L
@@ -226,11 +211,8 @@ class NoteViewModel(
     private var extractionJob: Job? = null
     private val placeNames = MutableStateFlow<List<String>>(emptyList())
 
-    /**
-     * What is written and not saved yet: the text (the name follows it, when it is taken from it), and a list's title
-     * field as it is (empty: taken from the items; null: not a list).
-     */
-    private data class Draft(val body: String, val title: String?)
+    /** What is written and not saved yet: the text (the name follows it, when it is taken from it). */
+    private data class Draft(val body: String)
     private val draft = MutableStateFlow<Draft?>(null)
     private val saving = Mutex()
 
@@ -241,7 +223,7 @@ class NoteViewModel(
     /** Where it moved to and isn't kept yet. */
     private val cursorMoved = MutableStateFlow<NoteCursor?>(null)
 
-    /** The mode chosen for the note ([Chosen.mode] null: none, its kind's); null until it is read. */
+    /** The mode chosen for the note ([Chosen.mode] null: none, written in); null until it is read. */
     private class Chosen(val mode: NoteMode?)
     private val chosen = MutableStateFlow(if (modes == null) Chosen(null) else null)
 
@@ -251,11 +233,6 @@ class NoteViewModel(
         viewModelScope.launch { draft.filterNotNull().debounce(SAVE_PAUSE_MS).collect { saveDraft() } }
         viewModelScope.launch { cursors?.read(id)?.let { kept -> if (cursor.value == null && lastCursor == null) cursor.value = kept } }
         viewModelScope.launch { modes?.read(id).let { kept -> if (chosen.value == null) chosen.value = Chosen(kept) } }
-        // a list opened becomes a note, once
-        viewModelScope.launch {
-            val n = notes.getNote(id) ?: return@launch
-            if (n.type == NoteType.List) notes.update(listAsNote(n))
-        }
         // the cursor too, after a pause
         viewModelScope.launch { cursorMoved.filterNotNull().debounce(SAVE_PAUSE_MS).collect { keepCursor(it) } }
     }
@@ -280,11 +257,8 @@ class NoteViewModel(
             withContext(compute) { similarNotes(n, others, limit = 50) }
         }
 
-    /**
-     * The note, read once for the page and for what its text gives. A list (type List, made when Notes had lists of
-     * their own) is shown as a note ([listAsNote]), and saved as one as soon as it is opened.
-     */
-    private val theNote = notes.observeNote(id).map { it?.let(::listAsNote) }
+    /** The note, read once for the page and for what its text gives. */
+    private val theNote = notes.observeNote(id)
         .shareIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), replay = 1)
 
     /**
@@ -350,7 +324,8 @@ class NoteViewModel(
             similar = alike, templates = templates, tags = a.tags, candidates = proposed.proposals,
             extracting = proposed.busy, extractingInCloud = proposed.busy && proposed.inCloud, extractionProblem = proposed.problem,
             extractionStale = proposed.source != null && proposed.source != note, placeNames = knownPlaces, pictures = a.pictures,
-            cursor = a.cursor, mode = a.chosen?.let { it.mode ?: modeOf(note) },
+            // with no mode chosen for it, a note opens written in, rendered as it is typed
+            cursor = a.cursor, mode = a.chosen?.let { it.mode ?: NoteMode(locked = false) },
         ).withText(note, long?.takeIf { it.note == note } ?: if (note.body.length <= READ_APART_CHARS) fromText(note) else null)
     }.flowOn(compute).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), NoteUiState())
 
@@ -372,10 +347,10 @@ class NoteViewModel(
     private class FromText(val note: Note, val fromText: String, val shown: Note, val shownTitle: String)
 
     private fun fromText(note: Note): FromText {
-        val fromText = autoTitle(note.type, note.body)
+        val fromText = autoTitle(note.body)
         val shown = withTagsWritten(note)
         // the tags older versions kept apart go at the end: the name the text gives is the same
-        val shownFromText = if (shown.body == note.body) fromText else autoTitle(shown.type, shown.body)
+        val shownFromText = if (shown.body == note.body) fromText else autoTitle(shown.body)
         return FromText(note, fromText, shown, if (shown.title == shownFromText) "" else shown.title)
     }
 
@@ -385,19 +360,12 @@ class NoteViewModel(
 
     /**
      * Saves the draft, if there is one, on [compute]: a name taken from the text follows it (the repository keeps it in
-     * step), a list's title left empty is taken from its items, the #tags written (one taken out of the text leaves the
-     * note). True if it saved.
+     * step), the #tags written (one taken out of the text leaves the note). True if it saved.
      */
     private suspend fun saveDraft(): Boolean = saving.withLock {
         val d = draft.value ?: return@withLock false
         val n = note ?: return@withLock false
-        val edited = withContext(compute) {
-            val title = d.title ?: n.writtenTitle
-            n.copy(
-                title = if (d.title == null) n.title else d.title.ifBlank { autoTitle(n.type, d.body) }, body = d.body,
-                tags = writtenTags(n.tags, title, writtenText(n.type, d.body)),
-            )
-        }
+        val edited = withContext(compute) { n.copy(body = d.body, tags = writtenTags(n.tags, n.title, d.body)) }
         notes.update(edited)
         // written again meanwhile, it waits for its own pause
         draft.compareAndSet(d, null)
@@ -416,11 +384,11 @@ class NoteViewModel(
     fun onAction(action: NoteAction) {
         if (note == null) return
         when (action) {
-            is NoteAction.Edited -> draft.value = Draft(action.body, action.title)
+            is NoteAction.Edited -> draft.value = Draft(action.body)
             is NoteAction.Renamed -> afterSaving { n ->
                 // emptied, the name is the text's again, and follows it from now on
-                val name = action.name.trim().ifEmpty { autoTitle(n.type, n.body) }
-                if (name != n.title) notes.update(n.copy(title = name, tags = writtenTags(n.tags, name, n.writtenText)))
+                val name = action.name.trim().ifEmpty { autoTitle(n.body) }
+                if (name != n.title) notes.update(n.copy(title = name, tags = writtenTags(n.tags, name, n.body)))
             }
             NoteAction.SaveNow -> appScope.launch { saveDraft() }
             NoteAction.LookForSimilar -> lookForSimilar.value++
@@ -450,16 +418,6 @@ class NoteViewModel(
             is NoteAction.TaskAttached -> appScope.launch {
                 val t = tasks.getTask(action.task) ?: return@launch
                 if (t.noteId == null && note?.isTemplate == false) tasks.update(t.copy(noteId = id))
-            }
-            NoteAction.ClearDone -> afterSaving { n ->
-                // the tags of the items taken away leave with them; those kept apart by older versions are written first
-                val shown = withTagsWritten(n)
-                val body = clearDone(shown.body)
-                notes.update(shown.copy(body = body, tags = writtenTags(shown.tags, shown.title, body)))
-                messages.show("Done items cleared", "Undo") {
-                    notes.update(n)
-                    messages.show("Put back")
-                }
             }
             NoteAction.Delete -> afterSaving { n ->
                 val entry = notes.delete(id)
@@ -619,12 +577,7 @@ class NoteViewModel(
         return result.kept
     }
 
-    private fun what(n: Note) = when (n.type) {
-        NoteType.Template -> "Template"
-        NoteType.List -> "List"
-        NoteType.Bookmark -> "Bookmark"
-        NoteType.Note -> "Note"
-    }
+    private fun what(n: Note) = if (n.isTemplate) "Template" else "Note"
 
     companion object {
         /** [compute]: where the text is read (the title it gives, its tags, the similar notes). */

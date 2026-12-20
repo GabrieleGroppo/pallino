@@ -53,17 +53,13 @@ internal class FilterSaving(
     val saved: List<SavedNoteFilter> = emptyList(), val applied: SavedNoteFilter? = null, val onAction: (NotesAction) -> Unit = {},
 )
 
-/**
- * The same choices and feedback as Tasks, with fields that belong to notes; with [saving], they can be kept. In a [tab]
- * of Notes the tab is the type: the bookmarks' filters have no checklists to look at, Reset keeps the tab.
- */
+/** The same choices and feedback as Tasks, with fields that belong to notes; with [saving], they can be kept. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun NoteFiltersSheet(
     filters: NoteFilters, projects: List<Project>, tags: List<String>, space: Space?, count: Int,
-    onChange: (NoteFilters) -> Unit, onDismiss: () -> Unit, saving: FilterSaving? = null, tab: NoteKind? = null,
+    onChange: (NoteFilters) -> Unit, onDismiss: () -> Unit, saving: FilterSaving? = null,
 ) {
-    val bookmarks = tab == NoteKind.Bookmarks
     var naming by rememberSaveable { mutableStateOf(false) }
     val accent = space?.main ?: Ink.Accent
     val onAccent = if (space == null) Ink.OnAccent else Color.White
@@ -71,22 +67,21 @@ internal fun NoteFiltersSheet(
         Column(Modifier.fillMaxWidth().heightIn(max = 650.dp).navigationBarsPadding().padding(start = 24.dp, end = 24.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(20.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Filters" + if (bookmarks) " · Bookmarks" else "", color = Ink.Text, fontSize = 22.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
-                Pill(onClick = { onChange(NoteFilters(kind = tab ?: NoteKind.Any)) }, background = Color.Transparent) { Text("Reset", color = Ink.Text) }
+                Text("Filters", color = Ink.Text, fontSize = 22.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+                Pill(onClick = { onChange(NoteFilters()) }, background = Color.Transparent) { Text("Reset", color = Ink.Text) }
             }
             Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(20.dp)) {
                 if (saving != null) SavedFiltersChoice(saving.saved, saving.applied, saving.names, accent, onAccent, saving.onAction)
-                if (tab == null) FilterChoices("Type", NoteKind.entries.map { it.label to it }, filters.kind, accent, onAccent) { onChange(filters.copy(kind = it)) }
                 FilterChoices("Pinned", NotePin.entries.map { it.label to it }, filters.pin, accent, onAccent) { onChange(filters.copy(pin = it)) }
                 FilterChoices("Project", listOf("Any" to null, "No project" to NO_PROJECT) + projects.map { it.name to it.id.value },
                     filters.project, accent, onAccent) { onChange(filters.copy(project = it)) }
                 FilterChoices("Tags", listOf("Any" to null, "No tags" to NO_TAG) + tags.map { "#$it" to it },
                     filters.tag, accent, onAccent) { onChange(filters.copy(tag = it)) }
-                if (!bookmarks) FilterChoices("Content", NoteContent.entries.map { it.label to it }, filters.content, accent, onAccent) { onChange(filters.copy(content = it)) }
+                FilterChoices("Content", NoteContent.entries.map { it.label to it }, filters.content, accent, onAccent) { onChange(filters.copy(content = it)) }
             }
-            val show = "Show $count " + if (bookmarks) { if (count == 1) "bookmark" else "bookmarks" } else if (count == 1) "note" else "notes"
-            // what is kept isn't the project, nor the tab: with nothing else chosen there is nothing to keep
-            val canSave = saving != null && !saving.already && (if (tab != null) filters.anyInTab else filters.copy(project = null).any)
+            val show = "Show $count " + if (count == 1) "note" else "notes"
+            // what is kept isn't the project: with nothing else chosen there is nothing to keep
+            val canSave = saving != null && !saving.already && filters.anyBesidesProject
             // in Notes Save filter is always there, where a filter is made: off until there is something to keep
             if (saving == null) Pill(onClick = onDismiss, background = accent, height = 52.dp, modifier = Modifier.fillMaxWidth()) {
                 Text(show, color = onAccent, fontSize = 16.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(horizontal = 12.dp))
@@ -96,7 +91,7 @@ internal fun NoteFiltersSheet(
             }
         }
     }
-    if (naming && saving != null) FilterNameDialog("Save filter", (if (tab != null) filters.copy(kind = NoteKind.Any) else filters).suggestedName(), saving.names, replaces = true, onDismiss = { naming = false }) {
+    if (naming && saving != null) FilterNameDialog("Save filter", filters.suggestedName(), saving.names, replaces = true, onDismiss = { naming = false }) {
         naming = false
         saving.onSave(it)
         onDismiss()

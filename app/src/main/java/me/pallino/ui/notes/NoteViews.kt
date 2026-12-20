@@ -46,7 +46,6 @@ import androidx.compose.ui.unit.sp
 import me.pallino.data.NoteId
 import me.pallino.data.Space
 import me.pallino.data.SpaceId
-import me.pallino.data.NoteType
 import me.pallino.logic.notes.BlockKind
 import me.pallino.logic.notes.isDiagram
 import me.pallino.logic.notes.References
@@ -58,7 +57,6 @@ import me.pallino.ui.notes.calloutLook
 import me.pallino.ui.notes.calloutTitle
 import me.pallino.ui.notes.markdownText
 import me.pallino.ui.notes.quoteLines
-import me.pallino.ui.bookmarks.BookmarkWebPreview
 import me.pallino.ui.notes.CardPicture
 import me.pallino.ui.AppIcons
 
@@ -88,11 +86,9 @@ fun NoteCard(
     date: String? = null, onClick: () -> Unit,
 ) {
     val c = space
-    val bookmark = n.bookmark
     val blocks = n.blocks
     val refs = remember(n.links) { if (n.links.isEmpty()) References.None else References(n.links) }
     val tags = n.tags
-    val progress = n.progress
     Box(
         Modifier
             .fillMaxWidth()
@@ -113,19 +109,12 @@ fun NoteCard(
             .padding(start = 14.dp, end = 14.dp, top = 14.dp, bottom = 12.dp),
     ) {
         // the typeface of notes for its text; the space's name below keeps the app's. A note's name, never over its
-        // text, is what TalkBack calls it; a list has its title over its items
-        val titled = n.type == NoteType.List
-        Column(if (titled) Modifier else Modifier.semantics { contentDescription = n.title }) {
+        // text, is what TalkBack calls it
+        Column(Modifier.semantics { contentDescription = n.title }) {
             ProvideTextStyle(TextStyle(fontFamily = NoteFamily)) {
-                if (titled) {
-                    Text(n.title, color = c.onCard, fontSize = 15.sp, fontWeight = FontWeight.Bold, lineHeight = 20.sp, modifier = Modifier.padding(end = 18.dp))
-                    TitleRule(c.onCard.copy(alpha = 0.18f), Modifier.padding(vertical = 6.dp))
-                }
-                if (bookmark != null) {
-                    BookmarkWebPreview(bookmark, c.onCard, compact = true)
-                } else if (blocks.isEmpty()) {
-                    // nothing written yet: its name, faint, so the card isn't blank (a list's is its title, above)
-                    if (!titled) Text(n.title, color = c.onCard.copy(alpha = 0.6f), fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(end = 18.dp))
+                if (blocks.isEmpty()) {
+                    // nothing written yet: its name, faint, so the card isn't blank
+                    Text(n.title, color = c.onCard.copy(alpha = 0.6f), fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(end = 18.dp))
                 } else Column(Modifier.padding(end = 18.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     val tasks = LocalNoteTasks.current
                     blocks.forEach { written ->
@@ -203,13 +192,10 @@ fun NoteCard(
                     if (date != null) NoteDate(date, c, Modifier.align(Alignment.CenterVertically))
                 }
             }
-            if (showSpace || project != null || progress != null) {
+            if (showSpace || project != null) {
                 Spacer(Modifier.height(10.dp))
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     NotePlace(c, showSpace, project, Modifier.weight(1f), projectIcon)
-                    progress?.let { (done, all) ->
-                        Text("$done/$all", color = c.onCard.copy(alpha = 0.8f), fontSize = 12.sp, fontWeight = FontWeight.Medium)
-                    }
                 }
             }
         }

@@ -176,26 +176,12 @@ class ColourAndSizeScreenTest {
         assertEquals(NotesLayout.List, app.store.notesLayout) // the default
         rule.waitForIdle()
         shot("notes_list_low")
-        val notes = rule.onAllNodesWithText("Notes").onFirst()
-        val bookmarks = rule.onNodeWithText("Bookmarks")
-        notes.assertIsSelected()
-        bookmarks.performClick()
-        until { rule.onAllNodesWithContentDescription("Thesis ideas").fetchSemanticsNodes().isEmpty() }
-        bookmarks.assertIsSelected()
-        shot("bookmarks_low")
-        notes.performClick()
-        described("Thesis ideas")
-        // The two chips start at the cards' edge. The gap stays the same after the last pin.
+        // The gap stays the same after the last pin.
         val density = app.resources.displayMetrics.density
         val library = rule.onNodeWithContentDescription("Library").fetchSemanticsNode().boundsInRoot
         val thesis = rule.onNodeWithContentDescription("Thesis ideas").fetchSemanticsNode().boundsInRoot
         val lab = rule.onNodeWithContentDescription("Lab").fetchSemanticsNode().boundsInRoot
         val algo = rule.onNodeWithContentDescription("Algorithms – midterm topics").fetchSemanticsNode().boundsInRoot
-        val notesChip = notes.fetchSemanticsNode().boundsInRoot
-        val bookmarksChip = bookmarks.fetchSemanticsNode().boundsInRoot
-        assertEquals(thesis.left, notesChip.left, 1f)
-        assertEquals(8f, (bookmarksChip.left - notesChip.right) / density, 1f)
-        assertTrue(bookmarksChip.right < thesis.right)
         assertTrue(library.height < thesis.height)
         assertEquals(8f, (thesis.top - library.bottom) / density, 1f)
         assertEquals(8f, (lab.top - thesis.bottom) / density, 1f)

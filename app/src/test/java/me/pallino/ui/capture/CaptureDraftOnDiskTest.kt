@@ -20,8 +20,6 @@ import me.pallino.data.capture.CaptureDraft
 import me.pallino.data.notes.NoteRepository
 import me.pallino.data.sid
 import me.pallino.data.tasks.TaskRepository
-import me.pallino.logic.ListStyle
-import me.pallino.ui.notes.ListDraft
 import me.pallino.ui.common.Messages
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -187,20 +185,13 @@ class CaptureDraftOnDiskTest {
     }
 
     @Test fun addOpensAsItWasLeft() = runTest {
-        val left = CaptureDraft(isNote = true, body = "Words", task = "Also a task", bookmarkUrl = "https://x.org", project = ProjectId("p"))
+        val left = CaptureDraft(isNote = true, body = "Words", task = "Also a task", project = ProjectId("p"))
         drafts.draft = left
         val state = model().draft
         assertEquals(left, state.saved())
         // one an earlier version left with a title: it leads the text, which is saved without one
         drafts.draft = left.copy(title = "Title")
         assertEquals(left.copy(body = "# Title\n\nWords"), model().draft.saved())
-    }
-
-    @Test fun aListLeftWhenAddHadListsComesBackAsANote() = runTest {
-        drafts.draft = CaptureDraft(isNote = true, isList = true, listTitle = "Shop", list = "- [x] milk\n  - [ ] oat\n- [ ] bread")
-        val state = model().draft
-        assertEquals(true to "# Shop\n\n- [x] milk\n  - [ ] oat\n- [ ] bread", state.isNote to state.body.text)
-        assertEquals(CaptureDraft(isNote = true, body = "# Shop\n\n- [x] milk\n  - [ ] oat\n- [ ] bread"), state.saved())
     }
 
     @Test fun wordsWrittenWhileItIsReadWin() = runTest {

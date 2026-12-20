@@ -8,7 +8,6 @@ import me.pallino.data.sid
 import me.pallino.logic.NoteStats
 import me.pallino.ui.notes.continueLists
 import me.pallino.logic.extractTasks
-import me.pallino.logic.listItems
 import me.pallino.logic.noteTitleFrom
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -65,7 +64,6 @@ class MarkdownStructureTest {
 
     @Test
     fun listsAndSubtasksStayOneStepDeep() {
-        assertEquals(listOf(0, 1, 1), listItems("- a\n  - b\n    - c").map { it.level })
         val note = Note(NoteId("n"), sid(0), "Move", "- [ ] Boxes\n  - [ ] Tape\n    - [ ] Scissors")
         assertEquals(listOf(null, 0, 0), extractTasks(note, emptyList()).map { it.parent })
     }

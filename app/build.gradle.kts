@@ -134,7 +134,6 @@ dependencies {
     implementation(project(":core"))
     implementation(libs.coil.compose)
     implementation(libs.coil.network)
-    implementation(libs.jsoup)
     // its tooling-preview would take all of Compose a version further than the library needs; the app has its own
     implementation(libs.latex.renderer) { exclude(group = "org.jetbrains.compose.ui", module = "ui-tooling-preview") }
     implementation(libs.latex.fonts.katex)

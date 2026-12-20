@@ -18,8 +18,9 @@ import me.pallino.logic.notes.imageFiles
  * Version 5 has ids for spaces and tasks; files up to version 4 (tasks by number, spaces by position) are read by
  * [LegacyBackup] and given ids by [LegacyMapper]. Version 6 adds the words of its note a task was extracted from
  * (`source`, only when there are some); a task from version 5 has none. Version 7 adds when a note was made
- * (`createdAt`, ISO-8601, only when it is known); a note from an older file has no date. Version 8 adds the
- * "bookmark" note type: all its web metadata remains Markdown in the existing body field.
+ * (`createdAt`, ISO-8601, only when it is known); a note from an older file has no date. Version 8 added the
+ * "bookmark" note type, its web link and page kept as Markdown in the body; bookmarks have gone since, and a
+ * "bookmark" (or a "list", of earlier versions) reads as a note with its text as it is.
  */
 object Backup {
     private const val FORMAT = "pallino-backup"

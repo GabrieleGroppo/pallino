@@ -9,7 +9,7 @@ import me.pallino.logic.filterTags
  * The version of the rules [noteDerived] follows ([previewSource], the to-dos, the title's heading, the tags): raised
  * when one of them changes, so that what was worked out with the old one is worked out again.
  */
-const val NOTE_DERIVED_VERSION = 1
+const val NOTE_DERIVED_VERSION = 2 // 2: no bookmark reads only its notes, no list keeps its title over its text
 
 /**
  * What a list of notes needs of a note's text, worked out once when the note is saved, so that the list doesn't read

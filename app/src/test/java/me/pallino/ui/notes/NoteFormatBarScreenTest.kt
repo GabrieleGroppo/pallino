@@ -13,7 +13,6 @@ import androidx.compose.ui.test.performTextInputSelection
 import androidx.compose.ui.text.TextRange
 import me.pallino.data.Note
 import me.pallino.data.NoteId
-import me.pallino.data.NoteType
 import me.pallino.data.TestData
 import me.pallino.ui.NoteDetailScreen
 import me.pallino.ui.Toaster
@@ -56,14 +55,5 @@ class NoteFormatBarScreenTest {
         // and it is saved
         rule.lockNote()
         rule.waitUntil(5_000) { data.body(note.id) == "Buy **milk**" }
-    }
-
-    @Test fun aListHasNoBarButItsOwnRow() {
-        val data = TestData()
-        val list = data.store.addNote(Note(NoteId.new(), data.store.spaces.first().id, "Shopping", "- [ ] Milk", type = NoteType.List))
-        rule.setContent { NoteDetailScreen(data, list.id, Toaster(), onBack = {}) }
-        rule.startWriting()
-        rule.onNodeWithContentDescription("Formatting").assertDoesNotExist()
-        rule.onNodeWithContentDescription(LOCK).assertExists()
     }
 }
