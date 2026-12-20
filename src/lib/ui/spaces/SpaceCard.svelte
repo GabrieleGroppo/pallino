@@ -15,10 +15,8 @@
 		space,
 		projects,
 		locked = false,
-		first,
-		last,
+		only,
 		onsave,
-		onmove,
 		ondelete,
 		onaddperson,
 		oneditperson,
@@ -33,10 +31,9 @@
 		projects: Project[];
 		/** Another account's: its name, colour and what matters are its owner's, and it isn't deleted here. */
 		locked?: boolean;
-		first: boolean;
-		last: boolean;
+		/** The only space: it isn't deleted. */
+		only: boolean;
 		onsave: (patch: Partial<Space>) => Promise<boolean>;
-		onmove: (by: -1 | 1) => void;
 		ondelete: () => void;
 		onaddperson: (name: string) => void;
 		oneditperson: (person: Person) => void;
@@ -186,13 +183,11 @@
 			</div>
 		</div>
 
-		<footer>
-			<button class="move" aria-label="Move up" title="Move up" disabled={first} onclick={() => onmove(-1)}><Icon name="chevronUp" size={20} /></button>
-			<button class="move" aria-label="Move down" title="Move down" disabled={last} onclick={() => onmove(1)}><Icon name="chevronDown" size={20} /></button>
-			{#if !locked}
-				<button class="delete" aria-label={`Delete ${space.name}`} disabled={first && last} onclick={ondelete}><Icon name="trash" size={18} />Delete space</button>
-			{/if}
-		</footer>
+		{#if !locked}
+			<footer>
+				<button class="delete" aria-label={`Delete ${space.name}`} disabled={only} onclick={ondelete}><Icon name="trash" size={18} />Delete space</button>
+			</footer>
+		{/if}
 	</div>
 </article>
 
@@ -426,18 +421,6 @@
 		padding-top: 16px;
 		border-top: 1px solid var(--line);
 	}
-	.move {
-		width: 42px;
-		height: 42px;
-		border: 0;
-		border-radius: 50%;
-		padding: 0;
-		background: var(--workspace-toolbar);
-		color: var(--text);
-		display: flex;
-		align-items: center;
-		justify-content: center;
-	}
 	.delete {
 		margin-left: auto;
 		height: 42px;
@@ -452,7 +435,6 @@
 		font-weight: 500;
 		font-size: 15px;
 	}
-	.move:disabled,
 	.delete:disabled {
 		opacity: 0.4;
 	}

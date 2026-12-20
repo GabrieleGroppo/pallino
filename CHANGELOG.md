@@ -18,7 +18,8 @@
 
 ### Changed
 
-- La barra laterale, il selettore degli spazi e il menu laterale del telefono lasciano il posto alla barra del percorso e alle cartelle. **S** apre *Spaces*, dove ogni spazio si apre, si modifica, si sposta e si elimina.
+- La barra laterale, il selettore degli spazi e il menu laterale del telefono lasciano il posto alla barra del percorso e alle cartelle. **S** apre *Spaces*, dove ogni spazio si apre, si modifica e si elimina.
+- *Spaces* è un elenco da riordinare: trascina la maniglia a destra di uno spazio, o usa **↑** e **↓** su di lei. La scheda di uno spazio non ha più le frecce su e giù.
 - La ricerca a finestra è stata sostituita da quella nella barra in alto.
 - Sul telefono la barra in basso ha *Home*, *Tasks* e *Notes*, e il + sopra l’elenco lascia il posto ad **Add** nella testata.
 - Il Pomodoro è nascosto per ora: `/pomodoro` porta a Home.

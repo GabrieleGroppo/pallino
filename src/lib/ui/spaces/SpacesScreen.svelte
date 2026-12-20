@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onDestroy } from 'svelte';
+	import { onDestroy, tick } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import type { SpaceId } from '$lib/data/ids';
@@ -52,6 +52,82 @@
 		if (entry != null) toast(`Deleted “${p.name}”`, () => void vm.putBack(entry));
 	}
 
+	// ---- the list in another order: a space dragged by its handle, or moved a step with ↑ and ↓ on it ----
+	/** The order shown while it is being written (and while dragging), until the spaces read come in that order. */
+	let order = $state<SpaceId[] | null>(null);
+	const shown = $derived(order ? order.flatMap((id) => s.spaces.find((x) => x.id === id) ?? []) : s.spaces);
+	$effect(() => {
+		if (order && dragId == null && s.spaces.map((x) => x.id).join() === order.join()) order = null;
+	});
+	/** Each move is written after the one before it, as it reads the order that one left. */
+	let writing: Promise<void> = Promise.resolve();
+
+	/** [id] to [to] in the order shown, at once, and written. */
+	function place(id: SpaceId, to: number) {
+		const ids = shown.map((x) => x.id);
+		const from = ids.indexOf(id);
+		if (from < 0 || to < 0 || to >= ids.length || from === to) return;
+		ids.splice(to, 0, ...ids.splice(from, 1));
+		order = ids;
+		writing = writing.then(() => vm.move(from, to));
+	}
+
+	function onHandleKey(e: KeyboardEvent, id: SpaceId) {
+		if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+		e.preventDefault();
+		place(id, shown.findIndex((x) => x.id === id) + (e.key === 'ArrowDown' ? 1 : -1));
+		void tick().then(() => document.querySelector<HTMLButtonElement>(`button[data-handle="${id}"]`)?.focus());
+	}
+
+	let dragId = $state<SpaceId | null>(null);
+	let dragFrom = -1;
+	let offset = $state(0);
+	let lastY = 0;
+	let list = $state<HTMLElement>();
+	/** A row's height and the gap under it: how far the dragged one goes to take its place. */
+	const heights = new Map<string, number>();
+
+	function startDrag(e: PointerEvent, id: SpaceId) {
+		if (e.button !== 0) return;
+		e.preventDefault();
+		(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+		const gap = list ? parseFloat(getComputedStyle(list).rowGap) || 0 : 0;
+		for (const row of list?.querySelectorAll<HTMLElement>('[data-space]') ?? []) heights.set(row.dataset.space!, row.offsetHeight + gap);
+		order = shown.map((x) => x.id);
+		dragId = id;
+		dragFrom = order.indexOf(id);
+		offset = 0;
+		lastY = e.clientY;
+	}
+
+	/** The dragged row follows the pointer; past half of the one beside it, they change places. */
+	function drag(e: PointerEvent) {
+		if (dragId == null || !order) return;
+		offset += e.clientY - lastY;
+		lastY = e.clientY;
+		const ids = [...order];
+		for (;;) {
+			const i = ids.indexOf(dragId);
+			const down = offset > 0;
+			const j = down ? i + 1 : i - 1;
+			const h = j < 0 || j >= ids.length ? 0 : (heights.get(ids[j]) ?? 0);
+			if (h === 0 || Math.abs(offset) < h / 2) break;
+			[ids[i], ids[j]] = [ids[j], ids[i]];
+			offset += down ? -h : h;
+		}
+		if (ids.join() !== order.join()) order = ids;
+	}
+
+	function endDrag() {
+		if (dragId == null || !order) return;
+		const to = order.indexOf(dragId);
+		const from = dragFrom;
+		dragId = null;
+		offset = 0;
+		if (to !== from && to >= 0) writing = writing.then(() => vm.move(from, to));
+		else order = null;
+	}
+
 	async function deleteSpace(space: Space, moveTo: SpaceId | null) {
 		const entry = await vm.delete(space.id, moveTo);
 		if (entry != null) toast(`Deleted “${space.name}”`, () => void vm.putBack(entry));
@@ -71,10 +147,8 @@
 					{space}
 					projects={projectsOf(space.id)}
 					locked={sharedOf(space.id)?.role === 'member'}
-					first={index === 0}
-					last={index === s.spaces.length - 1}
+					only={s.spaces.length === 1}
 					onsave={(patch) => save(space, patch)}
-					onmove={(by) => void vm.move(index, index + by)}
 					ondelete={() => (deleting = space)}
 					onaddperson={(name) => void vm.addPerson(space.id, { name, role: '' }).then((ok) => !ok && toast('Someone here has that name'))}
 					oneditperson={(person) => (editing = { space: space.id, person })}
@@ -97,12 +171,18 @@
 						<button class="new" onclick={openNewSpace}><Icon name="plus" size={18} />New space</button>
 					{/if}
 				</header>
-				<nav aria-label="Spaces" class="spaces">
-					{#each s.spaces as space (space.id)}
+				<nav aria-label="Spaces" class="spaces" bind:this={list}>
+					{#each shown as space (space.id)}
 						{@const counts = shellVm.uiState.spaces.find((row) => row.space.id === space.id)?.counts}
 						{@const projects = projectsOf(space.id).length}
 						{@const shared = sharedOf(space.id)}
-						<a href={spacesHref(space.id)} aria-label={space.name} style={spaceStyle(space)} data-space={space.id}>
+						<div
+							class="row"
+							class:dragging={dragId === space.id}
+							data-space={space.id}
+							style:transform={dragId === space.id ? `translateY(${offset}px)` : null}
+						>
+						<a href={spacesHref(space.id)} aria-label={space.name} style={spaceStyle(space)}>
 							<span class="symbol"><SpaceIcon {space} size={29} /></span>
 							<span class="info">
 								<strong>{space.name}</strong>
@@ -115,6 +195,20 @@
 							{/if}
 							<Icon name="chevronRight" size={18} />
 						</a>
+						{#if shown.length > 1}
+							<button
+								class="handle"
+								data-handle={space.id}
+								aria-label={`Move ${space.name}`}
+								title="Drag to move (↑ ↓)"
+								onpointerdown={(e) => startDrag(e, space.id)}
+								onpointermove={drag}
+								onpointerup={endDrag}
+								onpointercancel={endDrag}
+								onkeydown={(e) => onHandleKey(e, space.id)}><Icon name="grip" size={18} /></button
+							>
+						{/if}
+						</div>
 					{/each}
 				</nav>
 			{/if}
@@ -190,7 +284,27 @@
 	}
 	.new:hover { opacity: .88; }
 	.spaces { display: grid; gap: 12px; }
+	.row { display: flex; align-items: center; gap: 6px; min-width: 0; }
+	.row.dragging { position: relative; z-index: 1; }
+	.row.dragging a { box-shadow: 0 10px 28px color-mix(in srgb, var(--text) 16%, transparent); border-color: var(--main); }
+	.handle {
+		flex: none;
+		width: 40px;
+		height: 44px;
+		display: grid;
+		place-items: center;
+		border: 0;
+		border-radius: 10px;
+		background: none;
+		color: var(--text);
+		opacity: .5;
+		cursor: grab;
+		touch-action: none;
+	}
+	.handle:hover, .handle:focus-visible { opacity: 1; background: color-mix(in srgb, var(--text) 8%, transparent); }
+	.row.dragging .handle { cursor: grabbing; opacity: 1; }
 	a {
+		flex: 1;
 		min-width: 0;
 		gap: 18px;
 		border: 1px solid var(--line);
@@ -225,5 +339,7 @@
 		strong { font-size: 16px; }
 		.stat { display: none; }
 		.symbol { width: 42px; height: 42px; }
+		.row { gap: 2px; }
+		.handle { width: 34px; }
 	}
 </style>

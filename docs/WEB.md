@@ -347,8 +347,11 @@ questa direzione. Fatto:
 - **Tasks**: la testata è `TaskHeader.svelte`, con le viste in schede (`TaskViews.svelte`); una task si apre in
   `TaskPanel.svelte`, sopra l'elenco, anche dal blocco di una task in una nota (dal 20 dicembre, `97ba27d`, senza il
   pannello di prima).
-- **Spaces** (`/spaces`, `S`): l'elenco degli spazi con task e note; uno si apre, si modifica, si sposta su e giù, si
-  elimina. `SpaceRepository.add` aspetta che il nuovo spazio sia fra quelli correnti, così si apre subito.
+- **Spaces** (`/spaces`, `S`): l'elenco degli spazi con task e note; uno si apre, si modifica, si elimina. L'ordine si
+  cambia nell'elenco, con la maniglia a destra di ogni riga: trascinata, o ↑ e ↓ su di lei (come gli elementi di un
+  elenco in una nota); la scheda di uno spazio non ha più le frecce su e giù. L'elenco mostra subito l'ordine nuovo e
+  scrive le mosse una dopo l'altra (`SpaceRepository.move`), finché gli spazi letti non arrivano in quell'ordine.
+  `SpaceRepository.add` aspetta che il nuovo spazio sia fra quelli correnti, così si apre subito.
 - **Il titolo di una nota** (`NoteLanguage.leadingH1Title` e `followedH1`, `NoteViewModel`, `SqliteNoteRepository`):
   un `# titolo` sulla prima riga è il nome della nota, e lo segue; un nome dato con *Rename* al posto del titolo resta
   (prima il tasto dopo lo riportava al titolo). Senza titolo iniziale il nome salvato resta anche se il testo cambia

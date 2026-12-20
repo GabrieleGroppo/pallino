@@ -265,11 +265,12 @@ test.describe('Tasks', () => {
 		await expect(add.getByRole('radio', { name: 'Task' })).toHaveAttribute('aria-checked', 'true');
 		await expect(field).toHaveValue('Book the hall tomorrow');
 		await expect(add.getByRole('status')).toHaveText('Now a task');
-		// Backspace gives "tt" back to the note, and then it is a word
+		// Backspace takes the space back and gives "tt" back to the note; then it is a word
 		await field.press('Backspace');
 		await expect(add.getByRole('radio', { name: 'Note' })).toHaveAttribute('aria-checked', 'true');
-		await expect(text).toContainText('tt Book the hall tomorrow');
+		await expect(text).toHaveText('ttBook the hall tomorrow');
 		await page.keyboard.type(' ');
+		await expect(text).toHaveText('tt Book the hall tomorrow');
 		await expect(add.getByRole('radio', { name: 'Note' })).toHaveAttribute('aria-checked', 'true');
 		await add.getByRole('radio', { name: 'Task' }).click();
 		await field.fill('Book the hall tomorrow');
@@ -762,13 +763,29 @@ test.describe('Spaces', () => {
 		await expect(page.getByText('This space has a project with that name')).toBeVisible();
 		await expect(card.getByLabel('Project name').nth(1)).toHaveValue('Garden');
 
-		await card.getByRole('button', { name: 'Move up' }).click();
-		await expect(card.getByRole('button', { name: 'Move up' })).toBeDisabled();
+		// a space has no arrows of its own: the list of spaces is put in order, by a row's handle
+		await expect(card.getByRole('button', { name: /^Move (up|down)$/ })).toHaveCount(0);
 		await page.getByRole('link', { name: 'spaces', exact: true }).click();
-		const first = page.getByRole('navigation', { name: 'Spaces', exact: true }).getByRole('link').first();
-		await expect(first).toHaveAccessibleName('Personal');
+		const list = page.getByRole('navigation', { name: 'Spaces', exact: true });
+		await expect(list.getByRole('link')).toHaveText([/University/, /Personal/, /Rotaract/]);
+		// ↑ and ↓ on the handle move it a step, the handle keeping the focus
+		const handle = list.getByRole('button', { name: 'Move Personal' });
+		await handle.focus();
+		await page.keyboard.press('ArrowUp');
+		await expect(list.getByRole('link')).toHaveText([/Personal/, /University/, /Rotaract/]);
+		await expect(handle).toBeFocused();
+		await page.keyboard.press('ArrowUp');
+		await expect(list.getByRole('link')).toHaveText([/Personal/, /University/, /Rotaract/]);
+		// dragged past half of the row under it, a space takes its place
+		const from = (await list.getByRole('button', { name: 'Move University' }).boundingBox())!;
+		const rot = (await list.getByRole('link', { name: 'Rotaract' }).boundingBox())!;
+		await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+		await page.mouse.down();
+		await page.mouse.move(from.x + from.width / 2, rot.y + rot.height * 0.6, { steps: 8 });
+		await page.mouse.up();
+		await expect(list.getByRole('link')).toHaveText([/Personal/, /Rotaract/, /University/]);
 		await page.reload();
-		await expect(first).toHaveAccessibleName('Personal');
+		await expect(list.getByRole('link')).toHaveText([/Personal/, /Rotaract/, /University/]);
 		// one made here opens here
 		await page.getByRole('button', { name: 'New space' }).last().click();
 		await page.getByRole('dialog', { name: 'New space' }).getByLabel('Name').fill('Home');
