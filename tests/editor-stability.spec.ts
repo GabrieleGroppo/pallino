@@ -12,6 +12,94 @@ async function openNote(page: Page, body: string) {
 	await unlockNote(page);
 }
 
+async function dragText(page: Page, from: string, to: string, after = true, cancel = false) {
+	const lines = page.locator('.cm-line');
+	await lines.filter({ hasText: from }).first().hover();
+	const grip = page.getByRole('button', { name: 'Move text', exact: true });
+	await expect(grip).toBeVisible();
+	await grip.hover();
+	const target = (await lines.filter({ hasText: to }).first().boundingBox())!;
+	await page.mouse.down();
+	await page.mouse.move(target.x + 40, target.y + target.height * (after ? 0.8 : 0.2), { steps: 6 });
+	await expect(page.locator('.cm-moveLine')).toBeVisible();
+	if (cancel) await page.keyboard.press('Escape');
+	await page.mouse.up();
+	await expect(page.locator('.cm-movePreview')).toBeHidden();
+}
+
+test('the text handle moves paragraphs in Live and Markdown, with cancel, undo and persistence', async ({ page }) => {
+	await openNote(page, 'Alpha\n\nBravo\n\nCharlie');
+	const lines = page.locator('.cm-line');
+	const original = ['Field notes', '', 'Alpha', '', 'Bravo', '', 'Charlie'];
+	const moved = ['Field notes', '', 'Bravo', '', 'Charlie', '', 'Alpha'];
+	await expect(lines).toHaveText(original);
+	await dragText(page, 'Alpha', 'Charlie', true, true);
+	await expect(lines).toHaveText(original);
+	await dragText(page, 'Alpha', 'Charlie');
+	await expect(lines).toHaveText(moved);
+	await page.keyboard.press('Control+z');
+	await expect(lines).toHaveText(original);
+	await page.keyboard.press('Control+Shift+z');
+	await expect(lines).toHaveText(moved);
+	await markdownMode(page);
+	await dragText(page, 'Alpha', 'Bravo', false);
+	await expect(lines).toHaveText(original);
+	await dragText(page, 'Bravo', 'Charlie');
+	await lockNote(page);
+	await page.reload();
+	await expect(lines).toHaveText(['Field notes', '', 'Alpha', '', 'Charlie', '', 'Bravo']);
+});
+
+test('the text handle moves numbered items with their children and respects a multiline selection', async ({ page }) => {
+	await openNote(page, '4. Alpha\n   - Child\n5. Bravo\n6. Charlie\n\nDelta\nEcho\nFox');
+	await markdownMode(page);
+	const lines = page.locator('.cm-line');
+	await dragText(page, 'Charlie', 'Alpha', false);
+	await expect(lines).toHaveText(['Field notes', '', '4. Charlie', '5. Alpha', '- Child', '6. Bravo', '', 'Delta', 'Echo', 'Fox']);
+	await dragText(page, 'Child', 'Bravo');
+	await expect(lines).toHaveText(['Field notes', '', '4. Charlie', '5. Bravo', '6. Alpha', '- Child', '', 'Delta', 'Echo', 'Fox']);
+	await lines.filter({ hasText: 'Delta' }).click();
+	await page.keyboard.press('Home');
+	await page.keyboard.press('Shift+ArrowDown');
+	await page.keyboard.press('Shift+End');
+	await dragText(page, 'Delta', 'Fox');
+	await expect(lines).toHaveText(['Field notes', '', '4. Charlie', '5. Bravo', '6. Alpha', '- Child', '', 'Fox', 'Delta', 'Echo']);
+});
+
+test('the text handle keeps a rendered table and code intact', async ({ page }) => {
+	const table = ['| A | B |', '| --- | --- |', '| One | Two |'];
+	const code = ['~~~js', 'const sample = 2;', '~~~'];
+	await openNote(page, [...table, '', ...code, '', 'End'].join('\n'));
+	await page.locator('.cm-live-table-wrap').hover();
+	const grip = page.getByRole('button', { name: 'Move text', exact: true });
+	await grip.hover();
+	const end = (await page.locator('.cm-line', { hasText: 'End' }).boundingBox())!;
+	await page.mouse.down();
+	await page.mouse.move(end.x + 30, end.y + end.height - 4, { steps: 6 });
+	await page.mouse.up();
+	await markdownMode(page);
+	await expect(page.locator('.cm-line')).toHaveText(['Field notes', '', ...code, '', 'End', '', ...table]);
+	await dragText(page, 'const sample', 'End');
+	await expect(page.locator('.cm-line')).toHaveText(['Field notes', '', 'End', '', ...code, '', ...table]);
+});
+
+test('the text handle is absent on phones and locked notes, including on resize', async ({ page }) => {
+	await openNote(page, 'Alpha\nBravo');
+	const line = page.locator('.cm-line').filter({ hasText: 'Alpha' });
+	const handle = page.locator('.cm-moveHandle');
+	await line.hover();
+	await expect(handle).toBeVisible();
+	await page.setViewportSize({ width: 390, height: 844 });
+	await line.hover();
+	await expect(handle).toHaveCount(0);
+	await page.setViewportSize({ width: 1200, height: 860 });
+	await line.hover();
+	await expect(handle).toBeVisible();
+	await lockNote(page);
+	await line.hover();
+	await expect(handle).toHaveCount(0);
+});
+
 test('Live reveals the callout type and edits the clicked word without shifting the body', async ({ page }) => {
 	await openNote(page, '> [!TIP] Supplies\n> First line\n>\n> Green apples\n\nAfter');
 	const title = page.locator('.cm-live-callout-first');
@@ -194,23 +282,24 @@ test('searching past the viewport while locked and unlocking keeps the match in 
 	await expect(page.locator('.cm-line').filter({ hasText: 'Observation 912 confirmed' })).toBeInViewport();
 });
 
-test('locking hides list handles and counters, keeps checkboxes and restores the controls on unlock', async ({ page }) => {
+test('lists have no inline buttons and their options are in the editor menu', async ({ page }) => {
 	await openNote(page, '- Apples\n- Pears\n\n1. First\n2. Second\n\n- [ ] Bread\n- [x] Tea');
-	const handles = page.getByRole('button', { name: 'Move the list’s items' });
-	const counter = page.getByRole('button', { name: /List, .* done/ });
-	await expect(handles).toHaveCount(2);
-	await expect(counter).toHaveText('1/2');
+	await expect(page.locator('.cm-live-list-at')).toHaveCount(0);
+	const pears = page.locator('.cm-line', { hasText: 'Pears' });
+	await pears.click();
+	await page.keyboard.press('End');
+	await page.keyboard.press('ArrowLeft');
+	await page.keyboard.press('Shift+F10');
+	await page.getByRole('menuitem', { name: 'Manage list' }).click();
+	const panel = page.getByRole('dialog', { name: 'List' });
+	await expect(panel.getByRole('listitem')).toHaveText([/Apples/, /Pears/]);
+	await panel.getByRole('button', { name: 'Done' }).click();
 	await lockNote(page);
-	await expect(handles).toHaveCount(0);
-	await expect(counter).toHaveCount(0);
-	await expect(page.locator('.cm-live-listed')).toHaveCount(0);
 	const bread = page.getByRole('checkbox', { name: 'Bread' });
 	await bread.click();
 	await expect(bread).toBeChecked();
-	await expect(counter).toHaveCount(0);
 	await unlockNote(page);
-	await expect(handles).toHaveCount(2);
-	await expect(counter).toHaveText('2/2');
+	await expect(page.locator('.cm-live-list-at')).toHaveCount(0);
 });
 
 test('a checklist far down a long note keeps its offsets and checked-to-bottom order', async ({ page }) => {
@@ -222,7 +311,9 @@ test('a checklist far down a long note keeps its offsets and checked-to-bottom o
 	await expect(scroller.getByRole('checkbox', { name: 'Blue' })).toBeVisible();
 	await expect(scroller.locator('.cm-live-list')).toHaveCount(0);
 	await unlockNote(page);
-	await page.getByRole('button', { name: 'List, 0 of 3 done' }).click();
+	await page.locator('.cm-line', { hasText: 'Green' }).click();
+	await page.getByRole('button', { name: 'Lists', exact: true }).click();
+	await page.getByRole('menuitemcheckbox', { name: 'Manage list' }).click();
 	const list = page.getByRole('dialog', { name: 'List' });
 	await list.getByRole('switch', { name: 'Checked to the bottom' }).click();
 	await list.getByRole('button', { name: 'Done' }).click();
@@ -235,6 +326,24 @@ test('a checklist far down a long note keeps its offsets and checked-to-bottom o
 	await markdownMode(page);
 	await expect(page.locator('.cm-line').last()).toHaveText('- [x] Blue');
 	await expect(page.locator('.cm-line').filter({ hasText: '- [ ] Green' })).toHaveCount(1);
+});
+
+test('pasting an item renumbers the list in one undo step', async ({ page }) => {
+	await openNote(page, '4. First\n5. Last');
+	await markdownMode(page);
+	const lines = page.locator('.cm-line');
+	await lines.last().click();
+	await page.keyboard.press('Home');
+	await page.locator('.cm-content').evaluate((el) => {
+		const clipboardData = new DataTransfer();
+		clipboardData.setData('text/plain', '9. New\n');
+		const paste = new ClipboardEvent('paste', { bubbles: true, cancelable: true });
+		Object.defineProperty(paste, 'clipboardData', { value: clipboardData });
+		el.dispatchEvent(paste);
+	});
+	await expect(lines).toHaveText(['Field notes', '', '4. First', '5. New', '6. Last']);
+	await page.keyboard.press('Control+z');
+	await expect(lines).toHaveText(['Field notes', '', '4. First', '5. Last']);
 });
 
 test('in Add a new callout keeps text, including a multiline paste replacing a selection', async ({ page }) => {

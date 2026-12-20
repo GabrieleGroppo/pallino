@@ -72,7 +72,7 @@ let notes: SqliteNoteRepository;
 function expected(all: Note[], words: string[], space: SpaceId | null = null): string[] {
 	return all
 		.filter((x) => x.type !== 'template' && (space == null || x.space === space) && hits(words, `${x.title} ${x.body} ${x.tags.map((t) => '#' + t).join(' ')}`))
-		.sort((a, b) => Number(a.archived) - Number(b.archived) || Number(b.pinned) - Number(a.pinned))
+		.sort((a, b) => Number(a.archived) - Number(b.archived))
 		.map((x) => x.id);
 }
 
@@ -111,7 +111,7 @@ describe('note headers', () => {
 		const plan = (q: string) => sql.selectArrays(`EXPLAIN QUERY PLAN ${q}`).map((r) => String(r[3])).join(' · ');
 		expect(plan(`${NOTE_HEADER_SELECT} ORDER BY n.position`)).toMatch(/SCAN n USING COVERING INDEX web_notes_list/);
 		expect(plan("SELECT space_id, project_id, COUNT(*) FROM notes WHERE archived = 0 AND type != 'template' GROUP BY space_id, project_id")).toMatch(
-			/COVERING INDEX web_notes_(list|found)/
+			/COVERING INDEX web_notes_(list|by_position)/
 		);
 		expect(plan('SELECT space_id, project_id, COUNT(*) FROM tasks WHERE done = 0 GROUP BY space_id, project_id')).toMatch(/COVERING INDEX web_tasks_open/);
 	});
@@ -183,10 +183,11 @@ describe('search', () => {
 		});
 	}
 
-	it('finds every note with no words, archived last, pinned first', async () => {
+	it('finds every note with no words, archived last, regardless of pin state', async () => {
 		const found = await notes.search([], null, 40);
 		expect(found.map((h) => h.id)).toEqual(expected(NOTES, []));
-		expect(found[0].pinned).toBe(true);
+		expect(found[0].id).toBe(NOTES[0].id);
+		expect(found.find((hit) => hit.id === NOTES[5].id)?.pinned).toBe(true);
 		expect(found[found.length - 1].archived).toBe(true);
 	});
 

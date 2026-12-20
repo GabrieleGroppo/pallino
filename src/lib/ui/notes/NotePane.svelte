@@ -1,11 +1,11 @@
 <script lang="ts">
-	import { onDestroy, tick } from 'svelte';
+	import { onDestroy, tick, type Snippet } from 'svelte';
 	import { goto } from '$app/navigation';
 	import type { NoteId } from '$lib/data/ids';
 	import Icon from '$lib/ui/components/Icon.svelte';
 	import { shell } from '$lib/ui/context';
 	import { download } from '$lib/ui/download';
-	import { noteHref, sectionHref, taskHref } from '$lib/ui/navigation';
+	import { noteHref, taskHref } from '$lib/ui/navigation';
 	import { templateShortcut } from '$lib/logic/notes/templates';
 	import { first } from '$lib/data/Flow';
 	import { phone } from '$lib/ui/phone.svelte';
@@ -25,7 +25,6 @@
 	import { NoteViewModel } from './NoteViewModel.svelte';
 	import NoteHistoryDialog from '$lib/ui/cloud/NoteHistoryDialog.svelte';
 	import ConfirmDialog from '$lib/ui/components/ConfirmDialog.svelte';
-	import { projectIconName } from '$lib/ui/projects/projectIcons';
 	import type { TaskId } from '$lib/data/ids';
 	import { capTags, type Task } from '$lib/data/tasks/Task';
 	import { parseTask } from '$lib/logic/core/sharedCore';
@@ -41,12 +40,14 @@
 	let {
 		id,
 		onback,
+		header,
 		startEditing = false
 	}: {
 		id: NoteId;
 		/** The cursor in its text at once: a note just made. */
 		startEditing?: boolean;
 		onback: () => void;
+		header: Snippet<[actions: Snippet, back: () => void]>;
 	} = $props();
 
 	const { app, toast, openAdd } = shell();
@@ -57,7 +58,7 @@
 
 	/*
 	 * How the note is shown (NotesScreen.kt since 0.22): it opens drawn and ready to be written in, Live, or locked (only
-	 * read, where its to-dos can still be ticked), as it was left in this browser. The lock at the top switches; ⋯ has
+	 * read, where its to-dos can still be ticked), as it was left in this browser. The lock at the top switches. The menu offers
 	 * Preview, Live and Markdown. Locked, it is the same editor drawn as Live, only read (codemirror.ts, live.ts): the two
 	 * look alike by being one, and the lock keeps the place.
 	 */
@@ -171,8 +172,8 @@
 			// what the editor took (Ctrl F's panel closed) is done
 			if (e.defaultPrevented) return;
 			if (menuOpen) menuOpen = false;
-			// Leave the text first. A second Escape returns to the list.
-			else if (inEditor) (document.activeElement as HTMLElement | null)?.blur();
+			// Leave the text or title first. A second Escape returns to the list.
+			else if (inEditor || target.classList.contains('note-title')) (document.activeElement as HTMLElement | null)?.blur();
 			else if (!inField) void back();
 			return;
 		}
@@ -266,6 +267,7 @@
 	function putTask(t: Task, at: number, fresh: boolean) {
 		const n = s.note;
 		if (!n || n.type === 'template') return;
+		if (t.space !== n.space || (t.projectId ?? null) !== (n.projectId ?? null)) return;
 		const [next, end] = withTaskBlockAt(textHere().text, at, t.id, t.title);
 		writeText(next, end);
 		if (fresh) void app.tasks.update({ ...t, noteId: n.id, tags: capTags([...t.tags, ...n.tags]) });
@@ -454,6 +456,111 @@
 	{#if s.edited}<span class="edited">{s.edited}</span>{/if}
 {/snippet}
 
+{#snippet commands()}
+	{#if s.note && mode}
+		<!-- locked, the note is only read: nothing written by a click that meant to select -->
+		<button
+			class="round"
+			class:on={!editing}
+			aria-pressed={!editing}
+			aria-label={editing ? 'Lock: read only' : 'Unlock to write'}
+			title={editing ? 'Lock: read only' : 'Unlock to write (E)'}
+			onclick={() => choose(editing)}><Icon name={editing ? 'unlock' : 'lock'} size={20} /></button
+		>
+		<div class="menu-wrap">
+			<button
+				class="round"
+				aria-label="More"
+				title="Note options"
+				aria-haspopup="menu"
+				aria-expanded={menuOpen}
+				onclick={() => {
+					if (!menuOpen && editing) settle();
+					menuOpen = !menuOpen;
+				}}><Icon name="chevronDown" size={18} /></button
+			>
+			{#if menuOpen}
+				<div class="menu" role="menu">
+					{#if s.note.type !== 'template'}
+						<div class="first">
+							<button role="menuitem" onclick={async () => { menuOpen = false; const archive = !s.note!.archived; if (await vm.archive(archive)) toast(!archive ? 'Back from the archive' : 'Archived'); }}
+								><Icon name="archive" size={18} />{s.note.archived ? 'Unarchive' : 'Archive'}</button
+							>
+						</div>
+					{/if}
+					<!-- how the note is shown: read (the lock), written rendered, written as Markdown -->
+					<div class="modes" role="group" aria-label="Show as">
+						{#each MODES as m (m.name)}
+							{@const on = m.locked ? !editing : editing && writing === m.writing}
+							<button role="menuitemradio" aria-checked={on} onclick={() => choose(m.locked, m.locked ? writing : m.writing)}
+								><Icon name={m.icon} size={18} /><span class="mode-words"><span class="mode-name">{m.name}</span><span class="mode-what">{m.what}</span></span
+								>{#if on}<Icon name="check" size={18} />{/if}</button
+							>
+						{/each}
+					</div>
+					<!-- its name: the file it is saved as, what Search and its tasks call it; never over its text -->
+					<button
+						role="menuitem"
+						onclick={() => {
+							menuOpen = false;
+							renaming = true;
+						}}><Icon name="edit" size={18} />Rename</button
+					>
+					{#if s.linkedTasks > 0}
+						<button role="menuitem" onclick={() => goto(`/tasks?note=${id}`)}><Icon name="tasks" size={18} />{s.linkedTasks} {s.linkedTasks === 1 ? 'task' : 'tasks'}</button>
+					{/if}
+					{#if s.note.type !== 'template'}
+						<button role="menuitem" onclick={saveAsTemplate}><Icon name="copy" size={18} />Save as template</button>
+					{/if}
+					<button role="menuitem" onclick={() => exportAs('md')}><Icon name="download" size={18} />Save as Markdown</button>
+					<button role="menuitem" onclick={() => exportAs('pallino')}><Icon name="download" size={18} />Save as .pallino</button>
+					<button role="menuitem" title="Ctrl P" onclick={exportPdf}><Icon name="printer" size={18} />Export as PDF…</button>
+					{#if versionsOn}
+						<button
+							role="menuitem"
+							onclick={() => {
+								menuOpen = false;
+								historyOpen = true;
+							}}><Icon name="history" size={18} />History…</button
+						>
+					{/if}
+					{#if s.projects.length > 0}
+						<label class="move"
+							><span>Project</span><select
+								aria-label="Project"
+								value={s.note.projectId ?? ''}
+								onchange={(e) => {
+									vm.setProject((e.currentTarget.value || null) as never);
+									menuOpen = false;
+								}}
+							>
+								<option value="">No project</option>
+								{#each s.projects as p (p.id)}<option value={p.id}>{p.name}</option>{/each}
+							</select></label
+						>
+					{/if}
+					{#if s.spaces.length > 1}
+						<label class="move"
+							><span>Move to</span><select
+								value={s.note.space}
+								onchange={(e) => {
+									vm.moveTo(e.currentTarget.value as never);
+									menuOpen = false;
+								}}
+							>
+								{#each s.spaces as sp (sp.id)}<option value={sp.id}>{sp.name}</option>{/each}
+							</select></label
+						>
+					{/if}
+					<button role="menuitem" class="danger" onclick={() => ((menuOpen = false), (confirmDelete = true))}><Icon name="trash" size={18} />Delete</button>
+				</div>
+			{/if}
+		</div>
+	{/if}
+{/snippet}
+
+{@render header(commands, back)}
+
 {#if s.loaded && s.missing}
 	<article class="pane missing">
 		<p>This note isn't here any more.</p>
@@ -466,137 +573,9 @@
 		class:edge={!phone.current}
 		data-quiet=""
 		style={spaceStyle(s.space)}
-		aria-label={s.note.title}
+		aria-label={s.title || s.note.title}
 	>
-		<div class="bar">
-				<button class="round" aria-label="Back to notes" title="Back (Esc)" onclick={back}><Icon name="back" /></button>
-			<!-- where the note is, each step a way back to it: its space (Inbox and projects), its project or Inbox (its
-			     archive for an archived note), the templates for a template -->
-			<nav class="crumbs" aria-label="Where the note is">
-				<a class="crumb" href={sectionHref('notes', { space: s.note.space, project: null })}><span class="dot"></span><span class="crumb-name">{s.space?.name ?? ''}</span></a>
-				<Icon name="chevronRight" size={14} />
-				{#if s.note.type === 'template'}
-					<a class="crumb" href={sectionHref('notes', { space: s.note.space, project: null }, { templates: '1' })}><Icon name="template" size={14} /><span class="crumb-name">Templates</span></a>
-				{:else}
-					<a
-						class="crumb"
-						href={sectionHref('notes', { space: s.note.space, project: s.project?.id ?? null, inbox: s.project == null }, s.note.archived ? { archived: '1' } : {})}
-						><Icon name={s.project ? projectIconName(s.project.icon) : 'inbox'} size={14} /><span class="crumb-name">{s.project?.name ?? 'Inbox'}</span>{#if s.note.archived}<span
-								class="crumb-kind">· Archived</span
-							>{/if}</a
-					>
-				{/if}
-				<Icon name="chevronRight" size={14} />
-				<span class="crumb here" aria-current="page"><span class="crumb-name">{s.note.title || 'Untitled'}</span></span>
-			</nav>
-			<!-- locked, the note is only read: nothing written by a click that meant to select -->
-			<button
-				class="round push"
-				class:on={!editing}
-				aria-pressed={!editing}
-				aria-label={editing ? 'Lock: read only' : 'Unlock to write'}
-				title={editing ? 'Lock: read only' : 'Unlock to write (E)'}
-				onclick={() => choose(editing)}><Icon name={editing ? 'unlock' : 'lock'} size={20} /></button
-			>
-			<div class="menu-wrap">
-				<button
-					class="round"
-					aria-label="More"
-					aria-expanded={menuOpen}
-					onclick={() => {
-						if (!menuOpen && editing) settle();
-						menuOpen = !menuOpen;
-					}}><Icon name="more" /></button
-				>
-				{#if menuOpen}
-					<div class="menu" role="menu">
-						{#if s.note.type !== 'template'}
-							<!-- first, as on the phone (0.23): pinned at the top of Notes, or to the archive -->
-							<div class="first" role="group" aria-label="Pin and archive">
-								<!-- an archived note isn't pinned while it is in the archive (its pin waits for it) -->
-								{#if !s.note.archived}
-									<button
-										role="menuitem"
-										onclick={() => {
-											menuOpen = false;
-											vm.togglePin();
-										}}><Icon name="pin" size={18} />{s.note.pinned ? 'Unpin' : 'Pin'}</button
-									>
-								{/if}
-								<button role="menuitem" onclick={async () => { menuOpen = false; const archive = !s.note!.archived; if (await vm.archive(archive)) toast(!archive ? 'Back from the archive' : 'Archived'); }}
-									><Icon name="archive" size={18} />{s.note.archived ? 'Unarchive' : 'Archive'}</button
-								>
-							</div>
-						{/if}
-						<!-- how the note is shown: read (the lock), written rendered, written as Markdown -->
-						<div class="modes" role="group" aria-label="Show as">
-							{#each MODES as m (m.name)}
-								{@const on = m.locked ? !editing : editing && writing === m.writing}
-								<button role="menuitemradio" aria-checked={on} onclick={() => choose(m.locked, m.locked ? writing : m.writing)}
-									><Icon name={m.icon} size={18} /><span class="mode-words"><span class="mode-name">{m.name}</span><span class="mode-what">{m.what}</span></span
-									>{#if on}<Icon name="check" size={18} />{/if}</button
-								>
-							{/each}
-						</div>
-						<!-- its name: the file it is saved as, what Search and its tasks call it; never over its text -->
-						<button
-							role="menuitem"
-							onclick={() => {
-								menuOpen = false;
-								renaming = true;
-							}}><Icon name="edit" size={18} />Rename</button
-						>
-						{#if s.linkedTasks > 0}
-							<button role="menuitem" onclick={() => goto(`/tasks?note=${id}`)}><Icon name="tasks" size={18} />{s.linkedTasks} {s.linkedTasks === 1 ? 'task' : 'tasks'}</button>
-						{/if}
-						{#if s.note.type !== 'template'}
-							<button role="menuitem" onclick={saveAsTemplate}><Icon name="copy" size={18} />Save as template</button>
-						{/if}
-						<button role="menuitem" onclick={() => exportAs('md')}><Icon name="download" size={18} />Save as Markdown</button>
-						<button role="menuitem" onclick={() => exportAs('pallino')}><Icon name="download" size={18} />Save as .pallino</button>
-						<button role="menuitem" title="Ctrl P" onclick={exportPdf}><Icon name="printer" size={18} />Export as PDF…</button>
-						{#if versionsOn}
-							<button
-								role="menuitem"
-								onclick={() => {
-									menuOpen = false;
-									historyOpen = true;
-								}}><Icon name="history" size={18} />History…</button
-							>
-						{/if}
-						{#if s.projects.length > 0}
-							<label class="move"
-								><span>Project</span><select
-									aria-label="Project"
-									value={s.note.projectId ?? ''}
-									onchange={(e) => {
-										vm.setProject((e.currentTarget.value || null) as never);
-										menuOpen = false;
-									}}
-								>
-									<option value="">No project</option>
-									{#each s.projects as p (p.id)}<option value={p.id}>{p.name}</option>{/each}
-								</select></label
-							>
-						{/if}
-						{#if s.spaces.length > 1}
-							<label class="move"
-								><span>Move to</span><select
-									value={s.note.space}
-									onchange={(e) => {
-										vm.moveTo(e.currentTarget.value as never);
-										menuOpen = false;
-									}}
-								>
-									{#each s.spaces as sp (sp.id)}<option value={sp.id}>{sp.name}</option>{/each}
-								</select></label
-							>
-						{/if}
-						<button role="menuitem" class="danger" onclick={() => ((menuOpen = false), (confirmDelete = true))}><Icon name="trash" size={18} />Delete</button>
-					</div>
-				{/if}
-			</div>
-		</div>
+
 
 		{#if s.saveFailed}
 			<div class="template" role="alert">
@@ -620,7 +599,32 @@
 		>
 			<!-- locked, the note's view to read (.preview), the same editor -->
 			<div class="write" class:preview={!editing} data-scroller>
-				<div class="meta">{@render edited()}</div>
+				<div class="meta">
+					{#if !s.leadingH1}
+						{#if editing}
+							<input
+								class="note-title"
+								type="text"
+								aria-label="Note title"
+								maxlength="120"
+								value={s.title}
+								placeholder={s.textTitle}
+								oninput={(e) => vm.setTitle(e.currentTarget.value)}
+								onblur={() => vm.commitTitle()}
+								onkeydown={(e) => {
+									if (e.key === 'Enter') {
+										e.preventDefault();
+										vm.commitTitle();
+										editor?.focus();
+									}
+								}}
+							/>
+						{:else}
+							<span class="note-title">{s.title}</span>
+						{/if}
+					{/if}
+					{@render edited()}
+				</div>
 				<div
 					class="text"
 					onfocusin={() => (writingNow = true)}
@@ -668,10 +672,13 @@
 
 <ContextMenu menu={taskMenu} onclose={() => (taskMenu = null)} />
 
-{#if attachAt != null}
+{#if attachAt != null && s.note}
 	{@const at = attachAt}
+	{@const note = s.note}
 	<AttachTaskDialog
-		tasks={[...lookup.byId.values()].filter((t) => !textHere().text.includes(`${TASK_REF_OPEN}${t.id}|`))}
+		tasks={[...lookup.byId.values()].filter(
+			(t) => t.space === note.space && (t.projectId ?? null) === (note.projectId ?? null) && !textHere().text.includes(`${TASK_REF_OPEN}${t.id}|`)
+		)}
 		today={dayOfMoment(app.clock.now())}
 		onclose={() => {
 			attachAt = null;
@@ -688,7 +695,7 @@
 {#if renaming && s.note}
 	<RenameDialog
 		kind={s.note.type}
-		name={s.autoTitle ? '' : s.note.title}
+		name={s.autoTitle ? '' : s.title}
 		fromText={s.textTitle}
 		template={s.note.type === 'template'}
 		onclose={() => (renaming = false)}
@@ -764,7 +771,7 @@
 		background: var(--main);
 		color: #fff;
 		/* the text goes to the bottom edge, under what floats there */
-		padding: 22px 28px 0;
+		padding: 0 28px;
 		--pad-x: 28px;
 		--float: color-mix(in srgb, var(--main) 78%, black);
 		--foot: 112px;
@@ -790,74 +797,19 @@
 		gap: 16px;
 		background: var(--frame-deep);
 	}
-	.bar {
-		display: flex;
-		align-items: center;
-		gap: 10px;
-	}
 	.round {
-		width: 44px;
-		height: 44px;
-		border-radius: 50%;
+		width: 34px;
+		height: 34px;
+		border-radius: 7px;
 		border: 0;
-		background: rgba(0, 0, 0, 0.17);
-		color: #fff;
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		flex: none;
-	}
-	.round:hover {
-		background: rgba(0, 0, 0, 0.27);
-	}
-	.round.on {
-		background: #fff;
-		color: var(--main);
-	}
-	.push {
-		margin-left: auto;
-	}
-	.crumbs {
-		display: flex;
-		align-items: center;
-		gap: 2px;
-		min-width: 0;
+		background: transparent;
 		color: var(--muted);
+		display: grid;
+		place-items: center;
 	}
-	.crumbs > :global(.ico) {
-		flex: none;
-		opacity: 0.55;
-	}
-	.crumb {
-		flex: 0 1 auto;
-		max-width: 240px;
-		height: 40px;
-		padding: 0 16px;
-		border-radius: 999px;
-		background: rgba(0, 0, 0, 0.17);
-		display: flex;
-		align-items: center;
-		gap: 10px;
-		font-size: 15px;
-		font-weight: 500;
-		text-decoration: none;
-		color: #fff;
-		min-width: 0;
-		white-space: nowrap;
-	}
-	.crumb-name {
-		min-width: 0;
-		overflow: hidden;
-		text-overflow: ellipsis;
-	}
-	.crumb :global(.ico) {
-		opacity: 0.7;
-	}
-	.dot {
-		width: 8px;
-		height: 8px;
-		border-radius: 50%;
-		background: #fff;
+	.round:hover, .round.on {
+		background: var(--chip);
+		color: var(--text);
 	}
 	.menu-wrap {
 		position: relative;
@@ -865,7 +817,7 @@
 	.menu {
 		position: absolute;
 		right: 0;
-		top: 52px;
+		top: calc(100% + 8px);
 		z-index: 10;
 		min-width: 230px;
 		max-height: calc(100dvh - 130px - var(--safe-top) - var(--safe-bottom));
@@ -897,7 +849,7 @@
 	.menu .danger {
 		color: var(--danger);
 	}
-	/* Pin and Archive, first: a line under them */
+	/* Separate Archive from the editing modes. */
 	.first {
 		display: flex;
 		flex-direction: column;
@@ -925,19 +877,6 @@
 		font-size: 12px;
 		color: var(--muted);
 	}
-	.crumb-kind {
-		opacity: 0.8;
-	}
-	/* the note itself: where one is, not a way; it gives way first when the bar is short */
-	.crumb.here {
-		flex: 0 1000 auto;
-		max-width: none;
-	}
-	.pane[data-quiet] .bar .crumb.here,
-	.pane[data-quiet] .bar .crumb.here:hover {
-		background: transparent;
-		color: var(--text);
-	}
 	.move {
 		display: flex;
 		align-items: center;
@@ -959,7 +898,7 @@
 		--column: 680px;
 		--page-pad: max(var(--pad-x), calc((100% - var(--column)) / 2));
 		width: auto;
-		margin: 10px calc(-1 * var(--pad-x)) 0;
+		margin-inline: calc(-1 * var(--pad-x));
 		display: flex;
 		flex-direction: column;
 		flex: 1;
@@ -983,10 +922,32 @@
 		display: flex;
 		flex-direction: column;
 	}
-	/* a note is its text: when it was edited, small, over it */
+	/* a note's small stable title (when there is no leading # H1) and when it was edited, subtle over the text */
 	.meta {
-		padding: 30px 0 10px;
-		gap: 0;
+		padding: clamp(24px, 7vh, 68px) 0 14px;
+		display: flex;
+		flex-direction: column;
+		gap: 4px;
+	}
+	.note-title {
+		display: block;
+		width: 100%;
+		padding: 0;
+		margin: 0;
+		border: 0;
+		background: transparent;
+		color: var(--muted);
+		font: 500 14px/1.35 var(--font);
+		letter-spacing: -0.005em;
+		outline: none;
+		overflow-wrap: anywhere;
+	}
+	input.note-title:hover,
+	input.note-title:focus {
+		color: var(--text);
+	}
+	input.note-title::placeholder {
+		color: var(--faint);
 	}
 	.meta .edited {
 		margin-top: 0;
@@ -1062,11 +1023,11 @@
 	 */
 	:global(:root[data-colour='low']) .pane,
 	.pane[data-quiet] {
-		--ground: var(--backdrop);
+		--ground: var(--surface);
 		--diagram-fill: var(--neutral-container);
 		--diagram-accent: var(--main);
 		--float: var(--neutral-container);
-		background: var(--backdrop);
+		background: var(--surface);
 		color: var(--text);
 		box-shadow: var(--pane-shadow, 0 12px 36px rgba(0, 0, 0, 0.14));
 	}
@@ -1079,10 +1040,10 @@
 	 * takes a shade of the space's colour instead of the grey.
 	 */
 	:global(:root[data-colour='extra']) .pane[data-quiet] {
-		--ground: var(--tint-faint);
+		--ground: color-mix(in srgb, var(--tint) 27%, var(--surface));
 		--float: color-mix(in srgb, var(--main) 14%, var(--tint));
 		--diagram-fill: color-mix(in srgb, var(--main) 12%, var(--tint-faint));
-		background: linear-gradient(180deg, var(--tint), var(--tint-faint));
+		background: color-mix(in srgb, var(--tint) 27%, var(--surface));
 	}
 	.pane.missing .edit,
 	[data-quiet] .template .use {
@@ -1093,44 +1054,14 @@
 	[data-quiet] .template code {
 		background: var(--neutral-container);
 	}
-	:global(:root[data-colour='low']) .dot,
-	[data-quiet] .dot {
-		background: var(--main);
-	}
 	:global(:root[data-colour='low']) .edited,
 	[data-quiet] .edited {
 		color: var(--faint);
 		font-size: 13px;
 	}
-	.pane[data-quiet] .bar {
-		gap: 4px;
-	}
-	.pane[data-quiet] .bar :is(.round, .crumb) {
-		background: transparent;
-		color: var(--muted);
-		border-radius: 11px;
-	}
-	.pane[data-quiet] .bar .crumb {
-		padding: 0 10px;
-		gap: 8px;
-		font-size: 14px;
-	}
-	.pane[data-quiet] .bar :is(.round, .crumb):hover {
-		background: color-mix(in srgb, currentColor 8%, transparent);
-		color: var(--text);
-	}
-	.pane[data-quiet] .bar .round.on {
-		background: var(--main);
-		color: #fff;
-	}
 	@media (max-width: 860px) {
-		/* to the edges of the screen: the space's colour is a band along its top, under the bar in that colour */
-		:global(:root:not([data-colour='low'])) .pane[data-quiet]:not(.edge) {
-			border: 0;
-			box-shadow: inset 0 4px 0 var(--main);
-		}
 		.pane {
-			padding: calc(16px + var(--safe-top)) 20px 0;
+			padding: 0 20px;
 			--pad-x: 20px;
 			--foot: calc(88px + var(--safe-bottom));
 			border-radius: 0;
@@ -1138,26 +1069,10 @@
 			box-shadow: none;
 			--md-size: 17px;
 		}
-		.bar {
-			flex-wrap: nowrap;
-			gap: 8px;
-		}
-		.crumb {
-			height: 40px;
-			padding: 0 14px;
-			gap: 7px;
-			font-size: 14px;
-		}
-		/* a phone has the note's words under the bar: the space and the project are enough */
-		.crumb.here,
-		.crumbs > :global(.ico:last-of-type) {
-			display: none;
-		}
-		.page {
-			margin-top: 8px;
-		}
+		.round { width: 40px; height: 40px; }
+
 		.meta {
-			padding: 6px 0 8px;
+			padding: 26px 0 12px;
 		}
 		.foot {
 			left: 16px;

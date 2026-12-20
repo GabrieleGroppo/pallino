@@ -7,15 +7,15 @@ test.describe('Import from Notes', () => {
 	test('a note goes into the space shown', async ({ page }) => {
 		await start(page);
 		await page.goto(`/notes?today=${TODAY}`);
-		await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: /^Rotaract/ }).click();
+		await page.locator('[data-folder]').filter({ hasText: 'Rotaract' }).click();
 		await expect(page.getByRole('heading', { name: 'Rotaract', level: 1 })).toBeVisible();
 		await page.getByRole('button', { name: 'Notes menu' }).click();
 		const chooser = page.waitForEvent('filechooser');
 		await page.getByRole('menuitem', { name: 'Import' }).click();
 		await (await chooser).setFiles(NOTE);
 		await expect(page.getByText('Imported 1 note into Rotaract')).toBeVisible();
-		// the space shows its folders: the note is in its Inbox
-		await page.locator('[data-folder]').filter({ hasText: 'Inbox' }).click();
+		// the space shows its folders: the note is in its Loose folder
+		await page.locator('[data-folder]').filter({ hasText: 'Loose' }).click();
 		await expect(page.locator('[data-note]').filter({ hasText: 'Mascarpone, eggs, coffee.' })).toBeVisible();
 	});
 
@@ -23,7 +23,7 @@ test.describe('Import from Notes', () => {
 		await start(page);
 		await page.setViewportSize({ width: 390, height: 844 });
 		await page.goto(`/notes?today=${TODAY}`);
-		await page.getByRole('button', { name: 'More: import, show as list, templates, archive, pomodoro, trash' }).click();
+		await page.getByRole('button', { name: 'Notes menu' }).click();
 		const chooser = page.waitForEvent('filechooser');
 		await page.getByRole('menuitem', { name: 'Import' }).click();
 		await (await chooser).setFiles(NOTE);

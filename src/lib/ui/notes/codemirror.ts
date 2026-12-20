@@ -10,7 +10,8 @@ import { WRAP_MARKS, wrapSelection } from '$lib/logic/notes/wrapMarks';
 import { emptyItemStart, isDoneLastLine } from '$lib/logic/notes/noteLists';
 import { fencedLines } from '$lib/logic/notes/markdownBlocks';
 import { numberedItem, numberedList, renumbered, type NumberedItem } from '$lib/logic/notes/numberedLists';
-import { isPictureSelection, live as liveLook, type LiveHandlers } from './live';
+import { editableList, isPictureSelection, live as liveLook, liveHandlers, type LiveHandlers } from './live';
+import { moveHandle } from './moveHandle';
 
 /*
  * The note editor: CodeMirror 6 draws only the lines in view, so a note of 150 KB types like a short one
@@ -77,7 +78,7 @@ const theme = EditorView.theme({
 const lock = new Compartment();
 // Register Markdown commands once, below Live's block-specific keys.
 const writing = markdown({ base: markdownLanguage, addKeymap: false, extensions: [{ remove: ['SetextHeading'] }] });
-const lockOf = (editable: boolean): Extension => editable ? writing : [
+const lockOf = (editable: boolean): Extension => editable ? [writing, moveHandle] : [
 	EditorState.readOnly.of(true), EditorView.editable.of(false), EditorView.editorAttributes.of({ class: 'cm-locked' })
 ];
 
@@ -124,20 +125,22 @@ export type FormatCommand =
 	| { block: Block }
 	/** A line of its own (a picture's). */
 	| { insert: string }
-	| { do: 'link' | 'indent' | 'outdent' | 'undo' | 'redo' };
+	| { do: 'link' | 'list' | 'indent' | 'outdent' | 'undo' | 'redo' };
 
 /** Where the cursor is, for the bar: what its line is, and the marks it is in. */
 export interface FormatState {
 	line: LineKind;
 	marks: Mark[];
+	listTools?: boolean;
 }
 
-function formatState({ doc, selection }: EditorState): FormatState {
+function formatState(view: EditorView): FormatState {
+	const { doc, selection } = view.state;
 	const { from, to } = selection.main;
 	const line = doc.lineAt(from);
 	// Avoid parsing a whole pasted blob on every keystroke.
 	const marks = line.length > 4000 ? [] : marksAt(line.text, from - line.from, Math.min(to, line.to) - line.from);
-	return { line: lineKind(line.length > 4000 ? line.text.slice(0, 40) : line.text), marks };
+	return { line: lineKind(line.length > 4000 ? line.text.slice(0, 40) : line.text), marks, listTools: !!editableList(view) };
 }
 
 /** Keep the selection (including its direction) or select the word directly under the pointer. */
@@ -168,7 +171,15 @@ function formatTarget(view: EditorView, mouse?: MouseEvent) {
 function format(view: EditorView, command: FormatCommand): boolean {
 	if (view.state.readOnly) return false;
 	if (isPictureSelection(view.state) && !('insert' in command) && !('do' in command && (command.do === 'undo' || command.do === 'redo'))) return true;
-	if ('do' in command && command.do !== 'link') return { indent: indentMore, outdent: indentLess, undo, redo }[command.do](view);
+	if ('do' in command) {
+		if (command.do === 'list') {
+			const list = editableList(view);
+			if (!list) return false;
+			view.state.facet(liveHandlers)?.list?.(list);
+			return true;
+		}
+		if (command.do !== 'link') return { indent: indentMore, outdent: indentLess, undo, redo }[command.do](view);
+	}
 	const { state } = view;
 	const { from, to } = state.selection.main;
 	const first = state.doc.lineAt(from);
@@ -250,6 +261,16 @@ const fromElsewhere = Annotation.define<boolean>();
  * from before (its first item taken out, the next one is first and counts from there).
  */
 function listStart(tr: Transaction, firstFrom: number, item: NumberedItem): number {
+	// Dragging a different item to the head keeps this list's original starting number.
+	if (tr.isUserEvent('move.note')) {
+		let start = item.number;
+		tr.changes.iterChangedRanges((fromA, _toA, fromB) => {
+			if (firstFrom !== fromB) return;
+			const head = numberedItem(tr.startState.doc.lineAt(fromA).text);
+			if (head && head.lead === item.lead && head.delim === item.delim) start = head.number;
+		});
+		return start;
+	}
 	const from = firstFrom + item.from;
 	const to = firstFrom + item.to;
 	let written = false;
@@ -384,7 +405,7 @@ export function createEditor(
 		if (!formatMenu) return false;
 		const point = formatTarget(view, mouse);
 		if (!point) return false;
-		formatMenu.open(point, formatState(view.state));
+		formatMenu.open(point, formatState(view));
 		return true;
 	}
 	const view: EditorView = new EditorView({
@@ -448,8 +469,8 @@ export function createEditor(
 					if (u.docChanged && !u.transactions.every((t) => !t.docChanged || t.annotation(fromElsewhere))) onChange(u.state.doc.toString());
 					if (u.docChanged || u.selectionSet) {
 						tellPlace();
-						tellFormat();
 					}
+					if (u.docChanged || u.selectionSet || u.viewportChanged || u.transactions.some((t) => t.reconfigured)) tellFormat();
 					if (onCursor && !u.state.readOnly && (u.docChanged || u.selectionSet)) {
 						const sel = u.state.selection.main;
 						if (!sel.empty) onCursor(null, sel.head);
@@ -487,7 +508,7 @@ export function createEditor(
 		if (!onFormat || tellingFormat) return;
 		tellingFormat = requestAnimationFrame(() => {
 			tellingFormat = 0;
-			onFormat(formatState(view.state));
+			onFormat(formatState(view));
 		});
 	}
 	scrollBox().addEventListener('scroll', tellPlace, { passive: true });

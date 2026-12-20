@@ -4,6 +4,7 @@ import type { NoteCount } from '$lib/data/notes/Note';
 import type { Project } from '$lib/data/projects/Project';
 import { initialsOf, type AppSettings, DEFAULT_SETTINGS } from '$lib/data/settings/AppSettings';
 import { loadTaskCore } from '$lib/logic/core/sharedCore';
+import type { SearchType } from '$lib/logic/search/Search';
 import type { Space } from '$lib/data/spaces/Space';
 import type { TaskCount } from '$lib/data/tasks/Task';
 import type { Section } from '$lib/ui/navigation';
@@ -46,6 +47,10 @@ export interface ShellUiState {
 
 /** The frame of every screen: who the user is, the sections and the spaces with their counts. */
 export class ShellViewModel {
+	/** Search filters follow the user between pages during this visit. */
+	searchType = $state<SearchType>('all');
+	searchSpace = $state<SpaceId | null>(null);
+
 	uiState = $state.raw<ShellUiState>({
 		loaded: false,
 		storage: null,

@@ -65,13 +65,11 @@ export async function fireworks(page: Page) {
 	await expect(page.locator('html')).toHaveAttribute('data-colour', 'extra');
 }
 
-/** The card of a space in Spaces, opened. */
+/** Open one space's settings from the Spaces folder. */
 export async function openSpace(page: Page, name: string) {
 	await page.goto('/spaces');
 	const card = page.getByRole('article', { name, exact: true });
-	const head = card.getByRole('button', { name: new RegExp(`^${name}`) });
-	await expect(head).toBeVisible();
-	if ((await head.getAttribute('aria-expanded')) !== 'true') await head.click();
+	await page.getByRole('link', { name, exact: true }).click();
 	await expect(card.getByLabel('Space name')).toBeVisible();
 	return card;
 }
@@ -105,8 +103,7 @@ export async function markdownMode(page: Page) {
 	await expect(page.locator('.cm-content')).toBeVisible();
 }
 
-/** Tasks shown as [view], from the ⋯ of its header (on a computer: the views not shown are there). */
-export async function showTasksAs(page: Page, view: 'List' | 'Board' | 'Calendar') {
-	await page.getByRole('button', { name: 'Tasks menu' }).click();
-	await page.getByRole('menuitem', { name: `Show as a ${view.toLowerCase()}` }).click();
+/** Switches the main Tasks view from the view bar. */
+export async function showTasksAs(page: Page, view: 'List' | 'Board' | 'Calendar' | 'Timeline') {
+	await page.getByRole('group', { name: 'Task view' }).getByRole('button', { name: view }).click();
 }

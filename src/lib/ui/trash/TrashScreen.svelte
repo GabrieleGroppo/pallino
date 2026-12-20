@@ -4,7 +4,8 @@
 	import { dateLabel, dayOfMoment, clockLabel, timeOfMoment } from '$lib/logic/time';
 	import ConfirmDialog from '$lib/ui/components/ConfirmDialog.svelte';
 	import Icon from '$lib/ui/components/Icon.svelte';
-	import PageHeader from '$lib/ui/components/PageHeader.svelte';
+	import { ALL } from '$lib/ui/navigation';
+	import WorkspaceBar from '$lib/ui/shell/WorkspaceBar.svelte';
 	import { shell } from '$lib/ui/context';
 
 	const { app, toast } = shell();
@@ -22,13 +23,7 @@
 	}
 </script>
 
-<PageHeader title="Trash" subtitle={`What was deleted in the last ${TRASH_DAYS} days`}>
-	{#snippet actions()}
-		{#if entries.length > 0}
-			<button class="empty-btn" onclick={() => (confirmEmpty = true)}><Icon name="trash" size={18} />Empty the trash</button>
-		{/if}
-	{/snippet}
-</PageHeader>
+<WorkspaceBar scope={ALL} section="home" utility="trash" />
 
 {#if confirmEmpty}
 	<ConfirmDialog
@@ -40,82 +35,162 @@
 	/>
 {/if}
 
-<div class="panel">
-	<ul>
-		{#each entries as e (e.id)}
-			<li>
-				<div class="what">
-					<span class="label">{e.label}</span>
-					<span class="sub">{dateLabel(dayOfMoment(e.at))}, {clockLabel(timeOfMoment(e.at))}{what(e) ? ` · ${what(e)}` : ''}</span>
-				</div>
-				<button onclick={() => app.trash.restore(e.id).then((ok) => ok && toast(`Put back ${e.label}`))}><Icon name="undo" size={18} />Put back</button>
-				<button class="forget" aria-label={`Delete ${e.label} for good`} onclick={() => app.trash.forget(e.id)}><Icon name="close" size={18} /></button>
-			</li>
-		{:else}
-			<li class="none">The trash is empty.</li>
-		{/each}
-	</ul>
+<div class="scroll">
+	<div class="content">
+		<header class="page-head">
+			<div>
+				<h1>Trash</h1>
+				<p>What was deleted in the last {TRASH_DAYS} days</p>
+			</div>
+			{#if entries.length > 0}
+				<button class="empty-btn" onclick={() => (confirmEmpty = true)}><Icon name="trash" size={16} />Empty the trash</button>
+			{/if}
+		</header>
+
+		<ul>
+			{#each entries as e (e.id)}
+				<li>
+					<div class="what">
+						<span class="label">{e.label}</span>
+						<span class="sub">{dateLabel(dayOfMoment(e.at))}, {clockLabel(timeOfMoment(e.at))}{what(e) ? ` · ${what(e)}` : ''}</span>
+					</div>
+					<div class="row-actions">
+						<button onclick={() => app.trash.restore(e.id).then((ok) => ok && toast(`Put back ${e.label}`))}><Icon name="undo" size={16} />Put back</button>
+						<button class="forget" aria-label={`Delete ${e.label} for good`} title="Delete for good" onclick={() => app.trash.forget(e.id)}><Icon name="close" size={16} /></button>
+					</div>
+				</li>
+			{:else}
+				<li class="none">The trash is empty.</li>
+			{/each}
+		</ul>
+	</div>
 </div>
 
 <style>
-	ul {
+	.scroll {
 		flex: 1;
+		min-height: 0;
+		overflow-y: auto;
+		scrollbar-width: thin;
+		scrollbar-gutter: stable both-edges;
+	}
+	.content {
+		width: min(100% - var(--workspace-gutter) * 2, 900px);
+		margin-inline: auto;
+		padding: clamp(20px, 4vh, 48px) 0 56px;
+	}
+	.page-head {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 12px;
+		flex-wrap: wrap;
+		padding-bottom: 22px;
+		margin-bottom: 20px;
+		border-bottom: 1px solid var(--line);
+	}
+	h1 {
+		font: 560 clamp(31px, 4vw, 46px)/1.07 var(--display-font);
+		letter-spacing: -.038em;
+		margin: 0 0 6px;
+	}
+	.page-head p {
+		margin: 0;
+		color: var(--faint);
+		font-size: 13px;
+	}
+	ul {
 		list-style: none;
 		margin: 0;
-		padding: 20px max(28px, calc(50% - 380px));
-		overflow-y: auto;
+		padding: 0;
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
 	}
 	li {
 		display: flex;
 		align-items: center;
-		gap: 10px;
-		padding: 14px 4px;
-		border-bottom: 1px solid var(--line);
+		gap: 12px;
+		padding: 13px 16px;
+		border: 1px solid var(--line);
+		border-radius: 10px;
+		background: var(--workspace-toolbar);
 	}
 	.what {
 		flex: 1;
 		display: flex;
 		flex-direction: column;
-		gap: 2px;
+		gap: 3px;
 		min-width: 0;
 	}
 	.label {
-		font-size: 16px;
-		font-weight: 500;
+		font-size: 14.5px;
+		font-weight: 620;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
 	}
 	.sub {
-		font-size: 13px;
+		font-size: 12.5px;
 		color: var(--faint);
 	}
-	button {
-		border: 1px solid var(--line);
-		background: var(--surface);
-		border-radius: 999px;
-		padding: 8px 14px;
+	.row-actions {
 		display: flex;
 		align-items: center;
 		gap: 6px;
-		font-weight: 500;
+		flex: none;
+	}
+	button {
+		height: 34px;
+		border: 1px solid var(--line);
+		background: var(--surface);
+		border-radius: 8px;
+		padding: 0 12px;
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+		font-size: 13px;
+		font-weight: 560;
+		color: var(--text);
+	}
+	button:hover {
+		background: var(--chip);
 	}
 	.forget {
-		padding: 8px;
+		width: 34px;
+		padding: 0;
+		justify-content: center;
+		color: var(--muted);
+	}
+	.forget:hover {
+		color: var(--danger);
 	}
 	.none {
 		color: var(--muted);
 		justify-content: center;
-		padding: 48px;
-		border: 0;
+		padding: 48px 24px;
+		border-style: dashed;
+		background: transparent;
+		font-size: 14px;
 	}
 	.empty-btn {
-		height: 36px;
-		border: 0;
-		background: var(--frame-strong);
-		color: var(--frame-title);
-		padding: 0 18px;
+		height: 37px;
+		padding: 0 13px;
+		border: 1px solid var(--line);
+		background: var(--workspace-toolbar);
+		color: var(--danger);
 	}
-	@media (max-width: 860px) {
-		ul {
-			padding: 12px 20px;
+	.empty-btn:hover {
+		background: color-mix(in srgb, var(--danger) 8%, var(--surface));
+		border-color: color-mix(in srgb, var(--danger) 30%, var(--line));
+	}
+	@media (max-width: 660px) {
+		.scroll {
+			scrollbar-width: none;
+		}
+		li {
+			padding: 12px;
+			gap: 8px;
 		}
 	}
 </style>

@@ -6,13 +6,13 @@ import { lockNote, markdownMode, start } from './helpers';
 test.describe('Templates', () => {
 	test('a note saved as a template is in Templates, and using it makes a note of its own', async ({ page }) => {
 		await start(page);
-		await page.goto('/notes');
+		await page.goto('/notes?view=all');
 		await page.locator('[data-note][aria-label="Passport renewal"]').click();
 		await page.getByRole('button', { name: 'More', exact: true }).click();
 		await page.getByRole('menuitem', { name: 'Save as template' }).click();
 		await page.getByRole('button', { name: 'Open' }).click();
 		await expect(page.getByText(/Type @passport-renewal in a note/)).toBeVisible();
-		await expect(page.getByRole('navigation', { name: 'Where the note is' })).toContainText('Templates');
+		await expect(page.getByRole('navigation', { name: 'Note path' })).toContainText('Templates');
 
 		await page.goto('/notes?templates=1');
 		await expect(page.getByRole('heading', { name: 'Templates' })).toBeVisible();
@@ -22,9 +22,9 @@ test.describe('Templates', () => {
 		await expect(page.getByText('Note created from template')).toBeVisible();
 		// a note, opened to write in it
 		await expect(page.locator('.cm-content')).toBeVisible();
-		await expect(page.getByRole('navigation', { name: 'Where the note is' })).not.toContainText('Templates');
+		await expect(page.getByRole('navigation', { name: 'Note path' })).not.toContainText('Templates');
 		// the notes are as they were, and one more
-		await page.goto('/notes');
+		await page.goto('/notes?view=all');
 		await expect(page.locator('[data-note][aria-label="Passport renewal"]')).toHaveCount(2);
 	});
 
@@ -47,7 +47,7 @@ test.describe('Templates', () => {
 		// the template keeps "@date" as it is written
 		await expect(page.locator('.pane')).toContainText('Done on @date');
 
-		await page.goto('/notes');
+		await page.goto('/notes?view=all');
 		await page.locator('[data-note][aria-label="Passport renewal"]').click();
 		await markdownMode(page);
 		await page.locator('.cm-content').click();

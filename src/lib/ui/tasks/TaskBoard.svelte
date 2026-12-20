@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { Space } from '$lib/data/spaces/Space';
 	import type { TaskId } from '$lib/data/ids';
+	import SpaceIcon from '$lib/ui/spaces/SpaceIcon.svelte';
 	import Icon from '$lib/ui/components/Icon.svelte';
 	import { longPress, touch, type Hold } from '$lib/ui/components/longPress';
 	import { spaceStyle } from '$lib/ui/theme/palettes';
@@ -248,7 +249,7 @@
 			ondrop={(e) => drop(c, e)}
 		>
 			<header>
-				{#if c.space && group === 'space'}<span class="dot"></span>{:else}<Icon name={c.icon} size={17} />{/if}
+				{#if c.space && group === 'space'}<SpaceIcon space={c.space} size={17} />{:else}<Icon name={c.icon} size={17} />{/if}
 				<h2>{c.label}</h2>
 				{#if c.sub}<span class="sub">{c.sub}</span>{/if}
 				<span class="n" aria-label={`${c.tasks.length} tasks`}>{c.tasks.length}</span>
@@ -290,7 +291,7 @@
 		min-height: 0;
 		display: flex;
 		gap: 14px;
-		padding: 22px 20px 20px;
+		padding: 6px var(--workspace-gutter) 18px;
 		overflow-x: auto;
 		overflow-y: hidden;
 		scrollbar-width: thin;
@@ -305,9 +306,9 @@
 		min-height: 0;
 		display: flex;
 		flex-direction: column;
-		border-radius: 20px;
-		background: var(--chip);
-		border: 1px solid color-mix(in srgb, var(--outline) 22%, transparent);
+		border-radius: 12px;
+		background: var(--workspace-toolbar);
+		border: 1px solid var(--line);
 		transition:
 			opacity 0.12s ease,
 			box-shadow 0.12s ease,
@@ -315,7 +316,7 @@
 	}
 	/* a project's or a space's column, in its colours */
 	.column.tinted {
-		background: color-mix(in srgb, var(--tint) 55%, var(--chip));
+		background: color-mix(in srgb, var(--tint) 28%, var(--workspace-toolbar));
 	}
 	.column.over {
 		box-shadow: inset 0 0 0 2px var(--main);
@@ -366,13 +367,6 @@
 		justify-content: center;
 		flex: none;
 	}
-	.dot {
-		width: 10px;
-		height: 10px;
-		border-radius: 50%;
-		background: var(--main);
-		flex: none;
-	}
 	.cards {
 		flex: 1;
 		min-height: 0;
@@ -415,7 +409,7 @@
 	}
 	@media (max-width: 860px) {
 		.board {
-			padding: 12px 12px calc(96px + var(--safe-bottom));
+			padding: 6px var(--workspace-gutter) 14px;
 			gap: 10px;
 			scroll-snap-type: x mandatory;
 			scrollbar-width: none;

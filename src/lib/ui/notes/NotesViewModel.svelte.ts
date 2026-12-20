@@ -18,12 +18,10 @@ import type { Space } from '$lib/data/spaces/Space';
 import { anyBesidesProject, anyNoteFilter, NO_NOTE_FILTERS, noteMatches, type NoteContent, type NoteFilters } from '$lib/logic/notes/NoteFilters';
 import { NO_PROJECT } from '$lib/logic/tasks/TaskFilters';
 import type { Scope } from '$lib/ui/navigation';
+import { recentNotes } from './recentNotes';
 
 export interface NoteQuick {
-	pinned: boolean;
-	/** Only the notes that aren't pinned (Filters → Pinned → Not pinned, as on the phone). */
-	unpinned?: boolean;
-	/** A project's id, NO_PROJECT for the notes without one, or null: the sidebar's project is the scope's. */
+	/** A project's id, NO_PROJECT for the notes without one, or null: the current project is the scope's. */
 	project?: string | null;
 	open: boolean;
 	archived: boolean;
@@ -49,8 +47,7 @@ export interface NotesUiState {
 	loaded: boolean;
 	title: string;
 	subtitle: string;
-	pinned: NoteHeader[];
-	others: NoteHeader[];
+	notes: NoteHeader[];
 	spaces: Map<string, Space>;
 	projects: Map<string, Project>;
 	tags: string[];
@@ -81,7 +78,7 @@ export interface NotesScroll {
 const FOLDER_TITLES = 3;
 
 /**
- * Notes (ui/notes/NotesViewModel.kt): the cards of a scope, pinned ones first; a space's notes of every project, as
+ * Notes (ui/notes/NotesViewModel.kt): the notes of a scope by last change, a space's notes of every project, as
  * folders when asked. The frame keeps one for the app's life, so opening a note and coming back finds the list as it
  * was; while no list is shown it works out nothing, and only notes what changed.
  */
@@ -90,14 +87,13 @@ export class NotesViewModel {
 		loaded: false,
 		title: '',
 		subtitle: '',
-		pinned: [],
-		others: [],
+		notes: [],
 		spaces: new Map(),
 		projects: new Map(),
 		tags: [],
 		space: null,
 		folders: null,
-		quick: { pinned: false, open: false, archived: false, tag: null, content: 'Any' },
+		quick: { open: false, archived: false, tag: null, content: 'Any' },
 		filters: NO_NOTE_FILTERS,
 		saved: [],
 		applied: null,
@@ -116,7 +112,7 @@ export class NotesViewModel {
 	private saved: SavedNoteFilters = [];
 	private savedText = '';
 	private scope: Scope = { space: null, project: null };
-	private quick: NoteQuick = { pinned: false, open: false, archived: false, tag: null, content: 'Any' };
+	private quick: NoteQuick = { open: false, archived: false, tag: null, content: 'Any' };
 	private seen = 0;
 	private readonly stops: (() => void)[] = [];
 	/** The checklist filter asked of the worker, and the notes that match it once it answers. */
@@ -143,7 +139,11 @@ export class NotesViewModel {
 				const text = rows[SAVED_NOTE_FILTERS] ?? '';
 				if (text === this.savedText) return;
 				this.savedText = text;
-				this.saved = readSavedFilters(text);
+				// Old synced filters can have a pin condition. Keep their other criteria
+				// for display without changing what is stored on other devices.
+				this.saved = readSavedFilters(text)
+					.map((f) => ({ ...f, filters: { ...f.filters, pin: 'Any' as const } }))
+					.filter((f) => anyBesidesProject(f.filters));
 				this.changed();
 			})
 		);
@@ -172,10 +172,6 @@ export class NotesViewModel {
 		this.shownBy = null;
 		// the checklist filter reads every text after each change: not while nobody sees it
 		this.watchContent('Any');
-	}
-
-	togglePin(n: NoteHeader) {
-		return this.app.notes.setPinned(n.id, !n.pinned);
 	}
 
 	/** Keeps the filters applied now as [name], in the place of the one with that name. */
@@ -238,7 +234,6 @@ export class NotesViewModel {
 		const inbox = this.scope.inbox === true && space != null;
 		const filters: NoteFilters = {
 			...NO_NOTE_FILTERS,
-			pin: this.quick.pinned ? 'Pinned' : this.quick.unpinned ? 'Unpinned' : 'Any',
 			project: project?.id ?? (inbox ? NO_PROJECT : (this.quick.project ?? null)),
 			tag: this.quick.tag,
 			content: this.content
@@ -257,9 +252,9 @@ export class NotesViewModel {
 			for (const t of n.filterTags) if (!tags.has(t.toLowerCase())) tags.set(t.toLowerCase(), t);
 		}
 		const [one, many] = templates ? ['template', 'templates'] : ['note', 'notes'];
-		const saved = this.saved.filter((f) => anyBesidesProject(f.filters) && appliesHere(f, [...tags.values()]));
+		const saved = this.saved.filter((f) => appliesHere(f, [...tags.values()]));
 		/** What the list is of, inside the space. */
-		const part = project ? project.name : inbox ? 'Inbox' : null;
+		const part = project ? project.name : inbox ? 'Loose' : null;
 		const where = part ? ` · ${space?.name ?? ''}` : space ? '' : ' · all spaces';
 		const folders =
 			this.quick.folders && space && !project && !inbox && !templates && !this.quick.archived && !anyNoteFilter(filters)
@@ -272,8 +267,7 @@ export class NotesViewModel {
 			subtitle: folders
 				? `${shown.length} ${shown.length === 1 ? one : many} · ${projectsHere} ${projectsHere === 1 ? 'project' : 'projects'}`
 				: `${shown.length} ${shown.length === 1 ? one : many}${templates && space ? ` · ${part ? `${part} · ` : ''}${space.name}` : where}`,
-			pinned: this.quick.archived || templates ? [] : shown.filter((n) => n.pinned),
-			others: this.quick.archived || templates ? shown : shown.filter((n) => !n.pinned),
+			notes: recentNotes(shown, this.edits),
 			spaces: new Map(this.spaces.map((s) => [s.id, s])),
 			projects: new Map(this.projects.map((p) => [p.id, p])),
 			tags: [...tags.values()].sort((a, b) => a.localeCompare(b)),
@@ -292,7 +286,7 @@ export class NotesViewModel {
 	/** [space]'s inbox, then each of its projects in their order, with the notes of [shown] in each. */
 	private foldersOf(space: Space, shown: NoteHeader[]): NoteFolder[] {
 		const projects = this.projects.filter((p) => p.space === space.id);
-		const folders = new Map<string, NoteFolder>([['inbox', { key: 'inbox', project: null, name: 'Inbox', count: 0, titles: [] }]]);
+		const folders = new Map<string, NoteFolder>([['inbox', { key: 'inbox', project: null, name: 'Loose', count: 0, titles: [] }]]);
 		for (const p of projects) folders.set(p.id, { key: p.id, project: p, name: p.name, count: 0, titles: [] });
 		for (const n of shown) {
 			// a project of another space (an import gone wrong) is the inbox's

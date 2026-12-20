@@ -65,13 +65,6 @@ export function nextTaskView(v: TaskView): TaskView {
 	return views[(i + 1) % views.length].value;
 }
 
-/** The items of a phone's ⋯ for the views it doesn't show. */
-export function otherViews(v: TaskView): { label: string; icon: string; onclick: () => void }[] {
-	return taskViews()
-		.filter((x) => x.value !== shownView(v))
-		.map((x) => ({ label: `Show as ${x.value === 'list' ? 'a list' : x.value === 'board' ? 'a board' : `a ${x.label.toLowerCase()}`}`, icon: x.icon, onclick: () => setTaskView(x.value) }));
-}
-
 /** [href] (of Tasks) shown as a list: where a task of the timeline is opened whole. */
 export function inList(href: string): string {
 	return `${href}${href.includes('?') ? '&' : '?'}view=list`;

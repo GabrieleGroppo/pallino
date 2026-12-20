@@ -5,21 +5,18 @@
 	import type { Space } from '$lib/data/spaces/Space';
 	import { isDiagram } from '$lib/logic/notes/diagrams';
 	import { cardPreview, type DrawnBlock } from '$lib/logic/notes/preview';
+	import SpaceIcon from '$lib/ui/spaces/SpaceIcon.svelte';
 	import Icon from '$lib/ui/components/Icon.svelte';
 	import { noteHref } from '$lib/ui/navigation';
 	import { spaceStyle } from '$lib/ui/theme/palettes';
-	import { projectIconName } from '$lib/ui/projects/projectIcons';
 
-	/**
-	 * A note as one row of Notes' list (⋯ → Show as list, NoteRow.kt): what kind it is, the first line of its text in
-	 * bold, what comes after it on two lines at most, and where it is with its tags. Drawn from the same start of the
-	 * text as its card, on the same colours.
-	 */
 	let {
 		note,
 		space,
 		project,
 		showSpace,
+		showProject = true,
+		date,
 		armed = false,
 		onopen
 	}: {
@@ -27,6 +24,8 @@
 		space: Space | undefined;
 		project: Project | undefined;
 		showSpace: boolean;
+		showProject?: boolean;
+		date?: string;
 		armed?: boolean;
 		onopen?: (id: NoteId) => void;
 	} = $props();
@@ -69,36 +68,29 @@
 		}
 	}
 
-	const preview = $derived(cardPreview(note));
-	/**
-	 * The row as two parts (NoteRow.kt, rowLines): the line in bold and what follows it. A note has no title over its
-	 * text: its first block leads. Both empty when nothing is written.
-	 */
-	const parts = $derived.by((): [lead: string, words: string] => {
-		const lines = preview.blocks.map(line).filter((x): x is string => x != null && x.trim() !== '');
-		return [lines[0] ?? '', lines.slice(1).join('  ·  ')];
-	});
-	const lead = $derived(parts[0]);
-	const words = $derived(parts[1]);
+	const words = $derived(cardPreview(note).blocks
+		.map(line)
+		.filter((text): text is string => !!text?.trim() && text.trim() !== note.title)
+		.join(' · '));
+	const location = $derived([showSpace ? space?.name : null, showProject ? project?.name : null].filter(Boolean).join(' / '));
 </script>
 
-<!-- a note's name, never over its text, is what the row is called -->
 <a class="row" class:armed href={noteHref(note.id)} style={spaceStyle(space)} data-note={note.id} aria-label={note.title} {onclick}>
 	<span class="kind" aria-hidden="true"><Icon name={KIND_ICON[note.type]} size={18} /></span>
 	<span class="body">
 		<span class="head">
-			<!-- nothing written yet: its name, faint -->
-			<span class="title" class:unwritten={lead.trim() === ''}>{lead.trim() === '' ? note.title : lead}</span>
-			{#if note.archived}<Icon name="archive" size={14} label="Archived" />{:else if note.pinned}<Icon name="pin" size={14} label="Pinned" />{/if}
+			<span class="title">{note.title}</span>
+			{#if note.archived}<Icon name="archive" size={14} label="Archived" />{/if}
 		</span>
 		{#if words}<span class="words">{words}</span>{/if}
-		{#if showSpace || project || note.tags.length > 0}
+		{#if location || note.tags.length > 0}
 			<span class="foot">
-				{#if showSpace || project}<span class="where"><span class="dot"></span>{showSpace ? (space?.name ?? '') : ''}{showSpace && project ? ' · ' : ''}{#if project}<span class="picon"><Icon name={projectIconName(project.icon)} size={13} /></span>{project.name}{/if}</span>{/if}
+				{#if location}<span class="where">{#if showSpace && space}<SpaceIcon {space} size={13} />{/if}{location}</span>{/if}
 				{#if note.tags.length > 0}<span class="tags">{note.tags.map((t) => `#${t}`).join(' ')}</span>{/if}
 			</span>
 		{/if}
 	</span>
+	{#if date}<span class="date">{date}</span>{/if}
 </a>
 
 <style>
@@ -106,110 +98,34 @@
 		display: flex;
 		align-items: flex-start;
 		gap: 12px;
-		padding: 12px 14px 12px 12px;
-		border-radius: 16px;
+		padding: 11px 8px;
+		border-bottom: 1px solid var(--line);
 		text-decoration: none;
-		background: var(--chip);
 		color: var(--text);
 		min-width: 0;
-		transition: box-shadow 0.15s ease;
+		transition: background-color .15s ease;
 	}
-	.row:hover {
-		box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--main) 38%, transparent);
-	}
-	.row.armed {
-		box-shadow: 0 0 0 2.5px var(--main);
-	}
-	/* extra high colour: the space's soft gradient and its ink, as the cards (NoteCard) */
-	:global(:root[data-colour='extra']) .row {
-		background: linear-gradient(135deg, var(--tint), color-mix(in srgb, var(--tint) 40%, var(--tint-faint)));
-		color: var(--ink);
-	}
+	.row:hover, .row.armed { background: var(--workspace-toolbar); }
+	.row.armed { outline: 1px solid var(--outline); }
 	.kind {
-		width: 36px;
-		height: 36px;
+		width: 32px;
+		height: 32px;
 		flex: none;
-		border-radius: 11px;
+		border-radius: 8px;
 		display: grid;
 		place-items: center;
-		background: color-mix(in srgb, currentColor 9%, transparent);
-		color: var(--ink);
+		background: color-mix(in srgb, var(--main) 9%, var(--surface));
+		color: color-mix(in srgb, var(--main) 75%, var(--text));
 	}
-	.body {
-		flex: 1;
-		min-width: 0;
-		display: flex;
-		flex-direction: column;
-		gap: 3px;
-	}
-	.head {
-		display: flex;
-		align-items: center;
-		gap: 6px;
-		min-width: 0;
-	}
-	.title {
-		flex: 1;
-		min-width: 0;
-		font-size: 15px;
-		line-height: 20px;
-		font-weight: 700;
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
-	}
-	.title.unwritten {
-		opacity: 0.6;
-	}
-	.words {
-		font-size: 13px;
-		line-height: 18px;
-		opacity: 0.85;
-		overflow: hidden;
-		display: -webkit-box;
-		-webkit-box-orient: vertical;
-		-webkit-line-clamp: 2;
-		line-clamp: 2;
-		overflow-wrap: anywhere;
-	}
-	.foot {
-		display: flex;
-		align-items: center;
-		gap: 10px;
-		padding-top: 3px;
-		font-size: 12px;
-		min-width: 0;
-	}
-	.where {
-		display: flex;
-		align-items: center;
-		gap: 6px;
-		color: var(--ink);
-		font-weight: 500;
-		white-space: nowrap;
-		overflow: hidden;
-		text-overflow: ellipsis;
-		max-width: 50%;
-	}
-	.dot {
-		width: 8px;
-		height: 8px;
-		flex: none;
-		border-radius: 50%;
-		background: var(--main);
-	}
-	.tags {
-		flex: 1;
-		min-width: 0;
-		font-weight: 700;
-		opacity: 0.8;
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
-	}
-	.picon {
-		display: inline-flex;
-		vertical-align: -2px;
-		margin-right: 3px;
-	}
+	.body { flex: 1; min-width: 0; display: grid; gap: 3px; }
+	.head, .foot { display: flex; align-items: center; gap: 7px; min-width: 0; }
+	.head :global(svg) { flex: none; color: var(--faint); }
+	.title, .words, .where, .tags { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+	.title { font-size: 14px; font-weight: 640; }
+	.words { font-size: 13px; color: var(--muted); }
+	.foot, .date { font-size: 12px; color: var(--faint); }
+	.where { flex: 0 1 auto; }
+	.where :global(svg) { vertical-align: -2px; margin-right: 4px; }
+	.tags { flex: 0 1 auto; }
+	.date { flex: none; padding-top: 2px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 </style>

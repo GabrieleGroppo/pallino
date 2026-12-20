@@ -66,7 +66,7 @@ test.describe('The right click on a task', () => {
 	test('has the keyboard while it is open, and gives it back', async ({ page }) => {
 		await start(page);
 		const first = await titleOf(page, 0);
-		await row(page, first).click();
+		await page.keyboard.press('j');
 		await expect(row(page, first)).toBeFocused();
 		await row(page, first).click({ button: 'right' });
 		const m = menu(page, first);
@@ -91,7 +91,6 @@ test.describe('The right click on a task', () => {
 		await page.keyboard.press('Escape');
 		await expect(m).toHaveCount(0);
 		await expect(row(page, first)).toBeFocused();
-		await expect(page).toHaveURL(new RegExp(`task=`));
 	});
 
 	test('a click outside closes it; a right click elsewhere moves it', async ({ page }) => {
@@ -119,7 +118,7 @@ test.describe('The right click on a task', () => {
 test.describe('The right click on a note', () => {
 	const card = (page: Page) => page.locator('[data-note][aria-label="Passport renewal"]');
 
-	test('pins it, and asks before deleting it', async ({ page }) => {
+	test('archives it with Undo, and asks before deleting it', async ({ page }) => {
 		await start(page);
 		await page.goto('/notes');
 		await card(page).click({ button: 'right' });
@@ -127,9 +126,10 @@ test.describe('The right click on a note', () => {
 		await expect(m).toBeVisible();
 		await expect(card(page)).toHaveClass(/armed/);
 		await expect(page).toHaveURL(/\/notes$/);
-		const wasPinned = (await card(page).getByLabel('Pinned').count()) > 0;
-		await m.getByRole('menuitem', { name: wasPinned ? 'Unpin' : 'Pin', exact: true }).click();
-		await expect(card(page).getByLabel('Pinned')).toHaveCount(wasPinned ? 0 : 1);
+		await m.getByRole('menuitem', { name: 'Archive', exact: true }).click();
+		await expect(card(page)).toHaveCount(0);
+		await page.getByRole('button', { name: 'Undo' }).click();
+		await expect(card(page)).toHaveCount(1);
 
 		await card(page).click({ button: 'right' });
 		await menu(page, 'Passport renewal').getByRole('menuitem', { name: 'Delete' }).click();

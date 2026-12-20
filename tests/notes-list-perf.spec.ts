@@ -114,7 +114,7 @@ test('Notes on a realistic archive @perf', async ({ page, browserName }, info) =
 
 	// 4. the search: a word typed key by key; the slowest key, and the results after the last one
 	await page.keyboard.press('Control+k');
-	const field = page.getByRole('textbox', { name: 'Search' });
+	const field = page.getByRole('combobox', { name: 'Search' });
 	await expect(field).toBeVisible();
 	await page.waitForTimeout(500);
 	const typing = await now(page);

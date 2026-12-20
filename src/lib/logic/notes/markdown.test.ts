@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { parseBlocks, proseOnly, withoutMarkdownComments } from './markdownBlocks';
 import { inlineSegments, inlinePlainText } from './markdownInline';
-import { autoTitle, noteStats, noteTags, noteTitleFrom, toggleTodoLine } from './NoteLanguage';
+import { autoTitle, followedH1, leadingH1Title, noteStats, noteTags, noteTitleFrom, toggleTodoLine } from './NoteLanguage';
 
 const styles = (s: string) =>
 	inlineSegments(s)
@@ -158,6 +158,24 @@ describe('notes', () => {
 		const t0 = performance.now();
 		for (let i = 0; i < 20; i++) noteTitleFrom(big + i);
 		expect(performance.now() - t0).toBeLessThan(200);
+	});
+
+	it('reads a leading H1 on the first non-empty line only', () => {
+		expect(leadingH1Title('# Project plan\nDetails')).toBe('Project plan');
+		expect(leadingH1Title('\n  # **Bold** heading #tag\nBody')).toBe('Bold heading');
+		expect(leadingH1Title('Intro line\n# Heading later')).toBeNull();
+		expect(leadingH1Title('## Second level')).toBeNull();
+		expect(leadingH1Title('# #only #tags')).toBeNull();
+	});
+
+	it('follows a leading H1 unless the note was renamed away from it', () => {
+		// a title that was the H1, or a note that had none, follows the new H1
+		expect(followedH1('Plan', '# Plan\nx', '# Plan B\nx')).toBe('Plan B');
+		expect(followedH1('Groceries', 'milk', '# Shopping\nmilk')).toBe('Shopping');
+		// a name chosen over the H1 stays
+		expect(followedH1('My name', '# Plan\nx', '# Plan B\nx')).toBeNull();
+		// no H1 now: nothing to follow
+		expect(followedH1('Plan', '# Plan\nx', 'x')).toBeNull();
 	});
 
 	it('counts and toggles to-dos', () => {

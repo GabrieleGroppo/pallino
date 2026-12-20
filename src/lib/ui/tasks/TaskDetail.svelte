@@ -7,6 +7,7 @@
 	import { recurrenceLabel } from '$lib/logic/tasks/recurrence';
 	import { reminderLabel } from '$lib/logic/tasks/reminders';
 	import { prioLabel } from '$lib/logic/tasks/TaskLanguage';
+	import SpaceIcon from '$lib/ui/spaces/SpaceIcon.svelte';
 	import Icon from '$lib/ui/components/Icon.svelte';
 	import { noteHref } from '$lib/ui/navigation';
 	import { phone } from '$lib/ui/phone.svelte';
@@ -16,10 +17,8 @@
 
 	let {
 		detail,
-		mode,
 		today,
 		reminderLead,
-		onmode,
 		onclose,
 		onedit,
 		ondelete,
@@ -31,10 +30,8 @@
 		ontomorrow
 	}: {
 		detail: TaskDetailState;
-		mode: 'side' | 'center';
 		today: number;
 		reminderLead: number | null;
-		onmode: (m: 'side' | 'center') => void;
 		onclose: () => void;
 		onedit: () => void;
 		ondelete: () => void;
@@ -85,21 +82,11 @@
 	});
 </script>
 
-<article class="card" class:center={mode === 'center'} style={spaceStyle(detail.space)} aria-label={t.title}>
+<article class="card center" style={spaceStyle(detail.space)} aria-label={t.title}>
 	<div class="top">
 		<div class="bar">
 			{#if phone.current}<button class="round" aria-label="Back to tasks" onclick={onclose}><Icon name="back" size={22} /></button>{/if}
-			<span class="pill"><span class="dot"></span><span class="where">{detail.space.name}{detail.project ? ` · ${detail.project.name}` : ''}</span></span>
-			{#if !phone.current}
-				<div class="seg" role="group" aria-label="Open tasks">
-					<button aria-pressed={mode === 'side'} aria-label="Open on the side" title="On the side" onclick={() => onmode('side')}
-						><Icon name="sidePanel" size={18} /></button
-					>
-					<button aria-pressed={mode === 'center'} aria-label="Open in the center" title="In the center" onclick={() => onmode('center')}
-						><Icon name="centerPanel" size={18} /></button
-					>
-				</div>
-			{/if}
+			<span class="pill"><SpaceIcon space={detail.space} size={17} frame /><span class="where">{detail.space.name}{detail.project ? ` · ${detail.project.name}` : ''}</span></span>
 			<button class="round edit" aria-label="Edit task" title="Edit (E)" onclick={onedit}><Icon name="edit" /></button>
 			<button class="round" aria-label="Delete task" title="Delete" onclick={ondelete}><Icon name="trash" /></button>
 			{#if !phone.current}<button class="round" aria-label="Close (Esc)" title="Close (Esc)" onclick={onclose}><Icon name="close" /></button>{/if}
@@ -170,10 +157,10 @@
 
 <style>
 	.card {
-		border-radius: 28px;
+		border-radius: 14px;
 		overflow: hidden;
 		/* beside the list, on the same white or black: an edge that can be seen, as the board's cards */
-		border: 1px solid color-mix(in srgb, var(--outline) 45%, transparent);
+		border: 1px solid var(--line);
 		background: var(--surface);
 		color: var(--text);
 	}
@@ -218,43 +205,13 @@
 		font-weight: 500;
 		max-width: 100%;
 	}
-	.dot {
-		width: 8px;
-		height: 8px;
-		border-radius: 50%;
-		background: #fff;
-		flex: none;
-	}
 	.where {
 		min-width: 0;
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
 	}
-	.seg {
-		margin-left: auto;
-		height: 40px;
-		padding: 3px;
-		border-radius: 999px;
-		background: var(--pill);
-		display: flex;
-		gap: 2px;
-	}
-	.seg button {
-		width: 40px;
-		height: 34px;
-		border-radius: 999px;
-		border: 0;
-		background: transparent;
-		color: #fff;
-		display: flex;
-		align-items: center;
-		justify-content: center;
-	}
-	.seg button[aria-pressed='true'] {
-		background: #fff;
-		color: var(--main);
-	}
+	.pill + .edit { margin-left: auto; }
 	.round {
 		width: 40px;
 		height: 40px;
@@ -266,8 +223,7 @@
 		align-items: center;
 		justify-content: center;
 	}
-	.round:hover,
-	.seg button:not([aria-pressed='true']):hover {
+	.round:hover {
 		background: color-mix(in srgb, var(--pill) 80%, white);
 	}
 	.headline {
@@ -436,28 +392,18 @@
 	}
 	/* low colour: the header on the page's grey (Space.header); the title in the space's ink, its marks in its colour */
 	:global(:root[data-colour='low']) .top {
-		background: var(--backdrop);
+		background: var(--workspace-toolbar, var(--backdrop));
 		color: var(--text);
 	}
 	:global(:root[data-colour='low']) .pill,
-	:global(:root[data-colour='low']) .seg,
 	:global(:root[data-colour='low']) .round {
 		background: var(--neutral-container);
 	}
-	:global(:root[data-colour='low']) .round,
-	:global(:root[data-colour='low']) .seg button {
+	:global(:root[data-colour='low']) .round {
 		color: var(--text);
 	}
-	:global(:root[data-colour='low']) .seg button[aria-pressed='true'] {
-		background: var(--main);
-		color: #fff;
-	}
-	:global(:root[data-colour='low']) .round:hover,
-	:global(:root[data-colour='low']) .seg button:not([aria-pressed='true']):hover {
+	:global(:root[data-colour='low']) .round:hover {
 		background: color-mix(in srgb, var(--neutral-container) 88%, var(--text));
-	}
-	:global(:root[data-colour='low']) .dot {
-		background: var(--main);
 	}
 	:global(:root[data-colour='low']) .tick {
 		border-color: var(--main);
@@ -484,7 +430,7 @@
 			background: var(--main);
 		}
 		:global(:root[data-colour='low']) .card {
-			background: var(--backdrop);
+			background: var(--workspace-toolbar, var(--backdrop));
 		}
 		.top {
 			padding: calc(16px + var(--safe-top)) 20px 26px;

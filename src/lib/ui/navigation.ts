@@ -13,9 +13,11 @@ export interface Scope {
 
 export const ALL: Scope = { space: null, project: null };
 
+/** Re-enable the timer, its route and its shortcuts together. */
+export const POMODORO_ENABLED = false;
+
 const LAST_SECTION = 'pallino.section';
 const LAST_SPACE = 'pallino.space';
-const SIDEBAR = 'pallino.sidebar';
 
 /** The section of [pathname] ("/notes?space=…" → notes), or null for another page (a note, Profile). */
 export function sectionOf(pathname: string): Section | null {
@@ -54,24 +56,6 @@ export function rememberPlace(section: Section, space: SpaceId | null) {
 		else localStorage.removeItem(LAST_SPACE);
 	} catch {
 		// not kept: Pallino opens on Tasks
-	}
-}
-
-/** Whether the sidebar was left collapsed on this computer. */
-export function sidebarCollapsed(): boolean {
-	try {
-		return localStorage.getItem(SIDEBAR) === 'collapsed';
-	} catch {
-		return false;
-	}
-}
-
-export function rememberSidebar(collapsed: boolean) {
-	try {
-		if (collapsed) localStorage.setItem(SIDEBAR, 'collapsed');
-		else localStorage.removeItem(SIDEBAR);
-	} catch {
-		// not kept: it is open at the next start
 	}
 }
 

@@ -5,6 +5,7 @@
 	import { prioMarks } from '$lib/logic/tasks/TaskLanguage';
 	import { isOverdue } from '$lib/logic/tasks/tasks';
 	import Icon from '$lib/ui/components/Icon.svelte';
+	import { longPress, underHeld } from '$lib/ui/components/longPress';
 	import type { NoteTaskActions } from './noteTasks.svelte';
 
 	/**
@@ -19,6 +20,7 @@
 		if (e.shiftKey) return;
 		e.preventDefault();
 		e.stopPropagation();
+		if (e instanceof PointerEvent && e.pointerType === 'touch') return;
 		// the keyboard's menu key has no pointer: the menu goes under the block's start
 		const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
 		const inside = e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
@@ -40,7 +42,21 @@
 </script>
 
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions (the block's button is the title, the box its own) -->
-<div class="task-block" class:missing={!task} class:done data-task-block={id} onmousedown={(e) => e.preventDefault()} oncontextmenu={onContextMenu}>
+<div
+	class="task-block"
+	class:missing={!task}
+	class:done
+	data-task-block={id}
+	onmousedown={(e) => e.preventDefault()}
+	oncontextmenu={onContextMenu}
+	use:longPress={{
+		selector: '[data-task-block]',
+		onpress: (held) => {
+			const { x, y } = underHeld(held);
+			actions.menu(id, kept, x, y);
+		}
+	}}
+>
 	<button
 		class="box"
 		role="checkbox"
@@ -72,6 +88,7 @@
 		padding: 4px 12px 4px 0;
 		margin: 2px 0;
 		font-family: var(--note-font, inherit);
+		-webkit-touch-callout: none;
 		user-select: none;
 	}
 	.box {

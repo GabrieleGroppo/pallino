@@ -89,7 +89,7 @@
 							<li><span class="word">{MODE_WORDS[k.mode]}<span class="sp" title="a space">␣</span></span><Icon name={k.icon} size={17} />{k.label}</li>
 						{/each}
 					</ul>
-					<p>A word of its own, then a space: what you wrote comes along, also from a note of one line. <span class="kbd">Backspace</span> right after gives the letters back.</p>
+					<p>A word of its own, then a space: what you wrote comes along. <span class="kbd">Backspace</span> right after gives the letters back.</p>
 				</article>
 				<article class="card" aria-label="Another space">
 					<h4><Icon name="all" size={18} />Another space</h4>

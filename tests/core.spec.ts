@@ -127,6 +127,7 @@ test('keeps the 31st through February, Undo, an edit and a reload', async ({ pag
 	const editor = page.getByRole('dialog', { name: 'Edit task' });
 	await editor.getByLabel('Title').fill('Routine monthly');
 	await editor.getByRole('button', { name: 'Save' }).click();
+	await page.keyboard.press('Escape');
 	await expect(row).toContainText('Routine monthly');
 	await complete.click();
 	await expect(list).toContainText('31 Mar');
@@ -147,7 +148,7 @@ test('completes a mixed tree once, undoes it and restores it after reload, offli
 	await add.getByRole('button', { name: 'Close' }).click();
 	const row = page.locator('[data-task]').filter({ has: page.getByRole('button', { name: 'Complete “Checklist”' }) });
 	await row.click();
-	const detail = page.getByRole('complementary', { name: 'Task details' });
+	const detail = page.getByRole('dialog', { name: 'Checklist' });
 	const sub = detail.getByRole('textbox', { name: 'Add a subtask' });
 	for (const text of ['Check meter today', 'Check filter every week']) {
 		await sub.fill(text);
@@ -158,20 +159,25 @@ test('completes a mixed tree once, undoes it and restores it after reload, offli
 	const filter = detail.locator('.sub').filter({ hasText: 'Check filter' });
 	await meter.getByRole('button', { name: 'Complete “Check meter”' }).click();
 	await expect(detail).toContainText('Subtasks · 1/2');
+	await detail.getByRole('button', { name: 'Close (Esc)' }).click();
+	await expect(detail).toBeHidden();
 	const complete = async () => {
 		await row.getByRole('button', { name: 'Complete “Checklist”' }).click();
 		await page.getByRole('button', { name: 'Complete all', exact: true }).click();
-		await expect(detail).toContainText('Subtasks · 0/2');
-		await expect(detail).toContainText('streak 1, best 1');
-		await expect(meter).toContainText('Tomorrow');
-		await expect(filter).toContainText('11 Nov');
 	};
 	await complete();
 	await page.getByRole('status').locator('.toast').filter({ hasText: '“Checklist” moved' }).getByRole('button', { name: 'Undo' }).click();
+	await row.click();
 	await expect(detail).toContainText('Subtasks · 1/2');
 	await expect(meter).toContainText('Today');
 	await expect(filter).toContainText('Today');
+	await detail.getByRole('button', { name: 'Close (Esc)' }).click();
 	await complete();
+	await row.click();
+	await expect(detail).toContainText('Subtasks · 0/2');
+	await expect(detail).toContainText('streak 1, best 1');
+	await expect(meter).toContainText('Tomorrow');
+	await expect(filter).toContainText('11 Nov');
 	await detail.getByRole('button', { name: 'Close (Esc)' }).click();
 	await expect(detail).toBeHidden();
 	await page.reload();

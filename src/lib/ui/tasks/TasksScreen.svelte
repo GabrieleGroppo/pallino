@@ -13,24 +13,20 @@
 	import BackToTop from '$lib/ui/components/BackToTop.svelte';
 	import Chip from '$lib/ui/components/Chip.svelte';
 	import ChoiceMenu from '$lib/ui/components/ChoiceMenu.svelte';
-	import ConfirmDialog from '$lib/ui/components/ConfirmDialog.svelte';
 	import ContextMenu, { menuTarget, type ContextMenuState } from '$lib/ui/components/ContextMenu.svelte';
-	import Dialog from '$lib/ui/components/Dialog.svelte';
 	import Icon from '$lib/ui/components/Icon.svelte';
 	import { longPress, underHeld, type Hold } from '$lib/ui/components/longPress';
-	import PageHeader from '$lib/ui/components/PageHeader.svelte';
+	import TaskHeader from './TaskHeader.svelte';
 	import { shell } from '$lib/ui/context';
 	import { noteHref, scopeFrom, taskHref } from '$lib/ui/navigation';
 	import { phone } from '$lib/ui/phone.svelte';
 	import { spaceStyle } from '$lib/ui/theme/palettes';
 	import TaskBoard from './TaskBoard.svelte';
 	import { BOARD_GROUPS, boardGroupOf, canMove, movedTo, type BoardColumn, type BoardGroup } from './taskBoard';
-	import TaskDetail from './TaskDetail.svelte';
-	import TaskEditor from './TaskEditor.svelte';
+	import TaskPanel from './TaskPanel.svelte';
 	import TaskFiltersDialog from './TaskFiltersDialog.svelte';
 	import TaskRow from './TaskRow.svelte';
-	import { nextTaskView, otherViews, setTaskView, taskView } from './taskView.svelte';
-	import TaskViews from './TaskViews.svelte';
+	import { nextTaskView, setTaskView, taskView } from './taskView.svelte';
 	import { TasksViewModel, type QuickFilter } from './TasksViewModel.svelte';
 
 	const { app, vm: shellVm, toast, openAdd } = shell();
@@ -40,6 +36,9 @@
 	const scope = $derived(scopeFrom(page.url));
 	const quick = $derived((page.url.searchParams.get('when') as QuickFilter | null) || null);
 	const selectedId = $derived((page.url.searchParams.get('task') as TaskId | null) || null);
+	/** Task highlighted by keyboard navigation in the list/board without opening the modal dialog. */
+	let cursorId = $state<TaskId | null>(null);
+	const activeId = $derived(selectedId ?? cursorId);
 	const noteFilter = $derived((page.url.searchParams.get('note') as NoteId | null) || null);
 
 	// ---- a list, or a board of columns (or the timeline, another screen: taskView) ----
@@ -63,18 +62,6 @@
 	});
 	const initials = $derived(shellVm.uiState.initials);
 
-	// ---- the panel beside the list, or a dialog in the centre ----
-	let panelPref = $state<'side' | 'center'>(stored('pallino.taskPanel') === 'center' ? 'center' : 'side');
-	let narrow = $state(false);
-	$effect(() => {
-		const m = matchMedia('(max-width: 1180px)');
-		narrow = m.matches;
-		const f = () => (narrow = m.matches);
-		m.addEventListener('change', f);
-		return () => m.removeEventListener('change', f);
-	});
-	const mode = $derived<'side' | 'center'>(narrow ? 'center' : panelPref);
-
 	/** A choice kept on this computer; none without storage (a private window, blocked site data). */
 	function stored(key: string): string | null {
 		try {
@@ -92,11 +79,6 @@
 		}
 	}
 
-	function setMode(m: 'side' | 'center') {
-		panelPref = m;
-		keep('pallino.taskPanel', m);
-	}
-
 	function hrefWith(extra: Record<string, string | null>) {
 		return taskHref(scope, null, {
 			when: quick,
@@ -107,7 +89,16 @@
 	}
 
 	function open(id: TaskId | null) {
+		if (id == null) cursorId = null;
 		void goto(hrefWith({ task: id }), { replaceState: true, keepFocus: true, noScroll: true });
+	}
+
+	function focusTask(id: TaskId | null) {
+		cursorId = id;
+		if (!id) return;
+		requestAnimationFrame(() => {
+			document.querySelector<HTMLElement>(`[data-task="${CSS.escape(id)}"]`)?.focus({ preventScroll: true });
+		});
 	}
 
 	function setQuick(q: QuickFilter | null) {
@@ -146,47 +137,8 @@
 	// measured together after each batch of rows, so the page is laid out once (measureLater)
 	const measure = measureLater((node) => $virtualizer.measureElement(node as HTMLDivElement));
 
-	// ---- actions with questions ----
-	let editing = $state<Task | null>(null);
+	let panel: ReturnType<typeof TaskPanel>;
 	let filtersOpen = $state(false);
-	let confirm = $state<null | { title: string; message: string; choices: { label: string; danger?: boolean; action: () => void }[] }>(null);
-
-	async function toggle(t: Task) {
-		if (vm.hasOpenSubtasks(t.id)) {
-			confirm = {
-				title: 'Complete its subtasks too?',
-				message: `“${t.title}” has subtasks still open.`,
-				choices: [
-					{ label: 'Complete all', action: () => void doToggle(t, true) },
-					{ label: 'Only this one', action: () => void doToggle(t, false) }
-				]
-			};
-		} else await doToggle(t, false);
-	}
-
-	async function doToggle(t: Task, tree: boolean) {
-		const undo = await vm.toggle(t.id, tree);
-		if (undo) toast(t.recurrence ? `“${t.title}” moved to its next date` : `Completed “${t.title}”`, undo);
-	}
-
-	/** Deletes [t] (asking about its subtasks); a selected one leaves the selection to [next]. */
-	function remove(t: Task, next: TaskId | null = null) {
-		const run = async (tree: boolean) => {
-			if (selectedId === t.id) open(next);
-			const undo = await vm.delete(t.id, tree);
-			if (undo) toast(`Deleted “${t.title}”`, undo);
-		};
-		if (vm.hasSubtasks(t.id)) {
-			confirm = {
-				title: 'Delete its subtasks too?',
-				message: `“${t.title}” has subtasks.`,
-				choices: [
-					{ label: 'Delete all', danger: true, action: () => void run(true) },
-					{ label: 'Keep the subtasks', action: () => void run(false) }
-				]
-			};
-		} else void run(false);
-	}
 
 	// ---- the board: a card put in another column ----
 	/** [t] as it is now: another device may have changed it since it was drawn. */
@@ -202,7 +154,7 @@
 	async function moveTo(t: Task, c: BoardColumn) {
 		if (!s.group || !canMoveTo(t, c)) return;
 		const moved = movedTo(s.group, c, t, s.today);
-		if (moved === 'complete') return toggle(t);
+		if (moved === 'complete') return panel.toggle(t);
 		const undo = await vm.place(t, moved);
 		toast(`Moved “${t.title}” to ${c.label}`, undo);
 	}
@@ -251,8 +203,8 @@
 			label: t.title,
 			style: spaceStyle(found.space),
 			items: [
-				{ label: 'Edit…', icon: 'edit', hint: 'E', onclick: () => (editing = now()) },
-				{ label: t.done ? 'Reopen' : 'Complete', icon: t.done ? 'undo' : 'check', hint: 'X', onclick: () => void toggle(now()) },
+				{ label: 'Edit…', icon: 'edit', hint: 'E', onclick: () => panel.edit(now()) },
+				{ label: t.done ? 'Reopen' : 'Complete', icon: t.done ? 'undo' : 'check', hint: 'X', onclick: () => void panel.toggle(now()) },
 				...(t.done ? [] : [{ label: t.started ? 'Back to to-do' : 'In progress', icon: t.started ? 'pause' : 'play', onclick: () => void vm.setStarted(t.id, !t.started) }]),
 				// on the board: the columns it can go to, as dragging it there
 				...(s.board
@@ -301,7 +253,7 @@
 				},
 				...(t.noteId ? [{ label: 'Open its note', icon: 'note', onclick: () => void goto(noteHref(t.noteId!)) }] : []),
 				{ kind: 'rule' },
-				{ label: 'Delete', icon: 'trash', hint: 'Del', danger: true, onclick: () => remove(now(), selectedId === t.id ? neighbourOf(t.id) : null) }
+				{ label: 'Delete', icon: 'trash', hint: 'Del', danger: true, onclick: () => panel.remove(now(), selectedId === t.id ? neighbourOf(t.id) : null) }
 			]
 		};
 		return true;
@@ -344,41 +296,44 @@
 		await action();
 		// the list follows the database a moment later; a task that stays (a habit's next date) keeps the selection
 		for (let i = 0; i < 20 && shown(id); i++) await new Promise((r) => setTimeout(r, 25));
-		if (selectedId === id && !shown(id)) open(next);
+		if (activeId === id && !shown(id)) {
+			if (selectedId === id) open(next);
+			else focusTask(next);
+		}
 	}
 
 	function move(step: number) {
 		const tasks = s.rows.map((r, i) => ({ r, i })).filter((x) => x.r.kind === 'task');
 		if (tasks.length === 0) return;
-		const at = tasks.findIndex((x) => x.r.key === selectedId);
+		const at = tasks.findIndex((x) => x.r.key === activeId);
 		const next = tasks[Math.min(tasks.length - 1, Math.max(0, at < 0 ? 0 : at + step))];
 		$virtualizer.scrollToIndex(next.i, { align: 'auto' });
-		open(next.r.key as TaskId);
+		focusTask(next.r.key as TaskId);
 	}
 
 	/** On the board: up and down its column, or to the next column with cards ([dx]), as high as it can. */
 	function moveOnBoard(dx: number, dy: number) {
 		const grid = boardGrid();
-		const col = grid.findIndex((keys) => selectedId != null && keys.includes(selectedId));
+		const col = grid.findIndex((keys) => activeId != null && keys.includes(activeId));
 		if (col < 0) {
 			const first = grid.find((keys) => keys.length > 0)?.[0];
-			if (first) open(first);
+			if (first) focusTask(first);
 			return;
 		}
-		const at = grid[col].indexOf(selectedId!);
+		const at = grid[col].indexOf(activeId!);
 		if (dx === 0) {
-			open(grid[col][Math.min(grid[col].length - 1, Math.max(0, at + dy))]);
+			focusTask(grid[col][Math.min(grid[col].length - 1, Math.max(0, at + dy))]);
 			return;
 		}
 		for (let c = col + dx; c >= 0 && c < grid.length; c += dx) {
-			if (grid[c].length > 0) return open(grid[c][Math.min(at, grid[c].length - 1)]);
+			if (grid[c].length > 0) return focusTask(grid[c][Math.min(at, grid[c].length - 1)]);
 		}
 	}
 
 	function onKeydown(e: KeyboardEvent) {
-		if (editing || confirm || filtersOpen || typing(e.target) || e.ctrlKey || e.metaKey || e.altKey) return;
+		if (filtersOpen || typing(e.target) || e.ctrlKey || e.metaKey || e.altKey) return;
 		if (document.querySelector('dialog[open]')) return;
-		const t = s.selected?.task;
+		const t = s.selected?.task ?? (cursorId ? (s.allTasks.find((x) => x.id === cursorId) ?? null) : null);
 		switch (e.key) {
 			case 'j':
 			case 'ArrowDown':
@@ -403,28 +358,33 @@
 				setTaskView(nextTaskView(taskView.current));
 				break;
 			case 'Escape':
-				if (t) open(null);
+				if (selectedId) open(null);
+				else if (cursorId) cursorId = null;
 				break;
 			case 'x':
 			case ' ':
 				if (t) {
 					e.preventDefault();
-					void thenNext(t.id, () => toggle(t));
+					void thenNext(t.id, () => panel.toggle(t));
 				}
 				break;
 			case 'e':
+				if (t) {
+					e.preventDefault();
+					panel.edit(t);
+				}
+				break;
 			case 'Enter':
 				if (t) {
 					e.preventDefault();
-					editing = t;
+					open(t.id);
 				}
 				break;
 			case 'Delete':
 			case 'Backspace':
 				if (t) {
 					e.preventDefault();
-					const next = neighbourOf(t.id);
-					remove(t, next);
+					void thenNext(t.id, () => panel.remove(t, null));
 				}
 				break;
 			case 't':
@@ -448,28 +408,23 @@
 
 <svelte:window onkeydown={onKeydown} />
 
-<PageHeader title={s.title} subtitle={s.loaded ? s.subtitle : ''} more={phone.current ? otherViews(taskView.current) : []}>
-	{#snippet tabs()}
+<TaskHeader space={!scope.project && !scope.inbox && !noteFilter ? s.space : null} title={quick === 'today' && !scope.space && !noteFilter ? 'Today' : s.title} subtitle={s.loaded ? s.subtitle : ''} view={taskView.current} date={quick === 'today' ? s.today : undefined}>
+	{#snippet controls()}
 		<Chip pressed={quick == null} onclick={() => setQuick(null)}>All</Chip>
 		<Chip pressed={quick === 'today'} onclick={() => setQuick('today')}>Today</Chip>
 		<Chip pressed={quick === 'week'} onclick={() => setQuick('week')}>Next 7 days</Chip>
 		<Chip pressed={quick === 'mine'} onclick={() => setQuick('mine')}>Assigned to me</Chip>
 		{#if board}
-			<!-- in the same row: the board's header is as tall as the list's and the timeline's -->
 			<span class="sep" aria-hidden="true"></span>
 			<ChoiceMenu caption="Group by" options={BOARD_GROUPS.filter((g) => g.value !== 'space' || !scope.space)} value={group} onpick={(g) => setGroup(g as BoardGroup)} />
 		{/if}
 	{/snippet}
 	{#snippet actions()}
-		<Chip solid round={phone.current} icon="filters" label={phone.current ? (s.moreFilters ? 'Filters (active)' : 'Filters') : undefined} badge={s.moreFilters ? 1 : 0} onclick={() => (filtersOpen = true)}>Filters</Chip>
-		<!-- last, where it is in every view -->
-		{#if !phone.current}
-			<TaskViews view={taskView.current} />
-		{/if}
+		<Chip round={phone.current} icon="filters" label={phone.current ? 'Filters' : undefined} badge={s.moreFilters ? 1 : 0} onclick={() => (filtersOpen = true)}>Filters</Chip>
 	{/snippet}
-</PageHeader>
+</TaskHeader>
 
-<div class="panel" style={spaceStyle(s.space)}>
+<div class="panel task-panel" style={spaceStyle(s.space)}>
 	{#if board}
 		<section class="board-col" aria-label="Task board">
 			{#if s.board && s.group}
@@ -477,14 +432,14 @@
 					columns={s.board}
 					group={s.group}
 					space={s.space}
-					{selectedId}
+					selectedId={activeId}
 					{armed}
 					today={s.today}
 					myInitials={initials}
 					ready={s.loaded}
 					canMove={(card, c) => canMoveTo(fresh(card.task), c)}
 					onopen={(card) => open(card.key === selectedId ? null : card.key)}
-					ontoggle={(card) => void toggle(fresh(card.task))}
+					ontoggle={(card) => void panel.toggle(fresh(card.task))}
 					onmove={(card, c) => void moveTo(fresh(card.task), c)}
 					oncontextmenu={onContextMenu}
 					onpress={(at) => void openMenu(underHeld(at))}
@@ -507,7 +462,7 @@
 			>
 				{#if s.loaded && s.rows.length === 0}
 					<div class="empty">
-						<p>{quick || s.moreFilters ? 'No task matches these filters.' : phone.current ? 'Nothing to do here. Tap + to write a task.' : 'Nothing to do here.'}</p>
+						<p>{quick || s.moreFilters ? 'No task matches these filters.' : 'Nothing to do here.'}</p>
 						{#if s.moreFilters}<button onclick={() => vm.clearFilters()}>Reset filters</button>
 						{:else if !quick && !phone.current}<button onclick={() => openAdd('task')}>Add a task <span class="kbd">N</span></button>{/if}
 					</div>
@@ -522,13 +477,13 @@
 								{:else}
 									<TaskRow
 										{row}
-										selected={row.key === selectedId}
+										selected={row.key === activeId}
 										armed={row.key === armed}
 										now={minute}
 										today={s.today}
 										myInitials={initials}
 										onopen={() => open(row.key === selectedId ? null : row.task.id)}
-										ontoggle={() => toggle(row.task)}
+										ontoggle={() => panel.toggle(row.task)}
 										onexpand={() => vm.toggleExpanded(row.task.id)}
 									/>
 								{/if}
@@ -544,66 +499,8 @@
 		</section>
 	{/if}
 
-	{#if s.selected && mode === 'side'}
-		<aside class="detail-col" aria-label="Task details">
-			<TaskDetail
-				detail={s.selected}
-				{mode}
-				today={s.today}
-				reminderLead={s.settings.reminderLead}
-				onmode={setMode}
-				onclose={() => open(null)}
-				onedit={() => (editing = s.selected!.task)}
-				ondelete={() => remove(s.selected!.task)}
-				ontoggle={() => toggle(s.selected!.task)}
-				ontoggleSub={(t) => toggle(t)}
-				onopen={(t) => open(t.id)}
-				onaddSub={(text) => void vm.addSubtask(s.selected!.task, text)}
-				onstart={() => void vm.setStarted(s.selected!.task.id, !s.selected!.task.started)}
-				ontomorrow={() => void vm.moveToTomorrow(s.selected!.task.id)}
-			/>
-		</aside>
-	{/if}
+	<TaskPanel bind:this={panel} {vm} onselect={open} />
 </div>
-
-{#if s.selected && mode === 'center'}
-	<Dialog open label={s.selected.task.title} onclose={() => open(null)} width={780} plain full>
-		<TaskDetail
-			detail={s.selected}
-			{mode}
-			today={s.today}
-			reminderLead={s.settings.reminderLead}
-			onmode={setMode}
-			onclose={() => open(null)}
-			onedit={() => (editing = s.selected!.task)}
-			ondelete={() => remove(s.selected!.task)}
-			ontoggle={() => toggle(s.selected!.task)}
-			ontoggleSub={(t) => toggle(t)}
-			onopen={(t) => open(t.id)}
-			onaddSub={(text) => void vm.addSubtask(s.selected!.task, text)}
-			onstart={() => void vm.setStarted(s.selected!.task.id, !s.selected!.task.started)}
-			ontomorrow={() => void vm.moveToTomorrow(s.selected!.task.id)}
-		/>
-	</Dialog>
-{/if}
-
-{#if editing}
-	<TaskEditor
-		task={editing}
-		spaces={s.spaces}
-		projects={s.projects}
-		notes={s.notes}
-		allTasks={s.allTasks}
-		today={s.today}
-		onclose={() => (editing = null)}
-		onsave={async (t) => {
-			const before = editing;
-			editing = null;
-			if (before && t.parentId !== before.parentId) await vm.setParent(t.id, t.parentId);
-			await vm.update(t);
-		}}
-	/>
-{/if}
 
 <TaskFiltersDialog
 	open={filtersOpen}
@@ -617,19 +514,16 @@
 
 <ContextMenu {menu} onclose={() => (menu = null)} />
 
-{#if confirm}
-	<ConfirmDialog open title={confirm.title} message={confirm.message} choices={confirm.choices} onclose={() => (confirm = null)} />
-{/if}
-
 <style>
-	/* List | Board, as the header's chips */
+	.task-panel { margin: 0; border-radius: 0; }
+
 	.sep {
 		width: 1px;
 		height: 22px;
 		margin: 0 4px;
 		align-self: center;
 		flex: none;
-		background: var(--frame-outline);
+		background: var(--line);
 	}
 	.board-col {
 		flex: 1 1 480px;
@@ -641,13 +535,12 @@
 		min-width: 0;
 		display: flex;
 		flex-direction: column;
-		padding: 22px 16px 0 20px;
+		padding: 0 var(--workspace-gutter);
 		position: relative;
 	}
 	/* on a wide screen the rows stay as long as they can be read in one look, in the middle of the page */
-	.list-col:only-child > .scroller {
-		padding-left: max(0px, calc(50% - 500px));
-		padding-right: max(0px, calc(50% - 500px));
+	.list-col > .scroller {
+		padding-inline: max(0px, calc((100% - var(--workspace-content)) / 2));
 	}
 	.scroller {
 		flex: 1;
@@ -666,13 +559,13 @@
 		top: 0;
 		left: 0;
 		width: 100%;
-		padding: 3px 0;
+		padding: 0;
 	}
 	h2 {
-		margin: 18px 0 4px;
-		padding: 0 16px;
-		font-size: 16px;
-		font-weight: 700;
+		margin: 14px 0 4px;
+		padding: 0 8px;
+		font-size: 14px;
+		font-weight: 650;
 	}
 	h2.first {
 		margin-top: 8px;
@@ -694,19 +587,12 @@
 		border-radius: 999px;
 		padding: 10px 18px;
 	}
-	.detail-col {
-		flex: 1 1 400px;
-		max-width: 520px;
-		min-width: 0;
-		padding: 28px 32px 32px 8px;
-		overflow-y: auto;
-	}
 	@media (max-width: 860px) {
 		.list-col {
 			padding: 0;
 		}
 		.list-col > .scroller {
-			padding: 8px 12px 96px 12px !important;
+			padding: 4px var(--workspace-gutter) 24px;
 			scrollbar-width: none;
 		}
 		.item {
@@ -715,7 +601,7 @@
 		h2,
 		h2.first {
 			margin: 0;
-			padding: 20px 12px 6px;
+			padding: 14px 8px 6px;
 			font-size: 14px;
 		}
 	}

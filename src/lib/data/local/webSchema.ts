@@ -33,8 +33,8 @@ export const WEB_TABLES = [
  */
 const WEB_INDICES = [
 	'CREATE INDEX IF NOT EXISTS `web_notes_list` ON `notes` (`position`, `id`, `space_id`, `title`, `pinned`, `project_id`, `type`, `archived`, `created_at`)',
-	// a search goes through the notes in the order it shows them (archived last, pinned first) and stops when it has enough
-	'CREATE INDEX IF NOT EXISTS `web_notes_found` ON `notes` (`archived`, `pinned` DESC, `position`, `type`, `space_id`, `project_id`, `id`)',
+	// a search goes through the notes in the order it shows them (archived last) and stops when it has enough
+	'CREATE INDEX IF NOT EXISTS `web_notes_by_position` ON `notes` (`archived`, `position`, `type`, `space_id`, `project_id`, `id`)',
 	'CREATE INDEX IF NOT EXISTS `web_tasks_open` ON `tasks` (`done`, `space_id`, `project_id`)'
 ];
 

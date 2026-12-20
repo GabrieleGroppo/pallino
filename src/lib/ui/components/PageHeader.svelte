@@ -1,26 +1,17 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import { page } from '$app/state';
-	import { shell } from '$lib/ui/context';
+	import { ALL } from '$lib/ui/navigation';
 	import { phone } from '$lib/ui/phone.svelte';
-	import Icon from './Icon.svelte';
-	import MoreMenu from './MoreMenu.svelte';
+	import WorkspaceBar from '$lib/ui/shell/WorkspaceBar.svelte';
 
-	/**
-	 * The top of a page, on the frame: its title, its [actions], the [tabs] of its views, and [rows] of more chips. On a
-	 * phone a bar over it has the side menu's button, the [actions], Search and the ⋯, in the same places on every page:
-	 * the ⋯ has what the page has [more], then the places a phone has no other way to (the bar at the bottom has Tasks and
-	 * Notes, the side menu the spaces). On a phone the bar has the title too, small, and stays where it is, as the
-	 * Android app's: no big title over the page, but on a page that has a picture beside it ([lead], Profile).
-	 */
 	let {
 		title,
 		subtitle = '',
 		lead,
 		tabs,
 		actions,
-		rows,
-		more = []
+		rows
 	}: {
 		title: string;
 		subtitle?: string;
@@ -28,20 +19,7 @@
 		tabs?: Snippet;
 		actions?: Snippet;
 		rows?: Snippet;
-		/** What the page has in a phone's ⋯, before the places. */
-		more?: MenuItem[];
 	} = $props();
-
-	type MenuItem = { label: string; icon: string; href?: string; onclick?: () => void };
-
-	const { menu, openSearch } = shell();
-
-	const PLACES: MenuItem[] = [
-		{ label: 'Pomodoro', icon: 'tomato', href: '/pomodoro' },
-		{ label: 'Trash', icon: 'trash', href: '/trash' }
-	];
-	/** A phone's ⋯: the page's, then the places but the one it is. */
-	const overflow = $derived([...more, ...PLACES.filter((p) => p.href !== page.url.pathname && !more.some((m) => m.label === p.label))]);
 
 	// on a phone the tabs scroll: the one chosen comes into sight
 	let tabsEl = $state<HTMLDivElement>();
@@ -63,24 +41,18 @@
 	{/if}
 {/snippet}
 
+<WorkspaceBar scope={ALL} section="home" utility={page.url.pathname.split('/')[1]} />
+
 <header class="head">
-	{#if phone.current}
+	{#if phone.current && !lead}
 		<div class="appbar">
-			<button class="round" aria-label="Menu" aria-haspopup="dialog" aria-expanded={menu.open} onclick={() => (menu.open = !menu.open)}><Icon name="menu" size={22} /></button>
-			{#if lead}
-				<span class="small"></span>
-			{:else}
-				<div class="small">
-					<h1>{title}</h1>
-					{#if subtitle}<p>{subtitle}</p>{/if}
-				</div>
-			{/if}
+			<div class="small">
+				<h1>{title}</h1>
+				{#if subtitle}<p>{subtitle}</p>{/if}
+			</div>
 			{@render pageActions()}
-			<button class="round" aria-label="Search" onclick={() => openSearch()}><Icon name="search" size={22} /></button>
-			{#if overflow.length > 0}<MoreMenu items={overflow} />{/if}
 		</div>
-	{/if}
-	{#if !phone.current || lead}
+	{:else}
 	<div class="fold">
 		<div class="top" class:with-lead={lead}>
 			{#if lead}{@render lead()}{/if}
@@ -169,21 +141,6 @@
 		gap: 8px;
 		padding: 0 20px;
 	}
-	.round {
-		width: 44px;
-		height: 44px;
-		border: 0;
-		border-radius: 50%;
-		background: var(--frame-strong);
-		color: var(--frame-title);
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		flex: none;
-	}
-	.round:hover {
-		background: var(--frame-strong-hover);
-	}
 	/* a phone's title, in its bar: one line, the subtitle smaller under it */
 	.small {
 		flex: 1;
@@ -210,7 +167,7 @@
 	}
 	@media (max-width: 860px) {
 		.head {
-			padding: calc(10px + var(--safe-top)) 0 12px;
+			padding: 10px 0 12px;
 			gap: 0;
 		}
 		.top {

@@ -2,6 +2,7 @@
 	import type { Snippet } from 'svelte';
 	import type { Project } from '$lib/data/projects/Project';
 	import type { Person, Space } from '$lib/data/spaces/Space';
+	import { sectionHref } from '$lib/ui/navigation';
 	import { grow } from '$lib/ui/components/grow';
 	import Icon from '$lib/ui/components/Icon.svelte';
 	import SpaceIcon from './SpaceIcon.svelte';
@@ -10,15 +11,9 @@
 	import ProjectIconGrid from '$lib/ui/projects/ProjectIconGrid.svelte';
 	import { projectIconName } from '$lib/ui/projects/projectIcons';
 
-	/**
-	 * A space in the list of Spaces: its name and how much is in it; open, everything of it, to change where it is
-	 * written. A change that isn't taken (a name another has) leaves the field as it was.
-	 */
 	let {
 		space,
 		projects,
-		open,
-		ontoggle,
 		locked = false,
 		first,
 		last,
@@ -36,8 +31,6 @@
 	}: {
 		space: Space;
 		projects: Project[];
-		open: boolean;
-		ontoggle: () => void;
 		/** Another account's: its name, colour and what matters are its owner's, and it isn't deleted here. */
 		locked?: boolean;
 		first: boolean;
@@ -57,7 +50,7 @@
 		sharing?: Snippet;
 	} = $props();
 
-	const id = $derived(`space-${space.id}`);
+	const scope = $derived({ space: space.id, project: null });
 	/** The project whose icons are shown, to pick another. */
 	let picking = $state<string | null>(null);
 	const many = (n: number, one: string, more: string) => `${n} ${n === 1 ? one : more}`;
@@ -66,10 +59,7 @@
 	);
 	const initial = (name: string) => [...name.trim()][0]?.toLocaleUpperCase() ?? '?';
 
-	let prompt = $state('');
-	$effect(() => {
-		prompt = space.prompt;
-	});
+	let prompt = $derived(space.prompt);
 
 	/** A field's new words, or the ones it had when they aren't taken. */
 	async function commit(field: HTMLInputElement, before: string, save: (typed: string) => Promise<boolean>) {
@@ -81,17 +71,20 @@
 	}
 </script>
 
-<article class="space-card" class:open style={spaceStyle(space)} aria-label={space.name}>
-	<h2>
-		<button class="head" aria-expanded={open} aria-controls={id} onclick={ontoggle}>
-			<SpaceIcon {space} size={36} />
-			<span class="words"><span class="name">{space.name}</span><span class="sub">{summary}</span></span>
-			<Icon name="chevronDown" size={22} />
-		</button>
-	</h2>
-
-	{#if open}
-		<div class="body" {id}>
+<article style={spaceStyle(space)} aria-label={space.name} data-space={space.id}>
+	<header>
+		<span class="symbol"><SpaceIcon {space} size={38} /></span>
+		<div class="words">
+			<h1>{space.name}</h1>
+			<span class="sub">{summary}</span>
+		</div>
+		<nav aria-label="Open in this space">
+			<a href={sectionHref('tasks', scope)}><Icon name="tasks" size={16} />Tasks</a>
+			<a href={sectionHref('notes', scope)}><Icon name="notes" size={16} />Notes</a>
+		</nav>
+	</header>
+	<div class="body">
+		<div class="identity">
 			<label class="field"
 				><span class="label">Name</span><input
 					class="box"
@@ -120,151 +113,133 @@
 					{/each}
 				</div>
 			</div>
+		</div>
 
-			<label class="field"
-				><span class="label">What matters here</span><textarea
-					class="box"
-					rows="1"
-					use:grow={prompt}
-					bind:value={prompt}
-					disabled={locked}
-					placeholder="The thesis comes first. Exams matter in the weeks before them."
-					onchange={() => prompt !== space.prompt && onsave({ prompt })}
-				></textarea></label
-			>
+		<label class="field"
+			><span class="label">What matters here</span><textarea
+				class="box"
+				rows="1"
+				use:grow={prompt}
+				bind:value={prompt}
+				disabled={locked}
+				placeholder="The thesis comes first. Exams matter in the weeks before them."
+				onchange={() => prompt !== space.prompt && onsave({ prompt })}
+			></textarea></label
+		>
 
-			{@render sharing?.()}
+		{@render sharing?.()}
 
-			<div class="lists">
-				<div class="field" role="group" aria-label="Projects">
-					<span class="label">Projects</span>
-					<div class="list">
-						{#each projects as p (p.id)}
-							<div class="row">
-								<button
-									class="mark icon"
-									aria-label={`Icon of ${p.name}`}
-									title="Change the icon"
-									aria-expanded={picking === p.id}
-									onclick={() => (picking = picking === p.id ? null : p.id)}><Icon name={projectIconName(p.icon)} size={18} /></button
-								>
-								{#if picking === p.id}
-									<div class="picker">
-										<ProjectIconGrid
-											name={p.name}
-											icon={p.icon}
-											onpick={(icon) => {
-												picking = null;
-												onprojecticon(p, icon);
-											}}
-											onclose={() => (picking = null)}
-										/>
-									</div>
-								{/if}
-								<input
-									value={p.name}
-									aria-label="Project name"
-									autocomplete="off"
-									onkeydown={enterCommits}
-									onchange={(e) => commit(e.currentTarget, p.name, (name) => onrenameproject(p, name))}
-								/>
-								<button class="remove" aria-label={`Delete ${p.name}`} title="Delete" onclick={() => ondeleteproject(p)}><Icon name="close" size={16} /></button>
-							</div>
-						{/each}
-						<AddRow label="Add a project" onadd={onaddproject} />
-					</div>
-				</div>
-
-				<div class="field" role="group" aria-label="People">
-					<span class="label">People</span>
-					<div class="list">
-						{#each space.people as p (p.name)}
-							<div class="row">
-								<button class="person" aria-label={`Edit ${p.name}`} onclick={() => oneditperson(p)}>
-									<span class="mark"><span class="avatar">{initial(p.name)}</span></span>
-									<span class="who"><span>{p.name}</span>{#if p.role}<span class="role">{p.role}</span>{/if}</span>
-								</button>
-								<button class="remove" aria-label={`Remove ${p.name}`} title="Remove" onclick={() => onremoveperson(p)}><Icon name="close" size={16} /></button>
-							</div>
-						{/each}
-						<AddRow label="Add a person" onadd={onaddperson} />
-					</div>
+		<div class="lists">
+			<div class="field" role="group" aria-label="Projects">
+				<span class="label">Projects</span>
+				<div class="list">
+					{#each projects as p (p.id)}
+						<div class="row">
+							<button
+								class="mark icon"
+								aria-label={`Icon of ${p.name}`}
+								title="Change the icon"
+								aria-expanded={picking === p.id}
+								onclick={() => (picking = picking === p.id ? null : p.id)}><Icon name={projectIconName(p.icon)} size={18} /></button
+							>
+							{#if picking === p.id}
+								<div class="picker">
+									<ProjectIconGrid
+										name={p.name}
+										icon={p.icon}
+										onpick={(icon) => {
+											picking = null;
+											onprojecticon(p, icon);
+										}}
+										onclose={() => (picking = null)}
+									/>
+								</div>
+							{/if}
+							<input
+								value={p.name}
+								aria-label="Project name"
+								autocomplete="off"
+								onkeydown={enterCommits}
+								onchange={(e) => commit(e.currentTarget, p.name, (name) => onrenameproject(p, name))}
+							/>
+							<button class="remove" aria-label={`Delete ${p.name}`} title="Delete" onclick={() => ondeleteproject(p)}><Icon name="close" size={16} /></button>
+						</div>
+					{/each}
+					<AddRow label="Add a project" onadd={onaddproject} />
 				</div>
 			</div>
 
-			<footer>
-				<button class="move" aria-label="Move up" title="Move up" disabled={first} onclick={() => onmove(-1)}><Icon name="chevronUp" size={20} /></button>
-				<button class="move" aria-label="Move down" title="Move down" disabled={last} onclick={() => onmove(1)}><Icon name="chevronDown" size={20} /></button>
-				{#if !locked}
-					<button class="delete" aria-label={`Delete ${space.name}`} disabled={first && last} onclick={ondelete}><Icon name="trash" size={18} />Delete space</button>
-				{/if}
-			</footer>
+			<div class="field" role="group" aria-label="People">
+				<span class="label">People</span>
+				<div class="list">
+					{#each space.people as p (p.name)}
+						<div class="row">
+							<button class="person" aria-label={`Edit ${p.name}`} onclick={() => oneditperson(p)}>
+								<span class="mark"><span class="avatar">{initial(p.name)}</span></span>
+								<span class="who"><span>{p.name}</span>{#if p.role}<span class="role">{p.role}</span>{/if}</span>
+							</button>
+							<button class="remove" aria-label={`Remove ${p.name}`} title="Remove" onclick={() => onremoveperson(p)}><Icon name="close" size={16} /></button>
+						</div>
+					{/each}
+					<AddRow label="Add a person" onadd={onaddperson} />
+				</div>
+			</div>
 		</div>
-	{/if}
+
+		<footer>
+			<button class="move" aria-label="Move up" title="Move up" disabled={first} onclick={() => onmove(-1)}><Icon name="chevronUp" size={20} /></button>
+			<button class="move" aria-label="Move down" title="Move down" disabled={last} onclick={() => onmove(1)}><Icon name="chevronDown" size={20} /></button>
+			{#if !locked}
+				<button class="delete" aria-label={`Delete ${space.name}`} disabled={first && last} onclick={ondelete}><Icon name="trash" size={18} />Delete space</button>
+			{/if}
+		</footer>
+	</div>
 </article>
 
 <style>
-	.space-card {
-		border: 1px solid var(--line);
-		border-radius: 22px;
-		background: var(--surface);
-		overflow: hidden;
-	}
-	h2 {
-		margin: 0;
-		font: inherit;
-	}
-	.head {
-		width: 100%;
+	header, nav, a {
 		display: flex;
 		align-items: center;
-		gap: 14px;
-		padding: 13px 18px 13px 14px;
-		border: 0;
-		background: none;
+		gap: 8px;
+	}
+	header {
+		gap: 18px;
+		flex-wrap: wrap;
+		border-bottom: 1px solid var(--line);
+		padding-bottom: 24px;
+	}
+	.symbol {
+		display: grid;
+		place-items: center;
+		width: 64px;
+		height: 64px;
+		border-radius: 16px;
+		background: color-mix(in srgb, var(--main) 12%, var(--surface));
+	}
+	.words { flex: 1; min-width: min(55%, 190px); }
+	h1 {
+		font: 560 clamp(31px, 4vw, 46px)/1.07 var(--display-font);
+		letter-spacing: -.038em;
+		margin: 0 0 5px;
+		overflow-wrap: anywhere;
+	}
+	.sub { font-size: 13px; color: var(--muted); }
+	a {
+		padding: 8px 12px;
+		border: 1px solid var(--line);
+		border-radius: 8px;
+		background: var(--workspace-toolbar);
+		font-size: 13px;
+		font-weight: 550;
 		color: var(--text);
-		text-align: left;
+		text-decoration: none;
 	}
-	.head:hover {
-		background: var(--chip);
-	}
-	.open .head {
-		background: var(--tint-faint);
-	}
-	.head:focus-visible {
-		outline-offset: -3px;
-		border-radius: 20px;
-	}
-	.head :global(.ico) {
-		color: var(--faint);
-		transition: transform 0.18s ease;
-	}
-	.open .head :global(.ico) {
-		transform: rotate(180deg);
-	}
-	.words {
-		flex: 1;
-		min-width: 0;
-		display: flex;
-		flex-direction: column;
-	}
-	.name {
-		font-size: 17px;
-		font-weight: 700;
-		line-height: 1.3;
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
-	}
-	.sub {
-		font-size: 13.5px;
-		color: var(--faint);
-	}
+	a:hover { background: var(--tint-faint); color: var(--ink); }
 	.body {
 		display: flex;
 		flex-direction: column;
-		gap: 18px;
-		padding: 18px;
+		gap: 24px;
+		padding-top: 24px;
 	}
 	.field {
 		display: flex;
@@ -273,15 +248,16 @@
 		min-width: 0;
 	}
 	.label {
-		font-size: 13px;
-		color: var(--faint);
+		font-size: 14px;
+		font-weight: 600;
+		color: var(--text);
 	}
 	.box {
 		width: 100%;
 		border: 0;
-		border-radius: 14px;
+		border-radius: 9px;
 		padding: 11px 14px;
-		background: var(--chip);
+		background: var(--workspace-toolbar);
 		color: var(--text);
 		font-size: 15.5px;
 		line-height: 1.45;
@@ -302,7 +278,7 @@
 	/* one row, however narrow */
 	.colours {
 		display: grid;
-		grid-template-columns: repeat(8, minmax(0, 36px));
+		grid-template-columns: repeat(8, minmax(0, 40px));
 		gap: 4px;
 		margin: 0 -5px;
 	}
@@ -328,15 +304,15 @@
 	.colours button[aria-checked='true'] {
 		box-shadow: inset 0 0 0 2px var(--text);
 	}
-	.lists {
+	.identity, .lists {
 		display: grid;
 		grid-template-columns: repeat(2, minmax(0, 1fr));
-		gap: 18px;
+		gap: 24px;
 		align-items: start;
 	}
 	.list {
-		border-radius: 16px;
-		background: var(--chip);
+		border-radius: 10px;
+		background: var(--workspace-toolbar);
 		overflow: hidden;
 	}
 	.row {
@@ -386,7 +362,7 @@
 		box-shadow: inset 0 0 0 2px var(--main);
 	}
 	.row:first-child:focus-within {
-		border-radius: 16px 16px 0 0;
+		border-radius: 10px 10px 0 0;
 	}
 	.person {
 		flex: 1;
@@ -456,7 +432,7 @@
 		border: 0;
 		border-radius: 50%;
 		padding: 0;
-		background: var(--chip);
+		background: var(--workspace-toolbar);
 		color: var(--text);
 		display: flex;
 		align-items: center;
@@ -468,7 +444,7 @@
 		padding: 0 16px;
 		border: 0;
 		border-radius: 999px;
-		background: var(--chip);
+		background: var(--workspace-toolbar);
 		color: var(--danger);
 		display: flex;
 		align-items: center;
@@ -485,7 +461,9 @@
 		.row input {
 			font-size: 16px;
 		}
-		.lists {
+		header { gap: 13px; padding-bottom: 18px; }
+		.body { gap: 18px; padding-top: 18px; }
+		.identity, .lists {
 			grid-template-columns: minmax(0, 1fr);
 		}
 		.row,

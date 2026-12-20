@@ -74,6 +74,7 @@
 	$effect(() => app.settings.observeValues().subscribe((v) => (values = v)));
 
 	const spaces = $derived(vm.uiState.spaces.map((r) => r.space));
+	const lockedLocation = $derived(forNote != null);
 	const space = $derived(spaces.find((s) => s.id === spaceId) ?? spaces[0] ?? null);
 	/** The projects of the space it goes to, and the one it goes in (none: the space's inbox). */
 	const projects = $derived(vm.uiState.spaces.find((r) => r.space.id === space?.id)?.projects ?? []);
@@ -84,6 +85,7 @@
 
 	/** Another space: its own project when it is the one shown, else its inbox. */
 	function chooseSpace(id: SpaceId) {
+		if (lockedLocation) return;
 		spaceId = id;
 		projectId = scope.space === id ? scope.project : null;
 		spaceMenu = false;
@@ -200,6 +202,7 @@
 	function clear() {
 		cleared = { text, body };
 		text = body = '';
+		noteStart = null;
 	}
 	function undoClear() {
 		if (cleared) ({ text, body } = cleared);
@@ -214,17 +217,26 @@
 
 	// ---- what is typed to steer Add: "tt " and the other kinds, "/space"; and the suggestions after / & @ ----
 
-	/** The field a command can be typed in: a task's. The body of a note is its own: none works there. */
-	type Field = 'text';
+	/** The field a command can be typed in: a task's, or a note's body (for "tt "). */
+	type Field = 'text' | 'body';
 	let taskField = $state<HTMLTextAreaElement>();
+	/** Cursor position to restore in NoteEditor when switching into Note mode ("nn " or undoing "tt "). */
+	let noteStart = $state.raw<{ line: number; column: number; top: number } | null>(null);
 	/** The field being written in, and where its cursor is. */
 	let caret = $state<{ field: Field; at: number } | null>(null);
 
-	const valueOf = (_f: Field) => text;
-	function setValue(_f: Field, v: string) {
-		text = v;
+	const valueOf = (f: Field) => (f === 'body' ? body : text);
+	function setValue(f: Field, v: string) {
+		if (f === 'body') body = v;
+		else text = v;
 	}
-	const fieldEl = (_f: Field) => taskField;
+	const fieldEl = (f: Field) => (f === 'text' ? taskField : undefined);
+
+	function lineAndCol(s: string, offset: number): { line: number; column: number; top: number } {
+		const before = s.slice(0, Math.max(0, Math.min(offset, s.length)));
+		const lines = before.split('\n');
+		return { line: lines.length - 1, column: lines.at(-1)!.length, top: 0 };
+	}
 
 	/** The cursor of [f] at [at], once the page has what was just written. */
 	function place(f: Field, at: number) {
@@ -242,14 +254,12 @@
 	}
 
 	/**
-	 * The kind changed by a word ("nn "): what it was, to give it back with Backspace right after, or with Undo
+	 * The kind changed by a word ("nn " / "tt "): what it was, to give it back with Backspace right after, or with Undo
 	 * before anything else is written.
 	 */
-	let switched = $state.raw<{ mode: Mode; word: string; field: Field | 'body'; at: number; text: string; body: string } | null>(null);
+	let switched = $state.raw<{ mode: Mode; word: string; field: Field; at: number; text: string; body: string } | null>(null);
 	/** A word given back: while it is there, it is a word, not a command. */
-	let keptWord: { field: Field | 'body'; at: number; word: string } | null = null;
-	/** Where the cursor goes in a note's text as its editor comes back (Undo after "tt "). */
-	let noteStart = $state.raw<{ line: number; column: number; top: number } | null>(null);
+	let keptWord: { field: Field; at: number; word: string } | null = null;
 
 	function switchKind(f: Field, w: ModeWord) {
 		const before = { mode: current, word: w.word, field: f, at: w.cursor + w.word.length, text, body };
@@ -259,10 +269,18 @@
 		current = w.mode;
 		if (w.mode === 'note') {
 			// a note is its text (since the phone's 0.20): what was written goes on in it, in its editor
-			noteStart = null;
 			setValue(f, '');
 			body = carried(body, w.text);
+			noteStart = lineAndCol(body, body.length);
 			void tick().then(() => noteEditor?.focus());
+			switched = before;
+			return;
+		}
+		if (f === 'body') {
+			body = '';
+			const moved = carried(text, w.text.replace(/\s*\n+\s*/g, ' '));
+			text = moved;
+			place('text', moved.length);
 			switched = before;
 			return;
 		}
@@ -275,32 +293,32 @@
 		const s = switched;
 		if (!s) return;
 		switched = null;
-		keptWord = { field: s.field, at: s.at - s.word.length, word: s.word };
-		if (s.field === 'body') noteStart = { line: 0, column: s.at, top: 0 };
 		current = s.mode;
 		({ text, body } = s);
-		if (s.field !== 'body') place(s.field, s.at);
+		keptWord = { field: s.field, at: s.at - s.word.length, word: s.word };
+		if (s.field === 'body') {
+			noteStart = lineAndCol(s.body, s.at);
+			void tick().then(() => noteEditor?.focus());
+		} else {
+			place(s.field, s.at);
+		}
 	}
 
-	/**
-	 * The note's text changed. "tt " just typed in a note of one line makes it a task, as "nn " makes a task a note: in a
-	 * longer note the letters are its words. Backspace right after, or Undo, gives them back.
-	 */
-	function noteTyped(t: string) {
-		const was = body;
-		body = t;
-		noteStart = null;
-		if (keptWord?.field === 'body' && t.slice(keptWord.at, keptWord.at + keptWord.word.length) !== keptWord.word) keptWord = null;
-		if (current !== 'note' || t.includes('\n') || t.length !== was.length + 1) return;
-		const at = noteEditor?.current()?.from;
-		if (at == null || t[at - 1] !== ' ' || t.slice(0, at - 1) + t.slice(at) !== was) return;
-		const word = modeWordAt(t, at);
-		if (word?.mode !== 'task' || (keptWord?.field === 'body' && keptWord.at === word.cursor)) return;
-		switched = { mode: 'note', word: word.word, field: 'body', at: word.cursor + word.word.length, text, body: was };
-		current = 'task';
-		text = carried(text, word.text);
-		body = '';
-		place('text', word.cursor);
+	/** A note body changed in CodeMirror: typing "tt " switches back to a task, carrying what was written. */
+	function onNoteChange(nextText: string) {
+		const prev = body;
+		body = nextText;
+		switched = null;
+		if (keptWord && (keptWord.field !== 'body' || nextText.slice(keptWord.at, keptWord.at + keptWord.word.length) !== keptWord.word)) {
+			keptWord = null;
+		}
+		if (lockedLocation) return;
+		const cur = noteEditor?.current?.();
+		if (!cur || cur.from !== cur.to || nextText.length !== prev.length + 1 || cur.from === 0 || nextText[cur.from - 1] !== ' ') return;
+		const word = modeWordAt(nextText, cur.from);
+		if (!word || word.mode !== 'task') return;
+		if (keptWord && keptWord.field === 'body' && keptWord.at === word.cursor) return;
+		switchKind('body', word);
 	}
 
 	/** A field changed: a command just finished with a space does its job. */
@@ -311,6 +329,7 @@
 		const value = valueOf(f);
 		if (keptWord && (keptWord.field !== f || value.slice(keptWord.at, keptWord.at + keptWord.word.length) !== keptWord.word)) keptWord = null;
 		if (!kind.startsWith('insert') || kind === 'insertFromPaste' || kind === 'insertFromDrop' || !caret) return;
+		if (lockedLocation) return;
 		const done = spaceCommandDone(value, caret.at, spaces);
 		if (done) {
 			setValue(f, done.text);
@@ -344,13 +363,13 @@
 		if (!caret) return null;
 		const value = valueOf(caret.field);
 		const at = caret.at;
-		const slash = spaceTokenAt(value, at);
+		const slash = lockedLocation ? null : spaceTokenAt(value, at);
 		if (slash) {
 			const items = spacesMatching(spaces, slash.typed).map((s) => ({ key: s.id, label: s.name, space: s }));
 			return items.length === 0 ? null : { kind: 'space', start: slash.start, items, id: `space:${slash.start}:${slash.typed}` };
 		}
 		if (current !== 'task') return null;
-		const project = projectTokenAtCursor(value, at);
+		const project = lockedLocation ? null : projectTokenAtCursor(value, at);
 		if (project != null) {
 			const items = projects
 				.filter((p) => projectSlug(p.name).toLowerCase().startsWith(project.toLowerCase()))
@@ -524,7 +543,7 @@
 		if (hasWords({ text, body }) || !open) untrack(() => (added = null));
 	});
 	$effect(() => {
-		if (!open) untrack(() => ((switched = null), (noteStart = null)));
+		if (!open) untrack(() => (switched = null));
 	});
 
 	async function save() {
@@ -535,16 +554,17 @@
 		void app.settings.update((s) => ({ ...s, currentSpace: space.id }));
 		if (current === 'task') {
 			if (!parse) return;
-			const t = rulesTask(space.id);
+			const targetSpace = forNote ? forNote.space : space.id;
+			const t = rulesTask(targetSpace);
 			// tidied on Add already, it keeps what was written before as its source, seen on its page
 			const before = asWritten?.text;
 			if (before != null && before !== text) t.source = before;
 			const written = text;
 			cancelTidy();
-			const where = `Added to ${space.name}${project && !parse.projectToken ? ` · ${project.name}` : ''}`;
-			const made = await app.tasks.add(t, parse.projectToken);
+			const where = `Added to ${space.name}${project && (forNote || !parse.projectToken) ? ` · ${project.name}` : ''}`;
+			const made = await app.tasks.add(t, forNote ? null : parse.projectToken);
 			const undo = async () => void (await app.tasks.deleteTree(made.id));
-			if (before == null) void tidyOnSave(made, written);
+			if (before == null) void tidyOnSave(made, written, forNote != null);
 			// a task for a note: it goes in the note, where the cursor was, and Add closes
 			if (forNote) {
 				forNote.onadded(made);
@@ -592,6 +612,7 @@
 
 	/** An &project written in the task is the one it goes in: the space's, or one made for it. */
 	const written = $derived.by(() => {
+		if (lockedLocation) return null;
 		const token = parse?.projectToken;
 		if (token == null) return null;
 		return projects.find((p) => projectSlug(p.name).toLowerCase() === token.toLowerCase())?.name ?? `&${token}`;
@@ -674,10 +695,11 @@
 	// gives it its title as an action and its own reading of when, how urgent and where, and the space and project it
 	// belongs in; that becomes the task on Add, in Add's words, to change as any other. As written puts it back ----
 
-	/** The task as the rules of Add read it, in [sp]: an &project written in it wins over the one chosen. */
+	/** The task as the rules of Add read it, in [sp]: an &project written in it wins over the one chosen, unless locked to a note. */
 	function rulesTask(sp: SpaceId) {
-		const t = parse!.toTask(sp);
-		if (!parse!.projectToken) t.projectId = project?.id ?? null;
+		const t = parse!.toTask(forNote ? forNote.space : sp);
+		if (forNote) t.projectId = forNote.project;
+		else if (!parse!.projectToken) t.projectId = project?.id ?? null;
 		return t;
 	}
 
@@ -764,8 +786,8 @@
 		}
 		const was = { text, space: spaceId, project: projectId };
 		writeTask(done.textOnAdd(app.clock.now(), settingsFromRows(values).dayParts));
-		const moved = done.movesProject(true);
-		const to = done.disagreements.includes('Space') ? done.aiSpace : null;
+		const moved = !lockedLocation && done.movesProject(true);
+		const to = !lockedLocation && done.disagreements.includes('Space') ? done.aiSpace : null;
 		if (to) spaceId = to;
 		if (moved) projectId = done.aiProject;
 		asWritten = was;
@@ -789,7 +811,7 @@
 	 * what it became, with Undo. A task changed meanwhile is left as it is: the change is the user's. Only the problems
 	 * the user can do something about are told.
 	 */
-	async function tidyOnSave(saved: Task, written: string) {
+	async function tidyOnSave(saved: Task, written: string, keepLocation = false) {
 		// off, or no key: Tidy isn't even loaded
 		if (!aiCloud || !settingsFromRows(values).tidyOnSave || !aiKeyReady) return;
 		const tidy = await app.tidy();
@@ -801,7 +823,8 @@
 			return;
 		}
 		const done = result.tidied;
-		const next = done.applyTo(saved, aiWins);
+		const tidied = done.applyTo(saved, aiWins);
+		const next = keepLocation ? { ...tidied, space: saved.space, projectId: saved.projectId } : tidied;
 		const now = async () => (await first(app.tasks.observeTasks())).find((x) => x.id === saved.id);
 		if (next === saved || JSON.stringify(await now()) !== JSON.stringify(saved)) return;
 		await app.tasks.update(next);
@@ -904,7 +927,7 @@
 						{
 							name: null,
 							items: [
-								{ label: 'Inbox', icon: 'inbox', on: !written && project == null, act: () => setProject(null) },
+								{ label: 'Loose', icon: 'inbox', on: !written && project == null, act: () => setProject(null) },
 								...projects.map((x) => ({ label: x.name, icon: projectIconName(x.icon), on: written == null && project?.id === x.id, act: () => setProject(x.id) }))
 							]
 						}
@@ -1033,6 +1056,7 @@
 
 	/** The project it goes in: an &project written in a task gives way to the one chosen. */
 	function setProject(id: ProjectId | null) {
+		if (lockedLocation) return;
 		projectId = id;
 		if (current === 'task' && parse?.projectToken != null) writeTask(parse.withProject(null));
 		opened = null;
@@ -1043,7 +1067,10 @@
 		if (current !== 'task' || !parse) return [{ text, mark: null }];
 		const at: (TaskMark | null)[] = Array(text.length).fill(null);
 		// where two overlap, the later one shows
-		for (const m of parse.marks) for (let i = m.start; i < m.end && i < at.length; i++) at[i] = m.mark;
+		for (const m of parse.marks) {
+			if (lockedLocation && m.mark === 'Project') continue;
+			for (let i = m.start; i < m.end && i < at.length; i++) at[i] = m.mark;
+		}
 		const out: { text: string; mark: TaskMark | null }[] = [];
 		for (let i = 0; i < text.length; i++) {
 			const last = out[out.length - 1];
@@ -1077,7 +1104,7 @@
 		return writing.watchTemplates();
 	});
 </script>
-<Dialog {open} label="Add" {onclose} width={780} full>
+<Dialog {open} label="Add" {onclose} width={780} radius={14} full>
 	<!-- svelte-ignore a11y_no_noninteractive_element_interactions (Ctrl Enter saves from any field) -->
 	<form
 		class="add"
@@ -1117,10 +1144,21 @@
 		<div class="top">
 			<!-- the space opens a menu of the spaces, each with its colour (CaptureScreen.kt since 0.22) -->
 			<div class="space-wrap">
-				<button type="button" class="space" aria-label={`Space: ${space?.name ?? ''}`} aria-haspopup="menu" aria-expanded={spaceMenu} title="Space" onclick={() => (spaceMenu = !spaceMenu)}>
-					<span class="dot"></span><span class="space-name">{space?.name ?? ''}</span><Icon name="unfold" size={18} />
+				<button
+					type="button"
+					class="space"
+					aria-label={`Space: ${space?.name ?? ''}`}
+					aria-haspopup={lockedLocation ? undefined : 'menu'}
+					aria-expanded={lockedLocation ? undefined : spaceMenu}
+					disabled={lockedLocation}
+					title={lockedLocation ? 'Space (locked to this note)' : 'Space'}
+					onclick={() => {
+						if (!lockedLocation) spaceMenu = !spaceMenu;
+					}}
+				>
+					<span class="dot"></span><span class="space-name">{space?.name ?? ''}</span>{#if !lockedLocation}<Icon name="unfold" size={18} />{/if}
 				</button>
-				{#if spaceMenu}
+				{#if spaceMenu && !lockedLocation}
 					<div class="space-menu" role="menu" aria-label="Spaces">
 						{#each spaces as sp (sp.id)}
 							<button type="button" role="menuitemradio" aria-checked={sp.id === space?.id} style={spaceStyle(sp)} onclick={() => chooseSpace(sp.id)}
@@ -1137,9 +1175,12 @@
 						role="radio"
 						aria-checked={current === m.id}
 						aria-label={m.label}
+						disabled={lockedLocation && m.id !== 'task'}
 						title={`${m.label} (type “${MODE_WORDS[m.id]}” and a space)`}
 						onclick={() => {
+							if (lockedLocation && m.id !== 'task') return;
 							switched = null;
+							noteStart = null;
 							current = m.id;
 						}}
 					>
@@ -1187,7 +1228,7 @@
 				</div>
 			{:else}
 				<!-- a note is its text, written in the editor of its page (since the phone's 0.20), Live -->
-				<!-- Backspace right after "nn " gives the letters back to the task (and in the task's field, after "tt ", to the note) -->
+				<!-- Backspace right after "nn " gives the letters back to the task -->
 				<div
 					class="note-text"
 					data-scroller
@@ -1203,8 +1244,8 @@
 					<NoteEditor
 						bind:this={noteEditor}
 						text={body}
-						onchange={noteTyped}
 						start={noteStart}
+						onchange={onNoteChange}
 						placeholder="Start writing…"
 						oncursor={writing.onCursor}
 						onformat={(f) => (writing.formatting = f)}
@@ -1271,18 +1312,21 @@
 		<!-- one bar, with the project and what fits what is written, and the send button beside it -->
 		<div class="barrow">
 			<div class="bar" role="toolbar" aria-label={current === 'task' ? 'Task shortcuts' : 'Note'}>
-				{#if projects.length > 0 || written}
+				{#if projects.length > 0 || written || lockedLocation}
 					<button
 						type="button"
 						class="tool project"
 						class:set={project != null || written != null}
 						class:open={opened === 'project'}
-						aria-label={`Project: ${written ?? project?.name ?? 'Inbox'}`}
-						aria-expanded={opened === 'project'}
-						title="Project"
+						aria-label={`Project: ${written ?? project?.name ?? 'Loose'}`}
+						aria-expanded={lockedLocation ? undefined : opened === 'project'}
+						disabled={lockedLocation}
+						title={lockedLocation ? 'Project (locked to this note)' : 'Project'}
 						onmousedown={(e) => e.preventDefault()}
-						onclick={() => (opened = opened === 'project' ? null : 'project')}
-						><Icon name={project ? projectIconName(project.icon) : written ? 'folder' : 'inbox'} size={18} /><span class="value">{written ?? project?.name ?? 'Inbox'}</span></button
+						onclick={() => {
+							if (!lockedLocation) opened = opened === 'project' ? null : 'project';
+						}}
+						><Icon name={project ? projectIconName(project.icon) : written ? 'folder' : 'inbox'} size={18} /><span class="value">{written ?? project?.name ?? 'Loose'}</span></button
 					>
 				{/if}
 				{#if current === 'task'}
@@ -1426,7 +1470,7 @@
 		margin-left: auto;
 		display: flex;
 		background: rgba(0, 0, 0, 0.18);
-		border-radius: 999px;
+		border-radius: 10px;
 		padding: 3px;
 		gap: 2px;
 	}
@@ -1436,7 +1480,7 @@
 		color: #fff;
 		height: 36px;
 		padding: 0 14px;
-		border-radius: 999px;
+		border-radius: 7px;
 		display: flex;
 		align-items: center;
 		justify-content: center;
@@ -1456,7 +1500,7 @@
 		max-width: 200px;
 		padding: 0 12px 0 16px;
 		border: 0;
-		border-radius: 999px;
+		border-radius: 10px;
 		background: rgba(0, 0, 0, 0.18);
 		color: #fff;
 		display: flex;
@@ -1486,7 +1530,7 @@
 		overflow-y: auto;
 		background: var(--elevated);
 		color: var(--text);
-		border-radius: 18px;
+		border-radius: 12px;
 		box-shadow: 0 12px 36px rgba(0, 0, 0, 0.3);
 		padding: 8px;
 		display: flex;
@@ -1500,7 +1544,7 @@
 		background: none;
 		color: var(--text);
 		padding: 10px 12px;
-		border-radius: 12px;
+		border-radius: 8px;
 		text-align: left;
 		font-size: 15px;
 	}
@@ -1530,7 +1574,7 @@
 		border: 0;
 		outline: none;
 		background: var(--chip);
-		border-radius: 16px;
+		border-radius: 10px;
 		padding: 14px 16px;
 		color: var(--text);
 	}
@@ -1547,7 +1591,7 @@
 	/* the task over its colours: the field's words transparent, the same words coloured under them */
 	.task-field {
 		display: grid;
-		border-radius: 16px;
+		border-radius: 10px;
 		background: var(--chip);
 	}
 	.task-field > * {
@@ -1597,7 +1641,7 @@
 		height: clamp(240px, 44dvh, 480px);
 		overflow-y: auto;
 		background: var(--chip);
-		border-radius: 16px;
+		border-radius: 10px;
 		padding: 12px 18px;
 		display: flex;
 		flex-direction: column;
@@ -1634,7 +1678,7 @@
 		border: 1px solid var(--line);
 		background: var(--surface);
 		color: var(--text);
-		border-radius: 999px;
+		border-radius: 8px;
 		height: 32px;
 		padding: 0 13px 0 9px;
 		font-size: 14px;
@@ -1672,7 +1716,7 @@
 		align-items: stretch;
 		gap: 8px;
 		padding: 12px 14px;
-		border-radius: 18px;
+		border-radius: 10px;
 		background: var(--chip);
 	}
 	.choices-head {
@@ -1695,7 +1739,7 @@
 		font-size: 13px;
 		height: 28px;
 		padding: 0 8px;
-		border-radius: 999px;
+		border-radius: 7px;
 	}
 	.remove:hover {
 		background: var(--surface);
@@ -1733,7 +1777,7 @@
 		width: 42px;
 		height: 42px;
 		border: 0;
-		border-radius: 50%;
+		border-radius: 10px;
 		background: rgba(0, 0, 0, 0.18);
 		color: #fff;
 		display: flex;
@@ -1774,7 +1818,7 @@
 		height: 32px;
 		padding: 0 12px;
 		border: 0;
-		border-radius: 999px;
+		border-radius: 8px;
 		background: var(--chip);
 		font-size: 13.5px;
 		font-weight: 500;
@@ -1793,7 +1837,7 @@
 		align-items: center;
 		gap: 4px;
 		padding: 4px;
-		border-radius: 16px;
+		border-radius: 10px;
 		background: var(--chip);
 		overflow-x: auto;
 		scrollbar-width: thin;
@@ -1814,7 +1858,7 @@
 		justify-content: center;
 		padding: 0 9px;
 		border: 0;
-		border-radius: 12px;
+		border-radius: 8px;
 		background: none;
 		color: var(--text);
 		font-size: 13.5px;
@@ -1826,6 +1870,15 @@
 	}
 	.tool:disabled {
 		opacity: 0.35;
+	}
+	.tool.project:disabled,
+	.space:disabled {
+		opacity: 0.9;
+		cursor: default;
+	}
+	.modes button:disabled {
+		opacity: 0.4;
+		cursor: default;
 	}
 	/* written: lit in the space's colour; its choices open: ringed */
 	.tool.set {
@@ -1857,7 +1910,7 @@
 		height: 46px;
 		padding: 0 20px 0 16px;
 		border: 0;
-		border-radius: 999px;
+		border-radius: 10px;
 		background: var(--main);
 		color: #fff;
 		font-weight: 500;
@@ -1876,7 +1929,7 @@
 		height: 46px;
 		padding: 0 18px 0 14px;
 		border: 0;
-		border-radius: 999px;
+		border-radius: 10px;
 		background: var(--tint);
 		color: var(--ink);
 		font-weight: 500;

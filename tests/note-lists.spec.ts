@@ -1,22 +1,21 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { start, unlockNote } from './helpers';
 
-/* A list in a note, from the button beside it in Live (0.23, ui/notes/ListPanel.svelte). */
+async function openList(page: Page, item: string) {
+	await page.locator('.cm-line', { hasText: item }).click();
+	await page.getByRole('button', { name: 'Lists', exact: true }).click();
+	await page.getByRole('menuitemcheckbox', { name: 'Manage list' }).click();
+}
 
 test.describe('A list in a note', () => {
-	test('its button opens it in a panel, where its items are ticked, moved and unticked, in one step of Undo', async ({ page }) => {
+	test('its panel ticks, moves and unticks items, in one step of Undo', async ({ page }) => {
 		await start(page);
 		await page.goto('/notes');
 		await page.locator('[data-note][aria-label="Thesis ideas"]').click();
 		await unlockNote(page);
 		const content = page.locator('.cm-content');
-		// the to-dos ticked out of all of them, on the list's first line
-		const button = page.getByRole('button', { name: 'List, 0 of 1 done' });
-		await expect(button).toHaveText('0/1');
-		const first = await content.locator('.cm-line').first().boundingBox();
-		const box = await button.boundingBox();
-		expect(Math.abs(box!.y + box!.height / 2 - (first!.y + first!.height / 2))).toBeLessThan(6);
-		await button.click();
+		await expect(content.locator('.cm-live-list-at')).toHaveCount(0);
+		await openList(page, 'Privacy budget trade-offs');
 
 		const panel = page.getByRole('dialog', { name: 'List' });
 		await expect(panel.getByRole('listitem')).toHaveText([/Federated learning/, /Privacy budget/, /Ask Prof\. Rossi/]);
@@ -41,19 +40,19 @@ test.describe('A list in a note', () => {
 		await expect(panel).toHaveCount(0);
 
 		await expect(content.locator('.cm-line')).toHaveText([/Ask Prof\. Rossi/, /Privacy budget/, /Federated learning/]);
-		await expect(page.getByRole('button', { name: 'List, 1 of 1 done' })).toHaveText('1/1');
+		await expect(content.getByRole('checkbox', { name: 'Ask Prof. Rossi about datasets' })).toBeChecked();
 
 		// Uncheck all, closed with Esc
-		await page.getByRole('button', { name: 'List, 1 of 1 done' }).click();
+		await openList(page, 'Privacy budget trade-offs');
 		await panel.getByRole('button', { name: 'Uncheck all' }).click();
 		await page.keyboard.press('Escape');
 		await expect(panel).toHaveCount(0);
-		await expect(page.getByRole('button', { name: 'List, 0 of 1 done' })).toBeVisible();
+		await expect(content.getByRole('checkbox', { name: 'Ask Prof. Rossi about datasets' })).not.toBeChecked();
 
 		// each panel one step of Undo
 		await content.click();
 		await page.keyboard.press('Control+z');
-		await expect(page.getByRole('button', { name: 'List, 1 of 1 done' })).toBeVisible();
+		await expect(content.getByRole('checkbox', { name: 'Ask Prof. Rossi about datasets' })).toBeChecked();
 		await page.keyboard.press('Control+z');
 		await expect(content.locator('.cm-line')).toHaveText([/Federated learning/, /Privacy budget/, /Ask Prof\. Rossi/]);
 	});
@@ -70,7 +69,7 @@ test.describe('A list in a note', () => {
 		await page.locator('[data-note]').filter({ hasText: 'milk' }).click();
 		await unlockNote(page);
 		const content = page.locator('.cm-content');
-		await page.getByRole('button', { name: 'List, 0 of 3 done' }).click();
+		await openList(page, 'milk');
 		const panel = page.getByRole('dialog', { name: 'List' });
 		const bottom = panel.getByRole('switch', { name: 'Checked to the bottom' });
 		await bottom.click();
@@ -80,32 +79,33 @@ test.describe('A list in a note', () => {
 		await expect(panel.getByRole('listitem')).toHaveText([/bread/, /eggs/, /milk/]);
 		await panel.getByRole('button', { name: 'Done' }).click();
 		await expect(panel).toHaveCount(0);
-		// the line that keeps them there isn't seen; the button has its arrow
+		// the marker stays hidden in Live
 		await expect(content).not.toContainText('done-last');
 		await expect(content.locator('.cm-line')).toHaveText(['Shop', /bread/, /eggs/, /milk/]);
-		await expect(page.getByRole('button', { name: 'List, 1 of 3 done, checked to the bottom' })).toBeVisible();
 		// ticked in the text, it goes down too
 		await content.getByRole('checkbox', { name: 'bread' }).click();
 		await expect(content.locator('.cm-line')).toHaveText(['Shop', /eggs/, /bread/, /milk/]);
 		// taken off, the line goes
-		await page.getByRole('button', { name: 'List, 2 of 3 done, checked to the bottom' }).click();
+		await openList(page, 'eggs');
+		await expect(bottom).toBeChecked();
 		await bottom.click();
 		await panel.getByRole('button', { name: 'Done' }).click();
-		await expect(page.getByRole('button', { name: 'List, 2 of 3 done' })).toBeVisible();
+		await openList(page, 'eggs');
+		await expect(bottom).not.toBeChecked();
 	});
 
-	test('Pin and Archive are the first items of a note’s ⋯', async ({ page }) => {
+	test('a note can be archived and unarchived from the path bar', async ({ page }) => {
 		await start(page);
 		await page.goto('/notes');
 		await page.locator('[data-note][aria-label="Thesis ideas"]').click();
-		const pane = page.getByRole('article', { name: 'Thesis ideas' });
-		await expect(pane.getByRole('button', { name: /^(Pin|Unpin)$/ })).toHaveCount(0);
-		await pane.getByRole('button', { name: 'More', exact: true }).click();
-		const items = pane.getByRole('menu').getByRole('menuitem');
-		await expect(items.nth(0)).toHaveText('Unpin');
-		await expect(items.nth(1)).toHaveText('Archive');
-		await items.nth(0).click();
-		await pane.getByRole('button', { name: 'More', exact: true }).click();
-		await expect(pane.getByRole('menuitem', { name: 'Pin', exact: true })).toBeVisible();
+		const bar = page.locator('.path-bar');
+		await bar.getByRole('button', { name: 'More', exact: true }).click();
+		const items = bar.getByRole('menu').getByRole('menuitem');
+		await expect(items.first()).toHaveText('Archive');
+		await items.first().click();
+		await expect(bar.getByRole('link', { name: 'Archive', exact: true })).toBeVisible();
+		await bar.getByRole('button', { name: 'More', exact: true }).click();
+		await bar.getByRole('menuitem', { name: 'Unarchive', exact: true }).click();
+		await expect(bar.getByRole('link', { name: 'Archive', exact: true })).toHaveCount(0);
 	});
 });

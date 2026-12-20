@@ -8,7 +8,7 @@ import { noteExport, noteFileName } from '$lib/data/transfer/NoteFiles';
 import { first } from '$lib/data/Flow';
 import { TASK_REF_OPEN } from '$lib/logic/notes/noteTaskRefs';
 import { createdLabel, editedLabel } from '$lib/logic/dates';
-import { hasAutoTitle, autoTitle } from '$lib/logic/notes/NoteLanguage';
+import { hasAutoTitle, autoTitle, followedH1, leadingH1Title } from '$lib/logic/notes/NoteLanguage';
 import { dropDraft, keepDraft, localDrafts, textHash } from './draftJournal';
 
 export interface NoteUiState {
@@ -20,6 +20,7 @@ export interface NoteUiState {
 	body: string;
 	title: string;
 	autoTitle: boolean;
+	leadingH1: boolean;
 	space: Space | null;
 	project: Project | null;
 	edited: string;
@@ -43,6 +44,7 @@ export class NoteViewModel {
 		body: '',
 		title: '',
 		autoTitle: false,
+		leadingH1: false,
 		space: null,
 		project: null,
 		edited: '',
@@ -144,11 +146,25 @@ export class NoteViewModel {
 		});
 	}
 
-	/** The title and text [d] makes of note [n]: an empty title is the text's, and follows it. */
+	/**
+	 * The title and text [d] makes of note [n]:
+	 * - a leading "# H1" on the first line defines the title, unless the note was renamed away from its H1;
+	 * - otherwise, an explicit title edit (or the already-saved title, once it isn't the empty "New note" placeholder)
+	 *   stays stable as the body changes; clearing the title resets it from the text.
+	 */
 	private written(n: Note, d: { title?: string; body?: string }): { title: string; body: string } {
 		const body = d.body ?? n.body;
-		const title = d.title == null && !hasAutoTitle(n) ? n.title : d.title?.trim() || autoTitle(body);
-		return { title, body };
+		const h1 = leadingH1Title(body);
+		if (d.title != null) {
+			const explicit = d.title.trim();
+			if (explicit !== '') return { title: explicit, body };
+			return { title: h1 ?? autoTitle(body), body };
+		}
+		const followed = followedH1(n.title, n.body, body);
+		if (followed != null) return { title: followed, body };
+		const stable = n.title.trim();
+		if (stable !== '' && stable !== 'New note') return { title: stable, body };
+		return { title: autoTitle(body), body };
 	}
 
 	setBody(body: string) {
@@ -160,6 +176,12 @@ export class NoteViewModel {
 		this.typedTitle = title;
 		this.draft.title = title;
 		this.schedule();
+	}
+
+	commitTitle() {
+		this.typedTitle = null;
+		void this.flush();
+		this.compute();
 	}
 
 	/**
@@ -229,11 +251,6 @@ export class NoteViewModel {
 		return false;
 	}
 
-	togglePin() {
-		const n = this.note;
-		if (n) void this.app.notes.setPinned(n.id, !n.pinned);
-	}
-
 	async archive(archived: boolean) {
 		if (!(await this.flush())) return false;
 		await this.app.notes.archive(this.id, archived);
@@ -300,8 +317,11 @@ export class NoteViewModel {
 			return;
 		}
 		const body = this.draft.body ?? this.saving?.body ?? n.body;
+		const bodyEdited = this.draft.body != null || this.saving?.body != null;
+		const h1 = leadingH1Title(body);
 		const written = this.draft.title ?? this.saving?.title ?? (this.typedTitle != null && this.typedTitle.trim() === n.title ? this.typedTitle : null);
-		const title = written ?? (hasAutoTitle(n) ? '' : n.title);
+		const followed = bodyEdited ? followedH1(n.title, n.body, body) : null;
+		const title = written ?? followed ?? (n.title === 'New note' ? (h1 ?? autoTitle(body)) : n.title);
 		const auto = written == null ? hasAutoTitle(n) : written.trim() === '';
 		const today = this.app.clock.today();
 		const edited = editedLabel(this.edits.get(n.id) ?? null, this.app.clock.nowMs(), today) ?? (n.createdAt ? createdLabel(n.createdAt, today) : null) ?? '';
@@ -313,6 +333,7 @@ export class NoteViewModel {
 			body,
 			title,
 			autoTitle: auto,
+			leadingH1: h1 != null && title.trim() === h1,
 			space: this.spaces.find((s) => s.id === n.space) ?? null,
 			project: this.projects.find((p) => p.id === n.projectId) ?? null,
 			edited,

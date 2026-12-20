@@ -224,7 +224,7 @@ test.describe('Pictures of a note', () => {
 		await page.getByRole('button', { name: 'Import notes…' }).click();
 		await (await back).setFiles({ name: 'notes.zip', mimeType: 'application/zip', buffer: zip });
 		await expect(page.getByText(/Imported [1-9]\d* notes/)).toBeVisible();
-		await page.goto('/notes');
+		await page.goto('/notes?view=all');
 		await page.locator('[data-note][aria-label="Passport renewal"]').click();
 		// erased, the browser forgot it was locked: it opens to write, and the picture is seen locked again
 		await lockNote(page);

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { addTasks, start, TODAY } from './helpers';
+import { addTasks, showTasksAs, start, TODAY } from './helpers';
 
 /**
  * Half past ten of the design's day, with a task going on, one to come and one that overlaps it, on a phone: the
@@ -20,17 +20,15 @@ test.describe('Timeline', () => {
 		await page.clock.install({ time: new Date(`${TODAY}T10:30:00`) });
 		await start(page);
 		await page.setViewportSize({ width: 390, height: 844 });
-		await page.getByRole('button', { name: /^More: / }).click();
-		await expect(page.getByRole('menuitem')).toHaveText(['Show as a board', 'Show as a timeline', 'Pomodoro', 'Trash']);
-		await page.getByRole('menuitem', { name: 'Show as a timeline' }).click();
+		await expect(page.getByRole('group', { name: 'Task view' }).getByRole('button')).toHaveText(['List', 'Board', 'Timeline']);
+		await showTasksAs(page, 'Timeline');
 		await expect(page).toHaveURL(/\/tasks/);
 		await expect(page).toHaveTitle('Timeline · Pallino');
 		const line = page.getByRole('region', { name: 'Timeline', exact: true });
 		await expect(line.getByText('Call the dentist')).toBeVisible();
 		await expect(line.getByText('Submit Machine Learning assignment')).toBeVisible();
 		// a space picked: its tasks; another's at a time stays on the line for the time it takes, faint and not ticked here
-		await page.getByRole('button', { name: 'Menu', exact: true }).click();
-		await page.getByRole('dialog', { name: 'Menu' }).getByRole('link', { name: /^Personal/ }).click();
+		await page.locator('[data-folder]').filter({ hasText: 'Personal' }).click();
 		await expect(line.getByText('Call the dentist')).toBeVisible();
 		await expect(line.locator('.block.elsewhere', { hasText: 'Submit Machine Learning assignment' })).toBeVisible();
 		await expect(line.getByRole('button', { name: 'Complete “Submit Machine Learning assignment”' })).toHaveCount(0);
@@ -38,12 +36,11 @@ test.describe('Timeline', () => {
 		await page.getByRole('button', { name: 'Show all spaces on Timeline' }).click();
 		await expect(line.getByRole('button', { name: 'Complete “Submit Machine Learning assignment”' })).toBeVisible();
 		await page.reload();
-		await expect(page.getByRole('button', { name: 'Restore the sidebar choice' })).toHaveAttribute('aria-pressed', 'true');
-		await page.getByRole('button', { name: 'Restore the sidebar choice' }).click();
+		await expect(page.getByRole('button', { name: 'Restore the selected folder' })).toHaveAttribute('aria-pressed', 'true');
+		await page.getByRole('button', { name: 'Restore the selected folder' }).click();
 		await expect(line.getByRole('button', { name: 'Complete “Submit Machine Learning assignment”' })).toHaveCount(0);
 		await expect(line.getByText('Call the dentist')).toBeVisible();
-		await page.getByRole('button', { name: /^More: show as a list, show as a board/ }).click();
-		await page.getByRole('menuitem', { name: 'Show as a list' }).click();
+		await showTasksAs(page, 'List');
 		await expect(page).toHaveTitle('Tasks · Pallino');
 		// /timeline (a bookmark, G D) is Tasks as the timeline
 		await page.goto(`/timeline?today=${TODAY}`);
@@ -89,7 +86,7 @@ test.describe('Timeline', () => {
 		await expect(page.getByRole('heading', { name: 'Mon 2 Nov', level: 1 })).toBeVisible();
 		await expect(page.getByText('Nothing to do on this day.')).toBeVisible();
 		// the chips under the title: Today, Tomorrow, and a day before or after the one shown
-		const days = page.getByRole('group', { name: 'Views' });
+		const days = page.getByRole('group', { name: 'Days' });
 		await days.getByRole('button', { name: 'Today', exact: true }).click();
 		await expect(page.getByRole('heading', { name: 'Today', level: 1 })).toBeVisible();
 		await expect(days.getByRole('button', { name: 'Today', exact: true })).toHaveAttribute('aria-pressed', 'true');
@@ -174,11 +171,10 @@ test.describe('Timeline', () => {
 		await expect(front).toBeHidden();
 		await expect(page).not.toHaveURL(/task=/);
 		await expect(page.getByRole('region', { name: 'Timeline', exact: true })).toBeVisible();
-		// from the list, its ⋯ shows the timeline
+		// the view bar returns to the timeline
 		await page.setViewportSize({ width: 390, height: 844 });
 		await page.goto(`/tasks?view=list&today=${TODAY}`);
-		await page.getByRole('button', { name: /^More: show as a board, show as a timeline, pomodoro, trash/ }).click();
-		await page.getByRole('menuitem', { name: 'Show as a timeline' }).click();
+		await showTasksAs(page, 'Timeline');
 		await expect(page.getByRole('heading', { name: 'Today', level: 1 })).toBeVisible();
 		// nothing wider than the screen
 		expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);

@@ -47,7 +47,7 @@ test.describe('As on the phone', () => {
 		await expect(ask.getByText('Paperwork joins “Paperwork” in Personal')).toBeVisible();
 		await ask.getByRole('button', { name: 'Move and delete' }).click();
 		await expect(page.getByText('Deleted “Rotaract”')).toBeVisible();
-		await expect(page.getByRole('article', { name: 'Personal' })).toContainText('2 projects');
+		await expect(page.getByRole('link', { name: 'Personal' })).toContainText('2 projects');
 		await page.goto(`/tasks?today=${TODAY}`);
 		await expect(page.getByText('16 open · all spaces')).toBeVisible();
 	});
@@ -74,8 +74,11 @@ test.describe('As on the phone', () => {
 		await expect(ask.getByRole('button', { name: 'Delete everything' })).toHaveCount(0);
 		await trash.check();
 		await ask.getByRole('button', { name: 'Delete everything' }).click();
-		await expect(card).toHaveCount(0);
+		await expect(page).toHaveURL('/spaces');
+		const restored = page.getByRole('link', { name: 'Rotaract' });
+		await expect(restored).toHaveCount(0);
 		await page.getByRole('button', { name: 'Undo' }).click();
+		await restored.click();
 		await expect(card.getByRole('button', { name: `Icon of ${project}` })).toBeVisible();
 	});
 
@@ -94,15 +97,16 @@ test.describe('As on the phone', () => {
 	test('search remembers the last three searches', async ({ page }) => {
 		await start(page);
 		await page.keyboard.press('Control+k');
-		const dialog = page.getByRole('dialog', { name: 'Search' });
-		await dialog.getByRole('textbox', { name: 'Search' }).fill('dentist');
-		await expect(dialog.getByRole('option').first()).toBeVisible();
-		await dialog.getByRole('textbox', { name: 'Search' }).press('Enter');
+		const search = page.getByRole('combobox', { name: 'Search' });
+		await search.fill('dentist');
+		await expect(page.getByRole('listbox', { name: 'Results' }).getByRole('option').first()).toContainText('Call the dentist');
+		await search.press('Enter');
 		// Enter opens what answers the words typed, even a moment ago: the dentist's task, not an earlier result
-		await expect(dialog).toBeHidden();
+		await expect(search).toBeHidden();
 		await expect(page.getByRole('article', { name: 'Call the dentist' })).toBeVisible();
+		await page.keyboard.press('Escape');
 		await page.keyboard.press('Control+k');
-		await expect(dialog.getByLabel('Recent').getByRole('button', { name: 'dentist' })).toBeVisible();
+		await expect(page.getByLabel('Recent').getByRole('button', { name: 'dentist' })).toBeVisible();
 	});
 
 	test('a footnote is the words it is written with', async ({ page }) => {
@@ -127,10 +131,9 @@ test.describe('Search', () => {
 	test('Enter right after the last key opens what answers it, not what answered the words before', async ({ page }) => {
 		await start(page);
 		await page.keyboard.press('Control+k');
-		const dialog = page.getByRole('dialog', { name: 'Search' });
-		const field = dialog.getByRole('textbox', { name: 'Search' });
+		const field = page.getByRole('combobox', { name: 'Search' });
 		// the results of an empty search are there: the first one is a pinned note
-		await expect(dialog.getByRole('option').first()).toBeVisible();
+		await expect(page.getByRole('listbox', { name: 'Results' }).getByRole('option').first()).toBeVisible();
 		await field.pressSequentially('dentist', { delay: 0 });
 		await field.press('Enter');
 		await expect(page.getByRole('article', { name: 'Call the dentist' })).toBeVisible();
@@ -140,13 +143,13 @@ test.describe('Search', () => {
 test.describe('A note’s page', () => {
 	test('chooses the note’s project among those of its space, or none', async ({ page }) => {
 		await start(page);
-		await page.goto('/notes');
+		await page.goto('/notes?view=all');
 		await page.locator('[data-note][aria-label="Passport renewal"]').click();
-		const crumbs = page.getByRole('navigation', { name: 'Where the note is' });
+		const crumbs = page.getByRole('navigation', { name: 'Note path' });
 		await expect(crumbs).toHaveText(/Personal.*Paperwork.*Passport renewal/);
 		await page.getByRole('button', { name: 'More', exact: true }).click();
 		await page.getByLabel('Project', { exact: true }).selectOption({ label: 'No project' });
-		await expect(crumbs).toHaveText(/Personal.*Inbox.*Passport renewal/);
+		await expect(crumbs).toHaveText(/Personal.*Loose.*Passport renewal/);
 		await page.getByRole('button', { name: 'More', exact: true }).click();
 		await page.getByLabel('Project', { exact: true }).selectOption({ label: 'Paperwork' });
 		await expect(crumbs).toHaveText(/Personal.*Paperwork/);
@@ -156,10 +159,10 @@ test.describe('A note’s page', () => {
 
 	test('the bar over it leads to its project and to its space', async ({ page }) => {
 		await start(page);
-		await page.goto('/notes');
+		await page.goto('/notes?view=all');
 		await page.locator('[data-note][aria-label="Passport renewal"]').click();
-		const crumbs = page.getByRole('navigation', { name: 'Where the note is' });
-		await expect(crumbs.locator('[aria-current="page"]')).toHaveText('Passport renewal');
+		const crumbs = page.getByRole('navigation', { name: 'Note path' });
+		await expect(crumbs.locator('[aria-current="location"]')).toHaveText('Passport renewal');
 		await crumbs.getByRole('link', { name: 'Paperwork' }).click();
 		await expect(page.getByRole('heading', { name: 'Paperwork', level: 1 })).toBeVisible();
 		await expect(page.locator('[data-note][aria-label="Passport renewal"]')).toBeVisible();

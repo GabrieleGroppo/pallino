@@ -15,9 +15,8 @@ export interface NoteEditorHandle {
 	replace(from: number, to: number, insert: string): void;
 	format(c: FormatCommand): void;
 	edit(next: string, cursor?: number, focus?: boolean): void;
+	current?(): { text: string; from: number; to: number } | null;
 	focus(): void;
-	/** The text as the editor has it, and its selection; null before the editor has come. */
-	current(): { text: string; from: number; to: number } | null;
 }
 
 export interface NoteWritingOptions {

@@ -3,6 +3,7 @@
 	import type { NoteHeader } from '$lib/data/notes/Note';
 	import type { Project } from '$lib/data/projects/Project';
 	import type { Space } from '$lib/data/spaces/Space';
+	import SpaceIcon from '$lib/ui/spaces/SpaceIcon.svelte';
 	import Icon from '$lib/ui/components/Icon.svelte';
 	import { noteHref } from '$lib/ui/navigation';
 	import { spaceStyle } from '$lib/ui/theme/palettes';
@@ -19,6 +20,7 @@
 		space,
 		project,
 		showSpace,
+		showProject = true,
 		armed = false,
 		onopen
 	}: {
@@ -26,6 +28,7 @@
 		space: Space | undefined;
 		project: Project | undefined;
 		showSpace: boolean;
+		showProject?: boolean;
 		/** Its right-click menu is open. */
 		armed?: boolean;
 		onopen?: (id: NoteId) => void;
@@ -39,32 +42,30 @@
 	}
 
 	const preview = $derived(cardPreview(note));
+	const location = $derived(showProject ? project : undefined);
+	const blocks = $derived(preview.blocks.filter((block, index) =>
+		index !== 0 || !/^H[123]$/.test(block.kind) || block.segs.map((segment) => segment.text).join('') !== note.title
+	));
 </script>
 
 {#snippet code(b: DrawnBlock)}<code>{b.raw?.split('\n').slice(0, 3).join('\n')}</code>{/snippet}
 
-<!--
-	No title over a note's text (NoteViews.kt, since the phone's 0.20): its first heading leads, a little bigger; its name
-	is what the card is called.
--->
 <a
 	class="card"
 	class:armed
-	class:pinned={note.pinned}
 	href={noteHref(note.id)}
 	style={spaceStyle(space)}
 	data-note={note.id}
 	aria-label={note.title}
 	{onclick}
 >
-	{#if note.pinned}<span class="pin"><Icon name="pin" size={18} label="Pinned" /></span>{/if}
-	{#if preview.blocks.length === 0}
-		<!-- nothing written yet: its name, faint, so the card isn't blank -->
-		<div class="text unwritten">{note.title}</div>
-	{/if}
-	{#if preview.blocks.length > 0}
+	<div class="card-title">
+		<span class="file-icon"><Icon name={note.type === 'template' ? 'template' : 'noteDoc'} size={18} /></span>
+		<span class="filename">{note.title}</span>
+	</div>
+	{#if blocks.length > 0}
 		<div class="text">
-			{#each preview.blocks as b (b.line)}
+			{#each blocks as b (b.line)}
 				<div
 					class="line"
 					class:todo={b.kind === 'Todo' || b.kind === 'Task'}
@@ -96,9 +97,9 @@
 		{#if note.tags.length > 0}
 			<div class="tags">{#each note.tags as t (t)}<span class="chip">#{t}</span>{/each}</div>
 		{/if}
-		{#if showSpace || project}
+		{#if showSpace || location}
 			<div class="where">
-				{#if showSpace || project}<span class="dot"></span><span class="place">{showSpace ? (space?.name ?? '') : ''}{showSpace && project ? ' · ' : ''}{#if project}<span class="picon"><Icon name={projectIconName(project.icon)} size={13} /></span>{project.name}{/if}</span>{/if}
+				{#if showSpace || location}{#if space && showSpace}<SpaceIcon {space} size={14} />{/if}<span class="place">{showSpace ? (space?.name ?? '') : ''}{showSpace && location ? ' · ' : ''}{#if location}<span class="picon"><Icon name={projectIconName(location.icon)} size={13} /></span>{location.name}{/if}</span>{/if}
 			</div>
 		{/if}
 	</div>
@@ -114,14 +115,15 @@
 	.card {
 		position: relative;
 		text-decoration: none;
-		background: var(--tint);
-		color: var(--ink);
+		background: var(--workspace-toolbar);
+		color: var(--text);
+		border: 1px solid var(--line);
 		/* the colours of a diagram on it (NoteDiagrams.kt, cardDiagramLook) */
-		--ground: var(--tint);
+		--ground: var(--workspace-toolbar);
 		--diagram-fill: color-mix(in srgb, var(--ink) 10%, var(--tint));
 		--diagram-accent: var(--main);
-		border-radius: 20px;
-		padding: 16px 18px 15px;
+		border-radius: 12px;
+		padding: 13px 15px;
 		display: flex;
 		flex-direction: column;
 		gap: 9px;
@@ -191,20 +193,13 @@
 		font-size: 16px;
 		line-height: 1.35;
 	}
-	.unwritten {
-		opacity: 0.6;
-	}
-	.pin {
-		position: absolute;
-		top: 15px;
-		right: 14px;
+	.card-title {
 		display: flex;
+		align-items: center;
+		gap: 8px;
 	}
-	/* the pin's room, on the first line */
-	.pinned > .unwritten,
-	.pinned > .text > .line:first-child {
-		padding-right: 22px;
-	}
+	.file-icon { display: flex; flex: none; color: color-mix(in srgb, var(--main) 75%, var(--text)); }
+	.filename { flex: 1; min-width: 0; font-size: 14px; font-weight: 650; overflow-wrap: anywhere; }
 	/* a quote's bar; a callout's in its kind's colour, with its title (NoteViews.kt) */
 	.quote {
 		display: block;
@@ -288,15 +283,8 @@
 		text-overflow: ellipsis;
 		white-space: nowrap;
 	}
-	.dot {
-		width: 8px;
-		height: 8px;
-		border-radius: 50%;
-		background: var(--main);
-		flex: none;
-	}
 	/*
-	 * Low and high colour: a neutral chip with the page's text; the space's name and dot keep its colour (Space.cardBg).
+	 * Low and high colour: a neutral chip with the page's text; the space's name and symbol keep its colour (Space.cardBg).
 	 * Extra high: a soft gradient of the space's tint, with its ink (Space.cardBrush, Space.onCard).
 	 */
 	:global(:root:not([data-colour='extra'])) .card {

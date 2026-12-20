@@ -14,14 +14,14 @@
 	import Chip from '$lib/ui/components/Chip.svelte';
 	import ConfirmDialog from '$lib/ui/components/ConfirmDialog.svelte';
 	import Dialog from '$lib/ui/components/Dialog.svelte';
+	import SpaceIcon from '$lib/ui/spaces/SpaceIcon.svelte';
 	import Icon from '$lib/ui/components/Icon.svelte';
-	import PageHeader from '$lib/ui/components/PageHeader.svelte';
+	import TaskHeader from '$lib/ui/tasks/TaskHeader.svelte';
 	import { shell } from '$lib/ui/context';
 	import { scopeFrom, taskHref } from '$lib/ui/navigation';
 	import { phone } from '$lib/ui/phone.svelte';
 	import TaskEditor from '$lib/ui/tasks/TaskEditor.svelte';
-	import { inList, nextTaskView, otherViews, setTaskView } from '$lib/ui/tasks/taskView.svelte';
-	import TaskViews from '$lib/ui/tasks/TaskViews.svelte';
+	import { inList, nextTaskView, setTaskView } from '$lib/ui/tasks/taskView.svelte';
 	import { spaceStyle } from '$lib/ui/theme/palettes';
 	import DayPicker from './DayPicker.svelte';
 	import TimelineTask from './TimelineTask.svelte';
@@ -46,7 +46,7 @@
 	/** Where the day is of, when it is of a space or a project: "Nothing to do in Thesis". */
 	const place = $derived.by(() => {
 		if (s.showingAll || scope.space == null) return null;
-		if (scope.inbox) return 'Inbox';
+		if (scope.inbox) return 'Loose';
 		if (scope.project) return s.projectNames.get(scope.project) ?? null;
 		return s.spaces.get(scope.space)?.name ?? null;
 	});
@@ -153,29 +153,27 @@
 
 <svelte:window onkeydown={onKeydown} />
 
-<PageHeader {title} subtitle={s.loaded ? summary : ''} rows={wide.current ? undefined : days} more={phone.current ? otherViews('timeline') : []}>
+<TaskHeader {title} subtitle={s.loaded ? summary : ''} rows={wide.current ? undefined : days} view="timeline" controlsLabel="Days" date={plan.day}>
 	<!-- the row of chips the list and the board have too, of the same height: here the days, a step at a time -->
-	{#snippet tabs()}
+	{#snippet controls()}
 		<Chip icon="chevronLeft" label="Previous day" onclick={() => vm.pick(plan.day - 1)} />
 		<Chip pressed={isToday} onclick={() => vm.pick(s.today)}>Today</Chip>
 		<Chip pressed={plan.day === s.today + 1} onclick={() => vm.pick(s.today + 1)}>Tomorrow</Chip>
 		<Chip icon="chevronRight" label="Next day" onclick={() => vm.pick(plan.day + 1)} />
 	{/snippet}
 	{#snippet actions()}
-		<!-- the eye: the day of every space, whatever is chosen in the sidebar (kept, as on the phone since 0.27) -->
+		<!-- the eye: the day of every space, whatever folder is open (kept, as on the phone since 0.27) -->
 		{#if scope.space != null || s.showingAll}
-			<Chip icon="eye" label={s.showingAll ? 'Restore the sidebar choice' : 'Show all spaces on Timeline'} pressed={s.showingAll} onclick={() => void vm.setShowAll(!s.showingAll)} />
+			<Chip icon="eye" label={s.showingAll ? 'Restore the selected folder' : 'Show all spaces on Timeline'} pressed={s.showingAll} onclick={() => void vm.setShowAll(!s.showingAll)} />
 		{/if}
-		<!-- on a phone the views are in the ⋯ (PageHeader) -->
-		{#if !phone.current}<TaskViews view="timeline" />{/if}
 	{/snippet}
-</PageHeader>
+</TaskHeader>
 
 {#snippet days()}
 	<DayPicker shown={plan.day} today={s.today} openOn={s.openOn} onpick={(d) => vm.pick(d)} />
 {/snippet}
 
-<div class="panel" class:split={wide.current}>
+<div class="panel timeline-panel" class:split={wide.current}>
 	{#if wide.current}
 		<aside class="side" aria-label="Calendar and task">
 			<section class="month" aria-label="Calendar">
@@ -337,13 +335,15 @@
 {#snippet where(t: Task)}
 	{@const project = t.projectId ? s.projectNames.get(t.projectId) : undefined}
 	{@const parent = s.parentTitles.get(t.id)}
-	<span class="space"><span class="dot"></span>{s.spaces.get(t.space)?.name ?? ''}</span>
+	{@const space = s.spaces.get(t.space)}
+	{#if space}<span class="space"><SpaceIcon {space} size={14} />{space.name}</span>{/if}
 	{#if project}<span class="space"><Icon name={projectIconName(t.projectId ? s.projectIcons.get(t.projectId) : null)} size={14} />{project}</span>{/if}
 	{#if parent}<span><Icon name="subtask" size={14} />Part of “{parent}”</span>{/if}
 	{#if t.prio < 4}<span class="prio"><Icon name="flag" size={14} />{prioMarks(t.prio)}</span>{/if}
 {/snippet}
 
 <style>
+	.timeline-panel { margin: 0; border-radius: 0; }
 	.scroll {
 		flex: 1;
 		min-width: 0;
@@ -441,12 +441,6 @@
 	.space {
 		color: var(--ink);
 		font-weight: 500;
-	}
-	.dot {
-		width: 8px;
-		height: 8px;
-		border-radius: 50%;
-		background: var(--main);
 	}
 	.prio {
 		font-weight: 500;

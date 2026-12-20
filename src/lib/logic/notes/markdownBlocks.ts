@@ -374,7 +374,7 @@ function nested(blocks: Block[], lines: string[]): Block[] {
 	});
 }
 
-const calloutRe = /^\[!([\p{L}][\p{L}\p{N}_-]*)\]([+-]?)[ \t]*(.*)$/u;
+export const calloutRe = /^\[!([\p{L}][\p{L}\p{N}_-]*)\]([+-]?)[ \t]*(.*)$/u;
 
 /** The lines of a quote, one after the other at the same depth, in one block; "[!TIP]" makes it a callout. */
 function quotes(blocks: Block[]): Block[] {

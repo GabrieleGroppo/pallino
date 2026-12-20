@@ -1,5 +1,6 @@
 <script lang="ts">
 	import Dialog from '$lib/ui/components/Dialog.svelte';
+	import { POMODORO_ENABLED } from '$lib/ui/navigation';
 
 	let { open, onclose }: { open: boolean; onclose: () => void } = $props();
 
@@ -8,11 +9,14 @@
 			'Everywhere',
 			[
 				['N', 'Add a task or a note'],
-				['Ctrl K  or  /', 'Search'],
-				['S', 'Choose the space'],
-				['B', 'Collapse the sidebar, or keep it open'],
-				['G then T, N', 'Go to Tasks, Notes'],
-				['G then D, F', 'Tasks as the timeline (the day), Pomodoro (the focus)'],
+				['Ctrl K  or  /', 'Search tasks and notes'],
+				['Tab', 'Switch between folders and search in the path bar'],
+				['S', 'Browse spaces'],
+				['Alt L', 'Go to folder'],
+				['Alt ↑', 'Up one level'],
+				['G then H, T, N', 'Go to Home, Tasks, Notes'],
+				['G then D', 'Tasks as the timeline'],
+				...(POMODORO_ENABLED ? [['G then F', 'Pomodoro'] as [string, string]] : []),
 				['G then P', 'Profile & settings'],
 				['?', 'These shortcuts']
 			]

@@ -95,8 +95,7 @@ test('the board of 10,000 tasks @perf', async ({ page, browserName }, info) => {
 	// 1. from the list to the board (by status: every task, the completed ones too)
 	let ms = 0;
 	let watched = await during(page, async () => {
-		await page.getByRole('button', { name: 'Tasks menu' }).click();
-		ms = await clickUntil(page, '[role="menu"]', 'Show as a board', '[data-column="Todo"] [data-task]');
+		ms = await clickUntil(page, '[aria-label="Task view"]', 'Board', '[data-column="Todo"] [data-task]');
 	});
 	Object.assign(measures, { toBoardMs: ms, toBoardFrameMs: watched.frame, toBoardLongTaskMs: watched.longTask });
 

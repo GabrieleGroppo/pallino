@@ -22,7 +22,7 @@ export interface NoteRepository {
 	observeEdits(): Flow<Map<NoteId, number>>;
 	/**
 	 * The notes (templates aside) of [space], or of all, with each of [words] (in lower case) in their title, text or
-	 * #tags: the archived ones last, pinned ones first, then in list order; at most [limit].
+	 * #tags: in list order with archived notes last; at most [limit].
 	 */
 	search(words: string[], space: SpaceId | null, limit: number): Promise<NoteHit[]>;
 	/** Adds a note with a new id; its #tags become its tags and an &project its project. Returns it as saved. */

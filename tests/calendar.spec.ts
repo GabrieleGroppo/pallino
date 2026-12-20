@@ -24,17 +24,15 @@ test.describe('Calendar', () => {
 	test('a computer shows Tasks as a list, a board or a calendar, the header as tall in each', async ({ page }) => {
 		await page.clock.install({ time: new Date(`${TODAY}T10:30:00`) });
 		await start(page, false);
-		// the views not shown are in the header's ⋯
-		await page.getByRole('button', { name: 'Tasks menu' }).click();
-		await expect(page.getByRole('menuitem')).toHaveText(['Show as a board', 'Show as a calendar']);
-		await page.keyboard.press('Escape');
-		const head = page.locator('header.head');
+		const views = page.getByRole('group', { name: 'Task view' });
+		await expect(views.getByRole('button')).toHaveText(['List', 'Board', 'Calendar']);
+		const head = page.locator('header.task-header');
 		const height = (await head.boundingBox())!.height;
 		await showTasksAs(page, 'Calendar');
 		await expect(page).toHaveTitle('Calendar · Pallino');
 		await expect(page.getByRole('heading', { name: 'November 2026', level: 1 })).toBeVisible();
 		// the row under the title has the two calendars only
-		await expect(page.getByRole('group', { name: 'Views' }).getByRole('button')).toHaveText(['Month', 'Week']);
+		await expect(page.getByRole('group', { name: 'Calendar range' }).getByRole('button')).toHaveText(['Month', 'Week']);
 		expect(Math.abs((await head.boundingBox())!.height - height)).toBeLessThanOrEqual(1);
 		// the timeline's address (a bookmark, G D) is the calendar on a computer
 		await page.goto(`/timeline?today=${TODAY}`);
@@ -43,8 +41,7 @@ test.describe('Calendar', () => {
 		await page.keyboard.press('v');
 		await expect(page).not.toHaveTitle('Calendar · Pallino');
 		await expect(page.locator('[data-column]')).toHaveCount(0);
-		await page.getByRole('button', { name: 'Tasks menu' }).click();
-		await expect(page.getByRole('menuitem')).toHaveText(['Show as a board', 'Show as a calendar']);
+		await expect(views.getByRole('button', { name: 'List' })).toHaveAttribute('aria-pressed', 'true');
 	});
 
 	test('the month: each task on its day, the days it repeats on and the day it is due by', async ({ page }) => {
@@ -68,15 +65,15 @@ test.describe('Calendar', () => {
 		await expect(page.getByRole('heading', { name: 'November 2026', level: 1 })).toBeVisible();
 	});
 
-	test('a task clicked opens beside the calendar, with an edge of its colour; Esc lets it go', async ({ page }) => {
+	test('a task clicked opens in the centre dialog; Esc lets it go', async ({ page }) => {
 		await open(page);
 		const thesis = day(page, 'Wed 4 Nov').getByRole('button', { name: /^Thesis/ });
 		await thesis.click();
 		await expect(page).toHaveURL(/task=/);
-		await expect(page.getByRole('complementary', { name: 'Task details' }).getByRole('article', { name: 'Thesis' })).toBeVisible();
+		await expect(page.getByRole('dialog', { name: 'Thesis' }).getByRole('article', { name: 'Thesis' })).toBeVisible();
 		await expect(thesis).toHaveAttribute('aria-pressed', 'true');
 		await page.keyboard.press('Escape');
-		await expect(page.getByRole('complementary', { name: 'Task details' })).toHaveCount(0);
+		await expect(page.getByRole('dialog', { name: 'Thesis' })).toHaveCount(0);
 		await expect(page).not.toHaveURL(/task=/);
 	});
 
@@ -107,11 +104,11 @@ test.describe('Calendar', () => {
 
 	test('the week by the hour: a task dragged to another hour, a click on an empty one writes a task there', async ({ page }) => {
 		await open(page);
-		await page.getByRole('group', { name: 'Views' }).getByRole('button', { name: 'Week' }).click();
+		await page.getByRole('group', { name: 'Calendar range' }).getByRole('button', { name: 'Week' }).click();
 		await expect(page.getByText('Mon 2 Nov – Sun 8 Nov · 4 to do')).toBeVisible();
 		// kept after a reload
 		await page.reload();
-		await expect(page.getByRole('group', { name: 'Views' }).getByRole('button', { name: 'Week' })).toHaveAttribute('aria-pressed', 'true');
+		await expect(page.getByRole('group', { name: 'Calendar range' }).getByRole('button', { name: 'Week' })).toHaveAttribute('aria-pressed', 'true');
 		const cols = page.locator('.col');
 		await expect(cols).toHaveCount(7);
 		// what has no time is at the top of its day

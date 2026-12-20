@@ -198,6 +198,32 @@ export function autoTitle(body: string): string {
 
 const titleCache = new Map<string, string>();
 
+/**
+ * The title of an "# H1" on the note's first non-empty line, or null when the note doesn't start with an H1.
+ * While a note starts with an H1, its title always matches that heading.
+ */
+export function leadingH1Title(body: string): string | null {
+	const firstLine = body.split('\n').find((l) => l.trim() !== '');
+	if (!firstLine || !/^ {0,3}#\s+\S/.test(firstLine)) return null;
+	const blocks = parseBlocks(stripProjects(stripTags(firstLine)));
+	const first = blocks[0];
+	if (first?.kind !== 'H1') return null;
+	const w = trimEndChars(plainText(first.text).replace(/\s+/gu, ' '), TITLE_TRIM);
+	return w.trim() === '' ? null : w;
+}
+
+/**
+ * The title a note named [title], with the text [before], takes as its text becomes [body]: the leading H1 of [body],
+ * unless the note was renamed away from the H1 it had (a name chosen over the heading stays); null when [body] starts
+ * with no H1, or the name stays.
+ */
+export function followedH1(title: string, before: string, body: string): string | null {
+	const h1 = leadingH1Title(body);
+	if (h1 == null) return null;
+	const was = leadingH1Title(before);
+	return was == null || title.trim() === was ? h1 : null;
+}
+
 /** Whether [note]'s title is the one its text gives it: such a title follows the text. */
 export function hasAutoTitle(note: Pick<Note, 'title' | 'body'>): boolean {
 	return note.title === autoTitle(note.body);

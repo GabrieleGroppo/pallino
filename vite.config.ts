@@ -1,3 +1,4 @@
+import { realpathSync } from 'node:fs';
 import { sveltekit } from '@sveltejs/kit/vite';
 import { SvelteKitPWA } from '@vite-pwa/sveltekit';
 import type { Plugin } from 'vite';
@@ -87,8 +88,8 @@ export default defineConfig({
 	server: {
 		// one origin with pallino-cloud in development: /v1 goes to the local Go server
 		proxy: { '/v1': 'http://localhost:8080' },
-		// the demo (demo/pallino-demo.json?raw, Welcome and Profile) is outside the folders SvelteKit lets Vite serve
-		fs: { allow: ['demo'] }
+		// A worktree may link its dependencies to the main checkout. Vite resolves the real paths of WASM and fonts.
+		fs: { allow: ['demo', realpathSync('node_modules')] }
 	},
 	test: {
 		include: ['src/**/*.test.ts'],
