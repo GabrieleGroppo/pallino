@@ -33,6 +33,7 @@
 - I filtri salvati si salvano, si rinominano e si eliminano dal pannello *Filters*. Sopra l’elenco restano come chip da applicare.
 - La vista delle task (*List*, *Board* e, sul telefono, *Timeline*) si sceglie dalle schede sotto la testata; **V** passa alla successiva.
 - Sul computer la board sta al centro, sotto la testata e larga quanto lei: tre colonne la riempiono, meno restano al centro, di più scorrono.
+- La guida di Add (la (i), **Ctrl /**) è più larga: ciò che Pallino legge in una task e i tasti stanno su tre colonne, e sul computer si legge quasi senza scorrere.
 - Sul telefono la barra in alto resta fissa, con titolo e sottotitolo, come nell’app Android.
 - Mentre scrivi un callout in Live vedi i suoi `>` allineati, senza icona.
 - L’eliminazione di uno spazio chiede esplicitamente se spostare i contenuti in un altro spazio o mandarli nel cestino, con anteprima dei progetti uniti.

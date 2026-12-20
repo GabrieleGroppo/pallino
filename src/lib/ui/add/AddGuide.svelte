@@ -63,7 +63,7 @@
 	const other = $derived(spaces.find((s) => s.id !== space?.id) ?? space);
 </script>
 
-<Dialog {open} label="How to write in Add" {onclose} width={700}>
+<Dialog {open} label="How to write in Add" {onclose} width={1080}>
 	<div class="guide" style={spaceStyle(space)}>
 		<header class="hello">
 			<Mascot size={132} />
@@ -416,10 +416,11 @@
 	.row.repeat {
 		--k: var(--repeat);
 	}
+	/* as many columns as the window has room for: three on a computer, so the guide is read without scrolling much */
 	.reads {
 		margin: 0;
 		display: grid;
-		grid-template-columns: 1fr 1fr;
+		grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
 		gap: 2px 18px;
 	}
 	.row {
@@ -489,7 +490,7 @@
 	.keys {
 		margin: 0;
 		display: grid;
-		grid-template-columns: 1fr 1fr;
+		grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
 		gap: 8px 18px;
 	}
 	.keys div {
