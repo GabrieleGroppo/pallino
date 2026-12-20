@@ -549,6 +549,43 @@ class CalloutWidget extends WidgetType {
 }
 
 /** In Live only the marker is a widget. The title and body are real editor text, even before the first click. */
+/** The button that folds or unfolds the callout whose first line [inside] is in. */
+function foldToggle(view: EditorView, inside: HTMLElement, folded: boolean): HTMLButtonElement {
+	const toggle = document.createElement('button');
+	toggle.type = 'button';
+	toggle.setAttribute('aria-label', folded ? 'Expand callout' : 'Collapse callout');
+	toggle.setAttribute('aria-expanded', String(!folded));
+	toggle.append(svgIcon('chevronDown', 16));
+	toggle.addEventListener('mousedown', (e) => e.preventDefault());
+	toggle.addEventListener('click', (e) => {
+		e.preventDefault();
+		e.stopPropagation();
+		const line = view.state.doc.lineAt(view.posAtDOM(inside));
+		view.dispatch({ effects: foldEffect.of(line.number - 1), selection: { anchor: line.to } });
+		view.focus();
+	});
+	return toggle;
+}
+
+/** The fold of the callout being written, at the end of its first line: its Markdown stays as written before it. */
+class CalloutFold extends WidgetType {
+	constructor(readonly folded: boolean) {
+		super();
+	}
+	eq(other: CalloutFold) {
+		return other.folded === this.folded;
+	}
+	toDOM(view: EditorView) {
+		const wrap = document.createElement('span');
+		wrap.className = 'cm-callout-fold';
+		wrap.append(foldToggle(view, wrap, this.folded));
+		return wrap;
+	}
+	ignoreEvent() {
+		return true;
+	}
+}
+
 class CalloutMarker extends WidgetType {
 	constructor(readonly kind: string, readonly placeholder: string, readonly folded: boolean | null) {
 		super();
@@ -562,21 +599,7 @@ class CalloutMarker extends WidgetType {
 		marker.append(svgIcon(calloutLook(this.kind).icon, 18));
 		if (this.placeholder) marker.dataset.placeholder = this.placeholder;
 		const header = () => view.state.doc.lineAt(view.posAtDOM(marker));
-		if (this.folded != null) {
-			const toggle = document.createElement('button');
-			toggle.type = 'button';
-			toggle.setAttribute('aria-label', this.folded ? 'Expand callout' : 'Collapse callout');
-			toggle.setAttribute('aria-expanded', String(!this.folded));
-			toggle.append(svgIcon('chevronDown', 16));
-			toggle.addEventListener('click', (e) => {
-				e.preventDefault();
-				e.stopPropagation();
-				const line = header();
-				view.dispatch({ effects: foldEffect.of(line.number - 1), selection: { anchor: line.to } });
-				view.focus();
-			});
-			marker.prepend(toggle);
-		}
+		if (this.folded != null) marker.prepend(foldToggle(view, marker, this.folded));
 		marker.addEventListener('mousedown', (e) => e.preventDefault());
 		marker.addEventListener('click', () => {
 			const line = header();
@@ -611,10 +634,12 @@ function calloutDecorations(state: EditorState): DecorationSet {
 		const tone = calloutLook(c.kind).tone;
 		const first = doc.line(c.from + 1);
 		const last = folded ? c.from : c.to;
-		const marker = new CalloutMarker(c.kind, c.title || c === active ? '' : calloutTitle(c), c.fold ? folded : null);
-		// In the active box the icon sits beside the editable Markdown. Only hidden text is atomic.
-		if (c === active) out.push(Decoration.widget({ widget: marker, side: -1 }).range(first.from));
-		else out.push(Decoration.replace({ widget: marker }).range(first.from, first.from + c.titleAt));
+		// the box being written is its Markdown, as written: its ">" faint and aligned down its lines, no icon (LiveLines
+		// marks them); the others have their icon and title in place of "> [!KIND]", their ">" out of sight
+		if (c !== active) {
+			const marker = new CalloutMarker(c.kind, c.title ? '' : calloutTitle(c), c.fold ? folded : null);
+			out.push(Decoration.replace({ widget: marker }).range(first.from, first.from + c.titleAt));
+		} else if (c.fold) out.push(Decoration.widget({ widget: new CalloutFold(folded), side: 1 }).range(first.to));
 		if (folded && c.to > c.from) out.push(hidden.range(first.to, doc.line(c.to + 1).to));
 		for (let n = c.from; n <= last; n++) {
 			const line = doc.line(n + 1);
@@ -657,6 +682,8 @@ const keepCalloutCursor = EditorState.transactionFilter.of((tr) => {
 	if (!tr.selection && !tr.reconfigured && !tr.effects.some((e) => e.is(focusEffect))) return tr;
 	const sel = tr.state.selection.main;
 	const cursor = calloutCursor(tr.state, sel.from);
+	// the first line of the box being written is its Markdown, "> [!KIND]" to be changed; on the others the cursor stays
+	// after the ">", seen and aligned, so that Home, Backspace and a click by the margin keep the box whole
 	if (!cursor || (cursor.header && cursor.c === activeCallout(tr.state))) return tr;
 	const { start, head, c, header } = cursor;
 	if (!sel.empty) {
@@ -1837,8 +1864,13 @@ const theme = EditorView.baseTheme({
 		display: 'grid', placeItems: 'center', height: '24px', width: '26px', padding: '0',
 		background: 'transparent', border: '0', borderRadius: '6px', color: 'inherit', margin: '-3px 0 -3px -6px'
 	},
-	'.cm-callout-marker button:hover': { background: 'color-mix(in srgb, currentColor 12%, transparent)' },
-	'.cm-callout-marker button[aria-expanded=false] svg': { transform: 'rotate(-90deg)' },
+	'.cm-callout-fold': { display: 'inline-flex', verticalAlign: '-5px', marginLeft: '8px' },
+	'.cm-callout-fold button': {
+		display: 'grid', placeItems: 'center', height: '24px', width: '26px', padding: '0',
+		background: 'transparent', border: '0', borderRadius: '6px', color: 'inherit', opacity: '0.7', cursor: 'pointer'
+	},
+	'.cm-callout-marker button:hover, .cm-callout-fold button:hover': { background: 'color-mix(in srgb, currentColor 12%, transparent)', opacity: '1' },
+	'.cm-callout-marker button[aria-expanded=false] svg, .cm-callout-fold button[aria-expanded=false] svg': { transform: 'rotate(-90deg)' },
 	'.cm-live-callout .cm-live-quote': { opacity: '1' },
 	'.cm-live-callout .hl, .cm-live-callout .cm-live-highlight': { color: '#1b1b21' },
 	// drawn whole: MarkdownBlock's callout
