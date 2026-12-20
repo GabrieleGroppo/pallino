@@ -19,6 +19,8 @@ Tests, docs, refactors and CI get no line.
 
 ## [Unreleased]
 
+## [0.19.0] - 2026-12-20
+
 ### Added
 
 - The release stack serves pallino-web `0376464`, browsed as folders. **Home** gathers today's tasks, the recent
