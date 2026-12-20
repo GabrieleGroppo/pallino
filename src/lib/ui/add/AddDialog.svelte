@@ -18,7 +18,7 @@
 		type ModeWord
 	} from '$lib/logic/add/AddCommands';
 	import { bookmarkUrl, writeBookmark } from '$lib/logic/notes/bookmarks';
-	import { activeCore, parseTask } from '$lib/logic/add/activeCore.svelte';
+	import { parseTask } from '$lib/logic/core/sharedCore';
 	import { dateWordFor, personTokenAtCursor, prioLabel, projectSlug, projectTokenAtCursor, type TaskMark } from '$lib/logic/tasks/TaskLanguage';
 	import { durationLabel, durationSuggestions, durationToken } from '$lib/logic/tasks/durations';
 	import { reminderLabel, reminderSuggestions } from '$lib/logic/tasks/reminders';
@@ -525,7 +525,6 @@
 	}
 
 	let guideOpen = $state(false);
-	let coreOpen = $state(false);
 
 	/** The task just added, said in Add itself (a toast would be under it), with its Undo, until the next is written. */
 	let added = $state.raw<{ where: string; undo: () => Promise<void> } | null>(null);
@@ -1329,10 +1328,6 @@
 			{:else}
 				<span class="hint">{current === 'task' ? 'Enter adds it' : 'Ctrl Enter saves'}</span>
 			{/if}
-			{#if current === 'task' && !busyTidying && !added && !tidyNote && !switched}
-				<button type="button" class="ghost core" aria-haspopup="dialog" title="Choose or compare task parsers"
-					onclick={() => (coreOpen = true)}>{activeCore.failed ? "⚠ " : ""}Core · {activeCore.current.name}</button>
-			{/if}
 			{#if hasWords({ text, title, body, url })}<button type="button" class="ghost" onclick={clear}><Icon name="trash" size={16} />Clear</button>
 			{:else if cleared}<button type="button" class="ghost" onclick={undoClear}><Icon name="undo" size={16} />Undo clear</button>{/if}
 		</div>
@@ -1398,17 +1393,6 @@
 	</form>
 </Dialog>
 
-{#if open && coreOpen}
-	{#await import('./CoreChooser.svelte') then { default: CoreChooser }}
-		<CoreChooser {text} now={app.clock.now()} dayParts={settingsFromRows(values).dayParts}
-			onclose={() => { coreOpen = false; taskField?.focus(); }} />
-	{:catch}
-		<Dialog open label="Task core" onclose={() => (coreOpen = false)}>
-			<p>Could not load the selector. Your current core is still active.</p>
-			<button type="button" onclick={() => (coreOpen = false)}>Close</button>
-		</Dialog>
-	{/await}
-{/if}
 <AddGuide open={guideOpen} {space} {spaces} onclose={() => (guideOpen = false)} />
 
 {#if panel}
@@ -1855,7 +1839,6 @@
 		color: var(--ink);
 		font-weight: 500;
 	}
-	.status .core { white-space: nowrap; }
 	.status .ghost {
 		display: flex;
 		align-items: center;

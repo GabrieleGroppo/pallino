@@ -3,6 +3,7 @@ import type { ProjectId, SpaceId } from '$lib/data/ids';
 import type { NoteCount } from '$lib/data/notes/Note';
 import type { Project } from '$lib/data/projects/Project';
 import { initialsOf, type AppSettings, DEFAULT_SETTINGS } from '$lib/data/settings/AppSettings';
+import { loadTaskCore } from '$lib/logic/core/sharedCore';
 import type { Space } from '$lib/data/spaces/Space';
 import type { TaskCount } from '$lib/data/tasks/Task';
 import type { Section } from '$lib/ui/navigation';
@@ -66,13 +67,18 @@ export class ShellViewModel {
 	private projects: Project[] = [];
 	private settings: AppSettings = DEFAULT_SETTINGS;
 	private section: Section = 'tasks';
-	private got = { taskCounts: false, noteCounts: false, spaces: false, projects: false, settings: false };
+	private got = { core: false, taskCounts: false, noteCounts: false, spaces: false, projects: false, settings: false };
 	private readonly stops: (() => void)[] = [];
 
 	constructor(private readonly app: AppContainer) {
 		app.ready.then(
 			(info) => this.set({ storage: info.storage }),
 			(e) => this.set({ error: String(e?.message ?? e) })
+		);
+		// the shared task core loads with the database: the screens compute with it from their first frame
+		loadTaskCore().then(
+			() => this.got1('core', () => {}),
+			() => this.set({ error: 'the task engine did not load (check the connection, then reload)' })
 		);
 		const cloudWord = () => this.set({ cloud: this.signedIn === 'out' ? null : this.signedIn === 'expired' ? 'Sign in again' : this.syncWord });
 		this.stops.push(

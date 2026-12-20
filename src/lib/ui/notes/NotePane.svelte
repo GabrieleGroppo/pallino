@@ -32,7 +32,7 @@
 	import { projectIconName } from '$lib/ui/projects/projectIcons';
 	import type { TaskId } from '$lib/data/ids';
 	import { capTags, type Task } from '$lib/data/tasks/Task';
-	import { parseTask } from '$lib/logic/add/activeCore.svelte';
+	import { parseTask } from '$lib/logic/core/sharedCore';
 	import { plainText } from '$lib/logic/notes/NoteLanguage';
 	import { TASK_REF_OPEN, taskLinesIn, taskRefOf, withRefsAsTodos, withTaskBlockAt, withTaskLines, withoutRef } from '$lib/logic/notes/noteTaskRefs';
 	import { dayOfMoment } from '$lib/logic/time';

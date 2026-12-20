@@ -2,16 +2,14 @@ import { MAX_DURATION_MINUTES } from '$lib/data/tasks/Task';
 
 /*
  * How long a task takes, written after "~" ("about"): "~15m", "~30min", "~1h", "~1h30", "~1.5h", "~2 ore", "~45 min".
- * From a minute to a day. Port of logic/tasks/Durations.kt.
+ * From a minute to a day (logic/tasks/Durations.kt). Reading one in a task's text is the shared core's; here are the
+ * duration field of a task's editor and the labels.
  */
 
 const DURATION_BODY =
 	'(\\d{1,2}(?:[.,]\\d)?)\\s?(?:hours|hour|hrs|hr|h|ore|ora)' +
 	'(?:(\\d{1,2})(?:min|m)?|\\s(\\d{1,2})\\s?(?:minutes|minute|minuti|min|m))?' +
 	'|(\\d{1,4})\\s?(?:minutes|minute|minuti|mins|min|m)';
-
-/** "~1h30" in a task: alone (a space or nothing around it), so "a~1h" is no duration. */
-const DURATION_RE = `(?<!\\S)~(?:${DURATION_BODY})(?![\\p{L}\\p{N}])`;
 
 function minutesOf(m: RegExpExecArray | RegExpMatchArray): number | null {
 	const [, hours, tight, spaced, alone] = m;
@@ -25,16 +23,6 @@ function minutesOf(m: RegExpExecArray | RegExpMatchArray): number | null {
 		minutes = Math.round(h * 60) + extra;
 	}
 	return minutes >= 1 && minutes <= MAX_DURATION_MINUTES ? minutes : null;
-}
-
-/** The first duration written in [text] ("~1h30"): its minutes and where it is ([start, end)); null if none. */
-export function findDuration(text: string): { minutes: number; start: number; end: number } | null {
-	const re = new RegExp(DURATION_RE, 'giu');
-	for (const m of text.matchAll(re)) {
-		const minutes = minutesOf(m);
-		if (minutes != null) return { minutes, start: m.index!, end: m.index! + m[0].length };
-	}
-	return null;
 }
 
 /** A duration typed on its own, without "~": "45m", "1h30", "2 ore"; with [bareMinutes] "45" is minutes too. */

@@ -6,7 +6,7 @@ import type { Project } from '$lib/data/projects/Project';
 import { DEFAULT_SETTINGS, settingsFromRows, type AppSettings } from '$lib/data/settings/AppSettings';
 import type { Space } from '$lib/data/spaces/Space';
 import { ME, type Task } from '$lib/data/tasks/Task';
-import { parseTask } from '$lib/logic/add/activeCore.svelte';
+import { parseTask } from '$lib/logic/core/sharedCore';
 import {
 	NO_PROJECT,
 	NO_TASK_FILTERS,

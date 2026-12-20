@@ -1,6 +1,7 @@
 import type { Task } from '$lib/data/tasks/Task';
 import { dateOfMoment } from '$lib/logic/time';
-import { alarms, type Alarm, type ReminderCore } from './reminders';
+import type { ReminderCore } from '../core/TaskCore';
+import { alarms, type Alarm } from './reminders';
 
 /** One task snapshot. Keep only local minutes between checks so a change of time zone takes effect immediately. */
 export function reminderWindow(tasks: Task[]) {

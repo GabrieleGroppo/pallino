@@ -1,45 +1,14 @@
 import { dateOf, dayOfWeek, isValidDate, partsOf, type LocalDate } from '$lib/logic/time';
 
 /*
- * The words every part of the task language shares (days, word edges), apart so that the parsers of repeats and
- * reminders and TaskParse can all use them without importing one another.
+ * The day words Add writes back (dateWordFor) and reads to show a day: "tomorrow", "fri", "3/11", "31/12/2026",
+ * "domani". Reading them in a task's text is the shared core's (logic/core).
  */
-
-const WEEKDAY_EN = 'mon(?:day)?|tue(?:s(?:day)?)?|wed(?:nesday)?|thu(?:r(?:s(?:day)?)?)?|fri(?:day)?|sat(?:urday)?|sun(?:day)?';
-const WEEKDAY_IT = 'luned[iì]|marted[iì]|mercoled[iì]|gioved[iì]|venerd[iì]|sabato|domenica';
-
-/**
- * The day words: English and Italian, weekdays in full or short. "next monday", "lunedì prossimo" and "il prossimo
- * lunedì" come before the weekday alone, so the whole of them is the day: never today, the one after it ([dayOffset]).
- */
-export const DW =
-	`today|tonight|tomorrow|next week|next\\s+(?:${WEEKDAY_EN})` +
-	`|(?:il\\s+|la\\s+)?prossim[oa]\\s+(?:${WEEKDAY_IT})|(?:${WEEKDAY_IT})\\s+prossim[oa]` +
-	`|${WEEKDAY_EN}|oggi|stasera|stanotte|dopodomani|domani|(?:la\\s+)?prossima\\s+settimana|settimana\\s+prossima` +
-	`|${WEEKDAY_IT}`;
 
 const NEXT_WORD = /^next\s+|^(?:il\s+|la\s+)?prossim[oa]\s+|\s+prossim[oa]$/u;
 
-/** Word edges that know accented letters ("venerdì"): \b only knows a-z. */
-export const WB = '(?<![\\p{L}\\p{N}])';
-export const WE = '(?![\\p{L}\\p{N}])';
-
-/**
- * A day written in figures, day first: "3/11", "31/12/2026". Not inside a longer one ("12/31/2026" isn't "31/20");
- * [isDayWord] says whether it exists.
- */
-export const NUMERIC_DAY = '(?<![\\p{N}/])\\d{1,2}/\\d{1,2}(?:/\\d{4})?(?![\\p{N}/])';
-
 const DAY_MONTH = /^(\d{1,2})\/(\d{1,2})(?:\/(\d{4}))?$/u;
 const SPACES = /\s+/gu;
-
-/** Whether a day word is a day: one written in figures must exist ("31/02", "12/31/2026" don't); the others always do. */
-export function isDayWord(word: string): boolean {
-	const m = DAY_MONTH.exec(word.trim());
-	if (!m) return true;
-	// without its year, a leap year: 29/2 is a day
-	return isValidDate(m[3] ? Number(m[3]) : 2024, Number(m[2]), Number(m[1]));
-}
 
 export function cap(s: string): string {
 	return s.charAt(0).toUpperCase() + s.slice(1);
