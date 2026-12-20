@@ -5,7 +5,7 @@
 	import { page } from '$app/state';
 	import { app } from '$lib/app/AppContainer';
 	import { provideShell, type ForNote } from '$lib/ui/context';
-	import { ALL, lastSpace, POMODORO_ENABLED, rememberPlace, scopeFrom, sectionOf, type Scope, type Section } from '$lib/ui/navigation';
+	import { ALL, CALENDAR_ENABLED, lastSpace, PHONE_TASK_VIEWS_ENABLED, POMODORO_ENABLED, rememberPlace, scopeFrom, sectionOf, type Scope, type Section } from '$lib/ui/navigation';
 	import { phone } from '$lib/ui/phone.svelte';
 	import { spaceStyle, spectrumStyle } from '$lib/ui/theme/palettes';
 	import type { Space } from '$lib/data/spaces/Space';
@@ -222,7 +222,7 @@
 		if (e.defaultPrevented || anyDialog || typing(e.target) || e.ctrlKey || e.metaKey || e.altKey) return;
 		if (pendingG) {
 			pendingG = false;
-			const to = { h: '/home', t: '/tasks', n: '/notes', d: '/tasks?view=timeline', f: POMODORO_ENABLED ? '/pomodoro' : null, p: '/profile' }[e.key];
+			const to = { h: '/home', t: '/tasks', n: '/notes', d: CALENDAR_ENABLED || PHONE_TASK_VIEWS_ENABLED ? '/tasks?view=timeline' : null, f: POMODORO_ENABLED ? '/pomodoro' : null, p: '/profile' }[e.key];
 			if (to) {
 				e.preventDefault();
 				goto(to);

@@ -22,6 +22,13 @@ export const POMODORO_ENABLED = false;
  */
 export const CALENDAR_ENABLED = false;
 
+/**
+ * A phone's task views other than the list (the board, the timeline), off for now: a phone shows Tasks as a list, with
+ * no tabs of views, and a board or a timeline asked for there (a stored view, `?view=`, `G D`) is the list. Their
+ * screens and tests stay for when they are back.
+ */
+export const PHONE_TASK_VIEWS_ENABLED = false;
+
 const LAST_SECTION = 'pallino.section';
 const LAST_SPACE = 'pallino.space';
 

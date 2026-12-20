@@ -23,6 +23,7 @@
 - Sul telefono la barra in basso ha *Home*, *Tasks* e *Notes*, e il + sopra l’elenco lascia il posto ad **Add** nella testata.
 - Il Pomodoro è nascosto per ora: `/pomodoro` porta a Home.
 - Il calendario delle task è nascosto per ora: sul computer Tasks ha *List* e *Board*, e un indirizzo del calendario o della Timeline mostra la lista.
+- Sul telefono Tasks è per ora solo la lista, senza schede: la board e la Timeline sono nascoste.
 - Il titolo di una nota è il suo `# titolo` iniziale, finché non le dai un altro nome. Senza titolo iniziale, il nome resta quello salvato anche quando cambi il testo; un nome vuoto torna a prenderlo dal testo.
 - La ricerca elenca le note nell’ordine della lista, con le archiviate in fondo, senza portare prima le fissate.
 - **Attach task** in una nota propone solo le task dello stesso spazio e progetto (per una nota fuori dai progetti, quelle fuori dai progetti dello spazio). Una task scritta con **New task** da una nota resta nel suo spazio e progetto.
@@ -31,7 +32,7 @@
 - Add, ricorrenze, abitudini, promemoria e scadenze usano solo il core Kotlin/JS condiviso con Android, caricato insieme al database e disponibile offline. Il parser TypeScript, il selettore del motore e **Compare** sono stati rimossi. Tidy resta in TypeScript.
 - Rimossi i bookmark e il tipo lista: Add crea task e note (`tt`, `nn`) e Notes non ha più schede per tipo. I filtri *Pinned* e *With unchecked items* stanno nel pannello *Filters*.
 - I filtri salvati si salvano, si rinominano e si eliminano dal pannello *Filters*. Sopra l’elenco restano come chip da applicare.
-- La vista delle task (*List*, *Board* e, sul telefono, *Timeline*) si sceglie dalle schede sotto la testata; **V** passa alla successiva.
+- Sul computer la vista delle task (*List* o *Board*) si sceglie dalle schede sotto la testata; **V** passa all’altra.
 - Sul computer la board sta al centro, sotto la testata e larga quanto lei: tre colonne la riempiono, meno restano al centro, di più scorrono.
 - La guida di Add (la (i), **Ctrl /**) è più larga: ciò che Pallino legge in una task e i tasti stanno su tre colonne, e sul computer si legge quasi senza scorrere.
 - Sul telefono la barra in alto resta fissa, con titolo e sottotitolo, come nell’app Android.

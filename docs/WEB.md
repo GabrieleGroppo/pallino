@@ -366,7 +366,9 @@ questa direzione. Fatto:
 - **In pausa**: il Pomodoro (`POMODORO_ENABLED` in `navigation.ts`: niente route, scorciatoie né avvisi; `/pomodoro`
   porta a Home; i suoi test si saltano) e il calendario di Tasks (`CALENDAR_ENABLED`, accanto: sul computer le viste
   sono List e Board; `?view=calendar`, `?view=timeline`, `G D` e una vista salvata mostrano la lista; `CalendarScreen` e
-  `calendar.spec.ts` restano, saltati, con un test che controlla che non si veda).
+  `calendar.spec.ts` restano, saltati, con un test che controlla che non si veda); sul telefono la board e la Timeline
+  (`PHONE_TASK_VIEWS_ENABLED`: la lista sola, senza schede, e `?view=` mostra lei; `timeline.spec.ts` saltato, con un
+  test della lista sola). Con le due pause `G D` non fa niente e non è fra le scorciatoie.
 
 ## Icone dei progetti sincronizzate (17 dicembre 2026)
 

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { PHONE_TASK_VIEWS_ENABLED } from '../src/lib/ui/navigation';
 import { addTasks, showTasksAs, start, TODAY } from './helpers';
 
 /**
@@ -15,7 +16,29 @@ async function open(page: Page) {
 	await expect(page.locator('[data-ready="true"]')).toBeVisible();
 }
 
+test('while its other views are off, a phone shows Tasks as the list alone, and the board\'s and the timeline\'s addresses as it', async ({ page }) => {
+	test.skip(PHONE_TASK_VIEWS_ENABLED);
+	await page.clock.install({ time: new Date(`${TODAY}T10:30:00`) });
+	await start(page);
+	await page.setViewportSize({ width: 390, height: 844 });
+	await expect(page.locator('[data-task]').first()).toBeVisible();
+	await expect(page.getByRole('group', { name: 'Task view' })).toHaveCount(0);
+	// the filters stay at the end of their line
+	const filters = (await page.getByRole('button', { name: 'Filters' }).boundingBox())!;
+	expect(filters.x + filters.width).toBeGreaterThan(300);
+	for (const view of ['board', 'timeline', 'calendar']) {
+		await page.goto(`/tasks?view=${view}&today=${TODAY}`);
+		await expect(page).toHaveTitle('Tasks · Pallino');
+		await expect(page.locator('[data-task]').first()).toBeVisible();
+		await expect(page.locator('[data-column]')).toHaveCount(0);
+		await expect(page.getByRole('region', { name: 'Timeline', exact: true })).toHaveCount(0);
+	}
+	await page.goto(`/timeline?today=${TODAY}`);
+	await expect(page).toHaveTitle('Tasks · Pallino');
+});
+
 test.describe('Timeline', () => {
+	test.skip(!PHONE_TASK_VIEWS_ENABLED, "A phone's board and timeline temporarily disabled");
 	test('a phone shows Tasks as a list, a board or the timeline; the timeline is of the space picked', async ({ page }) => {
 		await page.clock.install({ time: new Date(`${TODAY}T10:30:00`) });
 		await start(page);

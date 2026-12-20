@@ -5,13 +5,16 @@
 	let { view }: { view: TaskView } = $props();
 </script>
 
-<div class="views" role="group" aria-label="Task view">
-	{#each taskViews() as item (item.value)}
-		<button class="view" aria-pressed={shownView(view) === item.value} onclick={() => setTaskView(item.value)}>
-			<Icon name={item.icon} size={16} />{item.label}
-		</button>
-	{/each}
-</div>
+<!-- one view alone (a phone with the board and the timeline off) has no tabs -->
+{#if taskViews().length > 1}
+	<div class="views" role="group" aria-label="Task view">
+		{#each taskViews() as item (item.value)}
+			<button class="view" aria-pressed={shownView(view) === item.value} onclick={() => setTaskView(item.value)}>
+				<Icon name={item.icon} size={16} />{item.label}
+			</button>
+		{/each}
+	</div>
+{/if}
 
 <style>
 	.views {

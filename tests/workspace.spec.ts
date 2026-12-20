@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { CALENDAR_ENABLED } from '../src/lib/ui/navigation';
+import { CALENDAR_ENABLED, PHONE_TASK_VIEWS_ENABLED } from '../src/lib/ui/navigation';
 import { showTasksAs, start, TODAY } from './helpers';
 
 test('Home opens tasks and notes, and switching sections keeps the project', async ({ page }) => {
@@ -42,8 +42,12 @@ test('Home and the task views work on a phone', async ({ page }) => {
 	await nav.getByRole('link', { name: 'Home' }).click();
 	await expect(page.getByRole('heading', { name: 'Home', level: 1 })).toBeVisible();
 	await nav.getByRole('link', { name: 'Tasks' }).click();
-	await showTasksAs(page, 'Timeline');
-	await expect(page.getByRole('region', { name: 'Timeline', exact: true })).toBeVisible();
+	if (PHONE_TASK_VIEWS_ENABLED) {
+		await showTasksAs(page, 'Timeline');
+		await expect(page.getByRole('region', { name: 'Timeline', exact: true })).toBeVisible();
+	} else {
+		await expect(page.locator('[data-task]').first()).toBeVisible();
+	}
 	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
 	await nav.getByRole('link', { name: 'Notes' }).click();
 	await expect(page.getByRole('heading', { name: 'Notes', level: 1 })).toBeVisible();

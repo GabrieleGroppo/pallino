@@ -43,7 +43,7 @@
 
 	// ---- a list, or a board of columns (or the timeline, another screen: taskView) ----
 	let chosenGroup = $state<BoardGroup>(boardGroupOf(stored('pallino.taskBoard')));
-	const board = $derived(taskView.current === 'board');
+	const board = $derived(shownView(taskView.current) === 'board');
 	/** What the board's columns are: with one space shown, a board of spaces would be one column, so it is by status. */
 	const group = $derived<BoardGroup>(chosenGroup === 'space' && scope.space ? 'status' : chosenGroup);
 	$effect(() => vm.showBoard(board ? group : null));

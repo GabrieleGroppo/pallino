@@ -69,6 +69,8 @@
 	}
 	p { margin: 0; color: var(--faint); font-size: 13px; }
 	.primary, .actions { gap: 7px; }
+	/* at the end of its line, with or without the tabs of the views */
+	.actions { margin-left: auto; }
 	.new {
 		display: flex;
 		align-items: center;

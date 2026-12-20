@@ -1,6 +1,6 @@
 <script lang="ts">
 	import Dialog from '$lib/ui/components/Dialog.svelte';
-	import { POMODORO_ENABLED } from '$lib/ui/navigation';
+	import { CALENDAR_ENABLED, POMODORO_ENABLED } from '$lib/ui/navigation';
 
 	let { open, onclose }: { open: boolean; onclose: () => void } = $props();
 
@@ -15,7 +15,7 @@
 				['Alt L', 'Go to folder'],
 				['Alt ↑', 'Up one level'],
 				['G then H, T, N', 'Go to Home, Tasks, Notes'],
-				['G then D', 'Tasks as the timeline'],
+				...(CALENDAR_ENABLED ? [['G then D', 'Tasks as the calendar'] as [string, string]] : []),
 				...(POMODORO_ENABLED ? [['G then F', 'Pomodoro'] as [string, string]] : []),
 				['G then P', 'Profile & settings'],
 				['?', 'These shortcuts']
@@ -27,7 +27,7 @@
 				['A', 'Add a task'],
 				['J / K  or  ↓ / ↑', 'Next / previous task'],
 				['← / →', 'On the board: the next column'],
-				['V', 'Show as a list, a board or the timeline'],
+				['V', CALENDAR_ENABLED ? 'Show as a list, a board or the calendar' : 'Show as a list or a board'],
 				['X  or  Space', 'Complete or reopen'],
 				['E  or  Enter', 'Edit'],
 				['T', 'Move to tomorrow'],
