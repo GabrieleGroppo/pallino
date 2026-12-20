@@ -6,14 +6,20 @@
 
 - Nell’editor delle note il tasto destro su testo selezionato o su una parola apre il menu di formattazione (evidenziazione, stili, link, citazione, callout, copia).
 - In Live puoi ridimensionare ogni immagine con la maniglia destra o le frecce. Un doppio clic ripristina la larghezza piena.
-- In Add, **Compare** mostra a che ora scatterebbero i promemoria scritti nella bozza. Il motore scelto calcola anche gli avvisi automatici e verifica le scadenze.
-- In Add, **Compare** mostra anche la prossima data prevista per una task ricorrente completata in tempo. Il motore scelto calcola anche le date nel calendario e le serie.
-- In Add puoi confrontare la lettura di una task in TypeScript e Kotlin/JS e scegliere quale usare nella scheda corrente. Ricaricando la pagina si torna a TypeScript.
+- In Notes, *All projects* di uno spazio mostra l’Inbox e i progetti come cartelle, con il numero di note e i primi titoli. Dal menu ⋯ scegli **Show all notes** o **Show as folders**.
+- In Add, `tt` seguito da spazio nel testo di una nota di una riga la trasforma in task; **Backspace** subito dopo la riporta a nota.
+- Il percorso sopra una nota (*Spazio › Progetto › nota*) è navigabile: lo spazio apre le sue cartelle, il progetto le sue note.
 
 ### Changed
 
 - Le note si aprono sempre a pagina intera. La barra di formattazione raccoglie i comandi meno frequenti nel menu ⋯.
-- In Notes restano le schede **Notes** e **Bookmarks** (senza *All*); i filtri *Pinned* e *With unchecked items* stanno nel pannello *Filters*.
+- Add, ricorrenze, abitudini, promemoria e scadenze usano solo il core Kotlin/JS condiviso con Android, caricato insieme al database e disponibile offline. Il parser TypeScript, il selettore del motore e **Compare** sono stati rimossi. Tidy resta in TypeScript.
+- Rimossi i bookmark e il tipo lista: Add crea task e note (`tt`, `nn`) e Notes non ha più schede per tipo. I filtri *Pinned* e *With unchecked items* stanno nel pannello *Filters*.
+- I filtri salvati si salvano, si rinominano e si eliminano dal pannello *Filters*. Sopra l’elenco restano come chip da applicare.
+- La vista delle task (*List*, *Board*, *Calendar*, *Timeline*) si sceglie dal menu ⋯ della testata.
+- Sul telefono la barra in alto resta fissa, con titolo e sottotitolo, come nell’app Android.
+- Mentre scrivi un callout in Live vedi i suoi `>` allineati, senza icona; un callout richiudibile mantiene il pulsante per aprirlo e chiuderlo a fine riga.
+- L’editor delle note in Add è lo stesso della pagina della nota, con la stessa barra: anche lì si aprono il pannello delle tabelle e quello delle liste.
 - L’eliminazione di uno spazio chiede esplicitamente se spostare i contenuti in un altro spazio o mandarli nel cestino, con anteprima dei progetti uniti.
 - Rimossi i luoghi (*places*) da Add, dalle task e da Tidy.
 - Con il lucchetto chiuso le maniglie e i contatori delle liste restano nascosti, lasciando le caselle di spunta cliccabili.
