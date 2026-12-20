@@ -19,6 +19,32 @@ Tests, docs, refactors and CI get no line.
 
 ## [Unreleased]
 
+## [0.18.0] - 2026-12-20
+
+### Added
+
+- The release stack serves pallino-web `295c460`. Images in Live notes can be resized with the right handle or arrow
+  keys, and double-clicking restores full width.
+- Right-clicking selected text or a word in the note editor opens a formatting context menu.
+
+### Changed
+
+- Notes always open full-page, and the formatting bar moves less frequent commands into its `⋯` menu.
+- Notes keeps the **Notes** and **Bookmarks** tabs (without *All*) and moves *Pinned* and *With unchecked items* into
+  *Filters*.
+- Deleting a space asks explicitly whether to move its contents to another space or send them to Trash, with a preview
+  of merged projects.
+- Removed places from Add, task details/editor, and Tidy.
+- Locking a note hides list handles and counters while keeping checkboxes interactive.
+
+### Fixed
+
+- Code blocks keep consistent typography, line breaks and spacing when the cursor enters or leaves them.
+- Pressing **Enter** on an empty list item exits the list on the same line, and pictures stay inline with a tight
+  selection outline and no stray text caret.
+- Callouts reveal their Markdown type when active so title, type and body can be edited in place, and selections stay
+  visible across colored blocks, blank lines and block formulas.
+
 ## [0.17.0] - 2026-12-19
 
 ### Added
