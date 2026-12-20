@@ -315,6 +315,22 @@
 			background-color 0.12s ease;
 	}
 	/* a project's or a space's column, in its colours */
+	/*
+	 * On a computer the board is centred under the header: three columns fill its width, fewer stay together in the
+	 * middle, and more go past it and scroll, the margins then nothing.
+	 */
+	@media (min-width: 861px) {
+		.column {
+			flex: 1 0 300px;
+			max-width: calc((var(--workspace-content) - 28px) / 3);
+		}
+		.column:first-child {
+			margin-left: auto;
+		}
+		.column:last-child {
+			margin-right: auto;
+		}
+	}
 	.column.tinted {
 		background: color-mix(in srgb, var(--tint) 28%, var(--workspace-toolbar));
 	}

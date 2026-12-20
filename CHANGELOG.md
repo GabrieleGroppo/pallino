@@ -32,6 +32,7 @@
 - Rimossi i bookmark e il tipo lista: Add crea task e note (`tt`, `nn`) e Notes non ha più schede per tipo. I filtri *Pinned* e *With unchecked items* stanno nel pannello *Filters*.
 - I filtri salvati si salvano, si rinominano e si eliminano dal pannello *Filters*. Sopra l’elenco restano come chip da applicare.
 - La vista delle task (*List*, *Board* e, sul telefono, *Timeline*) si sceglie dalle schede sotto la testata; **V** passa alla successiva.
+- Sul computer la board sta al centro, sotto la testata e larga quanto lei: tre colonne la riempiono, meno restano al centro, di più scorrono.
 - Sul telefono la barra in alto resta fissa, con titolo e sottotitolo, come nell’app Android.
 - Mentre scrivi un callout in Live vedi i suoi `>` allineati, senza icona.
 - L’eliminazione di uno spazio chiede esplicitamente se spostare i contenuti in un altro spazio o mandarli nel cestino, con anteprima dei progetti uniti.

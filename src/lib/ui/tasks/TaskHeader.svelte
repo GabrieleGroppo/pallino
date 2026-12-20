@@ -26,7 +26,7 @@
 	const { openAdd } = shell();
 </script>
 
-<header class="task-header" class:wide={view === 'board' || view === 'calendar'}>
+<header class="task-header" class:wide={view === 'calendar'}>
 	<div class="task-heading">
 		<div class="title">
 			<h1>{#if space}<SpaceIcon {space} size={32} />{/if}{title}</h1>
