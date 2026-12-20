@@ -19,6 +19,33 @@ Tests, docs, refactors and CI get no line.
 
 ## [Unreleased]
 
+### Added
+
+- The release stack serves pallino-web `0376464`, browsed as folders. **Home** gathers today's tasks, the recent
+  notes and the *Tasks*, *Notes* and *Spaces* folders, and the top bar shows where you are as a path
+  (`~ / tasks / Space / Project`) whose parts open with a click, that goes up a level and that takes a typed path.
+- Search lives in the same bar (**/**, **Ctrl K**, or **Tab** with nothing focused) and filters by kind and space.
+- Tasks and Notes show spaces and projects as folders with their counts; a space's tasks and notes outside its
+  projects are in *Loose*. Notes lists the recently edited notes under the folders.
+- A task opens in a panel over the list: from the list, the board, Home and a task's block in a note.
+- On a computer a handle at the left of a note's text drags a paragraph, a list or the selection, and a numbered list
+  renumbers itself when an item is added, removed or moved.
+- *Spaces* is a list put in order by the handle on each row, dragged or with **↑** and **↓**.
+
+### Changed
+
+- The web app's sidebar, space picker and phone side menu give way to the path bar and the folders; on a phone a bar
+  at the foot has *Home*, *Tasks* and *Notes*.
+- Paused for now on the web: the Pomodoro, the task calendar (a computer has *List* and a centred *Board*) and, on a
+  phone, every task view but the list.
+- Add, repeats, habits, reminders and deadlines on the web use only the Kotlin/JS core shared with Android.
+- The web app no longer shows bookmarks or notes of the list type: Add makes tasks and notes, and Notes has no tabs by
+  kind. Saved filters are managed from the *Filters* panel.
+- A note's title on the web is its leading `# heading` until it is renamed, and search lists notes in the list's
+  order, the archived last.
+- **Attach task** in a note offers only the tasks of its space and project, and in Add `tt ` turns a note into a task
+  only at the start of its text.
+
 ## [0.18.0] - 2026-12-20
 
 ### Added
