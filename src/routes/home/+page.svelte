@@ -210,6 +210,10 @@
 		.task-label small { flex: 1; min-width: 0; }
 		.meta { gap: 3px; }
 	}
+	@media (max-width: 860px) {
+		/* as Tasks' and Notes' on a phone: the titles at the same height */
+		.content { padding-top: 22px; }
+	}
 	@media (max-width: 700px) {
 		.overview { grid-template-columns: 1fr; gap: 22px; margin-top: 20px; }
 		.heading { align-items: flex-start; }

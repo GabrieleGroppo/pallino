@@ -27,7 +27,7 @@ test.describe('Welcome', () => {
 test.describe('Tasks', () => {
 	test('shows the demo grouped by day, like the design', async ({ page }) => {
 		await start(page);
-		await expect(page.getByRole('heading', { name: 'All tasks', level: 1 })).toBeVisible();
+		await expect(page.getByRole('heading', { name: 'Tasks', level: 1 })).toBeVisible();
 		await expect(page.getByText('16 open · all spaces')).toBeVisible();
 		const list = page.getByRole('listbox', { name: 'Tasks' });
 		await expect(list.getByRole('heading', { name: /Inbox/ })).toBeVisible();

@@ -33,6 +33,7 @@
 - Rimossi i bookmark e il tipo lista: Add crea task e note (`tt`, `nn`) e Notes non ha più schede per tipo. I filtri *Pinned* e *With unchecked items* stanno nel pannello *Filters*.
 - I filtri salvati si salvano, si rinominano e si eliminano dal pannello *Filters*. Sopra l’elenco restano come chip da applicare.
 - Sul computer la vista delle task (*List* o *Board*) si sceglie dalle schede sotto la testata; **V** passa all’altra.
+- Tasks senza uno spazio scelto si intitola *Tasks* (prima *All tasks*), e il titolo sta alla stessa altezza di quelli di Home e Notes, sul computer e sul telefono.
 - Sul computer la board sta al centro, sotto la testata e larga quanto lei: tre colonne la riempiono, meno restano al centro, di più scorrono.
 - La guida di Add (la (i), **Ctrl /**) è più larga: ciò che Pallino legge in una task e i tasti stanno su tre colonne, e sul computer si legge quasi senza scorrere.
 - Sul telefono la barra in alto resta fissa, con titolo e sottotitolo, come nell’app Android.

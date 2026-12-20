@@ -74,7 +74,7 @@ export interface TasksUiState {
 export class TasksViewModel {
 	uiState = $state.raw<TasksUiState>({
 		loaded: false,
-		title: 'All tasks',
+		title: 'Tasks',
 		subtitle: '',
 		rows: [],
 		board: null,
@@ -262,7 +262,7 @@ export class TasksViewModel {
 		const { filters, space, project, rows, board, openCount } = this.list;
 		const note = this.noteFilter ? this.notes.find((n) => n.id === this.noteFilter) : null;
 		const inbox = this.scope.inbox === true && space != null;
-		const title = note ? note.title : project ? project.name : inbox ? 'Loose' : space ? space.name : 'All tasks';
+		const title = note ? note.title : project ? project.name : inbox ? 'Loose' : space ? space.name : 'Tasks';
 		const subtitle =
 			`${openCount} open` +
 			(note ? ' · from this note' : project || inbox ? ` · ${space?.name ?? ''}` : space ? '' : ' · all spaces');

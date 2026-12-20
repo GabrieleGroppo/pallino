@@ -146,7 +146,7 @@ test.describe('On a phone', () => {
 	test('the title is in the bar at the top, which stays as the list scrolls; nothing is taller than the screen', async ({ page }) => {
 		await start(page);
 		const bar = page.locator('.task-header');
-		const title = bar.getByRole('heading', { name: 'All tasks', level: 1 });
+		const title = bar.getByRole('heading', { name: 'Tasks', level: 1 });
 		await expect(title).toBeVisible();
 		await expect(bar).toContainText('16 open · all spaces');
 		await expect(page.locator('h1')).toHaveCount(1);

@@ -51,7 +51,8 @@
 		flex: none;
 		width: min(100% - var(--workspace-gutter) * 2, var(--workspace-content));
 		margin-inline: auto;
-		padding-top: clamp(16px, 2.5vh, 28px);
+		/* as Home's and Notes': their titles at the same height */
+		padding-top: clamp(24px, 5vh, 58px);
 	}
 	.task-header.wide { width: calc(100% - var(--workspace-gutter) * 2); }
 	.task-heading, .view-line, .primary, .actions, .controls {
