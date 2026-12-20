@@ -5,7 +5,7 @@
 	import { MAX_SPACES } from '$lib/data/spaces/Space';
 	import Dialog from '$lib/ui/components/Dialog.svelte';
 	import { shell } from '$lib/ui/context';
-	import { sectionHref } from '$lib/ui/navigation';
+	import { sectionHref, spacesHref } from '$lib/ui/navigation';
 	import { PALETTES, PALETTE_NAMES } from '$lib/ui/theme/palettes';
 
 	let { open, onclose }: { open: boolean; onclose: () => void } = $props();
@@ -31,8 +31,8 @@
 		const id = await vm.addSpace(name, palette);
 		onclose();
 		// from the page of the spaces, it opens there
-		if (id && page.url.pathname !== '/spaces') void goto(sectionHref('tasks', { space: id, project: null }));
-		else if (!id) toast(`There can be ${MAX_SPACES} spaces at most`);
+		if (id) void goto(page.url.pathname === '/spaces' ? spacesHref(id) : sectionHref('tasks', { space: id, project: null }));
+		else toast(`There can be ${MAX_SPACES} spaces at most`);
 	}
 </script>
 

@@ -3,7 +3,7 @@
 	import Icon from './Icon.svelte';
 
 	/** The ⋯ of a header: where else the page leads, or what else it does, in a list that drops under it. */
-	let { items, label: name }: { items: { label: string; icon: string; href?: string; onclick?: () => void }[]; label?: string } = $props();
+	let { items, label: name, align }: { items: { label: string; icon: string; href?: string; onclick?: () => void }[]; label?: string; align?: 'trigger' } = $props();
 
 	let open = $state(false);
 	const label = $derived(name ?? `More: ${items.map((i) => i.label.toLowerCase()).join(', ')}`);
@@ -20,7 +20,7 @@
 	{#if open}
 		<!-- a touch outside closes it, and does nothing to what is under the finger -->
 		<button class="cover" aria-label="Close" tabindex="-1" onclick={() => (open = false)}></button>
-		<div class="menu" role="menu">
+		<div class="menu" class:anchored={align === 'trigger'} role="menu">
 			{#each items as item (item.label)}
 				{#if item.href}
 					<a role="menuitem" href={item.href} onclick={() => (open = false)}><Icon name={item.icon} />{item.label}</a>
@@ -70,6 +70,12 @@
 		display: flex;
 		flex-direction: column;
 	}
+	.menu.anchored {
+		position: absolute;
+		top: 100%;
+		right: 0;
+	}
+
 	.menu button {
 		border: 0;
 		background: none;

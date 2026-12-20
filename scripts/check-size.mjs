@@ -3,7 +3,8 @@
  * The weight threshold of docs/WEB.md §2: the JavaScript a first visit to /tasks loads, compressed, without SQLite's
  * WebAssembly and the workers (they load in the worker, and stay cached): under 200 KB. It opens the built app in
  * Chromium, as a user would, and gzips what the page asked for. The worker, the WebAssembly and CodeMirror (loaded when
- * a note is edited) are reported apart.
+ * a note is edited) are reported apart, and so is the shared Kotlin/JS task core: it is fetched while the database
+ * opens, as SQLite's WebAssembly is, and the app shows nothing before both are there (it has a threshold of its own).
  *
  *   npm run build && node scripts/check-size.mjs
  */
@@ -15,6 +16,7 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from '@playwright/test';
 
 const LIMIT = 200 * 1024;
+const CORE_LIMIT = 40 * 1024;
 const root = fileURLToPath(new URL('..', import.meta.url));
 const build = join(root, 'build');
 if (!existsSync(join(build, 'index.html'))) {
@@ -46,12 +48,24 @@ try {
 	await page.waitForTimeout(1500);
 	await browser.close();
 
-	const initial = [...page_js].filter((p) => p !== '/service-worker.js' && !p.includes('workbox'));
+	const isCore = (p) => /\/kotlinCore\.[^/]+\.js$/.test(p);
+	const initial = [...page_js].filter((p) => p !== '/service-worker.js' && !p.includes('workbox') && !isCore(p));
+	const core = [...page_js].filter(isCore);
 	const sum = (list) => list.reduce((n, p) => n + gz(p.slice(1)), 0);
 	const total = sum(initial);
 	console.log(`Initial JavaScript (${initial.length} files, gzip): ${kb(total)} (threshold ${kb(LIMIT)})`);
 	console.log(`Database worker JavaScript (gzip): ${kb(sum([...worker_js]))}`);
 	console.log(`SQLite WebAssembly (gzip): ${kb(sum([...wasm]))}`);
+	const coreSize = sum(core);
+	console.log(`Kotlin/JS task core, loaded with the database (gzip): ${kb(coreSize)} (threshold ${kb(CORE_LIMIT)})`);
+	if (core.length === 0) {
+		console.error('The task core was not requested at startup');
+		process.exitCode = 1;
+	}
+	if (coreSize > CORE_LIMIT) {
+		console.error('The task core is over its threshold');
+		process.exitCode = 1;
+	}
 	if (total > LIMIT) {
 		console.error('Over the threshold of docs/WEB.md §2');
 		process.exitCode = 1;

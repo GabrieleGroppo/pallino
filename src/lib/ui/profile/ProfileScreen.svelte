@@ -6,7 +6,8 @@
 	import { isoTime, parseIsoTime } from '$lib/logic/time';
 	import ConfirmDialog from '$lib/ui/components/ConfirmDialog.svelte';
 	import Icon from '$lib/ui/components/Icon.svelte';
-	import PageHeader from '$lib/ui/components/PageHeader.svelte';
+	import { ALL } from '$lib/ui/navigation';
+	import WorkspaceBar from '$lib/ui/shell/WorkspaceBar.svelte';
 	import { shell } from '$lib/ui/context';
 	import { download } from '$lib/ui/download';
 	import { importNoteFiles, NOTE_FILES } from '$lib/ui/notes/importNotes';
@@ -115,26 +116,26 @@
 	}
 </script>
 
-<PageHeader
-	title={phone.current ? shellVm.uiState.userName || 'Profile' : 'Profile'}
-	subtitle={phone.current ? (shellVm.uiState.cloud ?? 'On this browser only') : 'Settings and your data'}
->
-	{#snippet lead()}
-		{#if phone.current}<span class="lead avatar">{shellVm.uiState.initials}</span>{/if}
-	{/snippet}
-	{#snippet rows()}
-		{#if phone.current}
-			<div class="stats">
-				<div><b>{shellVm.uiState.counts.tasks}</b>open</div>
-				<div><b>{shellVm.uiState.counts.notes}</b>{shellVm.uiState.counts.notes === 1 ? 'note' : 'notes'}</div>
-				<div><b>{shellVm.uiState.spaces.length}</b>{shellVm.uiState.spaces.length === 1 ? 'space' : 'spaces'}</div>
-			</div>
-		{/if}
-	{/snippet}
-</PageHeader>
+<WorkspaceBar scope={ALL} section="home" utility="profile" />
 
-<div class="panel">
-	<div class="scroll">
+<div class="scroll">
+	<div class="content">
+		<header class="page-head">
+			<div class="identity">
+				<span class="avatar" aria-hidden="true">{shellVm.uiState.initials || 'P'}</span>
+				<div class="heading-text">
+					<h1>{phone.current ? shellVm.uiState.userName || 'Profile' : 'Profile'}</h1>
+					<p>{phone.current ? (shellVm.uiState.cloud ?? 'On this browser only') : 'Settings and your data'}</p>
+				</div>
+			</div>
+			<div class="stats">
+				<div><b>{shellVm.uiState.counts.tasks}</b><span>open</span></div>
+				<div><b>{shellVm.uiState.counts.notes}</b><span>{shellVm.uiState.counts.notes === 1 ? 'note' : 'notes'}</span></div>
+				<div><b>{shellVm.uiState.spaces.length}</b><span>{shellVm.uiState.spaces.length === 1 ? 'space' : 'spaces'}</span></div>
+			</div>
+		</header>
+
+		<div class="sections">
 		<section>
 			<h2>You</h2>
 			<form class="name-form" onsubmit={saveName}>
@@ -464,6 +465,7 @@
 				</p>
 			</section>
 		{/if}
+		</div>
 	</div>
 </div>
 
@@ -480,80 +482,134 @@
 <style>
 	.scroll {
 		flex: 1;
+		min-height: 0;
 		overflow-y: auto;
-		padding: 30px max(28px, calc(50% - 380px)) 60px;
 		scrollbar-width: thin;
+		scrollbar-gutter: stable both-edges;
+	}
+	.content {
+		width: min(100% - var(--workspace-gutter) * 2, 900px);
+		margin-inline: auto;
+		padding: clamp(20px, 4vh, 48px) 0 56px;
+	}
+	.page-head {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 16px;
+		flex-wrap: wrap;
+		padding-bottom: 22px;
+		margin-bottom: 24px;
+		border-bottom: 1px solid var(--line);
+	}
+	.identity {
+		display: flex;
+		align-items: center;
+		gap: 16px;
+		min-width: 0;
+	}
+	.heading-text {
+		min-width: 0;
+	}
+	h1 {
+		font: 560 clamp(31px, 4vw, 46px)/1.07 var(--display-font);
+		letter-spacing: -.038em;
+		margin: 0 0 6px;
+		overflow-wrap: anywhere;
+	}
+	.page-head p {
+		margin: 0;
+		color: var(--faint);
+		font-size: 13px;
+	}
+	.avatar {
+		flex: none;
+		width: 52px;
+		height: 52px;
+		border-radius: 12px;
+		border: 1px solid var(--line);
+		background: var(--workspace-toolbar);
+		color: var(--text);
+		display: grid;
+		place-items: center;
+		font-size: 20px;
+		font-weight: 660;
+	}
+	.stats {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+	}
+	.stats div {
+		display: flex;
+		align-items: baseline;
+		gap: 6px;
+		padding: 7px 12px;
+		border: 1px solid var(--line);
+		border-radius: 9px;
+		background: var(--workspace-toolbar);
+		color: var(--muted);
+		font-size: 12.5px;
+	}
+	.stats b {
+		font-size: 15px;
+		font-weight: 660;
+		color: var(--text);
+		font-variant-numeric: tabular-nums;
+	}
+	.sections {
+		display: flex;
+		flex-direction: column;
+		gap: 14px;
 	}
 	section {
-		margin-bottom: 36px;
 		display: flex;
 		flex-direction: column;
 		gap: 12px;
+		padding: 20px 22px;
+		border: 1px solid var(--line);
+		border-radius: 12px;
+		background: var(--workspace-toolbar);
 		scroll-margin-top: 20px;
 	}
 	h2 {
 		margin: 0;
-		font-size: 18px;
-	}
-	.avatar {
-		width: 68px;
-		height: 68px;
-		border-radius: 50%;
-		background: var(--frame-pill);
-		color: var(--frame-on-pill);
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		font-size: 26px;
-		font-weight: 700;
-	}
-	.stats {
-		display: grid;
-		grid-template-columns: repeat(3, 1fr);
-		gap: 10px;
-		padding: 16px 20px 0;
-	}
-	.stats div {
-		display: flex;
-		flex-direction: column;
-		padding: 12px 14px;
-		border-radius: 18px;
-		background: var(--frame-raised);
-		color: var(--frame-muted);
-		font-size: 13px;
-	}
-	.stats b {
-		font-size: 22px;
-		line-height: 1.2;
-		color: var(--frame-title);
+		font-size: 15px;
+		font-weight: 660;
+		letter-spacing: -.012em;
 	}
 	.help {
 		margin: 0;
 		color: var(--faint);
-		font-size: 14px;
+		font-size: 13px;
+		line-height: 1.45;
 	}
 	label {
 		display: flex;
 		flex-direction: column;
 		gap: 6px;
 		font-size: 13px;
-		color: var(--faint);
+		color: var(--muted);
 	}
 	/* the name of a choice that isn't one field: as a label's */
 	.field {
 		font-size: 13px;
-		color: var(--faint);
+		color: var(--muted);
 		margin-bottom: -6px;
 	}
 	input:not(.toggle),
 	select {
-		border: 1px solid transparent;
-		background: var(--chip);
-		border-radius: 12px;
-		padding: 10px 14px;
-		font-size: 15px;
+		border: 1px solid var(--line);
+		background: var(--surface);
+		border-radius: 9px;
+		padding: 9px 12px;
+		font-size: 14px;
 		color: var(--text);
 		outline-offset: -1px;
+	}
+	input:not(.toggle):focus,
+	select:focus {
+		border-color: var(--muted);
 	}
 	.name-form,
 	.row3 {
@@ -581,7 +637,7 @@
 	.key-row {
 		display: flex;
 		align-items: flex-end;
-		gap: 12px;
+		gap: 10px;
 		flex-wrap: wrap;
 	}
 	.key-row .grow {
@@ -593,9 +649,9 @@
 		display: flex;
 		align-items: center;
 		gap: 8px;
-		min-height: 44px;
+		min-height: 37px;
 		color: var(--text);
-		font-size: 15px;
+		font-size: 14px;
 	}
 	.help.error {
 		color: var(--danger, #c62828);
@@ -605,16 +661,16 @@
 		align-items: center;
 		justify-content: space-between;
 		gap: 16px;
-		min-height: 44px;
+		min-height: 40px;
 		color: var(--text);
-		font-size: 15.5px;
+		font-size: 14.5px;
 		cursor: pointer;
 	}
 	.themes {
 		display: grid;
 		grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
 		gap: 10px;
-		margin-bottom: 6px;
+		margin-bottom: 4px;
 	}
 	.theme {
 		display: flex;
@@ -622,11 +678,11 @@
 		gap: 6px;
 		padding: 6px 6px 8px;
 		border: 1px solid var(--line);
-		border-radius: 18px;
+		border-radius: 11px;
 		background: var(--surface);
 		color: var(--text);
 		font: inherit;
-		font-weight: 500;
+		font-weight: 550;
 		cursor: pointer;
 	}
 	.theme[aria-checked='true'] {
@@ -636,8 +692,8 @@
 	.theme .preview {
 		display: flex;
 		flex-direction: column;
-		height: 72px;
-		border-radius: 12px;
+		height: 70px;
+		border-radius: 7px;
 		overflow: hidden;
 		background: var(--p-surface);
 		border: 1px solid color-mix(in srgb, var(--p-text) 12%, transparent);
@@ -673,7 +729,7 @@
 	.p-chip {
 		width: 34px;
 		height: 12px;
-		border-radius: 6px;
+		border-radius: 5px;
 		background: var(--p-chip);
 	}
 	.p-dot {
@@ -693,9 +749,13 @@
 	.seg button {
 		border: 1px solid var(--line);
 		background: var(--surface);
-		border-radius: 999px;
-		padding: 8px 16px;
-		font-weight: 500;
+		border-radius: 8px;
+		padding: 7px 13px;
+		font-size: 13px;
+		font-weight: 550;
+	}
+	.seg button:hover {
+		background: var(--chip);
 	}
 	.seg button[aria-checked='true'] {
 		background: var(--accent);
@@ -714,16 +774,16 @@
 		align-items: center;
 	}
 	.secondary {
-		height: 42px;
-		padding: 0 16px;
-		border-radius: 999px;
+		height: 37px;
+		padding: 0 13px;
+		border-radius: 8px;
 		border: 1px solid var(--line);
 		background: var(--surface);
 		display: inline-flex;
 		align-items: center;
-		gap: 8px;
-		font-weight: 500;
-		font-size: 15px;
+		gap: 7px;
+		font-weight: 560;
+		font-size: 13px;
 		text-decoration: none;
 		color: var(--text);
 	}
@@ -738,13 +798,15 @@
 		grid-template-columns: max-content 1fr;
 		gap: 6px 16px;
 		margin: 0;
-		font-size: 15px;
+		font-size: 14px;
 	}
 	dt {
 		color: var(--faint);
 	}
 	dd {
 		margin: 0;
+		min-width: 0;
+		overflow-wrap: anywhere;
 	}
 	.link {
 		border: 0;
@@ -753,24 +815,38 @@
 		color: var(--muted);
 		padding: 0 0 0 8px;
 	}
-	@media (max-width: 860px) {
+	@media (max-width: 700px) {
 		.scroll {
-			padding: 28px 20px 48px;
 			scrollbar-width: none;
+		}
+		.page-head {
+			flex-direction: column;
+			align-items: stretch;
+			padding-bottom: 18px;
+			margin-bottom: 18px;
+		}
+		.stats {
+			display: grid;
+			grid-template-columns: repeat(3, minmax(0, 1fr));
+		}
+		.stats div {
+			flex-direction: column;
+			align-items: flex-start;
+			gap: 2px;
+			padding: 9px 11px;
+		}
+		section {
+			padding: 16px;
 		}
 		input:not(.toggle),
 		select {
-			min-height: 46px;
-			border-radius: 14px;
+			min-height: 44px;
 			font-size: 16px;
 		}
 		.buttons .secondary {
 			flex: 1 1 100%;
 			justify-content: flex-start;
-			height: 50px;
-			border: 0;
-			border-radius: 16px;
-			background: var(--chip);
+			height: 44px;
 		}
 		.import {
 			flex: 1 1 100%;

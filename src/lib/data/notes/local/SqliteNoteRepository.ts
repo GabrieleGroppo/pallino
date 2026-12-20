@@ -8,7 +8,7 @@ import { SEARCH_INDEX, type SqlValue } from '$lib/data/local/protocol';
 import type { ProjectRepository } from '$lib/data/projects/ProjectRepository';
 import type { NoteContent } from '$lib/logic/notes/NoteFilters';
 import { tickedTodo } from '$lib/logic/notes/noteLists';
-import { autoTitle, hasAutoTitle, noteProjectToken, sinkDone, stripProjects, toggleTodoLine, writtenTags, writtenText } from '$lib/logic/notes/NoteLanguage';
+import { autoTitle, followedH1, leadingH1Title, noteProjectToken, stripProjects, writtenTags } from '$lib/logic/notes/NoteLanguage';
 import type { NoteHit } from '$lib/logic/search/Search';
 import type { Snippet } from '$lib/logic/search/snippet';
 import { fillTemplateDates } from '$lib/logic/notes/templates';
@@ -106,9 +106,9 @@ export class SqliteNoteRepository implements NoteRepository {
 		}
 		const { rows } = await db.query(
 			`SELECT n.id, n.space_id, n.title, n.type, n.archived, n.pinned, pallino_snippet(${bodyOf('n.id')}, ?)
-			 FROM (SELECT m.rowid AS hit, m.archived AS a, m.pinned AS p, m.position AS pos FROM notes m INDEXED BY web_notes_found
-			       WHERE ${where.join(' AND ')} ORDER BY m.archived, m.pinned DESC, m.position LIMIT ?) h
-			 JOIN notes n ON n.rowid = h.hit ORDER BY h.a, h.p DESC, h.pos`,
+			 FROM (SELECT m.rowid AS hit, m.archived AS a, m.position AS pos FROM notes m INDEXED BY web_notes_by_position
+			       WHERE ${where.join(' AND ')} ORDER BY m.archived, m.position LIMIT ?) h
+			 JOIN notes n ON n.rowid = h.hit ORDER BY h.a, h.pos`,
 			[words.join(' '), ...bind, limit]
 		);
 		return rows.map((r) => ({
@@ -127,20 +127,20 @@ export class SqliteNoteRepository implements NoteRepository {
 	}
 
 	/**
-	 * [note] settled: the #tags written in its title and text as its tags (a bookmark's: in its notes), an &project as
-	 * its project (the word then leaves the text).
+	 * [note] settled: the #tags written in its title and text as its tags, an &project as its project (the word then
+	 * leaves the text).
 	 */
 	private async settled(note: Note): Promise<Note> {
-		const written = writtenText(note);
-		let n: Note = { ...note, tags: writtenTags(note.tags, written.title, written.body) };
+		let n: Note = { ...note, tags: writtenTags(note.tags, note.title, note.body) };
 		const token = noteProjectToken(`${n.title}\n${n.body}`);
 		if (token) {
 			const project = await this.projects.ensure(n.space, projectNameFrom(token));
 			// a new project beyond the space's ten isn't made: "&name" stays in the text
 			if (!project) return n;
-			const auto = hasAutoTitle(n);
 			const body = stripProjects(n.body);
-			n = { ...n, projectId: project.id, body, title: auto ? autoTitle(n.type, body) : stripProjects(n.title) || n.title };
+			const h1 = leadingH1Title(body);
+			const nextTitle = h1 ?? (n.title === 'New note' ? autoTitle(body) : stripProjects(n.title) || n.title);
+			n = { ...n, projectId: project.id, body, title: nextTitle };
 		}
 		return n;
 	}
@@ -151,7 +151,7 @@ export class SqliteNoteRepository implements NoteRepository {
 			...note,
 			id: newNoteId(),
 			body,
-			title: note.title.trim() || autoTitle(note.type, body),
+			title: note.title.trim() || autoTitle(body),
 			tags: note.tags ?? [],
 			createdAt: new Date(this.store.clock.nowMs()).toISOString()
 		};
@@ -182,8 +182,13 @@ export class SqliteNoteRepository implements NoteRepository {
 	async update(note: Note, before?: Note): Promise<Note | null> {
 		const old = before ?? (await this.find(note.id));
 		if (!old) return null;
-		// a title taken from the text that the change leaves as it was follows the new text
-		const n = note.title === old.title && hasAutoTitle(old) ? { ...note, title: autoTitle(note.type, note.body) } : note;
+		// A leading "# H1" gives the title, unless the note was renamed away from it; otherwise once a note has a
+		// non-placeholder title it stays stable.
+		const h1 = followedH1(old.title, old.body, note.body);
+		let title = note.title.trim();
+		if (h1 != null && note.title === old.title) title = h1;
+		else if (title === '' || (title === 'New note' && note.title === old.title && note.body !== old.body)) title = autoTitle(note.body);
+		const n = title === note.title ? note : { ...note, title };
 		const edited = n.body !== old.body || n.title !== old.title ? this.store.clock.nowMs() : undefined;
 		await this.store.write(updateNote(n, edited), noteHints([n.id]));
 		return n;
@@ -213,7 +218,7 @@ export class SqliteNoteRepository implements NoteRepository {
 			this.store.db.query('SELECT COUNT(*) FROM notes WHERE position < (SELECT position FROM notes WHERE id = ?)', [id])
 		]);
 		const { id: entry, statement } = await this.store.trashEntry({
-			label: `${n.type === 'list' ? 'List' : n.type === 'bookmark' ? 'Bookmark' : 'Note'} “${n.title}”`,
+			label: `${n.type === 'template' ? 'Template' : 'Note'} “${n.title}”`,
 			tasks: [],
 			taskIndex: 0,
 			notes: [n],
@@ -244,10 +249,9 @@ export class SqliteNoteRepository implements NoteRepository {
 		for (const shown of [true, false]) {
 			const n = shown ? note : await this.find(note.id);
 			if (!n) return;
-			// in a list note, a ticked item goes to the bottom; in a note, in a list that keeps them there (done-last)
-			let body = n.type === 'list' ? toggleTodoLine(n.body, line) : tickedTodo(n.body, line);
+			// in a list that keeps them there (done-last), a ticked item goes to the bottom
+			const body = tickedTodo(n.body, line);
 			if (body === n.body) return;
-			if (n.type === 'list') body = sinkDone(body);
 			const { changes } = await this.store.write(
 				[
 					{ sql: 'UPDATE note_bodies SET body = ? WHERE note_id = ? AND body = ?', bind: [body, n.id, n.body] },

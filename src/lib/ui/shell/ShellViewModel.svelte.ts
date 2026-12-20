@@ -3,6 +3,8 @@ import type { ProjectId, SpaceId } from '$lib/data/ids';
 import type { NoteCount } from '$lib/data/notes/Note';
 import type { Project } from '$lib/data/projects/Project';
 import { initialsOf, type AppSettings, DEFAULT_SETTINGS } from '$lib/data/settings/AppSettings';
+import { loadTaskCore } from '$lib/logic/core/sharedCore';
+import type { SearchType } from '$lib/logic/search/Search';
 import type { Space } from '$lib/data/spaces/Space';
 import type { TaskCount } from '$lib/data/tasks/Task';
 import type { Section } from '$lib/ui/navigation';
@@ -34,7 +36,7 @@ export interface ShellUiState {
 	settings: AppSettings;
 	userName: string;
 	initials: string;
-	/** Open tasks; notes of every kind (lists and bookmarks too) out of the archive. */
+	/** Open tasks; notes out of the archive. */
 	counts: Record<Section, number>;
 	/** The spaces with what the section shown has in each. */
 	spaces: SidebarSpace[];
@@ -45,6 +47,10 @@ export interface ShellUiState {
 
 /** The frame of every screen: who the user is, the sections and the spaces with their counts. */
 export class ShellViewModel {
+	/** Search filters follow the user between pages during this visit. */
+	searchType = $state<SearchType>('all');
+	searchSpace = $state<SpaceId | null>(null);
+
 	uiState = $state.raw<ShellUiState>({
 		loaded: false,
 		storage: null,
@@ -66,13 +72,18 @@ export class ShellViewModel {
 	private projects: Project[] = [];
 	private settings: AppSettings = DEFAULT_SETTINGS;
 	private section: Section = 'tasks';
-	private got = { taskCounts: false, noteCounts: false, spaces: false, projects: false, settings: false };
+	private got = { core: false, taskCounts: false, noteCounts: false, spaces: false, projects: false, settings: false };
 	private readonly stops: (() => void)[] = [];
 
 	constructor(private readonly app: AppContainer) {
 		app.ready.then(
 			(info) => this.set({ storage: info.storage }),
 			(e) => this.set({ error: String(e?.message ?? e) })
+		);
+		// the shared task core loads with the database: the screens compute with it from their first frame
+		loadTaskCore().then(
+			() => this.got1('core', () => {}),
+			() => this.set({ error: 'the task engine did not load (check the connection, then reload)' })
 		);
 		const cloudWord = () => this.set({ cloud: this.signedIn === 'out' ? null : this.signedIn === 'expired' ? 'Sign in again' : this.syncWord });
 		this.stops.push(
@@ -139,7 +150,7 @@ export class ShellViewModel {
 		};
 		for (const c of this.taskCounts) count('tasks', c.space, c.project, c.count);
 		// the templates have their library: they aren't notes to count
-		for (const c of this.noteCounts) if (c.type !== 'template') count('notes', c.space, c.project, c.count);
+		for (const c of this.noteCounts) count('notes', c.space, c.project, c.count);
 		const s = this.settings;
 		this.uiState = {
 			...this.uiState,

@@ -1,7 +1,6 @@
 import type { Note, NoteType } from '$lib/data/notes/Note';
 import { noteTypeOf } from '$lib/data/notes/Note';
 import type { Task } from '$lib/data/tasks/Task';
-import { bookmarkNotes, bookmarkNotesOffset, readBookmark } from '$lib/logic/notes/bookmarks';
 import { headingWords, parseBlocks, replaceInProse } from '$lib/logic/notes/markdownBlocks';
 import { autoTitle, hasAutoTitle } from '$lib/logic/notes/NoteLanguage';
 import { withRefsAsTodos } from '$lib/logic/notes/noteTaskRefs';
@@ -70,14 +69,9 @@ export function portableMarkdown(body: string): string {
 export function noteMarkdown(note: Note, tasks: Task[] = []): string {
 	// a task's line is the to-do it stands for, ticked when the task is done
 	const text = withRefsAsTodos(note.body, doneAmong(tasks)).trim();
-	const site = note.type === 'bookmark' && readBookmark(text) ? text.slice(0, bookmarkNotesOffset(text)).trimEnd() : null;
-	let body: string;
-	if (site != null) {
-		const notes = portableMarkdown(bookmarkNotes(text));
-		body = notes.trim() === '' ? site : `${site}\n\n${notes}`;
-	} else body = portableMarkdown(text);
+	const body = portableMarkdown(text);
 	const title = note.title.replace(/\n/g, ' ').trim();
-	const heading = title !== '' && !hasAutoTitle(note) && (note.type === 'bookmark' || !parseBlocks(body).some((b) => b.kind === 'H1'));
+	const heading = title !== '' && !hasAutoTitle(note) && !parseBlocks(body).some((b) => b.kind === 'H1');
 	return (heading ? `# ${title}\n\n` : '') + body + '\n';
 }
 
@@ -137,9 +131,7 @@ export function parseNoteMarkdown(text: string, fallbackTitle = 'Imported note')
 			body = body.split('\n').slice(1).join('\n').trim();
 		}
 	}
-	if (type === 'note' && readBookmark(body)) type = 'bookmark';
-	if (title == null && type === 'bookmark') title = readBookmark(body)?.title ?? null;
-	if (title == null && fileSlug(fallbackTitle) === fileSlug(autoTitle(type, body))) title = autoTitle(type, body);
+	if (title == null && fileSlug(fallbackTitle) === fileSlug(autoTitle(body))) title = autoTitle(body);
 	return { title: title ?? fallbackTitle, tags, tasks, body, project, type };
 }
 

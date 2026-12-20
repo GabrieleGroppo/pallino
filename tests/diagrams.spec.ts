@@ -185,7 +185,7 @@ test.describe('Diagrams', () => {
 		await start(page);
 		await note(page, 'Short one', `Plan\n${block(FLOW)}`);
 		await note(page, 'Long one', `Plan\n${block('flowchart TD\n' + '  A --> B\n'.repeat(120))}`);
-		await page.goto(`/notes?today=${TODAY}`);
+		await page.goto(`/notes?today=${TODAY}&view=all`);
 		const card = page.locator('[data-note]').filter({ hasText: 'Short one' });
 		const thumb = card.getByRole('img', { name: 'Diagram: flowchart' });
 		await expect(thumb).toBeVisible();
@@ -211,8 +211,8 @@ test.describe('Diagrams', () => {
 			};
 		});
 		await start(page);
-		const pane = await note(page, 'On paper', `${block(FLOW)}\n\n${block('flowchart TD\n  A --> --> B')}`);
-		await pane.getByRole('button', { name: 'More', exact: true }).click();
+		await note(page, 'On paper', `${block(FLOW)}\n\n${block('flowchart TD\n  A --> --> B')}`);
+		await page.getByRole('button', { name: 'More', exact: true }).click();
 		await page.getByRole('menuitem', { name: /Export as PDF/ }).click();
 		await expect.poll(() => page.evaluate(() => (window as Window & { printed?: unknown }).printed)).toBeTruthy();
 		const printed = await page.evaluate(() => (window as unknown as { printed: { diagrams: { alt: string; src: string; shown: boolean }[]; text: string } }).printed);

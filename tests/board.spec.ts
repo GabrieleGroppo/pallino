@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { start } from './helpers';
+import { CALENDAR_ENABLED } from '../src/lib/ui/navigation';
+import { showTasksAs, start } from './helpers';
 
 const column = (page: Page, name: string) => page.getByRole('region', { name, exact: true });
 const cards = (col: Locator) => col.locator('[data-task]');
@@ -9,7 +10,7 @@ const plainTitle = async (col: Locator) =>
 	(await cards(col).filter({ hasNot: col.page().locator('.count, .parent') }).first().locator('.title').innerText()).trim();
 
 async function showBoard(page: Page) {
-	await page.getByRole('group', { name: 'Show tasks as' }).getByRole('button', { name: 'Board' }).click();
+	await showTasksAs(page, 'Board');
 	await expect(page.locator('[data-column]').first()).toBeVisible();
 }
 
@@ -36,7 +37,7 @@ test.describe('The board of tasks', () => {
 		await expect(page.locator('[data-column]')).toHaveCount(4);
 		await page.reload();
 		await expect(column(page, 'Urgent')).toBeVisible();
-		await page.getByRole('group', { name: 'Show tasks as' }).getByRole('button', { name: 'List' }).click();
+		await showTasksAs(page, 'List');
 		await expect(page.locator('[data-column]')).toHaveCount(0);
 		await expect(page.locator('.scroller[data-ready="true"] [data-task]').first()).toBeVisible();
 	});
@@ -68,10 +69,14 @@ test.describe('The board of tasks', () => {
 		const title = await plainTitle(none);
 		await card(page, title).dragTo(column(page, 'Urgent'));
 		await expect(cards(column(page, 'Urgent')).filter({ hasText: title })).toHaveCount(1);
-		// V goes on to the calendar, then the list
+		// V goes on to the calendar, then the list (while the calendar is off, straight to the list)
 		await page.keyboard.press('v');
-		await expect(page.getByRole('group', { name: 'Show tasks as' }).getByRole('button', { name: 'Calendar' })).toHaveAttribute('aria-pressed', 'true');
-		await page.keyboard.press('v');
+		if (CALENDAR_ENABLED) {
+			await expect(page).toHaveTitle('Calendar · Pallino');
+			// the calendar comes in its own chunk: V is its own once it is there
+			await expect(page.getByRole('grid', { name: 'Month' })).toBeVisible();
+			await page.keyboard.press('v');
+		}
 		await expect(page.locator('[data-column]')).toHaveCount(0);
 		await expect(card(page, title).locator('.prio')).toHaveText('!!!');
 	});

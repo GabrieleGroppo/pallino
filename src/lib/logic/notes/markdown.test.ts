@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { parseBlocks, proseOnly, withoutMarkdownComments } from './markdownBlocks';
 import { inlineSegments, inlinePlainText } from './markdownInline';
-import { autoTitle, listBody, listItems, listNumbers, listStyle, listTitleFrom, noteStats, noteTags, noteTitleFrom, restyleList, sinkDone, toggleTodoLine } from './NoteLanguage';
-import { readBookmark, writeBookmark } from './bookmarks';
+import { autoTitle, followedH1, leadingH1Title, noteStats, noteTags, noteTitleFrom, toggleTodoLine } from './NoteLanguage';
 
 const styles = (s: string) =>
 	inlineSegments(s)
@@ -145,8 +144,7 @@ describe('notes', () => {
 		expect(noteTitleFrom('Some words\n# The heading')).toBe('The heading');
 		expect(noteTitleFrom('A first line that is much too long to be a title')).toBe('A first line that is much…');
 		expect(noteTitleFrom('')).toBe('New note');
-		expect(listTitleFrom('- [ ] milk\n- [ ] bread')).toBe('milk, bread');
-		expect(autoTitle('list', '')).toBe('New list');
+		expect(autoTitle('- [ ] milk\n- [ ] bread')).toBe(noteTitleFrom('- [ ] milk\n- [ ] bread'));
 	});
 
 	it("takes a long note's title from its start, as a short one", () => {
@@ -162,44 +160,27 @@ describe('notes', () => {
 		expect(performance.now() - t0).toBeLessThan(200);
 	});
 
+	it('reads a leading H1 on the first non-empty line only', () => {
+		expect(leadingH1Title('# Project plan\nDetails')).toBe('Project plan');
+		expect(leadingH1Title('\n  # **Bold** heading #tag\nBody')).toBe('Bold heading');
+		expect(leadingH1Title('Intro line\n# Heading later')).toBeNull();
+		expect(leadingH1Title('## Second level')).toBeNull();
+		expect(leadingH1Title('# #only #tags')).toBeNull();
+	});
+
+	it('follows a leading H1 unless the note was renamed away from it', () => {
+		// a title that was the H1, or a note that had none, follows the new H1
+		expect(followedH1('Plan', '# Plan\nx', '# Plan B\nx')).toBe('Plan B');
+		expect(followedH1('Groceries', 'milk', '# Shopping\nmilk')).toBe('Shopping');
+		// a name chosen over the H1 stays
+		expect(followedH1('My name', '# Plan\nx', '# Plan B\nx')).toBeNull();
+		// no H1 now: nothing to follow
+		expect(followedH1('Plan', '# Plan\nx', 'x')).toBeNull();
+	});
+
 	it('counts and toggles to-dos', () => {
 		expect(noteStats('- [ ] a\n- [x] b\n```\n- [ ] c\n```')).toEqual({ todos: 2, todosOpen: 1, hasHeading: false });
 		expect(toggleTodoLine('- [ ] a\n- [x] b', 0)).toBe('- [x] a\n- [x] b');
-		expect(sinkDone('- [x] a\n- [ ] b\n  - [x] c\n  - [ ] d')).toBe('- [ ] b\n  - [ ] d\n  - [x] c\n- [x] a');
-	});
-
-	it('numbers a list, again from 1 under each item (NoteLanguageTest.aNumberedListCountsEachLevel)', () => {
-		const items = [
-			{ text: 'milk', done: false, level: 0 },
-			{ text: 'skimmed', done: false, level: 1 },
-			{ text: 'whole', done: false, level: 1 },
-			{ text: 'bread', done: false, level: 0 },
-			{ text: 'rye', done: false, level: 1 }
-		];
-		const body = listBody(items, 'Numbers');
-		// three spaces under a number, as Markdown has it
-		expect(body).toBe('1. milk\n   1. skimmed\n   2. whole\n2. bread\n   1. rye');
-		expect(listStyle(body)).toBe('Numbers');
-		expect(listItems(body)).toEqual(items);
-		expect(listNumbers([0, 1, 1, 0, 1])).toEqual([1, 1, 2, 2, 1]);
-	});
-
-	it("reads a list's style, and keeps it", () => {
-		expect(listStyle('')).toBe('Checks');
-		expect(listStyle('- milk\n- [ ] bread')).toBe('Checks');
-		expect(listStyle('- milk\n1. bread')).toBe('Bullets');
-		expect(listStyle('\n3) milk\n- bread')).toBe('Numbers');
-		// a numbered list stays numbered when it is sorted or written again
-		expect(sinkDone('1. milk\n   1. skimmed\n2. bread')).toBe('1. milk\n   1. skimmed\n2. bread');
-		expect(restyleList('- [x] milk\n  - [ ] skimmed\n- [ ] bread', 'Numbers')).toBe('1. milk\n   1. skimmed\n2. bread');
-		expect(restyleList('1. milk\n   1. skimmed', 'Bullets')).toBe('- milk\n  - skimmed');
-		expect(restyleList('1. milk\n2. bread', 'Checks')).toBe('- [ ] milk\n- [ ] bread');
-	});
-
-	it('writes and reads bookmarks', () => {
-		const body = writeBookmark({ url: 'https://example.org/a', title: 'A #page', description: 'What it says', imageUrl: null }, 'Mine');
-		expect(body).toBe('[A \\#page](<https://example.org/a> "bookmark")\n> What it says\n\nMine');
-		expect(readBookmark(body)).toEqual({ url: 'https://example.org/a', title: 'A #page', description: 'What it says', imageUrl: null });
 	});
 });
 

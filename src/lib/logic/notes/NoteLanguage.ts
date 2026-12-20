@@ -1,8 +1,7 @@
 import { capTags } from '$lib/data/tasks/Task';
-import type { Note, NoteType } from '$lib/data/notes/Note';
+import type { Note } from '$lib/data/notes/Note';
 import { PROJECT_RE } from '$lib/logic/tasks/TaskLanguage';
-import { bookmarkNotes, readBookmark } from './bookmarks';
-import { parseBlocks, proseLines, replaceInProse, numberedLineRe, todoLineRe, type Block, type BlockKind } from './markdownBlocks';
+import { parseBlocks, proseLines, replaceInProse, type Block, type BlockKind } from './markdownBlocks';
 import { inlinePlainText } from './markdownInline';
 
 /* Port of logic/NoteLanguage.kt and logic/notes/NoteTitle.kt (the parts the computer uses). */
@@ -186,132 +185,56 @@ export function noteTitleFrom(body: string): string {
 	return titleFromText(r.head);
 }
 
-// ---------- lists ----------
-
-/** A list's items are all ticks ("- [ ] milk"), all dots ("- milk") or all numbered ("1. milk"). */
-export type ListStyle = 'Checks' | 'Bullets' | 'Numbers';
-
-export const LIST_STYLES: ListStyle[] = ['Checks', 'Bullets', 'Numbers'];
-
-export interface ListItem {
-	text: string;
-	done: boolean;
-	level: number;
-}
-
-/** A list's style, read from its text: ticks if any item has one, and for an empty list; numbers if its first has one. */
-export function listStyle(body: string): ListStyle {
-	if (body.trim() === '') return 'Checks';
-	const lines = body.split('\n');
-	if (lines.some((l) => todoLineRe.test(l))) return 'Checks';
-	const first = lines.find((l) => l.trim() !== '');
-	return first != null && numberedLineRe.test(first) ? 'Numbers' : 'Bullets';
-}
-
-/** A list's text as items: every line is one, without its Markdown mark; the first can't be indented. */
-export function listItems(body: string): ListItem[] {
-	return parseBlocks(body, true).map((b, i) => ({ text: b.text.trim(), done: b.done ?? false, level: i === 0 ? 0 : (b.level ?? 0) }));
-}
-
-/**
- * Items back to the list's text, in its [style]: "- [ ] milk", "- milk" or "1. milk", two spaces before an indented
- * one (three under a number, as Markdown has it).
- */
-export function listBody(items: ListItem[], style: ListStyle): string {
-	const kept = items.filter((it) => it.text.trim() !== '');
-	const levels = kept.map((it, i) => (i === 0 ? 0 : Math.min(1, Math.max(0, it.level))));
-	const numbers = listNumbers(levels);
-	return kept
-		.map((it, i) => {
-			const mark =
-				style === 'Checks' ? '  '.repeat(levels[i]) + `- [${it.done ? 'x' : ' '}] ` : style === 'Bullets' ? '  '.repeat(levels[i]) + '- ' : '   '.repeat(levels[i]) + `${numbers[i]}. `;
-			return mark + it.text.trim();
-		})
-		.join('\n');
-}
-
-/** The number each item of a numbered list shows, by its level: 1, 2, 3… and again from 1 under each item. */
-export function listNumbers(levels: number[]): number[] {
-	let top = 0;
-	let under = 0;
-	return levels.map((level) => {
-		if (level === 0) {
-			under = 0;
-			return ++top;
-		}
-		return ++under;
-	});
-}
-
-/** [body] written again in [style]: the same items, with their ticks kept when the style has them. */
-export function restyleList(body: string, style: ListStyle): string {
-	return listBody(listItems(body), style);
-}
-
-function groups(items: ListItem[]): ListItem[][] {
-	const out: ListItem[][] = [];
-	for (const it of items) {
-		if (it.level === 0 || out.length === 0) out.push([it]);
-		else out[out.length - 1].push(it);
-	}
-	return out;
-}
-
-/** A list with its ticked items at the bottom, each in the order it had. */
-export function sinkDone(body: string): string {
-	const sorted = groups(listItems(body))
-		.map((g) => [g[0], ...g.slice(1).filter((x) => !x.done), ...g.slice(1).filter((x) => x.done)])
-		.sort((a, b) => Number(a[0].done) - Number(b[0].done));
-	return listBody(sorted.flat(), listStyle(body));
-}
-
-/** A title for a list left without one: its top items, separated by commas, shortened like any title. */
-export function listTitleFrom(body: string): string {
-	const names = listItems(stripProjects(stripTags(body)))
-		.filter((i) => i.level === 0)
-		.map((i) => plainText(i.text))
-		.filter((t) => t.trim() !== '');
-	return names.length === 0 ? 'New list' : shortTitle(names.join(', '));
-}
-
-/** The title a note takes when none is written: a list's items, a bookmark's page, or the first line of a text. */
-export function autoTitle(type: NoteType, body: string): string {
+/** The title a note takes when none is written: the first line of its text (a template's too). */
+export function autoTitle(body: string): string {
 	// asked again and again for the same text (each screen that shows the note, each change): read once
-	const cache = titleCache[type];
-	const known = cache.get(body);
+	const known = titleCache.get(body);
 	if (known !== undefined) return known;
-	const title = type === 'list' ? listTitleFrom(body) : type === 'bookmark' ? (readBookmark(body)?.title ?? 'New bookmark') : noteTitleFrom(body);
-	if (cache.size >= 64) cache.delete(cache.keys().next().value!);
-	cache.set(body, title);
+	const title = noteTitleFrom(body);
+	if (titleCache.size >= 64) titleCache.delete(titleCache.keys().next().value!);
+	titleCache.set(body, title);
 	return title;
 }
 
-const titleCache: Record<NoteType, Map<string, string>> = { note: new Map(), list: new Map(), template: new Map(), bookmark: new Map() };
+const titleCache = new Map<string, string>();
 
-/** Whether [note]'s title is the one its text gives it: such a title follows the text. */
-export function hasAutoTitle(note: Pick<Note, 'title' | 'type' | 'body'>): boolean {
-	return note.title === autoTitle(note.type, note.body);
+/**
+ * The title of an "# H1" on the note's first non-empty line, or null when the note doesn't start with an H1.
+ * While a note starts with an H1, its title always matches that heading.
+ */
+export function leadingH1Title(body: string): string | null {
+	const firstLine = body.split('\n').find((l) => l.trim() !== '');
+	if (!firstLine || !/^ {0,3}#\s+\S/.test(firstLine)) return null;
+	const blocks = parseBlocks(stripProjects(stripTags(firstLine)));
+	const first = blocks[0];
+	if (first?.kind !== 'H1') return null;
+	const w = trimEndChars(plainText(first.text).replace(/\s+/gu, ' '), TITLE_TRIM);
+	return w.trim() === '' ? null : w;
 }
 
 /**
- * [note] as a note when it is a list (type list, made when Notes had lists of their own; NoteTitle.kt listAsNote): its
- * items as they are, under its title as a "# heading", which the note's name then follows. A title taken from the
- * items adds no heading: the name is taken from the text, as any note's. Anything else is left as it is.
+ * The title a note named [title], with the text [before], takes as its text becomes [body]: the leading H1 of [body],
+ * unless the note was renamed away from the H1 it had (a name chosen over the heading stays); null when [body] starts
+ * with no H1, or the name stays.
  */
-export function listAsNote<T extends Pick<Note, 'title' | 'type' | 'body'>>(note: T): T {
-	if (note.type !== 'list') return note;
-	const title = note.title.trim();
-	const heading = title !== '' && !hasAutoTitle(note);
-	const body = heading ? [`# ${title}`, note.body.replace(/^\n+|\n+$/g, '')].filter((s) => s.trim() !== '').join('\n\n') : note.body;
-	return { ...note, type: 'note', body, title: autoTitle('note', body) };
+export function followedH1(title: string, before: string, body: string): string | null {
+	const h1 = leadingH1Title(body);
+	if (h1 == null) return null;
+	const was = leadingH1Title(before);
+	return was == null || title.trim() === was ? h1 : null;
+}
+
+/** Whether [note]'s title is the one its text gives it: such a title follows the text. */
+export function hasAutoTitle(note: Pick<Note, 'title' | 'body'>): boolean {
+	return note.title === autoTitle(note.body);
 }
 
 /**
  * The line of the "# heading" the title is taken from, or null: shown as the title, the note's page and card don't
  * show it again under it.
  */
-export function titleHeadingLine(note: Pick<Note, 'title' | 'type' | 'body'>): number | null {
-	if (note.type === 'list' || !hasAutoTitle(note)) return null;
+export function titleHeadingLine(note: Pick<Note, 'title' | 'body'>): number | null {
+	if (!hasAutoTitle(note)) return null;
 	if (note.body.length > 4000) {
 		// only the first heading can be the one a title comes from
 		const r = titleRegion(note.body);
@@ -323,25 +246,12 @@ export function titleHeadingLine(note: Pick<Note, 'title' | 'type' | 'body'>): n
 }
 
 /**
- * Where a note's #tags and &project are written: its title and text; a bookmark's in its notes under the site's
- * paragraph, and in its title only when the user wrote one (NoteViewModel.commitNote on Android).
- */
-export function writtenText(note: Pick<Note, 'title' | 'type' | 'body'>): { title: string; body: string } {
-	const bookmark = note.type === 'bookmark' && readBookmark(note.body) != null;
-	return {
-		title: bookmark && hasAutoTitle(note) ? '' : note.title,
-		body: bookmark ? bookmarkNotes(note.body) : note.body
-	};
-}
-
-/**
  * The tags a note is listed under: its own, and the #tags written in it (Note.filterTags on Android). A note settled
  * here has them all among its own; one from a backup may not yet, and gets them when it is restored.
  */
-export function filterTags(note: Pick<Note, 'title' | 'type' | 'body' | 'tags'>): string[] {
-	const written = writtenText(note);
+export function filterTags(note: Pick<Note, 'title' | 'body' | 'tags'>): string[] {
 	const seen = new Set<string>();
-	return [...note.tags, ...noteTags(`${written.title} ${written.body}`)].filter((t) => {
+	return [...note.tags, ...noteTags(`${note.title} ${note.body}`)].filter((t) => {
 		const k = t.toLowerCase();
 		if (seen.has(k)) return false;
 		seen.add(k);

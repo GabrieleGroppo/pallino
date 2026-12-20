@@ -65,13 +65,11 @@ export async function fireworks(page: Page) {
 	await expect(page.locator('html')).toHaveAttribute('data-colour', 'extra');
 }
 
-/** The card of a space in Spaces, opened. */
+/** Open one space's settings from the Spaces folder. */
 export async function openSpace(page: Page, name: string) {
 	await page.goto('/spaces');
 	const card = page.getByRole('article', { name, exact: true });
-	const head = card.getByRole('button', { name: new RegExp(`^${name}`) });
-	await expect(head).toBeVisible();
-	if ((await head.getAttribute('aria-expanded')) !== 'true') await head.click();
+	await page.getByRole('link', { name, exact: true }).click();
 	await expect(card.getByLabel('Space name')).toBeVisible();
 	return card;
 }
@@ -80,7 +78,7 @@ export async function openSpace(page: Page, name: string) {
 const noteLock = (page: Page) => page.getByRole('button', { name: /^(Unlock to write|Lock: read only)$/ });
 
 /**
- * The open note to be written in (since the phone's 0.22 a note opens written, Live; a list or a bookmark opens locked):
+ * The open note to be written in (since the phone's 0.22 a note opens written, Live, unless it was locked):
  * unlocked, its text there.
  */
 export async function unlockNote(page: Page) {
@@ -103,4 +101,9 @@ export async function markdownMode(page: Page) {
 	await page.getByRole('button', { name: 'More', exact: true }).click();
 	await page.getByRole('menuitemradio', { name: /^Markdown/ }).click();
 	await expect(page.locator('.cm-content')).toBeVisible();
+}
+
+/** Switches the main Tasks view from the view bar. */
+export async function showTasksAs(page: Page, view: 'List' | 'Board' | 'Calendar' | 'Timeline') {
+	await page.getByRole('group', { name: 'Task view' }).getByRole('button', { name: view }).click();
 }

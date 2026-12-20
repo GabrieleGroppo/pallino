@@ -1,49 +1,25 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import { page } from '$app/state';
-	import { shell } from '$lib/ui/context';
+	import { ALL } from '$lib/ui/navigation';
 	import { phone } from '$lib/ui/phone.svelte';
-	import Icon from './Icon.svelte';
-	import MoreMenu from './MoreMenu.svelte';
+	import WorkspaceBar from '$lib/ui/shell/WorkspaceBar.svelte';
 
-	/**
-	 * The top of a page, on the frame: its title, its [actions], the [tabs] of its views, and [rows] of more chips. On a
-	 * phone a bar over it has the side menu's button, the [actions], Search and the ⋯, in the same places on every page:
-	 * the ⋯ has what the page has [more], then the places a phone has no other way to (the bar at the bottom has Tasks and
-	 * Notes, the side menu the spaces). The big title under it goes out of the way as the list scrolls ([collapsed]), and
-	 * the bar has it then, small.
-	 */
 	let {
 		title,
 		subtitle = '',
-		collapsed = false,
 		lead,
 		tabs,
 		actions,
-		rows,
-		more = []
+		rows
 	}: {
 		title: string;
 		subtitle?: string;
-		collapsed?: boolean;
 		lead?: Snippet;
 		tabs?: Snippet;
 		actions?: Snippet;
 		rows?: Snippet;
-		/** What the page has in a phone's ⋯, before the places. */
-		more?: MenuItem[];
 	} = $props();
-
-	type MenuItem = { label: string; icon: string; href?: string; onclick?: () => void };
-
-	const { menu, openSearch } = shell();
-
-	const PLACES: MenuItem[] = [
-		{ label: 'Pomodoro', icon: 'tomato', href: '/pomodoro' },
-		{ label: 'Trash', icon: 'trash', href: '/trash' }
-	];
-	/** A phone's ⋯: the page's, then the places but the one it is. */
-	const overflow = $derived([...more, ...PLACES.filter((p) => p.href !== page.url.pathname && !more.some((m) => m.label === p.label))]);
 
 	// on a phone the tabs scroll: the one chosen comes into sight
 	let tabsEl = $state<HTMLDivElement>();
@@ -65,16 +41,18 @@
 	{/if}
 {/snippet}
 
-<header class="head" class:collapsed>
-	{#if phone.current}
+<WorkspaceBar scope={ALL} section="home" utility={page.url.pathname.split('/')[1]} />
+
+<header class="head">
+	{#if phone.current && !lead}
 		<div class="appbar">
-			<button class="round" aria-label="Menu" aria-haspopup="dialog" aria-expanded={menu.open} onclick={() => (menu.open = !menu.open)}><Icon name="menu" size={22} /></button>
-			<span class="small" aria-hidden={!collapsed}>{title}</span>
+			<div class="small">
+				<h1>{title}</h1>
+				{#if subtitle}<p>{subtitle}</p>{/if}
+			</div>
 			{@render pageActions()}
-			<button class="round" aria-label="Search" onclick={() => openSearch()}><Icon name="search" size={22} /></button>
-			{#if overflow.length > 0}<MoreMenu items={overflow} />{/if}
 		</div>
-	{/if}
+	{:else}
 	<div class="fold">
 		<div class="top" class:with-lead={lead}>
 			{#if lead}{@render lead()}{/if}
@@ -85,6 +63,7 @@
 			{#if !phone.current}{@render pageActions()}{/if}
 		</div>
 	</div>
+	{/if}
 	{#if tabs}
 		<div class="bar">
 			<div class="tabs scroll-row" role="group" aria-label="Views" bind:this={tabsEl}>{@render tabs()}</div>
@@ -162,64 +141,34 @@
 		gap: 8px;
 		padding: 0 20px;
 	}
-	.round {
-		width: 44px;
-		height: 44px;
-		border: 0;
-		border-radius: 50%;
-		background: var(--frame-strong);
-		color: var(--frame-title);
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		flex: none;
-	}
-	.round:hover {
-		background: var(--frame-strong-hover);
-	}
-	/* the title, once the big one is out of the way */
+	/* a phone's title, in its bar: one line, the subtitle smaller under it */
 	.small {
 		flex: 1;
 		min-width: 0;
-		padding: 0 6px;
+		padding: 0 4px;
+		display: flex;
+		flex-direction: column;
+		justify-content: center;
+	}
+	.small h1 {
+		font-family: inherit;
 		font-size: 20px;
-		line-height: 1.35;
+		line-height: 1.3;
 		font-weight: 700;
-		color: var(--frame-title);
+		letter-spacing: 0;
+		padding: 0;
+	}
+	.small p {
+		font-size: 12.5px;
+		line-height: 1.3;
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
-		opacity: 0;
-		transform: translateY(6px);
-		transition:
-			opacity 0.16s ease,
-			transform 0.22s ease;
-	}
-	.collapsed .small {
-		opacity: 1;
-		transform: none;
 	}
 	@media (max-width: 860px) {
 		.head {
-			padding: calc(10px + var(--safe-top)) 0 18px;
+			padding: 10px 0 12px;
 			gap: 0;
-		}
-		/* the title's room closes from the bottom, its words fading as they go */
-		.fold {
-			display: grid;
-			grid-template-rows: 1fr;
-			transition:
-				grid-template-rows 0.22s ease,
-				opacity 0.16s ease;
-		}
-		.collapsed .fold {
-			grid-template-rows: 0fr;
-			opacity: 0;
-			visibility: hidden;
-			transition:
-				grid-template-rows 0.22s ease,
-				opacity 0.16s ease,
-				visibility 0s 0.22s;
 		}
 		.top {
 			min-height: 0;
@@ -228,10 +177,6 @@
 			align-items: flex-start;
 			padding: 10px 20px 4px 24px;
 			gap: 12px;
-		}
-		.collapsed .top {
-			padding-top: 0;
-			padding-bottom: 0;
 		}
 		.head :global(.lead) {
 			flex: none;
@@ -271,11 +216,7 @@
 			flex: none;
 		}
 		.bar {
-			padding-top: 14px;
-			transition: padding-top 0.22s ease;
-		}
-		.collapsed .bar {
-			padding-top: 10px;
+			padding-top: 12px;
 		}
 		.tabs {
 			padding: 0 20px;

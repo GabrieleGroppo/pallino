@@ -11,6 +11,7 @@
 		label,
 		onclose,
 		width = 560,
+		radius = undefined,
 		plain = false,
 		full = false,
 		tone = undefined,
@@ -20,6 +21,7 @@
 		label: string;
 		onclose: () => void;
 		width?: number;
+		radius?: number;
 		plain?: boolean;
 		full?: boolean;
 		/** The colour the content starts with (a space's header): the sheet's handle is on it. */
@@ -88,6 +90,7 @@
 	class:full
 	class:dragging={drag != null}
 	style:--width={`${width}px`}
+	style:--radius={radius != null ? `${radius}px` : undefined}
 	style:--drag={drag ? `${drag}px` : undefined}
 	oncancel={() => {
 		// Esc (or a phone's Back): told at once, not a moment after with the close event; asked for again right away
@@ -123,7 +126,7 @@
 		max-height: calc(100vh - 48px);
 		padding: 0;
 		border: 0;
-		border-radius: 28px;
+		border-radius: var(--radius, 28px);
 		background: var(--elevated);
 		color: var(--text);
 		box-shadow: 0 24px 64px rgba(0, 0, 0, 0.45);

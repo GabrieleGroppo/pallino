@@ -62,8 +62,8 @@ describe('task data', () => {
 
 describe('note data', () => {
 	it('header only, over what came; an unknown type is a note, three tags at most', () => {
-		const data = writeNoteData({ type: 'list', pinned: true, archived: false, tags: ['a'], createdAt: '2026-10-01T08:00:00Z' }, { color: 'blue' });
-		expect(data).toEqual({ color: 'blue', schema: 1, type: 'list', pinned: true, archived: false, tags: ['a'], created_at: '2026-10-01T08:00:00Z' });
+		const data = writeNoteData({ type: 'template', pinned: true, archived: false, tags: ['a'], createdAt: '2026-10-01T08:00:00Z' }, { color: 'blue' });
+		expect(data).toEqual({ color: 'blue', schema: 1, type: 'template', pinned: true, archived: false, tags: ['a'], created_at: '2026-10-01T08:00:00Z' });
 		expect(readNoteData({ type: 'drawing', tags: ['a', 'b', 'c', 'd'], pinned: 1, created_at: 'never' })).toEqual({
 			type: 'note',
 			pinned: false,

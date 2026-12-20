@@ -1,7 +1,7 @@
 import type { TaskId } from '$lib/data/ids';
 import type { Task } from '$lib/data/tasks/Task';
 import type { LocalDate } from '$lib/logic/time';
-import { withTaskCore } from '../add/activeCore.svelte';
+import { taskCore } from '../core/sharedCore';
 import { childrenOf, descendantsOf, indexChildren } from './tasks';
 
 /**
@@ -19,27 +19,26 @@ export function completeOccurrence(tasks: Task[], id: TaskId, today: LocalDate, 
 	const targets = byParent ? descendantsOf(tasks, id, byParent).reverse() : [];
 	targets.push(root);
 
-	return withTaskCore(({ recurrence }) => {
-		const changed = new Map<TaskId, Task>();
-		for (const t of targets) {
-			if (t.done) continue;
-			if (!t.recurrence) {
-				changed.set(t.id, { ...t, done: true, started: false });
-				continue;
-			}
-			const plan = recurrence.complete(t.recurrence, t.day ?? today, today, t.habit);
-			changed.set(t.id, {
-				...reopen(t, plan.day),
-				recurrence: { ...t.recurrence, anchorDay: plan.anchorDay },
-				habit: plan.habit
-			});
-			const children = byParent ? byParent.get(t.id) ?? [] : childrenOf(tasks, t.id);
-			for (const child of children) {
-				plan.resetChild(child.day, child.recurrence != null, date => changed.set(child.id, reopen(child, date)));
-			}
+	const { recurrence } = taskCore();
+	const changed = new Map<TaskId, Task>();
+	for (const t of targets) {
+		if (t.done) continue;
+		if (!t.recurrence) {
+			changed.set(t.id, { ...t, done: true, started: false });
+			continue;
 		}
-		return [...changed.values()];
-	});
+		const plan = recurrence.complete(t.recurrence, t.day ?? today, today, t.habit);
+		changed.set(t.id, {
+			...reopen(t, plan.day),
+			recurrence: { ...t.recurrence, anchorDay: plan.anchorDay },
+			habit: plan.habit
+		});
+		const children = byParent ? byParent.get(t.id) ?? [] : childrenOf(tasks, t.id);
+		for (const child of children) {
+			plan.resetChild(child.day, child.recurrence != null, date => changed.set(child.id, reopen(child, date)));
+		}
+	}
+	return [...changed.values()];
 }
 
 function reopen(t: Task, day: LocalDate | null): Task {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ProjectId, SpaceId } from '$lib/data/ids';
 import { atTime, dateOf, timeOfDay } from '$lib/logic/time';
-import { TaskParse } from './TaskLanguage';
+import { kotlinCore } from '../core/kotlinCore';
 import { MAX_RESPONSE_CHARS, parseTidy, reading, readingJson, spaceJson, tidyInput, type TaskReading, type TaskTidyRequest } from './TaskTidyProtocol';
 import { Tidied, readingOf } from './Tidied';
 
@@ -124,21 +124,21 @@ describe('TaskTidyProtocol', () => {
 describe('Tidied.textOnAdd', () => {
 	const sid = 'p' as SpaceId;
 	const rules = (written: string): TaskReading => {
-		const parse = new TaskParse(written, now);
+		const parse = kotlinCore.parse(written, now);
 		return { ...readingOf(parse.toTask(sid)), space: 'Personal', project: parse.projectToken };
 	};
 	const text = (written: string, ai: (r: TaskReading) => TaskReading, aiSpace: SpaceId | null = null, aiProject: ProjectId | null = null) => {
 		const r = rules(written);
 		return new Tidied(written, r, ai(r), aiSpace, aiProject).textOnAdd(now);
 	};
-	const read = (t: string) => readingOf(new TaskParse(t, now).toTask(sid));
+	const read = (t: string) => readingOf(kotlinCore.parse(t, now).toTask(sid));
 
 	it('keeps the marks where they agree as they were written, after the AI title', () => {
 		expect(text('devo ritirare il pane domani alle 7', (r) => ({ ...r, title: 'Ritira il pane' }))).toBe('Ritira il pane domani alle 7');
 		const written = 'comprare il latte #spesa @anna ~15m ;stasera ogni lunedì';
 		const tidied = text(written, (r) => ({ ...r, title: 'Compra il latte' }));
 		expect(tidied).toBe('Compra il latte #spesa @anna ~15m ;stasera ogni lunedì');
-		expect(new TaskParse(tidied, now).toTask(sid)).toEqual({ ...new TaskParse(written, now).toTask(sid), title: 'Compra il latte' });
+		expect(kotlinCore.parse(tidied, now).toTask(sid)).toEqual({ ...kotlinCore.parse(written, now).toTask(sid), title: 'Compra il latte' });
 	});
 
 	it('writes what the AI reads otherwise as the bar shortcuts write it', () => {
@@ -189,7 +189,7 @@ describe('Tidied.textOnAdd', () => {
 
 describe('Tidied.applyTo', () => {
 	const sid = 'p' as SpaceId;
-	const task = new TaskParse('comprare il regalo per lunedì', now).toTask(sid);
+	const task = kotlinCore.parse('comprare il regalo per lunedì', now).toTask(sid);
 	const rules = { ...readingOf(task), space: 'Personal' };
 
 	it('only retitles where they agree, and keeps what was written', () => {

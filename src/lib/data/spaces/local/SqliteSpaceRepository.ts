@@ -35,6 +35,8 @@ export class SqliteSpaceRepository implements SpaceRepository {
 		if (spaces.length >= MAX_SPACES) return { kind: 'tooMany' };
 		const space: Space = { id: newSpaceId(), name: freeSpaceName(name.trim() || 'New space', spaces.map((s) => s.name)), palette, prompt: '', people: [] };
 		await this.store.write(spaceStatements(space, spaces.length));
+		// The caller can open the returned id immediately, including from the existing Spaces page.
+		await this.store.spaces.current();
 		return { kind: 'added', space };
 	}
 

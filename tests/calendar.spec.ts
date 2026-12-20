@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
-import { addTasks, start, TODAY } from './helpers';
+import { CALENDAR_ENABLED } from '../src/lib/ui/navigation';
+import { addTasks, showTasksAs, start, TODAY } from './helpers';
 
 /** Half past ten of the design's day (Wednesday 4 November 2026), on a computer: Tasks as the calendar. */
 async function open(page: Page) {
@@ -14,31 +15,53 @@ async function open(page: Page) {
 		'Gym 9/11 at 7pm ~1h every week',
 		'Report 10/11 by 12/11'
 	);
-	await page.getByRole('group', { name: 'Show tasks as' }).getByRole('button', { name: 'Calendar' }).click();
+	await showTasksAs(page, 'Calendar');
 	await expect(page.locator('[data-ready="true"]')).toBeVisible();
 }
 
 const day = (page: Page, label: string) => page.getByRole('gridcell', { name: label, exact: true });
 
+test('while the calendar is off, a computer shows Tasks as a list or a board, and the calendar\'s addresses as the list', async ({ page }) => {
+	test.skip(CALENDAR_ENABLED);
+	await page.clock.install({ time: new Date(`${TODAY}T10:30:00`) });
+	await start(page, false);
+	const views = page.getByRole('group', { name: 'Task view' });
+	await expect(views.getByRole('button')).toHaveText(['List', 'Board']);
+	for (const view of ['calendar', 'timeline']) {
+		await page.goto(`/tasks?view=${view}&today=${TODAY}`);
+		await expect(page).toHaveTitle('Tasks · Pallino');
+		await expect(views.getByRole('button', { name: 'List' })).toHaveAttribute('aria-pressed', 'true');
+		await expect(page.getByRole('grid', { name: 'Month' })).toHaveCount(0);
+	}
+	// V goes from the list to the board and back, never to a calendar
+	await page.keyboard.press('v');
+	await expect(views.getByRole('button', { name: 'Board' })).toHaveAttribute('aria-pressed', 'true');
+	await page.keyboard.press('v');
+	await expect(views.getByRole('button', { name: 'List' })).toHaveAttribute('aria-pressed', 'true');
+});
+
 test.describe('Calendar', () => {
+	test.skip(!CALENDAR_ENABLED, 'Calendar temporarily disabled');
 	test('a computer shows Tasks as a list, a board or a calendar, the header as tall in each', async ({ page }) => {
 		await page.clock.install({ time: new Date(`${TODAY}T10:30:00`) });
 		await start(page, false);
-		const views = page.getByRole('group', { name: 'Show tasks as' });
+		const views = page.getByRole('group', { name: 'Task view' });
 		await expect(views.getByRole('button')).toHaveText(['List', 'Board', 'Calendar']);
-		const head = page.locator('header.head');
+		const head = page.locator('header.task-header');
 		const height = (await head.boundingBox())!.height;
-		await views.getByRole('button', { name: 'Calendar' }).click();
+		await showTasksAs(page, 'Calendar');
 		await expect(page).toHaveTitle('Calendar · Pallino');
 		await expect(page.getByRole('heading', { name: 'November 2026', level: 1 })).toBeVisible();
 		// the row under the title has the two calendars only
-		await expect(page.getByRole('group', { name: 'Views' }).getByRole('button')).toHaveText(['Month', 'Week']);
+		await expect(page.getByRole('group', { name: 'Calendar range' }).getByRole('button')).toHaveText(['Month', 'Week']);
 		expect(Math.abs((await head.boundingBox())!.height - height)).toBeLessThanOrEqual(1);
 		// the timeline's address (a bookmark, G D) is the calendar on a computer
 		await page.goto(`/timeline?today=${TODAY}`);
-		await expect(views.getByRole('button', { name: 'Calendar' })).toHaveAttribute('aria-pressed', 'true');
+		await expect(page).toHaveTitle('Calendar · Pallino');
 		// V goes on to the list
 		await page.keyboard.press('v');
+		await expect(page).not.toHaveTitle('Calendar · Pallino');
+		await expect(page.locator('[data-column]')).toHaveCount(0);
 		await expect(views.getByRole('button', { name: 'List' })).toHaveAttribute('aria-pressed', 'true');
 	});
 
@@ -63,15 +86,15 @@ test.describe('Calendar', () => {
 		await expect(page.getByRole('heading', { name: 'November 2026', level: 1 })).toBeVisible();
 	});
 
-	test('a task clicked opens beside the calendar, with an edge of its colour; Esc lets it go', async ({ page }) => {
+	test('a task clicked opens in the centre dialog; Esc lets it go', async ({ page }) => {
 		await open(page);
 		const thesis = day(page, 'Wed 4 Nov').getByRole('button', { name: /^Thesis/ });
 		await thesis.click();
 		await expect(page).toHaveURL(/task=/);
-		await expect(page.getByRole('complementary', { name: 'Task details' }).getByRole('article', { name: 'Thesis' })).toBeVisible();
+		await expect(page.getByRole('dialog', { name: 'Thesis' }).getByRole('article', { name: 'Thesis' })).toBeVisible();
 		await expect(thesis).toHaveAttribute('aria-pressed', 'true');
 		await page.keyboard.press('Escape');
-		await expect(page.getByRole('complementary', { name: 'Task details' })).toHaveCount(0);
+		await expect(page.getByRole('dialog', { name: 'Thesis' })).toHaveCount(0);
 		await expect(page).not.toHaveURL(/task=/);
 	});
 
@@ -102,11 +125,11 @@ test.describe('Calendar', () => {
 
 	test('the week by the hour: a task dragged to another hour, a click on an empty one writes a task there', async ({ page }) => {
 		await open(page);
-		await page.getByRole('group', { name: 'Views' }).getByRole('button', { name: 'Week' }).click();
+		await page.getByRole('group', { name: 'Calendar range' }).getByRole('button', { name: 'Week' }).click();
 		await expect(page.getByText('Mon 2 Nov – Sun 8 Nov · 4 to do')).toBeVisible();
 		// kept after a reload
 		await page.reload();
-		await expect(page.getByRole('group', { name: 'Views' }).getByRole('button', { name: 'Week' })).toHaveAttribute('aria-pressed', 'true');
+		await expect(page.getByRole('group', { name: 'Calendar range' }).getByRole('button', { name: 'Week' })).toHaveAttribute('aria-pressed', 'true');
 		const cols = page.locator('.col');
 		await expect(cols).toHaveCount(7);
 		// what has no time is at the top of its day

@@ -1,4 +1,3 @@
-import { bookmarkNotes, readBookmark } from '$lib/logic/notes/bookmarks';
 import { pictureName } from '$lib/logic/notes/noteImages';
 import { shownPicture } from './pictures';
 import { calloutLook } from '$lib/logic/notes/callouts';
@@ -69,10 +68,6 @@ table { border-collapse: collapse; font-size: 0.9em; min-width: 60%; break-insid
 th { background: #ececf1; font-weight: 700; }
 th, td { padding: 4px 10px; border-bottom: 1px solid #d6d6de; vertical-align: top; }
 .footnote { font-size: 0.85em; color: #33333c; border-top: 1px solid #d6d6de; padding-top: 5px; }
-.bookmark { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border-radius: 10px; background: #f1f1f5; break-inside: avoid; }
-.bookmark img { max-width: 100%; max-height: 200px; object-fit: cover; border-radius: 8px; }
-.bookmark .b-title { font-weight: 700; font-size: 1.1em; }
-.bookmark .b-url { font-size: 0.85em; color: #4a4a55; }
 .b { font-weight: 700; } .i { font-style: italic; } .u { text-decoration: underline; } .s { text-decoration: line-through; }
 .u.s { text-decoration: underline line-through; }
 .hl { background: #ffe07a; color: #1b1b21; padding: 0 2px; border-radius: 2px; }
@@ -236,10 +231,9 @@ function blockNode(b: DrawnBlock, diagrams: Diagrams): HTMLElement | null {
 const hasMath = (b: DrawnBlock) =>
 	b.kind === 'Math' || [b.segs, ...(b.lines ?? []), ...(b.table ? [...b.table.header, ...b.table.rows.flat()] : [])].some((segs) => segs.some((s) => s.math));
 
-/** The note as an article: a list's title, the bookmark's site, then its blocks. */
+/** The note as an article: its blocks. */
 async function noteNodes(note: PrintableNote): Promise<HTMLElement> {
-	const bookmark = note.type === 'bookmark' ? readBookmark(note.body) : null;
-	const parsed = parseNote(bookmark ? bookmarkNotes(note.body) : note.body);
+	const parsed = parseNote(note.body);
 	const refs = referencesOf(parsed);
 	const blocks = parsed.blocks.map((b) => drawBlock(b, refs));
 	if (blocks.some(hasMath)) await formulasReady().catch(() => undefined);
@@ -250,24 +244,7 @@ async function noteNodes(note: PrintableNote): Promise<HTMLElement> {
 	}
 
 	const article = el('article', 'note');
-	// a note is its text, its first heading leading (since the phone's 0.20); a list has its title over its items
-	if (note.type === 'list') article.append(el('h1', 'title', note.title), el('hr', 'title-rule'));
-	if (bookmark) {
-		const box = el('div', 'bookmark');
-		if (bookmark.imageUrl) {
-			const img = el('img');
-			img.src = bookmark.imageUrl;
-			img.alt = '';
-			img.referrerPolicy = 'no-referrer';
-			box.append(img);
-		}
-		const link = el('a', 'b-url', bookmark.url);
-		link.href = bookmark.url;
-		box.append(el('span', 'b-title', bookmark.title));
-		if (bookmark.description) box.append(el('span', 'b-desc', bookmark.description));
-		box.append(link);
-		article.append(box);
-	}
+	// a note is its text, its first heading leading (since the phone's 0.20)
 	for (const b of blocks) {
 		const node = blockNode(b, diagrams);
 		if (node) article.append(node);

@@ -5,6 +5,7 @@
 	import { durationLabel } from '$lib/logic/tasks/durations';
 	import { recurrenceLabel } from '$lib/logic/tasks/recurrence';
 	import { prioMarks } from '$lib/logic/tasks/TaskLanguage';
+	import SpaceIcon from '$lib/ui/spaces/SpaceIcon.svelte';
 	import Icon from '$lib/ui/components/Icon.svelte';
 	import { spaceStyle } from '$lib/ui/theme/palettes';
 	import type { BoardCard, BoardGroup } from './taskBoard';
@@ -84,7 +85,7 @@
 	</div>
 	{#if t.desc}<div class="desc">{t.desc.split('\n')[0]}</div>{/if}
 	<div class="meta">
-		{#if card.showSpace && group !== 'space'}<span class="space"><span class="dot"></span>{card.space.name}</span>{/if}
+		{#if card.showSpace && group !== 'space'}<span class="space"><SpaceIcon space={card.space} size={14} />{card.space.name}</span>{/if}
 		{#if card.projectName}<span class="space"><Icon name={card.projectIcon} size={14} />{card.projectName}</span>{/if}
 		{#if when}<span class:late={!t.done && t.day != null && t.day < today}><Icon name={t.time ? 'clock' : 'calendar'} size={14} />{when}</span>{/if}
 		{#if t.durationMinutes}<span><Icon name="hourglass" size={14} />{durationLabel(t.durationMinutes)}</span>{/if}
@@ -237,13 +238,6 @@
 	.space {
 		color: var(--ink);
 		font-weight: 500;
-	}
-	.dot {
-		width: 8px;
-		height: 8px;
-		border-radius: 50%;
-		background: var(--main);
-		flex: none;
 	}
 	.prio {
 		color: var(--text);

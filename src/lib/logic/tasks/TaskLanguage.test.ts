@@ -1,12 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { SpaceId } from '$lib/data/ids';
 import { atTime, dateOf, timeOfDay } from '$lib/logic/time';
-import { webCore } from '../add/TaskCore';
-import { kotlinCore } from '../add/kotlinCore';
-import { dateWordLabel, dayOffset, formatTime, italianTime, prioLabel, projectKey, projectNameFrom, projectTokenAtCursor, personTokenAtCursor } from './TaskLanguage';
-import { nextOccurrence, parseRecurrence, recurrence } from './recurrence';
-import { findDuration, durationLabel } from './durations';
-import { parseReminder, reminderLabel, timeOf } from './reminders';
+import { kotlinCore as core } from '../core/kotlinCore';
+import { dayOffset, formatTime, prioLabel, projectKey, projectNameFrom, projectTokenAtCursor, personTokenAtCursor } from './TaskLanguage';
+import { recurrence } from './recurrence';
+import { durationLabel } from './durations';
+import { reminderLabel, timeOf } from './reminders';
 
 /* Cases from the Kotlin tests (TaskLanguageTest, ItalianTest, RecurrenceTest, ReminderTest): same input, same task. */
 
@@ -14,10 +13,9 @@ import { parseReminder, reminderLabel, timeOf } from './reminders';
 const today = dateOf(2026, 11, 4);
 const now = atTime(today, timeOfDay(12));
 const sid = 's' as SpaceId;
-const parsers = describe.each([webCore, kotlinCore]);
 const inDays = (n: number) => today + n;
 
-parsers('$name TaskParse', (core) => {
+describe('TaskParse', () => {
 	const parse = (s: string) => core.parse(s, now);
 	const text = 'Call the notary tomorrow at 5pm by friday !!! #docs';
 
@@ -100,8 +98,8 @@ parsers('$name TaskParse', (core) => {
 		expect(t.time).toBe('5:00 PM');
 		expect(t.deadline).toBe(inDays(dayOffset('venerdì', today)));
 		expect(t.prio).toBe(1);
-		expect(italianTime(5, null, null)).toBe('17:00');
-		expect(italianTime(5, null, 'mattina')).toBe('5:00');
+		expect(parse('Chiamare domani alle 5').time).toBe('17:00');
+		expect(parse('Chiamare domani alle 5 di mattina').time).toBe('5:00');
 		expect(parse('Palestra domani sera alle 8').toTask(sid).time).toBe('8:00 PM');
 	});
 
@@ -154,48 +152,52 @@ describe('time words', () => {
 describe('recurrence', () => {
 	it('skips missed dates and keeps the 31st', () => {
 		const monthly = { ...recurrence('Month'), anchorDay: 31 };
-		expect(nextOccurrence(monthly, dateOf(2026, 1, 31), dateOf(2026, 1, 31))).toBe(dateOf(2026, 2, 28));
-		expect(nextOccurrence(monthly, dateOf(2026, 2, 28), dateOf(2026, 2, 28))).toBe(dateOf(2026, 3, 31));
+		const { next } = core.recurrence;
+		expect(next(monthly, dateOf(2026, 1, 31), dateOf(2026, 1, 31))).toBe(dateOf(2026, 2, 28));
+		expect(next(monthly, dateOf(2026, 2, 28), dateOf(2026, 2, 28))).toBe(dateOf(2026, 3, 31));
 		const daily = recurrence('Day', 3);
-		expect(nextOccurrence(daily, dateOf(2026, 11, 1), dateOf(2026, 11, 8))).toBe(dateOf(2026, 11, 10));
+		expect(next(daily, dateOf(2026, 11, 1), dateOf(2026, 11, 8))).toBe(dateOf(2026, 11, 10));
 		const fromDone = recurrence('Day', 3, true);
-		expect(nextOccurrence(fromDone, dateOf(2026, 11, 1), dateOf(2026, 11, 8))).toBe(dateOf(2026, 11, 11));
+		expect(next(fromDone, dateOf(2026, 11, 1), dateOf(2026, 11, 8))).toBe(dateOf(2026, 11, 11));
 		// Friday 6 November → Monday 9
-		expect(nextOccurrence(recurrence('Weekday'), dateOf(2026, 11, 6), dateOf(2026, 11, 6))).toBe(dateOf(2026, 11, 9));
+		expect(next(recurrence('Weekday'), dateOf(2026, 11, 6), dateOf(2026, 11, 6))).toBe(dateOf(2026, 11, 9));
 	});
 
 	it('parses phrases', () => {
-		expect(parseRecurrence('every 2 weeks')?.rule.interval).toBe(2);
-		expect(parseRecurrence('ogni mese')?.rule.unit).toBe('Month');
-		expect(parseRecurrence('every! monday')).toBeNull();
-		expect(parseRecurrence('every 2 weekdays')).toBeNull();
+		const repeat = (s: string) => core.parse(s, now).recurrence;
+		expect(repeat('Run every 2 weeks')?.interval).toBe(2);
+		expect(repeat('Pagare ogni mese')?.unit).toBe('Month');
+		expect(repeat('Run every! monday')).toBeNull();
+		expect(repeat('Run every 2 weekdays')).toBeNull();
 	});
 });
 
 describe('durations and reminders', () => {
 	it('reads durations', () => {
-		expect(findDuration('Study ~1.5h')?.minutes).toBe(90);
-		expect(findDuration('Study ~45 min')?.minutes).toBe(45);
-		expect(findDuration('Study ~2 ore')?.minutes).toBe(120);
-		expect(findDuration('a~1h')).toBeNull();
+		const minutes = (s: string) => core.parse(s, now).durationMinutes;
+		expect(minutes('Study ~1.5h')).toBe(90);
+		expect(minutes('Study ~45 min')).toBe(45);
+		expect(minutes('Study ~2 ore')).toBe(120);
+		expect(minutes('a~1h')).toBeNull();
 		expect(durationLabel(90)).toBe('1 h 30 min');
 		expect(durationLabel(24 * 60)).toBe('1 day');
 	});
 
 	it('reads reminders', () => {
-		expect(parseReminder('30m', now)).toEqual({ kind: 'before', minutes: 30 });
-		expect(parseReminder('1d', now)).toEqual({ kind: 'before', minutes: 1440 });
-		expect(parseReminder('evening', now)).toEqual({ kind: 'at', time: atTime(today, timeOfDay(19)) });
+		const remind = (expr: string) => core.parse(`Call ;${expr}`, now).reminders;
+		expect(remind('30m')).toEqual([{ kind: 'before', minutes: 30 }]);
+		expect(remind('1d')).toEqual([{ kind: 'before', minutes: 1440 }]);
+		expect(remind('evening')).toEqual([{ kind: 'at', time: atTime(today, timeOfDay(19)) }]);
 		// 10am has gone by at noon: tomorrow's
-		expect(parseReminder('10am', now)).toEqual({ kind: 'at', time: atTime(today + 1, timeOfDay(10)) });
-		expect(parseReminder('domani alle 5', now)).toEqual({ kind: 'at', time: atTime(today + 1, timeOfDay(17)) });
+		expect(remind('10am')).toEqual([{ kind: 'at', time: atTime(today + 1, timeOfDay(10)) }]);
+		expect(remind('domani alle 5')).toEqual([{ kind: 'at', time: atTime(today + 1, timeOfDay(17)) }]);
 		expect(reminderLabel({ kind: 'before', minutes: 0 }, today)).toBe('At its time');
 		expect(reminderLabel({ kind: 'at', time: atTime(today + 1, timeOfDay(9)) }, today)).toBe('Tomorrow, 9:00 AM');
 	});
 });
 
 // what is left as written (BUGS.md of the app, D1–D14): a word Add can't read stays in the title, seen
-parsers('$name TaskParse leaves as written what it cannot read', (core) => {
+describe('TaskParse leaves as written what it cannot read', () => {
 	const task = (s: string) => core.parse(s, now).toTask(sid);
 
 	it('takes a day in figures that exists, with its year if written', () => {
@@ -212,8 +214,8 @@ parsers('$name TaskParse leaves as written what it cannot read', (core) => {
 		expect(task('Due by 29/02/2027').deadline).toBeNull();
 		// D13: a day gone this year is next year's, and its label says so
 		expect(task('Overdue thing 01/11').day).toBe(dateOf(2027, 11, 1));
-		expect(dateWordLabel('01/11', today)).toBe('Mon 1 Nov 2027');
-		expect(dateWordLabel('6/11', today)).toBe('Fri 6 Nov');
+		expect(core.parse('Overdue thing 01/11', now).dateVal).toBe('Mon 1 Nov 2027');
+		expect(core.parse('Thing 6/11', now).dateVal).toBe('Fri 6 Nov');
 	});
 
 	it('leaves an hour that is not one as text', () => {
@@ -223,8 +225,8 @@ parsers('$name TaskParse leaves as written what it cannot read', (core) => {
 		expect(task('Meet today at 12am').time).toBe('12:00 AM');
 		// D14: a reminder that isn't one isn't lost without a word
 		expect([task('BadRem ;18:75').title, task('BadRem ;18:75').reminders.length]).toEqual(['BadRem ;18:75', 0]);
-		expect(parseReminder('13pm', now)).toBeNull();
-		expect(parseReminder('31/02', now)).toBeNull();
+		expect(task('Call ;13pm').reminders).toEqual([]);
+		expect(task('Call ;31/02').reminders).toEqual([]);
 	});
 
 	it('takes an address for no person, and leaves location phrases in the title', () => {
@@ -251,7 +253,7 @@ parsers('$name TaskParse leaves as written what it cannot read', (core) => {
 	});
 });
 
-parsers('$name What Add reads, coloured, and written anew by its shortcuts (TaskParse.marks, with…)', (core) => {
+describe('What Add reads, coloured, and written anew by its shortcuts (TaskParse.marks, with…)', () => {
 	const parse = (s: string) => core.parse(s, now);
 	it('marks each thing read, without the spaces around it', () => {
 		const text = 'Call Ada tomorrow at 5pm !!! #work &thesis @luca ~30m';
@@ -290,7 +292,7 @@ parsers('$name What Add reads, coloured, and written anew by its shortcuts (Task
 });
 
 /* 0.27 (f242201): "@" only with nothing before it, "next monday" whole and never today, a day that doesn't exist. */
-parsers('$name Add, as on the phone since 0.27', (core) => {
+describe('Add, as on the phone since 0.27', () => {
 	const monday = atTime(dateOf(2026, 12, 14), timeOfDay(9));
 	const mondayDay = dateOf(2026, 12, 14);
 	const at = (s: string, m = monday) => core.parse(s, m);

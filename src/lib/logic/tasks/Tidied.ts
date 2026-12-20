@@ -4,8 +4,8 @@ import { DEFAULT_DAY_PARTS, type DayParts } from '$lib/data/settings/AppSettings
 import { sameSpaceName } from '$lib/data/spaces/Space';
 import type { NewTask } from '$lib/data/tasks/Task';
 import { dayOfMoment, weekdayName, type LocalDate, type LocalDateTime, type LocalTime } from '$lib/logic/time';
-import { parseTask } from '$lib/logic/add/activeCore.svelte';
-import type { ParsedTask } from '$lib/logic/add/TaskCore';
+import { parseTask } from '$lib/logic/core/sharedCore';
+import type { ParsedTask } from '$lib/logic/core/TaskCore';
 import { dateWordFor, formatTime, prioMarks, projectKey, type TaskMark } from './TaskLanguage';
 import { timeOf } from './reminders';
 import type { TaskReading } from './TaskTidyProtocol';

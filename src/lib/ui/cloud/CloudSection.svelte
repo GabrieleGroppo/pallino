@@ -147,7 +147,7 @@
 			</form>
 		{/if}
 		<p class="help">
-			Tasks, notes, lists, bookmarks, projects and spaces stay in step with the phone and with other computers. Everything stays here too: Pallino
+			Tasks, notes, projects and spaces stay in step with the phone and with other computers. Everything stays here too: Pallino
 			works offline, and what changes meanwhile goes when the network is back.
 		</p>
 	{:else}
@@ -258,25 +258,32 @@
 
 <style>
 	section {
-		max-width: 760px;
-		margin-bottom: 36px;
 		display: flex;
 		flex-direction: column;
 		gap: 12px;
+		padding: 20px 22px;
+		border: 1px solid var(--line);
+		border-radius: 12px;
+		background: var(--workspace-toolbar);
 	}
 	h2 {
 		margin: 0;
-		font-size: 20px;
+		font-size: 15px;
+		font-weight: 660;
+		letter-spacing: -.012em;
 		display: flex;
 		align-items: center;
 		gap: 8px;
+	}
+	.box {
+		padding: 22px 24px;
 	}
 	.box h2 {
 		font-size: 18px;
 	}
 	.who {
 		margin: 0;
-		font-size: 15px;
+		font-size: 14px;
 		display: flex;
 		flex-wrap: wrap;
 		gap: 4px 10px;
@@ -287,14 +294,15 @@
 	}
 	.help {
 		margin: 0;
-		font-size: 14px;
+		font-size: 13px;
+		line-height: 1.45;
 	}
 	.status {
 		margin: 0;
 		display: flex;
 		align-items: center;
 		gap: 8px;
-		font-size: 15px;
+		font-size: 14px;
 	}
 	.status[data-phase='failed'] {
 		color: var(--danger);
@@ -314,16 +322,19 @@
 		flex-direction: column;
 		gap: 6px;
 		font-size: 13px;
-		color: var(--faint);
+		color: var(--muted);
 		flex: 1;
 	}
 	input {
-		border: 1px solid transparent;
-		background: var(--chip);
-		border-radius: 12px;
-		padding: 10px 14px;
-		font-size: 15px;
+		border: 1px solid var(--line);
+		background: var(--surface);
+		border-radius: 9px;
+		padding: 9px 12px;
+		font-size: 14px;
 		color: var(--text);
+	}
+	input:focus {
+		border-color: var(--muted);
 	}
 	form.account,
 	form.box {
@@ -352,9 +363,13 @@
 	.seg button {
 		border: 1px solid var(--line);
 		background: var(--surface);
-		border-radius: 999px;
-		padding: 8px 16px;
-		font-weight: 500;
+		border-radius: 8px;
+		padding: 7px 13px;
+		font-size: 13px;
+		font-weight: 550;
+	}
+	.seg button:hover {
+		background: var(--chip);
 	}
 	.seg button[aria-selected='true'] {
 		background: var(--accent);
@@ -372,16 +387,16 @@
 	}
 	.secondary,
 	.primary {
-		height: 42px;
-		padding: 0 16px;
-		border-radius: 999px;
+		height: 37px;
+		padding: 0 13px;
+		border-radius: 8px;
 		border: 1px solid var(--line);
 		background: var(--surface);
 		display: inline-flex;
 		align-items: center;
-		gap: 8px;
-		font-weight: 500;
-		font-size: 15px;
+		gap: 7px;
+		font-weight: 560;
+		font-size: 13px;
 		color: var(--text);
 	}
 	.secondary:hover {
@@ -391,6 +406,9 @@
 		background: var(--accent);
 		border-color: var(--accent);
 		color: var(--on-accent);
+	}
+	.primary:hover {
+		opacity: 0.88;
 	}
 	.danger {
 		color: var(--danger);
@@ -402,13 +420,14 @@
 	.error {
 		margin: 0;
 		color: var(--danger);
-		font-size: 14px;
+		font-size: 13px;
 	}
 	.refused {
 		border: 1px solid var(--line);
-		border-radius: 12px;
+		border-radius: 9px;
+		background: var(--surface);
 		padding: 10px 14px;
-		font-size: 14px;
+		font-size: 13.5px;
 	}
 	.refused p {
 		margin: 0;
@@ -419,6 +438,15 @@
 	.refused ul {
 		margin: 6px 0 0;
 		padding-left: 22px;
+	}
+	@media (max-width: 700px) {
+		section {
+			padding: 16px;
+		}
+		input {
+			min-height: 44px;
+			font-size: 16px;
+		}
 	}
 	@media (max-width: 600px) {
 		.row2 {

@@ -1,5 +1,5 @@
 import type { NoteId, PlaceId, ProjectId, SpaceId } from '$lib/data/ids';
-import type { Note, NoteCount, NoteHeader, NoteType } from '$lib/data/notes/Note';
+import type { Note, NoteCount, NoteHeader } from '$lib/data/notes/Note';
 import type { Place } from '$lib/data/places/Place';
 import type { Project } from '$lib/data/projects/Project';
 import type { Space } from '$lib/data/spaces/Space';
@@ -98,9 +98,9 @@ export class LocalStore {
 		);
 		this.noteCounts = new LiveQuery(db, ['notes'], async () => {
 			const { rows } = await db.query(
-				"SELECT type, space_id, project_id, COUNT(*) FROM notes WHERE archived = 0 AND type != 'template' GROUP BY type, space_id, project_id"
+				"SELECT space_id, project_id, COUNT(*) FROM notes WHERE archived = 0 AND type != 'template' GROUP BY space_id, project_id"
 			);
-			return rows.map((r) => ({ type: r[0] as NoteType, space: r[1] as SpaceId, project: (r[2] as ProjectId | null) ?? null, count: Number(r[3]) }));
+			return rows.map((r) => ({ space: r[0] as SpaceId, project: (r[1] as ProjectId | null) ?? null, count: Number(r[2]) }));
 		});
 		this.edits = new LiveQuery(db, ['web_note_edits'], async () => {
 			const { rows } = await db.query('SELECT note_id, edited_at FROM web_note_edits');

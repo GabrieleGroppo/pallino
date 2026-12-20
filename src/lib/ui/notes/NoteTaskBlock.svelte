@@ -5,15 +5,27 @@
 	import { prioMarks } from '$lib/logic/tasks/TaskLanguage';
 	import { isOverdue } from '$lib/logic/tasks/tasks';
 	import Icon from '$lib/ui/components/Icon.svelte';
+	import { longPress, underHeld } from '$lib/ui/components/longPress';
 	import type { NoteTaskActions } from './noteTasks.svelte';
 
 	/**
 	 * A task in a note (ui/notes/NoteTaskBlock.kt), drawn as the task it is: its round box (done or not), its title,
 	 * and under it when it is due, its deadline, its priority and who it is for. [kept]: the title its line keeps, shown
 	 * when the task isn't here (deleted, or not come yet from Pallino Cloud). A click on the box ticks the task; on the
-	 * rest, opens it in its panel.
+	 * rest, goes to it. A right click (a long press on a phone) has its menu: open it, take it off the note, delete it.
 	 */
-	let { id, kept, actions, inPanel = false }: { id: TaskId; kept: string; actions: NoteTaskActions; /** In its panel: open there already. */ inPanel?: boolean } = $props();
+	let { id, kept, actions }: { id: TaskId; kept: string; actions: NoteTaskActions } = $props();
+
+	function onContextMenu(e: MouseEvent) {
+		if (e.shiftKey) return;
+		e.preventDefault();
+		e.stopPropagation();
+		if (e instanceof PointerEvent && e.pointerType === 'touch') return;
+		// the keyboard's menu key has no pointer: the menu goes under the block's start
+		const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+		const inside = e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
+		actions.menu(id, kept, inside ? e.clientX : r.left + 16, inside ? e.clientY : r.bottom);
+	}
 
 	const task = $derived(actions.task(id));
 	const done = $derived(task?.done === true);
@@ -30,7 +42,21 @@
 </script>
 
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions (the block's button is the title, the box its own) -->
-<div class="task-block" class:missing={!task} class:done data-task-block={id} onmousedown={(e) => e.preventDefault()}>
+<div
+	class="task-block"
+	class:missing={!task}
+	class:done
+	data-task-block={id}
+	onmousedown={(e) => e.preventDefault()}
+	oncontextmenu={onContextMenu}
+	use:longPress={{
+		selector: '[data-task-block]',
+		onpress: (held) => {
+			const { x, y } = underHeld(held);
+			actions.menu(id, kept, x, y);
+		}
+	}}
+>
 	<button
 		class="box"
 		role="checkbox"
@@ -46,10 +72,10 @@
 		<span class="title">{title}</span>
 		{#if !task}<span class="meta">Task not here</span>{:else if meta}<span class="meta" class:overdue>{meta}</span>{/if}
 	{/snippet}
-	{#if inPanel}
-		<div class="words still">{@render words()}</div>
+	{#if task}
+		<button class="words" aria-label={`Open task: ${title}`} onclick={() => actions.open(id)}>{@render words()}</button>
 	{:else}
-		<button class="words" aria-label={`Open task: ${title}`} onclick={() => actions.open(id, kept)}>{@render words()}</button>
+		<div class="words still">{@render words()}</div>
 	{/if}
 </div>
 
@@ -62,6 +88,7 @@
 		padding: 4px 12px 4px 0;
 		margin: 2px 0;
 		font-family: var(--note-font, inherit);
+		-webkit-touch-callout: none;
 		user-select: none;
 	}
 	.box {

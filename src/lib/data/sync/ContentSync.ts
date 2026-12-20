@@ -103,7 +103,6 @@ function batchTasks(all: PendingTask[], notes: Set<string>, room: number, budget
 
 export class ContentSync {
 	private running: Promise<SyncResult> | null = null;
-	private again = false;
 
 	constructor(
 		private readonly session: SessionPort,
@@ -124,11 +123,7 @@ export class ContentSync {
 	 * app's Mutex does.
 	 */
 	sync(): Promise<SyncResult> {
-		if (this.running) {
-			this.again = true;
-			return this.running.then(() => this.sync());
-		}
-		this.again = false;
+		if (this.running) return this.running.then(() => this.sync());
 		this.running = this.once().finally(() => {
 			this.running = null;
 		});

@@ -1,56 +1,53 @@
 <script lang="ts">
-	import { onDestroy, tick } from 'svelte';
+	import { onDestroy, tick, type Snippet } from 'svelte';
 	import { goto } from '$app/navigation';
 	import type { NoteId } from '$lib/data/ids';
-	import { bookmarkNotes, readBookmark } from '$lib/logic/notes/bookmarks';
-	import { removed, rewritten, type Embed } from '$lib/logic/notes/liveMarkdown';
-	import { linesOf, withList, type NoteList, type NoteListItem } from '$lib/logic/notes/noteLists';
 	import Icon from '$lib/ui/components/Icon.svelte';
 	import { shell } from '$lib/ui/context';
 	import { download } from '$lib/ui/download';
-	import { noteHref, sectionHref, taskHref } from '$lib/ui/navigation';
-	import { fillTemplateDates, noteDate, noteShortcuts, templateShortcut, type ShortcutChoice, type TemplateChoice } from '$lib/logic/notes/templates';
+	import { noteHref, taskHref } from '$lib/ui/navigation';
+	import { templateShortcut } from '$lib/logic/notes/templates';
 	import { first } from '$lib/data/Flow';
-	import { imageLine } from '$lib/logic/notes/noteImages';
 	import { phone } from '$lib/ui/phone.svelte';
-	import { providePictures } from './pictures';
 	import { spaceStyle } from '$lib/ui/theme/palettes';
 	import FormatBar from './FormatBar.svelte';
 	import NoteEditor from './NoteEditor.svelte';
-	import NotePreview from './NotePreview.svelte';
 	import NoteTimeline from './NoteTimeline.svelte';
 	import RenameDialog from './RenameDialog.svelte';
 	import { forgetPlaces, keepPlace, mark, placeIn, readPlace, type NotePlace } from './notePlace';
 	import { forgetModes, keepMode, readMode, type NoteMode, type Writing } from './noteModes';
 	import { outline, type OutlinePoint } from '$lib/logic/notes/outline';
-	import type { EditorPlace, FormatCommand, FormatState } from './codemirror';
-	import type { LiveHandlers } from './live';
+	import type { EditorPlace, FormatCommand } from './codemirror';
+	import { NoteWriting } from './NoteWriting.svelte';
+	import NoteShortcuts from './NoteShortcuts.svelte';
+	import NoteWritingPanels from './NoteWritingPanels.svelte';
 	import { printNote } from './printNote';
 	import { NoteViewModel } from './NoteViewModel.svelte';
 	import NoteHistoryDialog from '$lib/ui/cloud/NoteHistoryDialog.svelte';
 	import ConfirmDialog from '$lib/ui/components/ConfirmDialog.svelte';
-	import { projectIconName } from '$lib/ui/projects/projectIcons';
 	import type { TaskId } from '$lib/data/ids';
 	import { capTags, type Task } from '$lib/data/tasks/Task';
-	import { parseTask } from '$lib/logic/add/activeCore.svelte';
+	import { parseTask } from '$lib/logic/core/sharedCore';
 	import { plainText } from '$lib/logic/notes/NoteLanguage';
 	import { TASK_REF_OPEN, taskLinesIn, taskRefOf, withRefsAsTodos, withTaskBlockAt, withTaskLines, withoutRef } from '$lib/logic/notes/noteTaskRefs';
 	import { dayOfMoment } from '$lib/logic/time';
 	import { celebrateDone } from '$lib/ui/components/celebrate';
 	import { ALL } from '$lib/ui/navigation';
 	import { NoteTaskLookup, provideNoteTasks, type NoteTaskActions } from './noteTasks.svelte';
-	import NoteTaskPanel from './NoteTaskPanel.svelte';
+	import ContextMenu, { type ContextMenuState } from '$lib/ui/components/ContextMenu.svelte';
 	import AttachTaskDialog from './AttachTaskDialog.svelte';
 
 	let {
 		id,
 		onback,
+		header,
 		startEditing = false
 	}: {
 		id: NoteId;
 		/** The cursor in its text at once: a note just made. */
 		startEditing?: boolean;
 		onback: () => void;
+		header: Snippet<[actions: Snippet, back: () => void]>;
 	} = $props();
 
 	const { app, toast, openAdd } = shell();
@@ -58,20 +55,17 @@
 	const vm = new NoteViewModel(app, id);
 	onDestroy(() => void vm.dispose());
 	const s = $derived(vm.uiState);
-	// its pictures come from its space on Pallino Cloud, when this browser hasn't them
-	const pictures = providePictures(app, () => s.note?.space ?? null);
 
 	/*
 	 * How the note is shown (NotesScreen.kt since 0.22): it opens drawn and ready to be written in, Live, or locked (only
-	 * read, where its to-dos can still be ticked), as it was left in this browser; lists and bookmarks open locked. The
-	 * lock at the top switches; ⋯ has Preview, Live and Markdown. Locked, it is the same editor drawn as Live, only read
-	 * (codemirror.ts, live.ts): the two look alike by being one, and the lock keeps the place. A bookmark's locked view
-	 * is its card and its notes (NotePreview).
+	 * read, where its to-dos can still be ticked), as it was left in this browser. The lock at the top switches. The menu offers
+	 * Preview, Live and Markdown. Locked, it is the same editor drawn as Live, only read (codemirror.ts, live.ts): the two
+	 * look alike by being one, and the lock keeps the place.
 	 */
 	let mode = $state<NoteMode | null>(null);
 	$effect(() => {
 		const n = s.note;
-		if (n && mode == null) mode = startEditing ? { ...readMode(id, n.type), locked: false } : readMode(id, n.type);
+		if (n && mode == null) mode = startEditing ? { ...readMode(id), locked: false } : readMode(id);
 	});
 	const editing = $derived(mode != null && !mode.locked);
 	const writing = $derived<Writing>(mode?.writing ?? 'live');
@@ -98,9 +92,8 @@
 		if (!mode) return;
 		const wasEditing = editing;
 		if (locked && editing) settle();
-		// unlocked to write: a bookmark's editor comes where the cursor was left; a note's is there, where it was read
-		if (!locked && !editing && s.note?.type === 'bookmark') startEditingHere();
-		else if (!locked) autofocus = true;
+		// unlocked to write: the editor is there, where it was read
+		if (!locked) autofocus = true;
 		mode = { locked, writing: w };
 		keepMode(id, mode);
 		if (!locked && editor) {
@@ -179,8 +172,8 @@
 			// what the editor took (Ctrl F's panel closed) is done
 			if (e.defaultPrevented) return;
 			if (menuOpen) menuOpen = false;
-			// Leave the text first. A second Escape returns to the list.
-			else if (inEditor) (document.activeElement as HTMLElement | null)?.blur();
+			// Leave the text or title first. A second Escape returns to the list.
+			else if (inEditor || target.classList.contains('note-title')) (document.activeElement as HTMLElement | null)?.blur();
 			else if (!inField) void back();
 			return;
 		}
@@ -204,12 +197,6 @@
 		}
 	}
 
-	// ---- the shortcuts after "@" (ui/NoteShortcuts.kt): the dates, and the templates by name ----
-	let templates = $state.raw<TemplateChoice[]>([]);
-	const stopTemplates = app.notes.observeNoteHeaders().subscribe((all) => {
-		templates = all.filter((n) => n.type === 'template').map((n) => ({ id: n.id, title: n.title, space: n.space, hasText: n.preview.trim() !== '' }));
-	});
-	onDestroy(stopTemplates);
 	let editor = $state<{
 		replace(from: number, to: number, insert: string): void;
 		goTo(line: number): void;
@@ -220,54 +207,11 @@
 		search(): void;
 		focusInSight(): void;
 	}>();
-	/** What the cursor is in, for the bar. */
-	let formatting = $state.raw<FormatState>({ line: 'text', marks: [] });
-	// ---- pictures: chosen, pasted or dropped, each on its own line where the cursor is (NotesScreen.kt, pickPicture) ----
-	let adding = $state(false);
-	async function addPictures(files: File[]) {
-		if (adding) return;
-		adding = true;
-		let unread = 0;
-		try {
-			for (const f of files) {
-				const picture = await app.attachments.addImage(f).catch(() => null);
-				if (picture && editing) editor?.format({ insert: imageLine(picture.file) });
-				else if (!picture) unread++;
-			}
-		} finally {
-			adding = false;
-		}
-		if (unread > 0) toast(unread === 1 ? 'Couldn’t add that picture' : `Couldn’t add ${unread} pictures`);
-	}
-	let shortcuts = $state.raw<{ from: number; to: number; choices: ShortcutChoice[] } | null>(null);
-	function onCursor(before: string | null, head: number) {
-		const found = before == null ? null : noteShortcuts(before, templates, (id) => s.spaces.find((sp) => sp.id === id)?.name);
-		shortcuts = found ? { from: head - before!.length + found.start, to: head, choices: found.choices } : null;
-	}
-	async function pick(c: ShortcutChoice) {
-		const at = shortcuts;
-		if (!at) return;
-		const now = app.clock.now();
-		let insert: string;
-		if ('date' in c) insert = noteDate(c.date, now);
-		else {
-			const template = await first(app.notes.observeNote(c.template as NoteId));
-			if (!template) return;
-			// its "@date" and "@datetime" become today's
-			insert = fillTemplateDates(template.body, now);
-		}
-		shortcuts = null;
-		editor?.replace(at.from, at.to, insert);
-	}
-
-	// ---- a table drawn whole in Live, in its editor (EmbedPanel), coming down from the top ----
-	/** The part open in its editor. */
-	let panel = $state.raw<{ embed: Embed } | null>(null);
 	// ---- tasks in the note (0.25): a task's block is the task itself, ticked and opened from the note ----
 	const lookup = new NoteTaskLookup(app);
 	onDestroy(() => lookup.destroy());
-	/** The task open in its panel, from its block, and the title its line keeps. */
-	let taskPanel = $state.raw<{ id: TaskId; kept: string } | null>(null);
+	/** The menu of a task's block: open it, take it off the note, delete it. */
+	let taskMenu = $state.raw<ContextMenuState | null>(null);
 	const noteTasks: NoteTaskActions = {
 		task: (t) => lookup.byId.get(t),
 		today: () => dayOfMoment(app.clock.now()),
@@ -277,8 +221,32 @@
 			if (!was.done) celebrateDone(was.prio);
 			void app.tasks.toggle(t);
 		},
-		open: (t, kept) => (taskPanel = { id: t, kept })
+		open: (t) => void goto(taskHref(ALL, t)),
+		menu: (t, kept, x, y) => {
+			const task = lookup.byId.get(t);
+			taskMenu = {
+				x,
+				y,
+				label: `Task: ${task?.title ?? kept}`,
+				items: [
+					...(task ? [{ label: 'Open', icon: 'expand', onclick: () => noteTasks.open(t) }] : []),
+					{ label: 'Take off the note', icon: 'close', onclick: () => writeText(withoutRef(textHere().text, t)) },
+					...(task ? [{ kind: 'rule' as const }, { label: 'Delete task', icon: 'trash', danger: true, onclick: () => void deleteTask(task) }] : [])
+				]
+			};
+		}
 	};
+
+	/** Deletes [t] (to the trash, with its subtasks) and its blocks in the note; Undo brings back both. */
+	async function deleteTask(t: Task) {
+		const text = textHere().text;
+		writeText(withoutRef(text, t.id));
+		const entry = await app.tasks.deleteTree(t.id);
+		toast(`Deleted “${t.title}”`, async () => {
+			if (entry) await app.trash.restore(entry);
+			writeText(text);
+		});
+	}
 	provideNoteTasks(noteTasks);
 
 	/** The text as it is, and where the cursor is: the editor's when it is open, else the note's end. */
@@ -299,6 +267,7 @@
 	function putTask(t: Task, at: number, fresh: boolean) {
 		const n = s.note;
 		if (!n || n.type === 'template') return;
+		if (t.space !== n.space || (t.projectId ?? null) !== (n.projectId ?? null)) return;
 		const [next, end] = withTaskBlockAt(textHere().text, at, t.id, t.title);
 		writeText(next, end);
 		if (fresh) void app.tasks.update({ ...t, noteId: n.id, tags: capTags([...t.tags, ...n.tags]) });
@@ -346,43 +315,20 @@
 		writeText(next, Math.min(Math.max(end, 0), next.length));
 	}
 
-	const live: LiveHandlers = {
-		open: (embed) => (panel = { embed }),
-		list: (list) => {
-			listFromWriting = writingNow;
-			listPanel = list;
-		},
+	// ---- the editor's mechanics, the same as Add's (NoteWriting): "@", pictures, a table's and a list's panels ----
+	// its pictures come from its space on Pallino Cloud, when this browser hasn't them
+	const w = new NoteWriting({
+		app,
+		editor: () => editor,
+		text: () => s.body,
+		space: () => s.note?.space ?? null,
+		spaceName: (id) => s.spaces.find((sp) => sp.id === id)?.name,
+		canInsert: () => editing,
+		writingNow: () => writingNow,
 		tasks: noteTasks,
-		pictures
-	};
-	/** What the part's editor wrote, in the text: one step for Ctrl Z, the cursor in the text again. */
-	function fromPanel(source: string | null, info = '') {
-		const p = panel;
-		panel = null;
-		if (!p || !editor) return;
-		const text = s.body;
-		const next = source == null ? removed(p.embed, text) : rewritten(p.embed, text, source, info);
-		if (next === text) return editor.focus();
-		editor.edit(next);
-		if (source == null) toast('Deleted', () => editor?.edit(text));
-	}
-
-	// ---- a list, from the button beside it in Live, in its panel (ListPanel), coming down from the top ----
-	let listPanel = $state.raw<NoteList | null>(null);
-	/** The text was being written when the panel opened: the cursor goes back in it. */
-	let listFromWriting = false;
-	/** What the list's panel made of its items, in the text: one step for Ctrl Z, the cursor by the words it was by. */
-	function fromListPanel(items: NoteListItem[], doneLast: boolean) {
-		const list = listPanel;
-		listPanel = null;
-		if (!list || !editor) return;
-		const text = s.body;
-		// the text changed under the panel: the list is not where it was
-		const unchanged = text.length >= list.end && text.slice(list.start, list.end) === linesOf(list).join('\n');
-		const next = unchanged ? withList(text, list, items, doneLast) : text;
-		if (next !== text) editor.edit(next, undefined, listFromWriting);
-		else if (listFromWriting) editor.focus();
-	}
+		toast
+	});
+	onDestroy(w.watchTemplates());
 
 	// ---- where the note was left: it opens there, to read and to write (notePlace.ts) ----
 	// svelte-ignore state_referenced_locally (a pane is made again for another note: see {#key})
@@ -407,21 +353,6 @@
 	function here(): NotePlace | null {
 		return place ? placeIn(place, s.body.split('\n')) : null;
 	}
-	/** Where the preview opens. A bookmark's notes are only a part of its text: they open at their start. */
-	function previewStart(): number {
-		const p = s.note?.type === 'bookmark' ? null : here();
-		if (!p || p.top === 0) return 0;
-		// an empty line between two blocks: the one after it
-		const lines = s.body.split('\n');
-		let top = p.top;
-		while (top < lines.length - 1 && lines[top].trim() === '') top++;
-		return top;
-	}
-	function onPreviewPlace(top: number, bottom: number) {
-		seen = { top, bottom };
-		if (s.note?.type === 'bookmark') return;
-		if (place ? place.top !== top : top > 0) keep({ line: place?.line ?? top, column: place?.column ?? 0, mark: place?.mark ?? mark(s.body.split('\n')[top] ?? ''), top });
-	}
 	function onEditorPlace(p: EditorPlace) {
 		seen = { top: p.top, bottom: p.bottom };
 		keep({ line: p.line, column: p.column, top: p.top, mark: mark(p.words) });
@@ -443,7 +374,7 @@
 	});
 	function startEditingHere() {
 		const p = here();
-		if (s.note?.type === 'bookmark' || !p) editorStart = p;
+		if (!p) editorStart = p;
 		else if (p.line >= seen.top && (seen.bottom === 0 || p.line <= seen.bottom)) editorStart = { ...p, top: seen.top };
 		else editorStart = { line: seen.top, column: 0, top: seen.top };
 		started = true;
@@ -489,10 +420,9 @@
 
 	// ---- the timeline of a long note, on the computer ----
 	let points = $state.raw<OutlinePoint[]>([]);
-	let preview = $state<{ goTo(line: number, smooth?: boolean): void }>();
 	$effect(() => {
 		const body = s.body;
-		if (phone.current || s.note?.type === 'bookmark') {
+		if (phone.current) {
 			points = [];
 			return;
 		}
@@ -509,16 +439,9 @@
 		};
 	});
 	function goTo(line: number) {
-		if (editor) editor.goTo(line);
-		else preview?.goTo(line);
+		editor?.goTo(line);
 	}
 
-	const bookmark = $derived(s.note?.type === 'bookmark' ? readBookmark(s.body) : null);
-	/*
-	 * A list made when lists were a kind of their own opens as a note: its text written in Live, its title its name
-	 * (⋯ → Rename), as a note renamed. It stays a list in the data, for the phone that still has them.
-	 */
-	const KINDS = { note: 'note', list: 'note', bookmark: 'bookmark', template: 'template' } as const;
 	const hint = 'Start writing…';
 	const MODES: { locked: boolean; writing: Writing; name: string; what: string; icon: 'lock' | 'eye' | 'edit' }[] = [
 		{ locked: true, writing: 'live', name: 'Preview', what: 'Read only, locked', icon: 'lock' },
@@ -533,6 +456,111 @@
 	{#if s.edited}<span class="edited">{s.edited}</span>{/if}
 {/snippet}
 
+{#snippet commands()}
+	{#if s.note && mode}
+		<!-- locked, the note is only read: nothing written by a click that meant to select -->
+		<button
+			class="round"
+			class:on={!editing}
+			aria-pressed={!editing}
+			aria-label={editing ? 'Lock: read only' : 'Unlock to write'}
+			title={editing ? 'Lock: read only' : 'Unlock to write (E)'}
+			onclick={() => choose(editing)}><Icon name={editing ? 'unlock' : 'lock'} size={20} /></button
+		>
+		<div class="menu-wrap">
+			<button
+				class="round"
+				aria-label="More"
+				title="Note options"
+				aria-haspopup="menu"
+				aria-expanded={menuOpen}
+				onclick={() => {
+					if (!menuOpen && editing) settle();
+					menuOpen = !menuOpen;
+				}}><Icon name="chevronDown" size={18} /></button
+			>
+			{#if menuOpen}
+				<div class="menu" role="menu">
+					{#if s.note.type !== 'template'}
+						<div class="first">
+							<button role="menuitem" onclick={async () => { menuOpen = false; const archive = !s.note!.archived; if (await vm.archive(archive)) toast(!archive ? 'Back from the archive' : 'Archived'); }}
+								><Icon name="archive" size={18} />{s.note.archived ? 'Unarchive' : 'Archive'}</button
+							>
+						</div>
+					{/if}
+					<!-- how the note is shown: read (the lock), written rendered, written as Markdown -->
+					<div class="modes" role="group" aria-label="Show as">
+						{#each MODES as m (m.name)}
+							{@const on = m.locked ? !editing : editing && writing === m.writing}
+							<button role="menuitemradio" aria-checked={on} onclick={() => choose(m.locked, m.locked ? writing : m.writing)}
+								><Icon name={m.icon} size={18} /><span class="mode-words"><span class="mode-name">{m.name}</span><span class="mode-what">{m.what}</span></span
+								>{#if on}<Icon name="check" size={18} />{/if}</button
+							>
+						{/each}
+					</div>
+					<!-- its name: the file it is saved as, what Search and its tasks call it; never over its text -->
+					<button
+						role="menuitem"
+						onclick={() => {
+							menuOpen = false;
+							renaming = true;
+						}}><Icon name="edit" size={18} />Rename</button
+					>
+					{#if s.linkedTasks > 0}
+						<button role="menuitem" onclick={() => goto(`/tasks?note=${id}`)}><Icon name="tasks" size={18} />{s.linkedTasks} {s.linkedTasks === 1 ? 'task' : 'tasks'}</button>
+					{/if}
+					{#if s.note.type !== 'template'}
+						<button role="menuitem" onclick={saveAsTemplate}><Icon name="copy" size={18} />Save as template</button>
+					{/if}
+					<button role="menuitem" onclick={() => exportAs('md')}><Icon name="download" size={18} />Save as Markdown</button>
+					<button role="menuitem" onclick={() => exportAs('pallino')}><Icon name="download" size={18} />Save as .pallino</button>
+					<button role="menuitem" title="Ctrl P" onclick={exportPdf}><Icon name="printer" size={18} />Export as PDF…</button>
+					{#if versionsOn}
+						<button
+							role="menuitem"
+							onclick={() => {
+								menuOpen = false;
+								historyOpen = true;
+							}}><Icon name="history" size={18} />History…</button
+						>
+					{/if}
+					{#if s.projects.length > 0}
+						<label class="move"
+							><span>Project</span><select
+								aria-label="Project"
+								value={s.note.projectId ?? ''}
+								onchange={(e) => {
+									vm.setProject((e.currentTarget.value || null) as never);
+									menuOpen = false;
+								}}
+							>
+								<option value="">No project</option>
+								{#each s.projects as p (p.id)}<option value={p.id}>{p.name}</option>{/each}
+							</select></label
+						>
+					{/if}
+					{#if s.spaces.length > 1}
+						<label class="move"
+							><span>Move to</span><select
+								value={s.note.space}
+								onchange={(e) => {
+									vm.moveTo(e.currentTarget.value as never);
+									menuOpen = false;
+								}}
+							>
+								{#each s.spaces as sp (sp.id)}<option value={sp.id}>{sp.name}</option>{/each}
+							</select></label
+						>
+					{/if}
+					<button role="menuitem" class="danger" onclick={() => ((menuOpen = false), (confirmDelete = true))}><Icon name="trash" size={18} />Delete</button>
+				</div>
+			{/if}
+		</div>
+	{/if}
+{/snippet}
+
+{@render header(commands, back)}
+
 {#if s.loaded && s.missing}
 	<article class="pane missing">
 		<p>This note isn't here any more.</p>
@@ -545,121 +573,9 @@
 		class:edge={!phone.current}
 		data-quiet=""
 		style={spaceStyle(s.space)}
-		aria-label={s.note.title}
+		aria-label={s.title || s.note.title}
 	>
-		<div class="bar">
-				<button class="round" aria-label="Back to notes" title="Back (Esc)" onclick={back}><Icon name="back" /></button>
-			<a class="crumb" href={sectionHref('notes', { space: s.note.space, project: s.note.projectId })}>
-				<span class="dot"></span><span class="crumb-name">{s.space?.name ?? ''}</span>{#if s.project}<Icon name="chevronRight" size={14} /><Icon name={projectIconName(s.project.icon)} size={14} /><span class="crumb-name">{s.project.name}</span>{/if}{#if s.note.type === 'template'}<span class="crumb-kind">· Template</span>{:else if s.note.archived}<span class="crumb-kind">· Archived</span>{/if}
-			</a>
-			<!-- locked, the note is only read: nothing written by a click that meant to select -->
-			<button
-				class="round push"
-				class:on={!editing}
-				aria-pressed={!editing}
-				aria-label={editing ? 'Lock: read only' : 'Unlock to write'}
-				title={editing ? 'Lock: read only' : 'Unlock to write (E)'}
-				onclick={() => choose(editing)}><Icon name={editing ? 'unlock' : 'lock'} size={20} /></button
-			>
-			<div class="menu-wrap">
-				<button
-					class="round"
-					aria-label="More"
-					aria-expanded={menuOpen}
-					onclick={() => {
-						if (!menuOpen && editing) settle();
-						menuOpen = !menuOpen;
-					}}><Icon name="more" /></button
-				>
-				{#if menuOpen}
-					<div class="menu" role="menu">
-						{#if s.note.type !== 'template'}
-							<!-- first, as on the phone (0.23): pinned at the top of Notes, or to the archive -->
-							<div class="first" role="group" aria-label="Pin and archive">
-								<!-- an archived note isn't pinned while it is in the archive (its pin waits for it) -->
-								{#if !s.note.archived}
-									<button
-										role="menuitem"
-										onclick={() => {
-											menuOpen = false;
-											vm.togglePin();
-										}}><Icon name="pin" size={18} />{s.note.pinned ? 'Unpin' : 'Pin'}</button
-									>
-								{/if}
-								<button role="menuitem" onclick={async () => { menuOpen = false; const archive = !s.note!.archived; if (await vm.archive(archive)) toast(!archive ? 'Back from the archive' : 'Archived'); }}
-									><Icon name="archive" size={18} />{s.note.archived ? 'Unarchive' : 'Archive'}</button
-								>
-							</div>
-						{/if}
-						<!-- how the note is shown: read (the lock), written rendered, written as Markdown -->
-						<div class="modes" role="group" aria-label="Show as">
-							{#each MODES as m (m.name)}
-								{@const on = m.locked ? !editing : editing && writing === m.writing}
-								<button role="menuitemradio" aria-checked={on} onclick={() => choose(m.locked, m.locked ? writing : m.writing)}
-									><Icon name={m.icon} size={18} /><span class="mode-words"><span class="mode-name">{m.name}</span><span class="mode-what">{m.what}</span></span
-									>{#if on}<Icon name="check" size={18} />{/if}</button
-								>
-							{/each}
-						</div>
-						<!-- its name: the file it is saved as, what Search and its tasks call it; never over its text -->
-						<button
-							role="menuitem"
-							onclick={() => {
-								menuOpen = false;
-								renaming = true;
-							}}><Icon name="edit" size={18} />Rename</button
-						>
-						{#if s.linkedTasks > 0}
-							<button role="menuitem" onclick={() => goto(`/tasks?note=${id}`)}><Icon name="tasks" size={18} />{s.linkedTasks} {s.linkedTasks === 1 ? 'task' : 'tasks'}</button>
-						{/if}
-						{#if s.note.type !== 'template'}
-							<button role="menuitem" onclick={saveAsTemplate}><Icon name="copy" size={18} />Save as template</button>
-						{/if}
-						<button role="menuitem" onclick={() => exportAs('md')}><Icon name="download" size={18} />Save as Markdown</button>
-						<button role="menuitem" onclick={() => exportAs('pallino')}><Icon name="download" size={18} />Save as .pallino</button>
-						<button role="menuitem" title="Ctrl P" onclick={exportPdf}><Icon name="printer" size={18} />Export as PDF…</button>
-						{#if versionsOn}
-							<button
-								role="menuitem"
-								onclick={() => {
-									menuOpen = false;
-									historyOpen = true;
-								}}><Icon name="history" size={18} />History…</button
-							>
-						{/if}
-						{#if s.projects.length > 0}
-							<label class="move"
-								><span>Project</span><select
-									aria-label="Project"
-									value={s.note.projectId ?? ''}
-									onchange={(e) => {
-										vm.setProject((e.currentTarget.value || null) as never);
-										menuOpen = false;
-									}}
-								>
-									<option value="">No project</option>
-									{#each s.projects as p (p.id)}<option value={p.id}>{p.name}</option>{/each}
-								</select></label
-							>
-						{/if}
-						{#if s.spaces.length > 1}
-							<label class="move"
-								><span>Move to</span><select
-									value={s.note.space}
-									onchange={(e) => {
-										vm.moveTo(e.currentTarget.value as never);
-										menuOpen = false;
-									}}
-								>
-									{#each s.spaces as sp (sp.id)}<option value={sp.id}>{sp.name}</option>{/each}
-								</select></label
-							>
-						{/if}
-						<button role="menuitem" class="danger" onclick={() => ((menuOpen = false), (confirmDelete = true))}><Icon name="trash" size={18} />Delete</button>
-					</div>
-				{/if}
-			</div>
-		</div>
+
 
 		{#if s.saveFailed}
 			<div class="template" role="alert">
@@ -681,59 +597,60 @@
 			style:--pad-left={around ? `${around.left}px` : null}
 			style:--pad-right={around ? `${around.right}px` : null}
 		>
-			{#if editing || !bookmark}
-				<!-- locked, the note's view to read (.preview), the same editor -->
-				<div class="write" class:preview={!editing} data-scroller>
-					<div class="meta">{@render edited()}</div>
-					<div
-						class="text"
-						onfocusin={() => (writingNow = true)}
-						onfocusout={(e) => {
-							// the text left (not for the bar over it, nor the part's editor): what is written settles
-							if (e.relatedTarget instanceof Node && e.currentTarget.closest('.pane')?.contains(e.relatedTarget)) return;
-							writingNow = false;
-							if (!panel && !listPanel) settle();
-						}}
-					>
-						<NoteEditor
-							bind:this={editor}
-							text={s.body}
-							onchange={(t) => vm.setBody(t)}
-							placeholder={hint}
-							oncursor={onCursor}
-							start={editorStart}
-							onplace={onEditorPlace}
-							onformat={(f) => (formatting = f)}
-							onpictures={addPictures}
-							live={writing === 'live' || !editing ? live : null}
-							editable={editing}
-							{autofocus}
-						/>
-					</div>
+			<!-- locked, the note's view to read (.preview), the same editor -->
+			<div class="write" class:preview={!editing} data-scroller>
+				<div class="meta">
+					{#if !s.leadingH1}
+						{#if editing}
+							<input
+								class="note-title"
+								type="text"
+								aria-label="Note title"
+								maxlength="120"
+								value={s.title}
+								placeholder={s.textTitle}
+								oninput={(e) => vm.setTitle(e.currentTarget.value)}
+								onblur={() => vm.commitTitle()}
+								onkeydown={(e) => {
+									if (e.key === 'Enter') {
+										e.preventDefault();
+										vm.commitTitle();
+										editor?.focus();
+									}
+								}}
+							/>
+						{:else}
+							<span class="note-title">{s.title}</span>
+						{/if}
+					{/if}
+					{@render edited()}
 				</div>
-			{:else}
-				<NotePreview
-					bind:this={preview}
-					start={previewStart()}
-					onplace={onPreviewPlace}
-					body={bookmark ? bookmarkNotes(s.body) : s.body}
-					ontodo={bookmark ? undefined : (line) => vm.toggleTodo(line)}
+				<div
+					class="text"
+					onfocusin={() => (writingNow = true)}
+					onfocusout={(e) => {
+						// the text left (not for the bar over it, nor the part's editor): what is written settles
+						if (e.relatedTarget instanceof Node && e.currentTarget.closest('.pane')?.contains(e.relatedTarget)) return;
+						writingNow = false;
+						if (!w.panel && !w.listPanel) settle();
+					}}
 				>
-					{#snippet head()}
-						<div class="head" class:bare={!bookmark}>
-							{@render edited()}
-							{#if bookmark}
-								<a class="bookmark" href={bookmark.url} target="_blank" rel="noopener noreferrer nofollow">
-									{#if bookmark.imageUrl}<img src={bookmark.imageUrl} alt="" referrerpolicy="no-referrer" />{/if}
-									<span class="b-title">{bookmark.title}</span>
-									{#if bookmark.description}<span class="b-desc">{bookmark.description}</span>{/if}
-									<span class="b-url"><Icon name="link" size={14} />{bookmark.url}</span>
-								</a>
-							{/if}
-						</div>
-					{/snippet}
-				</NotePreview>
-			{/if}
+					<NoteEditor
+						bind:this={editor}
+						text={s.body}
+						onchange={(t) => vm.setBody(t)}
+						placeholder={hint}
+						oncursor={w.onCursor}
+						start={editorStart}
+						onplace={onEditorPlace}
+						onformat={(f) => (w.formatting = f)}
+						onpictures={w.addPictures}
+						live={writing === 'live' || !editing ? w.live : null}
+						editable={editing}
+						{autofocus}
+					/>
+				</div>
+			</div>
 		</div>
 
 		{#if points.length > 0}<NoteTimeline {points} top={seen.top} onpick={goTo} />{/if}
@@ -742,64 +659,26 @@
 		{#if editing}
 			<!-- the bar under the text, as in the middle of the window as it is (--shift) -->
 			<div class="foot editing" style:--shift={around ? `${(around.left - around.right) / 2}px` : null}>
-				{#if shortcuts}
-					<div class="shortcuts" role="toolbar" aria-label="Shortcuts">
-						{#each shortcuts.choices as c (c.label)}
-							<!-- the editor keeps the focus: a click doesn't take it -->
-							<button onmousedown={(e) => e.preventDefault()} onclick={() => void pick(c)}>{c.label}</button>
-						{/each}
-					</div>
-				{/if}
+				{#if w.shortcuts}<div class="shortcuts"><NoteShortcuts writing={w} /></div>{/if}
 				<div class="format">
-					<FormatBar state={formatting} busy={adding} oncommand={(c) => editor?.format(c)} onpictures={addPictures} ontasks={s.note.type === 'template' ? undefined : onTasks} />
+					<FormatBar state={w.formatting} busy={w.adding} oncommand={(c) => editor?.format(c)} onpictures={w.addPictures} ontasks={s.note.type === 'template' ? undefined : onTasks} />
 				</div>
 			</div>
 		{/if}
 	</article>
 {/if}
 
-{#if panel}
-	<!-- a table's editor, loaded when one is opened -->
-	{#await import('$lib/ui/notes/EmbedPanel.svelte') then { default: EmbedPanel }}
-		{#key panel}
-			<EmbedPanel embed={panel.embed} ondone={(source, info) => fromPanel(source, info)} ondelete={() => fromPanel(null)} />
-		{/key}
-	{/await}
-{/if}
+<NoteWritingPanels writing={w} />
 
-{#if listPanel}
-	<!-- a list's panel, loaded when one is opened -->
-	{#await import('$lib/ui/notes/ListPanel.svelte') then { default: ListPanel }}
-		{#key listPanel}
-			<ListPanel list={listPanel} ondone={fromListPanel} />
-		{/key}
-	{/await}
-{/if}
+<ContextMenu menu={taskMenu} onclose={() => (taskMenu = null)} />
 
-{#if taskPanel}
-	{@const p = taskPanel}
-	<NoteTaskPanel
-		id={p.id}
-		kept={p.kept}
-		actions={noteTasks}
-		onclose={() => (taskPanel = null)}
-		onopen={() => {
-			const task = p.id;
-			taskPanel = null;
-			void goto(taskHref(ALL, task));
-		}}
-		ontakeoff={() => {
-			const task = p.id;
-			taskPanel = null;
-			writeText(withoutRef(textHere().text, task));
-		}}
-	/>
-{/if}
-
-{#if attachAt != null}
+{#if attachAt != null && s.note}
 	{@const at = attachAt}
+	{@const note = s.note}
 	<AttachTaskDialog
-		tasks={[...lookup.byId.values()].filter((t) => !textHere().text.includes(`${TASK_REF_OPEN}${t.id}|`))}
+		tasks={[...lookup.byId.values()].filter(
+			(t) => t.space === note.space && (t.projectId ?? null) === (note.projectId ?? null) && !textHere().text.includes(`${TASK_REF_OPEN}${t.id}|`)
+		)}
 		today={dayOfMoment(app.clock.now())}
 		onclose={() => {
 			attachAt = null;
@@ -815,8 +694,8 @@
 
 {#if renaming && s.note}
 	<RenameDialog
-		kind={KINDS[s.note.type]}
-		name={s.autoTitle ? '' : s.note.title}
+		kind={s.note.type}
+		name={s.autoTitle ? '' : s.title}
 		fromText={s.textTitle}
 		template={s.note.type === 'template'}
 		onclose={() => (renaming = false)}
@@ -842,34 +721,8 @@
 <style>
 	.shortcuts {
 		grid-area: shortcuts;
-		justify-self: center;
-		max-width: 100%;
-		display: flex;
-		gap: 6px;
-		overflow-x: auto;
-		padding: 6px;
-		border-radius: 20px;
-		background: var(--float);
-		box-shadow: var(--shadow-float);
-		scrollbar-width: thin;
-	}
-	.shortcuts button {
-		flex: none;
-		border: 0;
-		border-radius: 16px;
-		height: 32px;
-		padding: 0 12px;
-		background: rgba(255, 255, 255, 0.16);
-		color: inherit;
-		font: inherit;
-		font-size: 14px;
-		cursor: pointer;
-	}
-	.shortcuts button:hover {
-		background: rgba(255, 255, 255, 0.26);
-	}
-	:global(:root[data-colour='low']) .shortcuts button {
-		background: color-mix(in srgb, var(--neutral-container) 88%, var(--text));
+		display: grid;
+		min-width: 0;
 	}
 	.template {
 		display: flex;
@@ -918,7 +771,7 @@
 		background: var(--main);
 		color: #fff;
 		/* the text goes to the bottom edge, under what floats there */
-		padding: 22px 28px 0;
+		padding: 0 28px;
 		--pad-x: 28px;
 		--float: color-mix(in srgb, var(--main) 78%, black);
 		--foot: 112px;
@@ -944,61 +797,19 @@
 		gap: 16px;
 		background: var(--frame-deep);
 	}
-	.bar {
-		display: flex;
-		align-items: center;
-		gap: 10px;
-	}
 	.round {
-		width: 44px;
-		height: 44px;
-		border-radius: 50%;
+		width: 34px;
+		height: 34px;
+		border-radius: 7px;
 		border: 0;
-		background: rgba(0, 0, 0, 0.17);
-		color: #fff;
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		flex: none;
+		background: transparent;
+		color: var(--muted);
+		display: grid;
+		place-items: center;
 	}
-	.round:hover {
-		background: rgba(0, 0, 0, 0.27);
-	}
-	.round.on {
-		background: #fff;
-		color: var(--main);
-	}
-	.push {
-		margin-left: auto;
-	}
-	.crumb {
-		height: 40px;
-		padding: 0 16px;
-		border-radius: 999px;
-		background: rgba(0, 0, 0, 0.17);
-		display: flex;
-		align-items: center;
-		gap: 10px;
-		font-size: 15px;
-		font-weight: 500;
-		text-decoration: none;
-		color: #fff;
-		min-width: 0;
-		white-space: nowrap;
-	}
-	.crumb-name {
-		min-width: 0;
-		overflow: hidden;
-		text-overflow: ellipsis;
-	}
-	.crumb :global(.ico) {
-		opacity: 0.7;
-	}
-	.dot {
-		width: 8px;
-		height: 8px;
-		border-radius: 50%;
-		background: #fff;
+	.round:hover, .round.on {
+		background: var(--chip);
+		color: var(--text);
 	}
 	.menu-wrap {
 		position: relative;
@@ -1006,7 +817,7 @@
 	.menu {
 		position: absolute;
 		right: 0;
-		top: 52px;
+		top: calc(100% + 8px);
 		z-index: 10;
 		min-width: 230px;
 		max-height: calc(100dvh - 130px - var(--safe-top) - var(--safe-bottom));
@@ -1038,7 +849,7 @@
 	.menu .danger {
 		color: var(--danger);
 	}
-	/* Pin and Archive, first: a line under them */
+	/* Separate Archive from the editing modes. */
 	.first {
 		display: flex;
 		flex-direction: column;
@@ -1066,9 +877,6 @@
 		font-size: 12px;
 		color: var(--muted);
 	}
-	.crumb-kind {
-		opacity: 0.8;
-	}
 	.move {
 		display: flex;
 		align-items: center;
@@ -1090,18 +898,11 @@
 		--column: 680px;
 		--page-pad: max(var(--pad-x), calc((100% - var(--column)) / 2));
 		width: auto;
-		margin: 10px calc(-1 * var(--pad-x)) 0;
+		margin-inline: calc(-1 * var(--pad-x));
 		display: flex;
 		flex-direction: column;
 		flex: 1;
 		min-height: 0;
-	}
-	/* the title and its line, over the text: they go with it */
-	.head {
-		display: flex;
-		flex-direction: column;
-		gap: 18px;
-		padding: 46px 0 18px;
 	}
 	.write {
 		flex: 1;
@@ -1115,58 +916,44 @@
 		/* the page doesn't move when the text is at its end */
 		overscroll-behavior: contain;
 	}
-	.write .head {
-		flex: none;
-	}
 	/* the text, as tall as it is: what is around it scrolls */
 	.text {
 		flex: 1 0 auto;
 		display: flex;
 		flex-direction: column;
 	}
-	/* a note is its text: when it was edited, small, over it */
-	.meta,
-	.head.bare {
-		padding: 30px 0 10px;
-		gap: 0;
+	/* a note's small stable title (when there is no leading # H1) and when it was edited, subtle over the text */
+	.meta {
+		padding: clamp(24px, 7vh, 68px) 0 14px;
+		display: flex;
+		flex-direction: column;
+		gap: 4px;
 	}
-	.meta .edited,
-	.head.bare .edited {
+	.note-title {
+		display: block;
+		width: 100%;
+		padding: 0;
+		margin: 0;
+		border: 0;
+		background: transparent;
+		color: var(--muted);
+		font: 500 14px/1.35 var(--font);
+		letter-spacing: -0.005em;
+		outline: none;
+		overflow-wrap: anywhere;
+	}
+	input.note-title:hover,
+	input.note-title:focus {
+		color: var(--text);
+	}
+	input.note-title::placeholder {
+		color: var(--faint);
+	}
+	.meta .edited {
 		margin-top: 0;
 	}
 	.edge .page {
 		--column: 704px;
-	}
-	.bookmark {
-		display: flex;
-		flex-direction: column;
-		gap: 6px;
-		padding: 14px 16px;
-		border-radius: 16px;
-		background: rgba(0, 0, 0, 0.17);
-		color: #fff;
-		text-decoration: none;
-	}
-	.bookmark img {
-		width: 100%;
-		max-height: 220px;
-		object-fit: cover;
-		border-radius: 12px;
-	}
-	.b-title {
-		font-size: 18px;
-		font-weight: 700;
-	}
-	.b-desc {
-		opacity: 0.9;
-	}
-	.b-url {
-		display: flex;
-		align-items: center;
-		gap: 6px;
-		opacity: 0.8;
-		font-size: 14px;
-		overflow-wrap: anywhere;
 	}
 	.foot {
 		position: absolute;
@@ -1236,11 +1023,11 @@
 	 */
 	:global(:root[data-colour='low']) .pane,
 	.pane[data-quiet] {
-		--ground: var(--backdrop);
+		--ground: var(--surface);
 		--diagram-fill: var(--neutral-container);
 		--diagram-accent: var(--main);
 		--float: var(--neutral-container);
-		background: var(--backdrop);
+		background: var(--surface);
 		color: var(--text);
 		box-shadow: var(--pane-shadow, 0 12px 36px rgba(0, 0, 0, 0.14));
 	}
@@ -1253,14 +1040,10 @@
 	 * takes a shade of the space's colour instead of the grey.
 	 */
 	:global(:root[data-colour='extra']) .pane[data-quiet] {
-		--ground: var(--tint-faint);
+		--ground: color-mix(in srgb, var(--tint) 27%, var(--surface));
 		--float: color-mix(in srgb, var(--main) 14%, var(--tint));
 		--diagram-fill: color-mix(in srgb, var(--main) 12%, var(--tint-faint));
-		background: linear-gradient(180deg, var(--tint), var(--tint-faint));
-	}
-	[data-quiet] .bookmark {
-		background: var(--float);
-		color: var(--text);
+		background: color-mix(in srgb, var(--tint) 27%, var(--surface));
 	}
 	.pane.missing .edit,
 	[data-quiet] .template .use {
@@ -1271,44 +1054,14 @@
 	[data-quiet] .template code {
 		background: var(--neutral-container);
 	}
-	:global(:root[data-colour='low']) .dot,
-	[data-quiet] .dot {
-		background: var(--main);
-	}
 	:global(:root[data-colour='low']) .edited,
 	[data-quiet] .edited {
 		color: var(--faint);
 		font-size: 13px;
 	}
-	.pane[data-quiet] .bar {
-		gap: 4px;
-	}
-	.pane[data-quiet] .bar :is(.round, .crumb) {
-		background: transparent;
-		color: var(--muted);
-		border-radius: 11px;
-	}
-	.pane[data-quiet] .bar .crumb {
-		padding: 0 10px;
-		gap: 8px;
-		font-size: 14px;
-	}
-	.pane[data-quiet] .bar :is(.round, .crumb):hover {
-		background: color-mix(in srgb, currentColor 8%, transparent);
-		color: var(--text);
-	}
-	.pane[data-quiet] .bar .round.on {
-		background: var(--main);
-		color: #fff;
-	}
 	@media (max-width: 860px) {
-		/* to the edges of the screen: the space's colour is a band along its top, under the bar in that colour */
-		:global(:root:not([data-colour='low'])) .pane[data-quiet]:not(.edge) {
-			border: 0;
-			box-shadow: inset 0 4px 0 var(--main);
-		}
 		.pane {
-			padding: calc(16px + var(--safe-top)) 20px 0;
+			padding: 0 20px;
 			--pad-x: 20px;
 			--foot: calc(88px + var(--safe-bottom));
 			border-radius: 0;
@@ -1316,26 +1069,10 @@
 			box-shadow: none;
 			--md-size: 17px;
 		}
-		.bar {
-			flex-wrap: nowrap;
-			gap: 8px;
-		}
-		.crumb {
-			height: 40px;
-			padding: 0 14px;
-			gap: 7px;
-			font-size: 14px;
-		}
-		.page {
-			margin-top: 8px;
-		}
-		.head {
-			gap: 14px;
-			padding: 10px 0 14px;
-		}
-		.meta,
-		.head.bare {
-			padding: 6px 0 8px;
+		.round { width: 40px; height: 40px; }
+
+		.meta {
+			padding: 26px 0 12px;
 		}
 		.foot {
 			left: 16px;

@@ -9,7 +9,9 @@ import { blockEdit, insertBlock, lineKind, linkEdit, marksAt, toggleLines, toggl
 import { WRAP_MARKS, wrapSelection } from '$lib/logic/notes/wrapMarks';
 import { emptyItemStart, isDoneLastLine } from '$lib/logic/notes/noteLists';
 import { fencedLines } from '$lib/logic/notes/markdownBlocks';
-import { isPictureSelection, live as liveLook, type LiveHandlers } from './live';
+import { numberedItem, numberedList, renumbered, type NumberedItem } from '$lib/logic/notes/numberedLists';
+import { editableList, isPictureSelection, live as liveLook, liveHandlers, type LiveHandlers } from './live';
+import { moveHandle } from './moveHandle';
 
 /*
  * The note editor: CodeMirror 6 draws only the lines in view, so a note of 150 KB types like a short one
@@ -76,7 +78,7 @@ const theme = EditorView.theme({
 const lock = new Compartment();
 // Register Markdown commands once, below Live's block-specific keys.
 const writing = markdown({ base: markdownLanguage, addKeymap: false, extensions: [{ remove: ['SetextHeading'] }] });
-const lockOf = (editable: boolean): Extension => editable ? writing : [
+const lockOf = (editable: boolean): Extension => editable ? [writing, moveHandle] : [
 	EditorState.readOnly.of(true), EditorView.editable.of(false), EditorView.editorAttributes.of({ class: 'cm-locked' })
 ];
 
@@ -123,20 +125,22 @@ export type FormatCommand =
 	| { block: Block }
 	/** A line of its own (a picture's). */
 	| { insert: string }
-	| { do: 'link' | 'indent' | 'outdent' | 'undo' | 'redo' };
+	| { do: 'link' | 'list' | 'indent' | 'outdent' | 'undo' | 'redo' };
 
 /** Where the cursor is, for the bar: what its line is, and the marks it is in. */
 export interface FormatState {
 	line: LineKind;
 	marks: Mark[];
+	listTools?: boolean;
 }
 
-function formatState({ doc, selection }: EditorState): FormatState {
+function formatState(view: EditorView): FormatState {
+	const { doc, selection } = view.state;
 	const { from, to } = selection.main;
 	const line = doc.lineAt(from);
 	// Avoid parsing a whole pasted blob on every keystroke.
 	const marks = line.length > 4000 ? [] : marksAt(line.text, from - line.from, Math.min(to, line.to) - line.from);
-	return { line: lineKind(line.length > 4000 ? line.text.slice(0, 40) : line.text), marks };
+	return { line: lineKind(line.length > 4000 ? line.text.slice(0, 40) : line.text), marks, listTools: !!editableList(view) };
 }
 
 /** Keep the selection (including its direction) or select the word directly under the pointer. */
@@ -167,7 +171,15 @@ function formatTarget(view: EditorView, mouse?: MouseEvent) {
 function format(view: EditorView, command: FormatCommand): boolean {
 	if (view.state.readOnly) return false;
 	if (isPictureSelection(view.state) && !('insert' in command) && !('do' in command && (command.do === 'undo' || command.do === 'redo'))) return true;
-	if ('do' in command && command.do !== 'link') return { indent: indentMore, outdent: indentLess, undo, redo }[command.do](view);
+	if ('do' in command) {
+		if (command.do === 'list') {
+			const list = editableList(view);
+			if (!list) return false;
+			view.state.facet(liveHandlers)?.list?.(list);
+			return true;
+		}
+		if (command.do !== 'link') return { indent: indentMore, outdent: indentLess, undo, redo }[command.do](view);
+	}
 	const { state } = view;
 	const { from, to } = state.selection.main;
 	const first = state.doc.lineAt(from);
@@ -243,6 +255,72 @@ function difference(current: string, next: string): { from: number; to: number; 
 
 /** A change that comes from elsewhere (another tab, the sync): it is not something written here, to be saved. */
 const fromElsewhere = Annotation.define<boolean>();
+
+/**
+ * The number a numbered list starts from after [tr]: the one just written on its first item, or the one it started
+ * from before (its first item taken out, the next one is first and counts from there).
+ */
+function listStart(tr: Transaction, firstFrom: number, item: NumberedItem): number {
+	// Dragging a different item to the head keeps this list's original starting number.
+	if (tr.isUserEvent('move.note')) {
+		let start = item.number;
+		tr.changes.iterChangedRanges((fromA, _toA, fromB) => {
+			if (firstFrom !== fromB) return;
+			const head = numberedItem(tr.startState.doc.lineAt(fromA).text);
+			if (head && head.lead === item.lead && head.delim === item.delim) start = head.number;
+		});
+		return start;
+	}
+	const from = firstFrom + item.from;
+	const to = firstFrom + item.to;
+	let written = false;
+	tr.changes.iterChangedRanges((_fA, _tA, fB, tB) => {
+		if (tB > fB ? tB > from && fB < to : fB > from && fB <= to) written = true;
+	});
+	if (written) return item.number;
+	const old = tr.startState.doc;
+	const line = old.lineAt(tr.changes.invertedDesc.mapPos(firstFrom, 1)).number - 1;
+	const items = numberedList((i) => old.line(i + 1).text, old.lines, line);
+	return items ? numberedItem(old.line(items[0] + 1).text)!.number : item.number;
+}
+
+/**
+ * An item put in, taken out or moved, or a number written: the numbered list around it counts on from its first
+ * (numberedLists.ts), in the same step for Ctrl Z. Words typed in an item change nothing, and nor does a change from
+ * elsewhere (sync, another tab).
+ */
+const renumberLists = EditorState.transactionFilter.of((tr) => {
+	if (!tr.docChanged || tr.annotation(fromElsewhere) || !(tr.isUserEvent('input') || tr.isUserEvent('delete') || tr.isUserEvent('move'))) return tr;
+	const doc = tr.newDoc;
+	const near = new Set<number>();
+	tr.changes.iterChanges((fromA, toA, fromB, toB, inserted) => {
+		const line = doc.lineAt(fromB);
+		const item = numberedItem(line.text);
+		const lines = inserted.lines > 1 || tr.startState.doc.sliceString(fromA, toA).includes('\n');
+		if (!lines && !(item && fromB - line.from <= item.to + 1)) return;
+		const last = doc.lineAt(toB).number;
+		for (let n = Math.max(1, line.number - 1); n <= Math.min(doc.lines, last + 1); n++) near.add(n - 1);
+	});
+	if (near.size === 0) return tr;
+	const text = (i: number) => doc.line(i + 1).text;
+	const done = new Set<number>();
+	const changes: { from: number; to: number; insert: string }[] = [];
+	let fenced: Set<number> | null = null;
+	for (const n of near) {
+		if (done.has(n)) continue;
+		const items = numberedList(text, doc.lines, n);
+		if (!items || items.length === 0) continue;
+		for (const i of items) done.add(i);
+		fenced ??= fencedLines(doc.toString(), true);
+		if (fenced.has(items[0])) continue;
+		const first = doc.line(items[0] + 1);
+		for (const c of renumbered(text, items, listStart(tr, first.from, numberedItem(first.text)!))) {
+			const at = doc.line(c.line + 1).from;
+			changes.push({ from: at + c.from, to: at + c.to, insert: c.insert });
+		}
+	}
+	return changes.length === 0 ? tr : [tr, { changes, sequential: true }];
+});
 
 export interface NoteEditorHandle {
 	destroy(): void;
@@ -327,7 +405,7 @@ export function createEditor(
 		if (!formatMenu) return false;
 		const point = formatTarget(view, mouse);
 		if (!point) return false;
-		formatMenu.open(point, formatState(view.state));
+		formatMenu.open(point, formatState(view));
 		return true;
 	}
 	const view: EditorView = new EditorView({
@@ -340,6 +418,7 @@ export function createEditor(
 				lock.of(lockOf(editable)),
 				search({ top: true }),
 				history(),
+				renumberLists,
 				drawSelection({ drawRangeCursor: false }),
 				EditorView.lineWrapping,
 				// the line being written stays over what floats at the bottom of the note (NotePane, .foot)
@@ -390,8 +469,8 @@ export function createEditor(
 					if (u.docChanged && !u.transactions.every((t) => !t.docChanged || t.annotation(fromElsewhere))) onChange(u.state.doc.toString());
 					if (u.docChanged || u.selectionSet) {
 						tellPlace();
-						tellFormat();
 					}
+					if (u.docChanged || u.selectionSet || u.viewportChanged || u.transactions.some((t) => t.reconfigured)) tellFormat();
 					if (onCursor && !u.state.readOnly && (u.docChanged || u.selectionSet)) {
 						const sel = u.state.selection.main;
 						if (!sel.empty) onCursor(null, sel.head);
@@ -429,7 +508,7 @@ export function createEditor(
 		if (!onFormat || tellingFormat) return;
 		tellingFormat = requestAnimationFrame(() => {
 			tellingFormat = 0;
-			onFormat(formatState(view.state));
+			onFormat(formatState(view));
 		});
 	}
 	scrollBox().addEventListener('scroll', tellPlace, { passive: true });

@@ -11,8 +11,6 @@ import type { NoteStats } from './noteStats';
 /** Empty is a deliberate "no tags" choice; null means any. */
 export const NO_TAG = '';
 
-/** What kind of notes: a list is a note (lists were a kind of their own, as on the phone). */
-export type NoteKind = 'Any' | 'Text' | 'Bookmarks';
 export type NotePin = 'Any' | 'Pinned' | 'Unpinned';
 export type NoteContent = 'Any' | 'Checklist' | 'Open' | 'Done' | 'NoChecklist';
 
@@ -42,21 +40,17 @@ export function contentMatches(c: NoteContent, s: NoteStats): boolean {
 
 /** Composable filters for Notes and its archive; templates have their own library. */
 export interface NoteFilters {
-	kind: NoteKind;
 	pin: NotePin;
 	project: string | null;
 	tag: string | null;
 	content: NoteContent;
 }
 
-export const NO_NOTE_FILTERS: NoteFilters = { kind: 'Any', pin: 'Any', project: null, tag: null, content: 'Any' };
+export const NO_NOTE_FILTERS: NoteFilters = { pin: 'Any', project: null, tag: null, content: 'Any' };
 
 /** [content]: whether the note's to-dos match [f].content, as the worker found (asked only when it isn't Any). */
 export function noteMatches(f: NoteFilters, note: NoteHeader, content: (note: NoteHeader) => boolean = () => true): boolean {
 	if (note.type === 'template') return false;
-	if (f.kind !== 'Any') {
-		if (f.kind === 'Bookmarks' ? note.type !== 'bookmark' : note.type !== 'note' && note.type !== 'list') return false;
-	}
 	if (f.pin !== 'Any' && note.pinned !== (f.pin === 'Pinned')) return false;
 	if (f.project != null && (note.projectId ?? NO_PROJECT) !== f.project) return false;
 	if (f.tag != null) {
@@ -70,7 +64,7 @@ export function anyNoteFilter(f: NoteFilters): boolean {
 	return f.pin !== 'Any' || f.project != null || f.tag != null || f.content !== 'Any';
 }
 
-/** Something is chosen besides the tab of Notes ([kind]) and the project. */
-export function anyInTab(f: NoteFilters): boolean {
+/** Something is chosen besides the project. */
+export function anyBesidesProject(f: NoteFilters): boolean {
 	return f.pin !== 'Any' || f.tag != null || f.content !== 'Any';
 }

@@ -2,7 +2,6 @@
 	import { tick, untrack } from 'svelte';
 	import { goto } from '$app/navigation';
 	import type { NoteId, ProjectId, SpaceId } from '$lib/data/ids';
-	import type { NoteType } from '$lib/data/notes/Note';
 	import { first } from '$lib/data/Flow';
 	import { DAY_PART_ORDER, dayPartAt, settingsFromRows } from '$lib/data/settings/AppSettings';
 	import type { Space } from '$lib/data/spaces/Space';
@@ -17,22 +16,18 @@
 		type AddMode,
 		type ModeWord
 	} from '$lib/logic/add/AddCommands';
-	import { bookmarkUrl, writeBookmark } from '$lib/logic/notes/bookmarks';
-	import { activeCore, parseTask } from '$lib/logic/add/activeCore.svelte';
+	import { parseTask } from '$lib/logic/core/sharedCore';
 	import { dateWordFor, personTokenAtCursor, prioLabel, projectSlug, projectTokenAtCursor, type TaskMark } from '$lib/logic/tasks/TaskLanguage';
 	import { durationLabel, durationSuggestions, durationToken } from '$lib/logic/tasks/durations';
 	import { reminderLabel, reminderSuggestions } from '$lib/logic/tasks/reminders';
 	import { recurrenceLabel } from '$lib/logic/tasks/recurrence';
 	import { dateOf, dayOfMoment, partsOf, timeOfMoment } from '$lib/logic/time';
-	import { removed, rewritten, type Embed } from '$lib/logic/notes/liveMarkdown';
-	import { fillTemplateDates, noteDate, noteShortcuts, type ShortcutChoice, type TemplateChoice } from '$lib/logic/notes/templates';
 	// the bar of a note's editor, loaded when a note is first written here (as the editor is)
 	const formatBar = () => import('$lib/ui/notes/FormatBar.svelte');
 	import NoteEditor from '$lib/ui/notes/NoteEditor.svelte';
-	import type { FormatCommand, FormatState } from '$lib/ui/notes/codemirror';
-	import { providePictures } from '$lib/ui/notes/pictures';
-	import { imageLine } from '$lib/logic/notes/noteImages';
-	import type { LiveHandlers } from '$lib/ui/notes/live';
+	import { NoteWriting, type NoteEditorHandle } from '$lib/ui/notes/NoteWriting.svelte';
+	import NoteShortcuts from '$lib/ui/notes/NoteShortcuts.svelte';
+	import NoteWritingPanels from '$lib/ui/notes/NoteWritingPanels.svelte';
 	import Dialog from '$lib/ui/components/Dialog.svelte';
 	import { grow } from '$lib/ui/components/grow';
 	import Icon from '$lib/ui/components/Icon.svelte';
@@ -42,7 +37,6 @@
 	import type { Task } from '$lib/data/tasks/Task';
 	import type { Tidied } from '$lib/logic/tasks/Tidied';
 	import { phone } from '$lib/ui/phone.svelte';
-	import { wrapMarks } from '$lib/ui/components/wrapMarks';
 	import { shell, type ForNote } from '$lib/ui/context';
 	import { noteHref, type Scope } from '$lib/ui/navigation';
 	import SpaceIcon from '$lib/ui/spaces/SpaceIcon.svelte';
@@ -67,22 +61,20 @@
 	const { app, vm, toast } = shell();
 	const MODES: { id: Mode; label: string; icon: string }[] = [
 		{ id: 'task', label: 'Task', icon: 'taskCircle' },
-		{ id: 'note', label: 'Note', icon: 'notes' },
-		{ id: 'bookmark', label: 'Bookmark', icon: 'bookmark' }
+		{ id: 'note', label: 'Note', icon: 'notes' }
 	];
 
 	let current = $state<Mode>('task');
 	let spaceId = $state<SpaceId | null>(null);
 	let projectId = $state<ProjectId | null>(null);
 	let text = $state('');
-	let title = $state('');
 	let body = $state('');
-	let url = $state('');
 	let values = $state<Record<string, string>>({});
 
 	$effect(() => app.settings.observeValues().subscribe((v) => (values = v)));
 
 	const spaces = $derived(vm.uiState.spaces.map((r) => r.space));
+	const lockedLocation = $derived(forNote != null);
 	const space = $derived(spaces.find((s) => s.id === spaceId) ?? spaces[0] ?? null);
 	/** The projects of the space it goes to, and the one it goes in (none: the space's inbox). */
 	const projects = $derived(vm.uiState.spaces.find((r) => r.space.id === space?.id)?.projects ?? []);
@@ -93,6 +85,7 @@
 
 	/** Another space: its own project when it is the one shown, else its inbox. */
 	function chooseSpace(id: SpaceId) {
+		if (lockedLocation) return;
 		spaceId = id;
 		projectId = scope.space === id ? scope.project : null;
 		spaceMenu = false;
@@ -113,17 +106,17 @@
 		/** What was shown as it was written ([shown]): opened over something else, Add goes there. */
 		from?: string;
 		text: string;
-		title: string;
 		body: string;
-		url: string;
 	}
-	const hasWords = (d: Pick<Draft, 'text' | 'title' | 'body' | 'url'>) => [d.text, d.title, d.body, d.url].some((x) => x.trim() !== '');
+	const hasWords = (d: Pick<Draft, 'text' | 'body'>) => [d.text, d.body].some((x) => x.trim() !== '');
 	let restored = false;
 
 	function readDraft(): Draft | null {
 		try {
 			const d = JSON.parse(localStorage.getItem(DRAFT_KEY) ?? 'null') as Draft | null;
-			return d && typeof d === 'object' && hasWords(d) ? d : null;
+			// one of a kind Add doesn't make any more is left
+			if (!d || typeof d !== 'object' || (d.mode !== 'task' && d.mode !== 'note') || typeof d.text !== 'string' || typeof d.body !== 'string') return null;
+			return hasWords(d) ? d : null;
 		} catch {
 			return null;
 		}
@@ -137,7 +130,7 @@
 
 	// written as it changes; an empty form leaves nothing behind
 	$effect(() => {
-		const d: Draft = { mode: current, space: spaceId, project: projectId, from, text, title, body, url };
+		const d: Draft = { mode: current, space: spaceId, project: projectId, from, text, body };
 		if (!restored || saving) return;
 		try {
 			if (hasWords(d)) localStorage.setItem(DRAFT_KEY, JSON.stringify(d));
@@ -160,18 +153,15 @@
 				restored = true;
 				const d = readDraft();
 				if (d) {
-					// a list left in Add when Add still made them is a note now: its lines are its text
-					current = (d.mode as string) === 'list' ? 'note' : d.mode;
+					current = d.mode;
 					text = d.text;
-					title = d.title;
 					body = d.body;
-					url = d.url;
 					spaceId = d.space;
 					projectId = d.project ?? null;
 					from = d.from ?? shown;
 				}
 			}
-			const draft = hasWords({ text, title, body, url });
+			const draft = hasWords({ text, body });
 			if (wanted) current = wanted;
 			const elsewhere = scope.space != null && from !== shown;
 			if (!draft || elsewhere || !spaces.some((s) => s.id === spaceId)) {
@@ -208,45 +198,44 @@
 	 * Clear: everything written goes, mode and space stay. Its Undo is in Add itself (a toast would be under the
 	 * dialog): the button says "Undo clear" until something is written again.
 	 */
-	let cleared = $state.raw<{ text: string; title: string; body: string; url: string } | null>(null);
+	let cleared = $state.raw<{ text: string; body: string } | null>(null);
 	function clear() {
-		cleared = { text, title, body, url };
-		text = title = body = url = '';
+		cleared = { text, body };
+		text = body = '';
+		noteStart = null;
 	}
 	function undoClear() {
-		if (cleared) ({ text, title, body, url } = cleared);
+		if (cleared) ({ text, body } = cleared);
 		cleared = null;
 	}
 	$effect(() => {
 		// writing again, or closing Add, forgets what was cleared
-		if (hasWords({ text, title, body, url }) || !open) untrack(() => (cleared = null));
+		if (hasWords({ text, body }) || !open) untrack(() => (cleared = null));
 	});
 
 	const parse = $derived(current === 'task' && text.trim() ? parseTask(text, app.clock.now(), settingsFromRows(values).dayParts) : null);
 
 	// ---- what is typed to steer Add: "tt " and the other kinds, "/space"; and the suggestions after / & @ ----
 
-	/** A kind's first field, which a command can be typed in. The body of a note is its own: none works there. */
-	type Field = 'text' | 'title' | 'url';
+	/** The field a command can be typed in: a task's, or a note's body (for "tt "). */
+	type Field = 'text' | 'body';
 	let taskField = $state<HTMLTextAreaElement>();
-	let titleField = $state<HTMLInputElement>();
-	let urlField = $state<HTMLInputElement>();
+	/** Cursor position to restore in NoteEditor when switching into Note mode ("nn " or undoing "tt "). */
+	let noteStart = $state.raw<{ line: number; column: number; top: number } | null>(null);
 	/** The field being written in, and where its cursor is. */
 	let caret = $state<{ field: Field; at: number } | null>(null);
 
-	const valueOf = (f: Field) => (f === 'text' ? text : f === 'title' ? title : url);
+	const valueOf = (f: Field) => (f === 'body' ? body : text);
 	function setValue(f: Field, v: string) {
-		if (f === 'text') text = v;
-		else if (f === 'title') title = v;
-		else url = v;
+		if (f === 'body') body = v;
+		else text = v;
 	}
-	const fieldEl = (f: Field) => (f === 'text' ? taskField : f === 'title' ? titleField : urlField);
+	const fieldEl = (f: Field) => (f === 'text' ? taskField : undefined);
 
-	/** The first field of [m]; a bookmark's is its link, unless what comes is no link. */
-	function firstField(m: Mode, moved = ''): Field {
-		if (m === 'task') return 'text';
-		if (m !== 'bookmark') return 'title';
-		return moved.trim() === '' || (!/\s/u.test(moved.trim()) && bookmarkUrl(moved.trim()) != null) ? 'url' : 'title';
+	function lineAndCol(s: string, offset: number): { line: number; column: number; top: number } {
+		const before = s.slice(0, Math.max(0, Math.min(offset, s.length)));
+		const lines = before.split('\n');
+		return { line: lines.length - 1, column: lines.at(-1)!.length, top: 0 };
 	}
 
 	/** The cursor of [f] at [at], once the page has what was just written. */
@@ -265,15 +254,15 @@
 	}
 
 	/**
-	 * The kind changed by a word ("nn "): what it was, to give it back with Backspace right after, or with Undo
+	 * The kind changed by a word ("nn " / "tt "): what it was, to give it back with Backspace right after, or with Undo
 	 * before anything else is written.
 	 */
-	let switched = $state.raw<{ mode: Mode; word: string; field: Field; at: number; text: string; title: string; url: string; body: string } | null>(null);
+	let switched = $state.raw<{ mode: Mode; word: string; field: Field; at: number; text: string; body: string } | null>(null);
 	/** A word given back: while it is there, it is a word, not a command. */
 	let keptWord: { field: Field; at: number; word: string } | null = null;
 
 	function switchKind(f: Field, w: ModeWord) {
-		const before = { mode: current, word: w.word, field: f, at: w.cursor + w.word.length, text, title, url, body };
+		const before = { mode: current, word: w.word, field: f, at: w.cursor + w.word.length, text, body };
 		// the field as it was before the space: the word back in its place
 		const value = valueOf(f);
 		before[f] = value.slice(0, w.cursor) + w.word + value.slice(w.cursor + w.word.length + 1);
@@ -282,20 +271,21 @@
 			// a note is its text (since the phone's 0.20): what was written goes on in it, in its editor
 			setValue(f, '');
 			body = carried(body, w.text);
+			noteStart = lineAndCol(body, body.length);
 			void tick().then(() => noteEditor?.focus());
 			switched = before;
 			return;
 		}
-		const to = firstField(w.mode, w.text);
-		if (to === f) {
-			setValue(f, w.text);
-			place(f, w.cursor);
-		} else {
-			setValue(f, '');
-			const into = carried(valueOf(to), w.text);
-			setValue(to, into);
-			place(to, into.length);
+		if (f === 'body') {
+			body = '';
+			const moved = carried(text, w.text.replace(/\s*\n+\s*/g, ' '));
+			text = moved;
+			place('text', moved.length);
+			switched = before;
+			return;
 		}
+		setValue(f, w.text);
+		place(f, w.cursor);
 		switched = before;
 	}
 
@@ -304,9 +294,34 @@
 		if (!s) return;
 		switched = null;
 		current = s.mode;
-		({ text, title, url, body } = s);
+		({ text, body } = s);
 		keptWord = { field: s.field, at: s.at - s.word.length, word: s.word };
-		place(s.field, s.at);
+		if (s.field === 'body') {
+			noteStart = lineAndCol(s.body, s.at);
+			void tick().then(() => noteEditor?.focus());
+		} else {
+			place(s.field, s.at);
+		}
+	}
+
+	/**
+	 * A note body changed in CodeMirror: "tt " typed as the first thing in it switches back to a task, carrying what was
+	 * written. Further on in the text the letters are words ("tt", for "tutti", too).
+	 */
+	function onNoteChange(nextText: string) {
+		const prev = body;
+		body = nextText;
+		switched = null;
+		if (keptWord && (keptWord.field !== 'body' || nextText.slice(keptWord.at, keptWord.at + keptWord.word.length) !== keptWord.word)) {
+			keptWord = null;
+		}
+		if (lockedLocation) return;
+		const cur = noteEditor?.current?.();
+		if (!cur || cur.from !== cur.to || nextText.length !== prev.length + 1 || cur.from === 0 || nextText[cur.from - 1] !== ' ') return;
+		const word = modeWordAt(nextText, cur.from);
+		if (!word || word.mode !== 'task' || nextText.slice(0, word.cursor).trim() !== '') return;
+		if (keptWord && keptWord.field === 'body' && keptWord.at === word.cursor) return;
+		switchKind('body', word);
 	}
 
 	/** A field changed: a command just finished with a space does its job. */
@@ -317,14 +332,13 @@
 		const value = valueOf(f);
 		if (keptWord && (keptWord.field !== f || value.slice(keptWord.at, keptWord.at + keptWord.word.length) !== keptWord.word)) keptWord = null;
 		if (!kind.startsWith('insert') || kind === 'insertFromPaste' || kind === 'insertFromDrop' || !caret) return;
-		if (f !== 'url') {
-			const done = spaceCommandDone(value, caret.at, spaces);
-			if (done) {
-				setValue(f, done.text);
-				chooseSpace(done.space.id);
-				place(f, done.cursor);
-				return;
-			}
+		if (lockedLocation) return;
+		const done = spaceCommandDone(value, caret.at, spaces);
+		if (done) {
+			setValue(f, done.text);
+			chooseSpace(done.space.id);
+			place(f, done.cursor);
+			return;
 		}
 		const word = modeWordAt(value, caret.at);
 		if (!word) return;
@@ -349,16 +363,16 @@
 	}
 
 	const offered = $derived.by((): Suggestions | null => {
-		if (!caret || caret.field === 'url') return null;
+		if (!caret) return null;
 		const value = valueOf(caret.field);
 		const at = caret.at;
-		const slash = spaceTokenAt(value, at);
+		const slash = lockedLocation ? null : spaceTokenAt(value, at);
 		if (slash) {
 			const items = spacesMatching(spaces, slash.typed).map((s) => ({ key: s.id, label: s.name, space: s }));
 			return items.length === 0 ? null : { kind: 'space', start: slash.start, items, id: `space:${slash.start}:${slash.typed}` };
 		}
 		if (current !== 'task') return null;
-		const project = projectTokenAtCursor(value, at);
+		const project = lockedLocation ? null : projectTokenAtCursor(value, at);
 		if (project != null) {
 			const items = projects
 				.filter((p) => projectSlug(p.name).toLowerCase().startsWith(project.toLowerCase()))
@@ -525,35 +539,35 @@
 	}
 
 	let guideOpen = $state(false);
-	let coreOpen = $state(false);
 
 	/** The task just added, said in Add itself (a toast would be under it), with its Undo, until the next is written. */
 	let added = $state.raw<{ where: string; undo: () => Promise<void> } | null>(null);
 	$effect(() => {
-		if (hasWords({ text, title, body, url }) || !open) untrack(() => (added = null));
+		if (hasWords({ text, body }) || !open) untrack(() => (added = null));
 	});
 	$effect(() => {
 		if (!open) untrack(() => (switched = null));
 	});
 
 	async function save() {
-		if (!space || saving || (current === 'note' && adding)) return;
+		if (!space || saving || (current === 'note' && writing.adding)) return;
 		noteError = '';
 		switched = null;
 		keptWord = null;
 		void app.settings.update((s) => ({ ...s, currentSpace: space.id }));
 		if (current === 'task') {
 			if (!parse) return;
-			const t = rulesTask(space.id);
+			const targetSpace = forNote ? forNote.space : space.id;
+			const t = rulesTask(targetSpace);
 			// tidied on Add already, it keeps what was written before as its source, seen on its page
 			const before = asWritten?.text;
 			if (before != null && before !== text) t.source = before;
 			const written = text;
 			cancelTidy();
-			const where = `Added to ${space.name}${project && !parse.projectToken ? ` · ${project.name}` : ''}`;
-			const made = await app.tasks.add(t, parse.projectToken);
+			const where = `Added to ${space.name}${project && (forNote || !parse.projectToken) ? ` · ${project.name}` : ''}`;
+			const made = await app.tasks.add(t, forNote ? null : parse.projectToken);
 			const undo = async () => void (await app.tasks.deleteTree(made.id));
-			if (before == null) void tidyOnSave(made, written);
+			if (before == null) void tidyOnSave(made, written, forNote != null);
 			// a task for a note: it goes in the note, where the cursor was, and Add closes
 			if (forNote) {
 				forNote.onadded(made);
@@ -570,19 +584,13 @@
 			else toast(where, undo);
 			return;
 		}
-		let noteBody = body;
-		const type: NoteType = current === 'bookmark' ? 'bookmark' : 'note';
-		if (current === 'bookmark') {
-			const link = bookmarkUrl(url);
-			if (!link) return;
-			noteBody = writeBookmark({ url: link, title: title.trim() || link, description: '', imageUrl: null }, body);
-		}
-		if (!noteBody.trim() && !title.trim()) return;
+		const noteBody = body;
+		if (!noteBody.trim()) return;
 		// the form empties as the note is saved (a second Ctrl Enter makes nothing), and comes back if it isn't; the
 		// draft goes only once the note is in the database, so a page closed or reloaded meanwhile finds it in Add
-		const kept = { title, body, url };
+		const kept = body;
 		saving = true;
-		title = body = url = '';
+		body = '';
 		const n = await app.notes
 			.add({
 				space: space.id,
@@ -591,11 +599,11 @@
 				body: noteBody,
 				pinned: false,
 				projectId: project?.id ?? null,
-				type,
+				type: 'note',
 				archived: false
 			})
 			.catch(() => {
-				({ title, body, url } = kept);
+				body = kept;
 				noteError = 'Couldn’t save. Your draft is still here. Try again.';
 				return null;
 			})
@@ -607,13 +615,14 @@
 
 	/** An &project written in the task is the one it goes in: the space's, or one made for it. */
 	const written = $derived.by(() => {
+		if (lockedLocation) return null;
 		const token = parse?.projectToken;
 		if (token == null) return null;
 		return projects.find((p) => projectSlug(p.name).toLowerCase() === token.toLowerCase())?.name ?? `&${token}`;
 	});
 
 	const canSave = $derived(
-		current === 'task' ? !!parse : current === 'bookmark' ? bookmarkUrl(url) != null : current === 'note' ? body.trim() !== '' : title.trim() !== '' || body.trim() !== ''
+		current === 'task' ? !!parse : body.trim() !== ''
 	);
 
 	// ---- a task's bar (CaptureScreen.kt, AddShortcuts.kt since 0.22): its project and shortcuts, each opening its
@@ -689,10 +698,11 @@
 	// gives it its title as an action and its own reading of when, how urgent and where, and the space and project it
 	// belongs in; that becomes the task on Add, in Add's words, to change as any other. As written puts it back ----
 
-	/** The task as the rules of Add read it, in [sp]: an &project written in it wins over the one chosen. */
+	/** The task as the rules of Add read it, in [sp]: an &project written in it wins over the one chosen, unless locked to a note. */
 	function rulesTask(sp: SpaceId) {
-		const t = parse!.toTask(sp);
-		if (!parse!.projectToken) t.projectId = project?.id ?? null;
+		const t = parse!.toTask(forNote ? forNote.space : sp);
+		if (forNote) t.projectId = forNote.project;
+		else if (!parse!.projectToken) t.projectId = project?.id ?? null;
 		return t;
 	}
 
@@ -779,8 +789,8 @@
 		}
 		const was = { text, space: spaceId, project: projectId };
 		writeTask(done.textOnAdd(app.clock.now(), settingsFromRows(values).dayParts));
-		const moved = done.movesProject(true);
-		const to = done.disagreements.includes('Space') ? done.aiSpace : null;
+		const moved = !lockedLocation && done.movesProject(true);
+		const to = !lockedLocation && done.disagreements.includes('Space') ? done.aiSpace : null;
 		if (to) spaceId = to;
 		if (moved) projectId = done.aiProject;
 		asWritten = was;
@@ -804,7 +814,7 @@
 	 * what it became, with Undo. A task changed meanwhile is left as it is: the change is the user's. Only the problems
 	 * the user can do something about are told.
 	 */
-	async function tidyOnSave(saved: Task, written: string) {
+	async function tidyOnSave(saved: Task, written: string, keepLocation = false) {
 		// off, or no key: Tidy isn't even loaded
 		if (!aiCloud || !settingsFromRows(values).tidyOnSave || !aiKeyReady) return;
 		const tidy = await app.tidy();
@@ -816,7 +826,8 @@
 			return;
 		}
 		const done = result.tidied;
-		const next = done.applyTo(saved, aiWins);
+		const tidied = done.applyTo(saved, aiWins);
+		const next = keepLocation ? { ...tidied, space: saved.space, projectId: saved.projectId } : tidied;
 		const now = async () => (await first(app.tasks.observeTasks())).find((x) => x.id === saved.id);
 		if (next === saved || JSON.stringify(await now()) !== JSON.stringify(saved)) return;
 		await app.tasks.update(next);
@@ -919,7 +930,7 @@
 						{
 							name: null,
 							items: [
-								{ label: 'Inbox', icon: 'inbox', on: !written && project == null, act: () => setProject(null) },
+								{ label: 'Loose', icon: 'inbox', on: !written && project == null, act: () => setProject(null) },
 								...projects.map((x) => ({ label: x.name, icon: projectIconName(x.icon), on: written == null && project?.id === x.id, act: () => setProject(x.id) }))
 							]
 						}
@@ -1048,6 +1059,7 @@
 
 	/** The project it goes in: an &project written in a task gives way to the one chosen. */
 	function setProject(id: ProjectId | null) {
+		if (lockedLocation) return;
 		projectId = id;
 		if (current === 'task' && parse?.projectToken != null) writeTask(parse.withProject(null));
 		opened = null;
@@ -1058,7 +1070,10 @@
 		if (current !== 'task' || !parse) return [{ text, mark: null }];
 		const at: (TaskMark | null)[] = Array(text.length).fill(null);
 		// where two overlap, the later one shows
-		for (const m of parse.marks) for (let i = m.start; i < m.end && i < at.length; i++) at[i] = m.mark;
+		for (const m of parse.marks) {
+			if (lockedLocation && m.mark === 'Project') continue;
+			for (let i = m.start; i < m.end && i < at.length; i++) at[i] = m.mark;
+		}
 		const out: { text: string; mark: TaskMark | null }[] = [];
 		for (let i = 0; i < text.length; i++) {
 			const last = out[out.length - 1];
@@ -1068,73 +1083,31 @@
 		return out;
 	});
 
-	// ---- a note: written in the editor of its page (since the phone's 0.20), Live, with its bar ----
-	let noteEditor = $state<{ focus(): void; replace(from: number, to: number, insert: string): void; format(c: FormatCommand): void; edit(next: string, cursor?: number, focus?: boolean): void }>();
-	let formatting = $state.raw<FormatState>({ line: 'text', marks: [] });
-	let templates = $state.raw<TemplateChoice[]>([]);
-	$effect(() => {
-		if (!open || current !== 'note') return;
-		return app.notes.observeNoteHeaders().subscribe((all) => {
-			templates = all.filter((n) => n.type === 'template').map((n) => ({ id: n.id, title: n.title, space: n.space, hasText: n.preview.trim() !== '' }));
-		});
-	});
-	/** The shortcuts after "@" in a note: the dates and the templates (ui/NoteShortcuts.kt). */
-	let noteShortcutsAt = $state.raw<{ from: number; to: number; choices: ShortcutChoice[] } | null>(null);
-	function onNoteCursor(lineBefore: string | null, head: number) {
-		const found = lineBefore == null ? null : noteShortcuts(lineBefore, templates, (id) => spaces.find((sp) => sp.id === id)?.name);
-		noteShortcutsAt = found ? { from: head - lineBefore!.length + found.start, to: head, choices: found.choices } : null;
-	}
-	async function pickNoteShortcut(c: ShortcutChoice) {
-		const at = noteShortcutsAt;
-		if (!at) return;
-		const now = app.clock.now();
-		let insert: string;
-		if ('date' in c) insert = noteDate(c.date, now);
-		else {
-			const template = await first(app.notes.observeNote(c.template as NoteId));
-			if (!template) return;
-			insert = fillTemplateDates(template.body, now);
-		}
-		noteShortcutsAt = null;
-		noteEditor?.replace(at.from, at.to, insert);
-	}
+	// ---- a note: written as on its page (since the phone's 0.20), with the same editor, bar and mechanics (NoteWriting):
+	// "@", pictures, a table's and a list's panels. A note not saved yet has no tasks of its own: no Tasks in its bar ----
+	let noteEditor = $state<NoteEditorHandle>();
 	let noteError = $state('');
 	$effect(() => {
 		if (!open) noteError = '';
 	});
-	let adding = $state(false);
-	async function addPictures(files: File[]) {
-		const target = noteEditor;
-		if (adding || !target || saving) return;
-		noteError = '';
-		adding = true;
-		try {
-			for (const f of files) {
-				const picture = await app.attachments.addImage(f).catch(() => null);
-				if (!open || current !== 'note' || target !== noteEditor) return;
-				if (picture) target.format({ insert: imageLine(picture.file) });
-				else noteError = 'Couldn’t add that picture';
-			}
-		} finally {
-			adding = false;
+	const writing = new NoteWriting({
+		app,
+		editor: () => noteEditor,
+		text: () => body,
+		space: () => space?.id ?? null,
+		spaceName: (id) => spaces.find((sp) => sp.id === id)?.name,
+		canInsert: () => open && current === 'note' && !saving,
+		// Add has no toasts of its own: a problem is said over its bar, and Ctrl Z takes back a table deleted
+		toast: (message, undo) => {
+			if (!undo) noteError = message;
 		}
-	}
-	/** A table drawn whole in Live, in its editor. */
-	let panel = $state.raw<{ embed: Embed } | null>(null);
-	const live: LiveHandlers = {
-		pictures: providePictures(app, () => space?.id ?? null),
-		open: (embed) => (panel = { embed })
-	};
-	function fromPanel(source: string | null, info = '') {
-		const p = panel;
-		panel = null;
-		if (!p || !noteEditor) return;
-		const next = source == null ? removed(p.embed, body) : rewritten(p.embed, body, source, info);
-		if (next === body) noteEditor.focus();
-		else noteEditor.edit(next);
-	}
+	});
+	$effect(() => {
+		if (!open || current !== 'note') return;
+		return writing.watchTemplates();
+	});
 </script>
-<Dialog {open} label="Add" {onclose} width={780} full>
+<Dialog {open} label="Add" {onclose} width={780} radius={14} full>
 	<!-- svelte-ignore a11y_no_noninteractive_element_interactions (Ctrl Enter saves from any field) -->
 	<form
 		class="add"
@@ -1174,10 +1147,21 @@
 		<div class="top">
 			<!-- the space opens a menu of the spaces, each with its colour (CaptureScreen.kt since 0.22) -->
 			<div class="space-wrap">
-				<button type="button" class="space" aria-label={`Space: ${space?.name ?? ''}`} aria-haspopup="menu" aria-expanded={spaceMenu} title="Space" onclick={() => (spaceMenu = !spaceMenu)}>
-					<span class="dot"></span><span class="space-name">{space?.name ?? ''}</span><Icon name="unfold" size={18} />
+				<button
+					type="button"
+					class="space"
+					aria-label={`Space: ${space?.name ?? ''}`}
+					aria-haspopup={lockedLocation ? undefined : 'menu'}
+					aria-expanded={lockedLocation ? undefined : spaceMenu}
+					disabled={lockedLocation}
+					title={lockedLocation ? 'Space (locked to this note)' : 'Space'}
+					onclick={() => {
+						if (!lockedLocation) spaceMenu = !spaceMenu;
+					}}
+				>
+					<span class="dot"></span><span class="space-name">{space?.name ?? ''}</span>{#if !lockedLocation}<Icon name="unfold" size={18} />{/if}
 				</button>
-				{#if spaceMenu}
+				{#if spaceMenu && !lockedLocation}
 					<div class="space-menu" role="menu" aria-label="Spaces">
 						{#each spaces as sp (sp.id)}
 							<button type="button" role="menuitemradio" aria-checked={sp.id === space?.id} style={spaceStyle(sp)} onclick={() => chooseSpace(sp.id)}
@@ -1194,9 +1178,12 @@
 						role="radio"
 						aria-checked={current === m.id}
 						aria-label={m.label}
+						disabled={lockedLocation && m.id !== 'task'}
 						title={`${m.label} (type “${MODE_WORDS[m.id]}” and a space)`}
 						onclick={() => {
+							if (lockedLocation && m.id !== 'task') return;
 							switched = null;
+							noteStart = null;
 							current = m.id;
 						}}
 					>
@@ -1242,11 +1229,6 @@
 						}}
 					></textarea>
 				</div>
-			{:else if current === 'bookmark'}
-				<!-- svelte-ignore a11y_autofocus -->
-				<input class="big" bind:this={urlField} bind:value={url} autofocus aria-label="Link" placeholder="https://…" inputmode="url" {...field('url')} onkeydown={commandKey} />
-				<input class="line" bind:this={titleField} bind:value={title} aria-label="Title" placeholder="Title (the page's, if you leave it empty)" {...field('title')} onkeydown={commandKey} />
-				<textarea class="text" use:wrapMarks bind:value={body} rows="5" aria-label="Notes" placeholder="Your notes"></textarea>
 			{:else}
 				<!-- a note is its text, written in the editor of its page (since the phone's 0.20), Live -->
 				<!-- Backspace right after "nn " gives the letters back to the task -->
@@ -1265,12 +1247,13 @@
 					<NoteEditor
 						bind:this={noteEditor}
 						text={body}
-						onchange={(t) => (body = t)}
+						start={noteStart}
+						onchange={onNoteChange}
 						placeholder="Start writing…"
-						oncursor={onNoteCursor}
-						onformat={(f) => (formatting = f)}
-						onpictures={addPictures}
-						{live}
+						oncursor={writing.onCursor}
+						onformat={(f) => (writing.formatting = f)}
+						onpictures={writing.addPictures}
+						live={writing.live}
 					/>
 				</div>
 			{/if}
@@ -1279,14 +1262,10 @@
 		<!-- above the bar: a shortcut's choices, or what can follow what is typed -->
 		{#if choices}
 			{@render choicesRow(choices)}
-		{:else if suggestions && caret && caret.field !== 'url'}
+		{:else if suggestions && caret}
 			{@render suggestionRow(suggestions)}
-		{:else if current === 'note' && noteShortcutsAt}
-			<div class="suggest" role="toolbar" aria-label="Shortcuts">
-				{#each noteShortcutsAt.choices as c (c.label)}
-					<button type="button" onmousedown={(e) => e.preventDefault()} onclick={() => void pickNoteShortcut(c)}>{c.label}</button>
-				{/each}
-			</div>
+		{:else if current === 'note' && writing.shortcuts}
+			<div class="at"><NoteShortcuts {writing} /></div>
 		{/if}
 
 		<div class="status">
@@ -1329,29 +1308,28 @@
 			{:else}
 				<span class="hint">{current === 'task' ? 'Enter adds it' : 'Ctrl Enter saves'}</span>
 			{/if}
-			{#if current === 'task' && !busyTidying && !added && !tidyNote && !switched}
-				<button type="button" class="ghost core" aria-haspopup="dialog" title="Choose or compare task parsers"
-					onclick={() => (coreOpen = true)}>{activeCore.failed ? "⚠ " : ""}Core · {activeCore.current.name}</button>
-			{/if}
-			{#if hasWords({ text, title, body, url })}<button type="button" class="ghost" onclick={clear}><Icon name="trash" size={16} />Clear</button>
+			{#if hasWords({ text, body })}<button type="button" class="ghost" onclick={clear}><Icon name="trash" size={16} />Clear</button>
 			{:else if cleared}<button type="button" class="ghost" onclick={undoClear}><Icon name="undo" size={16} />Undo clear</button>{/if}
 		</div>
 
 		<!-- one bar, with the project and what fits what is written, and the send button beside it -->
 		<div class="barrow">
-			<div class="bar" role="toolbar" aria-label={current === 'task' ? 'Task shortcuts' : current === 'note' ? 'Note' : 'Bookmark'}>
-				{#if projects.length > 0 || written}
+			<div class="bar" role="toolbar" aria-label={current === 'task' ? 'Task shortcuts' : 'Note'}>
+				{#if projects.length > 0 || written || lockedLocation}
 					<button
 						type="button"
 						class="tool project"
 						class:set={project != null || written != null}
 						class:open={opened === 'project'}
-						aria-label={`Project: ${written ?? project?.name ?? 'Inbox'}`}
-						aria-expanded={opened === 'project'}
-						title="Project"
+						aria-label={`Project: ${written ?? project?.name ?? 'Loose'}`}
+						aria-expanded={lockedLocation ? undefined : opened === 'project'}
+						disabled={lockedLocation}
+						title={lockedLocation ? 'Project (locked to this note)' : 'Project'}
 						onmousedown={(e) => e.preventDefault()}
-						onclick={() => (opened = opened === 'project' ? null : 'project')}
-						><Icon name={project ? projectIconName(project.icon) : written ? 'folder' : 'inbox'} size={18} /><span class="value">{written ?? project?.name ?? 'Inbox'}</span></button
+						onclick={() => {
+							if (!lockedLocation) opened = opened === 'project' ? null : 'project';
+						}}
+						><Icon name={project ? projectIconName(project.icon) : written ? 'folder' : 'inbox'} size={18} /><span class="value">{written ?? project?.name ?? 'Loose'}</span></button
 					>
 				{/if}
 				{#if current === 'task'}
@@ -1372,7 +1350,7 @@
 					<button type="button" class="tool" aria-label="Undo" title="Undo" disabled={!canUndo} onmousedown={(e) => e.preventDefault()} onclick={undo}><Icon name="undo" size={18} /></button>
 					<button type="button" class="tool" aria-label="Redo" title="Redo" disabled={!canRedo} onmousedown={(e) => e.preventDefault()} onclick={redo}><Icon name="redo" size={18} /></button>
 				{:else if current === 'note'}
-					<div class="format">{#await formatBar() then { default: FormatBar }}<FormatBar state={formatting} busy={adding} oncommand={(c) => noteEditor?.format(c)} onpictures={addPictures} />{/await}</div>
+					<div class="format">{#await formatBar() then { default: FormatBar }}<FormatBar state={writing.formatting} busy={writing.adding} oncommand={(c) => noteEditor?.format(c)} onpictures={writing.addPictures} />{/await}</div>
 				{/if}
 			</div>
 			{#if current === 'task' && aiCloud}
@@ -1391,34 +1369,16 @@
 					><Icon name={tidied ? 'undo' : 'sparkle'} size={20} />{#if !phone.current}<span>{tidied ? 'As written' : 'Tidy'}</span>{/if}</button
 				>
 			{/if}
-			<button type="submit" class="send" disabled={!canSave || saving || (current === 'note' && adding)} aria-label={current === 'task' ? 'Add task' : 'Save'} title={current === 'task' ? 'Add task (Enter)' : 'Save (Ctrl Enter)'}>
+			<button type="submit" class="send" disabled={!canSave || saving || (current === 'note' && writing.adding)} aria-label={current === 'task' ? 'Add task' : 'Save'} title={current === 'task' ? 'Add task (Enter)' : 'Save (Ctrl Enter)'}>
 				<Icon name="send" size={22} />{#if !phone.current}<span>{current === 'task' ? 'Add task' : 'Save'}</span>{/if}
 			</button>
 		</div>
 	</form>
 </Dialog>
 
-{#if open && coreOpen}
-	{#await import('./CoreChooser.svelte') then { default: CoreChooser }}
-		<CoreChooser {text} now={app.clock.now()} dayParts={settingsFromRows(values).dayParts}
-			onclose={() => { coreOpen = false; taskField?.focus(); }} />
-	{:catch}
-		<Dialog open label="Task core" onclose={() => (coreOpen = false)}>
-			<p>Could not load the selector. Your current core is still active.</p>
-			<button type="button" onclick={() => (coreOpen = false)}>Close</button>
-		</Dialog>
-	{/await}
-{/if}
 <AddGuide open={guideOpen} {space} {spaces} onclose={() => (guideOpen = false)} />
 
-{#if panel}
-	<!-- a table's editor, loaded when one is opened -->
-	{#await import('$lib/ui/notes/EmbedPanel.svelte') then { default: EmbedPanel }}
-		{#key panel}
-			<EmbedPanel embed={panel.embed} ondone={(source, info) => fromPanel(source, info)} ondelete={() => fromPanel(null)} />
-		{/key}
-	{/await}
-{/if}
+<NoteWritingPanels {writing} />
 
 {#snippet suggestionRow(list: Suggestions)}
 	<div class="suggest" role="listbox" aria-label={{ space: 'Spaces', project: 'Projects', person: 'People', reminder: 'Reminders', duration: 'Durations', tag: 'Tags' }[list.kind]}>
@@ -1513,7 +1473,7 @@
 		margin-left: auto;
 		display: flex;
 		background: rgba(0, 0, 0, 0.18);
-		border-radius: 999px;
+		border-radius: 10px;
 		padding: 3px;
 		gap: 2px;
 	}
@@ -1523,7 +1483,7 @@
 		color: #fff;
 		height: 36px;
 		padding: 0 14px;
-		border-radius: 999px;
+		border-radius: 7px;
 		display: flex;
 		align-items: center;
 		justify-content: center;
@@ -1543,7 +1503,7 @@
 		max-width: 200px;
 		padding: 0 12px 0 16px;
 		border: 0;
-		border-radius: 999px;
+		border-radius: 10px;
 		background: rgba(0, 0, 0, 0.18);
 		color: #fff;
 		display: flex;
@@ -1573,7 +1533,7 @@
 		overflow-y: auto;
 		background: var(--elevated);
 		color: var(--text);
-		border-radius: 18px;
+		border-radius: 12px;
 		box-shadow: 0 12px 36px rgba(0, 0, 0, 0.3);
 		padding: 8px;
 		display: flex;
@@ -1587,7 +1547,7 @@
 		background: none;
 		color: var(--text);
 		padding: 10px 12px;
-		border-radius: 12px;
+		border-radius: 8px;
 		text-align: left;
 		font-size: 15px;
 	}
@@ -1617,7 +1577,7 @@
 		border: 0;
 		outline: none;
 		background: var(--chip);
-		border-radius: 16px;
+		border-radius: 10px;
 		padding: 14px 16px;
 		color: var(--text);
 	}
@@ -1627,14 +1587,6 @@
 		resize: none;
 		overflow: hidden;
 	}
-	.line {
-		font-size: 15px;
-	}
-	.text {
-		font-size: 15px;
-		resize: vertical;
-		line-height: 1.5;
-	}
 	.body input:focus,
 	.body textarea:focus {
 		box-shadow: inset 0 0 0 2px var(--main);
@@ -1642,7 +1594,7 @@
 	/* the task over its colours: the field's words transparent, the same words coloured under them */
 	.task-field {
 		display: grid;
-		border-radius: 16px;
+		border-radius: 10px;
 		background: var(--chip);
 	}
 	.task-field > * {
@@ -1692,7 +1644,7 @@
 		height: clamp(240px, 44dvh, 480px);
 		overflow-y: auto;
 		background: var(--chip);
-		border-radius: 16px;
+		border-radius: 10px;
 		padding: 12px 18px;
 		display: flex;
 		flex-direction: column;
@@ -1704,6 +1656,13 @@
 		min-height: 200px;
 	}
 	/* above the bar: what can follow what is typed; the one Tab takes is filled */
+	/* the choices after "@" in a note, as on its page (NoteShortcuts) */
+	.at {
+		margin: 0 24px;
+		display: grid;
+		justify-items: start;
+		min-width: 0;
+	}
 	.suggest,
 	.choices {
 		margin: 0 24px;
@@ -1722,7 +1681,7 @@
 		border: 1px solid var(--line);
 		background: var(--surface);
 		color: var(--text);
-		border-radius: 999px;
+		border-radius: 8px;
 		height: 32px;
 		padding: 0 13px 0 9px;
 		font-size: 14px;
@@ -1760,7 +1719,7 @@
 		align-items: stretch;
 		gap: 8px;
 		padding: 12px 14px;
-		border-radius: 18px;
+		border-radius: 10px;
 		background: var(--chip);
 	}
 	.choices-head {
@@ -1783,7 +1742,7 @@
 		font-size: 13px;
 		height: 28px;
 		padding: 0 8px;
-		border-radius: 999px;
+		border-radius: 7px;
 	}
 	.remove:hover {
 		background: var(--surface);
@@ -1821,7 +1780,7 @@
 		width: 42px;
 		height: 42px;
 		border: 0;
-		border-radius: 50%;
+		border-radius: 10px;
 		background: rgba(0, 0, 0, 0.18);
 		color: #fff;
 		display: flex;
@@ -1855,7 +1814,6 @@
 		color: var(--ink);
 		font-weight: 500;
 	}
-	.status .core { white-space: nowrap; }
 	.status .ghost {
 		display: flex;
 		align-items: center;
@@ -1863,7 +1821,7 @@
 		height: 32px;
 		padding: 0 12px;
 		border: 0;
-		border-radius: 999px;
+		border-radius: 8px;
 		background: var(--chip);
 		font-size: 13.5px;
 		font-weight: 500;
@@ -1882,7 +1840,7 @@
 		align-items: center;
 		gap: 4px;
 		padding: 4px;
-		border-radius: 16px;
+		border-radius: 10px;
 		background: var(--chip);
 		overflow-x: auto;
 		scrollbar-width: thin;
@@ -1903,7 +1861,7 @@
 		justify-content: center;
 		padding: 0 9px;
 		border: 0;
-		border-radius: 12px;
+		border-radius: 8px;
 		background: none;
 		color: var(--text);
 		font-size: 13.5px;
@@ -1915,6 +1873,15 @@
 	}
 	.tool:disabled {
 		opacity: 0.35;
+	}
+	.tool.project:disabled,
+	.space:disabled {
+		opacity: 0.9;
+		cursor: default;
+	}
+	.modes button:disabled {
+		opacity: 0.4;
+		cursor: default;
 	}
 	/* written: lit in the space's colour; its choices open: ringed */
 	.tool.set {
@@ -1946,7 +1913,7 @@
 		height: 46px;
 		padding: 0 20px 0 16px;
 		border: 0;
-		border-radius: 999px;
+		border-radius: 10px;
 		background: var(--main);
 		color: #fff;
 		font-weight: 500;
@@ -1965,7 +1932,7 @@
 		height: 46px;
 		padding: 0 18px 0 14px;
 		border: 0;
-		border-radius: 999px;
+		border-radius: 10px;
 		background: var(--tint);
 		color: var(--ink);
 		font-weight: 500;
@@ -2138,15 +2105,6 @@
 			line-height: 1.28;
 			font-weight: 500;
 			letter-spacing: -0.3px;
-		}
-		.line {
-			font-size: 18px;
-		}
-		.text {
-			flex: 1;
-			min-height: 120px;
-			font-size: 18px;
-			resize: none;
 		}
 		.suggest,
 		.choices {
