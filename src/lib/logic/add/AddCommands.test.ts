@@ -10,7 +10,7 @@ describe('mode words', () => {
 		// lists are written in notes now: "ll" is two letters like any others
 		expect(modeWordAt('Buy milk ll ', at('Buy milk ll '))).toBeNull();
 		expect(modeWordAt('tt ', 3)?.mode).toBe('task');
-		expect(modeWordAt('https://pallino.app bb ', at('https://pallino.app bb '))).toMatchObject({ mode: 'bookmark', text: 'https://pallino.app ' });
+		expect(modeWordAt('https://pallino.app bb ', at('https://pallino.app bb '))).toBeNull();
 	});
 
 	it('in any case, for the capital of a phone keyboard', () => {

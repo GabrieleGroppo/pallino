@@ -351,7 +351,7 @@ export function tickedTodo(text: string, line: number): string {
 	return list ? withList(ticked, list, doneLast(list.items)) : ticked;
 }
 
-/** Whether [list] has a button: something to move, or to-dos to count. */
-export function hasButton(list: NoteList): boolean {
+/** Whether [list] has items to move or to-dos to manage. */
+export function hasListTools(list: NoteList): boolean {
 	return list.items.length >= 2 || todosOf(list) > 0;
 }

@@ -32,7 +32,7 @@ async function sample(page: Page) {
 test('@perf Add input and layout per character', async ({ browser, browserName, baseURL }) => {
 	test.skip(browserName !== 'chromium', 'Compare production builds in Chromium');
 	const baseline = process.env.PALLINO_BASELINE;
-	const builds = baseline ? ['Original', 'TypeScript', 'Kotlin/JS'] : ['TypeScript', 'Kotlin/JS'];
+	const builds = baseline ? ['Original', 'This build'] : ['This build'];
 	const runs: { name: string; page: Page; times: number[] }[] = [];
 	try {
 		for (const name of builds) {
@@ -42,11 +42,6 @@ test('@perf Add input and layout per character', async ({ browser, browserName, 
 			await page.keyboard.press('a');
 			const add = page.getByRole('dialog', { name: 'Add', exact: true });
 			await expect(add).toBeVisible();
-			if (name === 'Kotlin/JS') {
-				await add.getByRole('button', { name: /Core · TypeScript/ }).click();
-				await page.getByRole('button', { name: 'Kotlin/JS' }).click();
-				await expect(add.getByRole('button', { name: /Core · Kotlin/ })).toBeVisible();
-			}
 		}
 		for (let round = -3; round < 15; round++) {
 			for (const run of runs) {
@@ -55,8 +50,7 @@ test('@perf Add input and layout per character', async ({ browser, browserName, 
 			}
 			runs.push(runs.shift()!);
 		}
-		for (const { name, times, page } of runs) {
-			if (name !== 'Original') await expect(page.getByRole('button', { name: 'Core · ' + name })).toBeVisible();
+		for (const { name, times } of runs) {
 			const median = times.sort((a, b) => a - b)[Math.floor(times.length / 2)];
 			console.log(name, 'median, min, max of 15 runs (ms/input)', median.toFixed(3), times[0].toFixed(3), times[14].toFixed(3));
 		}

@@ -5,7 +5,7 @@ import { blockEmbed, liveBlocks, liveLine, tableOf, type Embed, type LiveBlock, 
 import { bulletLineRe, headingLineRe, noteReferences, numberedLineRe } from '$lib/logic/notes/markdownBlocks';
 import { calloutLook, calloutTitle, quoteLine } from '$lib/logic/notes/callouts';
 import { imageLineRe, pictureWidth, resizePicture, unescapeCaption } from '$lib/logic/notes/noteImages';
-import { doneOf, hasButton, isDoneLast, isDoneLastLine, isItemLine, noteLists, tickedTodo, todosOf, type NoteList } from '$lib/logic/notes/noteLists';
+import { hasListTools, isDoneLast, isDoneLastLine, isItemLine, noteLists, tickedTodo, type NoteList } from '$lib/logic/notes/noteLists';
 import { TASK_REF_OPEN, caretOffTaskLines, refsAsTodosIn, taskRefs } from '$lib/logic/notes/noteTaskRefs';
 import type { TaskId } from '$lib/data/ids';
 import { createRawSnippet, mount, unmount } from 'svelte';
@@ -27,8 +27,6 @@ import { drawFormula } from './math';
  * drawn whole until the cursor enters them, and a formula of its own lines is also drawn beneath its source.
  * Tables are drawn whole, the cursor going over them, and a
  * click opens one in its editor (EmbedPanel); one being written stays as it is written until the cursor leaves it.
- * While writing, a list has a button at the end of its first line (LiveLists.kt): a count ("2/5") or a handle;
- * a click opens it in its panel (ListPanel), to tick, move and untick its items.
  *
  * Locked (EditorView.editable false) it is the note's only view to read: no line shows its marks, whatever the
  * selection; a click opens a link, ticks a to-do, folds a callout, and changes nothing else.
@@ -42,7 +40,7 @@ import { drawFormula } from './math';
 export interface LiveHandlers {
 	/** A table drawn whole, clicked: to its editor. */
 	open(embed: Embed): void;
-	/** A list's button, clicked: the list in its panel. */
+	/** Opens the list in its panel. */
 	list?(list: NoteList): void;
 	/** The tasks of the note's blocks ("[[ts:<id>|Title]]"), drawn as the tasks themselves; without, their lines as written. */
 	tasks?: NoteTaskActions;
@@ -549,6 +547,43 @@ class CalloutWidget extends WidgetType {
 }
 
 /** In Live only the marker is a widget. The title and body are real editor text, even before the first click. */
+/** The button that folds or unfolds the callout whose first line [inside] is in. */
+function foldToggle(view: EditorView, inside: HTMLElement, folded: boolean): HTMLButtonElement {
+	const toggle = document.createElement('button');
+	toggle.type = 'button';
+	toggle.setAttribute('aria-label', folded ? 'Expand callout' : 'Collapse callout');
+	toggle.setAttribute('aria-expanded', String(!folded));
+	toggle.append(svgIcon('chevronDown', 16));
+	toggle.addEventListener('mousedown', (e) => e.preventDefault());
+	toggle.addEventListener('click', (e) => {
+		e.preventDefault();
+		e.stopPropagation();
+		const line = view.state.doc.lineAt(view.posAtDOM(inside));
+		view.dispatch({ effects: foldEffect.of(line.number - 1), selection: { anchor: line.to } });
+		view.focus();
+	});
+	return toggle;
+}
+
+/** The fold of the callout being written, at the end of its first line: its Markdown stays as written before it. */
+class CalloutFold extends WidgetType {
+	constructor(readonly folded: boolean) {
+		super();
+	}
+	eq(other: CalloutFold) {
+		return other.folded === this.folded;
+	}
+	toDOM(view: EditorView) {
+		const wrap = document.createElement('span');
+		wrap.className = 'cm-callout-fold';
+		wrap.append(foldToggle(view, wrap, this.folded));
+		return wrap;
+	}
+	ignoreEvent() {
+		return true;
+	}
+}
+
 class CalloutMarker extends WidgetType {
 	constructor(readonly kind: string, readonly placeholder: string, readonly folded: boolean | null) {
 		super();
@@ -562,21 +597,7 @@ class CalloutMarker extends WidgetType {
 		marker.append(svgIcon(calloutLook(this.kind).icon, 18));
 		if (this.placeholder) marker.dataset.placeholder = this.placeholder;
 		const header = () => view.state.doc.lineAt(view.posAtDOM(marker));
-		if (this.folded != null) {
-			const toggle = document.createElement('button');
-			toggle.type = 'button';
-			toggle.setAttribute('aria-label', this.folded ? 'Expand callout' : 'Collapse callout');
-			toggle.setAttribute('aria-expanded', String(!this.folded));
-			toggle.append(svgIcon('chevronDown', 16));
-			toggle.addEventListener('click', (e) => {
-				e.preventDefault();
-				e.stopPropagation();
-				const line = header();
-				view.dispatch({ effects: foldEffect.of(line.number - 1), selection: { anchor: line.to } });
-				view.focus();
-			});
-			marker.prepend(toggle);
-		}
+		if (this.folded != null) marker.prepend(foldToggle(view, marker, this.folded));
 		marker.addEventListener('mousedown', (e) => e.preventDefault());
 		marker.addEventListener('click', () => {
 			const line = header();
@@ -611,10 +632,12 @@ function calloutDecorations(state: EditorState): DecorationSet {
 		const tone = calloutLook(c.kind).tone;
 		const first = doc.line(c.from + 1);
 		const last = folded ? c.from : c.to;
-		const marker = new CalloutMarker(c.kind, c.title || c === active ? '' : calloutTitle(c), c.fold ? folded : null);
-		// In the active box the icon sits beside the editable Markdown. Only hidden text is atomic.
-		if (c === active) out.push(Decoration.widget({ widget: marker, side: -1 }).range(first.from));
-		else out.push(Decoration.replace({ widget: marker }).range(first.from, first.from + c.titleAt));
+		// the box being written is its Markdown, as written: its ">" faint and aligned down its lines, no icon (LiveLines
+		// marks them); the others have their icon and title in place of "> [!KIND]", their ">" out of sight
+		if (c !== active) {
+			const marker = new CalloutMarker(c.kind, c.title ? '' : calloutTitle(c), c.fold ? folded : null);
+			out.push(Decoration.replace({ widget: marker }).range(first.from, first.from + c.titleAt));
+		} else if (c.fold) out.push(Decoration.widget({ widget: new CalloutFold(folded), side: 1 }).range(first.to));
 		if (folded && c.to > c.from) out.push(hidden.range(first.to, doc.line(c.to + 1).to));
 		for (let n = c.from; n <= last; n++) {
 			const line = doc.line(n + 1);
@@ -657,6 +680,8 @@ const keepCalloutCursor = EditorState.transactionFilter.of((tr) => {
 	if (!tr.selection && !tr.reconfigured && !tr.effects.some((e) => e.is(focusEffect))) return tr;
 	const sel = tr.state.selection.main;
 	const cursor = calloutCursor(tr.state, sel.from);
+	// the first line of the box being written is its Markdown, "> [!KIND]" to be changed; on the others the cursor stays
+	// after the ">", seen and aligned, so that Home, Backspace and a click by the margin keep the box whole
 	if (!cursor || (cursor.header && cursor.c === activeCallout(tr.state))) return tr;
 	const { start, head, c, header } = cursor;
 	if (!sel.empty) {
@@ -1663,66 +1688,12 @@ const keepBlocks = keymap.of([
 	}
 ]);
 
-// ---- the buttons of the lists (LiveLists.kt) ----
-
-/** A list's button, at the end of its first line: the to-dos ticked out of all ([count]), or a handle. */
-class ListButtonWidget extends WidgetType {
-	constructor(
-		readonly count: string | null,
-		readonly all: boolean,
-		readonly label: string,
-		readonly doneLast: boolean
-	) {
-		super();
-	}
-	eq(o: ListButtonWidget) {
-		return o.count === this.count && o.all === this.all && o.label === this.label && o.doneLast === this.doneLast;
-	}
-	toDOM(view: EditorView) {
-		const b = document.createElement('span');
-		b.className = 'cm-live-list' + (this.all ? ' all' : '');
-		b.setAttribute('role', 'button');
-		b.setAttribute('aria-label', this.label);
-		b.title = 'Open the list';
-		const icon = (name: string) => {
-			const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-			svg.setAttribute('viewBox', '0 0 24 24');
-			svg.setAttribute('aria-hidden', 'true');
-			// the paths are Icon.svelte's own constants, never text from a note
-			svg.innerHTML = PATHS[name];
-			b.append(svg);
-		};
-		// the ticked go to the bottom by themselves
-		if (this.doneLast) icon('arrowDown');
-		icon(this.count != null ? 'listCheck' : 'grip');
-		if (this.count != null) b.append(this.count);
-		// as high as the line's first row, the pill in its middle
-		const at = document.createElement('span');
-		at.className = 'cm-live-list-at';
-		at.contentEditable = 'false';
-		at.append(b);
-		b.addEventListener('mousedown', (e) => {
-			if (e.button !== 0) return;
-			e.preventDefault();
-			e.stopPropagation();
-			const line = view.state.doc.lineAt(view.posAtDOM(at)).number - 1;
-			const list = view.plugin(listPlugin)?.lists.find((l) => l.firstLine === line);
-			const open = view.state.facet(liveHandlers)?.list;
-			if (list && open) open(list);
-		});
-		return at;
-	}
-	ignoreEvent() {
-		return true;
-	}
-}
-
-const listedLine = Decoration.line({ class: 'cm-live-listed' });
+// ---- lists in the viewport ----
 
 const LONG_NOTE = 16_000;
 
 /** A blank line ends a list. Read the visible paragraphs in full so a list crossing the viewport
- * keeps its counts and its original offsets in the note, even when it has a done-last marker. */
+ * keeps its original offsets in the note, even when it has a done-last marker. */
 function listsInView(view: EditorView): NoteList[] {
 	const { state, viewport } = view;
 	const doc = state.doc;
@@ -1749,42 +1720,24 @@ function listsInView(view: EditorView): NoteList[] {
 	}));
 }
 
-class ListButtons {
+const listPlugin = ViewPlugin.fromClass(class {
 	lists: NoteList[];
-	decorations: DecorationSet;
 
 	constructor(view: EditorView) {
 		this.lists = listsInView(view);
-		this.decorations = this.build(view);
 	}
 
 	update(u: ViewUpdate) {
 		if (u.docChanged || (u.viewportChanged && u.state.doc.length >= LONG_NOTE)) this.lists = listsInView(u.view);
-		if (u.docChanged || u.viewportChanged || writable(u.startState) !== writable(u.state)) this.decorations = this.build(u.view);
 	}
+});
 
-	build(view: EditorView): DecorationSet {
-		// Checkboxes still use the list offsets for done-last while locked. Only editing needs the buttons and their gutter.
-		if (!writable(view.state)) return Decoration.none;
-		const doc = view.state.doc;
-		const out: Range<Decoration>[] = [];
-		const ranges = view.visibleRanges;
-		for (const list of this.lists) {
-			if (!hasButton(list)) continue;
-			const line = doc.line(list.firstLine + 1);
-			if (!ranges.some((r) => line.from <= r.to && line.to >= r.from)) continue;
-			const todos = todosOf(list);
-			const done = doneOf(list);
-			const count = todos > 0 ? `${done}/${todos}` : null;
-			const label = (todos > 0 ? `List, ${done} of ${todos} done` : 'Move the list’s items') + (isDoneLast(list) ? ', checked to the bottom' : '');
-			out.push(listedLine.range(line.from));
-			out.push(Decoration.widget({ widget: new ListButtonWidget(count, todos > 0 && done === todos, label, isDoneLast(list)), side: -1 }).range(line.from));
-		}
-		return Decoration.set(out, true);
-	}
+/** The list at the start of the selection, when the note can open its list panel. */
+export function editableList(view: EditorView): NoteList | undefined {
+	if (!writable(view.state) || !view.state.facet(liveHandlers)?.list) return;
+	const line = view.state.doc.lineAt(view.state.selection.main.from).number - 1;
+	return view.plugin(listPlugin)?.lists.find((list) => hasListTools(list) && list.items.some((item) => item.line === line));
 }
-
-const listPlugin = ViewPlugin.fromClass(ListButtons, { decorations: (v) => v.decorations });
 
 /** Draws the parts again: their look changed (the theme, the colour). */
 export function redrawLive(view: EditorView) {
@@ -1837,8 +1790,13 @@ const theme = EditorView.baseTheme({
 		display: 'grid', placeItems: 'center', height: '24px', width: '26px', padding: '0',
 		background: 'transparent', border: '0', borderRadius: '6px', color: 'inherit', margin: '-3px 0 -3px -6px'
 	},
-	'.cm-callout-marker button:hover': { background: 'color-mix(in srgb, currentColor 12%, transparent)' },
-	'.cm-callout-marker button[aria-expanded=false] svg': { transform: 'rotate(-90deg)' },
+	'.cm-callout-fold': { display: 'inline-flex', verticalAlign: '-5px', marginLeft: '8px' },
+	'.cm-callout-fold button': {
+		display: 'grid', placeItems: 'center', height: '24px', width: '26px', padding: '0',
+		background: 'transparent', border: '0', borderRadius: '6px', color: 'inherit', opacity: '0.7', cursor: 'pointer'
+	},
+	'.cm-callout-marker button:hover, .cm-callout-fold button:hover': { background: 'color-mix(in srgb, currentColor 12%, transparent)', opacity: '1' },
+	'.cm-callout-marker button[aria-expanded=false] svg, .cm-callout-fold button[aria-expanded=false] svg': { transform: 'rotate(-90deg)' },
 	'.cm-live-callout .cm-live-quote': { opacity: '1' },
 	'.cm-live-callout .hl, .cm-live-callout .cm-live-highlight': { color: '#1b1b21' },
 	// drawn whole: MarkdownBlock's callout
@@ -1956,30 +1914,6 @@ const theme = EditorView.baseTheme({
 		background:
 			"currentColor url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 12.5l4 4 8-9' fill='none' stroke='white' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E\") center / 100% no-repeat"
 	},
-	// a list's button, at the end of its first line: the line keeps room for it
-	'.cm-line.cm-live-listed': { position: 'relative', paddingRight: '5em' },
-	'.cm-live-list-at': { position: 'absolute', right: '0', top: '0', height: '1lh', display: 'flex', alignItems: 'center', textIndent: '0' },
-	'.cm-live-list': {
-		height: '24px',
-		boxSizing: 'border-box',
-		display: 'inline-flex',
-		alignItems: 'center',
-		gap: '4px',
-		padding: '0 8px',
-		borderRadius: '12px',
-		background: 'color-mix(in srgb, currentColor 10%, transparent)',
-		fontSize: '13px',
-		fontWeight: '600',
-		lineHeight: '1',
-		fontVariantNumeric: 'tabular-nums',
-		whiteSpace: 'nowrap',
-		cursor: 'pointer',
-		userSelect: 'none',
-		opacity: '0.85'
-	},
-	'.cm-live-list:hover': { background: 'color-mix(in srgb, currentColor 18%, transparent)', opacity: '1' },
-	'.cm-live-list svg': { width: '14px', height: '14px', fill: 'none', stroke: 'currentColor', strokeWidth: '2', strokeLinecap: 'round', strokeLinejoin: 'round' },
-	'.cm-live-list.all': { background: 'var(--accent, currentColor)', color: 'var(--on-accent, #fff)', opacity: '1' },
 	'.cm-live-formula': { cursor: 'text' },
 	'.cm-live-formula:not(.drawn), .cm-live-tex': { fontFamily: 'var(--code-font)', fontVariantLigatures: 'none', fontSize: '0.88em' },
 	// padding, never a margin: CodeMirror measures what is drawn by its box (see the top)

@@ -1,5 +1,6 @@
 <script lang="ts">
 	import Dialog from '$lib/ui/components/Dialog.svelte';
+	import { CALENDAR_ENABLED, POMODORO_ENABLED } from '$lib/ui/navigation';
 
 	let { open, onclose }: { open: boolean; onclose: () => void } = $props();
 
@@ -7,12 +8,15 @@
 		[
 			'Everywhere',
 			[
-				['N', 'Add a task, note, list or bookmark'],
-				['Ctrl K  or  /', 'Search'],
-				['S', 'Choose the space'],
-				['B', 'Collapse the sidebar, or keep it open'],
-				['G then T, N, B', 'Go to Tasks, Notes, Bookmarks'],
-				['G then D, F', 'Tasks as the timeline (the day), Pomodoro (the focus)'],
+				['N', 'Add a task or a note'],
+				['Ctrl K  or  /', 'Search tasks and notes'],
+				['Tab', 'Switch between folders and search in the path bar'],
+				['S', 'Browse spaces'],
+				['Alt L', 'Go to folder'],
+				['Alt ↑', 'Up one level'],
+				['G then H, T, N', 'Go to Home, Tasks, Notes'],
+				...(CALENDAR_ENABLED ? [['G then D', 'Tasks as the calendar'] as [string, string]] : []),
+				...(POMODORO_ENABLED ? [['G then F', 'Pomodoro'] as [string, string]] : []),
 				['G then P', 'Profile & settings'],
 				['?', 'These shortcuts']
 			]
@@ -23,7 +27,7 @@
 				['A', 'Add a task'],
 				['J / K  or  ↓ / ↑', 'Next / previous task'],
 				['← / →', 'On the board: the next column'],
-				['V', 'Show as a list, a board or the timeline'],
+				['V', CALENDAR_ENABLED ? 'Show as a list, a board or the calendar' : 'Show as a list or a board'],
 				['X  or  Space', 'Complete or reopen'],
 				['E  or  Enter', 'Edit'],
 				['T', 'Move to tomorrow'],
@@ -34,7 +38,7 @@
 		[
 			'Add',
 			[
-				['tt  nn  ll  bb  then Space', 'Make it a task, a note, a list, a bookmark'],
+				['tt  nn  then Space', 'Make it a task, a note'],
 				['/  or  \\  then a space’s name', 'Move it to that space'],
 				['& @ /  then Tab', 'Write the project, the person, the space suggested'],
 				['Enter  /  Ctrl Enter', 'Add the task / save the note'],

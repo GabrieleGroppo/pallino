@@ -40,7 +40,7 @@
 				? 'It takes the place of the filter with this name.'
 				: used
 					? 'Another filter has this name.'
-					: 'It keeps the type, pinned, tag and checklist. The space and the project are those shown.'}
+					: 'It keeps the tag and checklist filters. The space and the project are those shown.'}
 		</p>
 		<div class="choices">
 			<button type="button" class="ghost" onclick={onclose}>Cancel</button>

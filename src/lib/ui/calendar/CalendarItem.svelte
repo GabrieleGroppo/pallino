@@ -70,17 +70,17 @@
 	.item {
 		flex: none;
 		width: 100%;
-		height: 22px;
+		height: 20px;
 		padding: 0 6px;
 		border: 0;
-		border-radius: 7px;
+		border-radius: 6px;
 		background: none;
 		color: var(--text);
 		display: flex;
 		align-items: center;
 		gap: 5px;
-		font-size: 12.5px;
-		line-height: 22px;
+		font-size: 12px;
+		line-height: 20px;
 		text-align: left;
 		min-width: 0;
 		cursor: pointer;

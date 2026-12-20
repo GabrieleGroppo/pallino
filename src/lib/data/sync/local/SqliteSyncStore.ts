@@ -718,7 +718,7 @@ export class SqliteSyncStore {
 			const [n] = this.notesWhere('n.id = ?', [id]);
 			if (!n) continue;
 			const linked = this.arrays('SELECT id FROM tasks WHERE note_id = ?', [id]).map((r) => String(r[0]) as TaskId);
-			const what = n.type === 'template' ? 'Template' : n.type === 'list' ? 'List' : n.type === 'bookmark' ? 'Bookmark' : 'Note';
+			const what = n.type === 'template' ? 'Template' : 'Note';
 			this.toTrash({
 				label: `${what} “${n.title.trim() || 'Untitled'}”`,
 				tasks: [],

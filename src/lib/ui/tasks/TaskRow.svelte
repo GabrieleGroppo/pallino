@@ -1,11 +1,12 @@
 <script lang="ts">
 	import { ME } from '$lib/data/tasks/Task';
 	import { personInitials } from '$lib/data/spaces/Space';
-	import { withTaskCore } from '$lib/logic/add/activeCore.svelte';
+	import { taskCore } from '$lib/logic/core/sharedCore';
 	import { dayLabel, deadlineLabel } from '$lib/logic/dates';
 	import { durationLabel } from '$lib/logic/tasks/durations';
 	import { recurrenceLabel } from '$lib/logic/tasks/recurrence';
 	import { prioMarks } from '$lib/logic/tasks/TaskLanguage';
+	import SpaceIcon from '$lib/ui/spaces/SpaceIcon.svelte';
 	import Icon from '$lib/ui/components/Icon.svelte';
 	import { phone } from '$lib/ui/phone.svelte';
 	import { spaceStyle } from '$lib/ui/theme/palettes';
@@ -71,12 +72,12 @@
 		<div class="title">{t.title}</div>
 		{#if t.desc}<div class="desc">{t.desc.split('\n')[0]}</div>{/if}
 		<div class="meta">
-			{#if row.showSpace}<span class="space"><span class="dot"></span>{row.space.name}</span>{/if}
+			{#if row.showSpace}<span class="space"><SpaceIcon space={row.space} size={14} />{row.space.name}</span>{/if}
 			{#if row.projectName}<span class="space"><Icon name={row.projectIcon} size={15} />{row.projectName}</span>{/if}
 			{#if row.showDay && t.day != null}<span><Icon name="calendar" size={15} />{dayLabel(t.day, today)}</span>{/if}
 			{#if t.time}<span><Icon name="clock" size={15} />{t.time}{t.durationMinutes ? ` · ${durationLabel(t.durationMinutes)}` : ''}</span
 				>{:else if t.durationMinutes}<span><Icon name="hourglass" size={15} />{durationLabel(t.durationMinutes)}</span>{/if}
-			{#if t.deadline != null}<span class:late={!t.done && withTaskCore(core => core.reminders.deadlinePassed(t, now))}><Icon name="deadline" size={15} />Deadline {deadlineLabel(t)}</span>{/if}
+			{#if t.deadline != null}<span class:late={!t.done && taskCore().reminders.deadlinePassed(t, now)}><Icon name="deadline" size={15} />Deadline {deadlineLabel(t)}</span>{/if}
 			{#if t.prio < 4}<span class="prio"><Icon name="flag" size={15} />{prioMarks(t.prio)}</span>{/if}
 			{#if t.recurrence}<span><Icon name="repeat" size={15} />{recurrenceLabel(t.recurrence)}</span>{/if}
 			{#each t.tags as tag (tag)}<span class="tag">#{tag}</span>{/each}
@@ -105,8 +106,9 @@
 		display: flex;
 		align-items: flex-start;
 		gap: 14px;
-		padding: 13px 16px;
-		border-radius: 16px;
+		padding: 10px 8px;
+		border-bottom: 1px solid var(--line);
+		border-radius: 0;
 		cursor: pointer;
 		color: var(--text);
 		outline: none;
@@ -132,11 +134,11 @@
 	}
 	.tick {
 		position: relative;
-		width: 24px;
-		height: 24px;
+		width: 21px;
+		height: 21px;
 		border-radius: 50%;
-		border: 2px solid var(--main);
-		background: var(--tint);
+		border: 1.5px solid var(--main);
+		background: transparent;
 		padding: 0;
 		flex: none;
 		display: flex;
@@ -211,12 +213,6 @@
 		color: var(--ink);
 		font-weight: 500;
 	}
-	.dot {
-		width: 8px;
-		height: 8px;
-		border-radius: 50%;
-		background: var(--main);
-	}
 	.prio {
 		color: var(--text);
 		font-weight: 700;
@@ -270,15 +266,7 @@
 			gap: 12px;
 			border-radius: 0;
 		}
-		.row::after {
-			content: '';
-			position: absolute;
-			left: 46px;
-			right: 0;
-			bottom: 0;
-			height: 1px;
-			background: var(--line);
-		}
+
 		.row:hover {
 			background: none;
 		}

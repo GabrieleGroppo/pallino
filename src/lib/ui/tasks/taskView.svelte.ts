@@ -1,3 +1,4 @@
+import { CALENDAR_ENABLED, PHONE_TASK_VIEWS_ENABLED } from '$lib/ui/navigation';
 import { phone } from '$lib/ui/phone.svelte';
 
 /**
@@ -15,16 +16,22 @@ const ALL_VIEWS: { value: TaskView; label: string; icon: string }[] = [
 	{ value: 'calendar', label: 'Calendar', icon: 'calendar' }
 ];
 
-/** The views of this screen: a phone has the timeline, a computer the calendar. */
+/**
+ * The views of this screen: a phone has the timeline, a computer the calendar (each while it is on); a phone with its
+ * other views off has the list alone.
+ */
 export function taskViews(): { value: TaskView; label: string; icon: string }[] {
-	const away = phone.current ? 'calendar' : 'timeline';
-	return ALL_VIEWS.filter((v) => v.value !== away);
+	if (phone.current) return ALL_VIEWS.filter((v) => v.value === 'list' || (PHONE_TASK_VIEWS_ENABLED && v.value !== 'calendar'));
+	return ALL_VIEWS.filter((v) => v.value !== 'timeline' && (CALENDAR_ENABLED || v.value !== 'calendar'));
 }
 
-/** The view shown for [v] on this screen: the timeline on a computer is the calendar, the calendar on a phone the timeline. */
+/**
+ * The view shown for [v] on this screen: the timeline on a computer is the calendar (or the list while it is off), the
+ * calendar on a phone the timeline; a phone with its other views off shows the list.
+ */
 export function shownView(v: TaskView): TaskView {
-	if (phone.current && v === 'calendar') return 'timeline';
-	if (!phone.current && v === 'timeline') return 'calendar';
+	if (phone.current) return !PHONE_TASK_VIEWS_ENABLED ? 'list' : v === 'calendar' ? 'timeline' : v;
+	if (v === 'timeline' || v === 'calendar') return CALENDAR_ENABLED ? 'calendar' : 'list';
 	return v;
 }
 
@@ -63,13 +70,6 @@ export function nextTaskView(v: TaskView): TaskView {
 	const views = taskViews();
 	const i = views.findIndex((x) => x.value === shownView(v));
 	return views[(i + 1) % views.length].value;
-}
-
-/** The items of a phone's ⋯ for the views it doesn't show. */
-export function otherViews(v: TaskView): { label: string; icon: string; onclick: () => void }[] {
-	return taskViews()
-		.filter((x) => x.value !== shownView(v))
-		.map((x) => ({ label: `Show as ${x.value === 'list' ? 'a list' : x.value === 'board' ? 'a board' : `a ${x.label.toLowerCase()}`}`, icon: x.icon, onclick: () => setTaskView(x.value) }));
 }
 
 /** [href] (of Tasks) shown as a list: where a task of the timeline is opened whole. */

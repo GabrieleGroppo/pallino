@@ -5,7 +5,7 @@ import type { NoteHit } from '$lib/logic/search/Search';
 import type { NewNote, Note, NoteCount, NoteHeader } from './Note';
 
 /**
- * The notes, lists, bookmarks and templates of every space. The lists get them without their text (headers); one
+ * The notes and templates of every space. The lists get them without their text (headers); one
  * note's page gets it whole; what needs to read every text (the checklist filters, a search) is worked out where the
  * text is.
  */
@@ -14,7 +14,7 @@ export interface NoteRepository {
 	observeNoteHeaders(): Flow<NoteHeader[]>;
 	/** One note with its text, as it changes; null when there is none (deleted, or a wrong address). */
 	observeNote(id: NoteId): Flow<Note | null>;
-	/** How many notes, lists and bookmarks each space has in each project (or none), out of the archive. */
+	/** How many notes each space has in each project (or none), out of the archive. */
 	observeNoteCounts(): Flow<NoteCount[]>;
 	/** The notes whose to-dos match [content] (With unchecked items, …), as they change. */
 	observeContentMatches(content: NoteContent): Flow<Set<NoteId>>;
@@ -22,7 +22,7 @@ export interface NoteRepository {
 	observeEdits(): Flow<Map<NoteId, number>>;
 	/**
 	 * The notes (templates aside) of [space], or of all, with each of [words] (in lower case) in their title, text or
-	 * #tags: the archived ones last, pinned ones first, then in list order; at most [limit].
+	 * #tags: in list order with archived notes last; at most [limit].
 	 */
 	search(words: string[], space: SpaceId | null, limit: number): Promise<NoteHit[]>;
 	/** Adds a note with a new id; its #tags become its tags and an &project its project. Returns it as saved. */

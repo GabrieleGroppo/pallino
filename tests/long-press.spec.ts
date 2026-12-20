@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { start, TODAY } from './helpers';
+import { lockNote, showTasksAs, start, TODAY, unlockNote } from './helpers';
 
 /*
  * A finger: a long press is the right click (the menu of a task or a note), and on the board it picks a card up to drag
@@ -73,12 +73,32 @@ test.describe('A long press on a phone', () => {
 		await expect(page).toHaveURL(/\/note\/.+edit=1/);
 		await expect(page.locator('.cm-content')).toBeVisible();
 	});
+
+	test('opens the menu of a task embedded in a note', async ({ page }) => {
+		await start(page);
+		await page.goto('/notes');
+		await page.locator('[data-note][aria-label="Thesis ideas"]').click();
+		await unlockNote(page);
+		await page.locator('.cm-content .cm-line', { hasText: 'Privacy budget trade-offs' }).click();
+		await page.getByRole('button', { name: 'More formatting' }).click();
+		await page.getByRole('menuitemcheckbox', { name: /Make task/ }).click();
+		await lockNote(page);
+		const block = page.getByRole('button', { name: 'Open task: Privacy budget trade-offs' });
+		await expect(block).toBeVisible();
+		const at = await hold(page, block);
+		const menu = page.getByRole('menu', { name: 'Task: Privacy budget trade-offs' });
+		await expect(menu).toBeVisible();
+		await finger(block, 'pointerup', at);
+		await expect(page).toHaveURL(/\/note\//);
+		await menu.getByRole('menuitem', { name: 'Open' }).click();
+		await expect(page.getByRole('dialog', { name: 'Privacy budget trade-offs' })).toBeVisible();
+	});
 });
 
 test.describe('A finger on the board', () => {
 	test('a card held is picked up: its menu goes as it moves, and it goes where it is let go', async ({ page }) => {
 		await start(page);
-		await page.getByRole('group', { name: 'Show tasks as' }).getByRole('button', { name: 'Board' }).click();
+		await showTasksAs(page, 'Board');
 		const todo = page.getByRole('region', { name: 'To do', exact: true });
 		const doing = page.getByRole('region', { name: 'In progress', exact: true });
 		const card = todo.locator('[data-task]').filter({ hasNot: page.locator('.count, .parent') }).first();

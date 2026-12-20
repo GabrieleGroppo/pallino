@@ -4,19 +4,44 @@
 
 ### Added
 
+- **Home** (`G H`, e la prima voce della barra in basso sul telefono) raccoglie le task di oggi, le note recenti e le cartelle *Tasks*, *Notes* e *Spaces*.
+- La barra in alto mostra dove sei come un percorso (`~ / tasks / Spazio / Progetto`). Ogni parte si apre con un clic, la freccia sale di un livello (**Alt ↑**) e **Go to folder** (**Alt L**) accetta un percorso scritto, con i suggerimenti.
+- La ricerca sta nella stessa barra: si apre con **/**, **Ctrl K** o **Tab** quando nella pagina non è selezionato niente, e filtra per tipo e per spazio. **Tab** passa dalla ricerca al percorso e conserva ciò che hai scritto in entrambi.
+- Tasks e Notes mostrano spazi e progetti come cartelle, con il numero di task o di note. Le note e le task di uno spazio fuori dai progetti stanno in *Loose*.
+- Notes mostra le note modificate di recente sotto le cartelle degli spazi.
+- Una task si apre in un pannello sopra l’elenco, dalla lista, dalla board, da Home e dal blocco della task in una nota. Sul telefono una pressione lunga sul blocco apre il suo menu.
+- Sul computer una maniglia a sinistra del testo di una nota sposta un paragrafo, un elenco o la selezione trascinandoli.
+- I numeri di un elenco numerato si aggiornano quando aggiungi, togli o sposti una voce.
 - Nell’editor delle note il tasto destro su testo selezionato o su una parola apre il menu di formattazione (evidenziazione, stili, link, citazione, callout, copia).
 - In Live puoi ridimensionare ogni immagine con la maniglia destra o le frecce. Un doppio clic ripristina la larghezza piena.
-- In Add, **Compare** mostra a che ora scatterebbero i promemoria scritti nella bozza. Il motore scelto calcola anche gli avvisi automatici e verifica le scadenze.
-- In Add, **Compare** mostra anche la prossima data prevista per una task ricorrente completata in tempo. Il motore scelto calcola anche le date nel calendario e le serie.
-- In Add puoi confrontare la lettura di una task in TypeScript e Kotlin/JS e scegliere quale usare nella scheda corrente. Ricaricando la pagina si torna a TypeScript.
+- In Notes, *All projects* di uno spazio mostra *Loose* e i progetti come cartelle, con il numero di note e i primi titoli. Dal menu ⋯ scegli **Show all notes** o **Show as folders**.
 
 ### Changed
 
+- La barra laterale, il selettore degli spazi e il menu laterale del telefono lasciano il posto alla barra del percorso e alle cartelle. **S** apre *Spaces*, dove ogni spazio si apre, si modifica e si elimina.
+- *Spaces* è un elenco da riordinare: trascina la maniglia a destra di uno spazio, o usa **↑** e **↓** su di lei. La scheda di uno spazio non ha più le frecce su e giù.
+- La ricerca a finestra è stata sostituita da quella nella barra in alto.
+- Sul telefono la barra in basso ha *Home*, *Tasks* e *Notes*, e il + sopra l’elenco lascia il posto ad **Add** nella testata.
+- Il Pomodoro è nascosto per ora: `/pomodoro` porta a Home.
+- Il calendario delle task è nascosto per ora: sul computer Tasks ha *List* e *Board*, e un indirizzo del calendario o della Timeline mostra la lista.
+- Sul telefono Tasks è per ora solo la lista, senza schede: la board e la Timeline sono nascoste.
+- Il titolo di una nota è il suo `# titolo` iniziale, finché non le dai un altro nome. Senza titolo iniziale, il nome resta quello salvato anche quando cambi il testo; un nome vuoto torna a prenderlo dal testo.
+- La ricerca elenca le note nell’ordine della lista, con le archiviate in fondo, senza portare prima le fissate.
+- **Attach task** in una nota propone solo le task dello stesso spazio e progetto (per una nota fuori dai progetti, quelle fuori dai progetti dello spazio). Una task scritta con **New task** da una nota resta nel suo spazio e progetto.
+- In Add, `tt` seguito da spazio all’inizio del testo di una nota la trasforma in task: le righe diventano una sola, e **Backspace** subito dopo la riporta a nota. Più avanti nel testo, `tt` resta una parola.
 - Le note si aprono sempre a pagina intera. La barra di formattazione raccoglie i comandi meno frequenti nel menu ⋯.
-- In Notes restano le schede **Notes** e **Bookmarks** (senza *All*); i filtri *Pinned* e *With unchecked items* stanno nel pannello *Filters*.
+- Add, ricorrenze, abitudini, promemoria e scadenze usano solo il core Kotlin/JS condiviso con Android, caricato insieme al database e disponibile offline. Il parser TypeScript, il selettore del motore e **Compare** sono stati rimossi. Tidy resta in TypeScript.
+- Rimossi i bookmark e il tipo lista: Add crea task e note (`tt`, `nn`) e Notes non ha più schede per tipo. I filtri *Pinned* e *With unchecked items* stanno nel pannello *Filters*.
+- I filtri salvati si salvano, si rinominano e si eliminano dal pannello *Filters*. Sopra l’elenco restano come chip da applicare.
+- Sul computer la vista delle task (*List* o *Board*) si sceglie dalle schede sotto la testata; **V** passa all’altra.
+- Tasks senza uno spazio scelto si intitola *Tasks* (prima *All tasks*), e il titolo sta alla stessa altezza di quelli di Home e Notes, sul computer e sul telefono.
+- Sul computer la board sta al centro, sotto la testata e larga quanto lei: tre colonne la riempiono, meno restano al centro, di più scorrono.
+- La guida di Add (la (i), **Ctrl /**) è più larga: ciò che Pallino legge in una task e i tasti stanno su tre colonne, e sul computer si legge quasi senza scorrere.
+- Sul telefono la barra in alto resta fissa, con titolo e sottotitolo, come nell’app Android.
+- Mentre scrivi un callout in Live vedi i suoi `>` allineati, senza icona.
 - L’eliminazione di uno spazio chiede esplicitamente se spostare i contenuti in un altro spazio o mandarli nel cestino, con anteprima dei progetti uniti.
 - Rimossi i luoghi (*places*) da Add, dalle task e da Tidy.
-- Con il lucchetto chiuso le maniglie e i contatori delle liste restano nascosti, lasciando le caselle di spunta cliccabili.
+- Le liste nelle note occupano l’intera riga. **Manage list** è nel menu *Lists* della barra di formattazione e nel menu contestuale del testo in Live.
 - In Profile, **Save name** salva nome e cognome insieme. Con Pallino Cloud richiede entrambi i campi e avvia la sincronizzazione.
 - Con il lucchetto chiuso la nota resta nello stesso editor, solo in lettura: le due modalità sono identiche e il lucchetto non sposta la pagina. **Ctrl+F** cerca in tutta la nota, anche nelle parti fuori schermo, e un clic su un link lo apre.
 - Le note hanno un testo un po’ più piccolo, titoli più distinti e più spazio tra i blocchi. Le righe vuote sono basse e il secondo livello di un elenco ha un cerchio vuoto.

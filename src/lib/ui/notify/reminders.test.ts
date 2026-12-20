@@ -4,23 +4,18 @@ import { StateFlow } from '$lib/data/Flow';
 import type { SpaceId, TaskId } from '$lib/data/ids';
 import { DEFAULT_SETTINGS } from '$lib/data/settings/AppSettings';
 import { emptyTask, type Task } from '$lib/data/tasks/Task';
-import { activeCore } from '$lib/logic/add/activeCore.svelte';
-import { kotlinCore } from '$lib/logic/add/kotlinCore';
-import { webCore } from '$lib/logic/add/TaskCore';
 import { dateOfMoment, parseIsoDateTime } from '$lib/logic/time';
 import { startReminders } from './reminders';
 
 afterEach(() => {
-	activeCore.use(webCore);
 	vi.useRealTimers();
 	vi.unstubAllGlobals();
 });
 
-it('only the leader rings, respects revocation and reassignment and never replays on restart', () => {
+it('only the leader rings, respects revocation and reassignment and never replays on restart', async () => {
 	const start = parseIsoDateTime('2026-12-19T13:00')!;
 	vi.useFakeTimers();
 	vi.setSystemTime(dateOfMoment(start));
-	activeCore.use(kotlinCore);
 	const shown: string[] = [];
 	class Notification {
 		static permission = 'granted';
@@ -39,6 +34,8 @@ it('only the leader rings, respects revocation and reassignment and never replay
 	const b = { isLeader: false };
 	const stopA = tab(a);
 	const stopB = tab(b);
+	// each tab starts once the shared core is there
+	await Promise.resolve();
 	const minute = () => vi.advanceTimersByTime(60_000);
 	minute();
 	expect(shown).toEqual(['T1']);
@@ -57,8 +54,8 @@ it('only the leader rings, respects revocation and reassignment and never replay
 	stopA();
 	stopB();
 	const stop = tab(b);
+	await Promise.resolve();
 	minute();
 	stop();
 	expect(shown).toEqual(['T1', 'T5', 'T6']);
-	expect(activeCore.current).toBe(kotlinCore);
 });

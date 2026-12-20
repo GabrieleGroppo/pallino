@@ -53,7 +53,8 @@
 			{ label: 'Bulleted list', icon: 'lists', hint: '-', command: { line: 'bullet' }, on: now.line === 'bullet' },
 			{ label: 'Numbered list', icon: 'numbers', hint: '1.', command: { line: 'number' }, on: now.line === 'number' },
 			{ label: 'Further in', icon: 'indent', hint: 'Tab', command: { do: 'indent' } },
-			{ label: 'Further out', icon: 'outdent', hint: 'Shift Tab', command: { do: 'outdent' } }
+			{ label: 'Further out', icon: 'outdent', hint: 'Shift Tab', command: { do: 'outdent' } },
+			...(now.listTools ? [{ label: 'Manage list', icon: 'listCheck', divider: true, command: { do: 'list' as const } }] : [])
 		],
 		marks: [styleChoice('highlight'), styleChoice('underline'), styleChoice('strike'), styleChoice('code')],
 		more: [

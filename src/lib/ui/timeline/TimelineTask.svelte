@@ -5,6 +5,7 @@
 	import { recurrenceLabel } from '$lib/logic/tasks/recurrence';
 	import { reminderLabel } from '$lib/logic/tasks/reminders';
 	import { prioLabel } from '$lib/logic/tasks/TaskLanguage';
+	import SpaceIcon from '$lib/ui/spaces/SpaceIcon.svelte';
 	import Icon from '$lib/ui/components/Icon.svelte';
 	import { noteHref } from '$lib/ui/navigation';
 	import { spaceStyle } from '$lib/ui/theme/palettes';
@@ -76,7 +77,7 @@
 
 <article class="task" class:front style={spaceStyle(detail.space)} aria-label={t.title}>
 	<div class="bar">
-		<span class="where"><span class="dot"></span>{detail.space.name}{detail.project ? ` · ${detail.project.name}` : ''}</span>
+		<span class="where"><SpaceIcon space={detail.space} size={15} />{detail.space.name}{detail.project ? ` · ${detail.project.name}` : ''}</span>
 		<button class="round" aria-label="Edit task" title="Edit (E)" onclick={onedit}><Icon name="edit" size={18} /></button>
 		<button class="round" aria-label="Delete task" title="Delete" onclick={ondelete}><Icon name="trash" size={18} /></button>
 		<button class="round" aria-label="Close (Esc)" title="Close (Esc)" onclick={onclose}><Icon name="close" size={18} /></button>
@@ -165,13 +166,6 @@
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
-	}
-	.dot {
-		width: 8px;
-		height: 8px;
-		border-radius: 50%;
-		background: var(--main);
-		flex: none;
 	}
 	.round {
 		width: 32px;

@@ -1,6 +1,5 @@
 <script lang="ts">
 	import { onDestroy } from 'svelte';
-	import { MediaQuery } from 'svelte/reactivity';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import type { TaskId } from '$lib/data/ids';
@@ -10,12 +9,11 @@
 	import Chip from '$lib/ui/components/Chip.svelte';
 	import ConfirmDialog from '$lib/ui/components/ConfirmDialog.svelte';
 	import Dialog from '$lib/ui/components/Dialog.svelte';
-	import PageHeader from '$lib/ui/components/PageHeader.svelte';
+	import TaskHeader from '$lib/ui/tasks/TaskHeader.svelte';
 	import { shell } from '$lib/ui/context';
 	import { scopeFrom } from '$lib/ui/navigation';
 	import TaskDetail from '$lib/ui/tasks/TaskDetail.svelte';
 	import TaskEditor from '$lib/ui/tasks/TaskEditor.svelte';
-	import TaskViews from '$lib/ui/tasks/TaskViews.svelte';
 	import { nextTaskView, setTaskView } from '$lib/ui/tasks/taskView.svelte';
 	import { CalendarViewModel, type CalendarMode } from './CalendarViewModel.svelte';
 	import MonthGrid from './MonthGrid.svelte';
@@ -47,28 +45,9 @@
 		return s.mode === 'week' ? `${dateLabel(s.start)} – ${dateLabel(s.start + 6)} · ${todo}` : todo;
 	});
 
-	// ---- the task picked: beside the calendar, or in the centre (Tasks' choice, and narrower always) ----
+	// ---- the task picked: opens in the centre dialog ----
 	const selectedId = $derived((page.url.searchParams.get('task') as TaskId | null) || null);
 	$effect(() => vm.select(selectedId));
-	const narrow = new MediaQuery('max-width: 1180px', false);
-	let panelPref = $state<'side' | 'center'>(stored('pallino.taskPanel') === 'center' ? 'center' : 'side');
-	const mode = $derived<'side' | 'center'>(narrow.current ? 'center' : panelPref);
-
-	function stored(key: string): string | null {
-		try {
-			return localStorage.getItem(key);
-		} catch {
-			return null;
-		}
-	}
-	function setMode(m: 'side' | 'center') {
-		panelPref = m;
-		try {
-			localStorage.setItem('pallino.taskPanel', m);
-		} catch {
-			// kept for this visit
-		}
-	}
 
 	/** Shows [id], or nothing: kept in the address, as Tasks keeps its own. */
 	function select(id: TaskId | null) {
@@ -152,7 +131,7 @@
 
 <svelte:window onkeydown={onKeydown} />
 
-<PageHeader {title} subtitle={s.loaded ? subtitle : ''}>
+<TaskHeader {title} subtitle={s.loaded ? subtitle : ''} view="calendar" controlsLabel="Calendar range">
 	<!-- the month or the week before and after, beside its name (T goes back to today's) -->
 	{#snippet lead()}
 		<div class="lead steps" role="group" aria-label={s.mode === 'week' ? 'Weeks' : 'Months'}>
@@ -161,16 +140,13 @@
 		</div>
 	{/snippet}
 	<!-- the row of chips the list and the board have too, of the same height: the two calendars -->
-	{#snippet tabs()}
+	{#snippet controls()}
 		<Chip pressed={s.mode === 'month'} onclick={() => setView('month')}>Month</Chip>
 		<Chip pressed={s.mode === 'week'} onclick={() => setView('week')}>Week</Chip>
 	{/snippet}
-	{#snippet actions()}
-		<TaskViews view="calendar" />
-	{/snippet}
-</PageHeader>
+</TaskHeader>
 
-<div class="panel">
+<div class="panel calendar-panel">
 	<section class="cal" aria-label="Calendar" data-ready={s.loaded ? 'true' : undefined}>
 		{#if s.loaded}
 			{#if s.mode === 'month'}
@@ -182,36 +158,25 @@
 			{/if}
 		{/if}
 	</section>
-	{#if s.selected && mode === 'side'}
-		<aside class="detail-col" aria-label="Task details">
-			{@render detail()}
-		</aside>
-	{/if}
 </div>
 
-{#snippet detail()}
-	{@const d = s.selected!}
-	<TaskDetail
-		detail={d}
-		{mode}
-		today={s.today}
-		reminderLead={s.settings.reminderLead}
-		onmode={setMode}
-		onclose={() => select(null)}
-		onedit={() => (editing = d.task)}
-		ondelete={() => remove(d.task)}
-		ontoggle={() => toggle(d.task)}
-		ontoggleSub={(t) => toggle(t)}
-		onopen={(t) => select(t.id)}
-		onaddSub={(text) => void vm.addSubtask(d.task, text)}
-		onstart={() => void vm.setStarted(d.task.id, !d.task.started)}
-		ontomorrow={() => void vm.moveToTomorrow(d.task.id)}
-	/>
-{/snippet}
-
-{#if s.selected && mode === 'center'}
-	<Dialog open label={s.selected.task.title} onclose={() => select(null)} width={780} plain full>
-		{@render detail()}
+{#if s.selected}
+	{@const d = s.selected}
+	<Dialog open label={d.task.title} onclose={() => select(null)} width={780} plain full>
+		<TaskDetail
+			detail={d}
+			today={s.today}
+			reminderLead={s.settings.reminderLead}
+			onclose={() => select(null)}
+			onedit={() => (editing = d.task)}
+			ondelete={() => remove(d.task)}
+			ontoggle={() => toggle(d.task)}
+			ontoggleSub={(t) => toggle(t)}
+			onopen={(t) => select(t.id)}
+			onaddSub={(text) => void vm.addSubtask(d.task, text)}
+			onstart={() => void vm.setStarted(d.task.id, !d.task.started)}
+			ontomorrow={() => void vm.moveToTomorrow(d.task.id)}
+		/>
 	</Dialog>
 {/if}
 
@@ -238,20 +203,14 @@
 {/if}
 
 <style>
+	.calendar-panel { margin: 0; border-radius: 0; }
 	.cal {
 		flex: 1 1 640px;
 		min-width: 0;
 		min-height: 0;
 		display: flex;
 		flex-direction: column;
-		padding: 18px 16px 16px 20px;
-	}
-	.detail-col {
-		flex: 0 1 440px;
-		max-width: 480px;
-		min-width: 0;
-		padding: 18px 24px 24px 8px;
-		overflow-y: auto;
+		padding: 4px var(--workspace-gutter) 10px;
 	}
 	.steps {
 		display: flex;

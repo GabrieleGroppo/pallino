@@ -1,6 +1,6 @@
 import type { Task } from '$lib/data/tasks/Task';
-import { withTaskCore } from '$lib/logic/add/activeCore.svelte';
-import type { RecurrenceCore } from '$lib/logic/tasks/recurrence';
+import type { RecurrenceCore } from '$lib/logic/core/TaskCore';
+import { taskCore } from '$lib/logic/core/sharedCore';
 import { timeOf } from '$lib/logic/tasks/reminders';
 import { MINUTES_PER_DAY, partsOf, type LocalDate, type LocalTime } from '$lib/logic/time';
 
@@ -31,7 +31,7 @@ const MAX_REPEATS = 60;
  * ahead to show: the next one depends on when it is done.
  */
 export function calendarEntries(tasks: readonly Task[], from: LocalDate, to: LocalDate): Map<LocalDate, CalendarEntry[]> {
-	return withTaskCore(core => entriesFor(tasks, from, to, core.recurrence));
+	return entriesFor(tasks, from, to, taskCore().recurrence);
 }
 
 function entriesFor(tasks: readonly Task[], from: LocalDate, to: LocalDate, recurrence: RecurrenceCore) {

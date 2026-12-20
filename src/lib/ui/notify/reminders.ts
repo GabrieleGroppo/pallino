@@ -1,6 +1,7 @@
 import type { AppContainer } from '$lib/app/AppContainer';
 import { DEFAULT_SETTINGS, type AppSettings } from '$lib/data/settings/AppSettings';
-import { withTaskCore } from '$lib/logic/add/activeCore.svelte';
+import type { ReminderCore } from '$lib/logic/core/TaskCore';
+import { loadTaskCore } from '$lib/logic/core/sharedCore';
 import { reminderWindow } from '$lib/logic/tasks/reminderWindow';
 
 /*
@@ -12,6 +13,24 @@ const CHECK_MS = 20_000;
 
 export function startReminders(app: AppContainer): () => void {
 	if (typeof Notification === 'undefined') return () => {};
+	// the times come from the shared core: nothing rings before it is here
+	let stopped = false;
+	let stop = () => {};
+	loadTaskCore().then(
+		(core) => {
+			if (!stopped) stop = watchReminders(app, core.reminders);
+		},
+		() => {
+			// not loaded: the shell says so; nothing rings in this tab
+		}
+	);
+	return () => {
+		stopped = true;
+		stop();
+	};
+}
+
+function watchReminders(app: AppContainer, core: ReminderCore): () => void {
 	let dueIn = reminderWindow([]);
 	let settings: AppSettings = DEFAULT_SETTINGS;
 	// what went off before this start isn't shown again
@@ -34,7 +53,7 @@ export function startReminders(app: AppContainer): () => void {
 			since = now;
 			return;
 		}
-		const due = withTaskCore(core => dueIn(core.reminders, settings.reminderLead, since, now));
+		const due = dueIn(core, settings.reminderLead, since, now);
 		since = now;
 		for (const t of due) {
 			// one notification per task: a new one replaces the one before

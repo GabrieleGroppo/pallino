@@ -15,8 +15,7 @@
 
 	const KINDS: { mode: AddMode; label: string; icon: string }[] = [
 		{ mode: 'task', label: 'Task', icon: 'taskCircle' },
-		{ mode: 'note', label: 'Note', icon: 'notes' },
-		{ mode: 'bookmark', label: 'Bookmark', icon: 'bookmark' }
+		{ mode: 'note', label: 'Note', icon: 'notes' }
 	];
 
 	/** The example, a piece at a time, each marked with what it is. */
@@ -52,7 +51,7 @@
 
 	const KEYS: [string[], string][] = [
 		[['Enter'], 'Adds the task'],
-		[['Ctrl', 'Enter'], 'Saves a note, a list or a bookmark'],
+		[['Ctrl', 'Enter'], 'Saves a note'],
 		[['↑', '↓'], 'Go through what is suggested'],
 		[['Tab'], 'Writes the one chosen'],
 		[['Esc'], 'Hides the suggestions, then closes Add'],
@@ -64,7 +63,7 @@
 	const other = $derived(spaces.find((s) => s.id !== space?.id) ?? space);
 </script>
 
-<Dialog {open} label="How to write in Add" {onclose} width={700}>
+<Dialog {open} label="How to write in Add" {onclose} width={1080}>
 	<div class="guide" style={spaceStyle(space)}>
 		<header class="hello">
 			<Mascot size={132} />
@@ -90,7 +89,7 @@
 							<li><span class="word">{MODE_WORDS[k.mode]}<span class="sp" title="a space">␣</span></span><Icon name={k.icon} size={17} />{k.label}</li>
 						{/each}
 					</ul>
-					<p>A word of its own, then a space: what you wrote comes along. <span class="kbd">Backspace</span> right after gives the letters back.</p>
+					<p>A word of its own, then a space: what you wrote comes along. In a note, <b>tt</b> goes first. <span class="kbd">Backspace</span> right after gives the letters back.</p>
 				</article>
 				<article class="card" aria-label="Another space">
 					<h4><Icon name="all" size={18} />Another space</h4>
@@ -417,10 +416,11 @@
 	.row.repeat {
 		--k: var(--repeat);
 	}
+	/* as many columns as the window has room for: three on a computer, so the guide is read without scrolling much */
 	.reads {
 		margin: 0;
 		display: grid;
-		grid-template-columns: 1fr 1fr;
+		grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
 		gap: 2px 18px;
 	}
 	.row {
@@ -490,7 +490,7 @@
 	.keys {
 		margin: 0;
 		display: grid;
-		grid-template-columns: 1fr 1fr;
+		grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
 		gap: 8px 18px;
 	}
 	.keys div {

@@ -40,8 +40,8 @@
 
 	// ---- as many as fit in a day ----
 	let height = $state(0);
-	/** A day's number takes the top of it; each entry 22 px and a gap. */
-	const fit = $derived(Math.max(1, Math.floor((height / Math.max(1, weeks.length) - 32) / 24)));
+	/** A day's number takes the top of it; each entry 20 px and a gap. */
+	const fit = $derived(Math.max(1, Math.floor((height / Math.max(1, weeks.length) - 26) / 22)));
 
 	/** The day whose whole list is open over it (its "+N more"), or null. */
 	let opened = $state<LocalDate | null>(null);
@@ -165,7 +165,7 @@
 		grid-template-columns: repeat(7, minmax(0, 1fr));
 	}
 	.names span {
-		padding: 0 10px 8px;
+		padding: 0 10px 4px;
 		font-size: 12px;
 		font-weight: 600;
 		color: var(--muted);
@@ -185,7 +185,7 @@
 		position: relative;
 		min-width: 0;
 		min-height: 0;
-		padding: 4px 4px 4px;
+		padding: 2px 4px 3px;
 		border-right: 1px solid var(--line);
 		border-bottom: 1px solid var(--line);
 		display: flex;
@@ -211,18 +211,18 @@
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
-		height: 26px;
+		height: 22px;
 		padding-left: 4px;
 		flex: none;
 	}
 	.num {
-		min-width: 26px;
-		height: 26px;
-		padding: 0 7px;
-		border-radius: 13px;
+		min-width: 22px;
+		height: 22px;
+		padding: 0 6px;
+		border-radius: 11px;
 		display: grid;
 		place-items: center;
-		font-size: 13px;
+		font-size: 12.5px;
 		font-weight: 600;
 		font-variant-numeric: tabular-nums;
 	}
@@ -237,8 +237,8 @@
 		font-weight: 700;
 	}
 	.add {
-		width: 26px;
-		height: 26px;
+		width: 22px;
+		height: 22px;
 		border: 0;
 		border-radius: 50%;
 		background: none;

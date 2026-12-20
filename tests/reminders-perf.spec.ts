@@ -5,7 +5,7 @@ import { build } from 'vite';
 test.use({ timezoneId: 'Europe/Rome' });
 
 test('@perf reminder checks for 10,000 tasks with and without a cached plan', async ({ page, browserName }) => {
-	// Bundle the two real adapters together for this test only. Keep the optional engine off the initial page.
+	// Bundle the core's adapter alone for this test: no UI, database or Notification API.
 	const result = await build({
 		configFile: false, logLevel: 'error',
 		resolve: { alias: { $lib: resolve('src/lib') } },

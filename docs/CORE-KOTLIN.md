@@ -1,6 +1,8 @@
 # Add, ricorrenze, abitudini, promemoria e scadenze con il core Kotlin
 
-Il modulo `:core` del repository `pallino` contiene il parser di Add e le regole per ricorrenze, abitudini, promemoria e scadenze. Android usa la build JVM e il web può caricare quella Kotlin/JS su richiesta. La cartella `core/` contiene il modulo generato, i tipi, i casi di prova, la licenza e un [manifest](../core/manifest.json) con la revisione sorgente e le impronte SHA-256 dei file.
+Il modulo `:core` del repository `pallino` contiene il parser di Add e le regole per ricorrenze, abitudini, promemoria e scadenze. Android usa la build JVM, il web la build Kotlin/JS: dal 20 dicembre 2026 è l'**unico motore** del web per queste parti, e il vecchio codice TypeScript (parser, ricorrenze, promemoria, il selettore per scheda e **Compare**) non c'è più. La cartella `core/` contiene il modulo generato, i tipi, i casi di prova, la licenza e un [manifest](../core/manifest.json) con la revisione sorgente e le impronte SHA-256 dei file.
+
+Restano in TypeScript ciò che il core non copre ancora: **Tidy**, l'interfaccia Svelte, le primitive di calendario, la risoluzione di persone e progetti, la persistenza e la sincronizzazione. I **luoghi** non ci sono più, né qui né in Android: una frase che il parser condiviso legge ancora come luogo resta nel titolo.
 
 ## Prova locale
 
@@ -8,27 +10,23 @@ Con Node.js 22 esegui `npm ci`, `npm run build` e `node scripts/serve.mjs 4398`.
 
 1. Completa il benvenuto con **Start empty** o **Start with the demo**.
 2. In Tasks premi **A**, oppure apri **Add** e seleziona **Task**.
-3. Scrivi `Chiamare Luca domani alle 17 !!! #docs`.
-4. Premi **Core · TypeScript**. **Compare** esegue entrambi i parser in memoria sullo stesso testo, con lo stesso orario e le stesse impostazioni. Mostra le differenze e il tempo medio indicativo per produrre una task. Non crea task e non cambia la selezione. Il salvataggio automatico delle bozze di Add resta invariato.
-5. Seleziona **Kotlin/JS**. Modifica la frase o usa le scorciatoie e salva normalmente. Puoi cambiare core sulla bozza in corso. Il ricaricamento della scheda ripristina TypeScript e conserva le task salvate.
-
-Per provare una ricorrenza scrivi `Routine 31/01/2027 every month` in Add con una data di prova precedente al 31 gennaio 2027. **Compare** mostra il 28 febbraio in **Next if on time**. Salva e completa la task. Prova **Undo**, completala di nuovo, cambiale titolo a febbraio e completala una seconda volta. Il giorno previsto torna al 31 marzo. La task conserva il suo identificativo.
-
-Per provare i promemoria scrivi `Call tomorrow at 10am by tomorrow at 7pm ;1h`. In **Compare** la riga **Explicit reminders at** indica le 9 di domani. L’anticipo si calcola rispetto alle 10 e la scadenza rimane alle 19. Il confronto esclude l’avviso automatico scelto in Profile.
+3. Scrivi `Chiamare Luca domani alle 17 !!! #docs`: data, ora, priorità e tag li legge il core Kotlin, a ogni tasto.
+4. Per una ricorrenza scrivi `Routine 31/01/2027 every month` con una data di prova precedente al 31 gennaio 2027. Salva e completa la task, prova **Undo**, completala di nuovo, cambiale titolo a febbraio e completala una seconda volta: il giorno previsto torna al 31 marzo e la task conserva il suo identificativo.
+5. Per i promemoria scrivi `Call tomorrow at 10am by tomorrow at 7pm ;1h`: l'avviso è alle 9 di domani (l'anticipo si calcola rispetto alle 10) e la scadenza rimane alle 19.
 
 ## Cosa passa dal core
 
-Il contratto `src/lib/logic/add/TaskCore.ts` riguarda la lettura del testo delle task, la riscrittura con le scorciatoie, le evidenziazioni e la conversione in una task da salvare. Include anche la prossima data, la serie visibile e il risultato del completamento con le regole per le sottoattività. I punti di ingresso per Add, calendario, note e Tidy usano `parseTask`. L'interfaccia Svelte, le primitive di calendario, la risoluzione di persone e progetti, la persistenza e la sincronizzazione restano nel web. Il modulo non richiede una JVM nel browser.
+Il contratto `src/lib/logic/core/TaskCore.ts` riguarda la lettura del testo delle task, la riscrittura con le scorciatoie, le evidenziazioni e la conversione in una task da salvare. Include anche la prossima data, la serie visibile, il risultato del completamento con le regole per le sottoattività e i promemoria. L'adattatore è `logic/core/kotlinCore.ts`; i punti di ingresso per Add, calendario, note e Tidy usano `parseTask` di `logic/core/sharedCore.ts`. Il modulo non richiede una JVM nel browser.
 
-Android e Kotlin/JS compilano lo stesso parser per date con anno, orari, luoghi, scorciatoie, ricorrenze e promemoria. I 19 casi in `core/contracts/add.json` vengono esportati insieme al modulo e letti da JUnit e Vitest. Entrambi i parser web lasciano nel titolo i promemoria che superano il massimo numero di minuti salvabile da Android, per esempio `Test ;999999999d`.
+`sharedCore.ts` carica il core una volta, come chunk a sé, **mentre si apre il database**: la cornice (`ShellViewModel`) aspetta entrambi prima di mostrare qualcosa, così nessuna schermata calcola senza core. Poi `taskCore()` lo usa in modo sincrono. Il service worker lo mette in cache con il resto dell'app, quindi funziona offline dalla seconda visita; se non si può scaricare (offline prima della cache) l'app lo dice invece di aprire schermate che non saprebbero calcolare, e un nuovo tentativo riprova. `npm run check:size` lo conta a parte, con la sua soglia di 40 KiB gzip, fuori dal budget di 200 KiB del JavaScript iniziale.
 
-`activeCore.svelte.ts` mantiene un solo core attivo per scheda. Se il caricamento fallisce, resta attivo il parser precedente. Se un parser sperimentale fallisce durante la lettura, la stessa bozza viene interpretata da TypeScript. Il pulsante indica l'errore. Il selettore e Kotlin hanno moduli separati, esclusi dalla cache iniziale della PWA. Per usare Kotlin offline, apri prima la pagina online, ricaricala dopo l'installazione del service worker e scegli Kotlin una volta su quella build.
+Android e Kotlin/JS compilano lo stesso parser per date con anno, orari, scorciatoie, ricorrenze e promemoria. I casi in `core/contracts/add.json` vengono esportati insieme al modulo e letti da JUnit e Vitest. I promemoria che superano il massimo numero di minuti salvabile da Android, per esempio `Test ;999999999d`, restano nel titolo.
 
-Per una ricorrenza il calendario e il dettaglio usano lo stesso motore scelto per Add. `logic/tasks/completion.ts` calcola l’intero gruppo prima di scrivere. Se il calcolo fallisce, scarta i risultati parziali e riparte dai dati originali con TypeScript. `SqliteTaskRepository` invia una sola transazione al worker. Un errore SQLite annulla la transazione senza ripeterla. Il worker usa solo funzioni indipendenti dallo stato Svelte.
+Per una ricorrenza `logic/tasks/completion.ts` calcola l’intero gruppo prima di scrivere e, se il calcolo fallisce, scarta i risultati parziali. `SqliteTaskRepository` invia una sola transazione al worker; un errore SQLite annulla la transazione senza ripeterla.
 
-Per i promemoria, `TaskCore.reminders` restituisce minuti locali distinti per task e verifica quando una scadenza è superata. La scheda leader controlla gli avvisi ogni 20 secondi se l’app è aperta e ha il permesso di mostrare le notifiche. `reminderWindow` ricalcola il piano al cambio di elenco, motore o anticipo automatico. Converte gli orari nel fuso corrente a ogni controllo. Se il calcolo Kotlin fallisce si può ripartire con TypeScript prima di inviare qualsiasi notifica.
+Per i promemoria, `TaskCore.reminders` restituisce minuti locali distinti per task e verifica quando una scadenza è superata. La scheda leader controlla gli avvisi ogni 20 secondi se l’app è aperta e ha il permesso di mostrare le notifiche. `reminderWindow` ricalcola il piano al cambio di elenco o di anticipo automatico e converte gli orari nel fuso corrente a ogni controllo.
 
-Per provare una terza implementazione aggiungi un adattatore che implementi `TaskCore`, registralo con un import dinamico in `coreOptions.ts` e aggiungi il nome del modulo opzionale a `vite.config.ts` e `src/service-worker.ts`. Esegui lo stesso contratto e la suite di `TaskLanguage.test.ts` anche sul nuovo adattatore, includendo i casi delle ricorrenze e dei promemoria.
+I checkpoint qui sotto sono del periodo in cui TypeScript e Kotlin/JS convivevano: i confronti fra i due motori sono rimasti come misurati allora.
 
 ## Build e verifica
 

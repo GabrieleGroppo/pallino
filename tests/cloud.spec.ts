@@ -126,18 +126,9 @@ test('a space shared by link: the other account joins, and sees what is in it', 
 	await m.getByRole('button', { name: /Join “Personal”/ }).click();
 	await expect(m.locator('[data-task]').filter({ hasText: 'Buy bread for everyone' })).toBeVisible();
 	const joined = m.getByRole('article', { name: /^Personal/ }).filter({ has: m.getByText(/Owned by @/) });
+	// Another space on this account may have the same name.
 	await m.goto('/spaces');
-	// the member's own Personal may be there too: the one shared is the one that says whose it is, once the server has
-	// said that it shares. One card is open at a time
-	await expect(async () => {
-		for (const card of await m.getByRole('article').all()) {
-			const head = card.getByRole('button', { name: /^Personal/ });
-			if ((await head.getAttribute('aria-expanded')) !== 'true') await head.click();
-			await expect(card.getByLabel('Space name')).toBeVisible();
-			if (await card.getByText(/Owned by @/).waitFor({ timeout: 3_000 }).then(() => true, () => false)) return;
-		}
-		throw new Error('no space says whose it is yet');
-	}).toPass({ timeout: 40_000 });
+	await m.getByRole('link', { name: /^Personal/ }).filter({ hasText: /Owned by @/ }).click();
 	await expect(joined.getByText(/Owned by @/)).toBeVisible();
 	await expect(joined.getByRole('button', { name: 'Leave' })).toBeVisible();
 	// the owner was named in the space with the profile's name at the first invitation, not by the username

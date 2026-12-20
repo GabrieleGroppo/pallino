@@ -3,6 +3,7 @@
 	import type { NoteHeader } from '$lib/data/notes/Note';
 	import type { Project } from '$lib/data/projects/Project';
 	import type { Space } from '$lib/data/spaces/Space';
+	import SpaceIcon from '$lib/ui/spaces/SpaceIcon.svelte';
 	import Icon from '$lib/ui/components/Icon.svelte';
 	import { noteHref } from '$lib/ui/navigation';
 	import { spaceStyle } from '$lib/ui/theme/palettes';
@@ -12,7 +13,6 @@
 	import { cardPreview, type DrawnBlock } from '$lib/logic/notes/preview';
 	import { isDiagram } from '$lib/logic/notes/diagrams';
 	import { calloutLook } from '$lib/logic/notes/callouts';
-	import { listStyle, noteStats } from '$lib/logic/notes/NoteLanguage';
 	import { projectIconName } from '$lib/ui/projects/projectIcons';
 
 	let {
@@ -20,6 +20,7 @@
 		space,
 		project,
 		showSpace,
+		showProject = true,
 		armed = false,
 		onopen
 	}: {
@@ -27,6 +28,7 @@
 		space: Space | undefined;
 		project: Project | undefined;
 		showSpace: boolean;
+		showProject?: boolean;
 		/** Its right-click menu is open. */
 		armed?: boolean;
 		onopen?: (id: NoteId) => void;
@@ -40,58 +42,30 @@
 	}
 
 	const preview = $derived(cardPreview(note));
-	/** A list with ticks: how many are ticked, of how many (NoteViews.kt). A list's header has its whole text. */
-	const progress = $derived.by(() => {
-		if (note.type !== 'list' || listStyle(note.preview) !== 'Checks') return null;
-		const st = noteStats(note.preview);
-		return st.todos > 0 ? `${st.todos - st.todosOpen}/${st.todos}` : null;
-	});
-	/** A title over the text: a list's, and a bookmark's page. */
-	const titled = $derived(note.type === 'list' || preview.bookmark != null);
-	let host = $derived(preview.bookmark ? new URL(preview.bookmark.url).hostname.replace(/^www\./, '') : '');
+	const location = $derived(showProject ? project : undefined);
+	const blocks = $derived(preview.blocks.filter((block, index) =>
+		index !== 0 || !/^H[123]$/.test(block.kind) || block.segs.map((segment) => segment.text).join('') !== note.title
+	));
 </script>
 
 {#snippet code(b: DrawnBlock)}<code>{b.raw?.split('\n').slice(0, 3).join('\n')}</code>{/snippet}
 
-<!--
-	No title over a note's text (NoteViews.kt, since the phone's 0.20): its first heading leads, a little bigger; its name
-	is what the card is called. A list has its title over its items, which alone don't say what it is; a bookmark its
-	page's.
--->
 <a
 	class="card"
 	class:armed
-	class:pinned={note.pinned}
 	href={noteHref(note.id)}
 	style={spaceStyle(space)}
 	data-note={note.id}
-	aria-label={titled ? undefined : note.title}
+	aria-label={note.title}
 	{onclick}
 >
-	{#if titled}
-		<div class="head">
-			<span class="title">
-				{#if note.type === 'bookmark'}<Icon name="bookmark" size={18} />{:else}<Icon name="lists" size={18} />{/if}
-				{preview.bookmark?.title || note.title}
-			</span>
-		</div>
-		{#if note.type === 'list'}<div class="rule"></div>{/if}
-	{/if}
-	{#if note.pinned}<span class="pin"><Icon name="pin" size={18} label="Pinned" /></span>{/if}
-	{#if !titled && preview.blocks.length === 0}
-		<!-- nothing written yet: its name, faint, so the card isn't blank -->
-		<div class="text unwritten">{note.title}</div>
-	{/if}
-	{#if preview.bookmark}
-		{#if preview.bookmark.imageUrl}
-			<img src={preview.bookmark.imageUrl} alt="" loading="lazy" referrerpolicy="no-referrer" />
-		{/if}
-		<div class="site"><Icon name="link" size={14} />{host}</div>
-		{#if preview.bookmark.description}<div class="text">{preview.bookmark.description}</div>{/if}
-	{/if}
-	{#if preview.blocks.length > 0}
+	<div class="card-title">
+		<span class="file-icon"><Icon name={note.type === 'template' ? 'template' : 'noteDoc'} size={18} /></span>
+		<span class="filename">{note.title}</span>
+	</div>
+	{#if blocks.length > 0}
 		<div class="text">
-			{#each preview.blocks as b (b.line)}
+			{#each blocks as b (b.line)}
 				<div
 					class="line"
 					class:todo={b.kind === 'Todo' || b.kind === 'Task'}
@@ -123,10 +97,9 @@
 		{#if note.tags.length > 0}
 			<div class="tags">{#each note.tags as t (t)}<span class="chip">#{t}</span>{/each}</div>
 		{/if}
-		{#if showSpace || project || progress}
+		{#if showSpace || location}
 			<div class="where">
-				{#if showSpace || project}<span class="dot"></span><span class="place">{showSpace ? (space?.name ?? '') : ''}{showSpace && project ? ' · ' : ''}{#if project}<span class="picon"><Icon name={projectIconName(project.icon)} size={13} /></span>{project.name}{/if}</span>{/if}
-				{#if progress}<span class="progress" aria-label={`${progress} ticked`}>{progress}</span>{/if}
+				{#if showSpace || location}{#if space && showSpace}<SpaceIcon {space} size={14} />{/if}<span class="place">{showSpace ? (space?.name ?? '') : ''}{showSpace && location ? ' · ' : ''}{#if location}<span class="picon"><Icon name={projectIconName(location.icon)} size={13} /></span>{location.name}{/if}</span>{/if}
 			</div>
 		{/if}
 	</div>
@@ -142,14 +115,15 @@
 	.card {
 		position: relative;
 		text-decoration: none;
-		background: var(--tint);
-		color: var(--ink);
+		background: var(--workspace-toolbar);
+		color: var(--text);
+		border: 1px solid var(--line);
 		/* the colours of a diagram on it (NoteDiagrams.kt, cardDiagramLook) */
-		--ground: var(--tint);
+		--ground: var(--workspace-toolbar);
 		--diagram-fill: color-mix(in srgb, var(--ink) 10%, var(--tint));
 		--diagram-accent: var(--main);
-		border-radius: 20px;
-		padding: 16px 18px 15px;
+		border-radius: 12px;
+		padding: 13px 15px;
 		display: flex;
 		flex-direction: column;
 		gap: 9px;
@@ -179,32 +153,6 @@
 				0 0 0 0 transparent;
 			transform: scale(0.97);
 		}
-	}
-	.head {
-		display: flex;
-		justify-content: space-between;
-		gap: 8px;
-	}
-	.head > :global(.ico) {
-		margin-top: 2px;
-	}
-	.title {
-		font-size: 16px;
-		line-height: 1.35;
-		font-weight: 700;
-		display: flex;
-		gap: 7px;
-		align-items: flex-start;
-		min-width: 0;
-		overflow-wrap: anywhere;
-	}
-	.title :global(.ico) {
-		margin-top: 2px;
-	}
-	.rule {
-		height: 1px;
-		flex: none;
-		background: color-mix(in srgb, var(--main) 24%, var(--tint));
 	}
 	.text {
 		display: flex;
@@ -245,21 +193,13 @@
 		font-size: 16px;
 		line-height: 1.35;
 	}
-	.unwritten {
-		opacity: 0.6;
-	}
-	.pin {
-		position: absolute;
-		top: 15px;
-		right: 14px;
+	.card-title {
 		display: flex;
+		align-items: center;
+		gap: 8px;
 	}
-	/* the pin's room, on the first line */
-	.pinned > .head,
-	.pinned > .unwritten,
-	.pinned > .text > .line:first-child {
-		padding-right: 22px;
-	}
+	.file-icon { display: flex; flex: none; color: color-mix(in srgb, var(--main) 75%, var(--text)); }
+	.filename { flex: 1; min-width: 0; font-size: 14px; font-weight: 650; overflow-wrap: anywhere; }
 	/* a quote's bar; a callout's in its kind's colour, with its title (NoteViews.kt) */
 	.quote {
 		display: block;
@@ -306,20 +246,6 @@
 		opacity: 0.25;
 		margin: 6px 0;
 	}
-	img {
-		width: 100%;
-		max-height: 140px;
-		object-fit: cover;
-		border-radius: 12px;
-	}
-	.site {
-		display: flex;
-		align-items: center;
-		gap: 6px;
-		font-size: 13px;
-		opacity: 0.8;
-		min-width: 0;
-	}
 	/* at the card's end, whatever the height its row gives it */
 	.foot {
 		margin-top: auto;
@@ -357,19 +283,8 @@
 		text-overflow: ellipsis;
 		white-space: nowrap;
 	}
-	.dot {
-		width: 8px;
-		height: 8px;
-		border-radius: 50%;
-		background: var(--main);
-		flex: none;
-	}
-	.progress {
-		margin-left: auto;
-		opacity: 0.8;
-	}
 	/*
-	 * Low and high colour: a neutral chip with the page's text; the space's name and dot keep its colour (Space.cardBg).
+	 * Low and high colour: a neutral chip with the page's text; the space's name and symbol keep its colour (Space.cardBg).
 	 * Extra high: a soft gradient of the space's tint, with its ink (Space.cardBrush, Space.onCard).
 	 */
 	:global(:root:not([data-colour='extra'])) .card {
@@ -377,9 +292,6 @@
 		color: var(--text);
 		--ground: var(--chip);
 		--diagram-fill: color-mix(in srgb, var(--text) 10%, var(--chip));
-	}
-	:global(:root:not([data-colour='extra'])) .rule {
-		background: color-mix(in srgb, var(--text) 18%, transparent);
 	}
 	:global(:root:not([data-colour='extra'])) .where {
 		color: var(--ink);

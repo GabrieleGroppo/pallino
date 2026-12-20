@@ -4,11 +4,14 @@
 	import { spaceStyle } from '$lib/ui/theme/palettes';
 	import type { Space } from '$lib/data/spaces/Space';
 
-	/** The two sections, at the bottom of a phone. The spaces and the settings are in the side menu, Search in the header. */
-	let { section, scope, space }: { section: Section | null; scope: Scope; space: Space | null } = $props();
+	/** Home and the two sections at the bottom of a phone. */
+	let { section, scope, space, home = false }: { section: Section | null; scope: Scope; space: Space | null; home?: boolean } = $props();
 </script>
 
 <nav aria-label="Main" class="bottom" class:neutral={!space} style={space ? spaceStyle(space) : undefined}>
+	<a href="/home" aria-current={home ? 'page' : undefined}>
+		<span class="spot"><Icon name="home" size={22} /></span>Home
+	</a>
 	<a href={sectionHref('tasks', scope)} aria-current={section === 'tasks' ? 'page' : undefined}>
 		<span class="spot"><Icon name="tasks" size={24} /></span>Tasks
 	</a>
@@ -20,7 +23,7 @@
 <style>
 	.bottom {
 		display: grid;
-		grid-template-columns: repeat(2, minmax(0, 200px));
+		grid-template-columns: repeat(3, minmax(0, 140px));
 		justify-content: center;
 		padding: 8px 4px calc(8px + var(--safe-bottom));
 		background: var(--surface);

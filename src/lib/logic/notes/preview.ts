@@ -1,5 +1,4 @@
 import { NOTE_PREVIEW_CHARS, type NoteHeader } from '$lib/data/notes/Note';
-import { bookmarkNotes, readBookmark, type BookmarkPreview } from './bookmarks';
 import { calloutTitle, quoteLine } from './callouts';
 import { closingFence, parseBlocks, type Block, type BlockKind, type ColumnAlign } from './markdownBlocks';
 import { inlineSegments, type References, type Seg } from './markdownInline';
@@ -107,7 +106,6 @@ export function drawBlock(b: ParsedBlock, refs: References): DrawnBlock {
 /** The first lines of a note, for its card: only the start of the text is read, however long it is. */
 export interface CardPreview {
 	blocks: DrawnBlock[];
-	bookmark: BookmarkPreview | null;
 	tags: string[];
 }
 
@@ -131,8 +129,7 @@ export function cardPreview(note: NoteHeader): CardPreview {
 }
 
 function readCard(note: NoteHeader): CardPreview {
-	const bookmark = note.type === 'bookmark' ? readBookmark(note.preview) : null;
-	const text = bookmark ? bookmarkNotes(note.preview) : note.preview;
+	const text = note.preview;
 	let head = text.length > CARD_CHARS ? text.slice(0, CARD_CHARS) : text;
 	if (head.length < text.length && head.includes('\n')) head = head.slice(0, head.lastIndexOf('\n'));
 	const lines = head.split('\n');
@@ -145,5 +142,5 @@ function readCard(note: NoteHeader): CardPreview {
 		.filter((b) => !(b.kind === 'Paragraph' && isTagLine(lines[b.line] ?? '')))
 		.slice(0, CARD_BLOCKS)
 		.map((b) => draw(b, { links: new Map(), footnotes: new Map() }));
-	return { blocks, bookmark, tags: note.tags };
+	return { blocks, tags: note.tags };
 }

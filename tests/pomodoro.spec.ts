@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { POMODORO_ENABLED } from '../src/lib/ui/navigation';
 import { start } from './helpers';
 
 /** [words] come in the next seconds: a message goes by itself after a few. */
@@ -9,7 +10,21 @@ async function said(page: Page, words: string) {
 	}).toPass();
 }
 
+test('the hidden Pomodoro is absent from paths and shortcuts and redirects old links', async ({ page }) => {
+	test.skip(POMODORO_ENABLED);
+	await start(page);
+	await page.keyboard.press('g');
+	await page.keyboard.press('f');
+	await page.keyboard.press('Alt+l');
+	await page.getByRole('combobox', { name: 'Folder path' }).fill('pomodoro');
+	await expect(page.getByText('No matching folders')).toBeVisible();
+	await expect(page).toHaveURL(/\/tasks/);
+	await page.goto('/pomodoro');
+	await expect(page).toHaveURL('/home');
+});
+
 test.describe('Pomodoro', () => {
+	test.skip(!POMODORO_ENABLED, 'Timer temporarily disabled');
 	test.beforeEach(async ({ page }) => {
 		await page.clock.install({ time: new Date('2026-11-04T10:00:00') });
 		await start(page);

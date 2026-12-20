@@ -163,4 +163,69 @@ describe('a note being written, with a database that takes its time', () => {
 		await settle();
 		expect(vm.uiState.title).toBe('Passport and ');
 	});
+
+	it('keeps the saved title stable when editing the body, unless the first line is an H1', async () => {
+		// Initially matches first line ("Book the slot.") — once saved, editing the body keeps that title stable
+		db.note.value = { ...NOTE, title: 'Book the slot.', body: 'Book the slot.' };
+		await settle();
+		vm.setBody('Completely different first line');
+		const p1 = vm.flush();
+		expect(db.saves[0].note.title).toBe('Book the slot.');
+		db.saves[0].done();
+		await p1;
+		await settle();
+		expect(vm.uiState.title).toBe('Book the slot.');
+		expect(vm.uiState.leadingH1).toBe(false);
+
+		// Adding a leading "# H1" makes the title coincide with that heading
+		vm.setBody('# Visa appointment\nBring two photos');
+		const p2 = vm.flush();
+		expect(db.saves[1].note.title).toBe('Visa appointment');
+		db.saves[1].done();
+		await p2;
+		await settle();
+		expect(vm.uiState.title).toBe('Visa appointment');
+		expect(vm.uiState.leadingH1).toBe(true);
+
+		// Updating the leading H1 updates the title live
+		vm.setBody('# Passport renewal plan\nBring two photos');
+		await settle();
+		expect(vm.uiState.title).toBe('Passport renewal plan');
+		const p3 = vm.flush();
+		expect(db.saves[2].note.title).toBe('Passport renewal plan');
+		db.saves[2].done();
+		await p3;
+
+		// Removing the leading H1 leaves that last title stable
+		vm.setBody('Just plain text now');
+		const p4 = vm.flush();
+		expect(db.saves[3].note.title).toBe('Passport renewal plan');
+		db.saves[3].done();
+		await p4;
+		await settle();
+		expect(vm.uiState.leadingH1).toBe(false);
+		expect(vm.uiState.title).toBe('Passport renewal plan');
+
+		// Explicit rename overrides even a note that starts with a leading H1
+		db.note.value = { ...NOTE, title: 'The long one', body: '# The long one\n\nBody' };
+		await settle();
+		expect(vm.uiState.leadingH1).toBe(true);
+		const p5 = vm.rename('Another name');
+		expect(db.saves[4].note.title).toBe('Another name');
+		db.saves[4].done();
+		db.note.value = { ...NOTE, title: 'Another name', body: '# The long one\n\nBody' };
+		await p5;
+		await settle();
+		expect(vm.uiState.title).toBe('Another name');
+
+		// ...and stays as the text goes on, even with the H1 changed: the name was chosen over it
+		vm.setBody('# The long one, longer\n\nBody');
+		await settle();
+		expect(vm.uiState.title).toBe('Another name');
+		expect(vm.uiState.leadingH1).toBe(false);
+		const p6 = vm.flush();
+		expect(db.saves[5].note.title).toBe('Another name');
+		db.saves[5].done();
+		await p6;
+	});
 });

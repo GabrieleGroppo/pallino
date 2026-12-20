@@ -12,7 +12,7 @@ fatto, le misure delle soglie, e dove il codice si discosta dal piano, con il pe
   leader con Web Locks e `BroadcastChannel`; Playwright con le soglie.
 - **Fase 2** in gran parte: schema generato dai `createSql` di Room (versione 7, `PRAGMA user_version`, prova in CI),
   repository SQLite per dominio (task, note, spazi, progetti, luoghi, impostazioni, cestino, trasferimenti); Tasks,
-  Notes/Lists/Bookmarks, nota a pagina intera (anteprima, Live, Markdown), Add, Search, Profile, Trash;
+  Notes, nota a pagina intera (Live, Markdown, lucchetto), Add, Search, Profile, Trash;
   scorciatoie da tastiera; backup JSON v8 e note `.pallino`/`.md`/`.zip` con `fflate`; `navigator.storage.persist()`;
   promemoria con l'app aperta (API Notification, solo dalla scheda leader); formule con KaTeX (`ui/notes/math.ts`,
   stessi limiti di `NoteMath.kt`), tollerante come la libreria del telefono: una formula che KaTeX rifiuterebbe si
@@ -38,12 +38,11 @@ fatto, le misure delle soglie, e dove il codice si discosta dal piano, con il pe
   aspetta), CSP stretta, font serviti dall'app.
 - **Le note senza il testo** (11 novembre, il piano di prestazioni dell'analisi del 10 novembre): le liste, i conteggi
   e i selettori non leggono più il testo delle note. Vedi "Note su un archivio realistico" qui sotto.
-  1. **Tag della lista senza il testo**: i tag con cui una nota si filtra (i suoi e i `#tag` scritti nel testo; per un
-     bookmark nelle sue note) stanno in `note_filter_tags` di Room, scritta con ogni nota (`codecs.ts`), come fa il
+  1. **Tag della lista senza il testo**: i tag con cui una nota si filtra (i suoi e i `#tag` scritti nel testo) stanno in `note_filter_tags` di Room, scritta con ogni nota (`codecs.ts`), come fa il
      telefono (`NoteDerived.kt`). Una nota che arriva dal sync o da un backup è trovata sotto i `#tag` del suo testo
      senza che la lista lo legga, e i suoi tag non vengono riscritti.
   2. **Intestazioni**: `NoteRepository.observeNoteHeaders()` (id, spazio, titolo, pin, tipo, archivio, progetto, tag e
-     l'inizio del testo: 701 caratteri, l'intera lista per una lista, il sito e l'inizio delle note per un bookmark),
+     l'inizio del testo: 701 caratteri),
      `observeNote(id)` per la pagina della nota, `observeNoteCounts()` e `TaskRepository.observeTaskCounts()` per la
      barra laterale: la cornice non aspetta più né le note né le task. Le liste passano da indici che hanno tutte le
      loro colonne (`web_notes_list`, `web_notes_found`, `web_tasks_open`) e l'inizio del testo sta in
@@ -92,10 +91,11 @@ fatto, le misure delle soglie, e dove il codice si discosta dal piano, con il pe
 - **Ricerca**: Invio apre ciò che risponde alle parole scritte, anche appena digitate; prima, con la ricerca nel
   worker, poteva aprire un risultato delle parole di prima, o nessuno.
 - **Telefono, spazi e note lunghe** (23 novembre, sera). Sul telefono conta la rapidità, qui il metodo: due sezioni
-  (Tasks e Notes), le liste e i bookmark come filtro delle note (`navigation.NoteKind`, `?kind=`), gli spazi in un
+  (Tasks e Notes), le liste e i bookmark come filtro delle note (tolti il 20 dicembre), gli spazi in un
   selettore (`ui/shell/SpaceSelector.svelte`), che resta quello scelto sulle pagine che non ne dicono uno. Fino a 860 px
   (`ui/phone.svelte.ts`) la cornice è quella dell'app Android: `BottomNav`, il + (`routes/+layout.svelte`), i dialoghi
-  come fogli o pagine (`Dialog`, `full`), la testata che si chiude (`titleGone`). Il `theme-color` segue la testata.
+  come fogli o pagine (`Dialog`, `full`), la barra in alto fissa col titolo (dal 20 dicembre; prima la testata si chiudeva,
+  `titleGone`). Il `theme-color` segue la testata.
   Safari copre la pagina con la tastiera invece di accorciarla: la cornice prende ciò che resta (`--app-height`).
 - **Il menù laterale del telefono** (23 novembre, dopo le prove di un amico che preferiva la gerarchia di prima): fino a
   860 px gli spazi e i progetti stanno in `ui/shell/SpaceTree.svelte`, dentro `SideMenu.svelte` (un `<dialog>` nativo:
@@ -191,11 +191,12 @@ fatto, le misure delle soglie, e dove il codice si discosta dal piano, con il pe
   suggerimento solo se scelto con le frecce, così una task con un `&progetto` nuovo si aggiunge ancora con `Invio`.
   - **Comandi di Add** (`logic/add/AddCommands.ts`, puro, con i suoi test): `/` o `\` all'inizio di una parola, poi il nome
     di uno spazio, porta Add in quello spazio (nel suo Inbox); gli spazi compaiono sotto il campo mentre si scrive, il
-    primo già scelto, e uno spazio dopo un nome che solo uno spazio ha basta. `tt`, `nn`, `ll`, `bb` da soli e seguiti da
-    uno spazio fanno di Add una task, una nota, una lista, un bookmark: ciò che era scritto va nel primo campo dell'altro
-    tipo (il link di un bookmark se è un link, altrimenti il titolo). `Backspace` subito dopo, o *Undo*, rimette le due
-    lettere; rimesse, restano parole. Valgono nel primo campo di ogni tipo, non nel testo delle note; `3/11`, `and/or` e
-    i percorsi non sono comandi.
+    primo già scelto, e uno spazio dopo un nome che solo uno spazio ha basta. `tt` e `nn` da soli e seguiti da uno spazio
+    fanno di Add una task o una nota: ciò che era scritto va nell'altro tipo. `Backspace` subito dopo, o *Undo*, rimette
+    le due lettere; rimesse, restano parole. `nn` vale nel campo della task, `tt` all'inizio del testo di una nota, di
+    qualunque lunghezza (dal 20 dicembre; prima solo in una nota di una riga): le sue righe diventano una sola nel campo
+    della task, e più avanti nel testo `tt` resta una parola (anche "tt" per "tutti"). Non in Add aperto da una nota, che
+    resta nel suo spazio e progetto. `3/11`, `and/or` e i percorsi non sono comandi.
   - **La guida di Add** (`ui/add/AddGuide.svelte`, la (i) nella testata di Add o `Ctrl /`): la racconta Pallino
     (`ui/components/Mascot.svelte`: la mascotte dell'app Android, `pallino_thinking_head.xml` e
     `pallino_thinking_animated.xml`, cioè la testa del logo senza lo sfondo e cinque pallini che ne escono nel colore dello
@@ -299,6 +300,80 @@ fatto, le misure delle soglie, e dove il codice si discosta dal piano, con il pe
   (`confetti.ts`) alla prima task fatta (`ui/components/celebrate.ts`), la Timeline quando la si sceglie. 194,2 KB.
 - Esclusi su richiesta: la pagina **Focus** e le funzioni **AI** (sul dispositivo e nel cloud), tranne **Tidy** (10 dicembre, sotto).
 
+## Un Pallino più semplice (20 dicembre 2026)
+
+- **Il core Kotlin al posto del codice Svelte** per ciò che è già migrato del tutto: Add, ricorrenze, abitudini,
+  promemoria e scadenze passano solo da `logic/core` ([CORE-KOTLIN.md](CORE-KOTLIN.md)); Tidy resta in TypeScript.
+- **Niente bookmark e niente liste come tipo**: Add fa task e note (`tt`, `nn`), Notes non ha più schede di tipi
+  (`/bookmarks` e `/lists` non ci sono più), il vecchio formato `type: list` non si legge più. `NoteType` è
+  `note | template`; ciò che arriva dal telefono con un altro tipo è una nota. I link nel testo di una nota restano link.
+  Le tabelle del worker (`web_note_previews`, `note_filter_tags`) si rifanno una volta senza il tipo.
+- **Le cartelle di uno spazio**: *All projects* mostra l'Inbox e i progetti come cartelle (nome, numero di note, i primi
+  titoli), e da lì le loro note; ⋯ → *Show all notes* torna all'elenco di tutte, e la scelta resta in questo browser
+  (`pallino.notesFolders`, `ui/notes/noteFolders.svelte.ts`). Con un filtro attivo si vedono le note.
+- **I filtri salvati si cambiano da *Filters***: sopra l'elenco restano solo come chip da applicare; nel pannello
+  *Filters* in alto si salvano, si rinominano e si eliminano (con Undo). La vista delle task (List, Board, Calendar,
+  Timeline) si sceglieva dal ⋯ della testata; con l'interfaccia a cartelle, sotto, ha le sue schede (`TaskViews.svelte`).
+- **Telefono**: la barra in alto è fissa, col titolo e il sottotitolo piccoli, come l'app Android; niente titolo
+  grande che si chiude scorrendo (`PageHeader.svelte`, sparito `titleGone`). Solo Profile tiene il suo avatar sopra.
+- **Callout in Live**: mentre lo si scrive, il callout mostra i suoi `>` allineati, senza icona; l'icona e il titolo
+  disegnati tornano quando il cursore esce.
+- **Proporzioni del Markdown**, confrontate con Notion, Obsidian e Bear: su un testo di 17 px i titoli sono 30, 24 e
+  20 px (in Notion 30, 24 e 20 su 16 px; in Obsidian 28,8, 25,6 e 22,8), il codice 13,6 px come in Notion, l'interlinea
+  1,55 fra Notion e Obsidian (1,5) e Bear (1,7). Restano così.
+
+## L'interfaccia a cartelle (20 dicembre 2026)
+
+Dal branch `experiment/filesystem`: Pallino si attraversa come un file system, e da qui in poi l'interfaccia segue
+questa direzione. Fatto:
+
+- **La barra del percorso** (`ui/shell/WorkspaceBar.svelte`, in testa a ogni pagina, anche da `PageHeader.svelte`) al
+  posto della barra laterale (`Sidebar`, `SpaceTree`, `SpaceSelector`, `SpaceMenu` e `SideMenu` del telefono tolti, con
+  `pallino.sidebar`): `~ / tasks / Spazio / Progetto / nota`, ogni parte un link; la freccia (`Alt ↑`) sale di un livello;
+  la matita, o `Alt L`, apre `FolderInput.svelte`, dove si scrive un percorso (`~/notes/University/Thesis/`, anche
+  `~/spaces/`, `~/profile/`, `~/trash/`) con i suggerimenti. A destra la sezione sorella nello stesso posto
+  (Tasks ⇄ Notes), Search e il profilo.
+- **La ricerca nella barra** (`ui/search/SearchInput.svelte`, da `SearchDialog.svelte`, tolto): `/`, `Ctrl K`, o `Tab`
+  con niente selezionato nella pagina; filtri per tipo e per spazio, che restano per la visita (`ShellViewModel`,
+  `searchType` e `searchSpace`); `Tab` dentro la barra passa fra ricerca e percorso, ciascuno con ciò che vi era scritto.
+  Da un pulsante `Tab` va avanti come ovunque: prima riapriva la ricerca anche dalla matita, e la tastiera non usciva
+  più dalla barra.
+- **Home** (`routes/home`, `G H`): le task di oggi (si completano lì, con Undo), le note recenti
+  (`ui/notes/recentNotes.ts`, per data di modifica) e le cartelle Tasks, Notes e Spaces. Sul telefono è la prima voce di
+  `BottomNav`; il + sopra l'elenco è tolto (Add è nella testata).
+- **Le cartelle** (`ui/shell/WorkspaceFolders.svelte`): spazi e progetti sotto la testata di Tasks e di Notes, col loro
+  numero; ciò che di uno spazio non sta in un progetto è *Loose* (prima *Inbox*, nome che resta ai giorni senza data
+  della lista).
+- **Tasks**: la testata è `TaskHeader.svelte`, con le viste in schede (`TaskViews.svelte`); una task si apre in
+  `TaskPanel.svelte`, sopra l'elenco, anche dal blocco di una task in una nota (dal 20 dicembre, `97ba27d`, senza il
+  pannello di prima).
+- **Spaces** (`/spaces`, `S`): l'elenco degli spazi con task e note; uno si apre, si modifica, si elimina. L'ordine si
+  cambia nell'elenco, con la maniglia a destra di ogni riga: trascinata, o ↑ e ↓ su di lei (come gli elementi di un
+  elenco in una nota); la scheda di uno spazio non ha più le frecce su e giù. L'elenco mostra subito l'ordine nuovo e
+  scrive le mosse una dopo l'altra (`SpaceRepository.move`), finché gli spazi letti non arrivano in quell'ordine.
+  `SpaceRepository.add` aspetta che il nuovo spazio sia fra quelli correnti, così si apre subito.
+- **Il titolo di una nota** (`NoteLanguage.leadingH1Title` e `followedH1`, `NoteViewModel`, `SqliteNoteRepository`):
+  un `# titolo` sulla prima riga è il nome della nota, e lo segue; un nome dato con *Rename* al posto del titolo resta
+  (prima il tasto dopo lo riportava al titolo). Senza titolo iniziale il nome salvato resta anche se il testo cambia
+  (*New note* è il nome di una nota non ancora scritta, che il testo sostituisce); un nome vuoto torna dal testo. Sul
+  telefono, oggi, il nome segue il testo finché coincide con la sua prima riga (`NoteTitle.kt`): da allineare.
+- **La ricerca delle note** va nell'ordine della lista, archiviate in fondo, senza le fissate prima: l'indice
+  `web_notes_found` diventa `web_notes_by_position`; quello vecchio si toglie all'apertura dai database che lo hanno.
+- **Le task di una nota**: *Attach task* offre solo quelle dello spazio e del progetto della nota (o fuori dai
+  progetti, per una nota fuori dai progetti); Add aperto da *New task* tiene spazio e progetto della nota, e nemmeno
+  `/spazio`, `&progetto` o Tidy li cambiano. Sul telefono una pressione lunga sul blocco apre il suo menu.
+- **La maniglia per spostare** (`ui/notes/moveHandle.ts`, `logic/notes/noteParts.ts`, solo sul computer): a sinistra
+  del paragrafo, dell'elenco o della selezione sotto il puntatore, si trascina; le parti si leggono una volta per
+  versione del testo, al primo passaggio del puntatore. Gli elenchi numerati si rinumerano (`logic/notes/numberedLists.ts`),
+  e una voce trascinata in testa tiene il numero di partenza.
+- **Manage list** al posto della pillola alla fine di un elenco in Live: nel menu *Lists* della barra e nel menu del testo.
+- **In pausa**: il Pomodoro (`POMODORO_ENABLED` in `navigation.ts`: niente route, scorciatoie né avvisi; `/pomodoro`
+  porta a Home; i suoi test si saltano) e il calendario di Tasks (`CALENDAR_ENABLED`, accanto: sul computer le viste
+  sono List e Board; `?view=calendar`, `?view=timeline`, `G D` e una vista salvata mostrano la lista; `CalendarScreen` e
+  `calendar.spec.ts` restano, saltati, con un test che controlla che non si veda); sul telefono la board e la Timeline
+  (`PHONE_TASK_VIEWS_ENABLED`: la lista sola, senza schede, e `?view=` mostra lei; `timeline.spec.ts` saltato, con un
+  test della lista sola). Con le due pause `G D` non fa niente e non è fra le scorciatoie.
+
 ## Icone dei progetti sincronizzate (17 dicembre 2026)
 
 Come il telefono dalla 0.29 (`2930681` di pallino) con pallino-cloud 0.16 (migrazione 016): l'icona di un progetto
@@ -330,7 +405,8 @@ Dall'11 al 15 dicembre l'app Android è passata dalla 0.22 alla 0.28. Confrontat
 `v0.22.0..v0.28.0`) con il web, è stato portato tutto **tranne la struttura delle pagine** (0.26-0.27: la barra in alto
 compatta, i titoli, le schede del telefono): su un computer c'è più spazio e le informazioni si mostrano in un altro
 modo, e il web sul telefono non è la priorità. Restano, su richiesta, **Notes e Bookmarks separati** (le schede che il
-web aveva già) e l'**occhio della Timeline**. Focus resta escluso. Fatto, ognuno col suo commit:
+web aveva già; il 20 dicembre i bookmark sono stati tolti del tutto, sopra) e l'**occhio della Timeline**. Focus resta
+escluso. Fatto, ognuno col suo commit:
 
 - **Checked to the bottom** (0.23, dati): nel pannello di una lista tiene le spuntate in fondo, da lì in poi, ovunque si
   spuntino (il pannello, una casella in Live, l'anteprima); la lista lo tiene in un commento sopra di lei
@@ -389,10 +465,8 @@ multipla; *Size* tolto e gli orari degli spazi, del telefono; Focus.
 
 Da Android `dev` (`2f2b15c`, dopo 0.22, non ancora in una release): `feature/list-tools` e `feature/note-actions-menu`.
 
-- **Il pulsante di un elenco** in Live (`ui/notes/live.ts`, `ListButtons`): una pillola alla fine della prima riga di
-  ogni elenco con almeno due elementi o un to-do ("2/5", o una maniglia), che resta lì mentre si scrive; la riga le
-  lascia posto (`padding-right`). Gli elenchi si rileggono da tutto il testo a ogni modifica
-  (`logic/notes/noteLists.ts`, porto di `NoteLists.kt`, con i suoi test), le pillole solo sulle righe in vista.
+- **Manage list** è nel menu *Lists* della barra di formattazione e nel menu contestuale del testo in Live.
+  Il comando appare quando il cursore si trova in un elenco con almeno due elementi o un to-do.
 - **Il pannello della lista** (`ui/notes/ListPanel.svelte`, caricato al primo uso) scende dall'alto come quello delle
   tabelle: spunta, sposta un elemento con i suoi sotto-elementi trascinando la maniglia (o `↑`/`↓` su di lei, al posto
   di *Move up*/*Move down* di TalkBack), *Uncheck all*. I numeri restano dove erano scritti (`reordered`). Chiuso, la
@@ -507,7 +581,7 @@ computer. Fatto:
   `in the morning`, `at the`); `next monday` è il lunedì dopo oggi; di due `by` il primo è la scadenza, il secondo
   resta testo. `logic/tasks/words.ts` (`NUMERIC_DAY`, `isDayWord`), `TaskLanguage.ts`, `reminders.ts`.
 
-- **La nota senza titolo sopra il testo** (0.20): una nota, un bookmark e un template sono il loro testo, sulla loro
+- **La nota senza titolo sopra il testo** (0.20): una nota e un template sono il loro testo, sulla loro
   pagina, nella scheda, nella riga e nel PDF; il primo `# titolo` apre la scheda, un po' più grande, e la riga in
   grassetto. Il nome è lo stesso campo `title`, che segue il testo finché ⋯ → *Rename* non gliene dà un altro (vuoto,
   torna a seguirlo): è il nome del file, ciò che Search e le task chiamano, e per un template ciò che si scrive dopo
@@ -528,8 +602,7 @@ computer. Fatto:
   spostava i clic sulla riga sotto. Il
   **lucchetto** in alto (`Lock: read only` / `Unlock to write`) mostra l'anteprima, dove i to-do si spuntano ancora;
   ⋯ ha *Preview*, *Live*, *Markdown*: la scelta resta per quella nota in questo browser (`ui/notes/noteModes.ts`,
-  chiave `pallino.noteModes`, come `NoteModeRepository`: né nei backup né sul cloud). Liste e bookmark si aprono
-  chiusi. Spariti *Edit* e *Done*: `E` sblocca (o mette il cursore nel testo), `Esc` esce dal testo, che si assesta
+  chiave `pallino.noteModes`, come `NoteModeRepository`: né nei backup né sul cloud). Spariti *Edit* e *Done*: `E` sblocca (o mette il cursore nel testo), `Esc` esce dal testo, che si assesta
   (`#tag`, `&progetto`) quando lo si lascia.
 - **Il cursore che riprende dov'era** (0.19): c'era dal 23 novembre (`notePlace.ts`); ora che la nota si apre scritta,
   l'editor parte dal cursore e dalla riga in cima lasciati, `E` rimette il cursore lì; sbloccata dall'anteprima parte
@@ -543,8 +616,7 @@ computer. Fatto:
   `~`, `#` e `at` ora ci sono anche scrivendoli a mano. La **sintassi colorata** mentre si scrive (`TaskParse.marks`,
   i colori di `TaskMarks.kt`, disegnati sotto il campo): niente più chip di ciò che legge. Lo **spazio da un menu**,
   ognuno col suo colore. Una **nota** si scrive con l'editor della sua pagina (CodeMirror, Live, la barra di
-  formattazione, `@` per date e template, l'editor a parte), senza titolo; una lista ha titolo, voci e il suo stile
-  nella barra; un bookmark link, titolo e note. `nn ` porta ciò che è scritto nel testo della nota.
+  formattazione, `@` per date e template, l'editor a parte), senza titolo. `nn ` porta ciò che è scritto nel testo della nota.
 - **Pallino con i razzi** (0.18): una task urgente o alta (`!!!`, `!!`) completata fa salire Pallino nel suo quadrato,
   che abbatte con un razzo ciascuno i tre pensieri che gli scappano dalla testa; il bianco finisce in coriandoli (la
   fisica e i tempi di `RocketShow`, su un canvas come i coriandoli). Uno spettacolo alla volta: un'altra spunta intanto
@@ -712,7 +784,6 @@ prima e dopo il lavoro sulle note senza testo; tre esecuzioni per condizione, va
   proposta per Android.
 - **Backup vecchi**: si leggono i backup dalla versione 5 (spazi con id). Quelli precedenti si ripristinano sul
   telefono, che poi ne scrive uno nuovo.
-- **Anteprime dei bookmark**: servono l'endpoint del server (fase 3); per ora il titolo si scrive a mano.
 - **Live**: sul telefono (0.22) codice, diagrammi e formule si aprono in un editor che scende dall'alto; qui, su
   richiesta, si scrivono nel testo come in Obsidian. Le tabelle restano nell'editor a parte, come sul telefono.
 - **Timeline**: sul telefono (0.18, 0.19) è una schermata sua, con tutti gli spazi; qui, su richiesta, è una vista di
@@ -739,7 +810,7 @@ scuro, Low colour, finestra larga 390 px. I test nuovi sono in `tests/app.spec.t
   `/note/service-worker.js`, cioè l'HTML dell'app (errore "unsupported MIME type" in console, e niente app offline
   per chi entrava da una nota). Ora `/service-worker.js` con scope `/`.
 - **Export `.md`**: teneva `==evidenziato==` e `_sottolineato_` e metteva `# Titolo` anche sopra un testo con un suo
-  `# titolo`. Ora è `noteMarkdown` dell'app (`portableMarkdown`, mai due titoli; per un bookmark solo le annotazioni),
+  `# titolo`. Ora è `noteMarkdown` dell'app (`portableMarkdown`, mai due titoli),
   con i casi dei test Kotlin. Lo zip di tutte le note si sceglie in Markdown o in `.pallino`, come sul telefono (prima
   solo `.pallino`). Un export fatto mentre si scrive prende anche l'ultimo tasto.
 - **Add perdeva quello che si scriveva**: chiuso con Esc o un clic fuori, si ripartiva da capo. Ora la bozza resta,
@@ -778,7 +849,8 @@ pagina, misure dei titoli e dello spazio fra i blocchi, conferma prima di elimin
   *Tomorrow* nel dettaglio.
 - **Notifiche**: solo i promemoria, con l'app aperta (fase 4 per il resto).
 - **Aspetto**: niente scelta del font delle note; il codice usa il monospazio del sistema. Niente foto profilo.
-- **Bookmark**: titolo, descrizione e immagine del sito servono un endpoint di pallino-cloud che non c'è.
+- **Bookmark e liste**: tolti dal web il 20 dicembre, per semplificare; un bookmark o una lista del telefono qui è una
+  nota col suo testo.
 - Diverso ma voluto: `Ctrl P` stampa la nota aperta invece della pagina dell'app.
 
 ### Limiti noti, non corretti
@@ -811,7 +883,8 @@ con `WEB_DIR` (branch `ccr-70a9ec08-i5pknj` di pallino-cloud), anche per le imma
   dell'account. Il nome nel Profilo e quello dell'account restano uguali (`SyncProfile` dell'app: vince quello del
   server se sono cambiati entrambi). Una sessione finita (90 giorni, password cambiata altrove) chiede di accedere di
   nuovo senza toccare nulla.
-- **Sync**: spazi, progetti (con la loro icona, dove il server la tiene), note (liste, bookmark e template compresi) e
+- **Sync**: spazi, progetti (con la loro icona, dove il server la tiene), note (template compresi; una lista o un bookmark
+  del telefono arriva come nota) e
   task, con le eliminazioni, nell'ordine e nei limiti che il server annuncia (`/v1/capabilities`). Il testo di una nota
   parte dopo 15 s dall'ultima modifica; il primo collegamento porta tutto prima di inviare; un server ripristinato da un
   backup (`409 reset_required`) fa ripartire tutto da capo senza toccare i dati; ciò che il server rifiuta (`invalid`)

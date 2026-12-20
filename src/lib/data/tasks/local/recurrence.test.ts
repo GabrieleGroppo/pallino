@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { NoteId, SpaceId, TaskId } from '$lib/data/ids';
 import { LocalStore } from '$lib/data/local/LocalStore';
 import { insertNote, insertTask } from '$lib/data/local/codecs';
@@ -7,9 +7,6 @@ import { memoryDatabase } from '$lib/data/local/testing/memoryDatabase';
 import { SqliteProjectRepository } from '$lib/data/projects/local/SqliteProjectRepository';
 import { SqliteSpaceRepository, spaceStatements } from '$lib/data/spaces/local/SqliteSpaceRepository';
 import { dayClock } from '$lib/data/time/Clock';
-import { activeCore } from '$lib/logic/add/activeCore.svelte';
-import { kotlinCore } from '$lib/logic/add/kotlinCore';
-import { webCore } from '$lib/logic/add/TaskCore';
 import { recurrence } from '$lib/logic/tasks/recurrence';
 import { dateOf } from '$lib/logic/time';
 import { emptyTask, type Reminder } from '../Task';
@@ -48,11 +45,9 @@ async function fixture() {
 	return { sql, db, read, repo, parent, dated, undated, daily, before, transaction };
 }
 
-afterEach(() => activeCore.use(webCore));
 
-describe.each([webCore, kotlinCore])('$name on SQLite', core => {
+describe('on SQLite', () => {
 	it('writes a mixed tree once, preserving links and deadlines, then undoes all changes in one transaction', async ({ onTestFinished }) => {
-		activeCore.use(core);
 		const { sql, read, repo, parent, dated, undated, daily, before, transaction } = await fixture();
 		onTestFinished(() => sql.close());
 		expect(parent.projectId).toBeTruthy();
@@ -72,11 +67,9 @@ describe.each([webCore, kotlinCore])('$name on SQLite', core => {
 		await repo.restore(before);
 		expect(transaction).toHaveBeenCalledTimes(2);
 		expect(await read()).toEqual(before);
-		expect(activeCore.current).toBe(core);
 	});
 
 	it('rolls back earlier child updates on a parent write failure and never retries a write', async ({ onTestFinished }) => {
-		activeCore.use(core);
 		const { sql, read, repo, parent, before, transaction } = await fixture();
 		onTestFinished(() => sql.close());
 		sql.exec(`CREATE TEMP TRIGGER fail_completion BEFORE UPDATE ON tasks
@@ -85,14 +78,12 @@ describe.each([webCore, kotlinCore])('$name on SQLite', core => {
 		await expect(repo.completeTree(parent.id)).rejects.toThrow(/parent update aborted/);
 		expect(await read()).toEqual(before);
 		expect(transaction).toHaveBeenCalledTimes(1);
-		expect(activeCore.current).toBe(core);
 		sql.exec('DROP TRIGGER fail_completion');
 		await repo.completeTree(parent.id);
 		expect((await read()).find(t => t.id === parent.id)).toMatchObject({ day: feb, habit: { total: 1 } });
 	});
 
 	it('keeps an independent child untouched on a single completion, reanchors only on explicit rescheduling', async ({ onTestFinished }) => {
-		activeCore.use(core);
 		const { sql, read, repo, parent, daily, before } = await fixture();
 		onTestFinished(() => sql.close());
 		await repo.toggle(parent.id);
@@ -107,13 +98,11 @@ describe.each([webCore, kotlinCore])('$name on SQLite', core => {
 		expect((await read()).find(t => t.id === parent.id)).toMatchObject({
 			day: dateOf(2027, 5, 17), recurrence: { anchorDay: 17 }
 		});
-		expect(activeCore.current).toBe(core);
 	});
 
 	// Opt in to the full database workload. The normal suite always checks the 10,000-row calculation.
 	if (process.env.PALLINO_RECURRENCE_STRESS === '1') {
 		it('persists and restores 10,000 rows, including their reminders, in two transactions', async ({ onTestFinished }) => {
-			activeCore.use(core);
 			const { sql, db, read, repo, parent, transaction } = await fixture();
 			onTestFinished(() => sql.close());
 			const batch = Array.from({ length: 9996 }, (_, i) => ({
@@ -135,7 +124,6 @@ describe.each([webCore, kotlinCore])('$name on SQLite', core => {
 			await repo.restore(before);
 			expect(transaction).toHaveBeenCalledTimes(2);
 			expect(await read()).toEqual(before);
-			expect(activeCore.current).toBe(core);
 		}, 120_000);
 	}
 });

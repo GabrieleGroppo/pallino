@@ -5,8 +5,8 @@
 	import Icon from '$lib/ui/components/Icon.svelte';
 
 	/**
-	 * Tasks → Attach task: a task there is already, among the open ones, searched by its words, goes in the note where the
-	 * cursor is ([onpick]). Those in the note already aren't offered.
+	 * Tasks → Attach task: a task there is already, among the open ones in the note's space and project, searched by its
+	 * words, goes in the note where the cursor is ([onpick]). Those in the note already aren't offered.
 	 */
 	let { tasks, today, onpick, onclose }: { tasks: Task[]; today: number; onpick: (t: Task) => void; onclose: () => void } = $props();
 

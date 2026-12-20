@@ -3,7 +3,7 @@ import { start } from './helpers';
 
 test('Profile saves both names together and keeps them after a reload', async ({ page }) => {
 	await start(page, false);
-	const profile = page.locator('a.profile');
+	const profile = page.getByRole('link', { name: 'Profile & settings' });
 	await profile.click();
 	const first = page.getByLabel('First name');
 	const last = page.getByLabel('Last name');
@@ -11,7 +11,7 @@ test('Profile saves both names together and keeps them after a reload', async ({
 	await expect(save).toBeDisabled();
 	await first.fill('  Ada  ');
 	await last.fill(' Lovelace ');
-	await expect(profile).toContainText('Gabriele Groppo');
+	await expect(profile).toHaveAttribute('title', /Gabriele Groppo/);
 
 	// Writing another preference leaves the draft alone.
 	const dark = page.getByRole('radio', { name: 'Dark', exact: true });
@@ -19,8 +19,8 @@ test('Profile saves both names together and keeps them after a reload', async ({
 	await expect(dark).toBeChecked();
 	await save.click();
 	await expect(page.getByText('Name saved', { exact: true })).toBeVisible();
-	await expect(profile).toContainText('Ada Lovelace');
-	await expect(profile.locator('.avatar')).toHaveText('AL');
+	await expect(profile).toHaveAttribute('title', /Ada Lovelace/);
+	await expect(profile).toHaveText('AL');
 	await expect(save).toBeDisabled();
 	await page.reload();
 	await expect(first).toHaveValue('Ada');

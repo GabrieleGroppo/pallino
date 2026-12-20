@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ME } from '$lib/data/tasks/Task';
 import { VersionsApi } from '$lib/data/notes/remote/VersionsApi';
-import { kotlinCore } from '$lib/logic/add/kotlinCore';
-import { webCore } from '$lib/logic/add/TaskCore';
+import { kotlinCore } from '$lib/logic/core/kotlinCore';
 import { isoDateTime, parseIsoDateTime } from '$lib/logic/time';
 import { TestClient, someone } from './testing/TestClient';
 
@@ -77,8 +76,8 @@ cloud('sync with a real Pallino Cloud', () => {
 		expect(bTask).toMatchObject({ prio: 2, tags: ['docs'], who: ME, noteId: bNote.id,
 			reminders: draft.reminders, deadline: draft.deadline, deadlineTime: '7:00 PM' });
 		expect(bTask.reminders).toContainEqual({ kind: 'before', minutes: 30 });
-		expect(webCore.reminders.times(bTask, 30).map(isoDateTime)).toEqual(['2030-01-04T09:00', '2030-01-04T09:30']);
-		expect(webCore.reminders.deadlinePassed(bTask, parseIsoDateTime('2030-01-04T19:01')!)).toBe(true);
+		expect(kotlinCore.reminders.times(bTask, 30).map(isoDateTime)).toEqual(['2030-01-04T09:00', '2030-01-04T09:30']);
+		expect(kotlinCore.reminders.deadlinePassed(bTask, parseIsoDateTime('2030-01-04T19:01')!)).toBe(true);
 		expect(bTask.projectId).not.toBeNull();
 		expect(bNote.projectId).toBe(bTask.projectId);
 		expect(b.task('Outline')!.parentId).toBe(bTask.id);

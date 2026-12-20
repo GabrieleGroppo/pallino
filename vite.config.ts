@@ -1,3 +1,4 @@
+import { realpathSync } from 'node:fs';
 import { sveltekit } from '@sveltejs/kit/vite';
 import { SvelteKitPWA } from '@vite-pwa/sveltekit';
 import type { Plugin } from 'vite';
@@ -16,24 +17,23 @@ const katexWoff2Only: Plugin = {
 	}
 };
 
-// Keep optional parser experiments identifiable in the PWA manifest. Leave all other
-// SvelteKit chunk names (including workers and SSR) alone.
-const coreChunks: Plugin = {
-	name: 'optional-task-cores',
+// The shared Kotlin/JS core keeps its name in the build: the size check (scripts/check-size.mjs) reports it apart from
+// the first visit's JavaScript, as it does the database's worker, since it loads beside the database. Every other
+// chunk name (workers and SSR included) is left alone.
+const coreChunk: Plugin = {
+	name: 'kotlin-core-chunk',
 	apply: 'build',
 	outputOptions(output) {
 		const pattern = output.chunkFileNames;
 		if (typeof pattern !== 'string' || !pattern.endsWith('/chunks/[hash].js')) return;
-		output.chunkFileNames = (chunk) =>
-			['CoreChooser', 'kotlinCore'].includes(chunk.name)
-				? pattern.replace('[hash]', '[name].[hash]') : pattern;
+		output.chunkFileNames = (chunk) => (chunk.name === 'kotlinCore' ? pattern.replace('[hash]', '[name].[hash]') : pattern);
 	}
 };
 
 export default defineConfig({
 	plugins: [
 		katexWoff2Only,
-		coreChunks,
+		coreChunk,
 		sveltekit(),
 		SvelteKitPWA({
 			// our own service worker (src/service-worker.ts): app cache now, push and notification clicks later
@@ -88,11 +88,12 @@ export default defineConfig({
 	server: {
 		// one origin with pallino-cloud in development: /v1 goes to the local Go server
 		proxy: { '/v1': 'http://localhost:8080' },
-		// the demo (demo/pallino-demo.json?raw, Welcome and Profile) is outside the folders SvelteKit lets Vite serve
-		fs: { allow: ['demo'] }
+		// A worktree may link its dependencies to the main checkout. Vite resolves the real paths of WASM and fonts.
+		fs: { allow: ['demo', realpathSync('node_modules')] }
 	},
 	test: {
 		include: ['src/**/*.test.ts'],
+		setupFiles: ['src/vitest.setup.ts'],
 		environment: 'node'
 	}
 });
