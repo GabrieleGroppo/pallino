@@ -35,7 +35,10 @@ const WEB_INDICES = [
 	'CREATE INDEX IF NOT EXISTS `web_notes_list` ON `notes` (`position`, `id`, `space_id`, `title`, `pinned`, `project_id`, `type`, `archived`, `created_at`)',
 	// a search goes through the notes in the order it shows them (archived last) and stops when it has enough
 	'CREATE INDEX IF NOT EXISTS `web_notes_by_position` ON `notes` (`archived`, `position`, `type`, `space_id`, `project_id`, `id`)',
-	'CREATE INDEX IF NOT EXISTS `web_tasks_open` ON `tasks` (`done`, `space_id`, `project_id`)'
+	'CREATE INDEX IF NOT EXISTS `web_tasks_open` ON `tasks` (`done`, `space_id`, `project_id`)',
+	// the search's index until 20 December (pinned notes first), left in the databases made before: unused, it only
+	// slowed every write of a note
+	'DROP INDEX IF EXISTS `web_notes_found`'
 ];
 
 /** The text of note [id] (an SQL expression), '' while it has none. */

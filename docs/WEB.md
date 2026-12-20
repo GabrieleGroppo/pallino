@@ -354,7 +354,7 @@ questa direzione. Fatto:
   (*New note* è il nome di una nota non ancora scritta, che il testo sostituisce); un nome vuoto torna dal testo. Sul
   telefono, oggi, il nome segue il testo finché coincide con la sua prima riga (`NoteTitle.kt`): da allineare.
 - **La ricerca delle note** va nell'ordine della lista, archiviate in fondo, senza le fissate prima: l'indice
-  `web_notes_found` diventa `web_notes_by_position` (quello vecchio resta nei database che lo hanno, non usato).
+  `web_notes_found` diventa `web_notes_by_position`; quello vecchio si toglie all'apertura dai database che lo hanno.
 - **Le task di una nota**: *Attach task* offre solo quelle dello spazio e del progetto della nota (o fuori dai
   progetti, per una nota fuori dai progetti); Add aperto da *New task* tiene spazio e progetto della nota, e nemmeno
   `/spazio`, `&progetto` o Tidy li cambiano. Sul telefono una pressione lunga sul blocco apre il suo menu.

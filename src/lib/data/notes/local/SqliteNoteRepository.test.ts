@@ -116,6 +116,13 @@ describe('note headers', () => {
 		expect(plan('SELECT space_id, project_id, COUNT(*) FROM tasks WHERE done = 0 GROUP BY space_id, project_id')).toMatch(/COVERING INDEX web_tasks_open/);
 	});
 
+	it('leave the search index of before 20 December behind: a database that has it loses it', () => {
+		const indices = () => sql.selectValues("SELECT name FROM sqlite_master WHERE type = 'index' AND name LIKE 'web_notes_%' ORDER BY name");
+		sql.exec('CREATE INDEX `web_notes_found` ON `notes` (`archived`, `pinned` DESC, `position`, `type`, `space_id`, `project_id`, `id`)');
+		setUpWebSchema(sql);
+		expect(indices()).toEqual(['web_notes_by_position', 'web_notes_list']);
+	});
+
 	it('keep the start of a text as it changes', async () => {
 		const changed = { ...NOTES[0], body: 'A new start.' };
 		await store.write(updateNote(changed));
