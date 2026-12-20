@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { CALENDAR_ENABLED } from '../src/lib/ui/navigation';
 import { showTasksAs, start, unlockNote } from './helpers';
 
 /* Add, repeats and reminders computed by the shared Kotlin/JS core, the only one: loaded with the database, cached. */
@@ -73,6 +74,7 @@ test.describe('core not reachable', () => {
 });
 
 test('keeps the date seeded by the calendar', async ({ page }) => {
+	test.skip(!CALENDAR_ENABLED, 'Calendar temporarily disabled');
 	await start(page, false);
 	await showTasksAs(page, 'Calendar');
 	const day = page.getByRole('gridcell', { name: 'Fri 13 Nov', exact: true });

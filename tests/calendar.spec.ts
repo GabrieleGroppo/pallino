@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { CALENDAR_ENABLED } from '../src/lib/ui/navigation';
 import { addTasks, showTasksAs, start, TODAY } from './helpers';
 
 /** Half past ten of the design's day (Wednesday 4 November 2026), on a computer: Tasks as the calendar. */
@@ -20,7 +21,27 @@ async function open(page: Page) {
 
 const day = (page: Page, label: string) => page.getByRole('gridcell', { name: label, exact: true });
 
+test('while the calendar is off, a computer shows Tasks as a list or a board, and the calendar\'s addresses as the list', async ({ page }) => {
+	test.skip(CALENDAR_ENABLED);
+	await page.clock.install({ time: new Date(`${TODAY}T10:30:00`) });
+	await start(page, false);
+	const views = page.getByRole('group', { name: 'Task view' });
+	await expect(views.getByRole('button')).toHaveText(['List', 'Board']);
+	for (const view of ['calendar', 'timeline']) {
+		await page.goto(`/tasks?view=${view}&today=${TODAY}`);
+		await expect(page).toHaveTitle('Tasks · Pallino');
+		await expect(views.getByRole('button', { name: 'List' })).toHaveAttribute('aria-pressed', 'true');
+		await expect(page.getByRole('grid', { name: 'Month' })).toHaveCount(0);
+	}
+	// V goes from the list to the board and back, never to a calendar
+	await page.keyboard.press('v');
+	await expect(views.getByRole('button', { name: 'Board' })).toHaveAttribute('aria-pressed', 'true');
+	await page.keyboard.press('v');
+	await expect(views.getByRole('button', { name: 'List' })).toHaveAttribute('aria-pressed', 'true');
+});
+
 test.describe('Calendar', () => {
+	test.skip(!CALENDAR_ENABLED, 'Calendar temporarily disabled');
 	test('a computer shows Tasks as a list, a board or a calendar, the header as tall in each', async ({ page }) => {
 		await page.clock.install({ time: new Date(`${TODAY}T10:30:00`) });
 		await start(page, false);

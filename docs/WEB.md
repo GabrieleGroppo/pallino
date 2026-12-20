@@ -364,7 +364,9 @@ questa direzione. Fatto:
   e una voce trascinata in testa tiene il numero di partenza.
 - **Manage list** al posto della pillola alla fine di un elenco in Live: nel menu *Lists* della barra e nel menu del testo.
 - **In pausa**: il Pomodoro (`POMODORO_ENABLED` in `navigation.ts`: niente route, scorciatoie né avvisi; `/pomodoro`
-  porta a Home; i suoi test si saltano).
+  porta a Home; i suoi test si saltano) e il calendario di Tasks (`CALENDAR_ENABLED`, accanto: sul computer le viste
+  sono List e Board; `?view=calendar`, `?view=timeline`, `G D` e una vista salvata mostrano la lista; `CalendarScreen` e
+  `calendar.spec.ts` restano, saltati, con un test che controlla che non si veda).
 
 ## Icone dei progetti sincronizzate (17 dicembre 2026)
 

@@ -16,6 +16,12 @@ export const ALL: Scope = { space: null, project: null };
 /** Re-enable the timer, its route and its shortcuts together. */
 export const POMODORO_ENABLED = false;
 
+/**
+ * The calendar view of Tasks, off for now: a computer has the list and the board, and a calendar or a timeline asked
+ * for there (a stored view, `?view=calendar`, `G D`) is the list. Its screen and its tests stay for when it is back.
+ */
+export const CALENDAR_ENABLED = false;
+
 const LAST_SECTION = 'pallino.section';
 const LAST_SPACE = 'pallino.space';
 

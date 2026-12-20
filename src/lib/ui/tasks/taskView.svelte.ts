@@ -1,3 +1,4 @@
+import { CALENDAR_ENABLED } from '$lib/ui/navigation';
 import { phone } from '$lib/ui/phone.svelte';
 
 /**
@@ -15,16 +16,15 @@ const ALL_VIEWS: { value: TaskView; label: string; icon: string }[] = [
 	{ value: 'calendar', label: 'Calendar', icon: 'calendar' }
 ];
 
-/** The views of this screen: a phone has the timeline, a computer the calendar. */
+/** The views of this screen: a phone has the timeline, a computer the calendar (while it is on). */
 export function taskViews(): { value: TaskView; label: string; icon: string }[] {
-	const away = phone.current ? 'calendar' : 'timeline';
-	return ALL_VIEWS.filter((v) => v.value !== away);
+	return ALL_VIEWS.filter((v) => (phone.current ? v.value !== 'calendar' : v.value !== 'timeline' && (CALENDAR_ENABLED || v.value !== 'calendar')));
 }
 
-/** The view shown for [v] on this screen: the timeline on a computer is the calendar, the calendar on a phone the timeline. */
+/** The view shown for [v] on this screen: the timeline on a computer is the calendar (or the list while it is off), the calendar on a phone the timeline. */
 export function shownView(v: TaskView): TaskView {
-	if (phone.current && v === 'calendar') return 'timeline';
-	if (!phone.current && v === 'timeline') return 'calendar';
+	if (phone.current) return v === 'calendar' ? 'timeline' : v;
+	if (v === 'timeline' || v === 'calendar') return CALENDAR_ENABLED ? 'calendar' : 'list';
 	return v;
 }
 

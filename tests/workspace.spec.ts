@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { CALENDAR_ENABLED } from '../src/lib/ui/navigation';
 import { showTasksAs, start, TODAY } from './helpers';
 
 test('Home opens tasks and notes, and switching sections keeps the project', async ({ page }) => {
@@ -22,8 +23,10 @@ test('Home opens tasks and notes, and switching sections keeps the project', asy
 	const taskUrl = new URL(page.url());
 	await showTasksAs(page, 'Board');
 	await expect(page.getByRole('region', { name: 'Task board', exact: true })).toBeVisible();
-	await showTasksAs(page, 'Calendar');
-	await expect(page.getByRole('region', { name: 'Calendar', exact: true })).toBeVisible();
+	if (CALENDAR_ENABLED) {
+		await showTasksAs(page, 'Calendar');
+		await expect(page.getByRole('region', { name: 'Calendar', exact: true })).toBeVisible();
+	}
 	await showTasksAs(page, 'List');
 	await expect(page.getByRole('button', { name: /sidebar/i })).toHaveCount(0);
 	await expect(taskPath.getByRole('link', { name: 'University' })).toBeVisible();

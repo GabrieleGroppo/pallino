@@ -26,7 +26,7 @@
 	import TaskPanel from './TaskPanel.svelte';
 	import TaskFiltersDialog from './TaskFiltersDialog.svelte';
 	import TaskRow from './TaskRow.svelte';
-	import { nextTaskView, setTaskView, taskView } from './taskView.svelte';
+	import { nextTaskView, setTaskView, shownView, taskView } from './taskView.svelte';
 	import { TasksViewModel, type QuickFilter } from './TasksViewModel.svelte';
 
 	const { app, vm: shellVm, toast, openAdd } = shell();
@@ -408,7 +408,7 @@
 
 <svelte:window onkeydown={onKeydown} />
 
-<TaskHeader space={!scope.project && !scope.inbox && !noteFilter ? s.space : null} title={quick === 'today' && !scope.space && !noteFilter ? 'Today' : s.title} subtitle={s.loaded ? s.subtitle : ''} view={taskView.current} date={quick === 'today' ? s.today : undefined}>
+<TaskHeader space={!scope.project && !scope.inbox && !noteFilter ? s.space : null} title={quick === 'today' && !scope.space && !noteFilter ? 'Today' : s.title} subtitle={s.loaded ? s.subtitle : ''} view={shownView(taskView.current)} date={quick === 'today' ? s.today : undefined}>
 	{#snippet controls()}
 		<Chip pressed={quick == null} onclick={() => setQuick(null)}>All</Chip>
 		<Chip pressed={quick === 'today'} onclick={() => setQuick('today')}>Today</Chip>
