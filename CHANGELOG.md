@@ -19,6 +19,8 @@ Tests, docs, refactors and CI get no line.
 
 ## [Unreleased]
 
+## [0.18.0] - 2026-12-20
+
 ### Added
 
 - The release stack serves pallino-web `295c460`. Images in Live notes can be resized with the right handle or arrow
