@@ -250,18 +250,25 @@ test.describe('Tasks', () => {
 		await expect(add.getByRole('radio', { name: 'Task' })).toHaveAttribute('aria-checked', 'true');
 		await field.fill('Book the hall tomorrow');
 
-		// and from a note, "tt " turns it back into a task (Backspace gives "tt" back to the note)
+		// from a note, "tt " turns it back into a task only as the first thing in it: further on the letters are words
 		await field.pressSequentially(' nn ');
 		await expect(add.getByRole('radio', { name: 'Note' })).toHaveAttribute('aria-checked', 'true');
 		await expect(text).toBeFocused();
 		await page.keyboard.press('End');
 		await page.keyboard.type(' tt ');
+		await expect(add.getByRole('radio', { name: 'Note' })).toHaveAttribute('aria-checked', 'true');
+		await expect(text).toContainText('Book the hall tomorrow tt');
+		for (let i = 0; i < 4; i++) await page.keyboard.press('Backspace');
+		await expect(text).toHaveText('Book the hall tomorrow');
+		await page.keyboard.press('Control+Home');
+		await page.keyboard.type('tt ');
 		await expect(add.getByRole('radio', { name: 'Task' })).toHaveAttribute('aria-checked', 'true');
 		await expect(field).toHaveValue('Book the hall tomorrow');
 		await expect(add.getByRole('status')).toHaveText('Now a task');
+		// Backspace gives "tt" back to the note, and then it is a word
 		await field.press('Backspace');
 		await expect(add.getByRole('radio', { name: 'Note' })).toHaveAttribute('aria-checked', 'true');
-		await expect(text).toContainText('Book the hall tomorrow tt');
+		await expect(text).toContainText('tt Book the hall tomorrow');
 		await page.keyboard.type(' ');
 		await expect(add.getByRole('radio', { name: 'Note' })).toHaveAttribute('aria-checked', 'true');
 		await add.getByRole('radio', { name: 'Task' }).click();

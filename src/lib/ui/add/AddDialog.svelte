@@ -304,7 +304,10 @@
 		}
 	}
 
-	/** A note body changed in CodeMirror: typing "tt " switches back to a task, carrying what was written. */
+	/**
+	 * A note body changed in CodeMirror: "tt " typed as the first thing in it switches back to a task, carrying what was
+	 * written. Further on in the text the letters are words ("tt", for "tutti", too).
+	 */
 	function onNoteChange(nextText: string) {
 		const prev = body;
 		body = nextText;
@@ -316,7 +319,7 @@
 		const cur = noteEditor?.current?.();
 		if (!cur || cur.from !== cur.to || nextText.length !== prev.length + 1 || cur.from === 0 || nextText[cur.from - 1] !== ' ') return;
 		const word = modeWordAt(nextText, cur.from);
-		if (!word || word.mode !== 'task') return;
+		if (!word || word.mode !== 'task' || nextText.slice(0, word.cursor).trim() !== '') return;
 		if (keptWord && keptWord.field === 'body' && keptWord.at === word.cursor) return;
 		switchKind('body', word);
 	}

@@ -193,9 +193,10 @@ fatto, le misure delle soglie, e dove il codice si discosta dal piano, con il pe
     di uno spazio, porta Add in quello spazio (nel suo Inbox); gli spazi compaiono sotto il campo mentre si scrive, il
     primo già scelto, e uno spazio dopo un nome che solo uno spazio ha basta. `tt` e `nn` da soli e seguiti da uno spazio
     fanno di Add una task o una nota: ciò che era scritto va nell'altro tipo. `Backspace` subito dopo, o *Undo*, rimette
-    le due lettere; rimesse, restano parole. `nn` vale nel campo della task, `tt` nel testo di una nota, di qualunque
-    lunghezza (dal 20 dicembre, con l'interfaccia a cartelle; le sue righe diventano una sola nel campo della task); non
-    in Add aperto da una nota, che resta nel suo spazio e progetto. `3/11`, `and/or` e i percorsi non sono comandi.
+    le due lettere; rimesse, restano parole. `nn` vale nel campo della task, `tt` all'inizio del testo di una nota, di
+    qualunque lunghezza (dal 20 dicembre; prima solo in una nota di una riga): le sue righe diventano una sola nel campo
+    della task, e più avanti nel testo `tt` resta una parola (anche "tt" per "tutti"). Non in Add aperto da una nota, che
+    resta nel suo spazio e progetto. `3/11`, `and/or` e i percorsi non sono comandi.
   - **La guida di Add** (`ui/add/AddGuide.svelte`, la (i) nella testata di Add o `Ctrl /`): la racconta Pallino
     (`ui/components/Mascot.svelte`: la mascotte dell'app Android, `pallino_thinking_head.xml` e
     `pallino_thinking_animated.xml`, cioè la testa del logo senza lo sfondo e cinque pallini che ne escono nel colore dello

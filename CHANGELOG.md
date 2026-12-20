@@ -27,7 +27,7 @@
 - Il titolo di una nota è il suo `# titolo` iniziale, finché non le dai un altro nome. Senza titolo iniziale, il nome resta quello salvato anche quando cambi il testo; un nome vuoto torna a prenderlo dal testo.
 - La ricerca elenca le note nell’ordine della lista, con le archiviate in fondo, senza portare prima le fissate.
 - **Attach task** in una nota propone solo le task dello stesso spazio e progetto (per una nota fuori dai progetti, quelle fuori dai progetti dello spazio). Una task scritta con **New task** da una nota resta nel suo spazio e progetto.
-- In Add, `tt` seguito da spazio nel testo di una nota la trasforma in task: le righe diventano una sola, e **Backspace** subito dopo la riporta a nota.
+- In Add, `tt` seguito da spazio all’inizio del testo di una nota la trasforma in task: le righe diventano una sola, e **Backspace** subito dopo la riporta a nota. Più avanti nel testo, `tt` resta una parola.
 - Le note si aprono sempre a pagina intera. La barra di formattazione raccoglie i comandi meno frequenti nel menu ⋯.
 - Add, ricorrenze, abitudini, promemoria e scadenze usano solo il core Kotlin/JS condiviso con Android, caricato insieme al database e disponibile offline. Il parser TypeScript, il selettore del motore e **Compare** sono stati rimossi. Tidy resta in TypeScript.
 - Rimossi i bookmark e il tipo lista: Add crea task e note (`tt`, `nn`) e Notes non ha più schede per tipo. I filtri *Pinned* e *With unchecked items* stanno nel pannello *Filters*.
