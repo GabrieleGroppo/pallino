@@ -21,7 +21,7 @@
 	import PageHeader from '$lib/ui/components/PageHeader.svelte';
 	import { shell } from '$lib/ui/context';
 	import { noteHref, scopeFrom, taskHref } from '$lib/ui/navigation';
-	import { phone, titleGone } from '$lib/ui/phone.svelte';
+	import { phone } from '$lib/ui/phone.svelte';
 	import { spaceStyle } from '$lib/ui/theme/palettes';
 	import TaskBoard from './TaskBoard.svelte';
 	import { BOARD_GROUPS, boardGroupOf, canMove, movedTo, type BoardColumn, type BoardGroup } from './taskBoard';
@@ -116,12 +116,9 @@
 
 	// ---- the list, drawn only where it is seen ----
 	let scrollEl = $state<HTMLDivElement | null>(null);
-	let collapsed = $state(false);
 	let scrolled = $state(false);
 	function onscroll(e: Event) {
-		const el = e.currentTarget as HTMLElement;
-		collapsed = titleGone(el, collapsed);
-		scrolled = el.scrollTop > 400;
+		scrolled = (e.currentTarget as HTMLElement).scrollTop > 400;
 	}
 	const virtualizer = createVirtualizer<HTMLDivElement, HTMLDivElement>({
 		count: 0,
@@ -451,7 +448,7 @@
 
 <svelte:window onkeydown={onKeydown} />
 
-<PageHeader title={s.title} subtitle={s.loaded ? s.subtitle : ''} {collapsed} more={phone.current ? otherViews(taskView.current) : []}>
+<PageHeader title={s.title} subtitle={s.loaded ? s.subtitle : ''} more={phone.current ? otherViews(taskView.current) : []}>
 	{#snippet tabs()}
 		<Chip pressed={quick == null} onclick={() => setQuick(null)}>All</Chip>
 		<Chip pressed={quick === 'today'} onclick={() => setQuick('today')}>Today</Chip>
@@ -542,10 +539,7 @@
 			</div>
 			<BackToTop
 				shown={scrolled}
-				onclick={() => {
-					collapsed = false;
-					scrollEl?.scrollTo({ top: 0, behavior: 'smooth' });
-				}}
+				onclick={() => scrollEl?.scrollTo({ top: 0, behavior: 'smooth' })}
 			/>
 		</section>
 	{/if}

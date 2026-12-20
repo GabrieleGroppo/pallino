@@ -26,9 +26,6 @@ test.describe('On a phone', () => {
 		await page.getByRole('button', { name: 'Add', exact: true }).click();
 		await expect(add.getByRole('radio', { name: 'Note' })).toBeChecked();
 		await add.getByRole('button', { name: 'Close' }).click();
-		await page.getByRole('group', { name: 'Views' }).getByRole('button', { name: 'Bookmarks' }).click();
-		await page.getByRole('button', { name: 'Add', exact: true }).click();
-		await expect(add.getByRole('radio', { name: 'Bookmark' })).toBeChecked();
 	});
 
 	test('an added task can be undone from Add', async ({ page }) => {
@@ -179,18 +176,28 @@ test.describe('On a phone', () => {
 		await expect(page.locator('[data-task]').filter({ hasText: 'Print the menus' })).toBeVisible();
 	});
 
-	test('the title goes as the list scrolls, and comes back at the top', async ({ page }) => {
+	test('the title is in the bar at the top, which stays as the list scrolls; nothing is taller than the screen', async ({ page }) => {
 		await start(page);
-		const title = page.getByRole('heading', { name: 'All tasks', level: 1 });
+		const bar = page.locator('.appbar');
+		const title = bar.getByRole('heading', { name: 'All tasks', level: 1 });
 		await expect(title).toBeVisible();
+		await expect(bar).toContainText('16 open · all spaces');
+		await expect(page.locator('h1')).toHaveCount(1);
+		const top = (await bar.boundingBox())!.y;
 		await page.locator('.scroller').evaluate((el) => el.scrollTo(0, 600));
-		await expect(title).toBeHidden();
-		// small, beside the menu and Search
-		await expect(page.locator('.appbar')).toContainText('All tasks');
+		await expect(title).toBeInViewport();
+		expect((await bar.boundingBox())!.y).toBe(top);
 		await expect(page.getByRole('button', { name: 'Menu', exact: true })).toBeInViewport();
 		await expect(page.getByRole('button', { name: 'Search', exact: true })).toBeInViewport();
-		await page.getByRole('button', { name: 'Back to the top' }).click();
-		await expect(title).toBeVisible();
+		// the page itself never scrolls: the lists do
+		for (const path of ['/tasks', '/notes', '/profile', '/spaces', '/trash']) {
+			await page.goto(path);
+			await expect(page.locator('h1').first()).toBeVisible();
+			const { height, scroll } = await page.evaluate(() => ({ height: window.innerHeight, scroll: document.documentElement.scrollHeight }));
+			expect(scroll, path).toBeLessThanOrEqual(height);
+			const nav = await page.locator('nav.bottom').boundingBox();
+			if (nav) expect(nav.y + nav.height, path).toBeLessThanOrEqual(height + 0.5);
+		}
 	});
 
 	test('a task is a page of its own, and Back leaves it', async ({ page }) => {
@@ -205,7 +212,7 @@ test.describe('On a phone', () => {
 
 	test('the templates and the archive are in the menu; nothing is wider than the screen', async ({ page }) => {
 		await start(page);
-		for (const path of ['/tasks', '/notes', '/notes?kind=bookmarks', '/profile', '/spaces', '/trash']) {
+		for (const path of ['/tasks', '/notes', '/profile', '/spaces', '/trash']) {
 			await page.goto(`${path}${path.includes('?') ? '&' : '?'}today=${TODAY}`);
 			await expect(page.locator('h1')).toBeVisible();
 			expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(412);

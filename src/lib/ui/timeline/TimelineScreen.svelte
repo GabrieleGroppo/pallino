@@ -18,7 +18,7 @@
 	import PageHeader from '$lib/ui/components/PageHeader.svelte';
 	import { shell } from '$lib/ui/context';
 	import { scopeFrom, taskHref } from '$lib/ui/navigation';
-	import { phone, titleGone } from '$lib/ui/phone.svelte';
+	import { phone } from '$lib/ui/phone.svelte';
 	import TaskEditor from '$lib/ui/tasks/TaskEditor.svelte';
 	import { inList, nextTaskView, otherViews, setTaskView } from '$lib/ui/tasks/taskView.svelte';
 	import TaskViews from '$lib/ui/tasks/TaskViews.svelte';
@@ -87,8 +87,6 @@
 		if (undo) toast(t.recurrence ? `“${t.title}” moved to its next date` : `Completed “${t.title}”`, undo);
 	}
 
-	let collapsed = $state(false);
-
 	// ---- a wide window: the month and the task picked on one half, the day on the other ----
 	/** Narrower (and on a phone) the month opens under the title, and the task picked comes in front: where Tasks has its own in the centre. */
 	const wide = new MediaQuery('min-width: 1181px', false);
@@ -155,7 +153,7 @@
 
 <svelte:window onkeydown={onKeydown} />
 
-<PageHeader {title} subtitle={s.loaded ? summary : ''} {collapsed} rows={wide.current ? undefined : days} more={phone.current ? otherViews('timeline') : []}>
+<PageHeader {title} subtitle={s.loaded ? summary : ''} rows={wide.current ? undefined : days} more={phone.current ? otherViews('timeline') : []}>
 	<!-- the row of chips the list and the board have too, of the same height: here the days, a step at a time -->
 	{#snippet tabs()}
 		<Chip icon="chevronLeft" label="Previous day" onclick={() => vm.pick(plan.day - 1)} />
@@ -191,7 +189,7 @@
 		</aside>
 	{/if}
 	<!-- svelte-ignore a11y_no_noninteractive_tabindex (it scrolls, and has nothing else to hold the keyboard when the day is empty) -->
-	<div class="scroll" tabindex="0" role="region" aria-label={`Plan of ${dateLabel(plan.day)}`} data-ready={s.loaded ? 'true' : undefined} onscroll={(e) => (collapsed = titleGone(e.currentTarget, collapsed))}>
+	<div class="scroll" tabindex="0" role="region" aria-label={`Plan of ${dateLabel(plan.day)}`} data-ready={s.loaded ? 'true' : undefined}>
 		{#if s.loaded}
 			{#if plan.isEmpty && plan.blocks.length === 0}
 				<p class="empty">Nothing to do {place ? `in ${place} ` : ''}on this day.<br />A task with a day and a time shows here as a block: “tomorrow 9am ~1h”.</p>
