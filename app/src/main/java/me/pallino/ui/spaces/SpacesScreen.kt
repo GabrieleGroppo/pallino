@@ -169,8 +169,8 @@ fun SpacesScreen(
         }
         Box(Modifier.fillMaxWidth().height(1.dp).background(WorkspaceInk.Line))
         BottomNav(
-            preferences = navigation, selected = null, activeBg = Ink.NeutralContainer, activeFg = Ink.Text,
-            onSelect = onNav, modifier = Modifier.fillMaxWidth(), onSearch = workspace.onSearch,
+            preferences = navigation, selected = NavTab.Spaces, activeBg = Ink.NeutralContainer, activeFg = Ink.Text,
+            onSelect = onNav, modifier = Modifier.fillMaxWidth(),
         )
     }
 }

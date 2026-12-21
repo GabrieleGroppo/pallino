@@ -27,20 +27,22 @@ class NavigationScreenTest {
     private fun searchModel(data: TestData) = SearchViewModel(data.container.observeSearchData, data.container.settings, SavedStateHandle(), Dispatchers.Unconfined).also { models.put("search", it) }
     @After fun clearModels() { models.clear() }
 
-    @Test fun settingsReorderHideFocusAndTimelineAndReset() {
+    @Test fun settingsPinUpToFivePlacesReorderThemAndReset() {
         val data = TestData()
         var dismissed = false
         // the sheet shows what it is given: as the app's screen does, it gets the preferences again after each change
         var navigation by mutableStateOf(data.store.navigation)
         rule.setContent { NavigationSettingsSheet(navigation, { data.store.navigation = it; navigation = data.store.navigation }, { dismissed = true }) }
         rule.onNodeWithContentDescription("Move Notes up").performScrollTo().performClick()
-        assertEquals(NavDestination.entries.size - 2, data.store.navigation.order.indexOf(NavDestination.Notes))
-        rule.onNodeWithContentDescription("Show Tasks").assertIsNotEnabled()
-        rule.onNodeWithContentDescription("Show Notes").assertIsNotEnabled()
-        rule.onNodeWithContentDescription("Show Focus").performScrollTo().performClick()
-        assertFalse(NavDestination.Focus in data.store.navigation.visible)
-        rule.onNodeWithContentDescription("Show Timeline").performScrollTo().performClick()
-        assertFalse(NavDestination.Timeline in data.store.navigation.visible)
+        assertEquals(2, data.store.navigation.visible.indexOf(NavDestination.Notes))
+        // five already: one goes before another comes
+        rule.onNodeWithContentDescription("Pin Focus").assertIsNotEnabled()
+        rule.onNodeWithContentDescription("Pin Timeline").performScrollTo().performClick()
+        rule.onNodeWithContentDescription("Pin Focus").performScrollTo().performClick()
+        assertEquals(
+            listOf(NavDestination.Home, NavDestination.Notes, NavDestination.Tasks, NavDestination.Search, NavDestination.Focus),
+            data.store.navigation.visible,
+        )
         rule.onNodeWithText("Reset").performClick()
         assertEquals(NavigationPreferences(), data.store.navigation)
         rule.onNodeWithText("Done").performClick()
@@ -49,7 +51,7 @@ class NavigationScreenTest {
 
     @Test fun theBarUsesTheSameOrderAndVisibilityAndSearchFocusesImmediately() {
         val data = TestData()
-        data.store.navigation = NavigationPreferences().move(NavDestination.Notes, -3).showing(NavDestination.Focus, false)
+        data.store.navigation = NavigationPreferences().move(NavDestination.Notes, -3)
         val search = searchModel(data)
         var searching by mutableStateOf(false)
         rule.setContent {
@@ -60,7 +62,7 @@ class NavigationScreenTest {
         val notes = rule.onNode(isSelectable() and hasText("Notes")).getUnclippedBoundsInRoot()
         val tasks = rule.onNode(isSelectable() and hasText("Tasks")).getUnclippedBoundsInRoot()
         assertTrue(notes.left < tasks.left)
-        // Add isn't in the bar; Search is, after the tabs, where it can't be moved or hidden
+        // Add isn't in the bar; Search is
         rule.onAllNodes(isSelectable() and hasText("Add")).assertCountEquals(0)
         val searchTab = rule.onNode(isSelectable() and hasText("Search")).assertIsNotSelected().getUnclippedBoundsInRoot()
         assertTrue(tasks.left < searchTab.left)

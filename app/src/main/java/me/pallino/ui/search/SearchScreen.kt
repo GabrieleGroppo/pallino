@@ -254,7 +254,7 @@ fun SearchScreen(
             }
         }
         BottomNav(
-            selected = null, activeBg = Ink.NeutralContainer, activeFg = Ink.Text,
+            selected = NavTab.Search, activeBg = Ink.NeutralContainer, activeFg = Ink.Text,
             preferences = state.navigation,
             onSelect = { tab ->
                 focusManager.clearFocus()
@@ -262,7 +262,6 @@ fun SearchScreen(
                 onNav(tab)
             },
             modifier = Modifier.fillMaxWidth(),
-            onSearch = {}, searching = true,
         )
     }
 }

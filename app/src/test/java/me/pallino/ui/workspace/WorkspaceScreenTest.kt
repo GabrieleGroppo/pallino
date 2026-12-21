@@ -1,5 +1,6 @@
 package me.pallino.ui.workspace
 
+import me.pallino.ui.hasClickLabel
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -94,7 +95,10 @@ class WorkspaceScreenTest {
         rule.onAllNodesWithContentDescription("Profile").assertCountEquals(0)
 
         went.clear()
-        rule.onNodeWithContentDescription("Go to folder").performClick()
+        rule.onNodeWithContentDescription("Search").performClick()
+        assertEquals(listOf("search"), done)
+        // the page's own folder is the field itself: another can be gone to
+        rule.onNode(hasClickLabel("Go to folder")).performClick()
         rule.onNodeWithContentDescription("Folder path").performTextInput("pers loose")
         rule.onAllNodesWithText("Your folders").assertCountEquals(1)
         rule.onAllNodesWithText("Pallino").assertCountEquals(0) // none of its places is called that

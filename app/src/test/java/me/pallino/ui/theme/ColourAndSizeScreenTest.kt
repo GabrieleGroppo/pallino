@@ -228,11 +228,11 @@ class ColourAndSizeScreenTest {
         return colour
     }
 
-    /** The colour of the path's field, beside its pencil. */
+    /** The colour of the path's field, beside its magnifier. */
     private fun field(): Int {
-        val pencil = rule.onNodeWithContentDescription("Go to folder").fetchSemanticsNode().boundsInRoot
+        val search = rule.onNodeWithContentDescription("Search").fetchSemanticsNode().boundsInRoot
         val density = app.resources.displayMetrics.density
-        return pixel(pencil.left / density + 1f, pencil.center.y / density)
+        return pixel(search.left / density + 1f, search.center.y / density)
     }
 
     @Test fun thePathsFieldTakesTheColourOfTheSpaceItIsIn() = withTheApp {

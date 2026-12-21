@@ -46,6 +46,7 @@ class SpaceRailScreenTest {
         data.store.addNote(Note(NoteId(""), sid(0), "Personal note", "Body"))
         data.store.addNote(Note(NoteId(""), work, "Work note", "Body"))
         data.store.spaceDots = true
+        data.store.navigation = TASKS_FIRST // with Focus in the bar
         data.store.selectSpaceScope(null)
         var tab by mutableStateOf(NavTab.Tasks)
         rule.setContent {

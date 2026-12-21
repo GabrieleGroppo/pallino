@@ -208,8 +208,8 @@ fun HomeScreen(
             }
             Box(Modifier.fillMaxWidth().height(1.dp).background(WorkspaceInk.Line))
             BottomNav(
-                preferences = state.navigation, selected = null, activeBg = Ink.NeutralContainer, activeFg = Ink.Text,
-                onSelect = onNav, modifier = Modifier.fillMaxWidth(), onSearch = workspace.onSearch,
+                preferences = state.navigation, selected = NavTab.Home, activeBg = Ink.NeutralContainer, activeFg = Ink.Text,
+                onSelect = onNav, modifier = Modifier.fillMaxWidth(),
             )
         }
         AddButton(

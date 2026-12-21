@@ -65,7 +65,7 @@ class FirstTabScreenTest {
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
     @Test fun theMascotStaysUntilTheFirstPageHasItsDataEvenWhenTheListIsEmpty() {
         app.store.firstName = "Ada"
-        app.store.navigation = NavigationPreferences(listOf(NavDestination.Notes))
+        app.store.navigation = NavigationPreferences(listOf(NavDestination.Notes, NavDestination.Tasks))
         val c = app.container
         val headers = MutableSharedFlow<List<NoteHeader>>(replay = 1)
         val notes = object : NoteRepository by c.notes {
@@ -85,7 +85,6 @@ class FirstTabScreenTest {
             }
             rule.onNodeWithContentDescription("Loading Pallino").assertIsDisplayed()
             rule.onNodeWithText("All spaces").assertDoesNotExist()
-            rule.onNodeWithContentDescription("Menu: spaces and projects").assertDoesNotExist()
             System.getenv("PALLINO_SHOTS")?.let { dir ->
                 File(dir).mkdirs()
                 scenario.onActivity { activity ->
@@ -102,15 +101,15 @@ class FirstTabScreenTest {
         }
     }
 
-    @Test fun itOpensOnFocusTheFirstTabUnlessTheTabsWereMoved() {
+    @Test fun itOpensOnHomeTheFirstTabUnlessTheTabsWereMoved() {
         app.store.firstName = "Ada"
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-            shown("Focus")
+            shown("Home")
             // another tab: Back goes to the first, and from there leaves the app
             rule.onNode(tab("Tasks")).performClick()
             shown("Tasks")
             assertFalse(back(scenario))
-            shown("Focus")
+            shown("Home")
             assertTrue(back(scenario))
         }
     }
@@ -130,10 +129,10 @@ class FirstTabScreenTest {
         }
     }
 
-    /** Focus hidden: the first tab shown is the one it opens on. */
-    @Test fun aHiddenFirstTabIsSkipped() {
+    /** Search first in the bar is a page over another: the app opens on the one after it. */
+    @Test fun aSearchPinnedFirstIsNotWhereItOpens() {
         app.store.firstName = "Ada"
-        app.store.navigation = NavigationPreferences(hidden = setOf(NavDestination.Focus))
+        app.store.navigation = NavigationPreferences(listOf(NavDestination.Search, NavDestination.Timeline, NavDestination.Tasks))
         ActivityScenario.launch(MainActivity::class.java).use {
             shown("Timeline")
         }

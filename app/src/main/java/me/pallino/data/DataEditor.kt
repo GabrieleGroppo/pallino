@@ -681,7 +681,7 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
 
     /** Reads every preference, in one reading of the saved ones (defaults where none is saved). */
     private fun loadSettings(get: (String) -> String? = persistence?.allSettings().orEmpty()::get) {
-        navigationState = NavigationPreferences.read(get("navigationOrder"), get("navigationHidden"))
+        navigationState = NavigationPreferences.read(get("navigationPins"), get("navigationOrder"), get("navigationHidden"))
         recentSearchesState = readRecentSearches(get("recentSearches"))
         spaceState = get("space")?.let(::SpaceId)?.takeIf { spaceOf(it) != null } ?: spaces.first().id
         keyboardBarState = get("keyboardBar") != "false"

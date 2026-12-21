@@ -59,7 +59,7 @@ class NotesFiltersScreenTest {
         data.store.addProject(work, "Launch")
         data.store.selectSpaceScope(work)
         rule.setContent { NotesScreen(data, onNav = {}, onOpenNote = {}) }
-        rule.onNodeWithContentDescription("Go to folder").assertExists()
+        rule.onNode(hasClickLabel("Go to folder")).assertExists()
         rule.onAllNodesWithContentDescription("Work, selected").assertCountEquals(0)
         rule.onAllNodesWithContentDescription("Launch").assertCountEquals(0)
         rule.onAllNodes(hasContentDescription("Space:", substring = true)).assertCountEquals(0)

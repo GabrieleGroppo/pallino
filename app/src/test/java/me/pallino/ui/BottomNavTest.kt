@@ -22,9 +22,9 @@ class BottomNavTest {
     @get:Rule val rule = createComposeRule()
 
     @Test fun theTabsShareTheBarsWidthWhenItFillsTheScreen() {
-        rule.setContent { PallinoTheme { BottomNav(NavTab.Focus, Color.Gray, Color.Black, {}, Modifier.fillMaxWidth()) } }
-        val lefts = listOf("Focus", "Timeline", "Tasks", "Notes").map { rule.onNodeWithText(it).getBoundsInRoot() }
-        lefts.zipWithNext().forEach { (a, b) -> assertEquals(103f, (b.left - a.left).value, 1f) }
-        lefts.forEach { assert(it.right - it.left <= 103.dp) }
+        rule.setContent { PallinoTheme { BottomNav(NavTab.Home, Color.Gray, Color.Black, {}, Modifier.fillMaxWidth()) } }
+        val lefts = listOf("Home", "Timeline", "Tasks", "Notes", "Search").map { rule.onNodeWithText(it).getBoundsInRoot() }
+        lefts.zipWithNext().forEach { (a, b) -> assertEquals(82.4f, (b.left - a.left).value, 1f) }
+        lefts.forEach { assert(it.right - it.left <= 83.dp) }
     }
 }

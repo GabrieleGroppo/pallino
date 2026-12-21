@@ -514,7 +514,6 @@ fun NotesScreen(
         if (selecting) SelectionBar(state.selected.size, archive, onAction) else BottomNav(
             preferences = state.navigation,
             selected = NavTab.Notes,
-            onSearch = workspace.onSearch,
             activeBg = sp?.container ?: Ink.NeutralContainer,
             activeFg = sp?.ink ?: Ink.Text,
             onSelect = onNav,

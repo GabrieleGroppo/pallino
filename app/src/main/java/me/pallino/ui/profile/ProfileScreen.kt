@@ -389,7 +389,7 @@ fun ProfileScreen(
 
             Spacer(Modifier.height(8.dp))
             Section("Navigation")
-            ActionRow(AppIcons.Sliders, "Navigation bar", "Reorder the tabs, or hide Focus") { showNavigation = true }
+            ActionRow(AppIcons.Sliders, "Navigation bar", "Choose up to 5 places, and their order") { showNavigation = true }
             SettingSwitch(
                 "Pull down for Search",
                 "A pull down at the top of a page opens Search. Off, Search opens only from its button at the top.",

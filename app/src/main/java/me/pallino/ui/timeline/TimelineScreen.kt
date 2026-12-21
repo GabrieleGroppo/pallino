@@ -233,7 +233,6 @@ fun TimelineScreen(
             BottomNav(
                 preferences = state.navigation,
                 selected = NavTab.Timeline,
-                onSearch = workspace.onSearch,
                 activeBg = selectedSpace?.container ?: Ink.NeutralContainer,
                 activeFg = selectedSpace?.ink ?: Ink.Text,
                 onSelect = onNav,

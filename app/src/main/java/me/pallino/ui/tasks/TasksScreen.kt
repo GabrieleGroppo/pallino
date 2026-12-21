@@ -327,7 +327,6 @@ fun TasksScreen(
             BottomNav(
                 preferences = state.navigation,
                 selected = NavTab.Tasks,
-                onSearch = workspace.onSearch,
                 activeBg = sp?.container ?: Ink.NeutralContainer,
                 activeFg = sp?.ink ?: Ink.Text,
                 onSelect = onNav,

@@ -153,10 +153,14 @@ enum class Screen { Capture, Search, Home, Spaces, Focus, Pomodoro, Timeline, Ta
 
 /** The page of a tab of the bar. */
 private fun screenOf(tab: NavTab) = when (tab) {
+    NavTab.Home -> Screen.Home
     NavTab.Tasks -> Screen.Tasks
     NavTab.Focus -> Screen.Focus
     NavTab.Timeline -> Screen.Timeline
     NavTab.Notes -> Screen.Notes
+    NavTab.Spaces -> Screen.Spaces
+    NavTab.Search -> Screen.Search
+    NavTab.Profile -> Screen.Profile
 }
 
 /** The pages of folders, with the path bar at the top, on the page's light colour. */
@@ -252,14 +256,16 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
 
     fun taskBackStep() = navigation.backFromTask()
 
-    fun nav(tab: NavTab) {
-        tasksNoteFilter = null
-        screen = screenOf(tab)
-    }
-
     fun openSearch() {
         tasksNoteFilter = null
         navigation.openSearch()
+    }
+
+    fun nav(tab: NavTab) {
+        // Search is over the page it is opened from, which Back returns to
+        if (tab == NavTab.Search) return openSearch()
+        tasksNoteFilter = null
+        screen = screenOf(tab)
     }
 
     fun openNoteFrom(from: Screen, id: NoteId, edit: Boolean = false) = navigation.showNote(from, id, edit)

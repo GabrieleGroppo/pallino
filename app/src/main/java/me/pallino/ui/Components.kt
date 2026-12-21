@@ -163,30 +163,30 @@ fun Pill(
 typealias NavTab = NavDestination
 
 internal fun navigationIcon(destination: NavTab, selected: Boolean = false): ImageVector = when (destination) {
+    NavTab.Home -> AppIcons.Home
     NavTab.Focus -> if (selected) AppIcons.FocusChosen else AppIcons.Focus
     NavTab.Timeline -> AppIcons.Timeline
     NavTab.Tasks -> AppIcons.ListCheck
     NavTab.Notes -> AppIcons.NoteDoc
+    NavTab.Search -> AppIcons.Search
+    NavTab.Spaces -> AppIcons.Layers
+    NavTab.Profile -> AppIcons.Person
 }
 
 /**
- * One renderer for all primary destinations, in the user's chosen order and visibility: Material 3's short navigation
+ * One renderer for the places the user pinned, in their order: Material 3's short navigation
  * bar, docked along the bottom in the page's colour ([Ink.Surface]), the tab shown in a pill of [activeBg]. It is
  * [NavBarHeight] tall, so what sits above it (the +) keeps clear of it.
  */
 @Composable
 fun BottomNav(
-    /** The tab shown, or null on a page that isn't one of them (Search). */
+    /** The place shown, whether the bar has it or not. */
     selected: NavTab?,
     activeBg: Color,
     activeFg: Color,
     onSelect: (NavTab) -> Unit,
     modifier: Modifier = Modifier,
     preferences: NavigationPreferences = NavigationPreferences(),
-    /** Search, after the tabs: not one of them (it can't be moved or hidden), a page over the one it was opened from. */
-    onSearch: (() -> Unit)? = null,
-    /** Search is the page shown. */
-    searching: Boolean = false,
 ) {
     // Phones: the tabs share the width, icon over label. Wider screens (tablets, foldables open): grouped in the
     // middle, icon beside label, as Material asks of the short bar.
@@ -215,20 +215,6 @@ fun BottomNav(
                     ),
                 )
             }
-            if (onSearch != null) ShortNavigationBarItem(
-                selected = searching,
-                onClick = { if (!searching) onSearch() },
-                icon = { Icon(AppIcons.Search, null, modifier = Modifier.size(24.dp)) },
-                label = { Text("Search", fontSize = 12.sp, fontWeight = if (searching) FontWeight.Bold else FontWeight.Medium, maxLines = 1) },
-                iconPosition = if (wide) NavigationItemIconPosition.Start else NavigationItemIconPosition.Top,
-                colors = ShortNavigationBarItemDefaults.colors(
-                    selectedIconColor = Ink.Text,
-                    selectedTextColor = Ink.Text,
-                    selectedIndicatorColor = Ink.NeutralContainer,
-                    unselectedIconColor = Ink.Muted,
-                    unselectedTextColor = Ink.Muted,
-                ),
-            )
         }
     }
 }

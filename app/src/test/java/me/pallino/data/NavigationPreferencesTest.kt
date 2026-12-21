@@ -1,50 +1,52 @@
 package me.pallino.data
 
+import me.pallino.data.NavDestination.*
 import org.junit.Assert.*
 import org.junit.Test
 
 class NavigationPreferencesTest {
-    @Test fun theTabsAreFocusTimelineTasksAndNotesOnce() {
-        assertEquals(listOf(NavDestination.Focus, NavDestination.Timeline, NavDestination.Tasks, NavDestination.Notes), NavigationPreferences.read(null, null).visible)
-        assertEquals(
-            listOf(NavDestination.Notes, NavDestination.Tasks, NavDestination.Focus, NavDestination.Timeline),
-            NavigationPreferences.read("notes,tasks,notes", null).order,
-        )
+    private val usual = listOf(Home, Timeline, Tasks, Notes, Search)
+
+    @Test fun theBarStartsWithHomeAndHasFivePlaces() {
+        assertEquals(usual, NavigationPreferences.read(null, null, null).visible)
+        assertEquals(Home, NavigationPreferences().first)
+        assertEquals(listOf(Notes, Focus), NavigationPreferences.read("notes,focus,notes", null, null).visible)
     }
 
-    @Test fun aTabThatCameLaterJoinsTheEndOfAnOrderChosenBefore() {
-        val old = NavigationPreferences.read("notes,focus,tasks", "focus")
-        assertEquals(listOf(NavDestination.Notes, NavDestination.Focus, NavDestination.Tasks, NavDestination.Timeline), old.order)
-        assertEquals(listOf(NavDestination.Notes, NavDestination.Tasks, NavDestination.Timeline), old.visible)
+    @Test fun theTabsOfAnEarlierVersionKeepTheirOrderWithHomeForFocusAndSearchLast() {
+        assertEquals(usual, NavigationPreferences.read(null, "focus,timeline,tasks,notes", "").visible)
+        assertEquals(listOf(Home, Notes, Tasks, Search), NavigationPreferences.read(null, "notes,focus,tasks,timeline", "focus,timeline").visible)
+        // from when Add and Search were tabs, and before Timeline was one
+        assertEquals(listOf(Home, Notes, Tasks, Timeline, Search), NavigationPreferences.read(null, "search,notes,add,tasks,focus", "search").visible)
     }
 
-    @Test fun anOrderFromWhenAddAndSearchWereTabsKeepsThatOfTheOthers() {
-        val old = NavigationPreferences.read("search,notes,add,tasks,focus", "focus,search")
-        assertEquals(listOf(NavDestination.Notes, NavDestination.Tasks, NavDestination.Focus, NavDestination.Timeline), old.order)
-        assertEquals(listOf(NavDestination.Notes, NavDestination.Tasks, NavDestination.Timeline), old.visible)
+    @Test fun atMostFiveArePinnedAndTwoAreAlwaysThere() {
+        val full = NavigationPreferences()
+        assertFalse(full.canChange(Focus))
+        assertEquals(full, full.pinning(Focus, true))
+        val swapped = full.pinning(Timeline, false).pinning(Focus, true)
+        assertEquals(listOf(Home, Tasks, Notes, Search, Focus), swapped.visible)
+        val two = NavigationPreferences(listOf(Tasks, Notes))
+        assertFalse(two.canChange(Tasks))
+        assertEquals(two, two.pinning(Tasks, false))
     }
 
-    @Test fun focusAndTimelineHiddenRetainTheirPlace() {
-        for (tab in listOf(NavDestination.Focus, NavDestination.Timeline)) {
-            val preferences = NavigationPreferences().showing(tab, false).move(tab, 1)
-            assertEquals(NavigationPreferences().order.indexOf(tab) + 1, preferences.order.indexOf(tab))
-            assertFalse(tab in preferences.visible)
-            assertEquals(preferences.order, preferences.showing(tab, true).visible)
-        }
-        assertEquals(NavigationPreferences(), NavigationPreferences().move(NavDestination.Focus, -1))
+    @Test fun aPlaceMovesAmongThePinnedOnesOnly() {
+        assertEquals(listOf(Home, Timeline, Notes, Tasks, Search), NavigationPreferences().move(Notes, -1).visible)
+        assertEquals(NavigationPreferences(), NavigationPreferences().move(Home, -1))
+        assertEquals(NavigationPreferences(), NavigationPreferences().move(Focus, -1))
     }
 
-    @Test fun tasksAndNotesAreAlwaysThere() {
-        val preferences = NavigationPreferences().showing(NavDestination.Tasks, false).showing(NavDestination.Notes, false)
-        assertEquals(NavigationPreferences(), preferences)
-        assertEquals(listOf(NavDestination.Tasks, NavDestination.Notes), NavigationPreferences(hidden = NavDestination.entries.toSet()).visible)
-        assertFalse(preferences.canHide(NavDestination.Tasks))
+    @Test fun theAppOpensOnAPageToStayOn() {
+        assertEquals(Notes, NavigationPreferences(listOf(Search, Profile, Notes)).first)
+        assertEquals(Home, NavigationPreferences(listOf(Search, Profile)).first)
     }
 
     @Test fun malformedSettingsAreRepairedAndTheEncodingRoundTrips() {
-        assertEquals(NavigationPreferences(), NavigationPreferences.read("what, ,", "ever"))
-        val chosen = NavigationPreferences().move(NavDestination.Notes, -2).showing(NavDestination.Focus, false)
-        val saved = chosen.settings()
-        assertEquals(chosen, NavigationPreferences.read(saved["navigationOrder"], saved["navigationHidden"]))
+        assertEquals(listOf(Home, Timeline), NavigationPreferences.read("what, ,", null, null).visible)
+        assertEquals(listOf(Notes, Home), NavigationPreferences.read("notes", null, null).visible)
+        assertEquals(5, NavigationPreferences(NavDestination.entries.toList()).visible.size)
+        val chosen = NavigationPreferences().move(Notes, -2).pinning(Search, false)
+        assertEquals(chosen, NavigationPreferences.read(chosen.settings()["navigationPins"], "focus,tasks", "tasks"))
     }
 }

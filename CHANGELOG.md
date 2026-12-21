@@ -38,7 +38,10 @@ Tests, docs, refactors and CI get no line.
   colour of the space it is in, replaces the side menu and the titles: tap a folder to open it, or the bar to go to one
   by its name. Pallino's own places, `~/profile` and `~/about` among them, are apart from your folders there. When the
   path is too long, its first folders are their icons alone.
-- Search is in the bar at the bottom, after the tabs, and its field is the path bar with `>` in place of `~`.
+- The bar at the bottom has the places you pin, up to five: Home, Timeline, Tasks, Notes and Search to start with, and
+  Focus, Spaces and Profile to choose from (Profile → Navigation bar). Home takes the place of Focus, and Pallino opens
+  on it; the order chosen for the other tabs stays.
+- Search opens from the magnifier in the path bar too, and has that bar as its field, with `>` in place of `~`.
 - Notes shows its folders first, with the notes written last under them, or all of them together. In Tasks the folders
   are a low row over the tasks.
 - Add is the + at the bottom right.

@@ -1,5 +1,6 @@
 package me.pallino.ui.timeline
 
+import me.pallino.ui.hasClickLabel
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -36,9 +37,6 @@ import org.robolectric.annotation.Config
 @Config(sdk = [35], qualifiers = "w400dp-h900dp")
 class TimelineScreenTest {
     @get:Rule val rule = createComposeRule()
-
-    /** What a tap does, as TalkBack says it: "Show Mon 23 Nov", "Show the month". */
-    private fun hasClickLabel(label: String) = SemanticsMatcher("tap: $label") { it.config.getOrNull(SemanticsActions.OnClick)?.label == label }
 
     private val day = TimelineSamples.day
     private val menu = Workspace(SideMenuUiState(), {}, {}, {}, {})
@@ -85,14 +83,14 @@ class TimelineScreenTest {
         rule.setContent {
             PallinoTheme {
                 TimelineScreen(
-                    TimelineSamples.state(day.atTime(11, 40)), {}, onNav = {},
+                    TimelineSamples.state(day.atTime(11, 40)), {}, onNav = { done += "tab ${it.label}" },
                     workspace = Workspace(SideMenuUiState(), { done += "go $it" }, { done += "search" }, { done += "add" }, { done += "profile" }),
                 )
             }
         }
         rule.onNodeWithContentDescription("Home").performClick()
         rule.onNodeWithText("Search").performClick() // in the bar at the bottom
-        assertEquals(listOf("go Home", "search"), done)
+        assertEquals(listOf("go Home", "tab Search"), done)
         rule.onNodeWithContentDescription("Add").assertDoesNotExist()
     }
 

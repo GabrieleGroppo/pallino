@@ -66,7 +66,7 @@ class AppViewModel(
                 isLoading = false, hasUser = s.hasUser, theme = s.theme, colour = s.colour, appTheme = s.appTheme, noteFont = s.noteFont,
                 pullToSearch = s.pullToSearch,
                 needsNotifications = s.hasUser && alarms(t, day, s.reminderLead, s.summaryAt, s.eveningAt).any { it.at.isAfter(now) },
-                firstTab = s.navigation.visible.first(),
+                firstTab = s.navigation.first,
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AppUiState())
 

@@ -90,8 +90,8 @@ class Workspace(
 
 /**
  * The top of a page of folders, as a file manager has it: where the page is as a path ([crumbs] after ~, which is Home) in
- * a field as wide as the page, big, since it is the page's title too, in the colours of the space it is in. Each folder before the last is a tap away, as ~; the pencil, or
- * a tap beside the path, goes to another by its name. Nothing else takes room from it. It stays as the page scrolls.
+ * a field as wide as the page, big, since it is the page's title too, in the colours of the space it is in. Each folder before the last is a tap away, as ~; a tap on
+ * the page's own, or beside the path, goes to another by its name, and the magnifier searches from here. Nothing else takes room from it. It stays as the page scrolls.
  */
 @Composable
 fun PathBar(workspace: Workspace, crumbs: List<Crumb>, modifier: Modifier = Modifier) {
@@ -104,11 +104,11 @@ fun PathBar(workspace: Workspace, crumbs: List<Crumb>, modifier: Modifier = Modi
         Slash(c)
         if (crumbs.isEmpty()) Text("Go to folder…", color = c.quiet, fontSize = 16.sp, maxLines = 1, modifier = Modifier.weight(1f).padding(start = 4.dp))
         else Crumbs(crumbs, c, workspace.onGo, Modifier.weight(1f))
-        RoundIconButton(AppIcons.Edit, "Go to folder", { going = true }, size = 44.dp, iconSize = 18.dp, background = Color.Transparent, tint = c.quiet)
+        RoundIconButton(AppIcons.Search, "Search", workspace.onSearch, size = 44.dp, iconSize = 20.dp, background = Color.Transparent, tint = c.quiet)
     }
     if (going) GoToFolderSheet(
         workspace.folders, (crumbs.firstOrNull()?.target as? PathTarget.Overview)?.section,
-        onGo = { going = false; workspace.onGo(it) }, onDismiss = { going = false },
+        onGo = { going = false; workspace.onGo(it) }, onSearch = { going = false; workspace.onSearch() }, onDismiss = { going = false },
     )
 }
 
@@ -259,10 +259,13 @@ fun ProfileButton(initials: String, onClick: () -> Unit) {
 /**
  * Every folder by its path, filtered by what is typed; Go opens the best match. Pallino's own places are tiles with their
  * icon and colour; the user's folders, below, are drawn as folders in their space's colour, so the two are never mixed.
+ * The magnifier, or > typed first, searches instead ([onSearch]).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun GoToFolderSheet(folders: SideMenuUiState, from: WorkspaceSection?, onGo: (PathTarget) -> Unit, onDismiss: () -> Unit) {
+private fun GoToFolderSheet(
+    folders: SideMenuUiState, from: WorkspaceSection?, onGo: (PathTarget) -> Unit, onSearch: () -> Unit, onDismiss: () -> Unit,
+) {
     var query by remember { mutableStateOf("") }
     val all = remember(folders, from) { folderPaths(folders, from) }
     val shown = remember(all, query) { all.matching(query) }
@@ -272,12 +275,13 @@ private fun GoToFolderSheet(folders: SideMenuUiState, from: WorkspaceSection?, o
         Column(Modifier.fillMaxWidth().navigationBarsPadding().imePadding().padding(start = 20.dp, end = 20.dp, bottom = 16.dp)) {
             val shape = RoundedCornerShape(14.dp)
             Row(
-                Modifier.fillMaxWidth().height(50.dp).clip(shape).background(Ink.Surface).border(1.dp, Ink.Outline, shape).padding(horizontal = 16.dp),
+                Modifier.fillMaxWidth().height(50.dp).clip(shape).background(Ink.Surface).border(1.dp, Ink.Outline, shape).padding(start = 16.dp, end = 3.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text("~/", color = Ink.Muted, fontSize = 18.sp, fontFamily = CodeFamily)
                 BasicTextField(
-                    query, { query = it },
+                    // > is where a search starts, wherever the bar has it or not
+                    query, { if (it.trimStart().startsWith('>')) onSearch() else query = it },
                     singleLine = true,
                     textStyle = TextStyle(color = Ink.Text, fontSize = 18.sp, fontFamily = CodeFamily),
                     cursorBrush = SolidColor(Ink.Text),
@@ -285,6 +289,7 @@ private fun GoToFolderSheet(folders: SideMenuUiState, from: WorkspaceSection?, o
                     keyboardActions = KeyboardActions(onGo = { shown.firstOrNull()?.let { onGo(it.target) } }),
                     modifier = Modifier.weight(1f).focusRequester(focus).semantics { contentDescription = "Folder path" },
                 )
+                RoundIconButton(AppIcons.Search, "Search instead", onSearch, size = 44.dp, iconSize = 20.dp, background = Color.Transparent, tint = Ink.Muted)
             }
             LazyColumn(Modifier.fillMaxWidth().heightIn(max = 460.dp), contentPadding = PaddingValues(top = 4.dp, bottom = 8.dp)) {
                 if (shown.isEmpty()) item {

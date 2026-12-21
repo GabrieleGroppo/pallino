@@ -1,5 +1,8 @@
 package me.pallino.ui
 
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.semantics.SemanticsActions
 import kotlinx.coroutines.Dispatchers
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.ComposeTestRule
@@ -159,3 +162,6 @@ fun FocusScreen(
     }
     FocusRoute(model, onNav, onOpenTask, workspace = NoWorkspace)
 }
+
+/** What a tap does, as TalkBack says it: "Go to folder", "Show the month". */
+fun hasClickLabel(label: String) = SemanticsMatcher("tap: $label") { it.config.getOrNull(SemanticsActions.OnClick)?.label == label }
