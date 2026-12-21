@@ -1,11 +1,11 @@
 <script lang="ts">
 	import { page } from '$app/state';
-	import SpaceIcon from '$lib/ui/spaces/SpaceIcon.svelte';
 	import Icon from '$lib/ui/components/Icon.svelte';
 	import { shell } from '$lib/ui/context';
 	import { ALL, keptView, sectionHref, spacesHref, type Scope, type Section } from '$lib/ui/navigation';
 	import { projectIconName } from '$lib/ui/projects/projectIcons';
 	import { spaceStyle } from '$lib/ui/theme/palettes';
+	import FolderGlyph from './FolderGlyph.svelte';
 
 	let { section, scope = ALL }: { section: Section | 'home'; scope?: Scope } = $props();
 	const { vm } = shell();
@@ -47,18 +47,10 @@
 		{#each entries as entry (entry.id)}
 			{@const tasks = section === 'tasks' || entry.id === 'tasks'}
 			<a href={entry.href} style={entry.style} data-folder={entry.id} title={entry.name}>
-				<span class="folder" aria-hidden="true">
-					<span class="face" class:marked={'space' in entry}>
-						{#if 'space' in entry}
-							<SpaceIcon space={entry.space} size={20} />
-						{:else if entry.icon && entry.icon !== 'folder'}
-							<Icon name={entry.icon} size={20} />
-						{/if}
-					</span>
-				</span>
+				<FolderGlyph space={'space' in entry ? entry.space : undefined} icon={entry.icon} />
 				<span class="label">
 					<strong>{entry.name}</strong>
-					<small>{entry.count} {entry.id === 'spaces' ? (entry.count === 1 ? 'space' : 'spaces') : tasks ? (entry.count === 1 ? 'open task' : 'open tasks') : (entry.count === 1 ? 'note' : 'notes')}</small>
+					<small>{entry.count} <span class="unit">{entry.id === 'spaces' ? (entry.count === 1 ? 'space' : 'spaces') : tasks ? (entry.count === 1 ? 'open task' : 'open tasks') : (entry.count === 1 ? 'note' : 'notes')}</span></small>
 				</span>
 				<span class="next"><Icon name="chevronRight" size={16} /></span>
 			</a>
@@ -68,12 +60,14 @@
 
 <style>
 	.folders {
+		--glyph: 46px;
 		display: grid;
 		grid-template-columns: repeat(auto-fill, minmax(min(100%, 270px), 1fr));
 		gap: 12px;
 	}
-	.root { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 28px; gap: 16px; }
+	.root { --glyph: 60px; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 28px; gap: 16px; }
 	.strip {
+		--glyph: 39px;
 		display: flex;
 		gap: 10px;
 		padding-block: 3px;
@@ -104,81 +98,48 @@
 	.root strong { font-size: 19px; letter-spacing: -.025em; }
 	small { color: var(--muted); font-size: 12px; }
 	.next { display: flex; color: var(--faint); }
-	.folder {
-		position: relative;
-		flex: none;
-		width: 1em;
-		height: .72em;
-		margin-top: .11em;
-		font-size: 46px;
-		border-radius: .07em .09em .09em .09em;
-		background: var(--main);
-		box-shadow: 0 2px 3px #241d171a;
-	}
-	.root .folder { font-size: 60px; }
-	.strip .folder { font-size: 39px; }
-	.folder::before, .folder::after {
-		content: '';
-		position: absolute;
-		background: var(--main);
-	}
-	.folder::before {
-		inset: -.11em 52% 80% 0;
-		border-radius: .08em .12em 0 0;
-		transform: skewX(26deg);
-		transform-origin: left bottom;
-		left: .055em;
-	}
-	.folder::after {
-		inset: .095em .066em 20%;
-		background: #fffdfa;
-		border-radius: .045em;
-		box-shadow: 0 -.044em color-mix(in srgb, var(--main) 30%, white);
-		transition: transform .18s ease;
-	}
-	.face {
-		position: absolute;
-		z-index: 1;
-		inset: .15em 0 0;
-		display: grid;
-		place-items: center;
-		border-radius: .065em .065em .09em .09em;
-		background: linear-gradient(color-mix(in srgb, var(--main) 48%, white), color-mix(in srgb, var(--main) 76%, white));
-		box-shadow: inset 0 1px #ffffff42, 0 -1px 2px #241d1714;
-		color: color-mix(in srgb, var(--main) 68%, #241d17);
-		transform-origin: bottom;
-		transition: transform .18s ease;
-	}
-	.face.marked {
-		background: linear-gradient(color-mix(in srgb, var(--main) 22%, white), color-mix(in srgb, var(--main) 45%, white));
-	}
-	.face :global(.shape) { width: .44em; height: .44em; }
-	.face :global(svg) { width: .39em; height: .39em; }
-	@media (prefers-reduced-motion: no-preference) {
-		a:hover .face { transform: perspective(4em) rotateX(-19deg); }
-		a:hover .folder::after { transform: translateY(-.05em); }
-	}
 	@media (max-width: 940px) {
+		.root { --glyph: 41px; }
 		.root a { padding: 14px; gap: 11px; }
-		.root .folder { font-size: 41px; }
 		.root .next { display: none; }
 	}
-	@media (max-width: 700px) {
-		.folders { gap: 8px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-		.root { margin-top: 20px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
-		a, .root a { padding: 13px 10px; gap: 9px; }
-		.strip { margin-top: 12px; }
-		.strip a { flex: 1 0 147px; padding: 9px 10px; }
-		.next { display: none; }
-		.folder, .strip .folder { font-size: 32px; }
-		.root .folder { font-size: 37px; }
-		strong, .root strong { font-size: 14px; }
-		small { font-size: 11px; }
-	}
-	@media (max-width: 520px) {
-		.root a { flex-direction: column; align-items: flex-start; padding-inline: 8px; }
-	}
-	@media (max-width: 355px) {
-		.folders:not(.root) { grid-template-columns: 1fr; }
+	/*
+	 * A phone (ui/workspace): over the tasks a low row of folders under a finger, each with how many it has; in Notes, where
+	 * they are the page, one under the other, as wide as it.
+	 */
+	@media (max-width: 860px) {
+		.folders { --glyph: 34px; gap: 8px; }
+		a {
+			min-height: 60px;
+			padding: 10px 14px;
+			gap: 13px;
+			border-color: color-mix(in srgb, var(--main) 18%, var(--line));
+			background: color-mix(in srgb, var(--main) 6%, var(--surface));
+		}
+		a:active { background: color-mix(in srgb, var(--main) 12%, var(--surface)); }
+		.label { gap: 2px; }
+		strong { font-size: 15px; }
+		.strip {
+			--glyph: 20px;
+			margin: 0 calc(-1 * var(--workspace-gutter));
+			padding: 12px var(--workspace-gutter) 4px;
+			scrollbar-width: none;
+		}
+		.strip a {
+			position: relative;
+			flex: none;
+			min-height: 40px;
+			gap: 9px;
+			padding: 0 12px;
+			border: 0;
+			border-radius: 10px;
+			background: color-mix(in srgb, var(--main) 10%, var(--surface));
+		}
+		.strip a:active { background: color-mix(in srgb, var(--main) 18%, var(--surface)); }
+		.strip .label { display: flex; align-items: baseline; gap: 7px; }
+		.strip strong { color: var(--ink, var(--text)); font-size: 14px; }
+		.strip small { font-size: 13px; }
+		.strip .next { display: none; }
+		.strip .unit { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 	}
 </style>

@@ -1,64 +1,75 @@
 import { StateFlow, type Flow } from '$lib/data/Flow';
+import { CLOUD_AIS, type CloudAi } from './CloudAi';
 
 /*
- * The user's Google AI Studio key, for the AI steps that run in the cloud (data/ai/local/AiKeyVault.kt): Tidy, here.
+ * The user's own keys, one for each service AI in the cloud runs on (data/ai/local/AiKeyVault.kt): for Tidy, here.
  * Kept in this browser's localStorage, for this origin only, as the session's tokens are (SessionVault.ts): never in the
  * database, so never in a backup, a download of the data or Pallino Cloud. Each computer and phone has its own.
  */
 
-const KEY = 'pallino.aiKey';
+/** Where each is kept: Google's is the one of the versions that had no other. */
+const NAMES: Record<CloudAi, string> = { Google: 'pallino.aiKey', Mistral: 'pallino.aiKey.mistral' };
+
+/** The services with a key saved. */
+export type AiKeys = Partial<Record<CloudAi, string>>;
 
 export interface AiKeyStore {
-	observeKey(): Flow<string | null>;
-	load(): string | null;
-	save(key: string): void;
-	clear(): void;
+	observeKeys(): Flow<AiKeys>;
+	load(service: CloudAi): string | null;
+	save(service: CloudAi, key: string): void;
+	clear(service: CloudAi): void;
 }
 
 export class BrowserAiKeyStore implements AiKeyStore {
-	private readonly key = new StateFlow<string | null>(read());
+	private readonly keys = new StateFlow<AiKeys>(read());
 
 	constructor() {
-		// another tab saved or removed it
+		// another tab saved or removed one
 		if (typeof window !== 'undefined')
 			window.addEventListener('storage', (e) => {
-				if (e.key === KEY || e.key === null) this.key.value = read();
+				if (e.key === null || Object.values(NAMES).includes(e.key)) this.keys.value = read();
 			});
 	}
 
-	observeKey(): Flow<string | null> {
-		return this.key;
+	observeKeys(): Flow<AiKeys> {
+		return this.keys;
 	}
 
-	load(): string | null {
-		return this.key.value;
+	load(service: CloudAi): string | null {
+		return this.keys.value[service] ?? null;
 	}
 
-	save(key: string): void {
+	save(service: CloudAi, key: string): void {
 		const k = key.trim();
-		if (k === '') return this.clear();
+		if (k === '') return this.clear(service);
 		try {
-			localStorage.setItem(KEY, k);
+			localStorage.setItem(NAMES[service], k);
 		} catch {
 			// private window, storage off: it lasts as long as the page
 		}
-		this.key.value = k;
+		this.keys.value = { ...this.keys.value, [service]: k };
 	}
 
-	clear(): void {
+	clear(service: CloudAi): void {
 		try {
-			localStorage.removeItem(KEY);
+			localStorage.removeItem(NAMES[service]);
 		} catch {
 			// nothing kept
 		}
-		this.key.value = null;
+		const { [service]: _, ...others } = this.keys.value;
+		this.keys.value = others;
 	}
 }
 
-function read(): string | null {
+function read(): AiKeys {
+	const keys: AiKeys = {};
 	try {
-		return localStorage.getItem(KEY)?.trim() || null;
+		for (const service of CLOUD_AIS) {
+			const key = localStorage.getItem(NAMES[service])?.trim();
+			if (key) keys[service] = key;
+		}
 	} catch {
-		return null;
+		// storage off: none
 	}
+	return keys;
 }

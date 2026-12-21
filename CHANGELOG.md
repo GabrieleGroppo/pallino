@@ -4,7 +4,12 @@
 
 ### Added
 
-- **Home** (`G H`, e la prima voce della barra in basso sul telefono) raccoglie le task di oggi, le note recenti e le cartelle *Tasks*, *Notes* e *Spaces*.
+- **Home** (`G H`, e la prima voce della barra in basso sul telefono) raccoglie le task di oggi e le note recenti; sul computer anche le cartelle *Tasks*, *Notes* e *Spaces*.
+- **Choose what to show** sceglie le parti di Home: *Overdue*, *Today*, *Coming up*, *Recent notes* e *Notes to finish*, e sul computer *Folders*. Telefono e computer hanno ciascuno la propria scelta; sul computer, finché non scegli, Home resta com’era.
+- Sul telefono, come nell’app Android, il percorso in alto apre **Go to folder**: i posti di Pallino e le tue cartelle, filtrati da ciò che scrivi. Lo apre anche una trascinata verso il basso dalla cima di una pagina; si spegne da Profile, *Pull down for the path*.
+- Sul telefono la ricerca è una pagina, `/search`, fra i posti di **Go to folder**: tornando indietro da un risultato ritrovi le parole cercate.
+- Sul telefono Tasks ha anche il filtro *Overdue*.
+- **Tidy** può usare anche **Mistral**, oltre a Google: il servizio si sceglie da Profile, **AI**, *Cloud service*, e ognuno ha la propria chiave. Si usa solo quello scelto. L’API di Mistral richiede un piano a pagamento o del credito prepagato.
 - La barra in alto mostra dove sei come un percorso (`~ / tasks / Spazio / Progetto`). Ogni parte si apre con un clic, la freccia sale di un livello (**Alt ↑**) e **Go to folder** (**Alt L**) accetta un percorso scritto, con i suggerimenti.
 - La ricerca sta nella stessa barra: si apre con **/**, **Ctrl K** o **Tab** quando nella pagina non è selezionato niente, e filtra per tipo e per spazio. **Tab** passa dalla ricerca al percorso e conserva ciò che hai scritto in entrambi.
 - Tasks e Notes mostrano spazi e progetti come cartelle, con il numero di task o di note. Le note e le task di uno spazio fuori dai progetti stanno in *Loose*.
@@ -21,7 +26,7 @@
 - La barra laterale, il selettore degli spazi e il menu laterale del telefono lasciano il posto alla barra del percorso e alle cartelle. **S** apre *Spaces*, dove ogni spazio si apre, si modifica e si elimina.
 - *Spaces* è un elenco da riordinare: trascina la maniglia a destra di uno spazio, o usa **↑** e **↓** su di lei. La scheda di uno spazio non ha più le frecce su e giù.
 - La ricerca a finestra è stata sostituita da quella nella barra in alto.
-- Sul telefono la barra in basso ha *Home*, *Tasks* e *Notes*, e il + sopra l’elenco lascia il posto ad **Add** nella testata.
+- Sul telefono la barra in basso ha *Home*, *Tasks* e *Notes*, e il + sta sopra l’elenco, in basso a destra. Un tocco sulla voce già aperta torna in cima alla pagina, un altro esce dalla cartella.
 - Il Pomodoro è nascosto per ora: `/pomodoro` porta a Home.
 - Il calendario delle task è nascosto per ora: sul computer Tasks ha *List* e *Board*, e un indirizzo del calendario o della Timeline mostra la lista.
 - Sul telefono Tasks è per ora solo la lista, senza schede: la board e la Timeline sono nascoste.
@@ -30,14 +35,16 @@
 - **Attach task** in una nota propone solo le task dello stesso spazio e progetto (per una nota fuori dai progetti, quelle fuori dai progetti dello spazio). Una task scritta con **New task** da una nota resta nel suo spazio e progetto.
 - In Add, `tt` seguito da spazio all’inizio del testo di una nota la trasforma in task: le righe diventano una sola, e **Backspace** subito dopo la riporta a nota. Più avanti nel testo, `tt` resta una parola.
 - Le note si aprono sempre a pagina intera. La barra di formattazione raccoglie i comandi meno frequenti nel menu ⋯.
-- Add, ricorrenze, abitudini, promemoria e scadenze usano solo il core Kotlin/JS condiviso con Android, caricato insieme al database e disponibile offline. Il parser TypeScript, il selettore del motore e **Compare** sono stati rimossi. Tidy resta in TypeScript.
+- Add, ricorrenze, abitudini, promemoria e scadenze usano solo il core Kotlin/JS condiviso con Android, caricato insieme al database e disponibile offline. Il parser TypeScript, il selettore del motore e **Compare** sono stati rimossi. Tidy resta in TypeScript, tranne le richieste a Mistral, che sono nel core.
 - Rimossi i bookmark e il tipo lista: Add crea task e note (`tt`, `nn`) e Notes non ha più schede per tipo. I filtri *Pinned* e *With unchecked items* stanno nel pannello *Filters*.
 - I filtri salvati si salvano, si rinominano e si eliminano dal pannello *Filters*. Sopra l’elenco restano come chip da applicare.
 - Sul computer la vista delle task (*List* o *Board*) si sceglie dalle schede sotto la testata; **V** passa all’altra.
 - Tasks senza uno spazio scelto si intitola *Tasks* (prima *All tasks*), e il titolo sta alla stessa altezza di quelli di Home e Notes, sul computer e sul telefono.
 - Sul computer la board sta al centro, sotto la testata e larga quanto lei: tre colonne la riempiono, meno restano al centro, di più scorrono.
 - La guida di Add (la (i), **Ctrl /**) è più larga: ciò che Pallino legge in una task e i tasti stanno su tre colonne, e sul computer si legge quasi senza scorrere.
-- Sul telefono la barra in alto resta fissa, con titolo e sottotitolo, come nell’app Android.
+- Sul telefono la barra in alto resta fissa e il percorso fa da titolo, nel colore dello spazio. Gli spazi e i progetti sono pillole in Tasks e righe in Notes, e le note recenti sono schede con la data.
+- Sul telefono uno spazio in *Spaces* si apre con un tocco; l’ingranaggio apre le sue impostazioni.
+- Rimosso il tema *Fireworks*: chi lo aveva scelto trova *Pallino*.
 - Mentre scrivi un callout in Live vedi i suoi `>` allineati, senza icona.
 - L’eliminazione di uno spazio chiede esplicitamente se spostare i contenuti in un altro spazio o mandarli nel cestino, con anteprima dei progetti uniti.
 - Rimossi i luoghi (*places*) da Add, dalle task e da Tidy.

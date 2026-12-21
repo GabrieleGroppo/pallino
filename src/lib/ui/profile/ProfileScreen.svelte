@@ -13,9 +13,13 @@
 	import { importNoteFiles, NOTE_FILES } from '$lib/ui/notes/importNotes';
 	import { askNotificationPermission } from '$lib/ui/notify/reminders';
 	import { phone } from '$lib/ui/phone.svelte';
+	import CloudAiLogo from './CloudAiLogo.svelte';
+	import { CLOUD_AI_UI } from './cloudAiUi';
 	import { ProfileViewModel } from './ProfileViewModel.svelte';
 	import CloudSection from '$lib/ui/cloud/CloudSection.svelte';
-	import { checkKey } from '$lib/data/ai/gemini';
+	import type { AiKeys } from '$lib/data/ai/AiKey';
+	import { CLOUD_AIS, type CloudAi } from '$lib/data/ai/CloudAi';
+	import { cloudAiApis } from '$lib/data/ai/cloudAiApis';
 
 	const { app, toast, vm: shellVm } = shell();
 	const vm = new ProfileViewModel(app);
@@ -80,27 +84,44 @@
 		if (location.hash === '#tidy') void tick().then(() => document.getElementById('tidy')?.scrollIntoView({ block: 'start' }));
 	});
 
-	// ---- Tidy: the Google AI Studio key, kept in this browser only ----
-	let aiKey = $state<string | null>(null);
-	onDestroy(app.aiKey.observeKey().subscribe((k) => (aiKey = k)));
+	// ---- Tidy: the service it runs on, each with its own key, kept in this browser only ----
+	let aiKeys = $state.raw<AiKeys>({});
+	onDestroy(app.aiKey.observeKeys().subscribe((k) => (aiKeys = k)));
+	const cloudAi = $derived(s.settings.cloudAi);
+	const aiService = $derived(CLOUD_AI_UI[cloudAi]);
+	const aiKey = $derived(aiKeys[cloudAi]);
 	let keyInput = $state('');
 	let keyBusy = $state(false);
 	let keyError = $state('');
-	/** The key written, saved once Google says it may use the model (offline, saved all the same: Tidy will tell). */
+	/** Another service: a key half written was for the one before. */
+	function pickCloudAi(service: CloudAi) {
+		if (service === cloudAi) return;
+		keyInput = '';
+		keyError = '';
+		void vm.update((x) => ({ ...x, cloudAi: service }));
+	}
+	/** The key written, saved once its service says it may use the model (offline, saved all the same: Tidy will tell). */
 	async function saveKey() {
 		const k = keyInput.trim();
 		if (!k || keyBusy) return;
 		keyBusy = true;
 		keyError = '';
+		const service = cloudAi;
+		const { name } = CLOUD_AI_UI[service];
 		try {
-			const reply = await checkKey(k);
+			const reply = await cloudAiApis[service].checkKey(k);
+			// another service was picked meanwhile: its field has nothing to do with this key
+			const here = service === cloudAi;
 			if (reply.kind === 'keyRejected') {
-				keyError = 'Google refused this key: check that it is whole and allowed to use Gemini';
+				if (here) keyError = `${name} refused this key: check that it is whole and allowed to use the model`;
 				return;
 			}
-			app.aiKey.save(k);
-			keyInput = '';
-			toast(reply.kind === 'ok' ? 'AI key saved: Tidy is on Add' : 'AI key saved, not checked: Google could not be reached');
+			app.aiKey.save(service, k);
+			if (here) keyInput = '';
+			// a key over its quota, or without credit yet, is still a good key
+			if (reply.kind === 'offline') toast(`AI key saved, not checked: ${name} could not be reached`);
+			else if (reply.kind === 'failed') toast(`AI key saved, not checked: ${name} answered ${reply.status}`);
+			else toast('AI key saved: Tidy is on Add');
 		} finally {
 			keyBusy = false;
 		}
@@ -174,7 +195,7 @@
 					</button>
 				{/each}
 			</div>
-			<p class="help">Each theme has its colours and typefaces, in light and dark alike. Fireworks lets the spaces' colours loose: headers in them, and the notes on a soft shade of theirs.</p>
+			<p class="help">Each theme has its colours and typefaces, in light and dark alike.</p>
 			<span class="field" id="light-label">Light or dark</span>
 			<div class="seg" role="radiogroup" aria-labelledby="light-label">
 				{#each [['system', phone.current ? 'Like the phone' : 'Like the computer'], ['light', 'Light'], ['dark', 'Dark']] as [id, label] (id)}
@@ -191,6 +212,24 @@
 			</div>
 			<p class="help">The title and text of notes, written and read. Theme's: the theme's own (Inter, or iA Writer Quattro in Typewriter). Code is always in JetBrains Mono.</p>
 		</section>
+
+		{#if phone.current}
+			<section>
+				<h2>Navigation</h2>
+				<label class="switch"
+					>Pull down for the path<input
+						class="toggle"
+						type="checkbox"
+						checked={s.settings.pullForPath}
+						onchange={(e) => {
+							const on = e.currentTarget.checked;
+							void vm.update((x) => ({ ...x, pullForPath: on }));
+						}}
+					/></label
+				>
+				<p class="help">A pull down at the top of a page opens the path, to go to another folder. Off, only a tap on the path does.</p>
+			</section>
+		{/if}
 
 		<section>
 			<h2>Morning, afternoon, evening</h2>
@@ -265,18 +304,25 @@
 			</div>
 			<p class="help">
 				One choice for every step, as on the phone.
-				{#if s.settings.aiMode === 'OnDevice'}The phone uses its own model; a computer hasn't it, so AI is off here.{:else if s.settings.aiMode === 'Off'}Tasks are read by Add's rules alone.{:else}With your Google AI Studio key, from this browser.{/if}
+				{#if s.settings.aiMode === 'OnDevice'}The phone uses its own model; a computer hasn't it, so AI is off here.{:else if s.settings.aiMode === 'Off'}Tasks are read by Add's rules alone.{:else}With your own key, from this browser.{/if}
 			</p>
 			{#if s.settings.aiMode === 'Cloud'}
+			<span class="field" id="cloud-ai-label">Cloud service</span>
+			<div class="seg services" role="radiogroup" aria-labelledby="cloud-ai-label">
+				{#each CLOUD_AIS as service (service)}
+					<button role="radio" aria-checked={cloudAi === service} onclick={() => pickCloudAi(service)}><CloudAiLogo {service} />{CLOUD_AI_UI[service].name}</button>
+				{/each}
+			</div>
+			<p class="help">Only the one picked is used. Each has its own key.</p>
 			<p class="help">
 				<Icon name="sparkle" size={14} /> <b>Tidy</b>, on Add, has AI put a task in order and in its place: “devo ritirare il pane domani alle 7” becomes
-				“Ritira il pane”, tomorrow at 7, in the space and project it belongs in. It runs on Google's Gemini with your own Google AI Studio key: what you
-				wrote, what Add read in it and your spaces (their names, prompts and projects) go to Google, from this browser.
+				“Ritira il pane”, tomorrow at 7, in the space and project it belongs in. It runs on {aiService.runsOn} with your own {aiService.keyName}: what
+				you wrote, what Add read in it and your spaces (their names, prompts and projects) go to {aiService.name}, from this browser.
 			</p>
 			{#if aiKey}
 				<div class="key-row">
 					<span class="key-saved"><Icon name="check" size={18} />Key saved on this {phone.current ? 'phone' : 'computer'} · ends in {keyEnd}</span>
-					<button class="secondary" onclick={() => app.aiKey.clear()}><Icon name="trash" size={18} />Remove</button>
+					<button class="secondary" onclick={() => app.aiKey.clear(cloudAi)}><Icon name="trash" size={18} />Remove</button>
 				</div>
 			{:else}
 				<form
@@ -287,11 +333,11 @@
 					}}
 				>
 					<label class="grow"
-						>Google AI Studio key<input
+						>{aiService.keyName}<input
 							type="password"
 							autocomplete="off"
 							spellcheck="false"
-							placeholder="AIza…"
+							placeholder={aiService.keyLike}
 							bind:value={keyInput}
 							oninput={() => (keyError = '')}
 						/></label
@@ -300,9 +346,10 @@
 				</form>
 				{#if keyError}<p class="help error" role="alert">{keyError}</p>{/if}
 				<p class="help">
-					Make one at <a class="link" href="https://aistudio.google.com/apikey" target="_blank" rel="noreferrer noopener">aistudio.google.com/apikey</a>. It stays
-					in this browser only: never in your data, a backup or Pallino Cloud.
+					Make one at <a class="link" href="https://{aiService.keysPage}" target="_blank" rel="noreferrer noopener">{aiService.keysPage}</a>. It stays in this
+					browser only: never in your data, a backup or Pallino Cloud.
 				</p>
+				{#if aiService.note}<p class="help">{aiService.note}</p>{/if}
 			{/if}
 			<label class="switch"
 				><span>Tidy as tasks are saved</span><input
@@ -761,6 +808,17 @@
 		background: var(--accent);
 		border-color: var(--accent);
 		color: var(--on-accent);
+	}
+	/* on the surface, not filled with the accent: a logo keeps its own colours */
+	.services button {
+		display: inline-flex;
+		align-items: center;
+		gap: 8px;
+	}
+	.services button[aria-checked='true'] {
+		background: var(--surface);
+		color: var(--text);
+		box-shadow: 0 0 0 1px var(--accent);
 	}
 	.buttons {
 		display: flex;

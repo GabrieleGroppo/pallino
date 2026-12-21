@@ -1,8 +1,8 @@
 {
-  "revision": "44e064f1598872e8841e0489addad34c3bb5fafa",
+  "revision": "f5e44c3b6f6c68ce97811d25eb82b3f15a17dfdc",
   "sha256": {
-    "dist/add.mjs": "a9f1175d7938df9f588f89d6c6762047b558e668bb085c5f44049369d7ab3840",
-    "dist/add.d.mts": "e41f3e1a8f095a80ce36f620848594d7f34f39b546bc10d0bc4989821b5b4eef",
+    "dist/add.mjs": "368a437d417475f61d486f28befe648be65bf330a467961b0f95630ecbd3c4f7",
+    "dist/add.d.mts": "f1db7fa2c9f83e44a6eddf36cb6d4362199b00cfa73467a59ec101e50f545608",
     "contracts/add.json": "0d512f50d8c416485ec6b71319600980607f693ae56d1f2712310286ec96116b",
     "contracts/recurrence.json": "98ea553953e739f44307a56a1cdde2a1c7305d4f7760d4b23178cf491f5d07b8",
     "contracts/reminders.json": "da70abaa0e54471d0f26ffe88ff8caf4e8e173d3dfc94f73dd7b29112d7972ab",

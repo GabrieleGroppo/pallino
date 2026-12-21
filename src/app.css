@@ -4,32 +4,30 @@
  * palette's tones (--main, --container, --bg, --dark, set where a space is shown). The dark theme mixes the spaces'
  * tones with the dark page, as the app does.
  *
- * Low colour (every theme but Fireworks: data-colour="low" on the root; ui/theme/Theme.kt): the frame and the headers
- * drawn in a space's colour take the page's grey (--backdrop) with the page's text, and cards a neutral chip; the
- * space's colour stays for its name, its dots and the main buttons. The frame's tokens change here; each space header
- * says what it becomes. In Fireworks (data-colour="extra") the frame is in the space's colour, the notes on its tint.
+ * The frame and the headers are the page's grey (--backdrop) with the page's text, and cards a neutral chip; a space's
+ * colour stays for its name, its dots and the main buttons (low colour, ui/theme/Theme.kt).
  */
 @import './lib/fonts/fonts.css';
 
 :root {
 	color-scheme: light;
-	/* the charcoal of all spaces and of Profile in the theme (neutralHeader), with white on it */
-	--frame: #2b2019;
-	--frame-raised: color-mix(in srgb, var(--frame) 86%, white);
-	--frame-strong: color-mix(in srgb, var(--frame) 80%, white);
-	--frame-deep: color-mix(in srgb, var(--frame) 94%, white);
-	--frame-text: #f4ede5;
-	--frame-muted: rgba(255, 255, 255, 0.8);
-	--frame-faint: rgba(255, 255, 255, 0.64);
-	--frame-outline: rgba(255, 255, 255, 0.4);
-	/* on the frame: titles and chosen items, a hover, the white pill (Add, a chip that is on) */
-	--frame-title: #fff;
-	--frame-hover: rgba(255, 255, 255, 0.05);
-	--frame-pill: #fff;
-	--frame-on-pill: #221a13;
-	--frame-pill-hover: #f4ede5;
-	--frame-pill-faint: rgba(255, 255, 255, 0.45);
-	--frame-strong-hover: color-mix(in srgb, var(--frame) 74%, white);
+	/* the frame: the page's grey, with the page's text; its strong pill is the accent */
+	--frame: var(--backdrop);
+	--frame-raised: var(--neutral-container);
+	--frame-strong: var(--neutral-container);
+	--frame-strong-hover: color-mix(in srgb, var(--neutral-container) 88%, var(--text));
+	--frame-deep: var(--line);
+	--frame-text: var(--text);
+	--frame-muted: var(--muted);
+	--frame-faint: var(--faint);
+	--frame-outline: var(--outline);
+	/* on the frame: titles and chosen items, a hover, the strong pill (Add, a chip that is on) */
+	--frame-title: var(--text);
+	--frame-hover: color-mix(in srgb, var(--text) 5%, transparent);
+	--frame-pill: var(--accent);
+	--frame-on-pill: var(--on-accent);
+	--frame-pill-hover: color-mix(in srgb, var(--accent) 88%, var(--surface));
+	--frame-pill-faint: var(--handle);
 
 	/* the theme's neutrals (ui/theme/Themes.kt): Pallino's paper and cocoa, from the brand's beige and brown */
 	--surface: #fffcf8;
@@ -48,7 +46,7 @@
 	/* a chosen neutral control on the page (a segment, the main button of a dialog) */
 	--accent: #2b2019;
 	--on-accent: #fff;
-	/* behind cards and sheets; the headers in low colour */
+	/* behind cards and sheets; the headers */
 	--backdrop: #f4eee6;
 	--outline: #93877b;
 	--placeholder: color-mix(in srgb, var(--faint) 72%, var(--surface));
@@ -61,7 +59,6 @@
 	--tint: var(--container);
 	--tint-faint: var(--bg);
 	--ink: var(--dark);
-	--pill: color-mix(in srgb, var(--main) 84%, black);
 
 	/*
 	 * The typefaces (ui/theme/Fonts.kt): the app's own text, the big titles, notes (the theme's unless another is chosen
@@ -92,7 +89,6 @@
 	--tint: var(--container);
 	--tint-faint: var(--bg);
 	--ink: var(--dark);
-	--pill: color-mix(in srgb, var(--main) 84%, black);
 }
 
 :root[data-theme='dark'] {
@@ -121,10 +117,6 @@
 
 /* Typewriter: paper and ink, no warmth and no tint, the page a little off white as a sheet; everything in Quattro */
 :root[data-app-theme='typewriter'] {
-	--frame: #1b1b1b;
-	--frame-text: #ededea;
-	--frame-on-pill: #141414;
-	--frame-pill-hover: #ededea;
 	--surface: #fbfbf8;
 	--elevated: #ffffff;
 	--text: #141414;
@@ -167,10 +159,6 @@
  * its light twin, in light. JetBrains Mono for titles, Inter.
  */
 :root[data-app-theme='dracula'] {
-	--frame: #44475a;
-	--frame-text: #f8f8f2;
-	--frame-on-pill: #1f1f1f;
-	--frame-pill-hover: #f8f8f2;
 	--surface: #fffbeb;
 	--elevated: #ffffff;
 	--text: #1f1f1f;
@@ -229,118 +217,21 @@
 	--ink: color-mix(in srgb, var(--main) 45%, white);
 }
 
-/* low colour (every theme but Fireworks): the frame is the page's grey, with the page's text, its strong pill the accent */
-:root[data-colour='low'] {
-	--frame: var(--backdrop);
-	--frame-raised: var(--neutral-container);
-	--frame-strong: var(--neutral-container);
-	--frame-deep: var(--line);
-	--frame-text: var(--text);
-	--frame-muted: var(--muted);
-	--frame-faint: var(--faint);
-	--frame-outline: var(--outline);
-	--frame-title: var(--text);
-	--frame-hover: color-mix(in srgb, var(--text) 5%, transparent);
-	--frame-pill: var(--accent);
-	--frame-on-pill: var(--on-accent);
-	--frame-pill-hover: color-mix(in srgb, var(--accent) 88%, var(--surface));
-	--frame-pill-faint: var(--handle);
-	--frame-strong-hover: color-mix(in srgb, var(--neutral-container) 88%, var(--text));
-}
-
 /* before the app has read the theme (data-theme), the computer's: a dark one doesn't start with a white page */
 @media (prefers-color-scheme: dark) {
-	:root[data-colour='low']:not([data-theme]) {
+	:root:not([data-theme]) {
 		--frame: #110e0b;
 	}
 }
 
-
-/*
- * The frame in the colour of the space shown (data-tint on .frame, with the space's tones: routes/+layout.svelte). On
- * the computer the charcoal takes a shade of it; on a phone the header is the space's colour itself, with white on it,
- * as on Android (Space.header). In low colour the frame stays grey, and the space's name takes its colour.
- */
-:root:not([data-colour='low']) [data-tint] {
-	--frame: color-mix(in srgb, var(--dark) 46%, #241d17);
-	--frame-raised: color-mix(in srgb, var(--frame) 86%, white);
-	--frame-strong: color-mix(in srgb, var(--frame) 80%, white);
-	--frame-strong-hover: color-mix(in srgb, var(--frame) 74%, white);
-	--frame-deep: color-mix(in srgb, var(--frame) 94%, white);
-	--frame-hover: rgba(255, 255, 255, 0.06);
-	--frame-muted: rgba(255, 255, 255, 0.82);
-	--frame-faint: rgba(255, 255, 255, 0.62);
-	--frame-outline: rgba(255, 255, 255, 0.38);
-	--frame-on-pill: var(--dark);
-}
-
-:root[data-colour='low'] [data-tint] {
+/* the space shown (data-tint on .frame, with the space's tones: routes/+layout.svelte): its name takes its colour */
+[data-tint] {
 	--frame-title: var(--ink);
 }
 
 @media (max-width: 860px) {
 	:root {
 		--radius-page: 32px;
-	}
-	:root:not([data-colour='low']) [data-tint] {
-		--frame: var(--main);
-		--frame-raised: rgba(0, 0, 0, 0.18);
-		--frame-strong: rgba(255, 255, 255, 0.2);
-		--frame-strong-hover: rgba(255, 255, 255, 0.28);
-		--frame-deep: var(--main);
-		--frame-text: #fff;
-		--frame-muted: rgba(255, 255, 255, 0.92);
-		--frame-faint: rgba(255, 255, 255, 0.8);
-		--frame-outline: rgba(255, 255, 255, 0.7);
-	}
-	/* "All spaces" on a phone: the charcoal header's buttons, a little lighter than it (NeutralHeader) */
-	:root:not([data-colour='low']) .frame:not([data-tint]) {
-		--frame-strong: rgba(255, 255, 255, 0.2);
-		--frame-raised: rgba(255, 255, 255, 0.12);
-		--frame-outline: rgba(255, 255, 255, 0.7);
-	}
-}
-
-/*
- * All the spaces in high colour (data-spectrum on .frame, with their colours: palettes.ts, spectrumStyle): the frame goes
- * through their colours, as their dot does. On the computer a shade of each, as each space's own frame; on a phone their
- * colours, as each space's header. --frame-paint is what paints it, fixed to the window, so that what else has the
- * frame's colour (a note on the whole page over the list, the sidebar over the page) goes on with it; --frame stays a
- * colour, where the gradient starts, for what mixes it and for the browser's bar. What is on it is lighter, as on a
- * phone's header, so that the gradient is seen under it.
- */
-:root:not([data-colour='low']) .frame[data-spectrum] {
-	--frame: var(--spectrum-start-deep);
-	--frame-paint: linear-gradient(135deg, var(--spectrum-deep)) fixed;
-	--frame-raised: rgba(255, 255, 255, 0.1);
-	--frame-strong: rgba(255, 255, 255, 0.16);
-	--frame-strong-hover: rgba(255, 255, 255, 0.22);
-	--frame-deep: rgba(255, 255, 255, 0.06);
-	--frame-hover: rgba(255, 255, 255, 0.06);
-	--frame-outline: rgba(255, 255, 255, 0.38);
-}
-@media (max-width: 860px) {
-	:root:not([data-colour='low']) .frame[data-spectrum] {
-		--frame: var(--spectrum-start);
-		--frame-paint: linear-gradient(135deg, var(--spectrum)) fixed;
-		--frame-raised: rgba(0, 0, 0, 0.18);
-		--frame-strong: rgba(255, 255, 255, 0.2);
-		--frame-strong-hover: rgba(255, 255, 255, 0.28);
-		--frame-text: #fff;
-		--frame-muted: rgba(255, 255, 255, 0.92);
-		--frame-faint: rgba(255, 255, 255, 0.8);
-		--frame-outline: rgba(255, 255, 255, 0.7);
-	}
-}
-/* mixed as the eye does, where the browser can: a plain gradient goes through grey */
-@supports (background: linear-gradient(in oklab, red, blue)) {
-	:root:not([data-colour='low']) .frame[data-spectrum] {
-		--frame-paint: linear-gradient(135deg in oklab, var(--spectrum-deep)) fixed;
-	}
-	@media (max-width: 860px) {
-		:root:not([data-colour='low']) .frame[data-spectrum] {
-			--frame-paint: linear-gradient(135deg in oklab, var(--spectrum)) fixed;
-		}
 	}
 }
 
@@ -443,10 +334,10 @@ textarea::placeholder {
 	text-underline-offset: 2px;
 }
 
-/* installed on an iPhone the status bar is white on the page: a light header (low colour) gets a shade under it */
+/* installed on an iPhone the status bar is white on the page: a light header gets a shade under it */
 @media (display-mode: standalone) and (max-width: 860px) {
 	@supports (-webkit-touch-callout: none) {
-		:root[data-colour='low']:not([data-theme='dark']) body::before {
+		:root:not([data-theme='dark']) body::before {
 			content: '';
 			position: fixed;
 			z-index: 70;

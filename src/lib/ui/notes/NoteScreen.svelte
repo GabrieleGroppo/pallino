@@ -7,6 +7,7 @@
 	import { shell } from '$lib/ui/context';
 	import { ALL, sectionHref, type Scope } from '$lib/ui/navigation';
 	import { spaceStyle } from '$lib/ui/theme/palettes';
+	import PhoneNoteBar from '$lib/ui/shell/PhoneNoteBar.svelte';
 	import WorkspaceBar from '$lib/ui/shell/WorkspaceBar.svelte';
 	import NotePane from './NotePane.svelte';
 
@@ -49,7 +50,9 @@
 <svelte:head><title>{me?.title ?? 'Note'} · Pallino</title></svelte:head>
 
 {#snippet header(actions: Snippet, onback: () => void)}
-	<WorkspaceBar scope={parent} {library} title={me?.title || 'Note'} {actions} {onback} />
+	<WorkspaceBar scope={parent} {library} title={me?.title || 'Note'} {actions} {onback}>
+		{#snippet phoneBar(at)}<PhoneNoteBar {...at} title={me?.title || 'Note'} {actions} {onback} />{/snippet}
+	</WorkspaceBar>
 {/snippet}
 
 <div class="area" style={spaceStyle(space)}>

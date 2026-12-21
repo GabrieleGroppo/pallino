@@ -22,8 +22,8 @@ import type { LocalDate, LocalDateTime } from '$lib/logic/time';
 import { taskBoard, type BoardColumn, type BoardGroup } from './taskBoard';
 import { taskRows, type TaskListRow } from './taskRows';
 
-/** The quick filters of the header: each one a filter of Tasks, as the design shows them. */
-export type QuickFilter = 'today' | 'week' | 'mine';
+/** The quick filters of the header: each one a filter of Tasks, as the design shows them (Overdue on a phone alone). */
+export type QuickFilter = 'overdue' | 'today' | 'week' | 'mine';
 
 /** The part of the state that filtering the tasks gives: worked out again only when it can have changed. */
 interface ListPart {
@@ -319,7 +319,7 @@ export class TasksViewModel {
 		const effective: TaskFilters = {
 			...filters,
 			project: project ? project.id : this.scope.inbox ? NO_PROJECT : filters.project,
-			day: this.quick === 'today' ? 'Today' : this.quick === 'week' ? 'Week' : filters.day,
+			day: this.quick === 'overdue' ? 'Overdue' : this.quick === 'today' ? 'Today' : this.quick === 'week' ? 'Week' : filters.day,
 			who: this.quick === 'mine' ? ME : filters.who,
 			// on a board by status the completed tasks are a column: "Hide completed" is for the list and other boards
 			hideDone: filters.hideDone && this.group !== 'status'

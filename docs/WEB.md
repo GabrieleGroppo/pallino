@@ -340,7 +340,7 @@ questa direzione. Fatto:
   più dalla barra.
 - **Home** (`routes/home`, `G H`): le task di oggi (si completano lì, con Undo), le note recenti
   (`ui/notes/recentNotes.ts`, per data di modifica) e le cartelle Tasks, Notes e Spaces. Sul telefono è la prima voce di
-  `BottomNav`; il + sopra l'elenco è tolto (Add è nella testata).
+  `BottomNav`.
 - **Le cartelle** (`ui/shell/WorkspaceFolders.svelte`): spazi e progetti sotto la testata di Tasks e di Notes, col loro
   numero; ciò che di uno spazio non sta in un progetto è *Loose* (prima *Inbox*, nome che resta ai giorni senza data
   della lista).
@@ -373,6 +373,40 @@ questa direzione. Fatto:
   `calendar.spec.ts` restano, saltati, con un test che controlla che non si veda); sul telefono la board e la Timeline
   (`PHONE_TASK_VIEWS_ENABLED`: la lista sola, senza schede, e `?view=` mostra lei; `timeline.spec.ts` saltato, con un
   test della lista sola). Con le due pause `G D` non fa niente e non è fra le scorciatoie.
+
+## Il telefono come l'app, e Home da scegliere (21 dicembre 2026)
+
+La vista sotto gli 860 px prende la forma dell'app Android (`ui/workspace`, `ui/home`, `ui/search`). Quella grande è la
+stessa di prima, confrontata schermata per schermata con la build precedente (chiaro e scuro, 1280 e 900 px, e i tre
+temi); di nuovo ha solo la scelta di ciò che Home mostra. Fatto:
+
+- **Il percorso** (`ui/shell/PhonePath.svelte`, dentro `PathField.svelte`): un solo campo, nel colore dello spazio, che
+  fa da titolo della pagina; le parti prima dell'ultima sono link, e si stringono a icone quando non ci stanno. Un tocco
+  altrove apre **Go to folder** (`GoToFolderSheet.svelte`): i posti di Pallino e le cartelle della sezione da cui lo si
+  apre (`places.ts`, con i suoi test), filtrati da ciò che si scrive; la tastiera aspetta un tocco sul campo. Il foglio
+  si carica solo su un telefono. Una nota ha una barra sua (`PhoneNoteBar.svelte`): indietro, la cartella, le azioni.
+- **Una trascinata verso il basso** di 72 px dalla cima di una pagina apre lo stesso foglio (`pullDown.ts`; non in una
+  nota). Si spegne da Profile, *Navigation*: chiave `pullToSearch`, quella del telefono.
+- **La ricerca è una pagina** (`/search`, `ui/search/SearchScreen.svelte`), uno dei posti del percorso: niente lente
+  nelle altre. Le parole restano nell'indirizzo (`?q=`) quando si apre un risultato. La logica è in comune con la barra
+  del computer (`useSearch.svelte.ts`); su una finestra larga `/search` porta a Home.
+- **Home** (`ui/home/PhoneHome.svelte`): Overdue, Today, Coming up, Recent notes e, a scelta, Notes to finish, cinque
+  righe al massimo ciascuna (`logic/tasks/homeTasks.ts`). *Choose what to show* le accende e le spegne.
+- **Home del computer** (`HomeScreen.svelte`) si sceglie allo stesso modo, con le cartelle in più: le task a sinistra e
+  le note a destra; se resta un solo tipo, le parti si alternano fra le due colonne. Le due scelte sono separate
+  (`data/settings/HomeSections.ts`): il telefono usa `homeSections`, la chiave di Android, che un backup porta con sé; il
+  computer `homeSectionsDesktop`, così un backup del telefono non cambia la Home grande. Ciò che solo Android ha
+  (Pallino, le scorciatoie, Focus) resta scritto nella chiave e qui non si vede.
+- **Tasks e Notes**: gli spazi e i progetti sono pillole che scorrono con la lista in Tasks e righe in Notes; i filtri
+  dei giorni restano in vista, con *Overdue* (`?when=overdue`); le note sono schede con la data. Il **+**
+  (`AddFab.svelte`) sta sopra l'elenco, in Home, Tasks e Notes.
+- **La barra in basso**: un tocco sulla voce già aperta torna in cima, un altro esce dalla cartella.
+- **Spaces**: un tocco apre lo spazio, l'ingranaggio le sue impostazioni.
+- **Fireworks non c'è più** (richiesta), e con lui la cornice nei colori degli spazi (`data-colour`, `data-spectrum`,
+  `spectrumStyle`): le regole del *low colour* sono ora quelle di base. Chi l'aveva scelto, qui o in un backup del
+  telefono, dove il tema resta, ha Pallino (`readAppTheme`).
+- **Il JavaScript iniziale** era salito a 201,4 KB: il foglio delle cartelle, la barra di una nota e i filtri di Tasks si
+  caricano quando servono. 199,6 KB, al limite della soglia di 200.
 
 ## Icone dei progetti sincronizzate (17 dicembre 2026)
 
@@ -439,7 +473,7 @@ escluso. Fatto, ognuno col suo commit:
   dall'altra (`logic/timeline/dayPlan.ts`, `elsewhere`, con i casi di `DayPlanTest.kt`); l'occhio mostra la giornata di
   tutti gli spazi, ricordato in `timelineShowAll`, e si spegne scegliendo un altro spazio o progetto.
 - **Temi** (0.26-0.28): *Pallino* (carta e cacao, titoli in Literata, Inter), *Typewriter* (carta e inchiostro, iA
-  Writer Quattro), *Fireworks* (l'*Extra high colour* di prima), *Dracula* con Alucard (0.28); ognuno chiaro o scuro.
+  Writer Quattro), *Dracula* con Alucard (0.28); ognuno chiaro o scuro. *Fireworks* è stato tolto il 21 dicembre.
   I neutri di `Themes.kt` sono variabili CSS per `data-app-theme` (`app.css`); la cornice in low colour ora è fatta dei
   neutri, così ogni tema la ha. *Material You* vuole i colori dello sfondo del telefono: qui non è offerto, e chi lo ha
   scelto là ha i colori di Pallino. Le chiavi sono quelle del telefono (`appTheme`, con `materialYou`, `colour` e
@@ -488,11 +522,8 @@ scritta in Add. Portati parola per parola il protocollo (`logic/tasks/TaskTidyPr
 v2 con gli spazi), il confronto fra le due letture e la task che ne esce (`logic/tasks/Tidied.ts`, da `Tidied.kt` e
 `TidiedText.kt`), con i casi dei loro test (`tidy.test.ts`). Differenze:
 
-- **Solo nel cloud**: un computer non ha il modello del telefono, quindi Tidy usa Gemini con la chiave Google AI Studio
-  dell'utente (`data/ai/gemini.ts`, stesso modello e stessa richiesta di `GeminiAiProvider`). La chiave è in
-  `localStorage` (`pallino.aiKey`, `data/ai/AiKey.ts`), come i token della sessione: mai nel database, quindi mai in un
-  backup, nello scaricamento dei dati o in Pallino Cloud. Il Profilo la prova (`GET models/…`) prima di salvarla. La CSP
-  aggiunge `https://generativelanguage.googleapis.com` a `connect-src`: il browser chiama Google direttamente.
+- **Solo nel cloud**: un computer non ha il modello del telefono, quindi Tidy usa Gemini o Mistral con la chiave
+  dell'utente (sotto, *Due servizi nel cloud*).
 - **Il pulsante è a schermo**, accanto a *Add task* (sul telefono un tondo accanto all'invio), sempre, anche senza
   chiave: premuto, dice dove metterla, con un link al Profilo. Sul telefono Android è il primo della barra e c'è solo
   quando l'AI è pronta. `Ctrl J` fa lo stesso.
@@ -502,6 +533,27 @@ v2 con gli spazi), il confronto fra le due letture e la task che ne esce (`logic
 - **Caricato quando serve**: protocollo, prompt e Gemini (`data/ai/TidyTask.ts`) arrivano alla prima pressione di Tidy
   (`app.tidy()`); nella pagina restano la chiave e i messaggi (`data/ai/tidyProblems.ts`). Il JavaScript iniziale passa
   da 194,0 a 196,4 KB (201,4 caricandolo subito).
+
+### Due servizi nel cloud (21 dicembre 2026)
+
+Come nell'app Android (`22acbf3`), **Profile → AI → Cloud service** sceglie dove gira Tidy: **Google** (Gemini 3.5
+Flash-Lite) o **Mistral** (Mistral Small 4, `mistral-small-2603`), ognuno col suo logo. La scelta è l'impostazione
+`cloudAi` di Android (`Google`, `Mistral`; senza, Google), quindi passa con i backup e la sync. Si usa solo il servizio
+scelto: un errore non passa mai all'altro.
+
+- **Mistral è in Kotlin**, nel core condiviso (`logic/ai/MistralChat.kt`, esportato da `MistralAi.kt`): modello,
+  indirizzi, richiesta, lettura della risposta e significato degli errori sono gli stessi del telefono. In TypeScript
+  resta solo lo scambio con `fetch` (`data/ai/mistral.ts`, su `exchange` di `CloudAiApi.ts`). Il core è già caricato
+  prima di mostrare qualcosa (`docs/CORE-KOTLIN.md`), quindi non serve altro da scaricare. Gemini resta in TypeScript
+  (`data/ai/gemini.ts`), dietro la stessa interfaccia `CloudAiApi`.
+- **Una chiave per servizio**, in `localStorage` (`data/ai/AiKey.ts`), come i token della sessione: `pallino.aiKey` per
+  Google, dov'era, e `pallino.aiKey.mistral`. Mai nel database, quindi mai in un backup, nello scaricamento dei dati o in
+  Pallino Cloud. Il Profilo la prova con il suo servizio (`GET …/models/…`) prima di salvarla.
+- Il browser chiama il servizio direttamente: la CSP aggiunge a `connect-src` `https://generativelanguage.googleapis.com`
+  e `https://api.mistral.ai`, che accetta le richieste da ogni origine (CORS aperto, provato il 21 dicembre 2026).
+- Il piano gratuito di Mistral non comprende l'API: senza un piano o credito risponde 402, e Tidy lo dice. I messaggi di
+  errore, come sul telefono, non nominano il servizio; quelli della chiave nel Profilo sì.
+- Prove: `data/ai/cloudAi.test.ts` (i casi di `MistralAiProviderTest`) e `tests/tidy.spec.ts`.
 
 ## Allineamento con Android 0.17-0.22 (2 dicembre 2026)
 
@@ -925,7 +977,7 @@ con `WEB_DIR` (branch `ccr-70a9ec08-i5pknj` di pallino-cloud), anche per le imma
   già consumato chiude la sessione.
 - **SSE** con `fetch` (EventSource non manda il Bearer, e l'API non vuole credenziali nell'indirizzo); un minuto di
   silenzio vale come connessione persa.
-- **Stessa origine**: la CSP resta `connect-src 'self'` (più Google AI Studio, per Tidy: «Tidy»); il server è l'origine della pagina, che pallino-cloud serve con
+- **Stessa origine**: la CSP resta `connect-src 'self'` (più Google AI Studio e Mistral, per Tidy: «Tidy»); il server è l'origine della pagina, che pallino-cloud serve con
   `WEB_DIR`. Nessun CORS, nessun cookie.
 - **Sulla macchina della release**: la build arriva nell'immagine `ghcr.io/gabrielegroppo/pallino-web:sha-<commit>`,
   pubblicata dalla CI da `main` (README, «Immagine»). Lo stack della release di pallino-cloud la mette in un volume

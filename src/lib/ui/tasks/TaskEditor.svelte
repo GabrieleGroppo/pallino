@@ -10,9 +10,7 @@
 	import { parentCandidates, childrenOf } from '$lib/logic/tasks/tasks';
 	import { isoDate, isoTime, parseIsoDate, parseIsoDateTime } from '$lib/logic/time';
 	import Dialog from '$lib/ui/components/Dialog.svelte';
-	import { shell } from '$lib/ui/context';
-	import { paletteOf, spaceStyle } from '$lib/ui/theme/palettes';
-	import { colourOf } from '$lib/data/settings/AppSettings';
+	import { spaceStyle } from '$lib/ui/theme/palettes';
 
 	let {
 		task,
@@ -33,7 +31,6 @@
 		onsave: (t: Task) => void;
 		onclose: () => void;
 	} = $props();
-	const { vm: shellVm } = shell();
 
 	// the form starts from the task as it is; nothing is saved until Save
 	// svelte-ignore state_referenced_locally (the form starts from the task as it was opened)
@@ -121,7 +118,7 @@
 	}
 </script>
 
-<Dialog open label="Edit task" {onclose} width={720} tone={colourOf(shellVm.uiState.settings.appTheme) === 'low' ? undefined : paletteOf(spaceObj).main}>
+<Dialog open label="Edit task" {onclose} width={720}>
 	<form class="editor" onsubmit={save} style={spaceStyle(spaceObj)}>
 		<header>
 			<h2>Edit task</h2>
@@ -239,8 +236,8 @@
 		flex-direction: column;
 	}
 	header {
-		background: var(--main);
-		color: #fff;
+		background: var(--backdrop);
+		color: var(--ink);
 		padding: 20px 28px;
 	}
 	h2 {
@@ -379,10 +376,5 @@
 			flex: 1;
 			height: 50px;
 		}
-	}
-	/* low colour: the header on the page's grey, its title in the space's ink */
-	:global(:root[data-colour='low']) header {
-		background: var(--backdrop);
-		color: var(--ink);
 	}
 </style>

@@ -1,5 +1,4 @@
 import type { Space } from '$lib/data/spaces/Space';
-import { byHue } from './spaceShapes';
 
 /**
  * The tones a space is drawn with (ui/theme/Colors.kt): [main] in both themes, a pale [container] and [bg] and a deep
@@ -31,20 +30,6 @@ export const NEUTRAL: Palette = PALETTES[7];
 export function paletteOf(space: Pick<Space, 'palette'> | null | undefined): Palette {
 	if (!space) return NEUTRAL;
 	return PALETTES[Math.min(Math.max(0, space.palette), PALETTES.length - 1)];
-}
-
-/**
- * The frame of all the spaces in high colour (app.css, [data-spectrum]): a gradient through their colours, in the order
- * their hues go, as their dot (SpaceIcon). [--spectrum] has their colours, for a phone's header; [--spectrum-deep] the
- * shade of each that is its own frame on the computer (app.css, [data-tint]); [--spectrum-start…] the first of each,
- * the frame's colour where one is wanted. Null for fewer than two colours: the charcoal stays.
- */
-export function spectrumStyle(spaces: Pick<Space, 'palette'>[]): string | null {
-	const tones = [...new Set(spaces.map((s) => paletteOf(s)))];
-	if (tones.length < 2) return null;
-	const sorted = byHue(tones.map((p) => p.main)).map((main) => tones.find((p) => p.main === main)!);
-	const deep = sorted.map((p) => `color-mix(in srgb,${p.dark} 46%,#241d17)`);
-	return `--spectrum:${sorted.map((p) => p.main).join(',')};--spectrum-deep:${deep.join(',')};--spectrum-start:${sorted[0].main};--spectrum-start-deep:${deep[0]}`;
 }
 
 /** The CSS variables of a space's tones, for a style attribute: what is inside is drawn in them. */

@@ -58,18 +58,12 @@ export async function restoreBackup(page: Page, file: string) {
 	await expect(page.getByText(/Added \d+ tasks/)).toBeVisible({ timeout: 60_000 });
 }
 
-/** The theme Fireworks (Profile): the spaces' colours on the frame and the headers, which start grey. Leaves the page on Profile. */
-export async function fireworks(page: Page) {
-	await page.goto('/profile');
-	await page.getByRole('radiogroup', { name: 'Theme' }).getByRole('radio', { name: 'Fireworks' }).click();
-	await expect(page.locator('html')).toHaveAttribute('data-colour', 'extra');
-}
-
-/** Open one space's settings from the Spaces folder. */
+/** Open one space's settings from the Spaces folder: on a phone they are behind its gear. */
 export async function openSpace(page: Page, name: string) {
 	await page.goto('/spaces');
 	const card = page.getByRole('article', { name, exact: true });
-	await page.getByRole('link', { name, exact: true }).click();
+	const phone = page.viewportSize()!.width <= 860;
+	await page.getByRole('link', { name: phone ? `${name}: settings` : name, exact: true }).click();
 	await expect(card.getByLabel('Space name')).toBeVisible();
 	return card;
 }

@@ -86,7 +86,7 @@
 	<div class="top">
 		<div class="bar">
 			{#if phone.current}<button class="round" aria-label="Back to tasks" onclick={onclose}><Icon name="back" size={22} /></button>{/if}
-			<span class="pill"><SpaceIcon space={detail.space} size={17} frame /><span class="where">{detail.space.name}{detail.project ? ` · ${detail.project.name}` : ''}</span></span>
+			<span class="pill"><SpaceIcon space={detail.space} size={17} /><span class="where">{detail.space.name}{detail.project ? ` · ${detail.project.name}` : ''}</span></span>
 			<button class="round edit" aria-label="Edit task" title="Edit (E)" onclick={onedit}><Icon name="edit" /></button>
 			<button class="round" aria-label="Delete task" title="Delete" onclick={ondelete}><Icon name="trash" /></button>
 			{#if !phone.current}<button class="round" aria-label="Close (Esc)" title="Close (Esc)" onclick={onclose}><Icon name="close" /></button>{/if}
@@ -164,24 +164,21 @@
 		background: var(--surface);
 		color: var(--text);
 	}
-	/* in the centre, over the dimmed page: an edge that says where it ends, the space's colour in high colour (as a note's) */
+	/* in the centre, over the dimmed page: an edge that says where it ends */
 	.center {
 		border: 2px solid color-mix(in srgb, var(--outline) 75%, transparent);
 		box-shadow: 0 24px 64px rgba(0, 0, 0, 0.5);
 	}
-	:global(:root:not([data-colour='low'])) .center {
-		border: 3px solid var(--main);
-	}
 	@media (max-width: 860px) {
-		.center,
-		:global(:root:not([data-colour='low'])) .center {
+		.center {
 			border: 0;
 			box-shadow: none;
 		}
 	}
+	/* the header on the page's grey (Space.header); the title in the space's ink, its marks in its colour */
 	.top {
-		background: var(--main);
-		color: #fff;
+		background: var(--workspace-toolbar, var(--backdrop));
+		color: var(--text);
 		padding: 20px 24px 28px;
 		display: flex;
 		flex-direction: column;
@@ -197,7 +194,7 @@
 		min-height: 40px;
 		padding: 4px 16px;
 		border-radius: 999px;
-		background: var(--pill);
+		background: var(--neutral-container);
 		display: flex;
 		align-items: center;
 		gap: 10px;
@@ -217,14 +214,14 @@
 		height: 40px;
 		border-radius: 50%;
 		border: 0;
-		background: var(--pill);
-		color: #fff;
+		background: var(--neutral-container);
+		color: var(--text);
 		display: flex;
 		align-items: center;
 		justify-content: center;
 	}
 	.round:hover {
-		background: color-mix(in srgb, var(--pill) 80%, white);
+		background: color-mix(in srgb, var(--neutral-container) 88%, var(--text));
 	}
 	.headline {
 		display: flex;
@@ -235,21 +232,22 @@
 		width: 32px;
 		height: 32px;
 		border-radius: 50%;
-		border: 3px solid #fff;
+		border: 3px solid var(--main);
 		background: transparent;
 		padding: 0;
 		flex: none;
 		margin-top: 4px;
-		color: var(--main);
+		color: #fff;
 		display: flex;
 		align-items: center;
 		justify-content: center;
 	}
 	.tick.done {
-		background: #fff;
+		background: var(--main);
 	}
 	h2 {
 		margin: 0;
+		color: var(--ink);
 		font-size: 30px;
 		line-height: 1.15;
 		font-weight: 700;
@@ -266,13 +264,13 @@
 	.top p {
 		margin: 10px 0 0;
 		font-size: 16px;
-		color: #dce6fb;
+		color: var(--muted);
 		white-space: pre-wrap;
 	}
 	.parent {
 		border: 0;
 		background: none;
-		color: rgba(255, 255, 255, 0.85);
+		color: var(--muted);
 		display: flex;
 		align-items: center;
 		gap: 6px;
@@ -390,35 +388,6 @@
 		background: transparent;
 		font-size: 16px;
 	}
-	/* low colour: the header on the page's grey (Space.header); the title in the space's ink, its marks in its colour */
-	:global(:root[data-colour='low']) .top {
-		background: var(--workspace-toolbar, var(--backdrop));
-		color: var(--text);
-	}
-	:global(:root[data-colour='low']) .pill,
-	:global(:root[data-colour='low']) .round {
-		background: var(--neutral-container);
-	}
-	:global(:root[data-colour='low']) .round {
-		color: var(--text);
-	}
-	:global(:root[data-colour='low']) .round:hover {
-		background: color-mix(in srgb, var(--neutral-container) 88%, var(--text));
-	}
-	:global(:root[data-colour='low']) .tick {
-		border-color: var(--main);
-		color: #fff;
-	}
-	:global(:root[data-colour='low']) .tick.done {
-		background: var(--main);
-	}
-	:global(:root[data-colour='low']) h2 {
-		color: var(--ink);
-	}
-	:global(:root[data-colour='low']) .top p,
-	:global(:root[data-colour='low']) .parent {
-		color: var(--muted);
-	}
 	/* a page of its own, as on Android (TaskScreen.kt): the space's colour above, the task on the white sheet */
 	@media (max-width: 860px) {
 		.card {
@@ -427,9 +396,6 @@
 			flex-direction: column;
 			border: 0;
 			border-radius: 0;
-			background: var(--main);
-		}
-		:global(:root[data-colour='low']) .card {
 			background: var(--workspace-toolbar, var(--backdrop));
 		}
 		.top {
