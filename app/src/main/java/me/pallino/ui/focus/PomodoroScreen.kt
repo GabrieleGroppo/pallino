@@ -147,7 +147,7 @@ fun PomodoroScreen(
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            RoundIconButton(AppIcons.Back, "Back to Focus", onBack, background = h.fill, tint = h.fg)
+            RoundIconButton(AppIcons.Back, "Back", onBack, background = h.fill, tint = h.fg)
             Text("Pomodoro", color = h.fg, fontSize = 20.sp, fontWeight = FontWeight.Bold)
         }
         if (state.isLoading) return@Column

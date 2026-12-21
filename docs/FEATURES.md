@@ -47,7 +47,7 @@ cosa manca è in [BACKLOG.md](BACKLOG.md) e [BETA.md](BETA.md).
 - Pulsante unico: con testo diventa invio e salva il task nella lista Tasks.
 - **Clear**: quando c'è qualcosa di scritto, in basso a sinistra un pulsante svuota tutto (task, testo della nota,
   progetto scelto) per ripartire da capo senza tenere premuto Backspace; il toast ha *Undo*. Modalità e spazio restano.
-- Task / Note / Bookmark si sceglie con i pulsanti in alto (niente più doppio tap), con una vibrazione a ogni cambio come per
+- Task / Note si sceglie con i pulsanti in alto (niente più doppio tap), con una vibrazione a ogni cambio come per
   lo spazio. Accanto, lo spazio ha la grafica
   delle altre schermate (come nella pagina di una task o di una nota): il pallino del suo colore e il nome, più le
   frecce che dicono che un tocco lo cambia. La sua pillola è alta quanto il selettore, e il modo scelto lo riempie
@@ -57,26 +57,8 @@ cosa manca è in [BACKLOG.md](BACKLOG.md) e [BETA.md](BETA.md).
   Il testo lascia ai pallini la sua striscia a destra: le maniglie degli elementi di una lista non finiscono sotto di
   loro. Stanno a metà dello schermo; con la tastiera aperta salgono quanto serve, restando sopra Preview e il tasto
   d'invio. Gli swipe fuori dal selettore non cambiano spazio.
-- **Bookmark** (sperimentale): incolla un URL e vengono caricati titolo, descrizione e immagine pubblica della pagina
-  (Open Graph, Twitter Card o titolo HTML). Un indirizzo scritto a mano si carica quando lasci il campo (o con Fine),
-  se ha un punto nel nome: mentre lo scrivi l'app non chiede niente al sito. *Load preview* la chiede comunque,
-  *No preview · Try again* la richiede se non è arrivata. Senza `https://` serve un punto nel nome (`goo` non è un link).
-  Titolo e annotazioni sono modificabili; senza rete o senza metadati si può salvare comunque il link.
-  In **Notes** i bookmark stanno insieme a note e liste, con un simbolo segnalibro, immagine quando disponibile,
-  filtro *Bookmarks*, pin e archivio. *Open website* apre il browser; *Edit* modifica il Markdown completo.
-  Il corpo è Markdown normale: un paragrafo con il link `[Titolo](<https://sito.it> "bookmark")` e, sulle righe
-  subito sotto, l'immagine `![Preview](<https://sito.it/foto.jpg>)` e la descrizione come `> citazione`, quando il
-  sito le ha; dopo una riga vuota le annotazioni personali (una citazione con cui iniziano resta una citazione loro).
-  Quello che scrive il sito ha i segni preceduti da `\`, così non diventa tag, progetto o stile.
-  Il titolo del link `"bookmark"` permette di riconoscerlo anche importando un `.md`; `.pallino`, zip e backup
-  conservano tutto. Le immagini sono URL remoti, con cache locale: il backup conserva il riferimento, non il file.
-  Tag e progetti si leggono nelle annotazioni e nei titoli scritti dall'utente, senza alterare URL o metadati web.
-- **Condividi → Pallino** dal browser o da un'altra app apre un salvataggio rapido del bookmark, fatto come Add in
-  modalità Bookmark e nel colore dello spazio: la pill dello spazio passa al successivo, quella accanto sceglie uno dei
-  suoi progetti (c'è solo se lo spazio ne ha; cambiando spazio si toglie), poi titolo (quello della
-  pagina finché non ne scrivi uno), link con l'anteprima, annotazioni e *Save to …*. L'anteprima si carica da sola,
-  ma puoi salvare anche prima che sia pronta. Dopo il salvataggio torni all'app di partenza; la bozza in Add resta intatta.
-  Se il testo condiviso contiene più link, il primo diventa il bookmark e il testo completo resta nelle annotazioni.
+- I **bookmark** e le vecchie **liste** non ci sono più: quelli salvati (anche in un backup o in un file di prima) diventano
+  note con lo stesso testo, e Pallino non compare più tra le app a cui condividere un link.
 - Note in Markdown, scritte direttamente: `# titolo` (fino a `######`; `###` e i più piccoli hanno la stessa misura),
   `- elenco` (o `+`), `1. elenco` (o `1)`), sotto-elementi fino a tre livelli in anteprima, `- [ ] to-do`, `> citazione`
   (con una barra a sinistra; le righe di seguito sono una citazione sola, anche quelle di testo subito sotto senza `>`;
@@ -194,7 +176,7 @@ cosa manca è in [BACKLOG.md](BACKLOG.md) e [BETA.md](BETA.md).
   barra di navigazione con tre interruttori (*Under the text*, *Shortcuts*, *Above the keyboard*; *Reset* li riaccende).
 - **Quick toggle order** (Profilo → *Add*): l'ordine di tutte le tile, Project compreso, con le frecce come per
   la barra di navigazione; ogni modalità mostra le sue in quell'ordine, e le prime due che ha sono la riga sempre
-  visibile. In cima un'anteprima dice quali sono per Task, Note e Bookmark; *Reset* torna all'ordine di partenza
+  visibile. In cima un'anteprima dice quali sono per Task e Note; *Reset* torna all'ordine di partenza
   (Project, Date, Priority, Reminder, Deadline, Duration, Tags, Person, Place, Repeat, To-do, Template).
 - Dopo `at` il luogo è una parola sola (`at library`); uno di più parole si scrive nel campo *Location* della task.
   I **known locations** del Profilo non ci sono più (21 dicembre 2026), come sul web: niente elenco, proposte dopo
@@ -215,12 +197,12 @@ in ordine di priorità, stile Tinder: swipe a destra = fatta, a sinistra = scart
 successiva. Finite le altre, la review dice quante ne hai saltate e *Review skipped* le ripropone (nello stesso ordine,
 senza quelle fatte nel frattempo); *Back to Focus* le lascia lì, ancora per oggi.
 
-**Pallino in Focus**: in cima a Focus c'è Pallino, la mascotte, nel suo quadrato notte come nell'icona, con una
+**Pallino in Focus** (e in Home, se lo si aggiunge): in cima a Focus c'è Pallino, la mascotte, nel suo quadrato notte come nell'icona, con una
 riga che dice come sta e perché; sotto, nella stessa card, il pulsante *Review today* con quante task ci sono per oggi
 (senza task per oggi non c'è). La card resta in alto quando la classifica scorre. È **felice** per 10 minuti dopo una task fatta (ovunque, non solo in Focus) e quando
 non resta niente; **preoccupato** se una scadenza è entro due giorni (dice quale) o se una o due task sono in ritardo;
-**triste** con tre task in ritardo o più (giorno o scadenza passati). La classifica, l'umore e *Review today* seguono
-lo spazio e il progetto scelti nel menu. Con *Inbox* contano solo le task senza progetto. Occhi e bocca cambiano con l'umore; ogni tanto sbatte le palpebre e si guarda
+**triste** con tre task in ritardo o più (giorno o scadenza passati). La classifica, l'umore e *Review today* sono
+su tutti gli spazi. Occhi e bocca cambiano con l'umore; ogni tanto sbatte le palpebre e si guarda
 intorno, se è preoccupato suda, se è triste gli scende una lacrima; salta a ogni task fatta e quando lo tocchi. Tra un
 gesto e l'altro non disegna niente, e con le animazioni del telefono spente sta fermo. In Focus il toast con *Undo* sta
 in basso, sopra la barra, per non coprirlo.
@@ -250,15 +232,7 @@ minuto con gli allarmi esatti; senza, o con le notifiche spente, la pagina lo di
 un pomodoro è in corso, il pomodoro in Focus mostra il tempo che resta. Le durate sono preferenze (vanno nei backup); il
 pomodoro in corso resta sul telefono (non va nei backup né in Pallino Cloud).
 
-**Timeline** (sperimentale) mostra la giornata nello spazio, nel progetto o nell’*Inbox* scelto nel menù.
-**Anytime**, la durata pianificata e i punti dei giorni seguono la selezione. Degli altri progetti e spazi restano
-sulla linea solo le task con un orario, così il tempo occupato resta visibile. I blocchi sono più chiari e sottili.
-Se si sovrappongono a una task della selezione o a un evento del calendario, tornano a pieno colore con l’avviso
-*Overlaps*. Un tocco li apre. Per spuntarli direttamente dalla linea, tocca prima l’**occhio** nella barra in alto.
-L’occhio mostra gli impegni di tutti gli spazi per il giorno selezionato, anche quelli senza orario.
-La scelta resta memorizzata quando cambi scheda o chiudi l’app. Un altro tocco sull’occhio riporta Timeline
-alla selezione del menù, anche se nel frattempo l’hai cambiata da un’altra scheda. Scegliere uno spazio,
-un progetto o *Inbox* direttamente in Timeline disattiva l’occhio.
+**Timeline** (sperimentale) mostra la giornata di tutti gli spazi, qualunque cartella sia aperta in Tasks e Notes.
 In alto **Anytime**: le task del giorno senza ora e, oggi, quelle rimaste indietro (*Overdue*, con il loro giorno) e quelle
 senza giorno la cui scadenza è oggi o è passata; prima le rimaste indietro, poi le scadenze, poi le altre per priorità,
 le fatte in fondo. Sotto, la **timeline**: le task con un'ora, dalla prima, ognuna una pillola del colore del suo spazio
@@ -499,35 +473,36 @@ Tasks: Finalize charity dinner menu
 ```
 
 **Swipe sulle task** (nella lista Tasks): verso sinistra fa un'azione che si sceglie nel Profilo → *Swipe on a task*
-(verso destra si apre il menù): *Complete*, *Snooze a day* (il default: il giorno dopo il suo, o domani se
+*Complete*, *Snooze a day* (il default: il giorno dopo il suo, o domani se
 era in ritardo o senza data), *Remind in 1 h*, *Pick a day* e *Deadline* (aprono il calendario; la scadenza tiene la
 sua ora), *In progress* (avvia la task, o la rimette da fare se era avviata a mano), oppure *Off*. La riga
 si sposta solo con un trascinamento ben orizzontale (uno in diagonale fa scorrere la lista); oltre il **40%** della
 larghezza lo sfondo si colora, con una vibrazione: lasciando lì l'azione parte e la riga torna al suo posto. Un colpetto
 veloce che si ferma prima non fa niente. Con TalkBack l'azione è nel menu delle azioni della riga.
 
-**Notes** mostra in cima le note fissate, riconoscibili dalla puntina. In griglia e in elenco le schede hanno
-altezza variabile e spaziatura uniforme anche dopo l'ultima nota fissata. In elenco l'anteprima occupa
+**Notes** mostra prima le cartelle (gli spazi, o i progetti dello spazio aperto e *Loose*), poi le quattro note scritte per
+ultime; *All … notes* le mostra tutte insieme, *Folders* torna alle cartelle. Le note non si fissano più: quali lo erano
+resta salvato e sincronizzato, per il web e le versioni precedenti. In griglia e in elenco le schede hanno
+altezza variabile e spaziatura uniforme. In elenco l'anteprima occupa
 fino a tre righe e inizia in grassetto. L'ultima riga raccoglie la
 posizione della nota, i tag, il conteggio delle voci spuntate nelle liste e, quando disponibile, la data di creazione.
 Anche in griglia la data compare accanto ai tag.
 Dal ⋯ di Notes **Show as grid** le mostra come schede in due colonne, **Show as list** torna alle righe. La scelta vale anche per Archive e Templates e si salva come `notesLayout` (`grid`, `list`; senza scelta, `list`; `NoteRow` in `ui/notes`). In fondo a una scheda o a una
 riga c'è dove sta la nota (`NotePlace`): dentro uno spazio il suo progetto con la cartella (niente se non ne ha, e
-niente dentro un progetto, che la pagina dice già), con All spaces lo spazio e il progetto ("University · Thesis").
-**Le note non hanno titolo**: una nota (come un bookmark) è il suo testo, nella sua pagina, su Add, nelle schede e
+niente dentro un progetto, che la pagina dice già), fuori dagli spazi lo spazio e il progetto ("University · Thesis").
+**Le note non hanno titolo**: una nota è il suo testo, nella sua pagina, su Add, nelle schede e
 nelle righe; un primo `# titolo` del testo apre la scheda un po' più grande, come il titolo di prima. Quello che
 era il titolo è il **nome** della nota, che non si vede sopra il testo: è il nome del file quando la si salva, e come la
 chiamano la ricerca, le task collegate, l'unione e i template (`@nome`). Quando la nota nasce il nome è preso dal testo
 come prima il titolo: il primo `# titolo`, intero; senza, la prima riga (senza Markdown, #tag e &progetto), intera se
-sta in 25 caratteri, altrimenti fino all'ultima parola che ci sta, con "…"; gli elementi di una lista; la pagina di un
-bookmark; "New note" se non c'è testo. Un nome preso dal testo **segue il testo**, comunque si modifichi la nota. Dal
+sta in 25 caratteri, altrimenti fino all'ultima parola che ci sta, con "…"; gli elementi di una lista; "New note" se non c'è testo. Un nome preso dal testo **segue il testo**, comunque si modifichi la nota. Dal
 menu **⋯** della nota, **Rename** gli dà un nome scritto, che resta; svuotato, torna a seguire il testo (nel campo si
 vede in trasparenza quello che darebbe). Un `#tag` nel nome conta come uno nel testo. Una **lista** invece tiene il suo
 **titolo** sopra gli elementi, perché gli elementi da soli non dicono cos'è: si scrive lì, nella sua pagina e su Add,
 con i suoi `#tag`; lasciato vuoto si vede in trasparenza quello preso dagli elementi, che li segue. Le schede, le righe e
 la stampa lo mostrano, il Markdown esportato quando è scritto e non preso dagli elementi; per una lista il titolo è il nome, quindi nel suo menu non c'è Rename. Il dettaglio permette di spuntare i to-do,
-modificare (Edit ↔ Preview), fissare, archiviare ed eliminare: in alto il lucchetto e il menu ⋯, che comincia con *Pin*
-(*Unpin*) e *Archive* (*Unarchive*) e ha gli export e *Delete*. Sotto il testo c'è una sola riga, così il testo ha quasi tutta la
+modificare (Edit ↔ Preview), archiviare ed eliminare: in alto il lucchetto e il menu ⋯, che comincia con *Archive*
+(*Unarchive*) e ha gli export e *Delete*. Sotto il testo c'è una sola riga, così il testo ha quasi tutta la
 pagina: a sinistra il progetto (un chip con il suo menu, se lo spazio ha progetti), il menu ✦ *AI* (*Extract tasks* e
 *Merge*) e *N tasks* (e per una lista *Clear done*), chip che scorrono di lato quando non ci stanno; a destra, fermo,
 Edit ↔ Preview, solo icona (matita, occhio). In Edit, con la tastiera aperta, quello che si tocca scrivendo sale in una
@@ -547,17 +522,12 @@ cursore con un tocco o con la sua maniglia, come in ogni editor: la riga sale co
 `comfortableScroll` (`ui/notes`).
 
 **Selezione multipla**: in Notes e nell'archivio, una pressione lunga su una scheda la seleziona; da lì un tocco
-aggiunge o toglie altre schede. Al posto della navigazione compare una barra con il numero delle selezionate, *Pin*
-(*Unpin* quando sono già tutte fissate; non nell'archivio), *Archive* (*Unarchive* nell'archivio) e *Delete*; ✕ o Indietro chiudono la selezione. Conta solo ciò che si vede:
+aggiunge o toglie altre schede. Al posto della navigazione compare una barra con il numero delle selezionate, *Archive* (*Unarchive* nell'archivio) e *Delete*; ✕ o Indietro chiudono la selezione. Conta solo ciò che si vede:
 una nota nascosta da un filtro non viene toccata. *Delete* chiede conferma e ogni nota ha la sua voce nel cestino, da
 cui può tornare da sola; *Undo* nel messaggio le rimette tutte dov'erano.
 
 **Filtri delle note**: il pulsante **Filters** in Notes e nell'archivio apre un foglio come quello delle task.
-In Notes ogni tab ha i suoi filtri: quelli di *Notes* e quelli di *Bookmarks* sono fatti allo stesso modo, ma ognuno
-resta com'era lasciato quando si passa all'altro (il progetto, scelta del menù, è lo stesso); i tag proposti sono quelli
-della tab, i bookmark non hanno **Content**, e i filtri salvati sono della tab in cui sono fatti (quelli di prima, di
-qualsiasi tipo, vanno in *Notes*). Il tipo è la tab, e **Reset** la lascia. L'altra tab si salva come `notesOtherTab`.
-Nell'archivio si combinano **Type** (Any, Text notes, Bookmarks; una lista fatta prima è una nota di testo, un filtro salvato con *Lists* vale Any), **Pinned** (Any, Pinned, Not pinned), **Project** (Any,
+Si combinano **Project** (Any,
 No project e i progetti dello spazio selezionato), **Tags** (Any, No tags o un tag) e **Content** (Any,
 With a checklist, With unchecked items, All items checked, No checklist). Una lista a puntini non è una checklist;
 “All items checked” richiede almeno una casella. **Reset** toglie tutti i filtri, il bottone in fondo mostra
@@ -594,8 +564,7 @@ nel cestino e nell'export/import `.pallino` (anche nello zip); un `.md` è una n
 alto a destra in Notes → **Archive** (accanto, quante note ci sono): le note archiviate, per spazio, progetto e tag come in Notes, con il segno
 della scatola sulla scheda; la ✕ (o Indietro) torna a Notes, e una nota aperta da lì torna all'archivio. Nella sua pagina
 una nota archiviata dice "Archived" accanto allo spazio e si modifica come le altre; *Unarchive* la riporta in Notes. Una
-nota archiviata resta com'era: task collegate, progetto, tag; se era fissata lo è di nuovo quando torna (in archivio il
-pin non conta). La ricerca la trova ancora, dopo le altre; *Attach to a note* non la propone (se la task è già sua sì);
+nota archiviata resta com'era: task collegate, progetto, tag. La ricerca la trova ancora, dopo le altre; *Attach to a note* non la propone (se la task è già sua sì);
 tra le note da unire (*Merge*, nel menu *AI*) compare con "archived". Archiviata resta nel database (v12), nei backup e nel cestino, se la si
 elimina; un backup di prima non ha note archiviate.
 
@@ -666,7 +635,7 @@ nell'editor della task, nella pagina della nota e su Add (tile *Project*, solo s
 progetti). Tasks e Notes hanno il filtro per progetto quando è scelto uno spazio (in Tasks anche *No project*). Spostare una task o una
 nota in un altro spazio toglie il progetto; eliminare un progetto lascia task e note nello spazio.
 L'export Markdown aggiunge la riga `Project:`, che l'import rilegge.
-Ogni progetto ha un'**icona**, al posto della cartella ovunque compare (menu laterale, righe di task e note, Add,
+Ogni progetto ha un'**icona**, al posto della cartella ovunque compare (cartelle e percorso, righe di task e note, Add,
 editor, pagina della task): un progetto nuovo prende quella che suggerisce il nome, in inglese o in italiano ("Exams",
 "Tesi" → cappello da laureato, "Viaggio" → aereo; nessuna se il nome non ne suggerisce), e nelle impostazioni dello
 spazio, toccando il progetto, si cambia o si toglie scegliendo tra 24. Con un server Pallino Cloud che supporta le
@@ -690,41 +659,39 @@ test coincidano, e lo riscrive con `WRITE_DEMO=1`.
 **Avvio**. Pallino resta al centro dello schermo finché la prima scheda della barra in basso ha caricato i dati.
 Se la scheda è vuota, si apre comunque appena termina la lettura.
 
-**Menù laterale**. Per passare da uno spazio o progetto all'altro, **☰** in alto a sinistra apre un menu dal bordo sinistro,
-nel colore dello spazio mostrato: *All spaces*, poi ogni spazio con sotto **Inbox** (ciò che non è in nessun suo
-progetto) e i suoi **progetti**, ciascuno con quante task aperte ha (in Notes, quante note); uno spazio si chiude con la
-sua freccia, e resta chiuso anche dopo aver chiuso l'app: gli spazi chiusi sono salvati sul telefono
-(`menu-folded-spaces.json` in `noBackupFilesDir`, fuori dai backup e da Pallino Cloud). Tasks, Notes, Focus e Timeline mostrano lo spazio e il
-progetto scelti nel menu. La matita porta agli spazi in Profilo, **+** crea uno
-spazio, in fondo nome e *Profile & settings*; il logo in cima apre la scheda con versione e conteggi. Ogni spazio ha un'icona, una forma per colore (Material 3 Expressive, `SpaceIcon`), che gira quando è quello
-mostrato; *All spaces* è un pallino che sfuma tra i loro colori.
-Si apre da ☰ o con uno **swipe da sinistra a destra** su Tasks, Notes, Focus e Timeline, anche partendo da una task e si
-chiude con la X, uno swipe verso sinistra, un tocco fuori
-o Back. Dal bordo estremo lo swipe resta il Back di Android. **Tirando giù** in cima a qualsiasi pagina si apre
-**Search**, e Back riporta alla pagina com'era (la nota o la task che era aperta); un trascinamento che ha fatto scorrere
-la pagina non conta, e il gesto è fermo con un foglio aperto, mentre si scrive (salvo su Add, dove la bozza resta), nella
-review di Focus e dove uscire perderebbe ciò che non è salvato (modifica di una task, spazio nuovo, chiave API, nome del
-profilo). Chi lo attiva per sbaglio lo spegne in Profilo → *Navigation* → **Pull down for Search**: Search resta la lente
-in alto.
-In Notes l'intestazione ha solo titolo e tab: i **filtri salvati** sono in cima al foglio **Filters**, sotto *Saved*, come
+**Il percorso**. Pallino si sfoglia a cartelle, come sul web da desktop. In cima a ogni pagina una barra larga dice dove si
+è (`~ / tasks / University / Thesis`), nel colore dello spazio aperto (grigia fuori dagli spazi), e fa da titolo. Toccando una
+cartella del percorso ci si va; toccando il resto della barra, o **tirando giù** in cima a una pagina, si apre dal basso il
+pannello delle cartelle, con un campo per trovarle per nome (la tastiera compare solo toccandolo). Prima i posti di Pallino
+(`~`, `~/tasks`, `~/notes`, `~/focus`, `~/timeline`, `~/pomodoro`, `~/spaces`, `~/search`, `~/profile`, `~/about`), poi le tue
+cartelle: gli spazi con i loro progetti. Da Tasks e da Notes si vedono solo le loro. Se il percorso non ci sta, le prime
+cartelle diventano la loro icona. Un trascinamento che ha fatto scorrere la pagina non conta, e il gesto è fermo con un
+foglio aperto, mentre si scrive (salvo su Add, dove la bozza resta), nella review di Focus e dove uscire perderebbe ciò che
+non è salvato; si spegne in Profilo → *Navigation* → **Pull down for the path**. Ciò che non ha un progetto sta in **Loose**.
+Lo spazio e il progetto aperti valgono per Tasks, Notes e Add; Focus e Timeline sono sempre di tutti gli spazi. Ogni spazio
+ha un'icona, una forma per colore (Material 3 Expressive, `SpaceIcon`). `~/about` ha il logo, la versione e i conteggi.
+
+**La barra in basso** ha i posti che si fissano, **al massimo 5**: all'inizio Home, Timeline, Tasks e Notes; Focus, Spaces e
+Profile si aggiungono da Profilo → *Navigation bar*, dove si cambia anche l'ordine. L'app si apre sul primo. Toccando il
+posto già aperto si torna in cima alla pagina e da lì, in Tasks e Notes, fuori dal progetto e dallo spazio, in Timeline a
+oggi. **Add** è il **+** in basso a destra: una pagina piena che si chiude con la X o Back e torna dov'era; vuota, prende ciò
+che è mostrato (una nota da Notes, il progetto aperto). Il progetto sta nel riquadro *Project*, anche per le task (un
+`&progetto` scritto vince), e resta per quelle dopo; lo spazio si cambia con i pallini. Con Profilo → *Labs* → **Space dots
+(experimental)** i pallini ci sono anche su Tasks e Notes, nello stesso punto di Add dentro una pillola.
+
+**Home** (`~`) mostra quello che si sceglie, di tutti gli spazi (`HomeSection`): *Shortcuts*, *Overdue*, *Today*, *Coming up* e
+*Recent notes*; da *Choose what to show* si aggiungono Pallino con *Review today*, la classifica di *Focus* e *Notes to
+finish*, e si trascinano per metterle in ordine. Ogni lista ha al massimo tre righe, e il suo titolo apre Tasks o Notes con
+quel filtro. Le **shortcut** sono icone di note, spazi e progetti aperti spesso, da scegliere e mettere in ordine. In alto
+il titolo e la foto del profilo, che apre `~/profile`.
+
+I **filtri salvati** sono in cima al foglio **Filters**, sotto *Saved*, come
 le altre scelte; *Save filter* in fondo tiene con un nome quelli scelti, un tocco su un salvato lo applica o lo toglie,
 una pressione lunga lo rinomina o lo elimina (con Undo). Spazio e progetto non ne fanno parte, e un filtro su un tag che
-lì non c'è non si vede. La barra mostra i filtri attivi o il nome del filtro salvato applicato.
-In alto, accanto a ☰, **Search** e i **Filters** (in Notes anche ⋯ con Import, Templates e
-Archive). Le chip di Tasks mostrano *All*, *Today*, *Next 7 days* e *Assigned to me*.
-In Notes le due chip *Notes* (note e liste) e *Bookmarks* hanno le stesse icone di Add e mantengono filtri separati.
-In basso solo **Tasks**,
-**Focus** e **Timeline** (se non sono nascoste) e **Notes**: Add è il **+** sopra la lista, una pagina piena nel colore
-dello spazio che si chiude con la X o Back e torna dov'era; vuota, prende ciò che è mostrato (una nota da Notes,
-il progetto scelto nel menù). Il progetto sta nel riquadro *Project*, anche per le task (un `&progetto` scritto vince),
-e resta per quelle dopo. Lo spazio scelto è quello di ogni scheda, e anche di Add (che con *All spaces* tiene il suo
-ultimo): su Add si cambia con i pallini. Con Profilo → *Labs* → **Space dots (experimental)** i pallini ci sono anche
-su Tasks, Notes, Focus e Timeline, nello stesso punto di Add dentro una pillola: un tocco o un trascinamento cambia lo spazio di
-ogni scheda, *All spaces* resta nel menù (e allora nessun pallino è scelto). **Archivio** e **Templates** non hanno ☰
-e tengono i chip di spazi, progetti e tag. La scelta (`tasksSpace` nel database, dal nome di quando era di Tasks) resta
-dopo il riavvio e nei backup; delle preferenze della navigazione di prima, in un backup vecchio, conta solo quella dei
-pallini (`sharedSpaceNavigation`, il nome di quando erano la *Shared space navigation*). Cambiando spazio si tolgono i filtri specifici
-per progetto, persona e tag; quelli generici restano.
+lì non c'è non si vede. La barra mostra i filtri attivi o il nome del filtro salvato applicato. Le chip di Tasks mostrano
+*All*, *Today*, *Next 7 days*, *Overdue* e *Assigned to me*; in Notes, Import, Templates e Archive sono nel menu ⋯. La
+cartella aperta (`tasksSpace` nel database, dal nome di quando era di Tasks) resta dopo il riavvio e nei backup. Cambiando
+spazio si tolgono i filtri specifici per progetto, persona e tag; quelli generici restano.
 
 **Tema scuro**: Profilo → *Appearance* → *Theme*: **System** (segue il telefono, è il default), **Light** o
 **Dark**. Al buio diventano scuri pagine, fogli, menu, schede e intestazioni. I toni scuri degli spazi sono mescolati dal
@@ -737,10 +704,6 @@ le schede delle note sono neutre, in ogni tema. Il tema *Fireworks*, che metteva
 note, non c'è più: chi lo aveva (`fireworks`, sul telefono o in un backup) trova Pallino. Per le versioni che lasciavano
 scegliere il colore si scrivono ancora `colour` (`low`) e `lowColour` (`true`). Nel codice ogni schermata prende i colori
 dell'intestazione da `Header` (`Space.header`, `NeutralHeader`) e quelli delle schede da `Space.cardBg` e `Space.onCard`.
-
-**La barra in alto** mostra accanto a ☰ l'icona e il nome dello spazio o *All spaces*. In Tasks, Notes, Focus e Timeline
-sotto compare il progetto scelto o *Inbox*. In Timeline la data si vede nel calendario sotto la barra. Il nome della pagina resta nella
-barra in basso. Archive e Templates conservano il titolo grande. Il vecchio `size` salvato viene ignorato.
 
 **Temi**: Profilo → *Appearance* → *Theme*, una riga di schede (scorre di lato) con l'anteprima di ciascuno (un titolo nel suo font,
 i suoi colori), sopra *Light or dark*, che vale per tutti. Un tema decide i colori neutri (pagine, fogli, menu, schede, testo,
@@ -780,9 +743,9 @@ salgono foto, nome e conteggi, il titolo della task con la sua descrizione, il n
 una nota non cambiano.
 
 **Logo e colore dell'app**: due pallini bianchi semitrasparenti e una pillola bianca su beige (marrone chiaro,
-`#CBAE8B`), come l'icona. In alto a sinistra su Add e in cima al menù laterale il logo è affiancato dalla scritta
-**pallino** in DM Sans, con il punto ingrandito sulla “i”. Nel menù laterale toccandoli si apre una scheda con versione
-e conteggi di task, note, template, spazi e progetti; su Add sono solo il logo. La scritta segue il contrasto dell'intestazione, anche con tema scuro e Low colour. Il beige
+`#CBAE8B`), come l'icona. In alto a sinistra su Add e in `~/about` il logo è affiancato dalla scritta
+**pallino** in DM Sans, con il punto ingrandito sulla “i”. `~/about` ha anche la versione
+e i conteggi di task, note, template, spazi e progetti. La scritta segue il contrasto della pagina, anche con tema scuro. Il beige
 è anche il colore del benvenuto e della schermata d'avvio. I colori sono in `Brand` (codice) e `@color/brand` (icona).
 
 **Promemoria e notifiche**: una task con giorno e ora avvisa da sola all'ora della task (Profilo → *Reminders*:
@@ -814,11 +777,11 @@ Arriva anche nei giorni vuoti, e lo dice ("Nothing planned for today"): acceso, 
 ("Nothing left for today"), ed è una notifica diversa da quella del mattino. Toccandolo si apre la **review di Focus** (lo swipe
 stile Tinder) su quello che resta di oggi.
 
-**Profilo** (in fondo al menù laterale, *Profile & settings*): **foto profilo** toccando il cerchio (il selettore di foto di
+**Profilo** (`~/profile`, dalla foto in Home): **foto profilo** toccando il cerchio (il selettore di foto di
 Android, senza permessi; si salva quadrata e piccola sul telefono, non va nei backup; dal cerchio la si cambia o
 toglie), nome e cognome (toccandoli si apre la pagina **Profilo**, dove si cambiano e si salvano con *Save*), numeri di
-task e note, riepilogo per spazio, **Reminders**, **Appearance**
-(tema, chiaro o scuro e Size), i quick toggles di Add, **Pallino Cloud**, **Labs** (la provetta accanto al titolo della sezione: Space
+task e note, **Reminders**, **Appearance**
+(tema, chiaro o scuro, font delle note), i quick toggles di Add, **Pallino Cloud**, **Labs** (la provetta accanto al titolo della sezione: Space
 dots), e in fondo la versione installata
 ("X.Y.Z+build.N", per esempio "0.15.0+build.130").
 
@@ -860,7 +823,7 @@ Gli **space** sono sincronizzati con l'account: nome, colore e prompt.
   messaggio, e chi lo riceve entra da Profilo → *Join a shared space* (o aprendo il link). Tutti vedono e cambiano i progetti; nome, colore e prompt sono
   dell'owner, che può togliere chi vuole; un membro può uscire. Chi esce o viene tolto perde lo space dal telefono;
   task e note che aveva solo lì vanno nel suo cestino.
-- Anche le **note** (liste, bookmark e template compresi) vanno sull'account e tornano, negli space propri e in quelli
+- Anche le **note** (template compresi) vanno sull'account e tornano, negli space propri e in quelli
   condivisi. Fissarne una non rimanda il suo testo; il testo parte qualche secondo dopo che si smette di scrivere. Se
   due telefoni scrivono la stessa nota resta l'ultimo testo, e l'altro è in *History*, nel menu della nota, da dove si
   può rimettere.
@@ -940,8 +903,8 @@ ripetuta torna in cima senza duplicati. Si aggiorna dopo una breve pausa, alla c
 
 **Search**: ricerca testuale su task e note, anche archiviate (dopo le altre; tocca una nota per aprirla), filtri Tutti/Task/Note e per spazio,
 domande tipo "What's due this week?", "Rotaract tasks assigned to me".
-Si apre dalla lente in alto su Tasks, Notes, Focus e Timeline, o tirando giù in cima a qualsiasi pagina (non in quella di una nota, dove tirare giù è risalire il testo o scrivere; il gesto si spegne in Profilo → *Navigation* → **Pull down for Search**): campo e tastiera
-si aprono subito. Si torna usando la barra inferiore, oppure Indietro alla pagina di provenienza. Aprendo un risultato e tornando alla ricerca,
+È uno dei posti del percorso, `~/search`: il campo è la barra stessa, con `>` al posto di `~`, e la tastiera
+si apre subito. Si torna usando la barra inferiore, oppure Indietro alla pagina di provenienza. Aprendo un risultato e tornando alla ricerca,
 testo e filtri restano come erano.
 
 **Tasks**: elenco raggruppato per giorno, con in cima **Inbox** per le task senza data (una task senza
