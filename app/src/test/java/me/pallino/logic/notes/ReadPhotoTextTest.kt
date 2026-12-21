@@ -2,6 +2,7 @@ package me.pallino.logic.notes
 
 import me.pallino.data.FakeSettingsRepository
 import me.pallino.data.ai.AiEngine
+import me.pallino.data.ai.CloudAi
 import me.pallino.data.ai.AiExtraction
 import me.pallino.data.ai.AiProvider
 import me.pallino.data.ai.AiMode
@@ -33,7 +34,7 @@ class ReadPhotoTextTest {
         assertTrue(reader.asked.last().first is AiEngine.OnDevice)
         settings.settings.value = settings.settings.value.copy(aiMode = AiMode.Cloud)
         read("content://c")
-        assertEquals(AiEngine.Cloud to "content://c", reader.asked.last())
+        assertEquals(AiEngine.Cloud(CloudAi.Google) to "content://c", reader.asked.last())
     }
 
     @Test

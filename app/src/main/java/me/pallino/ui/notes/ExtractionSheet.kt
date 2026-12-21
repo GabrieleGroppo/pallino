@@ -40,10 +40,11 @@ internal fun ExtractSheet(state: NoteUiState, space: Space, onAction: (NoteActio
                     AiExtraction.Unavailable -> "Local AI is unavailable on this device."
                     is AiExtraction.InputTooLong -> "This note exceeds the AI limit of ${problem.maxUtf8Bytes} UTF-8 bytes, including its title. Shorten it or use rules."
                     AiExtraction.InvalidResponse -> "The model returned an invalid response. Review is unavailable; try again."
-                    AiExtraction.KeyMissing -> "Task extraction runs in the cloud: add your Google AI Studio key in Profile → AI."
-                    AiExtraction.KeyRejected -> "Google AI Studio didn't accept your key. Change it in Profile → AI."
-                    AiExtraction.RateLimited -> "Your Google AI Studio key is over its quota for now. Try again later or use rules."
-                    AiExtraction.Offline -> "Couldn't reach Google AI Studio. Check the connection and try again."
+                    AiExtraction.KeyMissing -> "Task extraction runs in the cloud: add your key in Profile → AI."
+                    AiExtraction.KeyRejected -> "The AI service didn't accept your key. Change it in Profile → AI."
+                    AiExtraction.NoCredit -> "Your AI account has no plan or credit. Add one on the service's site, or use rules."
+                    AiExtraction.RateLimited -> "Your AI key is over its quota for now. Try again later or use rules."
+                    AiExtraction.Offline -> "Couldn't reach the AI service. Check the connection and try again."
                     is AiExtraction.Success, AiExtraction.Failed -> "Extraction failed. Try again or use rules."
                 })
                 Row {

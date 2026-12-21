@@ -57,8 +57,8 @@ class AppContainer(
     val localModels: LocalModelRepository? = null,
     /** Every AI step, on the phone or in the cloud as the user chose (see RoutingAiProvider). */
     val ai: AiProvider? = null,
-    /** The user's own Google AI Studio key, for the steps they delegate to the cloud. */
-    val aiKey: AiKeyRepository? = null,
+    /** The user's own keys for AI in the cloud, for the steps they delegate to it. */
+    val aiKeys: AiKeyRepository? = null,
     val clock: Clock = Clock.systemDefaultZone(),
     /** The spaces and contents kept in step with the Pallino Cloud account; none in tests that don't need it. */
     contentSync: ContentSyncRepository? = null,
@@ -115,7 +115,7 @@ class AppContainer(
     val readPhotoText = ReadPhotoText(settings, ai)
 
     /** Tidies the tasks written on Add with AI (Tidy), on the phone or in the cloud as the user chose. */
-    val tidyTask = me.pallino.logic.tasks.TidyTask(settings, ai, clock, localModels, aiKey, spaces, projects)
+    val tidyTask = me.pallino.logic.tasks.TidyTask(settings, ai, clock, localModels, aiKeys, spaces, projects)
 
     val observeSearchData = ObserveSearchData(tasks, notes, spaces, settings, today)
 

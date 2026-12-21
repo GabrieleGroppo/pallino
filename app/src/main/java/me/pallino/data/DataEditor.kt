@@ -8,6 +8,7 @@ import me.pallino.data.projects.MAX_PROJECTS
 import me.pallino.data.spaces.MAX_PEOPLE
 import me.pallino.data.ai.LocalModel
 import me.pallino.data.ai.AiMode
+import me.pallino.data.ai.CloudAi
 import me.pallino.data.tasks.TaskStatus
 import me.pallino.logic.DayFilter
 import me.pallino.logic.NO_PRIORITY
@@ -135,6 +136,7 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
     private var eveningAtState: LocalTime? = null
     private var aiModeState = AiMode.Off
     private var localModelState = LocalModel.Gemma4E2B
+    private var cloudAiState = CloudAi.Google
     private var tidyOnSaveState = false
     private var tidyAiWinsState = false
     private var dayPartsState = DayParts()
@@ -414,7 +416,7 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
             persistence?.setSetting("evening", v?.toString() ?: "off")
         }
 
-    /** AI off, on the phone or in the cloud, and the local model selected in Profile. */
+    /** AI off, on the phone or in the cloud; the local model and the cloud's service selected in Profile. */
     var aiMode: AiMode
         get() = aiModeState
         set(value) {
@@ -427,6 +429,9 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
     var localModel: LocalModel
         get() = localModelState
         set(value) { localModelState = value; persistence?.setSetting("localModel", value.name) }
+    var cloudAi: CloudAi
+        get() = cloudAiState
+        set(value) { cloudAiState = value; persistence?.setSetting("cloudAi", value.name) }
 
     /** Tasks written on Add tidied by AI once saved; and whether the AI's reading wins where it differs from the rules'. */
     var tidyOnSave: Boolean
@@ -717,6 +722,7 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
         summaryAtState = get("summary")?.let { runCatching { LocalTime.parse(it) }.getOrNull() }
         eveningAtState = get("evening")?.let { runCatching { LocalTime.parse(it) }.getOrNull() }
         localModelState = LocalModel.entries.firstOrNull { it.name == get("localModel") } ?: LocalModel.Gemma4E2B
+        cloudAiState = CloudAi.read(get("cloudAi"))
         tidyOnSaveState = get("tidyOnSave") == "true"
         // one choice since 0.x: before it, read from the extraction mode and the steps sent to the cloud
         aiModeState = AiMode.read(get("aiMode"), get("extractionMode"), get("aiCloudSteps"), tidyOnSaveState)
@@ -805,6 +811,7 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
         // as earlier versions read it, for a backup restored there
         put("extractionMode", if (aiModeState == AiMode.Off) "Rules" else "Ai")
         put("localModel", localModelState.name)
+        put("cloudAi", cloudAiState.name)
         put("aiCloudSteps", if (aiModeState == AiMode.Cloud) encodeAiSteps(AiStep.entries.toSet()) else "")
         put("tidyOnSave", tidyOnSaveState.toString())
         put("tidyAiWins", tidyAiWinsState.toString())

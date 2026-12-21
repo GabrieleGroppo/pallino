@@ -2,7 +2,7 @@ package me.pallino.data.ai
 
 /**
  * Whether Pallino uses AI, and where, for every [AiStep] alike: [Off] (tasks are read by the rules of what the user
- * writes), [OnDevice] with the model picked, or [Cloud] with the user's Google AI Studio key.
+ * writes), [OnDevice] with the model picked, or [Cloud] on the [CloudAi] picked, with the user's key.
  */
 enum class AiMode {
     Off, OnDevice, Cloud;

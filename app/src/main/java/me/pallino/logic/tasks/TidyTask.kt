@@ -41,22 +41,22 @@ class TidyTask(
     private val ai: AiProvider?,
     private val clock: Clock,
     private val models: LocalModelRepository? = null,
-    private val key: AiKeyRepository? = null,
+    private val keys: AiKeyRepository? = null,
     /** The spaces and projects the AI may put a task in; none where it isn't told (it keeps the task where it is). */
     private val spaces: SpaceRepository? = null,
     private val projects: ProjectRepository? = null,
 ) {
     /**
-     * Whether a task can be tidied now: on the phone, with the model picked downloaded; in the cloud, with a key saved;
+     * Whether a task can be tidied now: on the phone, with the model picked downloaded; in the cloud, with a key saved for the service picked;
      * never with AI off.
      * The models on the phone are looked at first, as nobody may have opened Profile yet.
      */
     fun observeReady(): Flow<Boolean> {
         if (ai == null) return flowOf(false)
         val states = models?.states?.onStart { models.refresh() } ?: flowOf(emptyMap())
-        return combine(settings.observeSettings(), states, key?.observeKey() ?: flowOf(null)) { s, installed, saved ->
+        return combine(settings.observeSettings(), states, keys?.observeKeys() ?: flowOf(emptyMap())) { s, installed, saved ->
             when (val engine = s.aiEngine(AiStep.TaskTidy)) {
-                AiEngine.Cloud -> saved != null
+                is AiEngine.Cloud -> engine.service in saved
                 is AiEngine.OnDevice -> installed[engine.model]?.let { it.totalBytes > 0 && it.installedBytes == it.totalBytes } == true
                 null -> false
             }

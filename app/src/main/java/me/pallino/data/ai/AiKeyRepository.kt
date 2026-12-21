@@ -3,14 +3,15 @@ package me.pallino.data.ai
 import kotlinx.coroutines.flow.Flow
 
 /**
- * The user's own Google AI Studio key (bring your own key). It stays on this phone, encrypted, out of backups and
- * of data transfers; the key itself never crosses this interface after it is saved.
+ * The user's own keys for AI in the cloud (bring your own key), one for each [CloudAi]. They stay on this phone,
+ * encrypted, out of backups and of data transfers; a key itself never crosses this interface after it is saved.
  */
 interface AiKeyRepository {
-    fun observeKey(): Flow<SavedAiKey?>
+    /** The services with a key saved. */
+    fun observeKeys(): Flow<Map<CloudAi, SavedAiKey>>
 
-    /** Checks [key] with Google, then saves it in place of the one there was. */
-    suspend fun save(key: String): SaveAiKeyResult
+    /** Checks [key] with [service], then saves it in place of the one there was. */
+    suspend fun save(service: CloudAi, key: String): SaveAiKeyResult
 
-    suspend fun remove()
+    suspend fun remove(service: CloudAi)
 }

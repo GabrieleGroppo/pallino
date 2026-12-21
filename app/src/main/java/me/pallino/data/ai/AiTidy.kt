@@ -10,15 +10,18 @@ sealed interface AiTidy {
     data object InvalidResponse : AiTidy
     data object Failed : AiTidy
 
-    /** The step runs in the cloud and no Google AI Studio key is saved. */
+    /** The step runs in the cloud and no key for its service is saved. */
     data object KeyMissing : AiTidy
 
-    /** Google refused the saved key (wrong, revoked or restricted). */
+    /** The service refused the saved key (wrong, revoked or restricted). */
     data object KeyRejected : AiTidy
+
+    /** The key is good, but its account has no plan or credit the service takes requests with. */
+    data object NoCredit : AiTidy
 
     /** The key's quota is used up for now. */
     data object RateLimited : AiTidy
 
-    /** Google AI Studio couldn't be reached. */
+    /** The service couldn't be reached. */
     data object Offline : AiTidy
 }

@@ -34,6 +34,8 @@ Tests, docs, refactors and CI get no line.
   from its menu (Add to Home). They are kept on this phone and in its backups.
 - Spaces (`~/spaces`) lists every space; drag one by its handle to change their order.
 - Tasks has a view of what is overdue, one tap away.
+- AI in the cloud can run on Mistral too, with your own key, as well as on Google: pick the service in Profile → AI. Each
+  keeps its key, and only the one picked is used. Mistral's API needs a paid plan or credit there.
 
 ### Changed
 

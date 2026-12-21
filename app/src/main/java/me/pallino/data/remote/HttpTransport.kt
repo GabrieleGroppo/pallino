@@ -9,7 +9,7 @@ data class HttpRequest(val method: String, val url: String, val headers: Map<Str
 data class HttpResponse(val status: Int, val body: String)
 
 /**
- * One HTTP exchange, for every remote source (Pallino Cloud, Google AI Studio). The app's goes through
+ * One HTTP exchange, for every remote source (Pallino Cloud, the AI services). The app's goes through
  * [UrlConnectionTransport]; tests answer as the server would.
  */
 fun interface HttpTransport {

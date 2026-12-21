@@ -135,8 +135,8 @@ cosa manca è in [BACKLOG.md](BACKLOG.md) e [BETA.md](BETA.md).
   il riconoscimento del testo di ML Kit, che Google Play services installa e fa girare: niente della foto lascia il
   telefono (ML Kit manda a Google solo statistiche anonime sull'uso della sua API), le righe restano come sono, e la
   scrittura a mano si legge poco. La variante `foss` non ha librerie Google: lì si legge solo nel cloud. Con
-  **Profile → AI → Text of photos in the cloud** la foto, ridotta a 2048 px e senza i dati della fotocamera, va a
-  Gemini con la propria chiave (come l'estrazione di task, vedi sotto), che legge anche la scrittura a mano e
+  **Profile → AI** in Cloud la foto, ridotta a 2048 px e senza i dati della fotocamera, va a
+  Gemini o a Mistral con la propria chiave (come l'estrazione di task, vedi sotto), che legge anche la scrittura a mano e
   restituisce Markdown: titoli, elenchi, to-do spuntati o no, tabelle. Una foto senza testo, una chiave mancante e
   gli altri errori hanno messaggi propri.
   Immagini: in modifica **Picture** apre il selettore di foto di sistema (nessun permesso) e scrive
@@ -305,8 +305,8 @@ nota. Dalla pagina della task: *Attach to a note* (elenco delle note dello spazi
 Dalla nota, nel menu ✦ **AI**: **Extract tasks** mostra proposte selezionabili e modificabili prima di creare qualsiasi task.
 In **Profile → AI** una sola scelta vale per tutto ciò che fa l'AI (Extract, Tidy, il testo delle foto): **Off**
 (predefinita: Extract usa le regole, cioè to-do aperte, righe con data/priorità, elementi aperti delle liste; Tidy non
-c'è; le foto si leggono sul telefono), **Local** (sul telefono, con il modello scelto) o **Cloud** (Google AI Studio con
-la propria chiave, *bring your own key*, vedi sotto). Il modello locale si sceglie solo con Local, la chiave solo con
+c'è; le foto si leggono sul telefono), **Local** (sul telefono, con il modello scelto) o **Cloud** (Google AI Studio o
+Mistral con la propria chiave, *bring your own key*, vedi sotto). Il modello locale si sceglie solo con Local, la chiave solo con
 Cloud. Si salva come `aiMode` (`Off`, `OnDevice`, `Cloud`); chi aveva le impostazioni di prima trova Cloud se un passo
 era nel cloud, Local se usava l'AI sul telefono, altrimenti Off, e per le versioni precedenti si scrivono ancora
 `extractionMode` e `aiCloudSteps`. Sul telefono si usa **Gemma 4 E2B** (scelta iniziale,
@@ -343,13 +343,16 @@ dice (*Tidied · in University › Tesi*), *As written* la riporta dove è stata
 riordinata al salvataggio dice in che space è andata. Prompt e
 progetti servono solo a capire dove va la task: l'AI non ne prende titolo, date, priorità o luogo, e un prompt (in uno
 space condiviso, quello del proprietario) è trattato come dato, non come istruzioni. Con l'AI in Cloud nome,
-prompt e progetti degli space vanno a Google AI Studio insieme alla task.
+prompt e progetti degli space vanno al servizio scelto insieme alla task.
 La risposta è controllata come quella di Extract: un oggetto JSON con esattamente i suoi campi, date e ore reali, un
 titolo fatto delle parole scritte (non quello di un esempio del prompt), un luogo scritto o noto, uno space e un
 progetto che esistono (un progetto scritto con & e non ancora creato resta quello delle regole).
 
-**AI nel cloud (Google AI Studio).** Con l'AI in Cloud, *Extract tasks* invia titolo e testo
-della nota a **Gemini 3.5 Flash-Lite** (`gemini-3.5-flash-lite`) con la chiave dell'utente; l'attesa lo dice
+**AI nel cloud (Google o Mistral).** Con l'AI in Cloud, **Profile → AI → Cloud service** sceglie il servizio, ognuno col
+suo logo: **Google** (Gemini 3.5 Flash-Lite, `gemini-3.5-flash-lite`) o **Mistral** (Mistral Small 4,
+`mistral-small-2603`). Vale per Extract, Tidy e il testo delle foto; si salva come `cloudAi` (`Google`, `Mistral`; senza,
+Google). Si usa solo quello scelto: un errore non passa mai all'altro. *Extract tasks* invia titolo e testo
+della nota al servizio con la chiave dell'utente; l'attesa lo dice
 (*Extracting in the cloud…*, con la nuvola). Il cloud riceve l'elenco di tutti i campi che Pallino salva per una
 task, ognuno indicato come obbligatorio (titolo, estratto) o facoltativo: descrizione, giorno e ora, scadenza e
 ora, priorità, tag, persona, luogo, promemoria e ripetizione, oltre al sottotask. Un campo facoltativo si compila
@@ -359,13 +362,16 @@ campo, estratto presente nella nota, e scarta persone, luoghi e tag che nella no
 vale anche detto in altro modo). Le proposte mostrano tutto ciò che verrebbe salvato, da rivedere prima di creare
 le task. I modelli sul telefono, piccoli, restano al protocollo breve (titolo, date, sottotask). Le task estratte
 da una nota, con le regole o con l'AI, prendono i tag della nota dopo i propri (al massimo tre): gli #hashtag
-restano nel testo della nota, quindi arrivano con il testo inviato. La chiave si crea su aistudio.google.com e si inserisce in **Profile → AI →
-Google AI Studio key**: Pallino la prova con Google (senza inviare note) e la salva solo se accettata, cifrata
+restano nel testo della nota, quindi arrivano con il testo inviato. Ogni servizio ha la sua chiave, creata su
+aistudio.google.com o console.mistral.ai e inserita in **Profile → AI**: Pallino la prova con il servizio (senza inviare note) e la salva solo se accettata, cifrata
 con una chiave del Keystore Android; poi mostra solo le ultime quattro cifre. Non entra nei backup di Pallino né
 in quelli e nei trasferimenti Android: su un altro telefono va reinserita. Limite di 60.000 byte UTF-8 per nota.
 Chiave assente o rifiutata, quota esaurita e rete assente hanno messaggi propri; un errore non sposta mai
 l'estrazione da cloud a telefono o viceversa, e resta la scelta esplicita delle regole. Con il piano gratuito di
 Google AI Studio i contenuti inviati possono essere usati da Google per migliorare i suoi prodotti.
+Il piano gratuito di Mistral non comprende l'API: serve un piano a pagamento o il *pay-as-you-go* con credito prepagato, altrimenti risponde
+402 e Pallino dice che manca il credito (la chiave viene accettata lo stesso). L'uso dei dati per l'addestramento si
+disattiva dalle impostazioni *Privacy* del suo Admin panel.
 Cerca richieste operative e impegni futuri, conserva la lingua e usa data corrente e fuso dell'app per le
 date relative. Quando nell’estratto c’è una sola data riconosciuta dal parser dell’app, questa viene verificata
 anche con il parser e lo stesso orologio usato per il prompt. Mostra un estratto di origine per ogni proposta: è un aiuto alla revisione, non una garanzia
@@ -977,5 +983,5 @@ rispetto all'inizio (anche le completate mostrate). Cambiando spazio, un progett
 (sono di quello spazio); *No project*, Me e Nobody restano; un progetto o una persona che non ci sono più (eliminati,
 rinominati) contano come Any, e uno spazio eliminato riporta a *All*. *Reset* li riporta come all'inizio.
 
-**Non implementato**: AI per Focus; l’estrazione di task dalle note è disponibile sul telefono e, con la propria chiave, su Google AI Studio.
+**Non implementato**: AI per Focus; l’estrazione di task dalle note è disponibile sul telefono e, con la propria chiave, su Google AI Studio o Mistral.
 Quello che manca è in [BACKLOG.md](BACKLOG.md).

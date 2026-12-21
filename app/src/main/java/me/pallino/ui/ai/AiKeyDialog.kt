@@ -1,10 +1,13 @@
 package me.pallino.ui.ai
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
@@ -17,9 +20,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -27,29 +32,27 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.net.toUri
 import me.pallino.data.ai.SaveAiKeyResult
 import me.pallino.data.ai.SavedAiKey
 import me.pallino.ui.theme.Ink
 import kotlinx.coroutines.launch
 
-/** Where a key is made, for the link in the dialog. */
-private const val KEYS_PAGE = "https://aistudio.google.com/apikey"
-
-/** What to tell the user about a key that wasn't saved. */
-fun SaveAiKeyResult.text(): String? = when (this) {
+/** What to tell the user about a key for [service] that wasn't saved. */
+fun SaveAiKeyResult.text(service: CloudAiUi): String? = when (this) {
     SaveAiKeyResult.Saved -> null
     SaveAiKeyResult.Blank -> "Paste a key"
-    SaveAiKeyResult.Rejected -> "Google didn't accept this key"
-    SaveAiKeyResult.Offline -> "Couldn't reach Google. Check the connection and try again"
-    is SaveAiKeyResult.Failed -> if (status == 0) "Keys can't be saved in this build" else "Google AI Studio answered $status. Try again later"
+    SaveAiKeyResult.Rejected -> "${service.name} didn't accept this key"
+    SaveAiKeyResult.Offline -> "Couldn't reach ${service.name}. Check the connection and try again"
+    is SaveAiKeyResult.Failed -> if (status == 0) "Keys can't be saved in this build" else "${service.name} answered $status. Try again later"
 }
 
 /**
- * Typing the Google AI Studio key, or taking it away. [onSave] checks it with Google and returns what went wrong, or
+ * Typing the key for [service], or taking it away. [onSave] checks it with the service and returns what went wrong, or
  * null once it's saved. The key typed is hidden and never shown again, only its last characters.
  */
 @Composable
-fun AiKeyDialog(saved: SavedAiKey?, onSave: suspend (String) -> String?, onRemove: () -> Unit, onDone: () -> Unit) {
+fun AiKeyDialog(service: CloudAiUi, saved: SavedAiKey?, onSave: suspend (String) -> String?, onRemove: () -> Unit, onDone: () -> Unit) {
     val scope = rememberCoroutineScope()
     val links = LocalUriHandler.current
     var key by remember { mutableStateOf("") }
@@ -66,7 +69,12 @@ fun AiKeyDialog(saved: SavedAiKey?, onSave: suspend (String) -> String?, onRemov
     }
     AlertDialog(
         onDismissRequest = { if (!working) onDone() },
-        title = { Text("Google AI Studio key") },
+        title = {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Image(painterResource(service.logo), null, Modifier.size(24.dp))
+                Text(service.keyName)
+            }
+        },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
@@ -77,7 +85,8 @@ fun AiKeyDialog(saved: SavedAiKey?, onSave: suspend (String) -> String?, onRemov
                     enabled = !working, modifier = Modifier.fillMaxWidth(),
                 )
                 error?.let { Text(it, color = Ink.Danger, fontSize = 14.sp) }
-                Link("Get a key on aistudio.google.com", enabled = !working) { links.openUri(KEYS_PAGE) }
+                service.note?.let { Text(it, color = Ink.Muted, fontSize = 13.sp, lineHeight = 18.sp) }
+                Link("Get a key on ${service.keysPage.toUri().host}", enabled = !working) { links.openUri(service.keysPage) }
                 if (saved != null) Link("Remove the key", color = Ink.Danger, enabled = !working) { onRemove(); onDone() }
             }
         },

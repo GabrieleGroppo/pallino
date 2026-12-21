@@ -1,0 +1,61 @@
+package me.pallino.data.ai.remote
+
+import me.pallino.data.remote.HttpTransport
+import java.util.Base64
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import org.json.JSONArray
+import org.json.JSONObject
+
+/** The API of Mistral AI (v1, chat completions), with the user's key. */
+internal class MistralApi(transport: HttpTransport, io: CoroutineDispatcher = Dispatchers.IO) : CloudAiApi {
+    private val http = AiHttp(transport, io)
+
+    override suspend fun checkKey(key: String) = call(key, "models/$MODEL", null)
+
+    override suspend fun ask(key: String, question: AiQuestion) = call(key, "chat/completions", body(question))
+
+    private suspend fun call(key: String, path: String, body: JSONObject?) =
+        http.send("$BASE/$path", "Authorization" to "Bearer $key", body, read = ::answer)
+
+    private fun body(question: AiQuestion): JSONObject {
+        fun message(role: String, content: Any) = JSONObject().put("role", role).put("content", content)
+        val content: Any = question.jpeg?.let { jpeg ->
+            JSONArray()
+                .put(JSONObject().put("type", "image_url").put("image_url", "data:image/jpeg;base64," + Base64.getEncoder().encodeToString(jpeg)))
+                .put(JSONObject().put("type", "text").put("text", question.input))
+        } ?: question.input
+        return JSONObject()
+            .put("model", MODEL)
+            .put("messages", JSONArray().put(message("system", question.system)).put(message("user", content)))
+            .put("max_tokens", question.maxTokens)
+            // reading what is written, not inventing: the same answer for the same note
+            .put("temperature", 0)
+            // this model thinks at length or not at all (AiQuestion.careful has no middle here): not at all, as the
+            // answer is wanted while the user waits
+            .put("reasoning_effort", "none")
+            // JSON mode asks for the word JSON in the prompt, which the protocols have
+            .put("response_format", JSONObject().put("type", if (question.json) "json_object" else "text"))
+    }
+
+    /** The text of the first choice, if it ended by itself. It comes as text, or in chunks when there are thoughts too. */
+    private fun answer(body: JSONObject): String? {
+        val choice = body.optJSONArray("choices")?.optJSONObject(0) ?: return null
+        if (choice.optString("finish_reason", "stop") != "stop") return null
+        val message = choice.optJSONObject("message") ?: return null
+        val chunks = message.optJSONArray("content") ?: return if (message.isNull("content")) "" else message.optString("content")
+        return (0 until chunks.length()).mapNotNull { chunks.optJSONObject(it) }
+            .filter { it.optString("type") == "text" }
+            .joinToString("") { it.optString("text") }
+    }
+
+    companion object {
+        const val BASE = "https://api.mistral.ai/v1"
+
+        /**
+         * Mistral Small 4: generally available, cheap and fast, reads text and pictures and answers in JSON. Chosen on
+         * 2026-12-21, when Mistral 5 Nano and Flash were four days old and in preview.
+         */
+        const val MODEL = "mistral-small-2603"
+    }
+}
