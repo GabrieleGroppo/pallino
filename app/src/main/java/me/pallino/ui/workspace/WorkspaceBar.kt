@@ -272,8 +272,9 @@ internal fun GoToFolderSheet(
     folders: SideMenuUiState, from: WorkspaceSection?, onGo: (PathTarget) -> Unit, onSearch: () -> Unit, onDismiss: () -> Unit,
 ) {
     var query by remember { mutableStateOf("") }
-    val all = remember(folders, from) { folderPaths(folders, from) }
-    val shown = remember(all, query) { all.matching(query) }
+    // the folders of the page it is opened from; words that are in none of them look in the other's too
+    val here = remember(folders, from) { folderPaths(folders, from) }
+    val shown = remember(here, query) { here.matching(query).ifEmpty { folderPaths(folders).matching(query) } }
     val (places, own) = shown.partition { it.system }
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = Ink.Elevated) {
         Column(Modifier.fillMaxWidth().navigationBarsPadding().imePadding().padding(start = 20.dp, end = 20.dp, bottom = 16.dp)) {
@@ -342,13 +343,13 @@ private fun Places(places: List<FolderPath>, onGo: (PathTarget) -> Unit) {
                         .clip(RoundedCornerShape(10.dp))
                         .clickable(role = Role.Button) { onGo(p.target) }
                         .semantics(mergeDescendants = true) { contentDescription = p.written }
-                        .height(48.dp)
+                        .height(42.dp)
                         .padding(horizontal = 2.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     PlaceTile(p.target)
-                    Text(p.name.ifEmpty { "~" }, color = Ink.Text, fontSize = 13.5.sp, fontFamily = CodeFamily, maxLines = 1, softWrap = false)
+                    Text(p.name.ifEmpty { "~" }, color = Ink.Text, fontSize = 13.sp, fontFamily = CodeFamily, maxLines = 1, softWrap = false)
                 }
             }
             // the last row's as wide as the others
@@ -373,15 +374,15 @@ private fun OwnFolder(f: FolderPath, onClick: () -> Unit) {
             .clip(RoundedCornerShape(12.dp))
             .clickable(role = Role.Button, onClick = onClick)
             .semantics(mergeDescendants = true) { contentDescription = f.written }
-            .height(48.dp)
+            .height(42.dp)
             // a space's own folders are a step inside it
             .padding(start = if (target?.project == null) 2.dp else 22.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        FolderGlyph(space.main, icon, size = 24.dp)
-        Text(f.name, color = space.ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-        Text(f.path.substringBeforeLast('/') + "/", color = Ink.Muted, fontSize = 12.sp, fontFamily = CodeFamily, maxLines = 1)
+        FolderGlyph(space.main, icon, size = 21.dp)
+        Text(f.name, color = space.ink, fontSize = 14.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        Text(f.path.substringBeforeLast('/') + "/", color = Ink.Muted, fontSize = 11.5.sp, fontFamily = CodeFamily, maxLines = 1)
     }
 }
 

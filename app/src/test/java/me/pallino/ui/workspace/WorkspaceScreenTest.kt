@@ -21,6 +21,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import me.pallino.data.NavigationPreferences
 import me.pallino.data.PERSONAL
@@ -103,7 +104,11 @@ class WorkspaceScreenTest {
         rule.onNode(hasClickLabel("Go to folder")).performClick()
         // the keyboard waits for a tap on the field: the tiles and the folders have the room
         rule.onNodeWithContentDescription("Folder path").assertIsNotFocused()
-        rule.onNodeWithContentDescription("Folder path").performTextInput("pers loose")
+        rule.onAllNodesWithContentDescription("~/notes/University/").assertCountEquals(0)
+        // unless they are what is typed
+        rule.onNodeWithContentDescription("Folder path").performTextInput("notes thesis")
+        rule.onNodeWithContentDescription("~/notes/University/Thesis/").assertExists()
+        rule.onNodeWithContentDescription("Folder path").performTextReplacement("pers loose")
         rule.onAllNodesWithText("Your folders").assertCountEquals(1)
         rule.onAllNodesWithText("Pallino").assertCountEquals(0) // none of its places is called that
         rule.onNodeWithContentDescription("~/tasks/Personal/Loose/").performClick()

@@ -79,7 +79,7 @@ data class FolderPath(val path: String, val target: PathTarget, val space: Space
 
 /**
  * Every folder there is: Pallino's places (Home, each section, Pomodoro, Spaces, Profile, About), then the user's, the spaces with their
- * Loose folder and projects, in Tasks and in Notes; those of the section shown ([from]) come first.
+ * Loose folder and projects, in Tasks and in Notes; from one of the two ([from]), only its own.
  */
 fun folderPaths(folders: SideMenuUiState, from: WorkspaceSection? = null): List<FolderPath> = buildList {
     add(FolderPath("", PathTarget.Home))
@@ -88,7 +88,7 @@ fun folderPaths(folders: SideMenuUiState, from: WorkspaceSection? = null): List<
     add(FolderPath("spaces", PathTarget.Spaces))
     add(FolderPath("profile", PathTarget.Profile))
     add(FolderPath("about", PathTarget.About))
-    WorkspaceSection.entries.filter { it.hasFolders }.sortedBy { it != from }.forEach { section ->
+    WorkspaceSection.entries.filter { it.hasFolders && (it == from || from?.hasFolders != true) }.forEach { section ->
         folders.spaces.forEach { s ->
             val at = "${section.key}/${s.space.name}"
             add(FolderPath(at, PathTarget.Overview(section, s.space.id), s.space))

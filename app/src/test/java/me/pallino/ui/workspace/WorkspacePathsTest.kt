@@ -59,8 +59,12 @@ class WorkspacePathsTest {
         assertEquals(listOf("~/", "~/tasks/", "~/notes/", "~/focus/", "~/timeline/", "~/pomodoro/", "~/spaces/", "~/profile/", "~/about/"), all.filter { it.system }.map { it.written })
         assertEquals(paths.take(9), all.filter { it.system }.map { it.written })
         assertEquals("~/tasks/University/", paths[9])
-        // from Notes, its folders before those of Tasks
-        assertEquals("~/notes/University/", folderPaths(folders, WorkspaceSection.Notes)[9].written)
+        // from Notes only its folders, from Tasks only its own; from Home, which is of both, all of them
+        val fromNotes = folderPaths(folders, WorkspaceSection.Notes).filterNot { it.system }.map { it.written }
+        assertEquals("~/notes/University/", fromNotes.first())
+        assertTrue(fromNotes.all { it.startsWith("~/notes/") })
+        assertTrue(folderPaths(folders, WorkspaceSection.Tasks).filterNot { it.system }.all { it.written.startsWith("~/tasks/") })
+        assertEquals(paths, folderPaths(folders, WorkspaceSection.Focus).map { it.written })
         assertTrue("~/tasks/University/Thesis/" in paths)
         assertTrue("~/notes/Personal/Loose/" in paths)
         // free, for now: every space, so no folders in them
