@@ -72,7 +72,7 @@ class TidyTaskTest {
     @Test fun theAiGetsWhatWasWrittenWhatTheRulesReadAndWhatResolvesIt() = runTest {
         settings.settings.value = settings.settings.value.copy(dayParts = DayParts(morning = LocalTime.of(9, 0)), localModel = LocalModel.Qwen3Small)
         val ai = Ai(AiTidy.Success(TaskReading("Ritira il pane", day = today.plusDays(1), time = LocalTime.of(7, 0))))
-        val result = TidyTask(settings, ai, clock)("devo ritirare il pane domani alle 7", rules, listOf("Forno"))
+        val result = TidyTask(settings, ai, clock)("devo ritirare il pane domani alle 7", rules)
         val (engine, request) = ai.asked.single()
         // on the phone, as the step isn't delegated
         assertEquals(AiEngine.OnDevice(LocalModel.Qwen3Small), engine)
@@ -80,7 +80,6 @@ class TidyTaskTest {
         assertEquals(TaskReading("Devo ritirare il pane", day = today.plusDays(1), time = LocalTime.of(7, 0)), request.rules)
         assertEquals(today.atTime(10, 49), request.now)
         assertEquals(zone, request.zone)
-        assertEquals(listOf("Forno"), request.places)
         assertEquals(LocalTime.of(9, 0), request.morning)
         val tidied = (result as TidyResult.Done).tidied
         assertEquals("Ritira il pane", tidied.applyTo(rules, aiWins = false).title)

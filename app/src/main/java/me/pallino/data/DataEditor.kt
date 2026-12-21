@@ -92,7 +92,7 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
     val notesLoaded: Boolean get() = notesLoad.isInitialized()
 
     val projects = mutableListOf<Project>()
-    /** Known locations, for "at …" in tasks. */
+    /** The known locations of earlier versions: nothing uses them, only the backups and files carry them. */
     val places = mutableListOf<Place>()
 
     /** The spaces in their order. */
@@ -1028,33 +1028,6 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
     private fun saveSpaces() = persistence?.saveSpaces(spaces.toList())
     private fun saveProjects() = persistence?.saveProjects(projects.toList())
     private fun savePlaces() = persistence?.savePlaces(places.toList())
-
-    // ---------------------------------------------------------------- known locations
-
-    val placeNames: List<String> get() = places.map { it.name }
-
-    /** Adds a known location; false if the name is empty or already there. */
-    fun addPlace(name: String): Boolean {
-        val n = name.trim()
-        if (n.isEmpty() || places.any { it.name.equals(n, true) }) return false
-        places.add(Place(PlaceId.new(), n))
-        savePlaces()
-        return true
-    }
-
-    fun renamePlace(id: PlaceId, name: String) {
-        val i = places.indexOfFirst { it.id == id }
-        val n = name.trim()
-        if (i < 0 || n.isEmpty() || places.any { it.id != id && it.name.equals(n, true) }) return
-        places[i] = places[i].copy(name = n)
-        savePlaces()
-    }
-
-    /** Forgets a known location; tasks keep the place name they were saved with. */
-    fun deletePlace(id: PlaceId) {
-        places.removeAll { it.id == id }
-        savePlaces()
-    }
 
     // ---------------------------------------------------------------- spaces and projects
 

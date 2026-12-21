@@ -81,7 +81,7 @@ class TidyScreenTest {
             container.settings.updateSettings { it.copy(aiMode = me.pallino.data.ai.AiMode.OnDevice) }
         }
         model = CaptureViewModel(
-            container.tasks, container.notes, container.spaces, container.projects, container.places, container.settings,
+            container.tasks, container.notes, container.spaces, container.projects, container.settings,
             container.messages, tidy = container.tidyTask,
         )
         model.draft.text = TextFieldValue(written)

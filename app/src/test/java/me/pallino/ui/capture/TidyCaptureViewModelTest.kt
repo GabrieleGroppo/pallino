@@ -71,7 +71,7 @@ class TidyCaptureViewModelTest {
     ): Pair<CaptureViewModel, Messages> {
         val messages = Messages(backgroundScope)
         val model = CaptureViewModel(
-            tasks, FakeNoteRepository(), spaces, projects, FakePlaceRepository(),
+            tasks, FakeNoteRepository(), spaces, projects,
             settings, messages, tidy = TidyTask(settings, ai, clock, Installed(), spaces = spaces, projects = projects),
             background = backgroundScope, clock = clock,
         )

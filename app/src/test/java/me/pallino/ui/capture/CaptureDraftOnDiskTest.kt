@@ -5,7 +5,6 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.lifecycle.ViewModelStore
 import me.pallino.data.FakeCaptureDraftRepository
 import me.pallino.data.FakeNoteRepository
-import me.pallino.data.FakePlaceRepository
 import me.pallino.data.FakeProjectRepository
 import me.pallino.data.FakeSettingsRepository
 import me.pallino.data.FakeSpaceRepository
@@ -54,7 +53,7 @@ class CaptureDraftOnDiskTest {
 
     private fun TestScope.model(notes: NoteRepository = FakeNoteRepository(), tasks: TaskRepository = FakeTaskRepository()): CaptureViewModel = CaptureViewModel(
         tasks, notes, FakeSpaceRepository(listOf(Space("Uni", 0, id = sid(0)))), FakeProjectRepository(),
-        FakePlaceRepository(), settings, Messages(backgroundScope), drafts = drafts,
+        settings, Messages(backgroundScope), drafts = drafts,
     ).also { models.put("capture${++made}", it) }
 
     /** Compose's own job, in the app: without it no one hears of a change. */

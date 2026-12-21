@@ -101,7 +101,7 @@ internal fun ExtractSheet(state: NoteUiState, space: Space, onAction: (NoteActio
                 properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
             ) {
                 TaskEditor(
-                    proposal.task, projects = emptyList(), places = state.placeNames, spaces = listOf(space),
+                    proposal.task, projects = emptyList(), spaces = listOf(space),
                     onSave = { onAction(NoteAction.ProposalEdited(index, proposal.copy(task = it))); editing = null },
                     onCancel = { editing = null },
                 )

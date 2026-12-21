@@ -12,11 +12,11 @@ cosa manca è in [BACKLOG.md](BACKLOG.md) e [BETA.md](BETA.md).
   In italiano: `domani`, `dopodomani`, `stasera`, `lunedì`…`domenica` (anche senza accento), `lunedì prossimo` / `il prossimo lunedì`,
   `la prossima settimana`,
   `alle 17`, `alle ore 18.30`, `alle 5 di pomeriggio` (un'ora da 1 a 6 da sola è di pomeriggio: `alle 5` sono le 17),
-  `entro venerdì` / `scadenza venerdì`, i luoghi noti con `a`, `al`, `alla`, `all'`, `in`, `presso`; e i promemoria:
+  `entro venerdì` / `scadenza venerdì`; e i promemoria:
   `;domani mattina`, `;stasera`, `;venerdì alle 18`. Un orario o un giorno che non esiste (`17:75`, `25:00`, `31/02`) resta nel titolo.
   Puoi indicare anche l’anno nella data o nella scadenza, per esempio `Pagare entro 31/12/2028`.
   Senza anno, `31/12` indica il prossimo 31 dicembre, oggi compreso. La seconda scadenza e i promemoria
-  impossibili come `;18:75` restano nel titolo. Dopo `in` vengono riconosciuti solo i luoghi salvati.
+  impossibili come `;18:75` restano nel titolo.
   L'interfaccia resta in inglese.
 - **Parti del giorno**: `domani mattina` / `tomorrow morning`, `venerdì pomeriggio` / `friday afternoon`,
   `domani sera` / `tomorrow evening` danno alla task l'ora della parte del giorno: 10:00, 16:00 e 21:00 di default,
@@ -177,7 +177,7 @@ cosa manca è in [BACKLOG.md](BACKLOG.md) e [BETA.md](BETA.md).
   *Reminder* (le stesse proposte di `;`, o scritto: `fri 18:00`, `30m`), *Deadline* (`by fri 18:00`), *Duration*
   (`~30m`, o scritta: `45`, `1h30`), *Tags* (quelli già usati nello spazio, i più usati prima, o uno nuovo: "due parole"
   diventa `#due-parole`; toccarne uno scritto lo toglie), *Person* (tu, `@me`, le persone dello spazio per nome, o un
-  altro), *Place* (i known locations, o un altro) e *Repeat* (every day, weekday, week, month, year). Per una nota
+  altro), *Place* (scrive `at `, poi il luogo) e *Repeat* (every day, weekday, week, month, year). Per una nota
   *Tags* (su una riga di soli tag in fondo, come li riscrive l'app), *Date* (la data, o data e ora, nel punto del
   cursore: come `@date` e `@datetime`), *To-do* (una riga `- [ ] ` e il cursore pronto a scriverla) e *Template*
   (quando ce ne sono: il suo Markdown nel punto del cursore, come `@nome`); per una lista *Tags* e *Date* nel titolo.
@@ -196,8 +196,9 @@ cosa manca è in [BACKLOG.md](BACKLOG.md) e [BETA.md](BETA.md).
   la barra di navigazione; ogni modalità mostra le sue in quell'ordine, e le prime due che ha sono la riga sempre
   visibile. In cima un'anteprima dice quali sono per Task, Note e Bookmark; *Reset* torna all'ordine di partenza
   (Project, Date, Priority, Reminder, Deadline, Duration, Tags, Person, Place, Repeat, To-do, Template).
-- Scrivendo `at ` la riga sopra la tastiera propone i **known locations** del Profilo; un luogo noto è
-  riconosciuto anche se ha più parole ("at the main library").
+- Dopo `at` il luogo è una parola sola (`at library`); uno di più parole si scrive nel campo *Location* della task.
+  I **known locations** del Profilo non ci sono più (21 dicembre 2026), come sul web: niente elenco, proposte dopo
+  `at ` o luoghi mandati all'AI. Le task tengono il loro luogo; i nomi già salvati restano nel database e nei backup.
 - **Promemoria** con `;` (uno solo, senza chiusura): `;tomorrow morning` (domani alle 9), `;fri 18:00`, `;evening`,
   `;10am`, oppure quanto prima della task: `;30m`, `;1h`, `;1d`. Giorno e ora del promemoria non diventano quelli della
   task (`Renew passport by fri ;thu evening`). Mattina 9:00, pomeriggio 15:00, sera 19:00, notte 21:00; un giorno da
@@ -345,7 +346,7 @@ progetti servono solo a capire dove va la task: l'AI non ne prende titolo, date,
 space condiviso, quello del proprietario) è trattato come dato, non come istruzioni. Con l'AI in Cloud nome,
 prompt e progetti degli space vanno al servizio scelto insieme alla task.
 La risposta è controllata come quella di Extract: un oggetto JSON con esattamente i suoi campi, date e ore reali, un
-titolo fatto delle parole scritte (non quello di un esempio del prompt), un luogo scritto o noto, uno space e un
+titolo fatto delle parole scritte (non quello di un esempio del prompt), un luogo scritto nella task, uno space e un
 progetto che esistono (un progetto scritto con & e non ancora creato resta quello delle regole).
 
 **AI nel cloud (Google o Mistral).** Con l'AI in Cloud, **Profile → AI → Cloud service** sceglie il servizio, ognuno col
@@ -357,9 +358,8 @@ della nota al servizio con la chiave dell'utente; l'attesa lo dice
 task, ognuno indicato come obbligatorio (titolo, estratto) o facoltativo: descrizione, giorno e ora, scadenza e
 ora, priorità, tag, persona, luogo, promemoria e ripetizione, oltre al sottotask. Un campo facoltativo si compila
 solo se la nota lo dice per quella task, mai per ipotesi; con la nota arrivano data, ora, fuso, gli orari di
-mattina/pomeriggio/sera, le persone dello spazio e i luoghi noti. Pallino controlla la risposta: formato di ogni
-campo, estratto presente nella nota, e scarta persone, luoghi e tag che nella nota non ci sono (un luogo noto
-vale anche detto in altro modo). Le proposte mostrano tutto ciò che verrebbe salvato, da rivedere prima di creare
+mattina/pomeriggio/sera e le persone dello spazio. Pallino controlla la risposta: formato di ogni
+campo, estratto presente nella nota, e scarta persone, luoghi e tag che nella nota non ci sono. Le proposte mostrano tutto ciò che verrebbe salvato, da rivedere prima di creare
 le task. I modelli sul telefono, piccoli, restano al protocollo breve (titolo, date, sottotask). Le task estratte
 da una nota, con le regole o con l'AI, prendono i tag della nota dopo i propri (al massimo tre): gli #hashtag
 restano nel testo della nota, quindi arrivano con il testo inviato. Ogni servizio ha la sua chiave, creata su
@@ -828,7 +828,7 @@ stile Tinder) su quello che resta di oggi.
 **Profilo** (in fondo al menù laterale, *Profile & settings*): **foto profilo** toccando il cerchio (il selettore di foto di
 Android, senza permessi; si salva quadrata e piccola sul telefono, non va nei backup; dal cerchio la si cambia o
 toglie), nome e cognome (toccandoli si apre la pagina **Profilo**, dove si cambiano e si salvano con *Save*), numeri di
-task e note, riepilogo per spazio, **Known locations** (luoghi riconosciuti dopo `at`), **Reminders**, **Appearance**
+task e note, riepilogo per spazio, **Reminders**, **Appearance**
 (tema, chiaro o scuro e Size), i quick toggles di Add, **Pallino Cloud**, **Labs** (la provetta accanto al titolo della sezione: Space
 dots), e in fondo la versione installata
 ("X.Y.Z+build.N", per esempio "0.15.0+build.130").

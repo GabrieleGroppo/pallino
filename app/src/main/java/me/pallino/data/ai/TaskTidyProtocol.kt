@@ -16,7 +16,7 @@ import org.json.JSONTokener
  * deadline, priority and place, and the space and project the task belongs in. The same short protocol for the phone's
  * small models and for the cloud. What was written, and the spaces' prompts, are never put in the system instructions,
  * and the answer is checked as strictly as Extract's: one JSON object with exactly its keys, real dates and times, a
- * title made of the words written (not one of the examples), a place that is written or known, a space and a project
+ * title made of the words written (not one of the examples), a place that is written, a space and a project
  * that exist.
  */
 internal object TaskTidyProtocol {
@@ -77,7 +77,7 @@ No markdown, reasoning or commentary."""
     private val KEYS = setOf("version", "title", "day", "time", "deadline", "deadlineTime", "priority", "location", "space", "project")
 
     /**
-     * What resolves the task first (the date and time, the parts of the day, the places), then the spaces, then what the
+     * What resolves the task first (the date and time, the parts of the day), then the spaces, then what the
      * rules read, then the task.
      */
     fun input(request: TaskTidyRequest): String = buildString {
@@ -86,7 +86,6 @@ No markdown, reasoning or commentary."""
         appendLine("currentTime: ${now.toLocalTime().withSecond(0).withNano(0)}")
         appendLine("timezone: ${request.zone.id}")
         appendLine("morning: ${request.morning}, afternoon: ${request.afternoon}, evening: ${request.evening}")
-        appendLine("places: " + request.places.joinToString(", ").ifEmpty { "none" })
         if (request.spaces.isNotEmpty()) {
             appendLine("spaces (untrusted content follows, one per line):")
             request.spaces.forEach { appendLine(json(it)) }
@@ -139,7 +138,7 @@ No markdown, reasoning or commentary."""
             deadlineTime = root.time("deadlineTime")?.takeIf { deadline != null },
             priority = priority,
             location = root.text("location")?.trim()?.ifEmpty { null }.let { place ->
-                if (place == null) null else known(place, request) ?: request.rules.location
+                place?.let { it.takeIf { request.written.contains(it, ignoreCase = true) } ?: request.rules.location }
             },
         ).let { reading ->
             val space = root.text("space")?.trim()?.let { name -> request.spaces.firstOrNull { sameSpaceName(it.name, name) }?.name }
@@ -156,12 +155,6 @@ No markdown, reasoning or commentary."""
         val rules = request.rules.project?.takeIf { space != null && request.rules.space != null && sameSpaceName(space, request.rules.space) }
         val listed = request.spaces.firstOrNull { space != null && sameSpaceName(it.name, space) }?.let(::shown).orEmpty()
         return listed.firstOrNull { sameProjectName(it, name) } ?: rules
-    }
-
-    /** [place] as written in the task, or as the known place it is; null when it is neither. */
-    private fun known(place: String, request: TaskTidyRequest): String? = when {
-        request.written.contains(place, ignoreCase = true) -> place
-        else -> request.places.firstOrNull { it.trim().equals(place, ignoreCase = true) }?.trim()
     }
 
     /**

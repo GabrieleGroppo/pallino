@@ -102,7 +102,6 @@ private val TAG_WORD = Regex("[\\p{L}\\p{N}_-]+")
 fun TaskEditor(
     task: Task,
     projects: List<Project>,
-    places: List<String>,
     onSave: (Task) -> Unit,
     onCancel: () -> Unit,
     spaces: List<Space>,
@@ -357,14 +356,6 @@ fun TaskEditor(
                 colors = fieldColors, modifier = Modifier.fillMaxWidth(), singleLine = true,
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
             )
-            if (places.isNotEmpty()) {
-                Field("Known locations") {
-                    places.forEach { p ->
-                        val on = location.trim().equals(p, true)
-                        Choice(p, on, c.main, icon = AppIcons.Place) { location = if (on) "" else p }
-                    }
-                }
-            }
         }
     }
 

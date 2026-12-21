@@ -15,8 +15,6 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import me.pallino.AppContainer
 import me.pallino.data.Backup
 import me.pallino.data.Note
-import me.pallino.data.Place
-import me.pallino.data.PlaceId
 import me.pallino.data.Project
 import me.pallino.data.Space
 import me.pallino.data.Task
@@ -25,7 +23,6 @@ import me.pallino.data.account.AccountRepository
 import me.pallino.data.account.CloudAccount
 import me.pallino.data.account.CloudResult
 import me.pallino.data.notes.NoteRepository
-import me.pallino.data.places.PlaceRepository
 import me.pallino.data.projects.ProjectRepository
 import me.pallino.data.settings.AppSettings
 import me.pallino.data.settings.SettingsRepository
@@ -84,7 +81,6 @@ data class ProfileUiState(
     val openTasks: Int = 0,
     val doneTasks: Int = 0,
     val notes: Int = 0,
-    val places: List<Place> = emptyList(),
     val trash: List<Trashed> = emptyList(),
     val pendingBackup: PendingBackup? = null,
     val cloud: CloudAccount = CloudAccount.SignedOut,
@@ -114,9 +110,6 @@ data class ProfileUiState(
 sealed interface ProfileAction {
     /** Any preference: [change] gets them as they are and gives them back as they should be. */
     class Settings(val change: (AppSettings) -> AppSettings) : ProfileAction
-    data class PlaceAdded(val name: String) : ProfileAction
-    data class PlaceRenamed(val id: PlaceId, val name: String) : ProfileAction
-    data class PlaceDeleted(val id: PlaceId) : ProfileAction
     /** A file picked with Import: notes go to Add's space at once, a backup waits to be confirmed. */
     class FileImported(val name: String, val bytes: ByteArray) : ProfileAction
     data class AutoBackupPicked(val contents: Backup.Contents) : ProfileAction
@@ -144,7 +137,6 @@ class ProfileViewModel(
     private val notes: NoteRepository,
     private val spaces: SpaceRepository,
     private val projects: ProjectRepository,
-    private val places: PlaceRepository,
     private val trash: TrashRepository,
     private val settings: SettingsRepository,
     private val transfer: TransferRepository,
@@ -178,10 +170,10 @@ class ProfileViewModel(
 
     private data class Lists(
         val tasks: List<Task> = emptyList(), val notes: List<Note> = emptyList(), val spaces: List<Space> = emptyList(),
-        val projects: List<Project> = emptyList(), val places: List<Place> = emptyList(),
+        val projects: List<Project> = emptyList(),
     )
 
-    private val lists = combine(tasks.observeTasks(), notes.observeNotes(), spaces.observeSpaces(), projects.observeProjects(), places.observePlaces(), ::Lists)
+    private val lists = combine(tasks.observeTasks(), notes.observeNotes(), spaces.observeSpaces(), projects.observeProjects(), ::Lists)
 
     /** What isn't the user's data: the account and the AI, combined to keep the outer combine within five flows. */
     private data class Services(val cloud: CloudAccount, val models: Map<LocalModel, ModelState>, val aiKeys: Map<CloudAi, SavedAiKey>,
@@ -213,7 +205,7 @@ class ProfileViewModel(
             counts = l.spaces.associate { sp ->
                 sp.id to SpaceCounts(l.tasks.count { it.space == sp.id && !it.done }, l.notes.count { it.space == sp.id }, l.projects.count { it.space == sp.id })
             },
-            openTasks = l.tasks.count { !it.done }, doneTasks = l.tasks.count { it.done }, notes = l.notes.size, places = l.places,
+            openTasks = l.tasks.count { !it.done }, doneTasks = l.tasks.count { it.done }, notes = l.notes.size,
             trash = t, pendingBackup = p, cloud = cloud, refused = if (cloud is CloudAccount.SignedIn) refused else emptyList(),
             sharingAvailable = offered.sharing, picturesAvailable = offered.pictures, picturesInAdvance = offered.picturesInAdvance,
             keysAvailable = offered.keys,
@@ -244,12 +236,6 @@ class ProfileViewModel(
                 }
                 is ProfileAction.Settings -> settings.updateSettings(action.change)
                 is ProfileAction.PicturesInAdvance -> blobs?.setPrefetch(action.on)
-                is ProfileAction.PlaceAdded -> {
-                    val name = action.name.trim()
-                    if (name.isNotEmpty() && !places.add(name)) messages.show("“$name” is already there")
-                }
-                is ProfileAction.PlaceRenamed -> places.rename(action.id, action.name)
-                is ProfileAction.PlaceDeleted -> places.delete(action.id)
                 is ProfileAction.FileImported -> imported(action.name, action.bytes, s)
                 is ProfileAction.AutoBackupPicked -> pending.value = PendingBackup(action.contents, restoring = true)
                 ProfileAction.BackupConfirmed -> pending.value?.let { p ->
@@ -359,7 +345,7 @@ class ProfileViewModel(
         fun factory(container: AppContainer, defaultServer: String) = viewModelFactory {
             initializer {
                 ProfileViewModel(
-                    container.tasks, container.notes, container.spaces, container.projects, container.places, container.trash,
+                    container.tasks, container.notes, container.spaces, container.projects, container.trash,
                     container.settings, container.transfer, container.messages, container.appScope, container.account,
                     container.syncProfile, defaultServer, container.localModels, container.aiKeys, container.deleteCloudAccount,
                     container.eraseThisPhone, container.attachments, container.sync, container.sharing, container.blobs, container.keys,

@@ -22,7 +22,6 @@ import me.pallino.data.Space
 import me.pallino.data.SpaceId
 import me.pallino.data.Task
 import me.pallino.data.notes.NoteRepository
-import me.pallino.data.places.PlaceRepository
 import me.pallino.data.projects.ProjectRepository
 import me.pallino.data.settings.CapturePreferences
 import me.pallino.data.settings.SettingsRepository
@@ -64,7 +63,6 @@ data class CaptureUiState(
     val space: Space? = null,
     /** Its projects. */
     val projects: List<Project> = emptyList(),
-    val placeNames: List<String> = emptyList(),
     /** Every note, for the template shortcuts ("@name"). */
     val notes: List<Note> = emptyList(),
     /** The tags of the space's tasks and notes, the most used first: what the Tags quick toggle offers. */
@@ -112,13 +110,12 @@ sealed interface CaptureAction {
 /** How long after the last key what is written goes to disk: a moment, as the app can be closed at any time. */
 private const val DRAFT_PAUSE_MS = 300L
 
-/** Add: where what is written goes, and what is needed to write it (projects, places, people, templates). */
+/** Add: where what is written goes, and what is needed to write it (projects, people, templates). */
 class CaptureViewModel(
     private val tasks: TaskRepository,
     private val notes: NoteRepository,
     spaces: SpaceRepository,
     private val projects: ProjectRepository,
-    places: PlaceRepository,
     private val settings: SettingsRepository,
     private val messages: Messages,
     private val drafts: CaptureDraftRepository? = null,
@@ -139,11 +136,9 @@ class CaptureViewModel(
     /** What is being written: here it outlasts the screen, which is built again when the phone turns. */
     val draft = CaptureState()
 
-    private val lists = combine(tasks.observeTasks(), notes.observeNotes(), spaces.observeSpaces(), projects.observeProjects(), places.observePlaces()) {
-        taskList, noteList, spaceList, projectList, placeList -> Lists(taskList, noteList, spaceList, projectList, placeList.map { it.name })
-    }
+    private val lists = combine(tasks.observeTasks(), notes.observeNotes(), spaces.observeSpaces(), projects.observeProjects(), ::Lists)
 
-    private data class Lists(val tasks: List<Task>, val notes: List<Note>, val spaces: List<Space>, val projects: List<Project>, val places: List<String>)
+    private data class Lists(val tasks: List<Task>, val notes: List<Note>, val spaces: List<Space>, val projects: List<Project>)
 
     /** Tidy: the task being tidied ([busy], as written), and where. */
     private data class Tidying(val busy: String? = null, val inCloud: Boolean = false)
@@ -162,7 +157,7 @@ class CaptureViewModel(
         val (t, ready) = tidy
         CaptureUiState(
             isLoading = false, spaces = l.spaces, space = space, projects = l.projects.filter { it.space == space?.id },
-            placeNames = l.places, notes = l.notes, preferences = prefs,
+            notes = l.notes, preferences = prefs,
             tags = space?.let { tagsIn(it.id, l.tasks, l.notes) }.orEmpty(),
             tidyReady = ready, tidying = t.busy, tidyInCloud = t.inCloud,
         )
@@ -217,13 +212,13 @@ class CaptureViewModel(
                     tidying.value = Tidying()
                     val saved = saving.withLock { save(withProject(action.task, action.projectToken)) }
                     action.forNote?.let { notes.addTaskBlock(it.note, it.at, saved.id) }
-                    if (!action.tidied && action.written != null) tidyOnSave(saved, action.written, s.placeNames)
+                    if (!action.tidied && action.written != null) tidyOnSave(saved, action.written)
                 }
                 is CaptureAction.NoteWritten -> saving.withLock { notes.add(action.note) }
                 is CaptureAction.TasksHeard -> s.space?.let { space ->
                     action.texts.forEach { text ->
-                        val parse = TaskParse(text, s.placeNames, java.time.LocalDateTime.now(clock), s.preferences.dayParts)
-                        tidyOnSave(save(withProject(parse.toTask(space.id), parse.projectToken)), text, s.placeNames)
+                        val parse = TaskParse(text, now = java.time.LocalDateTime.now(clock), dayParts = s.preferences.dayParts)
+                        tidyOnSave(save(withProject(parse.toTask(space.id), parse.projectToken)), text)
                     }
                 }
                 is CaptureAction.Tidy, CaptureAction.AsWritten, CaptureAction.TidyDismissed -> Unit
@@ -253,7 +248,7 @@ class CaptureViewModel(
         tidyJob = viewModelScope.launch {
             val inCloud = use.engine() is AiEngine.Cloud
             tidying.update { if (it.busy == action.written) it.copy(inCloud = inCloud) else it }
-            val result = use(action.written, action.rules, uiState.value.placeNames, action.projectToken)
+            val result = use(action.written, action.rules, action.projectToken)
             ensureActive()
             tidying.value = Tidying()
             when (result) {
@@ -275,7 +270,7 @@ class CaptureViewModel(
         if (done.disagreements.isEmpty() && !done.retitled) return messages.show("Already tidy: the AI reads it as written")
         val s = uiState.value
         val was = CaptureState.AsWritten(draft.text, s.space?.id, draft.projectId)
-        draft.text = draft.text.withText(done.textOnAdd(s.placeNames, use.now(), s.preferences.dayParts))
+        draft.text = draft.text.withText(done.textOnAdd(now = use.now(), dayParts = s.preferences.dayParts))
         draft.asWritten = was
         val moved = done.movesProject(aiWins = true)
         val space = done.aiSpace?.takeIf { TaskField.Space in done.disagreements }
@@ -299,11 +294,11 @@ class CaptureViewModel(
      * says what it became, with Undo. A task changed meanwhile is left as it is: the change is the user's. Only the
      * problems the user can do something about are told (a key, a model); the others leave the task as written.
      */
-    private fun tidyOnSave(saved: Task, written: String, places: List<String>) {
+    private fun tidyOnSave(saved: Task, written: String) {
         val use = tidy ?: return
         (background ?: viewModelScope).launch {
             if (!use.onSave()) return@launch
-            val done = when (val result = use(written, saved, places)) {
+            val done = when (val result = use(written, saved)) {
                 is TidyResult.Done -> result.tidied
                 is TidyResult.Problem -> {
                     if (result.reason in TOLD_ON_SAVE) messages.show("Not tidied. " + tidyProblem(result.reason))
@@ -355,7 +350,7 @@ class CaptureViewModel(
         fun factory(container: AppContainer) = viewModelFactory {
             initializer {
                 CaptureViewModel(
-                    container.tasks, container.notes, container.spaces, container.projects, container.places, container.settings,
+                    container.tasks, container.notes, container.spaces, container.projects, container.settings,
                     container.messages, container.drafts, container.readPhotoText, container.attachments,
                     container.tidyTask, container.appScope,
                 )

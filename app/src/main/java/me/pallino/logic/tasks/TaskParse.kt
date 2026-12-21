@@ -13,6 +13,7 @@ import java.time.LocalDateTime
 /** Android's existing Add API over one shared reading of the text. */
 class TaskParse(
     src: String,
+    /** Places known by name, which the shared reading takes: Pallino keeps none, its shared cases have some. */
     places: List<String> = emptyList(),
     now: LocalDateTime = LocalDateTime.now(),
     dayParts: DayParts = DayParts(),

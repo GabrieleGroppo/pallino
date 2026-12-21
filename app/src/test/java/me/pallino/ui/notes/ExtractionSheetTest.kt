@@ -29,11 +29,11 @@ class ExtractionSheetTest {
 
     @Test fun theEditorChangesEveryFieldOfAProposalAndSavesNothingByItself() {
         val actions = mutableListOf<NoteAction>()
-        rule.setContent { MaterialTheme { ExtractSheet(NoteUiState(candidates = listOf(proposal), placeNames = listOf("Office")), space, actions::add) } }
+        rule.setContent { MaterialTheme { ExtractSheet(NoteUiState(candidates = listOf(proposal)), space, actions::add) } }
         rule.onNodeWithText("Edit proposal 1").performClick()
         rule.onNode(hasSetTextAction() and hasText("Call Luca")).performTextReplacement("Phone Luca")
         rule.onNodeWithText(prioLabel(1)).performScrollTo().performClick()
-        rule.onNodeWithText("Office").performScrollTo().performClick()
+        rule.onNode(hasSetTextAction() and hasText("Location")).performScrollTo().performTextReplacement("Office")
         assertTrue(actions.isEmpty())
         rule.onNodeWithText("Save").performClick()
         val edited = (actions.single() as NoteAction.ProposalEdited)

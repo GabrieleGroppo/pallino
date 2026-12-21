@@ -38,7 +38,7 @@ class HabitsScreenTest {
         val data = TestData()
         val t = data.store.addTask(Task(tid(0), sid(0), "Water plants"))
         var saved: Task? = null
-        rule.setContent { TaskEditor(t, emptyList(), emptyList(), onSave = { saved = it }, onCancel = {}, spaces = Spaces.toList()) }
+        rule.setContent { TaskEditor(t, emptyList(), onSave = { saved = it }, onCancel = {}, spaces = Spaces.toList()) }
         rule.onNodeWithContentDescription("Daily").performScrollTo().performClick()
         rule.onNodeWithText("Repeat every N day(s)").performScrollTo().performTextReplacement("3")
         rule.onNodeWithContentDescription("Completion date").performScrollTo().performClick()

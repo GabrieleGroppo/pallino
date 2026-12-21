@@ -23,6 +23,9 @@ Tests, docs, refactors and CI get no line.
 - Bookmarks and the old list type are gone: Add writes tasks and notes, Notes has no Bookmarks tab, and Pallino no longer appears when sharing a link. Existing bookmarks and lists become notes with their text unchanged, also from older backups and files.
 - Notes can't be pinned any more: the pin, its filter and the pinned notes at the top are gone. A filter kept for pinned
   notes only goes too. Which notes were pinned stays saved and synced, for the web and for earlier versions.
+- Known locations are gone from Profile: Add no longer suggests them after `at`, nor finds one of several words
+  ("at main library") or an Italian one ("a casa") in what you write. `at library` still sets a task's place, longer
+  ones go in its Location, and tasks keep the place they have. The names saved stay in the backups.
 
 ### Added
 

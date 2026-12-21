@@ -12,7 +12,6 @@ import me.pallino.data.Space
 import me.pallino.data.Task
 import me.pallino.data.TaskId
 import me.pallino.data.notes.NoteRepository
-import me.pallino.data.places.PlaceRepository
 import me.pallino.data.projects.ProjectRepository
 import me.pallino.data.settings.SettingsRepository
 import me.pallino.data.spaces.SpaceRepository
@@ -43,7 +42,6 @@ data class TaskUiState(
     val notes: List<Note> = emptyList(),
     val spaces: List<Space> = emptyList(),
     val projects: List<Project> = emptyList(),
-    val placeNames: List<String> = emptyList(),
     /** The reminder every task with a time gets, minutes before (null: none). */
     val reminderLead: Int? = 0,
     val today: LocalDate = LocalDate.now(),
@@ -76,7 +74,6 @@ class TaskViewModel(
     notes: NoteRepository,
     spaces: SpaceRepository,
     projects: ProjectRepository,
-    places: PlaceRepository,
     settings: SettingsRepository,
     today: TodayRepository,
     private val trash: TrashRepository,
@@ -85,10 +82,10 @@ class TaskViewModel(
     /** Confetti for a task done; none in tests that don't need it. */
     private val celebrations: Celebrations? = null,
 ) : ViewModel() {
-    private val lists = combine(tasks.observeTasks(), notes.observeNotes(), spaces.observeSpaces(), projects.observeProjects(), places.observePlaces()) {
-        taskList, noteList, spaceList, projectList, placeList -> TaskUiState(
+    private val lists = combine(tasks.observeTasks(), notes.observeNotes(), spaces.observeSpaces(), projects.observeProjects()) {
+        taskList, noteList, spaceList, projectList -> TaskUiState(
             isLoading = false, task = taskList.firstOrNull { it.id == id }, tasks = taskList, notes = noteList, spaces = spaceList,
-            projects = projectList, placeNames = placeList.map { it.name },
+            projects = projectList,
         )
     }
 
@@ -156,7 +153,7 @@ class TaskViewModel(
         fun factory(container: AppContainer, id: TaskId) = viewModelFactory {
             initializer {
                 TaskViewModel(
-                    id, container.tasks, container.notes, container.spaces, container.projects, container.places, container.settings,
+                    id, container.tasks, container.notes, container.spaces, container.projects, container.settings,
                     container.today, container.trash, container.messages, container.appScope, container.celebrations,
                 )
             }

@@ -228,8 +228,8 @@ internal fun shortcutContent(
         Shortcut.Place -> ShortcutContent(
             "Place",
             onRemove = if (parse.location != null) ({ task(parse.withPlace(null)) }) else null,
-            groups = listOf(ChoiceGroup(null, ui.placeNames.map { p -> BarChoice(p, AppIcons.Place, parse.locVal.equals(p, ignoreCase = true)) { task(parse.withPlace(p)) } })),
-            empty = "None known yet: type where after “at”",
+            groups = emptyList(),
+            empty = "Type where after “at”",
         )
         Shortcut.Tags -> if (mode != AddMode.Task) textChoice(TextChoice.Tags) else {
             // a task's tags are in its text

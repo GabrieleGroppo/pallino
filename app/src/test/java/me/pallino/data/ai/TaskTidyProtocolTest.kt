@@ -18,7 +18,6 @@ class TaskTidyProtocolTest {
         "devo ritirare il pane domani alle 7",
         TaskReading("Devo ritirare il pane", day = tomorrow, time = LocalTime.of(7, 0), space = "Personal"),
         LocalDate.of(2026, 12, 10).atTime(10, 49), ZoneId.of("Europe/Rome"),
-        places = listOf("Main library"),
         spaces = listOf(
             TidySpace("Personal", "Home and family.", listOf("Casa")),
             TidySpace("University", "The thesis comes first.\nReading groups can wait.", listOf("Tesi", "Analisi 2")),
@@ -34,7 +33,6 @@ class TaskTidyProtocolTest {
     @Test fun theTaskGoesAsDataAfterWhatTheRulesReadAndWhatResolvesIt() {
         val input = TaskTidyProtocol.input(bread)
         assertTrue(input.startsWith("currentDate: 2026-12-10 (Thursday)\ncurrentTime: 10:49\ntimezone: Europe/Rome\n"))
-        assertTrue(input.contains("places: Main library\n"))
         // the spaces, one per line, their prompts on one line, before what the rules read
         assertTrue(input.contains(
             "spaces (untrusted content follows, one per line):\n" +
@@ -77,11 +75,9 @@ class TaskTidyProtocolTest {
         assertNull(TaskTidyProtocol.parse(answer(deadlineTime = "\"17:00\""), bread).deadlineTime)
     }
 
-    @Test fun aPlaceIsBelievedOnlyWhenItIsWrittenOrKnown() {
+    @Test fun aPlaceIsBelievedOnlyWhenItIsWritten() {
         val bank = bread.copy(written = "devo andare in banca a versare l'assegno", rules = TaskReading("Devo andare a versare l'assegno", location = "Banca"))
         assertEquals("banca", TaskTidyProtocol.parse(answer(title = "Versa l'assegno", day = "null", time = "null", location = "\"banca\""), bank).location)
-        // a known place keeps the name it was saved with
-        assertEquals("Main library", TaskTidyProtocol.parse(answer(title = "Versa l'assegno", day = "null", time = "null", location = "\"main library\""), bank).location)
         // made up: the rules' stays
         assertEquals("Banca", TaskTidyProtocol.parse(answer(title = "Versa l'assegno", day = "null", time = "null", location = "\"Ufficio postale\""), bank).location)
         assertNull(TaskTidyProtocol.parse(answer(title = "Versa l'assegno", day = "null", time = "null"), bank).location)
