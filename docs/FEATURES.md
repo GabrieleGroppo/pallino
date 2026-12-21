@@ -271,9 +271,9 @@ Undo): le fatte restano al loro posto, barrate. In cima il riepilogo ("4 h 15 mi
 toccando un giorno si vede il suo piano, anche di un giorno passato (ciò che c'era quel giorno, le fatte barrate); uno
 swipe la porta alla settimana prima o dopo. Sotto, una **maniglia**: tirata giù (o toccata) apre il **mese**, con le frecce
 per i mesi prima e dopo (anche con uno swipe) e gli stessi punti; un giorno toccato si apre e il mese resta aperto,
-per guardarne un altro: la maniglia, spinta su o toccata, lo richiude. Lontano da oggi (un altro giorno, o un'altra
-settimana o mese in vista) compare in alto, accanto a Search, **Today**: un calendario con il giorno di oggi, come
-nelle app di calendario, che ci torna. Un nuovo giorno riparte da oggi. Gli
+per guardarne un altro: la maniglia, spinta su o toccata, lo richiude. A oggi si torna
+toccandolo, cerchiato; da un'altra settimana o un altro mese, dove non si vede, toccando di nuovo **Timeline** nella barra in
+basso (se la pagina è scorsa, il primo tocco la riporta in cima). Un nuovo giorno riparte da oggi. Gli
 eventi dei calendari si leggono una settimana alla volta. Le ripetizioni compaiono
 solo al loro prossimo giorno. Nella barra in basso va dopo Focus; chi aveva già scelto l'ordine delle schede la trova in
 fondo e la sposta o la nasconde da Profilo → *Navigation*.

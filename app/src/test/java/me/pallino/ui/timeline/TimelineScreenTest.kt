@@ -6,7 +6,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.test.swipeDown
@@ -38,6 +42,9 @@ class TimelineScreenTest {
 
     private val day = TimelineSamples.day
     private val menu = Workspace(SideMenuUiState(), {}, {}, {})
+
+    /** A tap on the tab of the bar at the bottom, already the one shown. */
+    private fun timelineAgain() = rule.onNode(isSelectable() and hasText("Timeline")).performClick()
 
     @Test fun theDayReadsFromTheTopDown() {
         val actions = mutableListOf<TimelineAction>()
@@ -173,14 +180,16 @@ class TimelineScreenTest {
         // the week from Monday: the days before today are there too
         rule.onNode(hasClickLabel("Show Mon 23 Nov")).performClick()
         assertEquals(day.minusDays(2), picked.last())
-        // away from today, Today in the bar at the top goes back to it, and is gone there
-        rule.onNode(hasClickLabel("Go to today")).performClick()
-        assertEquals(day, picked.last())
+        // back to today with a tap on it, the day circled: there is no button for it
         rule.onNode(hasClickLabel("Go to today")).assertDoesNotExist()
-        // a swipe to the right shows the week before; today out of sight, Today is back, though today is still shown
+        rule.onNode(hasClickLabel("Show Wed 25 Nov")).performClick()
+        assertEquals(day, picked.last())
+        // a swipe to the right shows the week before; today out of sight, Timeline tapped again goes back to its week
         rule.onNode(hasClickLabel("Show Mon 23 Nov")).performTouchInput { swipeRight(startX = centerX, endX = centerX + width * 5, durationMillis = 300) }
-        rule.onNode(hasClickLabel("Show Mon 16 Nov")).assertExists()
-        rule.onNode(hasClickLabel("Go to today")).assertExists()
+        rule.onNode(hasClickLabel("Show Mon 16 Nov")).assertIsDisplayed()
+        rule.onNode(hasClickLabel("Show Wed 25 Nov")).assertIsNotDisplayed()
+        timelineAgain()
+        rule.onNode(hasClickLabel("Show Wed 25 Nov")).assertIsDisplayed()
         // the handle, pulled down, opens the month: back to October with its arrow, and a day of it
         rule.onNode(hasClickLabel("Show the month")).performTouchInput { swipeDown(startY = centerY, endY = centerY + 300f) }
         rule.onNodeWithText("November 2026").assertExists()
@@ -200,8 +209,8 @@ class TimelineScreenTest {
         // and a tap on the handle opens it again, on the day shown
         rule.onNode(hasClickLabel("Show the month")).performClick()
         rule.onNodeWithText("October 2026").assertExists()
-        // Today, with the month open, goes to today's month and shows today
-        rule.onNode(hasClickLabel("Go to today")).performClick()
+        // Timeline tapped again, with the month open, goes to today's month and shows today
+        timelineAgain()
         rule.onNodeWithText("November 2026").assertExists()
         assertEquals(day, picked.last())
         rule.onNode(hasClickLabel("Show the week")).performClick()

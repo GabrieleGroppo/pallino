@@ -137,19 +137,17 @@ fun TimelineScreen(
     val day = plan.day
     val scroll = rememberScrollState()
     val again = rememberCoroutineScope()
+    val days = rememberDayPickerState(day)
     TopOnNewChoice(Triple(selectedSpace?.id, state.project?.id, state.inbox)) { scroll.scrollTo(0) }
     val collapsing = rememberCollapsingHeaderState()
     val context = LocalContext.current
     Box(Modifier.fillMaxSize().background(WorkspaceInk.Page)) {
         Column(Modifier.fillMaxSize().nestedScroll(collapsing.connection)) {
             val planned = plan.plannedMinutes.takeIf { it > 0 }?.let { "${durationLabel(it)} planned" }.orEmpty()
-            val days = rememberDayPickerState(day)
-            val scope = rememberCoroutineScope()
             PathBar(workspace, crumbs(WorkspaceSection.Timeline, selectedSpace, state.project, state.inbox))
-            // what is planned, the eye and Today go up as the day scrolls; the week stays
-            val away = days.isAway(day, state.today)
+            // what is planned and the eye go up as the day scrolls; the week stays
             val eye = selectedSpace != null || state.showingAll
-            if (planned.isNotEmpty() || away || eye) Row(
+            if (planned.isNotEmpty() || eye) Row(
                 Modifier.collapsible(collapsing).fillMaxWidth().heightIn(min = 52.dp).padding(start = 20.dp, end = 16.dp, top = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -163,11 +161,6 @@ fun TimelineScreen(
                     size = 40.dp, iconSize = 22.dp, background = if (state.showingAll) h.strong else Color.Transparent,
                     tint = if (state.showingAll) h.onStrong else h.fg,
                 )
-                // away from today, the way back to it
-                if (away) TodayButton(state.today, Ink.Chip, h.fg) {
-                    scope.launch { days.showDaysOf(state.today) }
-                    onAction(TimelineAction.DayPicked(state.today))
-                }
             }
             Column(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 8.dp)) {
                 // the week of the day shown, and the month under its handle
@@ -238,7 +231,14 @@ fun TimelineScreen(
                 activeFg = selectedSpace?.ink ?: Ink.Text,
                 onSelect = onNav,
                 modifier = Modifier.fillMaxWidth(),
-                onAgain = { again.launch { collapsing.show(); scroll.animateScrollTo(0) } },
+                // to the top, and from there to today, also from a week or a month where its circle isn't in sight
+                onAgain = {
+                    if (scroll.canScrollBackward) again.launch { collapsing.show(); scroll.animateScrollTo(0) }
+                    else {
+                        again.launch { days.showDaysOf(state.today) }
+                        onAction(TimelineAction.DayPicked(state.today))
+                    }
+                },
             )
         }
         if (state.spaceDots) {
