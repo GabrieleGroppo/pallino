@@ -1,6 +1,7 @@
 package me.pallino.ui.notes
 
 import androidx.lifecycle.ViewModelStore
+import me.pallino.data.settings.HomeShortcut
 import me.pallino.data.FakePlaceRepository
 import me.pallino.data.FakeProjectRepository
 import me.pallino.data.FakeSettingsRepository
@@ -59,8 +60,9 @@ class NoteViewModelTest {
         override suspend fun commit(id: NoteId) { calls += "commit"; fake.commit(id) }
     }
 
-    private fun TestScope.model(notes: NoteRepository, tasks: FakeTaskRepository = FakeTaskRepository(), compute: TestDispatcher): NoteViewModel {
-        val settings = FakeSettingsRepository()
+    private fun TestScope.model(
+        notes: NoteRepository, tasks: FakeTaskRepository = FakeTaskRepository(), compute: TestDispatcher, settings: FakeSettingsRepository = FakeSettingsRepository(),
+    ): NoteViewModel {
         val model = NoteViewModel(dinner.id, notes, tasks, FakeSpaceRepository(listOf(Space("Personal", id = PERSONAL), Space("University", id = UNIVERSITY))),
             FakeProjectRepository(), FakePlaceRepository(), settings, FakeTrashRepository(), Messages(backgroundScope), backgroundScope,
             ExtractNoteTasks(settings, tasks, null, Clock.systemUTC()), compute)
@@ -178,6 +180,18 @@ class NoteViewModelTest {
         val saved = notes.notes.value.single()
         assertEquals("New text", saved.body)
         assertTrue(saved.archived)
+    }
+
+    @Test fun aNoteIsKeptOnHomeFromItsMenu() = runTest {
+        val settings = FakeSettingsRepository()
+        val model = model(FakeNoteRepository(listOf(dinner)), compute = StandardTestDispatcher(testScheduler), settings = settings)
+        runCurrent()
+        assertFalse(model.uiState.value.onHome)
+        model.onAction(NoteAction.KeptOnHome(true)); runCurrent()
+        assertTrue(model.uiState.value.onHome)
+        assertEquals(listOf(HomeShortcut.Note(dinner.id)), settings.settings.value.homeShortcuts)
+        model.onAction(NoteAction.KeptOnHome(false)); runCurrent()
+        assertFalse(model.uiState.value.onHome)
     }
 
     @Test fun goingOutOfSightSavesAtOnce() = runTest {

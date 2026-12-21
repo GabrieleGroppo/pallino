@@ -50,8 +50,10 @@ data class AppSettings(
     /** Labs: the dots of the spaces on Tasks, Notes, Focus and Timeline too, as on Add. */
     val spaceDots: Boolean = false,
     val navigation: NavigationPreferences = NavigationPreferences(),
-    /** What Home shows. */
-    val homeSections: Set<HomeSection> = HomeSection.Default,
+    /** What Home shows, from the top. */
+    val homeSections: List<HomeSection> = HomeSection.Default,
+    /** The notes and folders kept on Home, in the order of the user. */
+    val homeShortcuts: List<HomeShortcut> = emptyList(),
     /** A pull down at the top of a page opens the path, to go to another folder; off, only a tap on it does. */
     val pullForPath: Boolean = true,
     /** The space Add writes to. */
@@ -77,6 +79,13 @@ data class AppSettings(
         AiMode.Off -> if (step == AiStep.PhotoText) AiEngine.OnDevice(localModel) else null
         AiMode.OnDevice -> AiEngine.OnDevice(localModel)
         AiMode.Cloud -> AiEngine.Cloud
+    }
+
+    /** With [shortcut] on Home, after the others, or without it. Home shows its shortcuts again when one is added. */
+    fun withShortcut(shortcut: HomeShortcut, onHome: Boolean): AppSettings = when {
+        !onHome -> copy(homeShortcuts = homeShortcuts - shortcut)
+        shortcut in homeShortcuts -> this
+        else -> copy(homeShortcuts = homeShortcuts + shortcut, homeSections = homeSections.showing(HomeSection.Shortcuts))
     }
 
     /** How much of the spaces' colours the app shows: as the theme does (Fireworks all of them). */

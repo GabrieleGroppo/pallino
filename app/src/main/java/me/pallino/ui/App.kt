@@ -8,6 +8,8 @@ import me.pallino.ui.notes.LocalNoteTasks
 import me.pallino.ui.notes.NoteTasks
 import me.pallino.ui.notes.TaskClips
 import me.pallino.ui.notes.NoteViewModel
+import me.pallino.ui.notes.NotesAction
+import me.pallino.data.settings.HomeSection
 import me.pallino.ui.notes.NotesMode
 import me.pallino.ui.notes.NotesRoute
 import me.pallino.ui.notes.NotesViewModel
@@ -609,6 +611,17 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
                     onReview = { reviewNow = true; screen = Screen.Focus },
                     onOpenTask = { openTaskFrom(Screen.Home, it) },
                     onOpenNote = { openNoteFrom(Screen.Home, it) },
+                    onSeeAll = { section ->
+                        when (section) {
+                            HomeSection.Overdue, HomeSection.Today, HomeSection.Next -> go(PathTarget.Overview(WorkspaceSection.Tasks))
+                            HomeSection.Recent, HomeSection.Unfinished -> {
+                                notesModel.onAction(NotesAction.EveryNoteShown)
+                                go(PathTarget.Overview(WorkspaceSection.Notes))
+                            }
+                            HomeSection.Focus -> go(PathTarget.Overview(WorkspaceSection.Focus))
+                            HomeSection.Pallino, HomeSection.Shortcuts -> {}
+                        }
+                    },
                 )
                 Screen.Spaces -> {
                     val home by homeModel.uiState.collectAsStateWithLifecycle()

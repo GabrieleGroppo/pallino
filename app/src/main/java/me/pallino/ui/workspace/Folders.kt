@@ -28,6 +28,10 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
@@ -71,6 +75,42 @@ fun FolderGlyph(color: Color, icon: ImageVector?, modifier: Modifier = Modifier,
             icon, null, tint = lerp(color, MarkInk, 0.32f),
             modifier = Modifier.padding(top = size * 0.3f).size(size * 0.4f),
         )
+    }
+}
+
+/** A note among folders: a sheet of paper with its corner folded, its edge and its lines in [color], as tall as a folder. */
+@Composable
+fun NoteGlyph(color: Color, modifier: Modifier = Modifier, size: Dp = 34.dp) {
+    Canvas(modifier.size(width = size * 1.18f, height = size)) {
+        val h = this.size.height
+        val w = h * 0.8f
+        val left = (this.size.width - w) / 2
+        val fold = h * 0.26f
+        val line = h * 0.06f
+        val sheet = Path().apply {
+            moveTo(left, 0f)
+            lineTo(left + w - fold, 0f)
+            lineTo(left + w, fold)
+            lineTo(left + w, h)
+            lineTo(left, h)
+            close()
+        }
+        val soft = Stroke(line, join = StrokeJoin.Round)
+        drawPath(sheet, lerp(color, Paper, 0.88f))
+        drawPath(sheet, color, style = soft)
+        // the corner turned over
+        drawPath(
+            Path().apply {
+                moveTo(left + w - fold, 0f)
+                lineTo(left + w - fold, fold)
+                lineTo(left + w, fold)
+                close()
+            },
+            color,
+        )
+        listOf(0.46f to 0.72f, 0.62f to 0.72f, 0.78f to 0.5f).forEach { (y, end) ->
+            drawLine(lerp(color, Paper, 0.35f), Offset(left + w * 0.22f, h * y), Offset(left + w * end, h * y), line, StrokeCap.Round)
+        }
     }
 }
 

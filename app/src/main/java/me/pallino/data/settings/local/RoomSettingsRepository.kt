@@ -74,7 +74,7 @@ class RoomSettingsRepository(private val data: RoomStore) : SettingsRepository {
         swipeLeft = swipeLeft, reminderLead = reminderLead, summaryAt = summaryAt,
         eveningAt = eveningAt, speechLanguage = speechLanguage, keyboardBar = showKeyboardBar,
         keyboardOnAdd = keyboardOnAdd, addTiles = showAddTiles, shortcutTiles = showShortcutTiles, quickToggles = quickToggleOrder, dayParts = dayParts, pomodoro = pomodoro,
-        autoBackup = autoBackup, timelineCalendars = timelineCalendars, othersTasks = othersTasks, spaceDots = spaceDots, navigation = navigation, homeSections = homeSections, pullForPath = pullForPath, currentSpace = space,
+        autoBackup = autoBackup, timelineCalendars = timelineCalendars, othersTasks = othersTasks, spaceDots = spaceDots, navigation = navigation, homeSections = homeSections, homeShortcuts = homeShortcuts, pullForPath = pullForPath, currentSpace = space,
         legacyName = legacyName,
     )
 
@@ -115,6 +115,7 @@ class RoomSettingsRepository(private val data: RoomStore) : SettingsRepository {
         if (after.spaceDots != before.spaceDots) spaceDots = after.spaceDots
         if (after.navigation != before.navigation) navigation = after.navigation
         if (after.homeSections != before.homeSections) homeSections = after.homeSections
+        if (after.homeShortcuts != before.homeShortcuts) homeShortcuts = after.homeShortcuts
         if (after.pullForPath != before.pullForPath) pullForPath = after.pullForPath
         after.currentSpace?.let { if (it != before.currentSpace) space = it }
     }

@@ -1,5 +1,6 @@
 package me.pallino.ui.notes
 
+import me.pallino.data.settings.HomeShortcut
 import me.pallino.data.settings.SettingsRepository
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -127,6 +128,8 @@ data class NoteUiState(
     val cursor: NoteCursor? = null,
     /** How the page shows the note, chosen on this phone or else written in, Live; null until it is read. */
     val mode: NoteMode? = null,
+    /** Home has a shortcut to it. */
+    val onHome: Boolean = false,
 )
 
 sealed interface NoteAction {
@@ -151,6 +154,8 @@ sealed interface NoteAction {
     /** The note is locked or opened for writing, or written in another way: kept, for the next time it opens. */
     data class ModeChanged(val mode: NoteMode) : NoteAction
     data class Archive(val archived: Boolean) : NoteAction
+    /** A shortcut to the note on Home, or not any more. */
+    data class KeptOnHome(val kept: Boolean) : NoteAction
     data class ProjectPicked(val project: ProjectId?) : NoteAction
     data class TodoToggled(val line: Int) : NoteAction
     data object Delete : NoteAction
@@ -275,7 +280,7 @@ class NoteViewModel(
     private data class Around(
         val review: Review, val places: List<String>, val similar: List<Pair<Note, Double>>, val templates: List<Note>,
         val longText: FromText?, val pictures: Map<String, Picture> = emptyMap(), val cursor: NoteCursor? = null,
-        val tags: List<String> = emptyList(), val chosen: Chosen? = null,
+        val tags: List<String> = emptyList(), val chosen: Chosen? = null, val onHome: Boolean = false,
     )
 
     /**
@@ -310,8 +315,8 @@ class NoteViewModel(
         pictures,
         cursor,
         spaceTags,
-        chosen,
-    ) { a, p, c, t, m -> a.copy(pictures = p, cursor = c, tags = t, chosen = m) }
+        combine(chosen, settings.observeSettings().map { HomeShortcut.Note(id) in it.homeShortcuts }.distinctUntilChanged(), ::Pair),
+    ) { a, p, c, t, (m, home) -> a.copy(pictures = p, cursor = c, tags = t, chosen = m, onHome = home) }
 
     val uiState: StateFlow<NoteUiState> = combine(
         theNote, tasks.observeTasks(), spaces.observeSpaces(), projects.observeProjects(), around,
@@ -324,7 +329,7 @@ class NoteViewModel(
             extracting = proposed.busy, extractingInCloud = proposed.busy && proposed.inCloud, extractionProblem = proposed.problem,
             extractionStale = proposed.source != null && proposed.source != note, placeNames = knownPlaces, pictures = a.pictures,
             // with no mode chosen for it, a note opens written in, rendered as it is typed
-            cursor = a.cursor, mode = a.chosen?.let { it.mode ?: NoteMode(locked = false) },
+            cursor = a.cursor, mode = a.chosen?.let { it.mode ?: NoteMode(locked = false) }, onHome = a.onHome,
         ).withText(note, long?.takeIf { it.note == note } ?: if (note.body.length <= READ_APART_CHARS) fromText(note) else null)
     }.flowOn(compute).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), NoteUiState())
 
@@ -409,6 +414,10 @@ class NoteViewModel(
                 notes.archive(id, action.archived)
                 if (action.archived) messages.show("$what archived", "Undo") { notes.archive(id, false) }
                 else messages.show("$what back in Notes")
+            }
+            is NoteAction.KeptOnHome -> appScope.launch {
+                settings.updateSettings { it.withShortcut(HomeShortcut.Note(id), action.kept) }
+                messages.show(if (action.kept) "On Home, among the shortcuts" else "Off Home")
             }
             is NoteAction.ProjectPicked -> afterSaving { n -> notes.update(n.copy(projectId = action.project)) }
             is NoteAction.TodoToggled -> afterSaving { notes.toggleTodo(id, action.line) }

@@ -57,8 +57,11 @@ import me.pallino.data.Space
 import me.pallino.data.Task
 import me.pallino.data.TaskId
 import me.pallino.data.settings.HomeSection
+import me.pallino.data.settings.HomeShortcut
 import me.pallino.logic.dateLabel
 import me.pallino.logic.firstDay
+import me.pallino.ui.common.DragHandle
+import me.pallino.ui.common.ReorderableColumn
 import me.pallino.ui.focus.FocusRow
 import me.pallino.ui.focus.FocusUiState
 import me.pallino.ui.focus.FocusViewModel
@@ -82,10 +85,8 @@ import me.pallino.ui.theme.container
 import me.pallino.ui.theme.main
 import me.pallino.ui.workspace.AddButton
 import me.pallino.ui.workspace.PathBar
-import me.pallino.ui.workspace.PathTarget
 import me.pallino.ui.workspace.ProfileButton
 import me.pallino.ui.workspace.Workspace
-import me.pallino.ui.workspace.WorkspaceSection
 import me.pallino.logic.noteDateLabel
 
 /** Home ([HomeViewModel]); the lifecycle boundary. */
@@ -95,16 +96,25 @@ fun HomeRoute(
     onOpenTask: (TaskId) -> Unit, onOpenNote: (NoteId) -> Unit,
     /** The review of today, on Focus. */
     onReview: () -> Unit,
+    /** The page with all of what a part of Home shows some of. */
+    onSeeAll: (HomeSection) -> Unit,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     // Focus's ranking is worked out only when Home shows some of it
     val focus = if (HomeSection.Pallino in state.sections || HomeSection.Focus in state.sections) focusModel.uiState.collectAsStateWithLifecycle().value else null
-    HomeScreen(state, viewModel::onAction, workspace, onNav, onOpenTask, onOpenNote, focus, onReview)
+    HomeScreen(
+        state, viewModel::onAction, workspace, onNav, onOpenTask, onOpenNote, focus, onReview,
+        onSeeAll = {
+            viewModel.onAction(HomeAction.AllAsked(it))
+            onSeeAll(it)
+        },
+    )
 }
 
 /**
- * Home, ~ in the path: the parts of it the user wants to see ([HomeSection]), some of [focus], what is overdue, today's tasks, the ones
- * coming up, the notes written last. The user's photo, beside the title, is Profile.
+ * Home, ~ in the path: the parts of it the user wants to see ([HomeSection]), in their order: the notes and folders opened
+ * often, some of [focus], what is overdue, today's tasks, the ones coming up, the notes written last. The title of each
+ * list leads to all of it ([onSeeAll]). The user's photo, beside the page's title, is Profile.
  */
 @Composable
 fun HomeScreen(
@@ -117,14 +127,21 @@ fun HomeScreen(
     /** Focus as it is on its own page; null when nothing of it is shown. */
     focus: FocusUiState? = null,
     onReview: () -> Unit = {},
+    onSeeAll: (HomeSection) -> Unit = {},
 ) {
     val list = rememberLazyListState()
     val again = rememberCoroutineScope()
     var choosing by rememberSaveable { mutableStateOf(false) }
-    if (choosing) HomeSectionsSheet(state.sections, { section, shown -> onAction(HomeAction.SectionShown(section, shown)) }) { choosing = false }
+    if (choosing) HomeSectionsSheet(
+        state.sections, { section, shown -> onAction(HomeAction.SectionShown(section, shown)) },
+        { from, to -> onAction(HomeAction.SectionMoved(from, to)) },
+    ) { choosing = false }
+    var editing by rememberSaveable { mutableStateOf(false) }
+    if (editing) ShortcutsSheet(
+        state.shortcuts, state.choices, { shortcut, kept -> onAction(HomeAction.ShortcutKept(shortcut, kept)) },
+        { from, to -> onAction(HomeAction.ShortcutMoved(from, to)) },
+    ) { editing = false }
     val spacesById = state.spaces.associateBy { it.id }
-    val openTasks = { workspace.onGo(PathTarget.Overview(WorkspaceSection.Tasks)) }
-    val openNotes = { workspace.onGo(PathTarget.Overview(WorkspaceSection.Notes)) }
     Box(Modifier.fillMaxSize().background(WorkspaceInk.Page)) {
         Column(Modifier.fillMaxSize()) {
             PathBar(workspace, emptyList())
@@ -145,9 +162,10 @@ fun HomeScreen(
                     }
                 }
                 if (state.isLoading) return@LazyColumn
-                fun tasks(section: HomeSection, look: HomeLook, some: HomeTasks, count: String, dated: Boolean, none: String?) {
-                    if (section !in state.sections || (some.count == 0 && none == null)) return
-                    item(key = section.key) { SectionHead(section.label, look, count, "Open Tasks", openTasks) }
+                fun head(section: HomeSection, count: String = "") = item(key = section.key) { SectionHead(section, count) { onSeeAll(section) } }
+                fun tasks(section: HomeSection, some: HomeTasks, count: String, dated: Boolean, none: String?) {
+                    if (some.count == 0 && none == null) return
+                    head(section, count)
                     if (some.count == 0) item(key = section.key + " none") { Nothing(none.orEmpty()) }
                     items(some.tasks, key = { section.key + it.id.value }) { t ->
                         spacesById[t.space]?.let { space ->
@@ -158,9 +176,9 @@ fun HomeScreen(
                         }
                     }
                 }
-                fun notes(section: HomeSection, look: HomeLook, some: List<NoteCardUi>, none: String?) {
-                    if (section !in state.sections || (some.isEmpty() && none == null)) return
-                    item(key = section.key) { SectionHead(section.label, look, "", "Open Notes", openNotes) }
+                fun notes(section: HomeSection, some: List<NoteCardUi>, none: String?) {
+                    if (some.isEmpty() && none == null) return
+                    head(section)
                     if (some.isEmpty()) item(key = section.key + " none") { Nothing(none.orEmpty()) }
                     items(some, key = { section.key + it.id.value }) { n ->
                         spacesById[n.space]?.let { space ->
@@ -174,32 +192,48 @@ fun HomeScreen(
                         }
                     }
                 }
-                if (focus != null && !focus.isLoading) {
-                    if (HomeSection.Pallino in state.sections) item(key = HomeSection.Pallino.key) {
-                        PallinoCard(focus.pallino, WorkspaceInk.header, forToday = focus.todayQueue.size, onReview = onReview, Modifier.padding(start = 12.dp, end = 12.dp, top = 12.dp))
+                fun shortcuts() {
+                    item(key = HomeSection.Shortcuts.key) {
+                        SectionHead(HomeSection.Shortcuts, "", action = if (state.shortcuts.isEmpty()) "Add" else "Edit") { editing = true }
                     }
-                    if (HomeSection.Focus in state.sections) {
-                        item(key = HomeSection.Focus.key) {
-                            SectionHead(HomeSection.Focus.label, HomeLook.Focus, "${focus.ranked.size} open", "Open Focus") {
-                                workspace.onGo(PathTarget.Overview(WorkspaceSection.Focus))
+                    if (state.shortcuts.isEmpty()) item(key = "shortcuts none") { Nothing("Keep here the notes and folders you open often.") }
+                    else item(key = "shortcuts all") {
+                        ShortcutIcons(state.shortcuts, onOpen = { s ->
+                            val note = s.shortcut as? HomeShortcut.Note
+                            if (note != null) onOpenNote(note.id) else s.folder?.let {
+                                onAction(HomeAction.FolderAsked(it))
+                                workspace.onGo(it)
                             }
-                        }
-                        if (focus.ranked.isEmpty()) item(key = "focus none") { Nothing("All done. Nothing needs you right now.") }
-                        itemsIndexed(focus.ranked.take(HOME_TASKS), key = { _, r -> HomeSection.Focus.key + r.task.id.value }) { i, r ->
-                            Box(Modifier.padding(horizontal = 12.dp)) {
-                                FocusRow(
-                                    i + 1, r.task, focus.spaceOf(r.task.space), focus.context.now,
-                                    onOpen = { onOpenTask(r.task.id) },
-                                ) { onAction(HomeAction.Toggled(r.task.id)) }
-                            }
+                        }) { editing = true }
+                    }
+                }
+                fun ranking(focus: FocusUiState) {
+                    head(HomeSection.Focus, "${focus.ranked.size} open")
+                    if (focus.ranked.isEmpty()) item(key = "focus none") { Nothing("All done. Nothing needs you right now.") }
+                    itemsIndexed(focus.ranked.take(HOME_SHOWN), key = { _, r -> HomeSection.Focus.key + r.task.id.value }) { i, r ->
+                        Box(Modifier.padding(horizontal = 12.dp)) {
+                            FocusRow(
+                                i + 1, r.task, focus.spaceOf(r.task.space), focus.context.now,
+                                onOpen = { onOpenTask(r.task.id) },
+                            ) { onAction(HomeAction.Toggled(r.task.id)) }
                         }
                     }
                 }
-                tasks(HomeSection.Overdue, HomeLook.Overdue, state.overdue, "${state.overdue.count}", dated = true, none = null)
-                tasks(HomeSection.Today, HomeLook.Today, state.due, "${state.due.count} open", dated = false, none = "Nothing due today.")
-                tasks(HomeSection.Next, HomeLook.Next, state.next, "${state.next.count}", dated = true, none = null)
-                notes(HomeSection.Recent, HomeLook.Recent, state.recent, none = "No notes yet. Write one from Add.")
-                notes(HomeSection.Unfinished, HomeLook.Unfinished, state.unfinished, none = null)
+                val ranked = focus?.takeIf { !it.isLoading }
+                state.sections.forEach { section ->
+                    when (section) {
+                        HomeSection.Pallino -> if (ranked != null) item(key = section.key) {
+                            PallinoCard(ranked.pallino, WorkspaceInk.header, forToday = ranked.todayQueue.size, onReview = onReview, Modifier.padding(start = 12.dp, end = 12.dp, top = 12.dp))
+                        }
+                        HomeSection.Shortcuts -> shortcuts()
+                        HomeSection.Focus -> if (ranked != null) ranking(ranked)
+                        HomeSection.Overdue -> tasks(section, state.overdue, "${state.overdue.count}", dated = true, none = null)
+                        HomeSection.Today -> tasks(section, state.due, "${state.due.count} open", dated = false, none = "Nothing due today.")
+                        HomeSection.Next -> tasks(section, state.next, "${state.next.count}", dated = true, none = null)
+                        HomeSection.Recent -> notes(section, state.recent, none = "No notes yet. Write one from Add.")
+                        HomeSection.Unfinished -> notes(section, state.unfinished, none = null)
+                    }
+                }
                 item(key = "choose") {
                     Box(Modifier.fillMaxWidth().padding(top = 24.dp), contentAlignment = Alignment.Center) {
                         Pill(onClick = { choosing = true }, background = Ink.Chip, height = 44.dp, startPad = 14.dp, endPad = 16.dp) {
@@ -226,6 +260,7 @@ fun HomeScreen(
 /** The icon of each part of Home, in the colour of the place it comes from; what is late in red. */
 private enum class HomeLook(val icon: ImageVector, private val colour: Color? = null) {
     Pallino(AppIcons.Sparkle, WorkspaceInk.HomeFolder),
+    Shortcuts(AppIcons.Star, WorkspaceInk.NotesFolder),
     Focus(AppIcons.Focus, WorkspaceInk.FocusFolder),
     Overdue(AppIcons.Warning),
     Today(AppIcons.CalSmall, WorkspaceInk.TasksFolder),
@@ -239,6 +274,7 @@ private enum class HomeLook(val icon: ImageVector, private val colour: Color? = 
 
 private fun lookOf(section: HomeSection): HomeLook = when (section) {
     HomeSection.Pallino -> HomeLook.Pallino
+    HomeSection.Shortcuts -> HomeLook.Shortcuts
     HomeSection.Focus -> HomeLook.Focus
     HomeSection.Overdue -> HomeLook.Overdue
     HomeSection.Today -> HomeLook.Today
@@ -252,61 +288,73 @@ private fun Nothing(text: String) = Text(
     text, color = Ink.Muted, fontSize = 14.sp, modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
 )
 
-/** Which parts of Home are there, one switch each. */
+/** Which parts of Home are there, one switch each: the ones shown first, in the order their handles give them. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun HomeSectionsSheet(shown: Set<HomeSection>, onChange: (HomeSection, Boolean) -> Unit, onDismiss: () -> Unit) {
+private fun HomeSectionsSheet(
+    shown: List<HomeSection>, onChange: (HomeSection, Boolean) -> Unit, onMove: (from: Int, to: Int) -> Unit, onDismiss: () -> Unit,
+) {
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = Ink.Elevated) {
-        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(start = 20.dp, end = 20.dp, bottom = 20.dp)) {
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(start = 20.dp, end = 12.dp, bottom = 20.dp)) {
             Text("Home shows", color = Ink.Text, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(bottom = 8.dp).semantics { heading() })
-            HomeSection.entries.forEach { section ->
-                val on = section in shown
-                val look = lookOf(section)
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
-                        .toggleable(on, role = Role.Switch) { onChange(section, it) }
-                        .heightIn(min = 64.dp)
-                        .padding(horizontal = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(14.dp),
-                ) {
-                    Icon(look.icon, null, tint = look.tint, modifier = Modifier.size(24.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(section.label, color = Ink.Text, fontSize = 15.5.sp, fontWeight = FontWeight.Medium)
-                        Text(section.detail, color = Ink.Muted, fontSize = 13.sp)
-                    }
-                    Switch(checked = on, onCheckedChange = null, colors = SwitchDefaults.colors(checkedTrackColor = Ink.Accent, checkedThumbColor = Ink.OnAccent))
-                }
+            ReorderableColumn(shown, onMove) { section, modifier, handle ->
+                SectionRow(section, true, modifier, { onChange(section, it) }) { DragHandle(section.label, handle) }
+            }
+            HomeSection.entries.filter { it !in shown }.forEach { section ->
+                // its switch under the others'
+                SectionRow(section, false, Modifier, { onChange(section, it) }) { Box(Modifier.size(width = 44.dp, height = 56.dp)) }
             }
         }
     }
 }
 
-/** A part of Home: its icon and [title], how many ([count]), and on the right the way to all of it ([open]). */
 @Composable
-private fun SectionHead(title: String, look: HomeLook, count: String, open: String, onOpen: () -> Unit) {
-    Column(Modifier.padding(start = 20.dp, end = 12.dp, top = 24.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+private fun SectionRow(section: HomeSection, on: Boolean, modifier: Modifier, onChange: (Boolean) -> Unit, end: @Composable () -> Unit) {
+    val look = lookOf(section)
+    Row(modifier.fillMaxWidth().background(Ink.Elevated, RoundedCornerShape(12.dp)), verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            Modifier
+                .weight(1f)
+                .clip(RoundedCornerShape(12.dp))
+                .toggleable(on, role = Role.Switch, onValueChange = onChange)
+                .heightIn(min = 64.dp)
+                .padding(horizontal = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Icon(look.icon, null, tint = look.tint, modifier = Modifier.size(24.dp))
+            Column(Modifier.weight(1f)) {
+                Text(section.label, color = Ink.Text, fontSize = 15.5.sp, fontWeight = FontWeight.Medium)
+                Text(section.detail, color = Ink.Muted, fontSize = 13.sp, lineHeight = 17.sp)
+            }
+            Switch(checked = on, onCheckedChange = null, colors = SwitchDefaults.colors(checkedTrackColor = Ink.Accent, checkedThumbColor = Ink.OnAccent))
+        }
+        end()
+    }
+}
+
+/** The title of a part of Home: its icon, how many there are ([count]) and an arrow, for all of it leads there; or an [action] on it. */
+@Composable
+private fun SectionHead(section: HomeSection, count: String, action: String? = null, onClick: () -> Unit) {
+    val look = lookOf(section)
+    Column(Modifier.padding(start = 12.dp, end = 12.dp, top = 20.dp)) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(10.dp))
+                .clickable(role = Role.Button, onClickLabel = if (action == null) "See all" else "$action shortcuts", onClick = onClick)
+                .heightIn(min = 44.dp)
+                .padding(horizontal = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             Icon(look.icon, null, tint = look.tint, modifier = Modifier.padding(end = 8.dp).size(20.dp))
-            Text(title, color = Ink.Text, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.semantics { heading() })
+            Text(section.label, color = Ink.Text, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.semantics { heading() })
             if (count.isNotEmpty()) Text(count, color = Ink.Muted, fontSize = 13.sp, modifier = Modifier.padding(start = 8.dp))
             Box(Modifier.weight(1f))
-            Row(
-                Modifier
-                    .clip(RoundedCornerShape(8.dp))
-                    .clickable(role = Role.Button, onClick = onOpen)
-                    .heightIn(min = 40.dp)
-                    .padding(horizontal = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(2.dp),
-            ) {
-                Text(open, color = Ink.Muted, fontSize = 13.5.sp, fontWeight = FontWeight.Medium)
-                Icon(AppIcons.ChevronRight, null, tint = Ink.Muted, modifier = Modifier.size(16.dp))
-            }
+            if (action != null) Text(action, color = Ink.Muted, fontSize = 13.5.sp, fontWeight = FontWeight.Medium)
+            else Icon(AppIcons.ChevronRight, null, tint = Ink.Muted, modifier = Modifier.size(20.dp))
         }
-        Box(Modifier.padding(top = 6.dp, end = 8.dp).fillMaxWidth().height(1.dp).background(WorkspaceInk.Line))
+        Box(Modifier.padding(horizontal = 8.dp).fillMaxWidth().height(1.dp).background(WorkspaceInk.Line))
     }
 }
 

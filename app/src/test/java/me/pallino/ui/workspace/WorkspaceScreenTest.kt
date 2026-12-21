@@ -13,10 +13,12 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasNoClickAction
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
-import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -24,6 +26,8 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import me.pallino.data.NavigationPreferences
+import me.pallino.data.NoteId
+import me.pallino.data.notes.NoteHeader
 import me.pallino.data.PERSONAL
 import me.pallino.data.Project
 import me.pallino.data.ProjectId
@@ -33,6 +37,7 @@ import me.pallino.ui.common.pullDown
 import me.pallino.data.Task
 import me.pallino.data.UNIVERSITY
 import me.pallino.data.settings.HomeSection
+import me.pallino.data.settings.HomeShortcut
 import me.pallino.data.tid
 import me.pallino.logic.NO_PROJECT
 import me.pallino.logic.Bucket
@@ -43,6 +48,7 @@ import me.pallino.ui.home.HomeAction
 import me.pallino.ui.home.HomeScreen
 import me.pallino.ui.home.HomeTasks
 import me.pallino.ui.home.HomeUiState
+import me.pallino.ui.home.shortcutChoices
 import me.pallino.ui.menu.MenuCount
 import me.pallino.ui.menu.MenuProject
 import me.pallino.ui.menu.MenuSpace
@@ -50,6 +56,7 @@ import me.pallino.ui.menu.SideMenuUiState
 import me.pallino.ui.spaces.SpacesScreen
 import me.pallino.ui.theme.PallinoTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -173,17 +180,21 @@ class WorkspaceScreenTest {
         val toggled = mutableListOf<HomeAction>()
         val day = LocalDate.of(2026, 11, 4)
         val state = HomeUiState(
-            isLoading = false, today = day, sections = setOf(HomeSection.Overdue, HomeSection.Today),
+            isLoading = false, today = day, sections = listOf(HomeSection.Today, HomeSection.Overdue),
             overdue = HomeTasks(listOf(Task(tid(2), UNIVERSITY, "Return the books", day = day.minusDays(2))), 1),
             due = HomeTasks(listOf(Task(tid(1), UNIVERSITY, "Submit the assignment", day = day, time = "9:00 PM")), 1),
             next = HomeTasks(listOf(Task(tid(3), UNIVERSITY, "Not wanted here", day = day.plusDays(1))), 1), spaces = listOf(university, personal),
         )
-        rule.setContent { PallinoTheme { HomeScreen(state, toggled::add, workspace, {}, {}, {}) } }
+        val all = mutableListOf<HomeSection>()
+        rule.setContent { PallinoTheme { HomeScreen(state, toggled::add, workspace, {}, {}, {}, onSeeAll = all::add) } }
         rule.onNodeWithText("Mon 2 Nov").assertExists() // since when it is overdue
         rule.onAllNodesWithText("Not wanted here").assertCountEquals(0)
         rule.onAllNodesWithText("Recent notes").assertCountEquals(0)
-        rule.onAllNodesWithText("Open Tasks").onFirst().performClick()
-        assertEquals(listOf<PathTarget>(PathTarget.Overview(WorkspaceSection.Tasks)), went)
+        // in the order chosen, each title leading to all there is
+        val today = rule.onNode(hasClickLabel("See all") and hasText("Today")).fetchSemanticsNode().boundsInRoot.top
+        assertTrue(today < rule.onNode(hasClickLabel("See all") and hasText("Overdue")).fetchSemanticsNode().boundsInRoot.top)
+        rule.onNode(hasClickLabel("See all") and hasText("Overdue")).performClick()
+        assertEquals(listOf(HomeSection.Overdue), all)
         rule.onNodeWithContentDescription("Complete: Submit the assignment").performClick()
         assertEquals(listOf<HomeAction>(HomeAction.Toggled(tid(1))), toggled)
         rule.onNodeWithContentDescription("Add").performClick()
@@ -193,6 +204,45 @@ class WorkspaceScreenTest {
         rule.onNodeWithText("Choose what to show").performClick()
         rule.onNodeWithText("Recent notes").performClick()
         assertEquals(listOf<HomeAction>(HomeAction.SectionShown(HomeSection.Recent, true)), toggled)
+        // those shown can change places
+        toggled.clear()
+        rule.onNodeWithContentDescription("Drag Today to move it").performTouchInput {
+            down(center)
+            repeat(12) { moveBy(Offset(0f, 10f)) }
+            up()
+        }
+        rule.waitForIdle()
+        assertEquals(listOf<HomeAction>(HomeAction.SectionMoved(0, 1)), toggled)
+    }
+
+    @Test fun homeOpensItsShortcutsAndTheyAreChosenByName() {
+        val done = mutableListOf<HomeAction>()
+        val opened = mutableListOf<NoteId>()
+        val notes = listOf("Reading list", "Packing list").mapIndexed { i, t -> NoteHeader(NoteId("n$i"), UNIVERSITY, t) }
+        val choices = shortcutChoices(listOf(university, personal), listOf(thesis), notes)
+        var state by mutableStateOf(HomeUiState(isLoading = false, today = LocalDate.of(2026, 11, 4), sections = listOf(HomeSection.Shortcuts), choices = choices))
+        rule.setContent { PallinoTheme { HomeScreen(state, done::add, workspace, {}, {}, opened::add) } }
+        // none yet: the title adds one
+        rule.onNode(hasClickLabel("Add shortcuts")).performClick()
+        rule.onNodeWithContentDescription("Note or folder").assertIsNotFocused()
+        rule.onNodeWithContentDescription("Note or folder").performTextInput("thesis")
+        rule.onNodeWithContentDescription("Thesis, tasks/University").performClick()
+        val folder = HomeShortcut.Project(ProjectId("thesis"), notes = false)
+        assertEquals(listOf<HomeAction>(HomeAction.ShortcutKept(folder, true)), done)
+        rule.onNodeWithContentDescription("Note or folder").performTextReplacement("")
+        state = state.copy(shortcuts = listOf(choices.first { it.shortcut == folder }, choices.first()))
+        rule.waitForIdle()
+        done.clear()
+        rule.onNodeWithContentDescription("Remove Reading list").performClick()
+        assertEquals(listOf<HomeAction>(HomeAction.ShortcutKept(HomeShortcut.Note(NoteId("n0")), false)), done)
+        rule.runOnIdle { state = state.copy(choices = emptyList()) }
+        // on the page, one tap away
+        rule.onNode(hasContentDescription("Thesis, tasks/University") and hasClickAction()).performClick()
+        val opens = PathTarget.Overview(WorkspaceSection.Tasks, UNIVERSITY, "thesis")
+        assertEquals(listOf<PathTarget>(opens), went)
+        assertEquals(HomeAction.FolderAsked(opens), done.last())
+        rule.onNode(hasContentDescription("Reading list, notes/University/Loose") and hasClickAction()).performClick()
+        assertEquals(listOf(NoteId("n0")), opened)
     }
 
     @Test fun homeCanHaveFocussRankingAndPallinosReview() {
@@ -203,15 +253,16 @@ class WorkspaceScreenTest {
             todayQueue = listOf(Ranked(task, 9, listOf("Overdue"), Bucket.Now)), context = FocusContext(now = now),
         )
         var reviews = 0
-        val state = HomeUiState(isLoading = false, today = LocalDate.of(2026, 11, 4), sections = setOf(HomeSection.Pallino, HomeSection.Focus), spaces = listOf(university))
-        rule.setContent { PallinoTheme { HomeScreen(state, {}, workspace, {}, {}, {}, focus) { reviews++ } } }
+        val state = HomeUiState(isLoading = false, today = LocalDate.of(2026, 11, 4), sections = listOf(HomeSection.Pallino, HomeSection.Focus), spaces = listOf(university))
+        val all = mutableListOf<HomeSection>()
+        rule.setContent { PallinoTheme { HomeScreen(state, {}, workspace, {}, {}, {}, focus, { reviews++ }, all::add) } }
         rule.onNodeWithText("Submit the assignment").assertExists()
         // why it is first, in icons: where, how urgent and since when; the words are on its page
         rule.onNodeWithContentDescription("University").assertExists()
         rule.onNodeWithText("Mon 2 Nov").assertExists()
         rule.onAllNodesWithText("Overdue").assertCountEquals(0)
-        rule.onNodeWithText("Open Focus").performClick()
-        assertEquals(listOf<PathTarget>(PathTarget.Overview(WorkspaceSection.Focus)), went)
+        rule.onNode(hasClickLabel("See all") and hasText("Focus")).performClick()
+        assertEquals(listOf(HomeSection.Focus), all)
         rule.onNodeWithText("Review today").performClick()
         assertEquals(1, reviews)
     }

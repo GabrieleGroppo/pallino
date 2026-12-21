@@ -987,6 +987,15 @@ fun NoteDetailScreen(
                                 if (!note.archived) onBack()
                             },
                         )
+                        // what is put away isn't on Home
+                        if (!note.isTemplate && !note.archived) DropdownMenuItem(
+                            text = { Text(if (state.onHome) "Remove from Home" else "Add to Home", color = Ink.Text) },
+                            leadingIcon = { Icon(AppIcons.Star, null, tint = Ink.Muted, modifier = Modifier.size(20.dp)) },
+                            onClick = {
+                                moreMenu = false
+                                onAction(NoteAction.KeptOnHome(!state.onHome))
+                            },
+                        )
                         if (!note.isTemplate) HorizontalDivider(color = Ink.Line)
                         // how the note is shown: read (the lock), written rendered, written as Markdown
                         listOf(

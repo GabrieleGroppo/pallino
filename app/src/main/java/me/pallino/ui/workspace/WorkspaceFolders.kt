@@ -1,5 +1,7 @@
 package me.pallino.ui.workspace
 
+import androidx.compose.ui.graphics.vector.ImageVector
+import me.pallino.data.Space
 import me.pallino.data.SpaceId
 import me.pallino.logic.NO_PROJECT
 import me.pallino.ui.AppIcons
@@ -14,6 +16,13 @@ fun folderDetail(section: WorkspaceSection, count: MenuCount): String {
     val n = count.of(section.counts)
     return if (section == WorkspaceSection.Notes) "$n ${if (n == 1) "note" else "notes"}"
     else "$n open ${if (n == 1) "task" else "tasks"}"
+}
+
+/** What is drawn on the folder of a [space], or in it of a [project] (its [icon]) or Loose. */
+fun folderIcon(space: Space, project: String?, icon: String?): ImageVector? = when (project) {
+    null -> SpaceShapes.of(space.palette).fill
+    NO_PROJECT -> AppIcons.Inbox
+    else -> ProjectIcons.onFolder(icon.orEmpty())
 }
 
 /**

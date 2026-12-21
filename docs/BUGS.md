@@ -14,8 +14,11 @@ Quello che resta aperto dopo il passaggio al percorso (`~ / tasks / University`)
 **Da correggere prima di unire a `dev`**
 
 - **C1. Task doppie in Home.** Con *Focus* e *Overdue* accesi la stessa task compare in entrambe le sezioni ("Submit
-  Machine Learning assignment"). *Overdue* esclude solo quelle di oggi (`HomeViewModel.kt:102`). Direzione: togliere da
+  Machine Learning assignment"). *Overdue* esclude solo quelle di oggi (`HomeViewModel.state`). Direzione: togliere da
   *Overdue* quelle che Focus mostra già.
+- **C11. Due conti diversi in Home.** Pallino dice "11 tasks overdue", la lista *Overdue* 14: Focus lascia fuori le task
+  assegnate ad altri e quelle con sotto-task aperte (`FocusViewModel.uiState`), Home le conta tutte. Da decidere insieme
+  a C1 quale regola vale per entrambe.
 - **C2. "Back to Focus" nel Pomodoro.** Il pulsante in alto ha ancora questa etichetta per TalkBack
   (`PomodoroScreen.kt:152`), ma ora torna alla pagina da cui si è aperto `~/pomodoro`.
 - **C3. Documentazione indietro.** `docs/FEATURES.md` descrive ancora il menù laterale con ☰ (righe 687–743), le note

@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -32,6 +33,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -231,7 +233,7 @@ private fun CrumbView(crumb: Crumb, last: Boolean, c: PathInk, onClick: (() -> U
 
 /** The icon of one of Pallino's places, white on a small tile of its colour. */
 @Composable
-private fun PlaceTile(place: PathTarget, size: Dp = PlaceTile) {
+internal fun PlaceTile(place: PathTarget, size: Dp = PlaceTile) {
     val (icon, colour) = lookOf(place)
     Box(Modifier.size(size).background(colour, RoundedCornerShape(size * 0.3f)), contentAlignment = Alignment.Center) {
         Icon(icon, null, tint = Color.White, modifier = Modifier.size(size * 0.62f))
@@ -271,31 +273,13 @@ internal fun GoToFolderSheet(
     val here = remember(folders, from) { folderPaths(folders, from) }
     val shown = remember(here, query) { here.matching(query).ifEmpty { folderPaths(folders).matching(query) } }
     val (places, own) = shown.partition { it.system }
+    // other words, another list: from its top, not from what was there and still is
+    val list = rememberLazyListState()
+    LaunchedEffect(query) { list.scrollToItem(0) }
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = Ink.Elevated) {
         Column(Modifier.fillMaxWidth().navigationBarsPadding().imePadding().padding(start = 20.dp, end = 20.dp, bottom = 16.dp)) {
-            val shape = RoundedCornerShape(14.dp)
-            Row(
-                Modifier.fillMaxWidth().height(50.dp).clip(shape).background(Ink.Surface).border(1.dp, Ink.Outline, shape).padding(horizontal = 16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text("~/", color = Ink.Muted, fontSize = 18.sp, fontFamily = CodeFamily)
-                BasicTextField(
-                    query, { query = it },
-                    singleLine = true,
-                    textStyle = TextStyle(color = Ink.Text, fontSize = 18.sp, fontFamily = CodeFamily),
-                    cursorBrush = SolidColor(Ink.Text),
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
-                    keyboardActions = KeyboardActions(onGo = { shown.firstOrNull()?.let { onGo(it.target) } }),
-                    modifier = Modifier.weight(1f).semantics { contentDescription = "Folder path" },
-                    decorationBox = { inner ->
-                        Box {
-                            if (query.isEmpty()) Text("Go to folder…", color = Ink.Muted, fontSize = 17.sp, modifier = Modifier.padding(start = 6.dp))
-                            inner()
-                        }
-                    },
-                )
-            }
-            LazyColumn(Modifier.fillMaxWidth().heightIn(max = 460.dp), contentPadding = PaddingValues(top = 4.dp, bottom = 8.dp)) {
+            PathField(query, { query = it }, hint = "Go to folder…", label = "Folder path") { shown.firstOrNull()?.let { onGo(it.target) } }
+            LazyColumn(Modifier.fillMaxWidth().heightIn(max = 460.dp), list, contentPadding = PaddingValues(top = 4.dp, bottom = 8.dp)) {
                 if (shown.isEmpty()) item {
                     Text("No folder by that name.", color = Ink.Muted, fontSize = 14.sp, modifier = Modifier.padding(vertical = 16.dp))
                 }
@@ -316,8 +300,35 @@ internal fun GoToFolderSheet(
     }
 }
 
+/** Where a folder, or what is in one, is written by its path or a part of it; [onGo] when the keyboard says so. */
 @Composable
-private fun SheetHead(name: String) = Text(
+internal fun PathField(query: String, onChange: (String) -> Unit, hint: String, label: String, onGo: () -> Unit) {
+    val shape = RoundedCornerShape(14.dp)
+    Row(
+        Modifier.fillMaxWidth().height(50.dp).clip(shape).background(Ink.Surface).border(1.dp, Ink.Outline, shape).padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text("~/", color = Ink.Muted, fontSize = 18.sp, fontFamily = CodeFamily)
+        BasicTextField(
+            query, onChange,
+            singleLine = true,
+            textStyle = TextStyle(color = Ink.Text, fontSize = 18.sp, fontFamily = CodeFamily),
+            cursorBrush = SolidColor(Ink.Text),
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
+            keyboardActions = KeyboardActions(onGo = { onGo() }),
+            modifier = Modifier.weight(1f).semantics { contentDescription = label },
+            decorationBox = { inner ->
+                Box {
+                    if (query.isEmpty()) Text(hint, color = Ink.Muted, fontSize = 17.sp, maxLines = 1, modifier = Modifier.padding(start = 6.dp))
+                    inner()
+                }
+            },
+        )
+    }
+}
+
+@Composable
+internal fun SheetHead(name: String) = Text(
     name, color = Ink.Muted, fontSize = 13.sp, fontWeight = FontWeight.Bold,
     modifier = Modifier.padding(top = 10.dp, bottom = 2.dp).semantics { heading() },
 )
@@ -358,11 +369,6 @@ private const val PLACES_IN_ROW = 5
 private fun OwnFolder(f: FolderPath, onClick: () -> Unit) {
     val space = f.space ?: return
     val target = f.target as? PathTarget.Overview
-    val icon = when {
-        target?.project == null -> SpaceShapes.of(space.palette).fill
-        f.icon == null -> AppIcons.Inbox
-        else -> ProjectIcons.onFolder(f.icon)
-    }
     Row(
         Modifier
             .fillMaxWidth()
@@ -375,7 +381,7 @@ private fun OwnFolder(f: FolderPath, onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        FolderGlyph(space.main, icon, size = 21.dp)
+        FolderGlyph(space.main, folderIcon(space, target?.project, f.icon), size = 21.dp)
         Text(f.name, color = space.ink, fontSize = 14.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
         Text(f.path.substringBeforeLast('/') + "/", color = Ink.Muted, fontSize = 11.5.sp, fontFamily = CodeFamily, maxLines = 1)
     }

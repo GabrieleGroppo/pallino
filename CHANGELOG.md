@@ -28,7 +28,10 @@ Tests, docs, refactors and CI get no line.
 
 - Home (`~`) shows what you choose of the tasks and notes of every space: what is overdue, today's tasks, the ones coming
   up, the notes written last and the ones with items still to tick. Focus's ranking and Pallino with the review of today
-  can be added too.
+  can be added too. Drag them to put them in order; each list has three at most, and its title opens all of it in Tasks
+  or Notes, already filtered.
+- Shortcuts on Home: the notes, spaces and projects you open often, as icons a tap away. Choose them from Home, or a note
+  from its menu (Add to Home). They are kept on this phone and in its backups.
 - Spaces (`~/spaces`) lists every space; drag one by its handle to change their order.
 - Tasks has a view of what is overdue, one tap away.
 

@@ -2,6 +2,7 @@ package me.pallino.data
 
 import me.pallino.data.settings.AppTheme
 import me.pallino.data.settings.HomeSection
+import me.pallino.data.settings.HomeShortcut
 import me.pallino.data.ai.AiStep
 import me.pallino.data.projects.MAX_PROJECTS
 import me.pallino.data.spaces.MAX_PEOPLE
@@ -323,14 +324,24 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
             persistence?.setSetting("timelineShowAll", v.toString())
         }
 
-    private var homeSectionsState: Set<HomeSection> = HomeSection.Default
+    private var homeSectionsState: List<HomeSection> = HomeSection.Default
 
-    /** What Home shows. */
-    var homeSections: Set<HomeSection>
+    /** What Home shows, from the top. */
+    var homeSections: List<HomeSection>
         get() = homeSectionsState
         set(v) {
             homeSectionsState = v
             persistence?.setSetting("homeSections", HomeSection.encode(v))
+        }
+
+    private var homeShortcutsState: List<HomeShortcut> = emptyList()
+
+    /** The notes and folders kept on Home. */
+    var homeShortcuts: List<HomeShortcut>
+        get() = homeShortcutsState
+        set(v) {
+            homeShortcutsState = v
+            persistence?.setSetting("homeShortcuts", HomeShortcut.encode(v))
         }
 
     private var timelineCalendarsState: Set<CalendarId> = emptySet()
@@ -697,6 +708,7 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
         timelineShowAllState = get("timelineShowAll") == "true"
         timelineCalendarsState = readCalendars(get("timelineCalendars"))
         homeSectionsState = HomeSection.read(get("homeSections"))
+        homeShortcutsState = HomeShortcut.read(get("homeShortcuts"))
         othersTasksState = get("othersTasks") == "true"
         // Pallino in extra high colour, chosen before themes took the colour, is Fireworks
         appThemeState = AppTheme.read(get("appTheme"), materialYou = get("materialYou") == "true", colour = get("colour"))
@@ -781,6 +793,7 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
         put("timelineShowAll", timelineShowAllState.toString())
         put("timelineCalendars", encodeCalendars(timelineCalendarsState))
         put("homeSections", HomeSection.encode(homeSectionsState))
+        put("homeShortcuts", HomeShortcut.encode(homeShortcutsState))
         put("othersTasks", othersTasksState.toString())
         put("appTheme", appThemeState.key)
         put("materialYou", (appThemeState == AppTheme.MaterialYou).toString())

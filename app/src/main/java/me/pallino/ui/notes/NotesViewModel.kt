@@ -122,6 +122,8 @@ sealed interface NotesAction {
     data object ArchiveSelected : NotesAction
     /** Browses the notes as folders, or shows all those of this folder and the ones inside it together. */
     data class FoldersShown(val shown: Boolean) : NotesAction
+    /** All the notes of every space together, whatever folder was shown: Home's way to them. */
+    data object EveryNoteShown : NotesAction
     data object DeleteSelected : NotesAction
 }
 
@@ -267,6 +269,7 @@ class NotesViewModel(
                 messages.show(noteCount(ids.size) + if (archived) " archived" else " back in Notes", "Undo") { notes.archive(ids, !archived) }
             }
             is NotesAction.FoldersShown -> saved[ALL_TOGETHER] = if (action.shown) null else state.space?.id?.value ?: ALL_SPACES
+            NotesAction.EveryNoteShown -> saved[ALL_TOGETHER] = ALL_SPACES
             NotesAction.DeleteSelected -> onSelected { ids ->
                 val entries = notes.delete(ids)
                 messages.show(noteCount(ids.size) + " deleted", "Undo") { if (trash.restore(entries) > 0) messages.show("Put back") }
