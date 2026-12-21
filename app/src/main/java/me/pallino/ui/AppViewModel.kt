@@ -17,7 +17,6 @@ import me.pallino.data.TaskId
 import me.pallino.data.ThemeMode
 import me.pallino.data.notes.NoteRepository
 import me.pallino.data.settings.NoteFont
-import me.pallino.data.settings.ColourMode
 import me.pallino.data.settings.SettingsRepository
 import me.pallino.data.tasks.TaskRepository
 import me.pallino.data.time.TodayRepository
@@ -37,7 +36,6 @@ data class AppUiState(
     /** Someone has said who they are; until then the welcome screen. */
     val hasUser: Boolean = false,
     val theme: ThemeMode = ThemeMode.System,
-    val colour: ColourMode = ColourMode.Default,
     val appTheme: AppTheme = AppTheme.Default,
     val noteFont: NoteFont = NoteFont.Default,
     /** A pull down at the top of a page opens Search (Profile → Navigation). */
@@ -63,7 +61,7 @@ class AppViewModel(
         combine(tasks.observeTasks(), settings.observeSettings(), today.observeToday()) { t, s, day ->
             val now = LocalDateTime.now(clock)
             AppUiState(
-                isLoading = false, hasUser = s.hasUser, theme = s.theme, colour = s.colour, appTheme = s.appTheme, noteFont = s.noteFont,
+                isLoading = false, hasUser = s.hasUser, theme = s.theme, appTheme = s.appTheme, noteFont = s.noteFont,
                 pullForPath = s.pullForPath,
                 needsNotifications = s.hasUser && alarms(t, day, s.reminderLead, s.summaryAt, s.eveningAt).any { it.at.isAfter(now) },
                 firstTab = s.navigation.first,

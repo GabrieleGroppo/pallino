@@ -943,11 +943,10 @@ fun NoteDetailScreen(
     val stillEditing by rememberUpdatedState(editing)
     DisposableEffect(noteId) { onDispose { if (stillEditing) onAction(NoteAction.FinishedEditing) } }
 
-    // the note on the neutral grey; in Fireworks all of it, its top row too, on a soft gradient of its space's tint
-    val h = c.noteHeader
-    val bar = c.noteBarHeader
+    // the note, its top row too, on the neutral grey
+    val h = c.header
     Box(Modifier.fillMaxSize()) {
-        Column(Modifier.fillMaxSize().background(c.noteBackground)) {
+        Column(Modifier.fillMaxSize().background(h.bg)) {
             Row(
                 Modifier
                     .statusBarsPadding()
@@ -955,10 +954,10 @@ fun NoteDetailScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                RoundIconButton(AppIcons.Back, "Back", onBack, background = bar.fill, tint = bar.fg)
-                Pill(onClick = null, background = bar.fill, height = 36.dp, startPad = 12.dp, endPad = 14.dp) {
-                    Box(Modifier.size(8.dp).background(bar.accent, RoundedCornerShape(4.dp)))
-                    Text(c.name + if (note.isTemplate) " · Template" else if (note.archived) " · Archived" else "", color = bar.title, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                RoundIconButton(AppIcons.Back, "Back", onBack, background = h.fill, tint = h.fg)
+                Pill(onClick = null, background = h.fill, height = 36.dp, startPad = 12.dp, endPad = 14.dp) {
+                    Box(Modifier.size(8.dp).background(h.accent, RoundedCornerShape(4.dp)))
+                    Text(c.name + if (note.isTemplate) " · Template" else if (note.archived) " · Archived" else "", color = h.title, fontSize = 14.sp, fontWeight = FontWeight.Medium)
                 }
                 Spacer(Modifier.weight(1f))
                 // locked, the note is only read: nothing written by a tap that meant to scroll
@@ -966,15 +965,15 @@ fun NoteDetailScreen(
                     if (editing) AppIcons.Unlock else AppIcons.Lock,
                     if (editing) "Lock: read only" else "Unlock to write",
                     { choose(locked = editing) },
-                    background = if (editing) bar.fill else bar.strong,
-                    tint = if (editing) bar.fg else bar.onStrong,
+                    background = if (editing) h.fill else h.strong,
+                    tint = if (editing) h.fg else h.onStrong,
                 )
                 val what = if (note.isTemplate) "Template" else "Note"
                 Box {
                     RoundIconButton(AppIcons.More, "More: export, delete", {
                         if (editing) settle()
                         moreMenu = true
-                    }, background = bar.fill, tint = bar.fg)
+                    }, background = h.fill, tint = h.fg)
                     DropdownMenu(expanded = moreMenu, onDismissRequest = { moreMenu = false }, containerColor = Ink.Elevated, shape = RoundedCornerShape(16.dp)) {
                         val current = { state.note }
                         if (!note.isTemplate) DropdownMenuItem(
@@ -1653,12 +1652,12 @@ private fun MergeSheet(current: Note, other: Note, space: Space, onDismiss: () -
                 Modifier
                     .fillMaxWidth()
                     .heightIn(max = 260.dp)
-                    .background(c.noteBackground, RoundedCornerShape(18.dp))
+                    .background(c.header.bg, RoundedCornerShape(18.dp))
                     .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 // as the open note: its text, with no title over it
-                NotePreview(merged.body, c.noteHeader, Modifier.heightIn(max = 200.dp)) {}
+                NotePreview(merged.body, c.header, Modifier.heightIn(max = 200.dp)) {}
             }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Pill(onClick = onDismiss, background = Ink.Chip, height = 52.dp, modifier = Modifier.weight(1f)) {

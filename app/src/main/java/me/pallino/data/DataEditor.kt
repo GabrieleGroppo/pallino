@@ -35,7 +35,6 @@ import java.time.ZonedDateTime
 import me.pallino.data.settings.DayParts
 import me.pallino.data.settings.PomodoroLengths
 import me.pallino.data.settings.NoteFont
-import me.pallino.data.settings.ColourMode
 import me.pallino.data.settings.NotesLayout
 import me.pallino.data.settings.QuickToggleOrder
 import me.pallino.data.settings.SavedNoteFilters
@@ -302,9 +301,6 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
 
     private var legacyNameState: String? = null
 
-    /** How much of the spaces' colours the app shows: as its theme does (Fireworks, all of them). */
-    val colour: ColourMode get() = appThemeState.colour
-
 
     private var notesLayoutState = NotesLayout.Default
 
@@ -376,8 +372,8 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
     private var appThemeState = AppTheme.Default
 
     /**
-     * The theme ([AppTheme]); the UI applies it. "materialYou", and the colour ("colour", "lowColour") it shows, are
-     * still written, for the versions before themes.
+     * The theme ([AppTheme]); the UI applies it. "materialYou", and the low colour ("colour", "lowColour"), are still
+     * written, for the versions before themes.
      */
     var appTheme: AppTheme
         get() = appThemeState
@@ -385,8 +381,8 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
             appThemeState = v
             persistence?.setSetting("appTheme", v.key)
             persistence?.setSetting("materialYou", (v == AppTheme.MaterialYou).toString())
-            persistence?.setSetting("colour", v.colour.key)
-            persistence?.setSetting("lowColour", (v.colour == ColourMode.Low).toString())
+            persistence?.setSetting("colour", LOW_COLOUR)
+            persistence?.setSetting("lowColour", "true")
         }
 
     /**
@@ -715,8 +711,7 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
         homeSectionsState = HomeSection.read(get("homeSections"))
         homeShortcutsState = HomeShortcut.read(get("homeShortcuts"))
         othersTasksState = get("othersTasks") == "true"
-        // Pallino in extra high colour, chosen before themes took the colour, is Fireworks
-        appThemeState = AppTheme.read(get("appTheme"), materialYou = get("materialYou") == "true", colour = get("colour"))
+        appThemeState = AppTheme.read(get("appTheme"), materialYou = get("materialYou") == "true")
         noteFontState = NoteFont.read(get("noteFont"))
         reminderLeadState = get("reminderLead").let { if (it == "off") null else it?.toIntOrNull() ?: 0 }
         summaryAtState = get("summary")?.let { runCatching { LocalTime.parse(it) }.getOrNull() }
@@ -793,8 +788,8 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
         put("shortcutTiles", showShortcutTilesState.toString())
         put("quickToggleOrder", quickToggleOrderState.encode())
         put("theme", themeState.name.lowercase())
-        put("colour", appThemeState.colour.key)
-        put("lowColour", (appThemeState.colour == ColourMode.Low).toString())
+        put("colour", LOW_COLOUR)
+        put("lowColour", "true")
         put("notesLayout", notesLayoutState.key)
         put("timelineShowAll", timelineShowAllState.toString())
         put("timelineCalendars", encodeCalendars(timelineCalendarsState))
@@ -2029,6 +2024,9 @@ internal inline fun <T> MutableList<T>.changeFirst(match: (T) -> Boolean, change
     this[i] = change(this[i])
     return true
 }
+
+/** How much of the spaces' colours the app shows, for the versions that let it be chosen: always the low one. */
+private const val LOW_COLOUR = "low"
 
 /** In AiStep's order, so the same choice is always saved the same way. */
 private fun encodeAiSteps(steps: Set<AiStep>) = AiStep.entries.filter { it in steps }.joinToString(",") { it.name }

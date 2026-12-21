@@ -91,9 +91,6 @@ data class AppSettings(
         else -> copy(homeShortcuts = homeShortcuts + shortcut, homeSections = homeSections.showing(HomeSection.Shortcuts))
     }
 
-    /** How much of the spaces' colours the app shows: as the theme does (Fireworks all of them). */
-    val colour: ColourMode get() = appTheme.colour
-
     /** The user is set up once they have a name; until then the app shows the welcome screen. */
     val hasUser: Boolean get() = firstName.isNotBlank()
 

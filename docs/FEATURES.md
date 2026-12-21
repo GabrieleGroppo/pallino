@@ -727,24 +727,16 @@ pallini (`sharedSpaceNavigation`, il nome di quando erano la *Shared space navig
 per progetto, persona e tag; quelli generici restano.
 
 **Tema scuro**: Profilo → *Appearance* → *Theme*: **System** (segue il telefono, è il default), **Light** o
-**Dark**. Al buio diventano scuri pagine, fogli, menu e schede; le intestazioni restano del colore dello spazio
-(e Focus e Profilo grigio antracite), con il bianco sopra come prima. I toni scuri degli spazi sono mescolati dal
+**Dark**. Al buio diventano scuri pagine, fogli, menu, schede e intestazioni. I toni scuri degli spazi sono mescolati dal
 loro colore e sono controllati da un test (testo almeno 6,5:1 su tutte le palette). La scelta è salvata nel
 database e nel backup.
 
 **Colori degli spazi**: di norma le intestazioni sono grigie (chiare o scure, col tema) con il testo della pagina; il
 colore dello spazio è solo sul nome, sui pallini e sui pulsanti principali (invio su Add, Done, Edit, scelte attive), e
-le schede delle note sono neutre. Il tema **Fireworks** libera i colori: intestazioni nel colore dello spazio, note,
-schede e nota aperta su un gradiente tenue della sua tinta (`cardBrush`, `noteBackground`), con il testo nel suo
-inchiostro; nella nota aperta la tinta arriva fino in cima, riga in alto e barra di stato comprese (con le icone di stato
-scure, nel tema chiaro). Con *All spaces* lo sfondo dell'intestazione di Tasks, Notes, Focus e Timeline passa per i
-colori di tutti gli spazi, nell'ordine delle loro tinte come l'icona di All spaces e come la cornice del web
-(`allSpacesBackground` in `ui/spaces`); il menù laterale è nel colore dello spazio mostrato (`menuHeader`), e con *All
-spaces* sui colori di tutti. Non c'è più una scelta *Colour* a parte: `ColourMode` (`Low`, `Extra`) viene dal tema
-(`AppTheme.colour`). Per le versioni precedenti si scrivono ancora `colour` (`low`, `extra`) e `lowColour`; chi era in
-Pallino con Extra high trova Fireworks, chi era in High torna ai colori normali. Nel codice ogni schermata prende i
-colori dell'intestazione da `Header` (`Space.header`, `NeutralHeader`) e la nota aperta da `Space.noteHeader` (il testo)
-e `Space.noteBarHeader` (la riga in alto), così le modalità stanno in un posto solo.
+le schede delle note sono neutre, in ogni tema. Il tema *Fireworks*, che metteva quei colori anche su intestazioni, schede e
+note, non c'è più: chi lo aveva (`fireworks`, sul telefono o in un backup) trova Pallino. Per le versioni che lasciavano
+scegliere il colore si scrivono ancora `colour` (`low`) e `lowColour` (`true`). Nel codice ogni schermata prende i colori
+dell'intestazione da `Header` (`Space.header`, `NeutralHeader`) e quelli delle schede da `Space.cardBg` e `Space.onCard`.
 
 **La barra in alto** mostra accanto a ☰ l'icona e il nome dello spazio o *All spaces*. In Tasks, Notes, Focus e Timeline
 sotto compare il progetto scelto o *Inbox*. In Timeline la data si vede nel calendario sotto la barra. Il nome della pagina resta nella
@@ -756,16 +748,13 @@ controlli) e i font dell'app; gli spazi tengono i loro colori in ogni tema.
 - **Pallino** (il default): carta e cacao, dal beige e dal marrone del marchio; titoli in Literata, testo in Inter.
 - **Typewriter**: carta e inchiostro, quasi bianco e nero; tutta l'app in iA Writer Quattro.
 - **Material You** (solo da Android 12, prima la scheda non c'è): pagine, fogli, menu e controlli neutri prendono i
-  colori dello sfondo del telefono; l'intestazione di Focus e Profilo diventa il suo colore principale, con il bianco
-  sopra; i font sono quelli di Pallino. `WallpaperColours` legge i colori all'apertura (cambiare sfondo ricrea l'attività).
-- **Fireworks**: Pallino con i colori di ogni spazio ovunque, sulle intestazioni, sulle schede e nelle note (vedi
-  *Colori degli spazi*); quello che prima era *Colour → Extra high*.
+  colori dello sfondo del telefono; i font sono quelli di Pallino. `WallpaperColours` legge i colori all'apertura (cambiare sfondo ricrea l'attività).
 - **Dracula**: i grigi notte e il viola della palette [Dracula](https://draculatheme.com) (licenza MIT, nota in
   `assets/licenses/themes`), con Alucard, la sua variante crema, nel tema chiaro; titoli in JetBrains Mono.
 
 Nel codice `AppTheme` (`data/settings`) è la scelta, `ui/theme/Themes.kt` i colori (`Neutrals`, chiari e scuri) e i
 font di ciascuno, che `Ink`, `UiFamily`, `DisplayFamily` e la tipografia di Material leggono. Si salva come
-`appTheme` (`pallino`, `typewriter`, `you`, `fireworks`, `dracula`), nel database e nel backup; si scrive ancora anche `materialYou`, che
+`appTheme` (`pallino`, `typewriter`, `you`, `dracula`), nel database e nel backup; si scrive ancora anche `materialYou`, che
 leggono le versioni di prima dei temi, e chi aveva acceso quell'interruttore si ritrova nel tema Material You.
 
 **Font delle note**: Profilo → *Appearance* → *Note font*: **Theme's** (il default: quello del tema, Inter o in

@@ -362,7 +362,7 @@ fun ProfileScreen(
             ) { change { s -> s.copy(appTheme = it) } }
             OptionsCard(
                 "Light or dark",
-                "Light or dark lists, sheets and menus, in every theme; headers keep their space's colour. System follows the phone.",
+                "Light or dark, in every theme. System follows the phone.",
                 listOf(ThemeMode.System to "System", ThemeMode.Light to "Light", ThemeMode.Dark to "Dark"),
                 settings.theme,
             ) { change { s -> s.copy(theme = it) } }

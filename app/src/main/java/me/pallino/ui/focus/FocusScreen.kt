@@ -465,7 +465,7 @@ private fun TaskCard(t: Task, c: Space, r: Ranked, position: Int, total: Int, pl
     Box(
         modifier
             .shadow(16.dp, RoundedCornerShape(32.dp))
-            .background(if (Appearance.lowColour) Ink.Elevated else h.bg, RoundedCornerShape(32.dp))
+            .background(Ink.Elevated, RoundedCornerShape(32.dp))
             .padding(24.dp),
     ) {
         Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -529,9 +529,9 @@ private fun CardMeta(icon: ImageVector, text: String, h: Header) {
 /** Discard · Tomorrow · Skip · Done, under the card. */
 @Composable
 private fun DeckButtons(onMove: (Move) -> Unit, doneColor: Color, h: Header) {
-    // white on the charcoal; raised cards on the grey of low colour
-    val bg = if (Appearance.lowColour) Ink.Elevated else Color.White
-    val fg = if (Appearance.lowColour) Ink.Text else Ink.Neutral
+    // raised cards on the grey
+    val bg = Ink.Elevated
+    val fg = Ink.Text
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.Bottom) {
         DeckButton(Move.Discard, 60.dp, bg, fg, h, onMove)
         DeckButton(Move.Tomorrow, 52.dp, bg, fg, h, onMove)

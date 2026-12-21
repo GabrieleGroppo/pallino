@@ -1,6 +1,5 @@
 package me.pallino.ui
 
-import me.pallino.data.settings.ColourMode
 import me.pallino.ui.notes.NoteRoute
 import me.pallino.ui.capture.CaptureAction
 import me.pallino.ui.capture.NoteTarget
@@ -219,10 +218,9 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
     val appModel: AppViewModel = viewModel(factory = AppViewModel.factory(container))
     val app by appModel.uiState.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
-    // the theme, light or dark, the colour and the note font chosen in Profile: set before the screens below read them, so none draws with the old
+    // the theme, light or dark, and the note font chosen in Profile: set before the screens below read them, so none draws with the old
     if (!app.isLoading) {
         if (Appearance.theme != app.theme) Appearance.theme = app.theme
-        if (Appearance.colour != app.colour) Appearance.colour = app.colour
         if (Appearance.appTheme != app.appTheme) Appearance.appTheme = app.appTheme
         if (Appearance.noteFont != app.noteFont) Appearance.noteFont = app.noteFont
     }
@@ -393,18 +391,14 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
         onProfile = { screen = Screen.Profile },
     )
 
-    // Dark status-bar icons only on the light screens (in the light theme): Search, the beige welcome, and every
-    // header in low colour; the navigation bar sits on the page, so it follows the theme.
+    // every page is on the theme's grey up to the top: the icons of the system's bars are dark in the light theme
     val view = LocalView.current
     val dark = Appearance.dark
-    // a note in Fireworks is on its space's pale tint up to the top; the pages of folders are on the page's colour
-    val lightTop = Appearance.lowColour || !app.hasUser || screen == Screen.Search || screen in WORKSPACE_SCREENS ||
-        (screen == Screen.Note && Appearance.colour == ColourMode.Extra)
     if (!view.isInEditMode) {
         SideEffect {
             val window = (view.context as Activity).window
             val bars = WindowCompat.getInsetsController(window, view)
-            bars.isAppearanceLightStatusBars = !dark && lightTop
+            bars.isAppearanceLightStatusBars = !dark
             bars.isAppearanceLightNavigationBars = !dark
         }
     }

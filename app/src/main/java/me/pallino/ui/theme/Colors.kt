@@ -9,7 +9,6 @@ import androidx.compose.ui.graphics.lerp
 import me.pallino.data.Space
 import me.pallino.data.ThemeMode
 import me.pallino.data.settings.AppTheme
-import me.pallino.data.settings.ColourMode
 import me.pallino.data.settings.NoteFont
 
 /** The dark theme's page, which the spaces' dark tones are mixed with (declared before [Palettes], which uses it). */
@@ -54,9 +53,6 @@ val Space.ink get() = if (Appearance.dark) tones.darkInk else tones.dark
 /** A deep shade, for text on a white pill drawn over [main]: the same in both themes, like the pill. */
 val Space.dark get() = tones.dark
 
-/** The pale tint in both themes, for what is drawn on a header (which doesn't change with the theme). */
-val Space.pale get() = tones.container
-
 /**
  * How the app looks. [Ink] and the spaces' tones read it, so every screen follows a change at once.
  * [theme] is the user's choice (a preference); [systemDark] and [wallpaper] come from the phone (MainActivity).
@@ -64,10 +60,6 @@ val Space.pale get() = tones.container
 object Appearance {
     var theme by mutableStateOf(ThemeMode.System)
     var systemDark by mutableStateOf(false)
-    /** Low colour, or all of it in Fireworks ([ColourMode]), as the theme says. */
-    var colour by mutableStateOf(ColourMode.Default)
-    /** Low colour: neutral headers, with a space's colour for its name, dots and main buttons. */
-    val lowColour: Boolean get() = colour == ColourMode.Low
     /** The theme ([AppTheme]): [Ink]'s colours and the typefaces. */
     var appTheme by mutableStateOf(AppTheme.Default)
     /** The Material You theme: the neutral colours ([Ink]) come from the phone's wallpaper, when it has some ([wallpaper]). */
@@ -120,18 +112,13 @@ object Ink {
     val Outline get() = you?.outline ?: n.outline
     /** Sheet handles and light borders. */
     val Handle get() = you?.outlineVariant ?: n.handle
-    /**
-     * The header of Focus, Profile and "all spaces", with white on it: the same in both themes. With Material You
-     * it is the wallpaper's main colour, in its light theme's tone (deep enough for white).
-     */
-    val Neutral get() = Appearance.youLight?.primary ?: Appearance.appTheme.neutralHeader
     /** The chosen tab and neutral chips on the page. */
     val NeutralContainer get() = you?.secondaryContainer ?: n.neutralContainer
     /** Neutral controls on the page (a switch that is on, a chosen option): dark on light, light on dark… */
     val Accent get() = you?.primary ?: n.accent
     /** …and what is written on them. */
     val OnAccent get() = you?.onPrimary ?: n.onAccent
-    /** The grey behind cards and sheets: Search, and the headers in low colour. */
+    /** The grey behind cards and sheets: Search, and the headers. */
     val Backdrop get() = you?.let { if (dark) it.surfaceContainerLowest else it.surfaceContainer } ?: n.backdrop
     /** Messages at the top and the locked microphone, with white on them in both themes. */
     val Toast get() = Appearance.youLight?.inverseSurface ?: n.toast
@@ -140,11 +127,11 @@ object Ink {
     val Wordmark get() = if (dark) Color.White else Brand.Brown
 }
 
-/** The pomodoro's tomato in red and green, whatever the theme: on Focus and its Pomodoro page. */
+/** The pomodoro's tomato in red and green, whatever the theme. */
 object PomodoroColours {
-    /** The tomato, and the focus on the Pomodoro page. */
+    /** The tomato. */
     val Focus = Color(0xFFE5483B)
-    /** Its leaves, and the break. */
+    /** Its leaves. */
     val Break = Color(0xFF34A853)
 }
 

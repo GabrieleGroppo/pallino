@@ -26,7 +26,6 @@ import androidx.graphics.shapes.CornerRounding
 import androidx.graphics.shapes.RoundedPolygon
 import androidx.graphics.shapes.star
 import me.pallino.data.Space
-import me.pallino.ui.theme.Appearance
 import me.pallino.ui.theme.Header
 import me.pallino.ui.theme.main
 
@@ -105,40 +104,25 @@ private const val TURNED = 30f
 @Composable
 internal fun SpaceIcon(
     space: Space, on: Boolean, h: Header, modifier: Modifier = Modifier, size: Dp = 24.dp,
-    /** On the grey (low colour), where the spaces' colours stand out already. */
-    quiet: Boolean = Appearance.lowColour,
 ) {
     val shape = SpaceShapes.of(space.palette)
     val shown by animateFloatAsState(if (on) 1f else 0f, spring(dampingRatio = 0.6f, stiffness = 800f), label = "space icon")
     val part = shown.coerceIn(0f, 1f)
     Box(modifier.size(size).graphicsLayer { rotationZ = TURNED * shown }) {
         Icon(shape.fill, null, tint = lerp(space.main, h.strong, part), modifier = Modifier.size(size))
-        // on a coloured header the other spaces stand out with an outline; on the grey of low colour they do already
-        if (!quiet) Icon(shape.outline, null, tint = h.line.copy(alpha = h.line.alpha * (1f - part)), modifier = Modifier.size(size))
     }
 }
 
 /** Every space together, on header [h]: a dot that goes through their colours. */
 @Composable
-internal fun AllSpacesIcon(spaces: List<Space>, h: Header, modifier: Modifier = Modifier, size: Dp = 22.dp, quiet: Boolean = Appearance.lowColour) {
+internal fun AllSpacesIcon(spaces: List<Space>, h: Header, modifier: Modifier = Modifier, size: Dp = 22.dp) {
     val colours = spaces.map { it.main }.distinct()
     val brush = remember(colours) { Brush.linearGradient(blended(byHue(colours))) }
     Canvas(modifier.size(size)) {
         drawCircle(brush)
         val ring = 1.6.dp.toPx()
-        if (!quiet || colours.isEmpty()) drawCircle(h.line, radius = (this.size.minDimension - ring) / 2, style = Stroke(ring))
+        if (colours.isEmpty()) drawCircle(h.line, radius = (this.size.minDimension - ring) / 2, style = Stroke(ring))
     }
-}
-
-/**
- * The background of "All spaces" in Fireworks: a gradient across the header through every space's
- * colour, in the order of their hues as [AllSpacesIcon] (as the frame of Pallino on the web), instead of the charcoal
- * or the wallpaper's colour of Material You; only the background, what is on it stays as on the charcoal. Null in low
- * colour, where the header stays grey, and without spaces.
- */
-fun allSpacesBackground(spaces: List<Space>): Brush? {
-    if (Appearance.lowColour || spaces.isEmpty()) return null
-    return Brush.horizontalGradient(blended(byHue(spaces.map { it.main }.distinct())))
 }
 
 /** [colours] around the wheel, from the end of its widest gap: each next to the nearest, whatever the spaces' order. */

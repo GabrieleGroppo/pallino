@@ -38,7 +38,6 @@ import me.pallino.logic.notes.isDiagram
 import me.pallino.ui.AppIcons
 import me.pallino.ui.theme.NoteFamily
 import me.pallino.ui.theme.cardBg
-import me.pallino.ui.theme.cardBrush
 import me.pallino.ui.theme.cardEdge
 import me.pallino.ui.theme.onCard
 
@@ -65,7 +64,7 @@ fun NoteRow(
         Modifier
             .fillMaxWidth()
             .clip(shape)
-            .background(c.cardBrush)
+            .background(c.cardBg)
             .border(if (selected == true) 2.dp else 1.dp, if (selected == true) c.onCard else c.cardEdge, shape)
             .combinedClickable(
                 onClickLabel = when (selected) {

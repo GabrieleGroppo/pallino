@@ -26,6 +26,7 @@ Tests, docs, refactors and CI get no line.
 - Known locations are gone from Profile: Add no longer suggests them after `at`, nor finds one of several words
   ("at main library") or an Italian one ("a casa") in what you write. `at library` still sets a task's place, longer
   ones go in its Location, and tasks keep the place they have. The names saved stay in the backups.
+- The theme Fireworks is gone: who had it finds Pallino, with the grey headers and the neutral cards of the other themes.
 
 ### Added
 
