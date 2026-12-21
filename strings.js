@@ -48,7 +48,7 @@ window.STRINGS = {
     capture: {
       number: '01 / Add',
       title: 'A thought?<br>Catch it on the fly.',
-      description: 'Task, note, list or bookmark: choose how to capture what is on your mind. Type naturally or dictate a task, and let the ideas keep coming.',
+      description: 'Task or note: choose how to capture what is on your mind. Type naturally or dictate a task, and let the ideas keep coming.',
       points: [
         'Recognises dates, times, deadlines and duration as you type',
         'Projects (&), tags (#) and reminders (;) in a single sentence',
@@ -62,24 +62,24 @@ window.STRINGS = {
       title: 'Your tasks.<br>Days, projects and subtasks.',
       description: 'An Inbox for undated ideas, then today and the days ahead. Every task carries its space colour, its deadline and its subtasks, indented under the parent.',
       points: [
-        'Grouped by day, with an Inbox for tasks without a date',
+        'Grouped by day, with space folders, Overdue and an Inbox for undated tasks',
         'Two levels of subtasks with progress (e.g. 0/3)',
         'Filter by space, priority, project, deadline or status'
       ],
       image: 'tasks',
-      caption: 'Tasks · grouped by day, with Inbox, spaces and subtasks'
+      caption: 'Tasks · grouped by day, with space folders, Inbox and subtasks'
     },
     notes: {
       number: '03 / Notes',
       title: 'Scattered ideas.<br>Finally together.',
-      description: 'Thesis ideas, the dinner menu, documents to renew. Keep your notes in their colourful spaces and find them again instantly with tags.',
+      description: 'Thesis ideas, the dinner menu, documents to renew. Keep your notes in their colourful spaces and find them again instantly with folders and tags.',
       points: [
         'Write in Markdown: formulas, tables, callouts and checklists',
-        'Organise with coloured spaces, tags, projects and pinned notes',
+        'Organise with coloured spaces, projects as folders and tags',
         'Extract tasks from notes with rules or with local/cloud AI'
       ],
       image: 'notes',
-      caption: 'Notes · grid of notes with coloured spaces, tags and pinned notes'
+      caption: 'Notes · space folders and recent notes, with highlights, checklists and tags'
     },
     focus: {
       number: '04 / Focus',
@@ -87,22 +87,28 @@ window.STRINGS = {
       description: 'When everything feels important, Focus helps you choose. Tasks are sorted into Do now, Up next and Later, with the reason behind every pick.',
       points: [
         'Priority, deadlines, date and space prompt in a single view',
-        'A clear reason under every suggested task',
+        'Tap any task to see why it sits where it does',
         'Review today one task at a time: done, tomorrow, skip or discard'
       ],
       image: 'focus',
-      caption: 'Focus · tasks ranked by importance, with the reason for each pick'
+      caption: 'Focus · tasks ranked by importance, with Review today'
     }
   },
 
   // Web app section (“On every screen”): a desktop screenshot (web-*.webp, 2200×1375) and the installed PWA on a
   // phone (pwa-*.webp, 1080×2424) for each tab.
   web: {
+    home: {
+      desktop: 'web-home', phone: 'pwa-home',
+      caption: 'Your folders, today’s tasks and recent notes, all on one page.',
+      desktopAlt: 'Web app · Home with folders, today’s tasks and recent notes',
+      phoneAlt: 'Web app on a phone · Home with today’s tasks and what is coming up'
+    },
     tasks: {
       desktop: 'web-tasks', phone: 'pwa-tasks',
-      caption: 'Your days in a list, and the task you opened right beside it.',
-      desktopAlt: 'Web app · tasks by day, with a task open beside the list',
-      phoneAlt: 'Web app on a phone · tasks by day'
+      caption: 'Your days in a list, with space folders and a task open right over it.',
+      desktopAlt: 'Web app · tasks by day with space folders, and a task open in a panel',
+      phoneAlt: 'Web app on a phone · tasks by day with space folders and Overdue'
     },
     add: {
       desktop: 'web-add', phone: 'pwa-add',
@@ -112,21 +118,21 @@ window.STRINGS = {
     },
     notes: {
       desktop: 'web-notes', phone: 'pwa-notes',
-      caption: 'Notes and bookmarks, each in its space and project, pinned ones first.',
-      desktopAlt: 'Web app · grid of notes with pinned ones first',
-      phoneAlt: 'Web app on a phone · notes in two columns'
+      caption: 'Spaces as folders, and the notes you touched last right underneath.',
+      desktopAlt: 'Web app · space folders and recent notes',
+      phoneAlt: 'Web app on a phone · space folders and recent notes'
     },
-    split: {
-      desktop: 'web-split', phone: 'pwa-note',
-      caption: 'On a computer, two notes side by side, with the tasks they hold. On a phone, one note and nothing else.',
-      desktopAlt: 'Web app · two notes side by side, each with a task in it',
-      phoneAlt: 'Web app on a phone · a note with a formula, a table and callouts'
+    note: {
+      desktop: 'web-note', phone: 'pwa-note',
+      caption: 'A full page for your note, with linked tasks, formulas, tables, callouts and an outline.',
+      desktopAlt: 'Web app · a full-page note with a linked task, callout, formula, table and outline',
+      phoneAlt: 'Web app on a phone · a note with a linked task, callout and formula'
     },
     spaces: {
       desktop: 'web-space', phone: 'pwa-space',
-      caption: 'With the Fireworks theme, choose a space and the whole window takes its colour.',
-      desktopAlt: 'Web app · a space with its tasks, in its own colour',
-      phoneAlt: 'Web app on a phone · a space with its tasks and projects'
+      caption: 'Open a space and its projects become folders, with its colour in the path bar.',
+      desktopAlt: 'Web app · a space with its project folders and tasks',
+      phoneAlt: 'Web app on a phone · a space with its path bar in its own colour, projects and tasks'
     },
     dark: {
       desktop: 'web-dark', phone: 'pwa-dark',

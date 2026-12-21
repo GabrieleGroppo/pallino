@@ -333,6 +333,7 @@ html,body{overflow-x:clip;max-width:100%}
 @media(max-width:800px){
   .hero-actions{justify-content:center}
   .web-panel{margin-top:24px;padding:22px 18px 20px;border-radius:28px}
+  .web-tabs{flex-wrap:nowrap;justify-content:flex-start}
   .web-tabs button{flex:0 0 auto}
 }
 @media(max-width:600px){
