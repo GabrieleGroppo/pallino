@@ -38,7 +38,8 @@ nel Pomodoro) e C3 (questi documenti e le immagini del README) sono a posto dall
 **Da provare**
 
 - Testo ingrandito, tablet e schermi larghi, TalkBack, molti spazi e progetti, nomi molto lunghi.
-- L'aggiornamento dalla 0.29.0 pubblicata con dati veri, compresa la barra già personalizzata.
+- L'aggiornamento dalla 0.29.0 è provato con dati di esempio (liste, bookmark, note fissate, Fireworks, barra e filtri
+  personalizzati): testi e tabelle identici, database 16 → 17. Mancano un telefono vero e un account Pallino Cloud.
 
 **Strumenti**
 

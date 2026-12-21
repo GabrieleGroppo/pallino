@@ -39,16 +39,17 @@ devices and people, on our server or on your own. It is in beta (`0.x` versions)
 | Add | Tasks | Focus | Timeline |
 |---|---|---|---|
 | ![Add reads day, time, priority, tag, project and duration as you type](docs/preview/1_add.png) | ![Tasks from every space, by day, with subtasks](docs/preview/2_tasks.png) | ![Focus ranks your tasks and says why](docs/preview/3_focus.png) | ![The week and the day's tasks](docs/preview/4_timeline.png) |
-| **Notes** | **A note** | **Spaces and projects** | **Themes** |
-| ![Notes in a grid, pinned ones on top](docs/preview/5_notes.png) | ![A note with a checklist and formatted text](docs/preview/6_note.png) | ![The side menu with spaces and projects](docs/preview/7_menu.png) | ![Choosing the theme and font in Profile](docs/preview/8_themes.png) |
+| **Notes** | **A note** | **Home** | **Folders** |
+| ![Notes as folders, with the ones written last](docs/preview/5_notes.png) | ![A note with a checklist and formatted text](docs/preview/6_note.png) | ![Home: what is overdue, today and coming up](docs/preview/7_home.png) | ![The path pulled down: every folder, to go to one](docs/preview/8_folders.png) |
 
-Pallino 0.27.0 on a Pixel 10a emulator (Android 17), light **Material You** theme, with the sample data in
+Pallino 0.30.0 on a Pixel 10a emulator (Android 17), light **Material You** theme, with the sample data in
 [`demo/pallino-demo.json`](demo/pallino-demo.json).
 
 ## What it does
 
 - **Add**: write as you speak, in English or Italian. `Study graphs tomorrow at 18:00 !! #exam &Exams ~1h` becomes a
-  task with day, time, priority, tag, project and duration. Notes, lists and bookmarks too.
+  task with day, time, priority, tag, project and duration. Notes too, with checklists.
+- **Folders**: a path at the top (`~ / tasks / University`), as in a file manager, and a Home with what you choose to see.
 - **Tasks**: by day, with subtasks, recurrences, deadlines, reminders, people to assign them to, filters and swipes.
 - **Focus**: your tasks ranked by importance, following each space's prompt, with *Review today* and a Pomodoro.
 - **Timeline**: the day and the week, alongside the phone's calendars.
