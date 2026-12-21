@@ -24,8 +24,6 @@ class AppNavigation {
     /** Task pages opened from task pages (parent ↔ subtask), so Back walks the same way. */
     val taskTrail = mutableStateListOf<TaskId>()
     var openSpace by mutableStateOf(NEW_SPACE)
-    /** Where a space's settings were opened from (Profile or Spaces), where Back goes. */
-    var spaceBack by mutableStateOf(Screen.Profile)
     /** Where the Pomodoro was opened from, where Back goes. */
     var pomodoroBack by mutableStateOf(Screen.Home)
 

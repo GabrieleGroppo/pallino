@@ -90,27 +90,18 @@ class ProfileViewModelTest {
         assertEquals(mapOf(CloudAi.Mistral to SavedAiKey("5678")), model.uiState.value.aiKeys)
     }
 
-    @Test fun newSpaceIsOffWithFiveSpaces() = runTest {
-        val r = Repositories()
-        val model = model(r)
-        assertTrue(model.uiState.value.canAddSpace)
-        (3..me.pallino.data.spaces.MAX_SPACES).forEach { r.spaces.add("Space $it", 0) }
-        runCurrent()
-        assertFalse(model.uiState.value.canAddSpace)
-    }
-
     private fun backup(): Backup.Contents {
         val store = editor().apply { addTask(Task(tid(0), Spaces.first().id, "From the backup")) }
         return Backup.read(Backup.write(store))
     }
 
-    @Test fun countsSpacesAndChangesPreferences() = runTest {
+    @Test fun countsTasksAndNotesAndChangesPreferences() = runTest {
         val r = Repositories()
         val model = model(r)
         val state = model.uiState.value
         assertEquals(1, state.openTasks)
         assertEquals(1, state.doneTasks)
-        assertEquals(SpaceCounts(openTasks = 1, notes = 1, projects = 1), state.counts[UNIVERSITY])
+        assertEquals(1, state.notes)
         model.onAction(ProfileAction.Settings { it.copy(theme = ThemeMode.Dark, lastName = "Lovelace") })
         runCurrent()
         assertEquals(ThemeMode.Dark, model.uiState.value.settings.theme)

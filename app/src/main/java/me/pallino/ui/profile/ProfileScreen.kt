@@ -24,7 +24,6 @@ import android.provider.Settings
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -98,24 +97,21 @@ import me.pallino.logic.speechLanguageName
 import me.pallino.voice.phoneLocales
 import me.pallino.data.ThemeMode
 import me.pallino.data.settings.NoteFont
-import me.pallino.data.SpaceId
 import me.pallino.data.account.CloudAccount
 import me.pallino.data.settings.AppSettings
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.compose.viewModel
 import me.pallino.ui.common.EntryScope
-import me.pallino.ui.spaces.NEW_SPACE
-import me.pallino.ui.spaces.SPACES_FULL
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
 import me.pallino.logic.NoteFormat
 import me.pallino.logic.notesZip
 import java.time.LocalDate
 
-/** The profile: name, a few numbers, the spaces, the settings and the data on this phone. */
+/** The profile: name, a few numbers, the settings and the data on this phone. */
 @Composable
-fun ProfileRoute(factory: ViewModelProvider.Factory, toaster: Toaster, onBack: () -> Unit, onOpenSpace: (SpaceId) -> Unit = {}, onOpenAccount: () -> Unit = {},
+fun ProfileRoute(factory: ViewModelProvider.Factory, toaster: Toaster, onBack: () -> Unit, onOpenAccount: () -> Unit = {},
     onJoinSpace: () -> Unit = {}, onOpenKeys: () -> Unit = {}) =
     // its dialogs (a backup waiting to be confirmed) go when Profile is left
     EntryScope("profile") {
@@ -123,13 +119,13 @@ fun ProfileRoute(factory: ViewModelProvider.Factory, toaster: Toaster, onBack: (
         val state by viewModel.uiState.collectAsStateWithLifecycle()
         // the page fades in once its data is there, rather than appearing all at once after a blank screen
         AnimatedVisibility(!state.isLoading, enter = fadeIn()) {
-            ProfileScreen(state, viewModel, toaster, onBack, onOpenSpace, onOpenAccount, onJoinSpace, onOpenKeys)
+            ProfileScreen(state, viewModel, toaster, onBack, onOpenAccount, onJoinSpace, onOpenKeys)
         }
     }
 
 @Composable
 fun ProfileScreen(
-    state: ProfileUiState, viewModel: ProfileViewModel, toaster: Toaster, onBack: () -> Unit, onOpenSpace: (SpaceId) -> Unit = {},
+    state: ProfileUiState, viewModel: ProfileViewModel, toaster: Toaster, onBack: () -> Unit,
     onOpenAccount: () -> Unit = {},
     /** Joining a shared space with an invitation's link (the root of the UI asks for it). */
     onJoinSpace: () -> Unit = {},
@@ -241,56 +237,6 @@ fun ProfileScreen(
                 .padding(start = 20.dp, end = 20.dp, top = 24.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            // the order here is the order of the dots on Add: it is changed on Spaces (~/spaces), by dragging
-            Section("Spaces")
-            state.spaces.forEach { s ->
-                val counts = state.counts[s.id] ?: SpaceCounts()
-                val tasks = counts.openTasks
-                val notes = counts.notes
-                val projects = counts.projects
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(s.rowBg)
-                        .clickable(onClickLabel = "Open ${s.name} settings") { onOpenSpace(s.id) }
-                        .padding(start = 14.dp, end = 10.dp, top = 12.dp, bottom = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    Box(Modifier.size(14.dp).background(s.main, CircleShape))
-                    Column(Modifier.weight(1f)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(s.name, color = s.ink, fontSize = 16.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
-                            Text("$tasks tasks · $notes notes" + if (projects > 0) " · $projects proj." else "", color = Ink.Muted, fontSize = 13.sp)
-                        }
-                        Text(
-                            s.prompt.ifBlank { "No prompt yet" },
-                            color = if (s.prompt.isBlank()) Ink.Faint else Ink.Muted, fontSize = 13.sp, maxLines = 1,
-                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                        )
-                    }
-                    Icon(AppIcons.ChevronRight, null, tint = Ink.Faint, modifier = Modifier.size(18.dp))
-                }
-            }
-            // at most MAX_SPACES: with them all made, the row is faint and says why when tapped
-            val newSpaceColor = if (state.canAddSpace) Ink.Text else Ink.Faint
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
-                    .border(1.dp, Ink.Line, RoundedCornerShape(16.dp))
-                    // a draft: the space is made only with Create on its page
-                    .clickable(role = Role.Button) { if (state.canAddSpace) onOpenSpace(NEW_SPACE) else toaster.show(SPACES_FULL) }
-                    .padding(horizontal = 14.dp, vertical = 14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Icon(AppIcons.Plus, null, tint = newSpaceColor, modifier = Modifier.size(18.dp))
-                Text("New space", color = newSpaceColor, fontSize = 16.sp, fontWeight = FontWeight.Medium)
-            }
-
-            Spacer(Modifier.height(8.dp))
             Section("Reminders")
             if (!notificationsOn) {
                 ActionRow(AppIcons.Bell, "Notifications are off", "Reminders can't show. Tap to allow them in the phone's settings") {
