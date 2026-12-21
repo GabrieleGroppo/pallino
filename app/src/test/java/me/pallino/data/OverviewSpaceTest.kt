@@ -19,13 +19,13 @@ class OverviewSpaceTest {
         val store = editor()
         val work = store.addSpace("Work", 0)
         store.taskFilters = TaskFilters(project = "p", who = "Anna", prio = 1)
-        store.noteFilters = NoteFilters(project = "p", tag = "home", kind = NoteKind.Bookmarks)
+        store.noteFilters = NoteFilters(project = "p", tag = "home", content = NoteContent.Open)
         store.selectSpaceScope(work)
         assertEquals(work, store.space)
         assertEquals(work, store.overviewSpace)
         // what belonged to the space left goes back to any
         assertEquals(TaskFilters(prio = 1), store.taskFilters)
-        assertEquals(NoteFilters(kind = NoteKind.Bookmarks), store.noteFilters)
+        assertEquals(NoteFilters(content = NoteContent.Open), store.noteFilters)
         // Add's dots and space menu use the same selection
         store.space = sid(0)
         assertEquals(sid(0), store.overviewSpace)

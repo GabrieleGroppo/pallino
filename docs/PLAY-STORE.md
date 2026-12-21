@@ -41,7 +41,7 @@ Il lavoro sul server va in parallelo e non blocca niente.
   finché l'utente non lo concede.
 - [ ] **AI.** La policy sui contenuti generati dall'AI chiede una segnalazione nell'app, ma per ora esclude le app di
   produttività che usano l'AI per migliorare una funzione che hanno già. Estrarre attività e leggere il testo da una
-  foto (Gemini con la chiave dell'utente, modelli locali da Hugging Face) dovrebbe rientrarci: da confermare nel
+  foto (Gemini o Mistral con la chiave dell'utente, modelli locali da Hugging Face) dovrebbe rientrarci: da confermare nel
   modulo.
 
 ## Il server
@@ -63,7 +63,7 @@ Il lavoro sul server va in parallelo e non blocca niente.
     - i dati sul telefono;
     - Pallino Cloud: email, nome, note, attività, foto;
     - Firebase Cloud Messaging per le notifiche;
-    - Gemini, con la chiave dell'utente;
+    - Gemini e Mistral, con la chiave dell'utente;
     - i modelli scaricati da Hugging Face;
     - le anteprime dei segnalibri, che aprono le pagine salvate;
     - il calendario, letto solo sul telefono;

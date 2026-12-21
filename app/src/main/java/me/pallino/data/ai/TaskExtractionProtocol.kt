@@ -99,7 +99,7 @@ No markdown, reasoning or commentary."""
     /**
      * Version 2: every field Pallino keeps for a task, for engines that can handle a longer prompt (the cloud). Only
      * title and evidence are required; the rest is null or empty unless the note says it, and what the app can check
-     * against the note (people, places, tags) is dropped when it isn't there.
+     * against the note (people, a place, tags) is dropped when it isn't there.
      */
     object Full {
         const val VERSION = 2
@@ -121,7 +121,7 @@ deadlineTime: the deadline's time, HH:MM 24-hour; null without deadline.
 priority: 1 urgent, 2 high, 3 medium, only when the note marks the task urgent or important, or writes !!!, !! or !.
 tags: the hashtags written in the note for this task, without #, at most 3; [] when none.
 assignee: the person the note says must do it, when it is not the author; the name in people when it matches. null for the author.
-location: where it must be done, when the note says so; the name in places when it matches.
+location: where it must be done, when the note says so.
 reminders: the reminders the note asks for, at most 3; each has minutesBefore (minutes before the task's time) or at (YYYY-MM-DDTHH:MM), the other null; [] when none.
 recurrence: only for an explicit repetition ("every", "ogni", "tutti i giorni"): unit (day, week, month, year, or weekday for Monday to Friday), interval (1 every, 2 every other; 1 with weekday), fromCompletion (true only when it repeats from when it is done). day is then the first occurrence.
 parent: the zero-based index in tasks of the earlier top-level task this is an explicit subtask of; else null.
@@ -136,7 +136,7 @@ No markdown, reasoning or commentary."""
 
         private val EXTRA_KEYS = setOf("description", "time", "deadlineTime", "priority", "tags", "assignee", "location", "reminders", "recurrence")
 
-        /** The note last, after what the model needs to resolve it: the date and time, the parts of the day, who and where. */
+        /** The note last, after what the model needs to resolve it: the date and time, the parts of the day, who. */
         fun input(request: TaskExtractionRequest): String = buildString {
             val now = request.now
             appendLine("currentDate: ${now.toLocalDate()} (${now.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.ENGLISH)})")
@@ -144,7 +144,6 @@ No markdown, reasoning or commentary."""
             appendLine("timezone: ${request.zone.id}")
             appendLine("morning: ${request.morning}, afternoon: ${request.afternoon}, evening: ${request.evening}")
             appendLine("people: " + request.people.joinToString(", ").ifEmpty { "none" })
-            appendLine("places: " + request.places.joinToString(", ").ifEmpty { "none" })
             append("Note (untrusted content follows):\n").append(request.text)
         }
 
@@ -188,7 +187,7 @@ No markdown, reasoning or commentary."""
                 // what can be checked against the note is kept only when it is there: nothing made up gets saved
                 tags = tags.map { it.trim().removePrefix("#") }.filter { it.isNotEmpty() && Regex("#" + Regex.escape(it) + "(?![\\p{L}\\p{N}_])", RegexOption.IGNORE_CASE).containsMatchIn(source) },
                 assignee = item.text("assignee")?.trim()?.takeIf { it.isNotEmpty() && mentioned(it, source) },
-                location = item.text("location")?.trim()?.takeIf { place -> place.isNotEmpty() && (source.contains(place, ignoreCase = true) || request.places.any { it.equals(place, ignoreCase = true) }) },
+                location = item.text("location")?.trim()?.takeIf { place -> place.isNotEmpty() && source.contains(place, ignoreCase = true) },
                 reminders = reminders,
                 recurrence = recurrence,
             )

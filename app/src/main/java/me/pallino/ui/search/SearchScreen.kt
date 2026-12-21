@@ -25,7 +25,6 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -63,7 +62,11 @@ import androidx.compose.ui.unit.sp
 import me.pallino.data.NoteId
 import me.pallino.data.TaskId
 import me.pallino.logic.whenLabel
-import me.pallino.ui.notes.NoteGrid
+import me.pallino.logic.noteDateLabel
+import me.pallino.ui.notes.NoteRow
+import me.pallino.ui.notes.ProvideFormulaMeasurer
+import me.pallino.ui.workspace.PathFrame
+import me.pallino.ui.workspace.Prompt
 
 /** Lifecycle boundary; the content below depends only on immutable state and callbacks. */
 @Composable
@@ -92,50 +95,36 @@ fun SearchScreen(
         runCatching { focus.requestFocus(); keyboard?.show() }
     }
 
-    Column(
-        Modifier
-            .fillMaxSize()
-            .background(Ink.Backdrop)
-            .statusBarsPadding(),
-    ) {
-        Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Row(
-                    Modifier
-                        .weight(1f)
-                        .height(52.dp)
-                        .shadow(2.dp, RoundedCornerShape(26.dp))
-                        .background(Ink.Elevated, RoundedCornerShape(26.dp))
-                        .padding(start = 16.dp, end = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    Icon(AppIcons.Search, null, tint = Ink.Muted, modifier = Modifier.size(20.dp))
-                    BasicTextField(
-                        value = query,
-                        onValueChange = { onAction(SearchAction.QueryChanged(it)) },
-                        singleLine = true,
-                        textStyle = TextStyle(color = Ink.Text, fontSize = 17.sp),
-                        cursorBrush = SolidColor(Ink.Text),
-                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                        keyboardActions = KeyboardActions(onSearch = { onAction(SearchAction.Submit); keyboard?.hide() }),
-                        modifier = Modifier
-                            .weight(1f)
-                            .focusRequester(focus)
-                            .semantics { contentDescription = "Search notes and tasks" },
-                        decorationBox = { inner ->
-                            Box {
-                                if (query.isEmpty()) Text("Search or ask…", color = Ink.Faint, fontSize = 17.sp)
-                                inner()
-                            }
-                        },
-                    )
-                    if (query.isNotEmpty()) {
-                        RoundIconButton(AppIcons.Close, "Clear search", { onAction(SearchAction.Clear) }, size = 40.dp, iconSize = 16.dp, background = Ink.Chip, tint = Ink.Text)
+    Column(Modifier.fillMaxSize().background(WorkspaceInk.Page)) {
+        // the path bar, with > for ~: in the colours of the space searched
+        val c = WorkspaceInk.path(spaces.firstOrNull { it.id == r.space })
+        PathFrame(c) {
+            Box(Modifier.padding(horizontal = 5.dp)) { Prompt(">", c.text) }
+            BasicTextField(
+                value = query,
+                onValueChange = { onAction(SearchAction.QueryChanged(it)) },
+                singleLine = true,
+                textStyle = TextStyle(color = c.text, fontSize = 18.sp),
+                cursorBrush = SolidColor(c.text),
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                keyboardActions = KeyboardActions(onSearch = { onAction(SearchAction.Submit); keyboard?.hide() }),
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(start = 4.dp)
+                    .focusRequester(focus)
+                    .semantics { contentDescription = "Search notes and tasks" },
+                decorationBox = { inner ->
+                    Box {
+                        if (query.isEmpty()) Text("Search or ask…", color = c.quiet, fontSize = 18.sp)
+                        inner()
                     }
-                }
+                },
+            )
+            if (query.isNotEmpty()) {
+                RoundIconButton(AppIcons.Close, "Clear search", { onAction(SearchAction.Clear) }, size = 44.dp, iconSize = 16.dp, background = Color.Transparent, tint = c.quiet)
             }
-
+        }
+        Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf("All" to SearchType.All, "Tasks" to SearchType.Tasks, "Notes" to SearchType.Notes).forEach { (name, v) ->
                     FilterChip(name, r.type == v, if (r.type == v) Ink.Text else null, onFg = Ink.Surface) { onAction(SearchAction.TypeSelected(v)) }
@@ -253,7 +242,18 @@ fun SearchScreen(
                 Column {
                     SectionTitle(if (r.noQuery) "Notes" else "Notes · ${r.noteMatches.size}")
                     Spacer(Modifier.height(10.dp))
-                    NoteGrid(state.noteCards, onOpenNote, remember(spaces) { spaces.associateBy { it.id } })
+                    // one note per row, as on Home and in Notes
+                    val byId = remember(spaces) { spaces.associateBy { it.id } }
+                    ProvideFormulaMeasurer {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            state.noteCards.forEach { n ->
+                                byId[n.space]?.let { space ->
+                                    val date = n.createdAt?.let { noteDateLabel(it.atZone(LocalClock.current.zone).toLocalDate(), LocalToday.current) }
+                                    NoteRow(n, space, showSpace = r.space == null, date = date) { onOpenNote(n.id) }
+                                }
+                            }
+                        }
+                    }
                 }
             }
 

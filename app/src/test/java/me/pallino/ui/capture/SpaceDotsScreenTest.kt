@@ -23,7 +23,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
-import me.pallino.ui.notes.ListDraft
 import me.pallino.ui.spaces.SpaceDots
 import me.pallino.ui.spaces.spaceDotsPlace
 

@@ -91,7 +91,7 @@ sealed interface TimelineAction {
 }
 
 /**
- * Timeline: what there is to do on a day, in the menu selection or across all spaces, from the top of the day down,
+ * Timeline: what there is to do on a day, across all spaces (or in the folders' selection), from the top of the day down,
  * with the events of the phone's calendars chosen in Profile.
  */
 class TimelineViewModel(
@@ -107,6 +107,11 @@ class TimelineViewModel(
     othersTasks: ObserveOthersTasks? = null,
     /** Confetti for a task done; none in tests that don't need it. */
     private val celebrations: Celebrations? = null,
+    /**
+     * Shows the space and project of the folders chosen in Tasks and Notes, or every space with the eye. For now
+     * Timeline is free, as the app makes it: every space, always, with no eye and no dots of the spaces.
+     */
+    private val inFolders: Boolean = false,
 ) : ViewModel() {
     /** The day picked, and the day it was picked on: a new day starts on today. None follows today. */
     private val picked = MutableStateFlow<Picked?>(null)
@@ -141,7 +146,7 @@ class TimelineViewModel(
         val now = b.now
         val shown = shownDay(day, b.today)
         val byId = b.tasks.associateBy { it.id }
-        val selected = b.spaces.firstOrNull { it.id == prefs.space }
+        val selected = b.spaces.firstOrNull { it.id == prefs.space }?.takeIf { inFolders }
         val space = selected.takeUnless { prefs.timelineShowAll }
         val project = b.projects.firstOrNull { it.space == space?.id && it.id.value == prefs.filters.project }
         val inbox = space != null && prefs.filters.project == NO_PROJECT
@@ -157,7 +162,7 @@ class TimelineViewModel(
             projectIcons = b.projects.associate { it.id to it.icon },
             parentTitles = plan.tasks.mapNotNull { t -> t.parentId?.let(byId::get)?.let { t.id to it.title } }.toMap(),
             calendarNames = cal.names,
-            navigation = prefs.navigation, spaceDots = prefs.spaceDots,
+            navigation = prefs.navigation, spaceDots = prefs.spaceDots && inFolders,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TimelineUiState())
 

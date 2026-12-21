@@ -8,6 +8,7 @@ import me.pallino.data.TaskId
 import me.pallino.data.tasks.Proposed
 import kotlinx.coroutines.flow.Flow
 import java.time.LocalDateTime
+import java.time.ZonedDateTime
 
 /** The tasks of every space. Grows with the screens that move to it. */
 interface TaskRepository {
@@ -65,7 +66,7 @@ interface TaskRepository {
     suspend fun remindAgain(id: TaskId, at: LocalDateTime)
 
     /** Forgets the one-off reminders that have gone off by [now] (they have been shown). */
-    suspend fun dropPastReminders(now: LocalDateTime)
+    suspend fun dropPastReminders(now: ZonedDateTime)
 
     /** Puts [child] under [parent], or makes it top-level with null; false when that would break the two levels. */
     suspend fun setParent(child: TaskId, parent: TaskId?): Boolean

@@ -15,13 +15,10 @@ class AppThemeTest {
         assertEquals(AppTheme.Pallino, AppTheme.read("nord"))
     }
 
-    @Test fun pallinoInExtraHighColourIsFireworks() {
-        assertEquals(AppTheme.Fireworks, AppTheme.read(null, colour = "extra"))
-        assertEquals(AppTheme.Fireworks, AppTheme.read("pallino", colour = "extra"))
-        // high colour is gone: Pallino; another theme keeps its own colours
-        assertEquals(AppTheme.Pallino, AppTheme.read("pallino", colour = "high"))
-        assertEquals(AppTheme.Typewriter, AppTheme.read("typewriter", colour = "extra"))
-        assertEquals(AppTheme.Fireworks, AppTheme.read("fireworks", colour = "low"))
+    /** Fireworks was a theme from 0.25 to 0.29: who had it finds Pallino, on the phone and from a backup. */
+    @Test fun whoHadFireworksFindsPallino() {
+        assertEquals(AppTheme.Pallino, AppTheme.read("fireworks"))
+        assertEquals(AppTheme.Pallino, AppTheme.read("fireworks", materialYou = true))
     }
 
     @Test fun notesFollowTheThemeUnlessAFontWasChosen() {

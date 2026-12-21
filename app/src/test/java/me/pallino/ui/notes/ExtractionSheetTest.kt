@@ -29,11 +29,11 @@ class ExtractionSheetTest {
 
     @Test fun theEditorChangesEveryFieldOfAProposalAndSavesNothingByItself() {
         val actions = mutableListOf<NoteAction>()
-        rule.setContent { MaterialTheme { ExtractSheet(NoteUiState(candidates = listOf(proposal), placeNames = listOf("Office")), space, actions::add) } }
+        rule.setContent { MaterialTheme { ExtractSheet(NoteUiState(candidates = listOf(proposal)), space, actions::add) } }
         rule.onNodeWithText("Edit proposal 1").performClick()
         rule.onNode(hasSetTextAction() and hasText("Call Luca")).performTextReplacement("Phone Luca")
         rule.onNodeWithText(prioLabel(1)).performScrollTo().performClick()
-        rule.onNodeWithText("Office").performScrollTo().performClick()
+        rule.onNode(hasSetTextAction() and hasText("Location")).performScrollTo().performTextReplacement("Office")
         assertTrue(actions.isEmpty())
         rule.onNodeWithText("Save").performClick()
         val edited = (actions.single() as NoteAction.ProposalEdited)
@@ -130,13 +130,15 @@ class ExtractionSheetTest {
         val state = androidx.compose.runtime.mutableStateOf(NoteUiState(extractionProblem = AiExtraction.KeyMissing))
         val actions = mutableListOf<NoteAction>()
         rule.setContent { MaterialTheme { ExtractSheet(state.value, space, actions::add) } }
-        rule.onNodeWithText("add your Google AI Studio key", substring = true).assertExists()
+        rule.onNodeWithText("add your key in Profile", substring = true).assertExists()
         rule.runOnIdle { state.value = NoteUiState(extractionProblem = AiExtraction.KeyRejected) }
         rule.onNodeWithText("didn't accept your key", substring = true).assertExists()
+        rule.runOnIdle { state.value = NoteUiState(extractionProblem = AiExtraction.NoCredit) }
+        rule.onNodeWithText("has no plan or credit", substring = true).assertExists()
         rule.runOnIdle { state.value = NoteUiState(extractionProblem = AiExtraction.RateLimited) }
         rule.onNodeWithText("over its quota", substring = true).assertExists()
         rule.runOnIdle { state.value = NoteUiState(extractionProblem = AiExtraction.Offline) }
-        rule.onNodeWithText("Couldn't reach Google AI Studio", substring = true).assertExists()
+        rule.onNodeWithText("Couldn't reach the AI service", substring = true).assertExists()
         rule.onNodeWithText("Use rules").performClick()
         assertEquals(NoteAction.ExtractWithRules, actions.single())
     }

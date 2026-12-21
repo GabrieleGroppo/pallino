@@ -11,9 +11,6 @@ import me.pallino.data.settings.DayParts
 import me.pallino.data.settings.QuickToggle
 import me.pallino.ui.*
 import me.pallino.ui.theme.*
-import me.pallino.data.bookmarks.BookmarkPreview
-import me.pallino.logic.bookmarks.BookmarkMarkdown
-import me.pallino.ui.bookmarks.BookmarkComposer
 import android.Manifest
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.selection.toggleable
@@ -181,7 +178,6 @@ import me.pallino.logic.tasks.durationToken
 import me.pallino.logic.tasks.durationTokenAtCursor
 import me.pallino.logic.tasks.parseDuration
 import me.pallino.ui.notes.EditHistory
-import me.pallino.ui.notes.EditorBar
 import me.pallino.ui.notes.FormatBar
 import me.pallino.ui.notes.Group
 import me.pallino.ui.notes.NoteWritingField
@@ -202,10 +198,8 @@ private val LINE_MARKS = Regex("^[\\s>#*-]*(\\[[ xX]]\\s*)?")
 data class NoteTarget(val note: NoteId, val at: Int)
 
 class CaptureState {
-    /** A note (or with [isBookmark] a bookmark); otherwise a task. */
+    /** A note; otherwise a task. */
     var isNote by mutableStateOf(false)
-    var isBookmark by mutableStateOf(false)
-    var bookmarkUrl by mutableStateOf(TextFieldValue(""))
     /** What the task and the note's text were, for Undo and Redo on the bar over the keyboard, as on a note's page. */
     internal val taskHistory = EditHistory()
     internal val bodyHistory = EditHistory()
@@ -229,7 +223,7 @@ class CaptureState {
      */
     var asWritten by mutableStateOf<AsWritten?>(null)
     /**
-     * The note's text (a bookmark's notes). It has no title: the note's name is taken from it when it is saved, and
+     * The note's text. It has no title: the note's name is taken from it when it is saved, and
      * changed from the note's menu. Set from here it is a step of Undo of its own; typing is [type].
      */
     var body: TextFieldValue
@@ -279,24 +273,14 @@ class CaptureState {
     var forNote by mutableStateOf<NoteTarget?>(null)
 
     /** What is worth finding again if the app is closed: what is written, and where. */
-    fun saved() = CaptureDraft(
-        isNote = isNote, isBookmark = isBookmark, task = taskText.text, body = noteText.text,
-        bookmarkUrl = bookmarkUrl.text, project = projectId,
-    )
+    fun saved() = CaptureDraft(isNote = isNote, task = taskText.text, body = noteText.text, project = projectId)
 
-    /**
-     * Add as [draft] left it. A title written by an earlier version, when it was a note's, leads its text as a heading;
-     * a list written when Add had a List mode becomes a note's text: its title as a heading, then its items.
-     */
+    /** Add as [draft] left it. A title written by an earlier version, when it was a note's, leads its text as a heading. */
     fun restore(draft: CaptureDraft) {
         isNote = draft.isNote
-        isBookmark = draft.isBookmark
-        val inList = draft.isList && draft.isNote && !draft.isBookmark
-        val heading = (if (inList) draft.listTitle.ifEmpty { draft.title } else draft.title).trim()
-        val text = if (inList) draft.list else draft.body
+        val heading = draft.title.trim()
         taskText = taskText.withText(draft.task)
-        noteText = noteText.withText(if (heading.isEmpty()) text else listOf("# $heading", text.trim()).filter { it.isNotEmpty() }.joinToString("\n\n"))
-        bookmarkUrl = bookmarkUrl.withText(draft.bookmarkUrl)
+        noteText = noteText.withText(if (heading.isEmpty()) draft.body else listOf("# $heading", draft.body.trim()).filter { it.isNotEmpty() }.joinToString("\n\n"))
         projectId = draft.project
         asWritten = null
         taskHistory.clear()
@@ -309,7 +293,6 @@ class CaptureState {
         asWritten = null
         taskText = TextFieldValue("")
         noteText = TextFieldValue("")
-        bookmarkUrl = TextFieldValue("")
         preview = false
         taskHistory.clear()
         bodyHistory.clear()
@@ -325,8 +308,8 @@ class CaptureState {
     }
 }
 
-/** What Add writes: a task, a note or a bookmark. A list is a note's (Markdown, its button in Live). */
-enum class AddMode { Task, Note, Bookmark }
+/** What Add writes: a task or a note. A list is a note's (Markdown, its button in Live). */
+enum class AddMode { Task, Note }
 
 internal fun TextFieldValue.withText(s: String) = TextFieldValue(s, TextRange(s.length))
 
@@ -440,15 +423,7 @@ fun CaptureScreen(
 
     // a note: no title (the name is taken from the text) and no microphone
     val isNote = state.isNote
-    val isBookmark = isNote && state.isBookmark
-    val bookmarkUrl = BookmarkMarkdown.url(state.bookmarkUrl.text)
-    val webPreview = ui.bookmarkPreview.takeIf { ui.bookmarkUrl == bookmarkUrl }
-    val bookmark = bookmarkUrl?.let { webPreview ?: BookmarkPreview(it, it) }
-    val mode = when {
-        !isNote -> AddMode.Task
-        isBookmark -> AddMode.Bookmark
-        else -> AddMode.Note
-    }
+    val mode = if (isNote) AddMode.Note else AddMode.Task
     val text = state.text.text
     val body = state.body.text
     val listening = state.listening
@@ -457,13 +432,12 @@ fun CaptureScreen(
     val showKb = WindowInsets.isImeVisible && (taskFocused || bodyFocused) && !listening
     val haptic = LocalHapticFeedback.current
 
-    val placeNames = ui.placeNames
     val dayParts = ui.preferences.dayParts
     val context = LocalContext.current
     // several tasks heard at once: picked on a sheet before they're added
     var heardTasks by remember { mutableStateOf<List<String>?>(null) }
-    val parse = remember(isNote, text, body, placeNames, dayParts) {
-        TaskParse(if (isNote) body.trim() else text, placeNames, dayParts = dayParts)
+    val parse = remember(isNote, text, body, dayParts) {
+        TaskParse(if (isNote) body.trim() else text, dayParts = dayParts)
     }
     val projectsHere = ui.projects
     // the project on the tile, for a task too: Add opened from a project starts in it
@@ -483,11 +457,7 @@ fun CaptureScreen(
     }
 
     fun setMode(mode: AddMode) {
-        val now = when {
-            !state.isNote -> AddMode.Task
-            state.isBookmark -> AddMode.Bookmark
-            else -> AddMode.Note
-        }
+        val now = if (state.isNote) AddMode.Note else AddMode.Task
         if (mode == now) return
         clearFocus()
         // what is written goes on in the new mode, when that one is still empty
@@ -497,16 +467,8 @@ fun CaptureScreen(
                 state.text = state.text.withText(firstLine(state.body.text).trim().removePrefix("#").trim())
             }
             AddMode.Note -> if (noteTextEmpty(state.body.text) && t.isNotEmpty()) state.body = state.body.withText(NEW_NOTE_START + t)
-            // a link written as a task or a note's text: its preview at once, as for one pasted
-            AddMode.Bookmark -> if (state.bookmarkUrl.text.isBlank()) {
-                BookmarkMarkdown.url(t)?.let {
-                    state.bookmarkUrl = TextFieldValue(it)
-                    onAction(CaptureAction.PreviewBookmark(it, asked = false))
-                }
-            }
         }
         state.isNote = mode != AddMode.Task
-        state.isBookmark = mode == AddMode.Bookmark
         state.preview = false
     }
 
@@ -593,7 +555,7 @@ fun CaptureScreen(
         }
     }
 
-    val canAdd = if (isBookmark) bookmark != null else if (isNote) !noteTextEmpty(body) else text.isNotBlank()
+    val canAdd = if (isNote) !noteTextEmpty(body) else text.isNotBlank()
 
     // the task as the rules read it: an &project written in the task wins over the tile's
     fun rulesTask() = parse.toTask(idx).let { t -> if (parse.projectToken == null && chosenProject != null) t.copy(projectId = chosenProject.id) else t }
@@ -612,10 +574,7 @@ fun CaptureScreen(
 
     fun add() {
         if (!canAdd) return
-        if (isBookmark && bookmark != null) {
-            // named after its page, as its card shows it
-            onAction(CaptureAction.NoteWritten(buildNote(idx, "", BookmarkMarkdown.write(bookmark, body), NoteType.Bookmark).copy(projectId = chosenProject?.id)))
-        } else if (isNote) {
+        if (isNote) {
             // an &project written in the note wins over the one picked from the tile (it settles when the note is saved);
             // a note's name is taken from its text (buildNote) and follows it until it is renamed
             onAction(CaptureAction.NoteWritten(buildNote(idx, "", body, NoteType.Note).copy(projectId = chosenProject?.id)))
@@ -630,13 +589,8 @@ fun CaptureScreen(
         val keep = state.projectId.takeIf { state.forNote == null }
         state.emptied()
         if (keep != null) state.projectId = keep
-        onAction(CaptureAction.ClearBookmarkPreview)
         clearFocus()
-        val message = when {
-            isBookmark -> "Bookmark saved to "
-            isNote -> "Note saved to "
-            else -> "Task added to "
-        } + cur.name
+        val message = (if (isNote) "Note saved to " else "Task added to ") + cur.name
         toaster.show(message)
         onSaved(message)
     }
@@ -646,7 +600,6 @@ fun CaptureScreen(
      * start over without holding Backspace; Undo on the toast puts it back. The mode and the space stay.
      */
     fun clearAll() {
-        val bookmarkUrl = state.bookmarkUrl
         val text = state.text
         val body = state.body
         val project = state.projectId
@@ -655,7 +608,6 @@ fun CaptureScreen(
         toaster.show("Cleared", "Undo") {
             state.text = text
             state.body = body
-            state.bookmarkUrl = bookmarkUrl
             state.projectId = project
             state.preview = preview
             toaster.show("Put back")
@@ -720,22 +672,9 @@ fun CaptureScreen(
         state.text = TextFieldValue(before + after, TextRange(before.length))
         typedDone()
     }
-    // "at …" being typed in a task: the known locations it could be
+    // "at …" being typed in a task
     val typingPlace = if (isNote || typingProject != null) null else activeField?.let { f ->
         if (inReminderAtCursor(f.text, f.selection.end)) null else placeAtCursor(f.text, f.selection.end)
-    }
-    // right after "at " every known location fits; then the ones starting with what is typed
-    val placeSuggestions = typingPlace?.let { part ->
-        placeNames.filter { it.startsWith(part.trimStart(), ignoreCase = true) && !it.equals(part.trim(), true) }
-    }.orEmpty()
-    fun completePlace(name: String) {
-        val f = activeField ?: return
-        val part = typingPlace ?: return
-        val cut = f.selection.end
-        val before = f.text.substring(0, cut).dropLast(part.length) + name + " "
-        val after = f.text.substring(cut).trimStart()
-        state.text = TextFieldValue(before + after, TextRange(before.length))
-        typedDone()
     }
     // "~…" being typed in a task: how long it takes
     val typingDuration = if (isNote || typingProject != null) null else activeField?.let { durationTokenAtCursor(it.text, it.selection.end) }
@@ -796,7 +735,6 @@ fun CaptureScreen(
     val typedShortcut = when {
         typingProject != null -> null
         personOptions.isNotEmpty() -> Shortcut.Person
-        placeSuggestions.isNotEmpty() -> Shortcut.Place
         typingDuration != null -> Shortcut.Duration
         typingReminder != null -> Shortcut.Reminder
         typingTag != null -> Shortcut.Tags
@@ -804,7 +742,7 @@ fun CaptureScreen(
     }
 
     // ---------- the bar of what is written: a task's (Project and its shortcuts in the order of Profile, then Undo and
-    // Redo), a note's formatting, a list's style and indent, a bookmark's, each with Project, the tags and the date. As
+    // Redo), a note's formatting and a list's style and indent, each with Project, the tags and the date. As
     // a note's page has its own, it stays at the bottom and goes up and down with the keyboard; a shortcut opens its
     // choices right above it, without the keyboard going down, and another switches them ----------
     // another mode: no choices left open
@@ -896,10 +834,6 @@ fun CaptureScreen(
     )
     // a task's: its project and shortcuts, in the order of Profile
     val taskBarTiles = (shortcutMap + listOfNotNull(projectPill?.let { QuickToggle.Project to it })).let { byToggle -> order.mapNotNull { byToggle[it] } }
-    // a note's and a bookmark's: Project, then their tags, the date and a note's templates (a note's bar has
-    // its to-do and the text of a photo already)
-    val pageBarTiles = listOfNotNull(projectPill) +
-        order.filter { it != QuickToggle.Todo && it != QuickToggle.Photo }.mapNotNull { shortcutMap[it] }
 
     // ---------- feedback row ----------
     val chips: List<String> = when {
@@ -914,12 +848,12 @@ fun CaptureScreen(
     val suggest: Pair<String, () -> Unit>? = when {
         listening -> null
         !isNote && (text.contains('\n') || text.length > 120) -> "Looks like a note · switch" to { setMode(AddMode.Note) }
-        isNote && !isBookmark && parse.dateSet && !body.contains('\n') && body.length < 90 -> "Looks like a task · switch" to { setMode(AddMode.Task) }
+        isNote && parse.dateSet && !body.contains('\n') && body.length < 90 -> "Looks like a task · switch" to { setMode(AddMode.Task) }
         else -> null
     }
 
     // Values the long-lived gesture handlers read.
-    val hasText = if (isBookmark) state.bookmarkUrl.text.isNotEmpty() || body.isNotEmpty() else if (isNote) !noteTextEmpty(body) else text.isNotEmpty()
+    val hasText = if (isNote) !noteTextEmpty(body) else text.isNotEmpty()
     val latestCanAdd by rememberUpdatedState(canAdd)
     val latestIsNote by rememberUpdatedState(isNote)
     val onAddAction by rememberUpdatedState({ add() })
@@ -958,8 +892,8 @@ fun CaptureScreen(
                     ) {
                         PallinoLogo()
                         PallinoWordmark(
-                            color = if (Appearance.lowColour && !Appearance.dark) Brand.Brown else Color.White,
-                            dotColor = if (Appearance.lowColour) Brand.Beige else Color.White,
+                            color = if (Appearance.dark) Color.White else Brand.Brown,
+                            dotColor = Brand.Beige,
                         )
                     }
                     Spacer(Modifier.weight(1f))
@@ -982,8 +916,7 @@ fun CaptureScreen(
                             .background(h.fill),
                     ) {
                         Segment("Task", AppIcons.TaskCircle, !isNote, h) { setMode(AddMode.Task) }
-                        Segment("Note", AppIcons.NoteDoc, isNote && !isBookmark, h) { setMode(AddMode.Note) }
-                        Segment("Bookmark", AppIcons.Bookmark, isBookmark, h) { setMode(AddMode.Bookmark) }
+                        Segment("Note", AppIcons.NoteDoc, isNote, h) { setMode(AddMode.Note) }
                     }
                 }
 
@@ -1014,16 +947,7 @@ fun CaptureScreen(
                         // a note: no title, its text alone, as on its page; its name is taken from the text, and changed
                         // from the note's menu
                         else -> Column(Modifier.fillMaxSize().padding(end = endPad)) {
-                            if (isBookmark) {
-                                BookmarkComposer(
-                                    state.bookmarkUrl, { state.bookmarkUrl = it }, state.body, { state.body = it },
-                                    webPreview, ui.bookmarkLoading && ui.bookmarkUrl == bookmarkUrl,
-                                    ui.bookmarkFailed && ui.bookmarkUrl == bookmarkUrl, h,
-                                    onPreview = { clearFocus(); onAction(CaptureAction.PreviewBookmark(state.bookmarkUrl.text)) },
-                                    onUrlLeft = { onAction(CaptureAction.PreviewBookmark(state.bookmarkUrl.text, asked = false)) },
-                                    modifier = Modifier.fillMaxWidth().weight(1f).padding(top = 4.dp),
-                                )
-                            } else if (!state.preview) {
+                            if (!state.preview) {
                                 NoteWritingField(
                                     value = state.body,
                                     onValueChange = { state.type(noteTextTyped(state.body, it), note = true) },
@@ -1099,7 +1023,7 @@ fun CaptureScreen(
                         // Preview ↔ Edit floats over the writing, as on a note's page; a list has none (its editor
                         // already shows it as it is), nor has a task (what is read is coloured as it is typed)
                         Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            if (isNote && !isBookmark && (hasText || state.preview) && !listening && !state.transcribing) {
+                            if (isNote && (hasText || state.preview) && !listening && !state.transcribing) {
                                 val on = state.preview
                                 Pill(
                                     onClick = { togglePreview() },
@@ -1180,20 +1104,6 @@ fun CaptureScreen(
                     }
                 }
             }
-            // writing "at …": the known locations that match
-            placeSuggestions.isNotEmpty() -> {
-                {
-                    SuggestionRow("Place") {
-                        placeSuggestions.forEach { p ->
-                            Pill(onClick = { completePlace(p) }, background = cur.container, startPad = 12.dp, endPad = 14.dp,
-                                modifier = Modifier.semantics { contentDescription = "Place $p" }) {
-                                Icon(AppIcons.Place, null, tint = cur.ink, modifier = Modifier.size(18.dp))
-                                Text(p, color = cur.ink, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1)
-                            }
-                        }
-                    }
-                }
-            }
             // writing "~…": how long it takes
             typingDuration != null -> {
                 {
@@ -1245,9 +1155,9 @@ fun CaptureScreen(
                     SuggestionRow("Tags") { PanelChip("New #$t", AppIcons.Plus, false, cur, chip = true) { completeTag(t) } }
                 }
             }
-            // writing after the "@" or "at" of the bar's choices, and none fits
-            barPanel == Shortcut.Person && typingPerson != null || barPanel == Shortcut.Place && typingPlace != null -> {
-                { SuggestionRow(if (barPanel == Shortcut.Person) "Person" else "Place") { Text("None fits: keep typing", color = Ink.Faint, fontSize = 13.sp) } }
+            // writing after the "@" of the bar's choices, and none fits
+            barPanel == Shortcut.Person && typingPerson != null -> {
+                { SuggestionRow("Person") { Text("None fits: keep typing", color = Ink.Faint, fontSize = 13.sp) } }
             }
             else -> null
         }
@@ -1304,7 +1214,6 @@ fun CaptureScreen(
                                 templateOpen = barPanel == Shortcut.Template,
                             )
                         }
-                        AddMode.Bookmark -> if (pageBarTiles.isNotEmpty()) EditorBar(h, "Bookmark") { Group { pageBarTiles.forEach { BarTile(it, h) } } }
                 }
             }
                     // next to the bar, on its level, always in reach: mic when empty (hold to talk, slide up to lock, tap
@@ -1313,8 +1222,7 @@ fun CaptureScreen(
                     val holdScale by animateFloatAsState(if (state.holding && !locked) 1.18f else 1f, label = "hold")
                     val aria = when {
                         listening -> if (locked) "Done" else "Release to finish"
-                        canAdd -> if (isBookmark) "Save bookmark" else if (isNote) "Save note" else "Add task"
-                        isBookmark -> "Save bookmark: enter a web address first"
+                        canAdd -> if (isNote) "Save note" else "Add task"
                         isNote -> "Save note: write something first"
                         else -> "Hold to talk, tap for hands-free"
                     }
@@ -1379,11 +1287,7 @@ fun CaptureScreen(
                             !listening && (canAdd || isNote) -> AppIcons.Send
                             else -> AppIcons.Mic
                         }
-                        Icon(icon, null, tint = when {
-                            listening && locked -> Color.White
-                            Appearance.lowColour -> h.onStrong
-                            else -> cur.main
-                        }.copy(alpha = if (isNote && !canAdd) 0.4f else 1f), modifier = Modifier.size(24.dp))
+                        Icon(icon, null, tint = (if (listening && locked) Color.White else h.onStrong).copy(alpha = if (isNote && !canAdd) 0.4f else 1f), modifier = Modifier.size(24.dp))
                     }
             }
         }
@@ -1396,7 +1300,6 @@ fun CaptureScreen(
         HeardTasksSheet(
             tasks = tasks,
             cur = cur,
-            places = placeNames,
             dayParts = dayParts,
             onDismiss = { heardTasks = null },
             onKeepOne = {
@@ -1557,7 +1460,6 @@ private fun ListeningView(locked: Boolean, finishing: Boolean, heard: String, h:
 private fun HeardTasksSheet(
     tasks: List<String>,
     cur: Space,
-    places: List<String>,
     dayParts: DayParts,
     onDismiss: () -> Unit,
     onKeepOne: () -> Unit,
@@ -1592,7 +1494,7 @@ private fun HeardTasksSheet(
             Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 tasks.forEachIndexed { i, said ->
                     val on = i !in skipped
-                    val t = remember(said, places, dayParts) { TaskParse(said, places, dayParts = dayParts) }
+                    val t = remember(said, dayParts) { TaskParse(said, dayParts = dayParts) }
                     Row(
                         Modifier
                             .fillMaxWidth()

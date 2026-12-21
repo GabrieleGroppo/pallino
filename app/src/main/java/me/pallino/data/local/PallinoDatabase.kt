@@ -30,8 +30,9 @@ import androidx.sqlite.db.SupportSQLiteDatabase
     // the notes (attachments, note_attachments); 12: spaces shared between accounts (space_sync.role, membership_id,
     // owner, members) and the projects the account refused (project_sync.error); 13: the notes on the account (note_sync);
     // 14: the tasks on the account (task_sync) and when a task last changed (tasks.updated_at); 15: the pictures of the
-    // notes in the spaces on the account (blob_sync); 16: the icon of a project (projects.icon)
-    version = 16,
+    // notes in the spaces on the account (blob_sync); 16: the icon of a project (projects.icon); 17: the notes of the
+    // types that went, lists and bookmarks, are notes (notes.type, the same column: NotesOfOldTypes)
+    version = 17,
     exportSchema = true,
     autoMigrations = [
         AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4),
@@ -40,6 +41,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         AutoMigration(from = 10, to = 11), AutoMigration(from = 11, to = 12), AutoMigration(from = 12, to = 13),
         AutoMigration(from = 13, to = 14), AutoMigration(from = 14, to = 15),
         AutoMigration(from = 15, to = 16, spec = PallinoDatabase.SuggestProjectIcons::class),
+        AutoMigration(from = 16, to = 17, spec = PallinoDatabase.NotesOfOldTypes::class),
     ],
 )
 abstract class PallinoDatabase : RoomDatabase() {
@@ -60,6 +62,16 @@ abstract class PallinoDatabase : RoomDatabase() {
                 buildList { while (c.moveToNext()) ProjectIconKeys.suggest(c.getString(1))?.let { add(c.getString(0) to it) } }
             }
             icons.forEach { (id, icon) -> db.execSQL("UPDATE projects SET icon = ? WHERE id = ?", arrayOf<Any>(icon, id)) }
+        }
+    }
+
+    /**
+     * 16 → 17: a list or a bookmark, types that went, is a note, its title and text as they were. Done here once, not
+     * as each is saved again, so that no note looks changed: the sync sends nothing and the date it changed stays.
+     */
+    class NotesOfOldTypes : AutoMigrationSpec {
+        override fun onPostMigrate(db: SupportSQLiteDatabase) {
+            db.execSQL("UPDATE notes SET type = 'note' WHERE type NOT IN ('note', 'template')")
         }
     }
 

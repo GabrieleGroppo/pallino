@@ -15,9 +15,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import me.pallino.data.NavDestination
 import me.pallino.data.NavigationPreferences
 
-/** Presentation only: all normalization, movement and visibility rules live in NavigationPreferences. */
+/** Presentation only: which places can be pinned, how many and in what order is up to NavigationPreferences. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun NavigationSettingsSheet(
@@ -32,7 +33,7 @@ internal fun NavigationSettingsSheet(
                 Text("Navigation bar", color = Ink.Text, fontSize = 22.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
                 TextButton(onClick = { onChange(NavigationPreferences()) }) { Text("Reset", color = Ink.Text) }
             }
-            Text("Move the tabs with the arrows. Focus and Timeline can be hidden; Tasks and Notes are always there.",
+            Text("Pin up to ${NavigationPreferences.MAX_PINS} places and move them with the arrows. Pallino opens on the first one.",
                 color = Ink.Muted, fontSize = 14.sp)
             // A preview, deliberately without navigation actions while the user is editing the bar.
             Row(Modifier.fillMaxWidth().background(Ink.Chip, RoundedCornerShape(16.dp)).padding(vertical = 12.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
@@ -44,26 +45,26 @@ internal fun NavigationSettingsSheet(
                 }
             }
             Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                configuration.order.forEachIndexed { index, destination ->
-                    val shown = destination in visible
-                    val canHide = configuration.canHide(destination)
+                // the pinned ones as they are in the bar, then those there is room for
+                (visible + (NavDestination.entries - visible.toSet())).forEach { destination ->
+                    val index = visible.indexOf(destination)
+                    val pinned = index >= 0
+                    val canChange = configuration.canChange(destination)
                     Row(Modifier.fillMaxWidth().background(Ink.Chip, RoundedCornerShape(16.dp)).padding(start = 12.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Icon(navigationIcon(destination), null, tint = if (shown) Ink.Text else Ink.Faint, modifier = Modifier.size(22.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text(destination.label, color = if (shown) Ink.Text else Ink.Muted, fontSize = 15.sp, fontWeight = FontWeight.Medium)
-                            if (!canHide) Text("Always shown", color = Ink.Faint, fontSize = 11.sp)
-                            else if (!shown) Text("Hidden", color = Ink.Faint, fontSize = 11.sp)
+                        Icon(navigationIcon(destination), null, tint = if (pinned) Ink.Text else Ink.Faint, modifier = Modifier.size(22.dp))
+                        Text(destination.label, color = if (pinned) Ink.Text else Ink.Muted, fontSize = 15.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+                        if (pinned) {
+                            IconButton(onClick = { onChange(configuration.move(destination, -1)) }, enabled = index > 0) {
+                                Icon(AppIcons.ChevronUp, "Move ${destination.label} up", tint = if (index > 0) Ink.Text else Ink.Handle)
+                            }
+                            IconButton(onClick = { onChange(configuration.move(destination, 1)) }, enabled = index < visible.lastIndex) {
+                                Icon(AppIcons.ChevronDown, "Move ${destination.label} down", tint = if (index < visible.lastIndex) Ink.Text else Ink.Handle)
+                            }
                         }
-                        IconButton(onClick = { onChange(configuration.move(destination, -1)) }, enabled = index > 0) {
-                            Icon(AppIcons.ChevronUp, "Move ${destination.label} up", tint = if (index > 0) Ink.Text else Ink.Handle)
-                        }
-                        IconButton(onClick = { onChange(configuration.move(destination, 1)) }, enabled = index < configuration.order.lastIndex) {
-                            Icon(AppIcons.ChevronDown, "Move ${destination.label} down", tint = if (index < configuration.order.lastIndex) Ink.Text else Ink.Handle)
-                        }
-                        Switch(checked = shown, onCheckedChange = { onChange(configuration.showing(destination, it)) },
-                            enabled = canHide,
-                            modifier = Modifier.semantics { contentDescription = "Show ${destination.label}" },
+                        Switch(checked = pinned, onCheckedChange = { onChange(configuration.pinning(destination, it)) },
+                            enabled = canChange,
+                            modifier = Modifier.semantics { contentDescription = "Pin ${destination.label}" },
                             colors = SwitchDefaults.colors(checkedTrackColor = Ink.Accent, checkedThumbColor = Ink.OnAccent))
                     }
                 }

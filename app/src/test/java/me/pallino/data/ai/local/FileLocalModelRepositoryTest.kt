@@ -67,7 +67,7 @@ class FileLocalModelRepositoryTest {
         val qwen = me.pallino.data.ai.AiEngine.OnDevice(LocalModel.Qwen3Small)
         assertEquals(me.pallino.data.ai.AiExtraction.ModelMissing, provider.extractTasks(qwen, me.pallino.data.ai.TaskExtractionRequest("note", today.atTime(9, 0), zone)))
         assertEquals(me.pallino.data.ai.AiExtraction.InputTooLong(6000), provider.extractTasks(qwen, me.pallino.data.ai.TaskExtractionRequest("è".repeat(3001), today.atTime(9, 0), zone)))
-        assertEquals(me.pallino.data.ai.AiExtraction.Unavailable, provider.extractTasks(me.pallino.data.ai.AiEngine.Cloud, me.pallino.data.ai.TaskExtractionRequest("note", today.atTime(9, 0), zone)))
+        assertEquals(me.pallino.data.ai.AiExtraction.Unavailable, provider.extractTasks(me.pallino.data.ai.AiEngine.Cloud(me.pallino.data.ai.CloudAi.Google), me.pallino.data.ai.TaskExtractionRequest("note", today.atTime(9, 0), zone)))
         assertFalse(repo.file(LocalModel.Qwen3Small).exists())
     }
 

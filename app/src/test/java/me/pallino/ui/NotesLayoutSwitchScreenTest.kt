@@ -45,7 +45,7 @@ class NotesLayoutSwitchScreenTest {
         (1..60).forEach { n -> d.store.addNote(Note(NoteId(""), sid(0), "Note $n", "Words of note $n")) }
     }
     private val all: NotesUiState = data.container.let { c ->
-        val model = NotesViewModel(NotesMode.Notes, c.notes, c.spaces, c.projects, c.settings, c.trash, c.messages, c.appScope, SavedStateHandle(), Dispatchers.Unconfined)
+        val model = NotesViewModel(NotesMode.Notes, c.notes, c.spaces, c.projects, c.settings, c.trash, c.messages, c.appScope, SavedStateHandle(ALL_NOTES), Dispatchers.Unconfined)
         runBlocking { model.uiState.first { !it.isLoading && it.count == 60 } }
     }
 
@@ -54,7 +54,7 @@ class NotesLayoutSwitchScreenTest {
         lateinit var scroll: NotesScroll
         rule.setContent {
             scroll = rememberNotesScroll()
-            NotesScreen(state, onAction = {}, onNav = {}, onOpenNote = {}, scroll = scroll)
+            NotesScreen(state, onAction = {}, onNav = {}, onOpenNote = {}, scroll = scroll, workspace = NoWorkspace)
         }
         assertNotSame(scroll.cards, scroll.rows)
         rule.onNode(hasScrollToIndexAction()).performScrollToIndex(30)

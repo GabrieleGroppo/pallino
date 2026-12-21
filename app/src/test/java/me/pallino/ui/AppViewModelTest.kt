@@ -40,10 +40,10 @@ class AppViewModelTest {
         runCurrent()
         assertFalse(model.uiState.value.needsNotifications)
         // the pull down to Search, on until Profile turns it off
-        assertTrue(state.pullToSearch)
-        settings.updateSettings { it.copy(pullToSearch = false) }
+        assertTrue(state.pullForPath)
+        settings.updateSettings { it.copy(pullForPath = false) }
         runCurrent()
-        assertFalse(model.uiState.value.pullToSearch)
+        assertFalse(model.uiState.value.pullForPath)
     }
 
     @Test fun opensATaskOnlyWhileItIsThereAndMakesTemplates() = runTest {

@@ -4,12 +4,13 @@ import me.pallino.data.Note
 import me.pallino.data.notes.NoteHeader
 import me.pallino.logic.NoteStats
 import me.pallino.logic.filterTags
+import java.time.Instant
 
 /**
  * The version of the rules [noteDerived] follows ([previewSource], the to-dos, the title's heading, the tags): raised
  * when one of them changes, so that what was worked out with the old one is worked out again.
  */
-const val NOTE_DERIVED_VERSION = 1
+const val NOTE_DERIVED_VERSION = 2 // 2: no bookmark reads only its notes, no list keeps its title over its text
 
 /**
  * What a list of notes needs of a note's text, worked out once when the note is saved, so that the list doesn't read
@@ -31,7 +32,10 @@ fun noteDerived(note: Note): NoteDerived {
 
 /** [note] as a list of notes reads it, with what its text gives worked out now. */
 fun noteHeader(note: Note, derived: NoteDerived = noteDerived(note)): NoteHeader = NoteHeader(
-    id = note.id, space = note.space, title = note.title, pinned = note.pinned, tags = note.tags, projectId = note.projectId,
+    id = note.id, space = note.space, title = note.title, tags = note.tags, projectId = note.projectId,
     type = note.type, archived = note.archived, createdAt = note.createdAt, preview = derived.preview,
     filterTags = derived.filterTags, todoTotal = derived.todoTotal, todoDone = derived.todoDone, titleLine = derived.titleLine,
 )
+
+/** The notes written or changed last first; those from before it was kept, last. */
+fun List<NoteHeader>.lastWrittenFirst(): List<NoteHeader> = sortedByDescending { it.updatedAt ?: it.createdAt ?: Instant.EPOCH }

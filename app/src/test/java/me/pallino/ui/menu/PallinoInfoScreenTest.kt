@@ -17,7 +17,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/** About Pallino: the sheet behind the logo of the side menu, and Add's logo, which is only a logo. */
+/** About Pallino: the sheet of ~/about, and Add's logo, which is only a logo. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], qualifiers = "w400dp-h900dp")
 class PallinoInfoScreenTest {

@@ -28,8 +28,8 @@ class ArchiveTest {
         assertEquals(tasks, s.tasksForNote(NOTE_THESIS))
         s.archiveNote(NOTE_THESIS, false)
         assertEquals(before, s.note(NOTE_THESIS)) // back pinned
-        // a list too
-        val list = s.addNote(Note(NoteId(""), sid(1), "Groceries", "- [ ] milk", type = NoteType.List))
+        // a note with a checklist too
+        val list = s.addNote(Note(NoteId(""), sid(1), "Groceries", "- [ ] milk"))
         s.archiveNote(list.id)
         assertTrue(s.note(list.id)!!.archived)
     }

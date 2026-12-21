@@ -52,7 +52,6 @@ class CaptureSpaceSwitcherTest {
         rule.waitUntil(5_000) { rule.onAllNodesWithContentDescription(switcher).fetchSemanticsNodes().isNotEmpty() }
 
         rule.onNodeWithContentDescription("Note").assertWidthIsAtLeast(40.dp)
-        rule.onNodeWithContentDescription("Bookmark").assertWidthIsAtLeast(40.dp)
         val pillEnd = rule.onNodeWithContentDescription(switcher).getBoundsInRoot().right
         val modesStart = rule.onNodeWithContentDescription("Task, selected").getBoundsInRoot().left
         assertTrue("the space switcher ($pillEnd) runs into the modes ($modesStart)", pillEnd <= modesStart)

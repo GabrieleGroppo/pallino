@@ -1,6 +1,7 @@
 package me.pallino.data.ai.remote
 
 import me.pallino.data.ai.AiEngine
+import me.pallino.data.ai.CloudAi
 import me.pallino.data.ai.AiTidy
 import me.pallino.data.ai.LocalModel
 import me.pallino.data.ai.TaskTidyProtocol
@@ -44,11 +45,11 @@ class GeminiTidyTest {
     )).toString())
 
     private fun provider(google: Google, key: String? = "AIzaTestKey0042") =
-        GeminiAiProvider(GeminiAiProviderTest.Vault(key), GeminiApi(google, Dispatchers.Unconfined), Dispatchers.Unconfined)
+        CloudAiProvider(CloudAi.Google, GeminiAiProviderTest.Vault(key), GeminiApi(google, Dispatchers.Unconfined), Dispatchers.Unconfined)
 
     @Test fun sendsTheTaskAsDataWithTheKeyInAHeaderAndChecksTheAnswer() = runTest {
         val google = Google { candidate(reading) }
-        val result = provider(google).tidyTask(AiEngine.Cloud, task)
+        val result = provider(google).tidyTask(AiEngine.Cloud(CloudAi.Google), task)
         assertEquals(AiTidy.Success(TaskReading("Ritira il pane", day = tomorrow, time = LocalTime.of(7, 0))), result)
         val request = google.requests.single()
         assertEquals("AIzaTestKey0042", request.headers["x-goog-api-key"])
@@ -61,7 +62,7 @@ class GeminiTidyTest {
         assertEquals("application/json", config.getString("responseMimeType"))
         // one task, wanted while Add is open
         assertEquals("LOW", config.getJSONObject("thinkingConfig").getString("thinkingLevel"))
-        assertEquals(GeminiAiProvider.MAX_TIDY_OUTPUT_TOKENS, config.getInt("maxOutputTokens"))
+        assertEquals(CloudAiProvider.MAX_TIDY_OUTPUT_TOKENS, config.getInt("maxOutputTokens"))
     }
 
     @Test fun anAnswerCutShortOrOutsideTheProtocolIsInvalid() = runTest {
@@ -69,7 +70,7 @@ class GeminiTidyTest {
             candidate(reading, finish = "MAX_TOKENS"),
             candidate(reading.replace("Ritira il pane", "Call the notary")),
             candidate("Sure! Here it is."),
-        ).forEach { answer -> assertEquals(answer.body, AiTidy.InvalidResponse, provider(Google { answer }).tidyTask(AiEngine.Cloud, task)) }
+        ).forEach { answer -> assertEquals(answer.body, AiTidy.InvalidResponse, provider(Google { answer }).tidyTask(AiEngine.Cloud(CloudAi.Google), task)) }
     }
 
     @Test fun googleErrorsBecomeWhatTheUserCanDoAboutThem() = runTest {
@@ -78,16 +79,16 @@ class GeminiTidyTest {
             HttpResponse(429, """{"error":{"code":429,"status":"RESOURCE_EXHAUSTED"}}""") to AiTidy.RateLimited,
             HttpResponse(503, """{"error":{"code":503,"status":"UNAVAILABLE"}}""") to AiTidy.Failed,
         )
-        cases.forEach { (answer, expected) -> assertEquals(answer.body, expected, provider(Google { answer }).tidyTask(AiEngine.Cloud, task)) }
-        assertEquals(AiTidy.Offline, provider(Google { throw IOException("no route") }).tidyTask(AiEngine.Cloud, task))
+        cases.forEach { (answer, expected) -> assertEquals(answer.body, expected, provider(Google { answer }).tidyTask(AiEngine.Cloud(CloudAi.Google), task)) }
+        assertEquals(AiTidy.Offline, provider(Google { throw IOException("no route") }).tidyTask(AiEngine.Cloud(CloudAi.Google), task))
     }
 
     @Test fun nothingLeavesThePhoneWithoutAKeyForATooLongTaskOrForAnotherEngine() = runTest {
         val google = Google { candidate(reading) }
-        assertEquals(AiTidy.KeyMissing, provider(google, key = null).tidyTask(AiEngine.Cloud, task))
+        assertEquals(AiTidy.KeyMissing, provider(google, key = null).tidyTask(AiEngine.Cloud(CloudAi.Google), task))
         assertEquals(
             AiTidy.InputTooLong(TaskTidyProtocol.MAX_INPUT_BYTES),
-            provider(google).tidyTask(AiEngine.Cloud, task.copy(written = "è".repeat(TaskTidyProtocol.MAX_INPUT_BYTES / 2 + 1))),
+            provider(google).tidyTask(AiEngine.Cloud(CloudAi.Google), task.copy(written = "è".repeat(TaskTidyProtocol.MAX_INPUT_BYTES / 2 + 1))),
         )
         assertEquals(AiTidy.Unavailable, provider(google).tidyTask(AiEngine.OnDevice(LocalModel.Qwen3Small), task))
         assertTrue(google.requests.isEmpty())

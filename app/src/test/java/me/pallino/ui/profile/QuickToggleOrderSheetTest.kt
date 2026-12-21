@@ -37,15 +37,15 @@ class QuickToggleOrderSheetTest {
                 order = data.store.quickToggleOrder
             }, onDismiss = { dismissed = true })
         }
-        // tasks, text notes and bookmarks start with Project and Date
-        rule.onAllNodesWithText("Project · Date").assertCountEquals(3)
+        // tasks and notes start with Project and Date
+        rule.onAllNodesWithText("Project · Date").assertCountEquals(2)
         rule.onNodeWithContentDescription("Move Project up").assertIsNotEnabled()
 
         repeat(2) { rule.onNodeWithContentDescription("Move Priority up").performClick() }
         assertEquals(QuickToggle.Priority, data.store.quickToggleOrder.order.first())
-        // a task shows Priority first; a note and a bookmark don't have it
+        // a task shows Priority first; a note doesn't have it
         rule.onNodeWithText("Priority · Project").assertExists()
-        rule.onAllNodesWithText("Project · Date").assertCountEquals(2)
+        rule.onAllNodesWithText("Project · Date").assertCountEquals(1)
 
         rule.onNodeWithText("Reset").performClick()
         assertEquals(QuickToggleOrder(), data.store.quickToggleOrder)
@@ -57,10 +57,8 @@ class QuickToggleOrderSheetTest {
         val order = QuickToggleOrder(listOf(QuickToggle.Todo, QuickToggle.Repeat))
         assertEquals(listOf(QuickToggle.Repeat, QuickToggle.Project), firstRow(order, AddMode.Task))
         assertEquals(listOf(QuickToggle.Todo, QuickToggle.Project), firstRow(order, AddMode.Note))
-        assertEquals(listOf(QuickToggle.Project, QuickToggle.Date), firstRow(order, AddMode.Bookmark))
         // Project off: the shortcuts come up
         assertEquals(listOf(QuickToggle.Repeat, QuickToggle.Date), firstRow(order, AddMode.Task, underText = false))
-        assertEquals(emptyList<QuickToggle>(), firstRow(order, AddMode.Bookmark, underText = false, shortcuts = false))
         assertEquals("To-do, Repeat, Project…", quickToggleOrderSummary(order))
     }
 }

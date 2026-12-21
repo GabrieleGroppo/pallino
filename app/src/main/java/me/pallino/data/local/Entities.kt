@@ -85,7 +85,7 @@ data class NoteEntity(
     val title: String,
     val pinned: Boolean,
     @ColumnInfo(name = "project_id") val projectId: String?,
-    /** "note", "list" or "template". */
+    /** "note" or "template" (the "list" and "bookmark" of earlier versions became "note" with version 17). */
     val type: String,
     val archived: Boolean,
     /** When the note was made, ISO-8601; null for notes from before version 7. */
@@ -237,7 +237,6 @@ data class NoteHeaderRow(
     @ColumnInfo(name = "space_id") val spaceId: String,
     val position: Long,
     val title: String,
-    val pinned: Boolean,
     @ColumnInfo(name = "project_id") val projectId: String?,
     val type: String,
     val archived: Boolean,

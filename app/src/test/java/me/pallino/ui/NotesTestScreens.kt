@@ -1,5 +1,8 @@
 package me.pallino.ui
 
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.semantics.SemanticsActions
 import kotlinx.coroutines.Dispatchers
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.ComposeTestRule
@@ -17,7 +20,8 @@ import me.pallino.data.TestData
 import me.pallino.data.Note
 import me.pallino.data.NoteId
 import me.pallino.data.SpaceId
-import me.pallino.ui.menu.MenuActions
+import me.pallino.ui.menu.SideMenuUiState
+import me.pallino.ui.workspace.Workspace
 import me.pallino.ui.notes.NoteRoute
 import me.pallino.ui.notes.NoteViewModel
 import me.pallino.ui.notes.NotesMode
@@ -57,8 +61,11 @@ fun ComposeTestRule.notePageShown() =
 
 /* The notes screens as the app shows them, with their ViewModels on a store's repositories, for screen tests. */
 
-/** The menu, Search and the + of a screen on its own: they go nowhere. */
-private val NoMenu = MenuActions({}, {}, {})
+/** Notes with the notes of every space together, not as folders: what [NotesViewModel] keeps for it. */
+val ALL_NOTES = mapOf("allTogether" to "")
+
+/** The path bar, Profile and the + of a screen on its own, with no folders: they go nowhere. */
+val NoWorkspace = Workspace(SideMenuUiState(), {}, {}, {})
 
 /** Shows the messages the ViewModels post with [toaster], as the app's root does. */
 @Composable
@@ -87,7 +94,7 @@ fun NotesScreen(
     }
     NotesRoute(
         model, onNav, onOpenNote, onOpenArchive, onBack, onOpenTemplates, onCreateTemplate,
-        menu = if (mode == NotesMode.Notes) NoMenu else null,
+        workspace = NoWorkspace,
     )
 }
 
@@ -107,7 +114,7 @@ fun NoteDetailScreen(
 @Composable
 fun TasksScreen(
     data: TestData, toaster: Toaster, onNav: (NavTab) -> Unit, onOpenTask: (TaskId) -> Unit = {}, noteFilter: NoteId? = null,
-    onClearNoteFilter: () -> Unit = {},
+    onClearNoteFilter: () -> Unit = {}, workspace: Workspace = NoWorkspace,
 ) {
     val container = data.container
     ShowMessages(container, toaster)
@@ -117,7 +124,7 @@ fun TasksScreen(
             TaskCommands(container.tasks, container.messages),
         )
     }
-    TasksRoute(model, onNav, onOpenTask, noteFilter, onClearNoteFilter, NoMenu)
+    TasksRoute(model, onNav, onOpenTask, noteFilter, onClearNoteFilter, workspace)
 }
 
 @Composable
@@ -136,7 +143,7 @@ fun CaptureScreen(
     val container = data.container
     ShowMessages(container, toaster)
     val model = remember(container) {
-        CaptureViewModel(container.tasks, container.notes, container.spaces, container.projects, container.places, container.settings, container.messages)
+        CaptureViewModel(container.tasks, container.notes, container.spaces, container.projects, container.settings, container.messages)
     }
     CaptureRoute(model, state, toaster, onClose, onSaved)
 }
@@ -144,7 +151,6 @@ fun CaptureScreen(
 @Composable
 fun FocusScreen(
     data: TestData, toaster: Toaster, onNav: (NavTab) -> Unit, onOpenTask: (TaskId) -> Unit = {},
-    pomodoro: PomodoroViewModel? = null, onOpenPomodoro: () -> Unit = {},
 ) {
     val container = data.container
     ShowMessages(container, toaster)
@@ -154,5 +160,8 @@ fun FocusScreen(
             container.trash, container.messages,
         )
     }
-    FocusRoute(model, onNav, onOpenTask, pomodoro = pomodoro, onOpenPomodoro = onOpenPomodoro, menu = NoMenu)
+    FocusRoute(model, onNav, onOpenTask, workspace = NoWorkspace)
 }
+
+/** What a tap does, as TalkBack says it: "Go to folder", "Show the month". */
+fun hasClickLabel(label: String) = SemanticsMatcher("tap: $label") { it.config.getOrNull(SemanticsActions.OnClick)?.label == label }

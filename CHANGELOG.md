@@ -18,6 +18,67 @@ Tests, docs, refactors and CI get no line.
 
 ## [Unreleased]
 
+## [0.30.0] - 2026-12-21
+
+### Breaking
+
+- Bookmarks and the old list type are gone: Add writes tasks and notes, Notes has no Bookmarks tab, and Pallino no longer appears when sharing a link. Existing bookmarks and lists become notes with their text unchanged, also from older backups and files.
+- Notes can't be pinned any more: the pin, its filter and the pinned notes at the top are gone. A filter kept for pinned
+  notes only goes too. Which notes were pinned stays saved and synced, for the web and for earlier versions.
+- Known locations are gone from Profile: Add no longer suggests them after `at`, nor finds one of several words
+  ("at main library") or an Italian one ("a casa") in what you write. `at library` still sets a task's place, longer
+  ones go in its Location, and tasks keep the place they have. The names saved stay in the backups.
+- The theme Fireworks is gone: who had it finds Pallino, with the grey headers and the neutral cards of the other themes.
+
+### Added
+
+- Home (`~`) shows what you choose of the tasks and notes of every space: what is overdue, today's tasks, the ones coming
+  up, the notes written last and the ones with items still to tick. Focus's ranking and Pallino with the review of today
+  can be added too. Drag them to put them in order; each list has three at most, and its title opens all of it in Tasks
+  or Notes, already filtered.
+- Shortcuts on Home: the notes, spaces and projects you open often, as icons a tap away. Choose them from Home, or a note
+  from its menu (Add to Home). They are kept on this phone and in its backups.
+- Spaces (`~/spaces`) lists every space; drag one by its handle to change their order.
+- Tasks has a view of what is overdue, one tap away.
+- AI in the cloud can run on Mistral too, with your own key, as well as on Google: pick the service in Profile → AI. Each
+  keeps its key, and only the one picked is used. Mistral's API needs a paid plan or credit there.
+
+### Changed
+
+- Pallino is browsed as folders, as on the web's desktop. A wide path bar (`~ / tasks / University / Thesis`), in the
+  colour of the space it is in, replaces the side menu and the titles: tap a folder to open it, or the bar to go to one
+  by its name. Pallino's own places, `~/profile` and `~/about` among them, are apart from your folders there, and Tasks
+  and Notes each show their own. When the path is too long, its first folders are their icons alone.
+- The bar at the bottom has the places you pin, up to five: Home, Timeline, Tasks and Notes to start with, and Focus,
+  Spaces and Profile to choose from (Profile → Navigation bar). Home takes the place of Focus, and Pallino opens on it;
+  the order chosen for the other tabs stays.
+- Search is one of the places of the path, `~/search`, no longer a button on every page. Its field is the path bar with
+  `>` in place of `~`, and it lists the notes one per row, as Home and Notes do.
+- Notes shows its folders first, with the notes written last under them, or all of them together. In Tasks the folders
+  are a low row over the tasks.
+- Add is the + at the bottom right.
+- The folder of what has no project is called Loose, as on the web.
+- Focus and Timeline show every space, whatever Tasks and Notes show: the Timeline eye and the space dots are gone from
+  both. The Pomodoro opens from `~/pomodoro`, no longer from the top of Focus.
+- A task in Focus takes two lines: its title, and icons for its space, its priority and the day that counts most. All of
+  why it ranks there is on its page.
+- A pull down at the top of a page opens the path instead of Search, with no keyboard until its field is tapped. It can
+  still be turned off in Profile → Navigation.
+- A tap on the tab shown goes back to the top of the page and, in Tasks and Notes, from there out of the space or project.
+- Timeline has no Today button at the top: tap today, circled in the week, to go back to it, or Timeline again from
+  another week or month.
+- The spaces are on Spaces (`~/spaces`), no longer in Profile too: their order, their settings (the gear) and New space.
+- Tidy now uses the same rules as the optional Kotlin engine on the web to compare the AI answer with what you wrote and rebuild the editable preview in Add.
+
+### Fixed
+
+- Reminders keep their order when the clocks move forward. When an hour repeats, a reminder for that hour rings once.
+- Habit totals and streaks stay at the maximum supported count instead of rolling over to a negative number.
+- Add keeps the year in dates such as `31/12/2028`, including deadlines and dates picked from the calendar.
+  An extra deadline stays in the title.
+- Add leaves invalid times and reminders such as `13pm` and `;18:75` in the title. A word after `in` is no longer taken
+  for a place, so “Hand in homework” and “Scrivere in inglese” keep all their words.
+
 ## [0.29.0] - 2026-12-17
 
 ### Added

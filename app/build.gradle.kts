@@ -54,10 +54,10 @@ android {
         applicationId = pallinoApplicationId
         minSdk = 26
         targetSdk = 36
-        versionCode = 35
+        versionCode = 36
         // SemVer, set by scripts/release.sh. CI adds its build number as build metadata (-PbuildNumber=…, "+build.N"),
         // so each published APK says which one it is
-        versionName = "0.29.0" + (project.findProperty("buildNumber")?.let { "+build.$it" } ?: "")
+        versionName = "0.30.0" + (project.findProperty("buildNumber")?.let { "+build.$it" } ?: "")
     }
 
     flavorDimensions += "push"
@@ -121,6 +121,7 @@ android {
     // the exported schemas, for MigrationTestHelper in the unit tests: Robolectric reads the debug variant's assets
     // (a few KB in the debug APK, none in the release one)
     sourceSets.getByName("debug").assets.srcDir("$projectDir/schemas")
+    sourceSets.getByName("test").resources.directories.add("$rootDir/core/contracts")
 }
 
 kotlin {
@@ -130,9 +131,9 @@ kotlin {
 }
 
 dependencies {
+    implementation(project(":core"))
     implementation(libs.coil.compose)
     implementation(libs.coil.network)
-    implementation(libs.jsoup)
     // its tooling-preview would take all of Compose a version further than the library needs; the app has its own
     implementation(libs.latex.renderer) { exclude(group = "org.jetbrains.compose.ui", module = "ui-tooling-preview") }
     implementation(libs.latex.fonts.katex)

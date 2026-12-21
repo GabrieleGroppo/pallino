@@ -69,7 +69,7 @@ class BackupTest {
         store.completeOnboarding("Ada", "")
         store.showAddTiles = false
         store.keyboardOnAdd = false
-        store.pullToSearch = false
+        store.pullForPath = false
         store.showShortcutTiles = false
         store.quickToggleOrder = me.pallino.data.settings.QuickToggleOrder(listOf(me.pallino.data.settings.QuickToggle.Repeat))
         store.eraseAll()
@@ -77,7 +77,7 @@ class BackupTest {
         assertTrue(store.tasks.isEmpty() && store.notes.isEmpty())
         assertTrue(store.showAddTiles) // the preferences back to their defaults
         assertTrue(store.keyboardOnAdd)
-        assertTrue(store.pullToSearch)
+        assertTrue(store.pullForPath)
         assertTrue(store.showShortcutTiles)
         assertEquals(me.pallino.data.settings.QuickToggleOrder(), store.quickToggleOrder)
         assertEquals(listOf("Personal"), Spaces.map { it.name })
@@ -92,13 +92,12 @@ class BackupTest {
         val a = demoStore(db())
         a.completeOnboarding("Ada", "Lovelace")
         a.showKeyboardBar = false
-        a.pullToSearch = false
+        a.pullForPath = false
         val work = a.addSpace("Work", 5)
         a.updateSpace(work, spaceFor(work).copy(prompt = "Clients first"))
         val clients = a.addProject(work, "Clients")
-        a.addPlace("Office")
         val sub = a.addSubtask(a.tasks.first { it.parentId == null }.id, Task(tid(0), sid(0), "Child", day = inDays(0), reminders = listOf(Reminder.Before(10))))!!
-        val list = a.addNote(Note(NoteId(""), sid(0), "Shopping", "- milk\n- bread", type = NoteType.List))
+        val list = a.addNote(Note(NoteId(""), sid(0), "Shopping", "- milk\n- bread"))
         val text = Backup.write(a)
         assertTrue(Backup.isBackup(text))
 
@@ -112,14 +111,14 @@ class BackupTest {
         assertEquals(sub.parentId, reopened.task(sub.id)?.parentId)
         assertEquals(listOf(Reminder.Before(10)), reopened.task(sub.id)?.reminders)
         assertEquals(demoNotes().map { it.id }.toSet() + list.id, reopened.notes.map { it.id }.toSet())
-        assertEquals(NoteType.List, reopened.note(list.id)!!.type)
+        assertEquals(NoteType.Note, reopened.note(list.id)!!.type)
         assertEquals(NoteType.Note, reopened.note(NOTE_THESIS)!!.type)
         assertEquals(a.tasks.map { it.noteId }, reopened.tasks.map { it.noteId })
         assertFalse(reopened.showKeyboardBar)
-        assertFalse(reopened.pullToSearch)
+        assertFalse(reopened.pullForPath)
         assertEquals("Clients first", spaceFor(work).prompt)
         assertEquals(clients, reopened.project(clients.id))
-        assertEquals(demoPlaces().map { it.name } + "Office", reopened.placeNames)
+        assertEquals(demoPlaces(), reopened.places) // the known locations of earlier versions: only carried
         assertEquals(PROJECT_EXAMS, reopened.task(tid(4))!!.projectId)
         assertEquals(null, reopened.task(tid(8))!!.day) // a task with no date
         assertEquals(PROJECT_THESIS, reopened.note(NOTE_THESIS)!!.projectId)
@@ -249,7 +248,7 @@ class BackupTest {
         val made = java.time.Instant.parse("2026-11-05T13:07:00Z")
         val s = editor(clock = java.time.Clock.fixed(made, java.time.ZoneOffset.UTC))
         // a new note is made now, whatever it was copied from
-        val n = s.addNote(Note(NoteId(""), sid(0), "Groceries", "- [ ] milk", type = NoteType.List, createdAt = java.time.Instant.EPOCH))
+        val n = s.addNote(Note(NoteId(""), sid(0), "Groceries", "- [ ] milk", createdAt = java.time.Instant.EPOCH))
         assertEquals(made, n.createdAt)
         val text = Backup.write(s)
         assertEquals(made, Backup.read(text).notes.single { it.id == n.id }.createdAt)

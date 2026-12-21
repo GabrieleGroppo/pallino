@@ -8,15 +8,11 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import me.pallino.data.Space
 import me.pallino.data.settings.AppTheme
-import me.pallino.data.settings.ColourMode
 
 /**
  * Material's colours, for what the app takes from it as is (dialogs, menus, text fields, switches): the warm page and
@@ -109,10 +105,9 @@ private val PallinoShapes = Shapes(
 )
 
 /**
- * The colours of a header: the top of a screen, drawn in a space's colour (or the charcoal of Focus and Profile)
- * with white on it. In low colour the header is a neutral grey with the page's text, and the space's colour is
- * kept for the title, the dots and the main buttons. Screens take their header's colours from here instead of
- * using white and the space's colour directly, so the two modes stay in one place.
+ * The colours of a header, the top of a screen: a neutral grey with the page's text, a space's colour kept for the
+ * title, the dots and the main buttons. Screens take their header's colours from here instead of using the page's and
+ * the space's directly.
  */
 data class Header(
     /** Behind the header. */
@@ -133,98 +128,31 @@ data class Header(
     val accent: Color,
 )
 
-/** The header in this space's colour. */
+/** The header of a page or a note of this space. */
 val Space.header: Header
-    get() = if (Appearance.lowColour) quietHeader else colouredHeader
-
-/**
- * An open note's text and buttons, under its top row ([noteBarHeader]): on the neutral grey of low colour, with the
- * space's colour on its name, its dot and the main buttons; in Fireworks on its tint ([tintedHeader]), which
- * [noteBackground] paints as a soft gradient.
- */
-val Space.noteHeader: Header
-    get() = if (Appearance.colour == ColourMode.Extra) tintedHeader else quietHeader
-
-/** Behind an open note's text: [noteHeader]'s grey, or in Fireworks a soft gradient of the space's tint. */
-val Space.noteBackground: Brush
-    get() = if (Appearance.colour == ColourMode.Extra) Brush.verticalGradient(listOf(container, bg)) else SolidColor(noteHeader.bg)
-
-/** Low colour's header: the page's grey and text. */
-private val Space.quietHeader: Header
     get() = Header(
         bg = Ink.Backdrop, fg = Ink.Text, fill = Ink.NeutralContainer, line = Ink.Outline,
         strong = main, onStrong = Color.White, title = ink, accent = main,
     )
 
-/** Fireworks' note: the space's pale tint with its ink, the main buttons in its colour. */
-private val Space.tintedHeader: Header
-    get() = Header(
-        bg = container, fg = ink, fill = Ink.Surface.copy(alpha = 0.6f), line = ink.copy(alpha = 0.5f),
-        strong = main, onStrong = Color.White, title = ink, accent = main,
-    )
-
-/** Fireworks' header: the space's colour, with white on it. */
-private val Space.colouredHeader: Header
-    get() = Header(
-        bg = main, fg = Color.White, fill = OnColorFill, line = Color.White.copy(alpha = 0.7f),
-        strong = Color.White, onStrong = dark, title = Color.White, accent = Color.White,
-    )
-
-/**
- * The top row of an open note (Back, the space, Pin, Archive, ⋯): as the note, on the grey or, in Fireworks, on its
- * tint with the rest of it.
- */
-val Space.noteBarHeader: Header
-    get() = noteHeader
-
-/**
- * The side menu, on what is shown: in Fireworks in its space's colour, as its header (with all the spaces, on
- * their colours); in the other themes on the grey, with the space's colour on its name, its dots and the main
- * buttons.
- */
-val Space.menuHeader: Header
-    get() = if (Appearance.colour == ColourMode.Extra) colouredHeader else quietHeader
-
-/** The side menu with all the spaces: as [menuHeader], the charcoal in Fireworks, else the grey. */
-val NeutralMenuHeader: Header
-    get() = neutralHeader(low = Appearance.colour != ColourMode.Extra)
-
-/** The charcoal header of Focus, Profile and "all spaces". */
+/** The header of Focus, Profile and "all spaces": of no space. */
 val NeutralHeader: Header
-    get() = neutralHeader(low = Appearance.lowColour)
+    get() = Header(
+        bg = Ink.Backdrop, fg = Ink.Text, fill = Ink.NeutralContainer, line = Ink.Outline,
+        strong = Ink.Accent, onStrong = Ink.OnAccent, title = Ink.Text, accent = Ink.Text,
+    )
 
-private fun neutralHeader(low: Boolean): Header =
-    if (low) {
-        Header(
-            bg = Ink.Backdrop, fg = Ink.Text, fill = Ink.NeutralContainer, line = Ink.Outline,
-            strong = Ink.Accent, onStrong = Ink.OnAccent, title = Ink.Text, accent = Ink.Text,
-        )
-    } else {
-        Header(
-            bg = Ink.Neutral, fg = Color.White, fill = Color.White.copy(alpha = 0.12f), line = Color.White.copy(alpha = 0.7f),
-            strong = Color.White, onStrong = Ink.Neutral, title = Color.White, accent = Color.White,
-        )
-    }
+/** Behind a card (a note, a linked note): a neutral chip, light or dark with the theme. */
+val Space.cardBg: Color get() = Ink.Chip
 
-/**
- * Behind a card of this space (a note, a linked note): a neutral chip, light or dark with the theme, in low and high
- * colour; its tint in Fireworks, where [cardBrush] paints it as a soft gradient.
- */
-val Space.cardBg: Color get() = if (Appearance.colour == ColourMode.Extra) container else Ink.Chip
+/** The fine edge of a card: a faint handle grey. */
+val Space.cardEdge: Color get() = Ink.Handle.copy(alpha = if (Appearance.dark) 0.35f else 0.55f)
 
-/** What a card is painted with: [cardBg], or in Fireworks a soft gradient of the space's tint, to its fainter one. */
-val Space.cardBrush: Brush
-    get() = if (Appearance.colour == ColourMode.Extra) Brush.linearGradient(listOf(container, lerp(container, bg, 0.6f))) else SolidColor(cardBg)
+/** Text on [cardBg]. The space's name and dots have the space's colour ([Space.ink]). */
+val Space.onCard: Color get() = Ink.Text
 
-/** The fine edge of a card: the space's ink, faint, on its tint in Fireworks; else a faint handle grey. */
-val Space.cardEdge: Color
-    get() = if (Appearance.colour == ColourMode.Extra) ink.copy(alpha = 0.12f) else Ink.Handle.copy(alpha = if (Appearance.dark) 0.35f else 0.55f)
-
-/** Text on [cardBg]. The space's name and dots keep the space's colour ([Space.ink]) in every mode. */
-val Space.onCard: Color get() = if (Appearance.colour == ColourMode.Extra) ink else Ink.Text
-
-/** Behind a wide row of this space (Profile, Top of Focus): its faint tint, or a neutral chip in low colour. */
-val Space.rowBg: Color get() = if (Appearance.lowColour) Ink.Chip else bg
+/** Behind a wide row of a space (Profile, its settings): a neutral chip. */
+val Space.rowBg: Color get() = Ink.Chip
 
 /** Translucent black used for controls drawn on a space colour. */
 val OnColorFill = Color.Black.copy(alpha = 0.18f)

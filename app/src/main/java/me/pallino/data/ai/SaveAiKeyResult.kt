@@ -1,6 +1,6 @@
 package me.pallino.data.ai
 
-/** What happened to a key the user typed: Google is asked first, and only a key it accepts is saved. */
+/** What happened to a key the user typed: its service is asked first, and only a key it accepts is saved. */
 sealed interface SaveAiKeyResult {
     data object Saved : SaveAiKeyResult
     data object Blank : SaveAiKeyResult

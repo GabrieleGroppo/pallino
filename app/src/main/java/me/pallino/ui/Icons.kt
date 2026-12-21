@@ -46,7 +46,6 @@ object AppIcons {
     val TaskCircle = stroke("M20 12a8 8 0 1 1-16 0 8 8 0 0 1 16 0zM8.5 12l2.5 2.5 4.5-5", 2.2f)
     val Template = stroke("M9 3h10v14M5 7h10v14H5zM8 11h4M8 15h4M8 18h2")
     val NoteDoc = stroke("M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h5", 2.2f)
-    val Bookmark = stroke("M6 3h12v18l-6-4-6 4z", 2.2f)
     val Sparkle = stroke("M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 16l.7 1.8 1.8.7-1.8.7L19 21l-.7-1.8-1.8-.7 1.8-.7z")
     /** The filled half of a task's circle while it is in progress, drawn inside the ring. */
     val HalfDisk = stroke("M12 4a8 8 0 0 1 0 16z", 1f, filled = true)
@@ -143,8 +142,6 @@ object AppIcons {
     val ArchiveSmall = stroke("M3 4h18v4H3zM5 8v11a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8M10 12h4", 2.4f)
     /** Three dots: more actions, in a menu. */
     val More = stroke("M5 12h.01M12 12h.01M19 12h.01", 3.2f)
-    val Pin = stroke("M12 17v5M8 3h8l-1 6 3 3v2H6v-2l3-3z")
-    val PinSmall = stroke("M12 17v5M8 3h8l-1 6 3 3v2H6v-2l3-3z", 2.2f)
     val Edit = stroke("M4 20h4L19 9l-4-4L4 16zM14 6l4 4")
     val Stop = stroke("M7 5h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z", 2.2f, filled = true)
     val Users = stroke("M12 8a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM3 20c0-3 2.7-5 6-5s6 2 6 5M16 5.5a3 3 0 0 1 0 5M18 15c2 .6 3 2.3 3 5")

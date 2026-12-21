@@ -1,7 +1,7 @@
 package me.pallino.ui.notes
 
 import androidx.lifecycle.ViewModelStore
-import me.pallino.data.FakePlaceRepository
+import me.pallino.data.settings.HomeShortcut
 import me.pallino.data.FakeProjectRepository
 import me.pallino.data.FakeSettingsRepository
 import me.pallino.data.FakeSpaceRepository
@@ -59,10 +59,11 @@ class NoteViewModelTest {
         override suspend fun commit(id: NoteId) { calls += "commit"; fake.commit(id) }
     }
 
-    private fun TestScope.model(notes: NoteRepository, tasks: FakeTaskRepository = FakeTaskRepository(), compute: TestDispatcher): NoteViewModel {
-        val settings = FakeSettingsRepository()
+    private fun TestScope.model(
+        notes: NoteRepository, tasks: FakeTaskRepository = FakeTaskRepository(), compute: TestDispatcher, settings: FakeSettingsRepository = FakeSettingsRepository(),
+    ): NoteViewModel {
         val model = NoteViewModel(dinner.id, notes, tasks, FakeSpaceRepository(listOf(Space("Personal", id = PERSONAL), Space("University", id = UNIVERSITY))),
-            FakeProjectRepository(), FakePlaceRepository(), settings, FakeTrashRepository(), Messages(backgroundScope), backgroundScope,
+            FakeProjectRepository(), settings, FakeTrashRepository(), Messages(backgroundScope), backgroundScope,
             ExtractNoteTasks(settings, tasks, null, Clock.systemUTC()), compute)
         store.put("note", model)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { model.uiState.collect {} }
@@ -169,36 +170,27 @@ class NoteViewModelTest {
         assertEquals("Market", notes.notes.value.single().title)
     }
 
-    /**
-     * A list (made when Notes had lists of their own) opens as a note and is saved as one: its title a heading over its
-     * items, which the name then follows.
-     */
-    @Test fun aListOpensAsANote() = runTest {
-        val list = dinner.copy(title = "Groceries #home", body = "- [ ] milk\n- [x] eggs", type = NoteType.List, tags = listOf("home"))
-        val notes = FakeNoteRepository(listOf(list))
-        val model = model(notes, compute = StandardTestDispatcher(testScheduler))
-        runCurrent()
-        val shown = model.uiState.value.note!!
-        assertEquals(NoteType.Note to "# Groceries #home\n\n- [ ] milk\n- [x] eggs", shown.type to shown.body)
-        val saved = notes.notes.value.single()
-        assertEquals(shown.type to shown.body, saved.type to saved.body)
-        // the name is the heading's, and follows it; its #tag stays the note's, written in the heading
-        assertEquals(me.pallino.logic.autoTitle(NoteType.Note, saved.body), saved.title)
-        assertEquals(listOf("home"), saved.tags)
-        model.onAction(NoteAction.Edited("# Market\n\n- [ ] milk"))
-        model.onAction(NoteAction.SaveNow); runCurrent()
-        assertEquals("Market", notes.notes.value.single().title)
-    }
-
-    @Test fun pinningRightAfterWritingKeepsTheText() = runTest {
+    @Test fun archivingRightAfterWritingKeepsTheText() = runTest {
         val notes = FakeNoteRepository(listOf(dinner))
         val model = model(notes, compute = StandardTestDispatcher(testScheduler))
         runCurrent()
         model.onAction(NoteAction.Edited("New text"))
-        model.onAction(NoteAction.TogglePin); runCurrent()
+        model.onAction(NoteAction.Archive(true)); runCurrent()
         val saved = notes.notes.value.single()
         assertEquals("New text", saved.body)
-        assertTrue(saved.pinned)
+        assertTrue(saved.archived)
+    }
+
+    @Test fun aNoteIsKeptOnHomeFromItsMenu() = runTest {
+        val settings = FakeSettingsRepository()
+        val model = model(FakeNoteRepository(listOf(dinner)), compute = StandardTestDispatcher(testScheduler), settings = settings)
+        runCurrent()
+        assertFalse(model.uiState.value.onHome)
+        model.onAction(NoteAction.KeptOnHome(true)); runCurrent()
+        assertTrue(model.uiState.value.onHome)
+        assertEquals(listOf(HomeShortcut.Note(dinner.id)), settings.settings.value.homeShortcuts)
+        model.onAction(NoteAction.KeptOnHome(false)); runCurrent()
+        assertFalse(model.uiState.value.onHome)
     }
 
     @Test fun goingOutOfSightSavesAtOnce() = runTest {
@@ -217,7 +209,6 @@ class NoteViewModelTest {
         model.onAction(NoteAction.Edited("Written right before Back"))
         store.clear(); runCurrent()
         assertEquals("Written right before Back", notes.notes.value.single().body)
-        assertFalse(notes.notes.value.single().pinned)
     }
 
     @Test fun linesMadeTasksAreTheNotesBlocksInItsSpaceWithItsTags() = runTest {

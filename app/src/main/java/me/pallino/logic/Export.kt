@@ -13,8 +13,6 @@ import me.pallino.data.ProjectId
 import me.pallino.data.Task
 import me.pallino.data.TaskId
 import me.pallino.logic.notes.withRefsAsTodos
-import me.pallino.logic.notes.hasAutoTitle
-import me.pallino.logic.bookmarks.BookmarkMarkdown
 import java.io.ByteArrayOutputStream
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
@@ -40,8 +38,8 @@ enum class NoteFormat(val ext: String, val mime: String) {
  * Tasks: Finalize charity dinner menu, Choose the vegetarian main
  * ---
  *
- * Tasks are the ones attached to the note; "Project" is there only for a note in a project, and "Type: list"
- * only for a list (a note without it is text).
+ * Tasks are the ones attached to the note; "Project" is there only for a note in a project, and "Type: template"
+ * only for a template (a note without it is text; the "list" and "bookmark" of earlier versions are read as notes).
  */
 fun notePallino(note: Note, tasks: List<Task>, project: String? = null): String = buildString {
     val done = tasks.associate { it.id to it.done }
@@ -59,18 +57,12 @@ fun notePallino(note: Note, tasks: List<Task>, project: String? = null): String 
 
 /**
  * A note as plain Markdown: its text without what only Pallino understands, and nothing else. A note has no title over
- * its text: its name is the file's ([noteFileName]), and read back from it ([parseNoteMarkdown]). A list has one, over
- * its items: "# Title" when it was written apart, not when it is taken from the items.
+ * its text: its name is the file's ([noteFileName]), and read back from it ([parseNoteMarkdown]).
  */
 fun noteMarkdown(note: Note, done: (TaskId) -> Boolean? = { null }): String {
     // a task's line is the to-do it stands for, ticked when the task is done
     val text = withRefsAsTodos(note.body, done).trim()
-    val body = if (note.type == NoteType.Bookmark && BookmarkMarkdown.read(text) != null) {
-        BookmarkMarkdown.withNotes(text, portableMarkdown(BookmarkMarkdown.notes(text)))
-    } else portableMarkdown(text)
-    val title = note.title.replace('\n', ' ').trim()
-    val heading = note.type == NoteType.List && title.isNotEmpty() && !hasAutoTitle(note)
-    return (if (heading) "# $title\n\n" else "") + body + "\n"
+    return portableMarkdown(text) + "\n"
 }
 
 private val highlightRe = Regex(HIGHLIGHT)
@@ -170,12 +162,10 @@ fun parseNoteMarkdown(text: String, fallbackTitle: String = "Imported note"): Im
     if (title == null) {
         // no front matter: a leading "# Heading" names the note, and stays in its text, which the name then follows
         val heading = body.lineSequence().firstOrNull()?.let { firstHeadingRe.matchEntire(it) }?.groupValues?.get(1)?.let(::headingWords)?.trim()
-        if (!heading.isNullOrEmpty()) title = autoTitle(NoteType.Note, body)
+        if (!heading.isNullOrEmpty()) title = autoTitle(body)
     }
-    if (type == NoteType.Note && BookmarkMarkdown.read(body) != null) type = NoteType.Bookmark
-    if (title == null && type == NoteType.Bookmark) title = BookmarkMarkdown.read(body)?.title
     // a file named after the title its text gives (a note exported without a heading) takes that title, and follows it
-    if (title == null && fileSlug(fallbackTitle) == fileSlug(autoTitle(type, body))) title = autoTitle(type, body)
+    if (title == null && fileSlug(fallbackTitle) == fileSlug(autoTitle(body))) title = autoTitle(body)
     return ImportedNote(title ?: fallbackTitle, tags, tasks, body, project, type)
 }
 

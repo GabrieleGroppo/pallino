@@ -9,6 +9,7 @@ import me.pallino.data.account.CloudAccount
 import me.pallino.data.account.CloudError
 import me.pallino.data.account.CloudProfile
 import me.pallino.data.ai.AiKeyRepository
+import me.pallino.data.ai.CloudAi
 import me.pallino.data.ai.SaveAiKeyResult
 import me.pallino.data.ai.SavedAiKey
 import me.pallino.data.settings.AppSettings
@@ -41,7 +42,6 @@ class ProfileViewModelTest {
         val notes = FakeNoteRepository(listOf(Note(NoteId("a"), UNIVERSITY, "Thesis", "")))
         val spaces = FakeSpaceRepository(listOf(Space("University", id = UNIVERSITY), Space("Personal", id = PERSONAL)))
         val projects = FakeProjectRepository(listOf(Project(ProjectId("p"), UNIVERSITY, "Thesis")))
-        val places = FakePlaceRepository()
         val trash = FakeTrashRepository()
         val settings = FakeSettingsRepository().apply { settings.value = AppSettings(firstName = "Ada", currentSpace = PERSONAL) }
         val transfer = FakeTransferRepository()
@@ -49,10 +49,11 @@ class ProfileViewModelTest {
     }
 
     private class FakeAiKeys(var answer: SaveAiKeyResult = SaveAiKeyResult.Saved) : AiKeyRepository {
-        val key = MutableStateFlow<SavedAiKey?>(null)
-        override fun observeKey() = key
-        override suspend fun save(key: String) = answer.also { if (it == SaveAiKeyResult.Saved) this.key.value = SavedAiKey(key.takeLast(4)) }
-        override suspend fun remove() { key.value = null }
+        val keys = MutableStateFlow<Map<CloudAi, SavedAiKey>>(emptyMap())
+        override fun observeKeys() = keys
+        override suspend fun save(service: CloudAi, key: String) =
+            answer.also { if (it == SaveAiKeyResult.Saved) keys.value += service to SavedAiKey(key.takeLast(4)) }
+        override suspend fun remove(service: CloudAi) { keys.value -= service }
     }
 
     private lateinit var messages: Messages
@@ -60,8 +61,8 @@ class ProfileViewModelTest {
     private fun TestScope.model(r: Repositories, aiKeys: AiKeyRepository? = null, calendars: FakeCalendarRepository? = null): ProfileViewModel {
         messages = Messages(backgroundScope)
         val model = ProfileViewModel(
-            r.tasks, r.notes, r.spaces, r.projects, r.places, r.trash, r.settings, r.transfer, messages, backgroundScope, r.account,
-            SyncProfile(r.account, r.settings), "http://10.0.2.2:8080", aiKey = aiKeys, calendars = calendars,
+            r.tasks, r.notes, r.spaces, r.projects, r.trash, r.settings, r.transfer, messages, backgroundScope, r.account,
+            SyncProfile(r.account, r.settings), "http://10.0.2.2:8080", aiKeys = aiKeys, calendars = calendars,
         )
         models.put("profile", model)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { model.uiState.collect {} }
@@ -69,28 +70,24 @@ class ProfileViewModelTest {
         return model
     }
 
-    @Test fun theAiKeyIsSavedOnlyWhenGoogleTakesItAndShowsOnlyItsEnding() = runTest {
+    @Test fun anAiKeyIsSavedOnlyWhenItsServiceTakesItAndShowsOnlyItsEnding() = runTest {
         val keys = FakeAiKeys(SaveAiKeyResult.Rejected)
         val model = model(Repositories(), keys)
-        assertNull(model.uiState.value.aiKey)
-        assertEquals("Google didn't accept this key", model.saveAiKey("wrong"))
-        assertNull(model.uiState.value.aiKey)
+        assertTrue(model.uiState.value.aiKeys.isEmpty())
+        assertEquals("Google didn't accept this key", model.saveAiKey(CloudAi.Google, "wrong"))
+        assertEquals("Mistral didn't accept this key", model.saveAiKey(CloudAi.Mistral, "wrong"))
+        assertTrue(model.uiState.value.aiKeys.isEmpty())
         keys.answer = SaveAiKeyResult.Saved
-        assertNull(model.saveAiKey("AIzaSyExample1234"))
+        assertNull(model.saveAiKey(CloudAi.Google, "AIzaSyExample1234"))
         runCurrent()
-        assertEquals(SavedAiKey("1234"), model.uiState.value.aiKey)
         assertEquals("Google AI Studio key saved", messages.current.value?.text)
-        model.onAction(ProfileAction.AiKeyRemoved); runCurrent()
-        assertNull(model.uiState.value.aiKey)
-    }
-
-    @Test fun newSpaceIsOffWithFiveSpaces() = runTest {
-        val r = Repositories()
-        val model = model(r)
-        assertTrue(model.uiState.value.canAddSpace)
-        (3..me.pallino.data.spaces.MAX_SPACES).forEach { r.spaces.add("Space $it", 0) }
+        assertNull(model.saveAiKey(CloudAi.Mistral, "mistralExample5678"))
         runCurrent()
-        assertFalse(model.uiState.value.canAddSpace)
+        assertEquals("Mistral API key saved", messages.current.value?.text)
+        assertEquals(mapOf(CloudAi.Google to SavedAiKey("1234"), CloudAi.Mistral to SavedAiKey("5678")), model.uiState.value.aiKeys)
+        // each goes alone
+        model.onAction(ProfileAction.AiKeyRemoved(CloudAi.Google)); runCurrent()
+        assertEquals(mapOf(CloudAi.Mistral to SavedAiKey("5678")), model.uiState.value.aiKeys)
     }
 
     private fun backup(): Backup.Contents {
@@ -98,29 +95,17 @@ class ProfileViewModelTest {
         return Backup.read(Backup.write(store))
     }
 
-    @Test fun countsSpacesAndChangesPreferences() = runTest {
+    @Test fun countsTasksAndNotesAndChangesPreferences() = runTest {
         val r = Repositories()
         val model = model(r)
         val state = model.uiState.value
         assertEquals(1, state.openTasks)
         assertEquals(1, state.doneTasks)
-        assertEquals(SpaceCounts(openTasks = 1, notes = 1, projects = 1), state.counts[UNIVERSITY])
+        assertEquals(1, state.notes)
         model.onAction(ProfileAction.Settings { it.copy(theme = ThemeMode.Dark, lastName = "Lovelace") })
-        model.onAction(ProfileAction.SpaceMoved(0, 1))
         runCurrent()
         assertEquals(ThemeMode.Dark, model.uiState.value.settings.theme)
         assertEquals("AL", model.uiState.value.settings.initials)
-        assertEquals(listOf(PERSONAL, UNIVERSITY), model.uiState.value.spaces.map { it.id })
-    }
-
-    @Test fun aPlaceAlreadyThereIsSaid() = runTest {
-        val model = model(Repositories())
-        model.onAction(ProfileAction.PlaceAdded(" Library "))
-        runCurrent()
-        model.onAction(ProfileAction.PlaceAdded("library"))
-        runCurrent()
-        assertEquals(listOf("Library"), model.uiState.value.places.map { it.name })
-        assertEquals("“library” is already there", messages.current.value?.text)
     }
 
     @Test fun anImportedBackupWaitsToBeConfirmedThenIsAdded() = runTest {

@@ -2,13 +2,11 @@ package me.pallino.logic.notes
 
 import me.pallino.data.Note
 import me.pallino.data.NoteId
-import me.pallino.data.NoteType
 import me.pallino.data.sid
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import me.pallino.ui.notes.continueLists
 import me.pallino.logic.extractTasks
-import me.pallino.logic.listItems
 import me.pallino.logic.noteTitleFrom
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -73,12 +71,5 @@ class MarkdownQuotesTest {
     fun tasksFromQuotesAndNumberedItemsAreTheirWords() {
         val note = Note(NoteId("n"), sid(0), "Plan", "> [!NOTE]\n> Call Luca tomorrow\n1. Book the room tomorrow\n2) Pay rent friday")
         assertEquals(listOf("Call Luca", "Book the room", "Pay rent"), extractTasks(note, emptyList()).map { it.task.title })
-    }
-
-    @Test
-    fun aListReadsEachLineOfAQuoteAsAnItem() {
-        assertEquals(listOf("a" to 0, "b" to 0, "c" to 0), listItems("> a\n> b\n>> c").map { it.text to it.level })
-        val list = Note(NoteId("l"), sid(0), "", "- one\n- two", type = NoteType.List)
-        assertEquals(2, listItems(list.body).size)
     }
 }

@@ -122,12 +122,7 @@ fun ScopeChip(
 /** A space's chip on header [h]: chosen, it takes the space's own colours, so it shows them on any header. */
 @Composable
 fun SpaceScopeChip(s: Space, on: Boolean, h: Header, onClick: () -> Unit) {
-    val dot = when {
-        !Appearance.lowColour -> if (on) s.main else s.pale
-        on -> Color.White
-        else -> s.main
-    }
-    ScopeChip(s.name, on, dot, s.header.strong, s.header.onStrong, h, onClick = onClick)
+    ScopeChip(s.name, on, if (on) Color.White else s.main, s.header.strong, s.header.onStrong, h, onClick = onClick)
 }
 
 @OptIn(ExperimentalLayoutApi::class)

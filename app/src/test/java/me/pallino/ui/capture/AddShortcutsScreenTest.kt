@@ -111,14 +111,6 @@ class AddShortcutsScreenTest {
         rule.onAllNodes(hasText(today) and hasClickAction()).assertCountEquals(0)
     }
 
-    @Test fun aBookmarkHasItsBarWithTheKeyboardDownToo() {
-        val today = java.time.LocalDate.now().format(me.pallino.logic.notes.NOTE_DATE)
-        show(state = CaptureState().apply { isNote = true; isBookmark = true }, first = "Date: $today")
-        rule.onNodeWithContentDescription("Bookmark").assertExists()
-        rule.onNodeWithContentDescription("Tags: None").assertExists()
-        gone("More quick toggles")
-    }
-
     @Test fun theOrderSetInProfileSaysWhichComeFirstOnTheBar() {
         val data = TestData()
         data.store.quickToggleOrder = QuickToggleOrder(listOf(QuickToggle.Repeat, QuickToggle.Place))

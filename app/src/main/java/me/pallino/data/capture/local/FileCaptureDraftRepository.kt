@@ -39,30 +39,25 @@ class FileCaptureDraftRepository(file: File, private val io: CoroutineDispatcher
     override suspend fun clear() = withContext(io) { stored.delete() }
 
     private fun json(d: CaptureDraft) = JSONObject()
-        .put(VERSION, CURRENT).put(IS_NOTE, d.isNote).put(IS_LIST, d.isList).put(IS_BOOKMARK, d.isBookmark)
-        .put(TASK, d.task).put(TITLE, d.title).put(BODY, d.body).put(LIST, d.list).put(URL, d.bookmarkUrl)
-        .put(PROJECT, d.project?.value.orEmpty()).put(LIST_TITLE, d.listTitle)
+        .put(VERSION, CURRENT).put(IS_NOTE, d.isNote).put(TASK, d.task).put(TITLE, d.title).put(BODY, d.body)
+        .put(PROJECT, d.project?.value.orEmpty())
 
-    /** A draft from a later version, which this one can't be sure to read, is left out. */
+    /**
+     * A draft from a later version, which this one can't be sure to read, is left out. What earlier versions wrote of
+     * a list or a bookmark ("isList", "list", "listTitle", "isBookmark", "bookmarkUrl") isn't read any more.
+     */
     private fun parse(j: JSONObject): CaptureDraft? = if (j.optInt(VERSION) != CURRENT) null else CaptureDraft(
-        j.optBoolean(IS_NOTE), j.optBoolean(IS_LIST), j.optBoolean(IS_BOOKMARK),
-        j.optString(TASK), j.optString(TITLE), j.optString(BODY), j.optString(LIST), j.optString(URL),
-        j.optString(PROJECT).takeIf { it.isNotEmpty() }?.let(::ProjectId), j.optString(LIST_TITLE),
+        j.optBoolean(IS_NOTE), j.optString(TASK), j.optString(TITLE), j.optString(BODY),
+        j.optString(PROJECT).takeIf { it.isNotEmpty() }?.let(::ProjectId),
     )
 
     private companion object {
         const val CURRENT = 1
         const val VERSION = "version"
         const val IS_NOTE = "isNote"
-        const val IS_LIST = "isList"
-        const val IS_BOOKMARK = "isBookmark"
         const val TASK = "task"
         const val TITLE = "title"
         const val BODY = "body"
-        const val LIST = "list"
-        const val URL = "bookmarkUrl"
         const val PROJECT = "project"
-        /** A list's title: [TITLE] was a note's or a list's, before notes lost theirs. Earlier versions leave it out. */
-        const val LIST_TITLE = "listTitle"
     }
 }

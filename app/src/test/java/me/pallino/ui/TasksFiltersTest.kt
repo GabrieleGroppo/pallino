@@ -66,7 +66,7 @@ class TasksFiltersTest {
         data.store.overviewSpace = sid(2)
         data.store.taskFilters = data.store.taskFilters.copy(prio = 1)
         rule.setContent { TasksScreen(data, Toaster(), onNav = {}) }
-        rule.onNodeWithText("Rotaract").assertExists()
+        rule.onAllNodesWithText("Rotaract").assertCountEquals(1) // in the path, which is the title
         rule.onNodeWithText("Finalize charity dinner menu").assertExists() // !!! in Rotaract
         rule.onAllNodesWithText("Send sponsor reminder emails").assertCountEquals(0) // !!
         data.store.selectSpaceScope(null) // as the menu does

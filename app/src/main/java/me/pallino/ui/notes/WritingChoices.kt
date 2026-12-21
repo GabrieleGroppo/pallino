@@ -63,7 +63,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import me.pallino.data.Note
 import me.pallino.data.Space
-import me.pallino.logic.ListStyle
 import me.pallino.logic.noteTags
 import me.pallino.logic.notes.NOTE_DATE
 import me.pallino.logic.notes.NOTE_DATE_TIME
@@ -241,7 +240,7 @@ private fun PickerOverlay(title: String, onDismiss: () -> Unit, onSet: () -> Uni
     }
 }
 
-/** What a note's text, a list's title or a bookmark's notes take from the choices above their bar. */
+/** What a note's text takes from the choices above its bar. */
 internal enum class TextChoice { Tags, Date, Template }
 
 /**
@@ -296,12 +295,6 @@ internal fun textChoices(
         )
     }
 }
-
-/** A list's ticks, dots or numbers, [current] ticked; [set] puts another. The same on Add and on the list's page. */
-internal fun listStyleChoices(current: ListStyle, set: (ListStyle) -> Unit): ShortcutContent = ShortcutContent(
-    "Style",
-    groups = listOf(ChoiceGroup(null, ListStyle.entries.map { st -> BarChoice(listStyleLabel(st), listStyleIcon(st), current == st) { set(st) } })),
-)
 
 /** How long the calendar or the clock, asked for while the keyboard is up, waits for it to be down, at most. */
 private const val KEYBOARD_DOWN_MS = 600L

@@ -26,7 +26,7 @@ class CaptureViewModelTest {
 
     private fun TestScope.model(tasks: me.pallino.data.tasks.TaskRepository = this@CaptureViewModelTest.tasks): Pair<CaptureViewModel, Messages> {
         val messages = Messages(backgroundScope)
-        val model = CaptureViewModel(tasks, FakeNoteRepository(), FakeSpaceRepository(listOf(Space("Uni", 0, id = space))), projects, FakePlaceRepository(), FakeSettingsRepository(), messages)
+        val model = CaptureViewModel(tasks, FakeNoteRepository(), FakeSpaceRepository(listOf(Space("Uni", 0, id = space))), projects, FakeSettingsRepository(), messages)
         models.put("capture", model)
         return model to messages
     }

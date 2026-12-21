@@ -14,11 +14,7 @@ import me.pallino.logic.account.DeleteCloudAccount
 import me.pallino.logic.account.SyncProfile
 import me.pallino.logic.transfer.EraseThisPhone
 import me.pallino.data.notes.NoteRepository
-import me.pallino.data.bookmarks.BookmarkPreviewRepository
-import me.pallino.data.bookmarks.remote.WebBookmarkPreviewRepository
 import me.pallino.data.notes.local.RoomNoteRepository
-import me.pallino.data.places.PlaceRepository
-import me.pallino.data.places.local.RoomPlaceRepository
 import me.pallino.data.projects.ProjectRepository
 import me.pallino.data.projects.local.RoomProjectRepository
 import me.pallino.data.settings.SettingsRepository
@@ -59,8 +55,8 @@ class AppContainer(
     val localModels: LocalModelRepository? = null,
     /** Every AI step, on the phone or in the cloud as the user chose (see RoutingAiProvider). */
     val ai: AiProvider? = null,
-    /** The user's own Google AI Studio key, for the steps they delegate to the cloud. */
-    val aiKey: AiKeyRepository? = null,
+    /** The user's own keys for AI in the cloud, for the steps they delegate to it. */
+    val aiKeys: AiKeyRepository? = null,
     val clock: Clock = Clock.systemDefaultZone(),
     /** The spaces and contents kept in step with the Pallino Cloud account; none in tests that don't need it. */
     contentSync: ContentSyncRepository? = null,
@@ -98,11 +94,9 @@ class AppContainer(
 
     val tasks: TaskRepository = RoomTaskRepository(data)
     val notes: NoteRepository = RoomNoteRepository(data)
-    val bookmarkPreviews: BookmarkPreviewRepository = WebBookmarkPreviewRepository()
     val spaces: SpaceRepository = RoomSpaceRepository(data)
     val spaceConflicts: SpaceConflictRepository = RoomSpaceConflictRepository(data)
     val projects: ProjectRepository = RoomProjectRepository(data)
-    val places: PlaceRepository = RoomPlaceRepository(data)
     val trash: TrashRepository = RoomTrashRepository(data)
     val settings: SettingsRepository = RoomSettingsRepository(data)
     val transfer: TransferRepository = RoomTransferRepository(data)
@@ -118,7 +112,7 @@ class AppContainer(
     val readPhotoText = ReadPhotoText(settings, ai)
 
     /** Tidies the tasks written on Add with AI (Tidy), on the phone or in the cloud as the user chose. */
-    val tidyTask = me.pallino.logic.tasks.TidyTask(settings, ai, clock, localModels, aiKey, spaces, projects)
+    val tidyTask = me.pallino.logic.tasks.TidyTask(settings, ai, clock, localModels, aiKeys, spaces, projects)
 
     val observeSearchData = ObserveSearchData(tasks, notes, spaces, settings, today)
 

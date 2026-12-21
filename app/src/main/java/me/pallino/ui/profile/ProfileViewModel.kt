@@ -1,6 +1,7 @@
 package me.pallino.ui.profile
 
 import me.pallino.data.ai.AiKeyRepository
+import me.pallino.data.ai.CloudAi
 import me.pallino.data.ai.LocalModel
 import me.pallino.data.ai.SaveAiKeyResult
 import me.pallino.data.ai.SavedAiKey
@@ -14,8 +15,6 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import me.pallino.AppContainer
 import me.pallino.data.Backup
 import me.pallino.data.Note
-import me.pallino.data.Place
-import me.pallino.data.PlaceId
 import me.pallino.data.Project
 import me.pallino.data.Space
 import me.pallino.data.Task
@@ -24,11 +23,9 @@ import me.pallino.data.account.AccountRepository
 import me.pallino.data.account.CloudAccount
 import me.pallino.data.account.CloudResult
 import me.pallino.data.notes.NoteRepository
-import me.pallino.data.places.PlaceRepository
 import me.pallino.data.projects.ProjectRepository
 import me.pallino.data.settings.AppSettings
 import me.pallino.data.settings.SettingsRepository
-import me.pallino.data.spaces.MAX_SPACES
 import me.pallino.data.spaces.SpaceRepository
 import me.pallino.data.tasks.TaskRepository
 import me.pallino.data.transfer.TransferRepository
@@ -50,6 +47,7 @@ import me.pallino.logic.transfer.EraseThisPhone
 import me.pallino.ui.common.Messages
 import me.pallino.ui.common.text
 import me.pallino.ui.ai.text
+import me.pallino.ui.ai.ui
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -69,20 +67,13 @@ import me.pallino.data.calendar.PhoneCalendar
 /** A backup picked, waiting to be confirmed: added to what is here, or (an automatic one, [restoring]) replacing it. */
 data class PendingBackup(val contents: Backup.Contents, val restoring: Boolean)
 
-/** What a space holds, for its row in Profile. */
-data class SpaceCounts(val openTasks: Int = 0, val notes: Int = 0, val projects: Int = 0)
-
 data class ProfileUiState(
     val isLoading: Boolean = true,
     val settings: AppSettings = AppSettings(),
     val spaces: List<Space> = emptyList(),
-    /** Under [MAX_SPACES]: New space can make one. */
-    val canAddSpace: Boolean = true,
-    val counts: Map<me.pallino.data.SpaceId, SpaceCounts> = emptyMap(),
     val openTasks: Int = 0,
     val doneTasks: Int = 0,
     val notes: Int = 0,
-    val places: List<Place> = emptyList(),
     val trash: List<Trashed> = emptyList(),
     val pendingBackup: PendingBackup? = null,
     val cloud: CloudAccount = CloudAccount.SignedOut,
@@ -99,8 +90,8 @@ data class ProfileUiState(
     /** The server offered for signing in (the development one in debug builds). */
     val defaultServer: String = "",
     val models: Map<LocalModel, ModelState> = emptyMap(),
-    /** The Google AI Studio key saved, or null; null too when this build can't use one. */
-    val aiKey: SavedAiKey? = null,
+    /** The services of AI in the cloud with a key saved. */
+    val aiKeys: Map<CloudAi, SavedAiKey> = emptyMap(),
     /** This build reads the phone's calendars, for Timeline. */
     val calendarsAvailable: Boolean = false,
     /** The user lets Pallino read them. */
@@ -112,10 +103,6 @@ data class ProfileUiState(
 sealed interface ProfileAction {
     /** Any preference: [change] gets them as they are and gives them back as they should be. */
     class Settings(val change: (AppSettings) -> AppSettings) : ProfileAction
-    data class SpaceMoved(val from: Int, val to: Int) : ProfileAction
-    data class PlaceAdded(val name: String) : ProfileAction
-    data class PlaceRenamed(val id: PlaceId, val name: String) : ProfileAction
-    data class PlaceDeleted(val id: PlaceId) : ProfileAction
     /** A file picked with Import: notes go to Add's space at once, a backup waits to be confirmed. */
     class FileImported(val name: String, val bytes: ByteArray) : ProfileAction
     data class AutoBackupPicked(val contents: Backup.Contents) : ProfileAction
@@ -128,7 +115,7 @@ sealed interface ProfileAction {
     data class DownloadModel(val model: LocalModel) : ProfileAction
     data class CancelModel(val model: LocalModel) : ProfileAction
     data class RemoveModel(val model: LocalModel) : ProfileAction
-    data object AiKeyRemoved : ProfileAction
+    data class AiKeyRemoved(val service: CloudAi) : ProfileAction
     data class PicturesInAdvance(val on: Boolean) : ProfileAction
     data object CloudTurnedOff : ProfileAction
     /** Timeline shows the events of [calendar], or stops. */
@@ -137,13 +124,12 @@ sealed interface ProfileAction {
     data object CalendarAccessChecked : ProfileAction
 }
 
-/** Profile: who the user is, the numbers, the spaces, the preferences and the data on this phone. */
+/** Profile: who the user is, the numbers, the preferences and the data on this phone. */
 class ProfileViewModel(
     private val tasks: TaskRepository,
     private val notes: NoteRepository,
     private val spaces: SpaceRepository,
     private val projects: ProjectRepository,
-    private val places: PlaceRepository,
     private val trash: TrashRepository,
     private val settings: SettingsRepository,
     private val transfer: TransferRepository,
@@ -153,7 +139,7 @@ class ProfileViewModel(
     private val syncProfile: SyncProfile,
     private val defaultServer: String,
     private val models: LocalModelRepository? = null,
-    private val aiKey: AiKeyRepository? = null,
+    private val aiKeys: AiKeyRepository? = null,
     private val deleteCloudAccount: DeleteCloudAccount = DeleteCloudAccount(account, null),
     private val eraseThisPhone: EraseThisPhone = EraseThisPhone(account, transfer),
     /** The pictures of the notes, for exports and imports; none in tests that don't need them. */
@@ -177,13 +163,13 @@ class ProfileViewModel(
 
     private data class Lists(
         val tasks: List<Task> = emptyList(), val notes: List<Note> = emptyList(), val spaces: List<Space> = emptyList(),
-        val projects: List<Project> = emptyList(), val places: List<Place> = emptyList(),
+        val projects: List<Project> = emptyList(),
     )
 
-    private val lists = combine(tasks.observeTasks(), notes.observeNotes(), spaces.observeSpaces(), projects.observeProjects(), places.observePlaces(), ::Lists)
+    private val lists = combine(tasks.observeTasks(), notes.observeNotes(), spaces.observeSpaces(), projects.observeProjects(), ::Lists)
 
     /** What isn't the user's data: the account and the AI, combined to keep the outer combine within five flows. */
-    private data class Services(val cloud: CloudAccount, val models: Map<LocalModel, ModelState>, val aiKey: SavedAiKey?,
+    private data class Services(val cloud: CloudAccount, val models: Map<LocalModel, ModelState>, val aiKeys: Map<CloudAi, SavedAiKey>,
         val refused: List<RefusedProject>, val offers: Offers)
 
     /** What the server offers: sharing, the pictures and whether they come in advance, API keys. */
@@ -193,7 +179,7 @@ class ProfileViewModel(
     private val offers = combine(sharing?.observeAvailable() ?: flowOf(false), blobs?.observeAvailable() ?: flowOf(false),
         blobs?.observePrefetch() ?: flowOf(false), keys?.observeOffer()?.map { it != null } ?: flowOf(false), ::Offers)
 
-    private val services = combine(account.observeAccount(), modelStates, aiKey?.observeKey() ?: flowOf(null),
+    private val services = combine(account.observeAccount(), modelStates, aiKeys?.observeKeys() ?: flowOf(emptyMap()),
         sync?.observeRefused() ?: flowOf(emptyList()), offers, ::Services)
 
     /** What is on this phone besides the data: the Trash, a backup waiting, the calendars. */
@@ -203,20 +189,17 @@ class ProfileViewModel(
         calendars?.observeCalendars() ?: flowOf(emptyList()), ::Local)
 
     val uiState: StateFlow<ProfileUiState> = combine(lists, settings.observeSettings(), local, services) { l, s, here, services ->
-        val (cloud, modelStates, savedKey, refused, offered) = services
+        val (cloud, modelStates, savedKeys, refused, offered) = services
         val t = here.trash
         val p = here.pending
         latest = l
         ProfileUiState(
-            isLoading = false, settings = s, spaces = l.spaces, canAddSpace = l.spaces.size < MAX_SPACES,
-            counts = l.spaces.associate { sp ->
-                sp.id to SpaceCounts(l.tasks.count { it.space == sp.id && !it.done }, l.notes.count { it.space == sp.id }, l.projects.count { it.space == sp.id })
-            },
-            openTasks = l.tasks.count { !it.done }, doneTasks = l.tasks.count { it.done }, notes = l.notes.size, places = l.places,
+            isLoading = false, settings = s, spaces = l.spaces,
+            openTasks = l.tasks.count { !it.done }, doneTasks = l.tasks.count { it.done }, notes = l.notes.size,
             trash = t, pendingBackup = p, cloud = cloud, refused = if (cloud is CloudAccount.SignedIn) refused else emptyList(),
             sharingAvailable = offered.sharing, picturesAvailable = offered.pictures, picturesInAdvance = offered.picturesInAdvance,
             keysAvailable = offered.keys,
-            defaultServer = defaultServer, models = modelStates, aiKey = savedKey,
+            defaultServer = defaultServer, models = modelStates, aiKeys = savedKeys,
             calendarsAvailable = calendars != null, calendarAccess = here.calendarAccess, phoneCalendars = here.calendars,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ProfileUiState(defaultServer = defaultServer))
@@ -237,19 +220,12 @@ class ProfileViewModel(
                 }
                 is ProfileAction.CancelModel -> modelJobs[action.model]?.cancel()
                 is ProfileAction.RemoveModel -> models?.remove(action.model)
-                ProfileAction.AiKeyRemoved -> {
-                    aiKey?.remove()
-                    messages.show("Google AI Studio key removed")
+                is ProfileAction.AiKeyRemoved -> {
+                    aiKeys?.remove(action.service)
+                    messages.show("${action.service.ui.keyName} removed")
                 }
                 is ProfileAction.Settings -> settings.updateSettings(action.change)
                 is ProfileAction.PicturesInAdvance -> blobs?.setPrefetch(action.on)
-                is ProfileAction.SpaceMoved -> spaces.move(action.from, action.to)
-                is ProfileAction.PlaceAdded -> {
-                    val name = action.name.trim()
-                    if (name.isNotEmpty() && !places.add(name)) messages.show("“$name” is already there")
-                }
-                is ProfileAction.PlaceRenamed -> places.rename(action.id, action.name)
-                is ProfileAction.PlaceDeleted -> places.delete(action.id)
                 is ProfileAction.FileImported -> imported(action.name, action.bytes, s)
                 is ProfileAction.AutoBackupPicked -> pending.value = PendingBackup(action.contents, restoring = true)
                 ProfileAction.BackupConfirmed -> pending.value?.let { p ->
@@ -325,14 +301,14 @@ class ProfileViewModel(
         }
     }.await()
 
-    /** Checks the Google AI Studio key typed with Google and saves it. Returns what went wrong, or null. */
-    suspend fun saveAiKey(key: String): String? = appScope.async {
-        when (val r = aiKey?.save(key) ?: SaveAiKeyResult.Failed(0)) {
+    /** Checks the key typed with [service] and saves it. Returns what went wrong, or null. */
+    suspend fun saveAiKey(service: CloudAi, key: String): String? = appScope.async {
+        when (val r = aiKeys?.save(service, key) ?: SaveAiKeyResult.Failed(0)) {
             SaveAiKeyResult.Saved -> {
-                messages.show("Google AI Studio key saved")
+                messages.show("${service.ui.keyName} saved")
                 null
             }
-            else -> r.text()
+            else -> r.text(service.ui)
         }
     }.await()
 
@@ -359,9 +335,9 @@ class ProfileViewModel(
         fun factory(container: AppContainer, defaultServer: String) = viewModelFactory {
             initializer {
                 ProfileViewModel(
-                    container.tasks, container.notes, container.spaces, container.projects, container.places, container.trash,
+                    container.tasks, container.notes, container.spaces, container.projects, container.trash,
                     container.settings, container.transfer, container.messages, container.appScope, container.account,
-                    container.syncProfile, defaultServer, container.localModels, container.aiKey, container.deleteCloudAccount,
+                    container.syncProfile, defaultServer, container.localModels, container.aiKeys, container.deleteCloudAccount,
                     container.eraseThisPhone, container.attachments, container.sync, container.sharing, container.blobs, container.keys,
                     container.calendars,
                 )

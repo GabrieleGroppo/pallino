@@ -26,7 +26,7 @@ import me.pallino.ui.Pill
 import me.pallino.ui.theme.Brand
 import me.pallino.ui.theme.Ink
 
-/** About Pallino, from its logo at the top of the side menu: the version, and how much is kept on this device. */
+/** About Pallino, ~/about in the path: the version, and how much is kept on this device. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun PallinoInfoSheet(counts: DataCounts, onDismiss: () -> Unit) {

@@ -1,6 +1,7 @@
 package me.pallino.logic
 
 import me.pallino.data.ME
+import me.pallino.logic.reminders.ReminderSchedule
 import me.pallino.data.Space
 import me.pallino.data.Task
 import me.pallino.data.personKey
@@ -9,7 +10,7 @@ import me.pallino.data.personKey
  * Whether this phone speaks up for the task: it is yours, or nobody's (and then everyone's). Someone else's is theirs to
  * be reminded of.
  */
-val Task.isYours: Boolean get() = who.isEmpty() || who == ME
+val Task.isYours: Boolean get() = ReminderSchedule.isRecipient(who)
 
 /**
  * Who [who] (as written after "@") is in [space], without adding anyone: you for your [firstName], the person as

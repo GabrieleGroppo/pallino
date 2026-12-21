@@ -49,7 +49,7 @@ class TaskExtractionProtocolTest {
 
     private val request = TaskExtractionRequest(
         "Piano\nDomani alle 15 Marco deve portare la bici in via Roma #bici, urgente! Ricordamelo 30 minuti prima. Ogni lunedì palestra.",
-        LocalDate.of(2026, 1, 4).atTime(9, 30), ZoneId.of("Europe/Rome"), people = listOf("Marco Bianchi"), places = listOf("Ufficio"),
+        LocalDate.of(2026, 1, 4).atTime(9, 30), ZoneId.of("Europe/Rome"), people = listOf("Marco Bianchi"),
     )
 
     private fun full(vararg fields: Pair<String, String>, evidence: String = "Domani alle 15 Marco deve portare la bici in via Roma #bici, urgente!"): String {
@@ -91,8 +91,6 @@ class TaskExtractionProtocolTest {
         assertNull(task.location)
         // a deadline time without a deadline
         assertNull(task.deadlineTime)
-        // a known place counts even when the note says it another way
-        assertEquals("Ufficio", TaskExtractionProtocol.Full.parse(full("location" to "\"Ufficio\""), request).single().location)
         assertEquals("Marco Bianchi", TaskExtractionProtocol.Full.parse(full("assignee" to "\"Marco Bianchi\""), request).single().assignee)
     }
 
@@ -124,7 +122,6 @@ class TaskExtractionProtocolTest {
         assertTrue(input.contains("currentDate: 2026-01-04 (Sunday)"))
         assertTrue(input.contains("currentTime: 09:30"))
         assertTrue(input.contains("people: Marco Bianchi"))
-        assertTrue(input.contains("places: Ufficio"))
         assertTrue(input.contains("evening: 21:00"))
         assertTrue(input.endsWith(request.text))
         assertFalse(TaskExtractionProtocol.Full.SYSTEM.contains("Marco deve portare"))

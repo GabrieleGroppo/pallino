@@ -11,7 +11,7 @@ private val TRAILING_SPACES = Regex("[ \\t]+\n")
 private val BLANK_RUNS = Regex("\n{3,}")
 
 /**
- * The text of a photo, for a note: on the phone, or with Gemini when the user chose AI in the cloud in Profile.
+ * The text of a photo, for a note: on the phone, or in the cloud when the user chose AI there in Profile.
  * Shared by the note's page (at the cursor), Notes (a new note) and Add (in the note being written).
  */
 class ReadPhotoText(private val settings: SettingsRepository, private val ai: AiProvider?) {

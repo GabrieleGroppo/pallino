@@ -9,7 +9,6 @@ import me.pallino.data.account.CloudError
 import me.pallino.data.account.CloudProfile
 import me.pallino.data.account.CloudResult
 import me.pallino.data.notes.NoteRepository
-import me.pallino.data.places.PlaceRepository
 import me.pallino.data.projects.ProjectRepository
 import me.pallino.data.transfer.ImportResult
 import me.pallino.data.transfer.TransferRepository
@@ -25,6 +24,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import java.time.LocalDate
+import me.pallino.logic.isYours
 
 /* Repositories in memory, for ViewModel tests: each keeps its data in a flow the test can set. */
 
@@ -95,8 +95,8 @@ class FakeTaskRepository(tasks: List<Task> = emptyList()) : TaskRepository {
     override suspend fun delete(id: TaskId): Long? { tasks.value = tasks.value.filterNot { it.id == id }; return 1L }
     override suspend fun deleteTree(id: TaskId): Long? { tasks.value = tasks.value.filterNot { it.id == id || it.parentId == id }; return 1L }
     override suspend fun deleteKeepingSubtasks(id: TaskId): Long? = delete(id)
-    override suspend fun dropPastReminders(now: java.time.LocalDateTime) {
-        tasks.value = tasks.value.map { t -> t.copy(reminders = t.reminders.filterNot { it is Reminder.At && !it.time.isAfter(now) }) }
+    override suspend fun dropPastReminders(now: java.time.ZonedDateTime) {
+        tasks.value = tasks.value.map { t -> if (!t.isYours) t else t.copy(reminders = t.reminders.filterNot { it is Reminder.At && !it.time.atZone(now.zone).isAfter(now) }) }
     }
 }
 
@@ -114,7 +114,6 @@ class FakeNoteRepository(notes: List<Note> = emptyList()) : NoteRepository {
     override suspend fun commit(id: NoteId) = Unit
     override suspend fun archive(id: NoteId, archived: Boolean) = change(id) { it.copy(archived = archived && !it.isTemplate) }
     override suspend fun archive(ids: List<NoteId>, archived: Boolean) = ids.forEach { archive(it, archived) }
-    override suspend fun pin(ids: List<NoteId>, pinned: Boolean) = ids.forEach { id -> change(id) { it.copy(pinned = pinned && !it.isTemplate) } }
     override suspend fun delete(id: NoteId): Long? = notes.value.firstOrNull { it.id == id }?.let { notes.value -= it; 1L }
     override suspend fun delete(ids: List<NoteId>): List<Long> = ids.mapNotNull { delete(it) }
     override suspend fun merge(keepId: NoteId, otherId: NoteId): me.pallino.data.notes.MergeResult? = null
@@ -192,18 +191,6 @@ class FakeProjectRepository(projects: List<Project> = emptyList()) : ProjectRepo
     override suspend fun delete(id: ProjectId): Long? { projects.value = projects.value.filterNot { it.id == id }; return 1L }
 }
 
-class FakePlaceRepository(places: List<Place> = emptyList()) : PlaceRepository {
-    val places = MutableStateFlow(places)
-    override fun observePlaces() = places
-    override suspend fun add(name: String): Boolean {
-        if (name.isBlank() || places.value.any { it.name.equals(name.trim(), true) }) return false
-        places.value += Place(PlaceId.new(), name.trim())
-        return true
-    }
-    override suspend fun rename(id: PlaceId, name: String) { places.value = places.value.map { if (it.id == id) it.copy(name = name) else it } }
-    override suspend fun delete(id: PlaceId) { places.value = places.value.filterNot { it.id == id } }
-}
-
 class FakeTrashRepository : TrashRepository {
     val trash = MutableStateFlow(emptyList<Trashed>())
     val restored = mutableListOf<Long>()
@@ -256,16 +243,6 @@ class FakeSettingsRepository(search: SearchPreferences = SearchPreferences()) : 
         notesPreferences.value = notesPreferences.value.copy(space = space)
     }
     override suspend fun setNoteFilters(filters: me.pallino.logic.NoteFilters) { notesPreferences.value = notesPreferences.value.copy(filters = filters) }
-    /** The filters of the tab of Notes not shown, as [showNotesTab] keeps them. */
-    var otherNotesTab: me.pallino.logic.NoteFilters? = null
-    override suspend fun showNotesTab(tab: me.pallino.logic.NoteKind) {
-        val now = notesPreferences.value.filters
-        val to = me.pallino.logic.notesTab(tab)
-        if (me.pallino.logic.notesTab(now.kind) == to) return setNoteFilters(now.copy(kind = to))
-        val left = otherNotesTab
-        otherNotesTab = now.leaving
-        setNoteFilters(now.inTab(tab, left))
-    }
     override suspend fun setNotesLayout(layout: me.pallino.data.settings.NotesLayout) { notesPreferences.value = notesPreferences.value.copy(layout = layout) }
     override suspend fun updateSavedNoteFilters(
         change: (me.pallino.data.settings.SavedNoteFilters) -> me.pallino.data.settings.SavedNoteFilters,

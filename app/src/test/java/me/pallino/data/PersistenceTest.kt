@@ -17,7 +17,6 @@ import me.pallino.logic.DayFilter
 import me.pallino.logic.NO_PROJECT
 import me.pallino.logic.TaskFilters
 import me.pallino.logic.extractTasks
-import me.pallino.data.settings.ColourMode
 import me.pallino.data.settings.NoteFont
 import me.pallino.data.settings.NotesLayout
 import me.pallino.data.calendar.CalendarId
@@ -65,8 +64,8 @@ class PersistenceTest {
         a.lastName = "Lovelace"
         a.showAddTiles = false
         a.keyboardOnAdd = false
-        assertTrue(a.pullToSearch)
-        a.pullToSearch = false
+        assertTrue(a.pullForPath)
+        a.pullForPath = false
         a.showShortcutTiles = false
         a.quickToggleOrder = me.pallino.data.settings.QuickToggleOrder(listOf(me.pallino.data.settings.QuickToggle.Repeat))
 
@@ -89,7 +88,7 @@ class PersistenceTest {
         assertEquals("AL", b.initials)
         assertFalse(b.showAddTiles)
         assertFalse(b.keyboardOnAdd)
-        assertFalse(b.pullToSearch)
+        assertFalse(b.pullForPath)
         assertFalse(b.showShortcutTiles)
         assertEquals(me.pallino.data.settings.QuickToggle.Repeat, b.quickToggleOrder.order.first())
         // notes get UUIDs; tags stay in the text; to-dos stay text and make no tasks
@@ -239,16 +238,6 @@ class PersistenceTest {
     }
 
     @Test
-    fun aListStaysAListAfterARestart() {
-        val a = demoStore(db())
-        val list = a.addNote(Note(NoteId(""), sid(0), "Shopping", "- [ ] milk\n- [ ] bread", type = NoteType.List))
-        val text = a.addNote(Note(NoteId(""), sid(0), "Thoughts", "- [ ] milk"))
-        val b = editor(db())
-        assertEquals(NoteType.List, b.note(list.id)!!.type)
-        assertEquals(NoteType.Note, b.note(text.id)!!.type)
-    }
-
-    @Test
     fun remindersSurviveARestart() {
         val a = editor(db())
         val at = java.time.LocalDateTime.now().plusDays(1).withHour(9).withMinute(0).withSecond(0).withNano(0)
@@ -302,9 +291,6 @@ class PersistenceTest {
             assertEquals(NoteFont.Theme, a.noteFont)
             assertEquals(AppTheme.Pallino, a.appTheme)
             a.theme = ThemeMode.Dark
-            assertEquals(ColourMode.Low, a.colour) // low colour unless the theme is Fireworks
-            a.appTheme = AppTheme.Fireworks
-            assertEquals(ColourMode.Extra, a.colour)
             assertEquals(NotesLayout.List, a.notesLayout)
             a.notesLayout = NotesLayout.Grid
             assertTrue(a.timelineCalendars.isEmpty())
@@ -315,10 +301,8 @@ class PersistenceTest {
             a.appTheme = AppTheme.MaterialYou
             a.noteFont = NoteFont.Literata
             Appearance.theme = ThemeMode.System // as if the app had been closed
-            Appearance.colour = ColourMode.Low
             val b = editor(db())
             assertEquals(ThemeMode.Dark, b.theme)
-            assertEquals(ColourMode.Low, b.colour) // Material You, chosen after Fireworks
             assertEquals("dark", b.settingsSnapshot()["theme"]) // so it's in the backup too
             assertEquals("low", b.settingsSnapshot()["colour"]) // what a version before themes took the colour reads
             assertEquals("true", b.settingsSnapshot()["lowColour"])
@@ -336,7 +320,6 @@ class PersistenceTest {
             assertEquals("literata", b.settingsSnapshot()["noteFont"])
             b.eraseAll()
             assertEquals(ThemeMode.System, b.theme)
-            assertEquals(ColourMode.Low, b.colour)
             assertEquals(NotesLayout.List, b.notesLayout)
             assertTrue(b.timelineCalendars.isEmpty())
             assertFalse(b.othersTasks)
@@ -344,7 +327,6 @@ class PersistenceTest {
             assertEquals(NoteFont.Theme, b.noteFont)
         } finally {
             Appearance.theme = ThemeMode.System
-            Appearance.colour = ColourMode.Low
         }
     }
 
@@ -378,13 +360,10 @@ class PersistenceTest {
     }
 
     @Test
-    fun knownLocationsSurviveARestart() {
-        val a = demoStore(db())
-        assertEquals(demoPlaces().map { it.name }, a.placeNames)
-        assertTrue(a.addPlace("Gym"))
-        assertFalse(a.addPlace("gym")) // already there
-        a.renamePlace(a.places.first { it.name == "Home" }.id, "Home, Milan")
-        a.deletePlace(a.places.first { it.name == "Campus" }.id)
-        assertEquals(listOf("Home, Milan", "Main library", "Gym"), editor(db()).placeNames)
+    fun theKnownLocationsOfEarlierVersionsAreKept() {
+        demoStore(db())
+        val reopened = editor(db())
+        reopened.addSpace("Work", 5)
+        assertEquals(demoPlaces(), editor(db()).places)
     }
 }

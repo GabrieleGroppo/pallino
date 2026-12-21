@@ -12,6 +12,7 @@ import me.pallino.data.SpaceId
 import me.pallino.data.Task
 import me.pallino.data.TaskId
 import me.pallino.data.ai.AiEngine
+import me.pallino.data.ai.CloudAi
 import me.pallino.data.ai.AiExtraction
 import me.pallino.data.ai.AiKeyRepository
 import me.pallino.data.ai.AiTidy
@@ -61,17 +62,17 @@ class TidyTaskTest {
         override suspend fun remove(model: LocalModel) = Unit
     }
 
-    private class Key(saved: SavedAiKey? = null) : AiKeyRepository {
-        val key = MutableStateFlow(saved)
-        override fun observeKey() = key
-        override suspend fun save(key: String) = SaveAiKeyResult.Saved
-        override suspend fun remove() { key.value = null }
+    private class Keys(vararg saved: Pair<CloudAi, SavedAiKey>) : AiKeyRepository {
+        val keys = MutableStateFlow(mapOf(*saved))
+        override fun observeKeys() = keys
+        override suspend fun save(service: CloudAi, key: String) = SaveAiKeyResult.Saved
+        override suspend fun remove(service: CloudAi) { keys.value -= service }
     }
 
     @Test fun theAiGetsWhatWasWrittenWhatTheRulesReadAndWhatResolvesIt() = runTest {
         settings.settings.value = settings.settings.value.copy(dayParts = DayParts(morning = LocalTime.of(9, 0)), localModel = LocalModel.Qwen3Small)
         val ai = Ai(AiTidy.Success(TaskReading("Ritira il pane", day = today.plusDays(1), time = LocalTime.of(7, 0))))
-        val result = TidyTask(settings, ai, clock)("devo ritirare il pane domani alle 7", rules, listOf("Forno"))
+        val result = TidyTask(settings, ai, clock)("devo ritirare il pane domani alle 7", rules)
         val (engine, request) = ai.asked.single()
         // on the phone, as the step isn't delegated
         assertEquals(AiEngine.OnDevice(LocalModel.Qwen3Small), engine)
@@ -79,7 +80,6 @@ class TidyTaskTest {
         assertEquals(TaskReading("Devo ritirare il pane", day = today.plusDays(1), time = LocalTime.of(7, 0)), request.rules)
         assertEquals(today.atTime(10, 49), request.now)
         assertEquals(zone, request.zone)
-        assertEquals(listOf("Forno"), request.places)
         assertEquals(LocalTime.of(9, 0), request.morning)
         val tidied = (result as TidyResult.Done).tidied
         assertEquals("Ritira il pane", tidied.applyTo(rules, aiWins = false).title)
@@ -89,9 +89,9 @@ class TidyTaskTest {
         settings.settings.value = settings.settings.value.copy(aiMode = AiMode.Cloud)
         val ai = Ai(AiTidy.KeyMissing)
         val tidy = TidyTask(settings, ai, clock)
-        assertEquals(AiEngine.Cloud, tidy.engine())
+        assertEquals(AiEngine.Cloud(CloudAi.Google), tidy.engine())
         assertEquals(TidyResult.Problem(AiTidy.KeyMissing), tidy("devo ritirare il pane", rules))
-        assertEquals(AiEngine.Cloud, ai.asked.single().first)
+        assertEquals(AiEngine.Cloud(CloudAi.Google), ai.asked.single().first)
     }
 
     @Test fun asWhenItIsWrittenATimeAloneIsTodayAndARepeatStartsOnItsFirstDay() = runTest {
@@ -114,7 +114,7 @@ class TidyTaskTest {
         val ai = Ai(AiTidy.Failed)
         settings.settings.value = settings.settings.value.copy(localModel = LocalModel.Qwen3Small)
         val models = Models(installed = setOf(LocalModel.Gemma4E2B))
-        val key = Key()
+        val key = Keys()
         val tidy = TidyTask(settings, ai, clock, models, key)
         // the other model is there, not the one picked
         assertFalse(tidy.observeReady().first())
@@ -124,7 +124,12 @@ class TidyTaskTest {
         assertTrue(tidy.observeReady().first())
         settings.settings.value = settings.settings.value.copy(aiMode = AiMode.Cloud)
         assertFalse(tidy.observeReady().first())
-        key.key.value = SavedAiKey("0042")
+        key.keys.value = mapOf(CloudAi.Google to SavedAiKey("0042"))
+        assertTrue(tidy.observeReady().first())
+        // the key of a service is no use to the other
+        settings.settings.value = settings.settings.value.copy(cloudAi = CloudAi.Mistral)
+        assertFalse(tidy.observeReady().first())
+        key.keys.value += CloudAi.Mistral to SavedAiKey("0043")
         assertTrue(tidy.observeReady().first())
         // AI off in Profile: never, and nothing is asked
         settings.settings.value = settings.settings.value.copy(aiMode = AiMode.Off)
@@ -135,14 +140,14 @@ class TidyTaskTest {
 
     @Test fun onSaveOnlyWhenProfileSaysSoAndTheAiIsThere() = runTest {
         val ai = Ai(AiTidy.Failed)
-        val tidy = TidyTask(settings, ai, clock, Models(installed = setOf(LocalModel.Gemma4E2B)), Key())
+        val tidy = TidyTask(settings, ai, clock, Models(installed = setOf(LocalModel.Gemma4E2B)), Keys())
         assertFalse(tidy.onSave())
         settings.settings.value = settings.settings.value.copy(tidyOnSave = true)
         assertTrue(tidy.onSave())
         assertFalse(tidy.aiWins())
         settings.settings.value = settings.settings.value.copy(tidyAiWins = true)
         assertTrue(tidy.aiWins())
-        assertFalse(TidyTask(settings, ai, clock, Models(), Key()).onSave())
+        assertFalse(TidyTask(settings, ai, clock, Models(), Keys()).onSave())
     }
 
     @Test fun theAiKnowsTheSpacesTheirPromptsAndProjectsAndPutsTheTaskInOne() = runTest {

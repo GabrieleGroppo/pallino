@@ -1,5 +1,6 @@
 package me.pallino.ui.profile
 
+import me.pallino.data.Backup
 import me.pallino.data.settings.AppTheme
 import me.pallino.ui.pageSheet
 import me.pallino.ui.common.rememberCollapsingHeaderState
@@ -9,7 +10,9 @@ import me.pallino.ui.ai.LocalModelsCard
 import me.pallino.data.ai.LocalModel
 import me.pallino.data.ai.AiMode
 import me.pallino.ui.ai.AiKeyDialog
-import me.pallino.ui.ai.CLOUD_MODEL_NAME
+import me.pallino.data.ai.CloudAi
+import me.pallino.ui.ai.CloudAiCard
+import me.pallino.ui.ai.ui
 import me.pallino.ui.ai.displayName
 import me.pallino.data.settings.DayParts
 import me.pallino.data.settings.DayPart
@@ -21,7 +24,6 @@ import android.provider.Settings
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -44,14 +46,10 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import android.text.format.DateFormat
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Icon
@@ -77,18 +75,13 @@ import kotlinx.coroutines.withContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -97,7 +90,6 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import me.pallino.notify.Notifier
 import java.time.LocalTime
 import me.pallino.notify.ReminderAlarms
-import me.pallino.data.Backup
 import me.pallino.data.SwipeAction
 import me.pallino.logic.dictationLanguage
 import me.pallino.logic.dictationLanguages
@@ -105,25 +97,21 @@ import me.pallino.logic.speechLanguageName
 import me.pallino.voice.phoneLocales
 import me.pallino.data.ThemeMode
 import me.pallino.data.settings.NoteFont
-import me.pallino.data.Place
-import me.pallino.data.SpaceId
 import me.pallino.data.account.CloudAccount
 import me.pallino.data.settings.AppSettings
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.compose.viewModel
 import me.pallino.ui.common.EntryScope
-import me.pallino.ui.spaces.NEW_SPACE
-import me.pallino.ui.spaces.SPACES_FULL
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
 import me.pallino.logic.NoteFormat
 import me.pallino.logic.notesZip
 import java.time.LocalDate
 
-/** The profile: name, a few numbers, the spaces, the settings and the data on this phone. */
+/** The profile: name, a few numbers, the settings and the data on this phone. */
 @Composable
-fun ProfileRoute(factory: ViewModelProvider.Factory, toaster: Toaster, onBack: () -> Unit, onOpenSpace: (SpaceId) -> Unit = {}, onOpenAccount: () -> Unit = {},
+fun ProfileRoute(factory: ViewModelProvider.Factory, toaster: Toaster, onBack: () -> Unit, onOpenAccount: () -> Unit = {},
     onJoinSpace: () -> Unit = {}, onOpenKeys: () -> Unit = {}) =
     // its dialogs (a backup waiting to be confirmed) go when Profile is left
     EntryScope("profile") {
@@ -131,13 +119,13 @@ fun ProfileRoute(factory: ViewModelProvider.Factory, toaster: Toaster, onBack: (
         val state by viewModel.uiState.collectAsStateWithLifecycle()
         // the page fades in once its data is there, rather than appearing all at once after a blank screen
         AnimatedVisibility(!state.isLoading, enter = fadeIn()) {
-            ProfileScreen(state, viewModel, toaster, onBack, onOpenSpace, onOpenAccount, onJoinSpace, onOpenKeys)
+            ProfileScreen(state, viewModel, toaster, onBack, onOpenAccount, onJoinSpace, onOpenKeys)
         }
     }
 
 @Composable
 fun ProfileScreen(
-    state: ProfileUiState, viewModel: ProfileViewModel, toaster: Toaster, onBack: () -> Unit, onOpenSpace: (SpaceId) -> Unit = {},
+    state: ProfileUiState, viewModel: ProfileViewModel, toaster: Toaster, onBack: () -> Unit,
     onOpenAccount: () -> Unit = {},
     /** Joining a shared space with an invitation's link (the root of the UI asks for it). */
     onJoinSpace: () -> Unit = {},
@@ -151,11 +139,10 @@ fun ProfileScreen(
     var showTrash by remember { mutableStateOf(false) }
     var showAutoBackups by remember { mutableStateOf(false) }
     var showNavigation by remember { mutableStateOf(false) }
-    var reordering by remember { mutableStateOf(false) }
     var exportNotes by remember { mutableStateOf(false) }
     var signingIn by remember { mutableStateOf(false) }
     var deletingCloudAccount by remember { mutableStateOf(false) }
-    var editingAiKey by remember { mutableStateOf(false) }
+    var editingKeyOf by remember { mutableStateOf<CloudAi?>(null) }
     val exporter = rememberExporter(toaster)
     val open = state.openTasks
     val done = state.doneTasks
@@ -250,80 +237,6 @@ fun ProfileScreen(
                 .padding(start = 20.dp, end = 20.dp, top = 24.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            // the order here is the order of the dots on Add; "Reorder" swaps the arrow for up/down buttons
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.weight(1f)) { Section("Spaces") }
-                if (state.spaces.size > 1) {
-                    Text(
-                        if (reordering) "Done" else "Reorder", color = Ink.Text, fontSize = 14.sp, fontWeight = FontWeight.Medium,
-                        modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button) { reordering = !reordering }.padding(8.dp),
-                    )
-                }
-            }
-            state.spaces.forEachIndexed { i, s ->
-                val counts = state.counts[s.id] ?: SpaceCounts()
-                val tasks = counts.openTasks
-                val notes = counts.notes
-                val projects = counts.projects
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(s.rowBg)
-                        .clickable(enabled = !reordering, onClickLabel = "Open ${s.name} settings") { onOpenSpace(s.id) }
-                        .padding(start = 14.dp, end = if (reordering) 4.dp else 10.dp, top = 12.dp, bottom = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    Box(Modifier.size(14.dp).background(s.main, CircleShape))
-                    Column(Modifier.weight(1f)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(s.name, color = s.ink, fontSize = 16.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
-                            Text("$tasks tasks · $notes notes" + if (projects > 0) " · $projects proj." else "", color = Ink.Muted, fontSize = 13.sp)
-                        }
-                        Text(
-                            s.prompt.ifBlank { "No prompt yet" },
-                            color = if (s.prompt.isBlank()) Ink.Faint else Ink.Muted, fontSize = 13.sp, maxLines = 1,
-                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                        )
-                    }
-                    if (reordering) {
-                        RoundIconButton(
-                            AppIcons.ChevronUp, "Move ${s.name} up", { viewModel.onAction(ProfileAction.SpaceMoved(i, i - 1)) },
-                            size = 40.dp, iconSize = 18.dp, background = Ink.Surface.copy(alpha = if (i > 0) 1f else 0.4f), tint = if (i > 0) s.ink else Ink.Faint,
-                        )
-                        RoundIconButton(
-                            AppIcons.ChevronDown, "Move ${s.name} down", { viewModel.onAction(ProfileAction.SpaceMoved(i, i + 1)) },
-                            size = 40.dp, iconSize = 18.dp, background = Ink.Surface.copy(alpha = if (i < state.spaces.lastIndex) 1f else 0.4f),
-                            tint = if (i < state.spaces.lastIndex) s.ink else Ink.Faint,
-                        )
-                    } else {
-                        Icon(AppIcons.ChevronRight, null, tint = Ink.Faint, modifier = Modifier.size(18.dp))
-                    }
-                }
-            }
-            // at most MAX_SPACES: with them all made, the row is faint and says why when tapped
-            val newSpaceColor = if (state.canAddSpace) Ink.Text else Ink.Faint
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
-                    .border(1.dp, Ink.Line, RoundedCornerShape(16.dp))
-                    // a draft: the space is made only with Create on its page
-                    .clickable(role = Role.Button) { if (state.canAddSpace) onOpenSpace(NEW_SPACE) else toaster.show(SPACES_FULL) }
-                    .padding(horizontal = 14.dp, vertical = 14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Icon(AppIcons.Plus, null, tint = newSpaceColor, modifier = Modifier.size(18.dp))
-                Text("New space", color = newSpaceColor, fontSize = 16.sp, fontWeight = FontWeight.Medium)
-            }
-
-            Spacer(Modifier.height(8.dp))
-            Section("Known locations")
-            KnownLocations(state.places, viewModel::onAction)
-
-            Spacer(Modifier.height(8.dp))
             Section("Reminders")
             if (!notificationsOn) {
                 ActionRow(AppIcons.Bell, "Notifications are off", "Reminders can't show. Tap to allow them in the phone's settings") {
@@ -395,7 +308,7 @@ fun ProfileScreen(
             ) { change { s -> s.copy(appTheme = it) } }
             OptionsCard(
                 "Light or dark",
-                "Light or dark lists, sheets and menus, in every theme; headers keep their space's colour. System follows the phone.",
+                "Light or dark, in every theme. System follows the phone.",
                 listOf(ThemeMode.System to "System", ThemeMode.Light to "Light", ThemeMode.Dark to "Dark"),
                 settings.theme,
             ) { change { s -> s.copy(theme = it) } }
@@ -410,12 +323,12 @@ fun ProfileScreen(
 
             Spacer(Modifier.height(8.dp))
             Section("Navigation")
-            ActionRow(AppIcons.Sliders, "Navigation bar", "Reorder the tabs, or hide Focus") { showNavigation = true }
+            ActionRow(AppIcons.Sliders, "Navigation bar", "Choose up to 5 places, and their order") { showNavigation = true }
             SettingSwitch(
-                "Pull down for Search",
-                "A pull down at the top of a page opens Search. Off, Search opens only from its button at the top.",
-                settings.pullToSearch,
-            ) { change { s -> s.copy(pullToSearch = it) } }
+                "Pull down for the path",
+                "A pull down at the top of a page opens the path, to go to another folder. Off, only a tap on the path does.",
+                settings.pullForPath,
+            ) { change { s -> s.copy(pullForPath = it) } }
 
             Spacer(Modifier.height(8.dp))
             Section("Add")
@@ -436,14 +349,14 @@ fun ProfileScreen(
                 when (settings.aiMode) {
                     AiMode.Off -> "Extract reads tasks with the rules of what you write, and Tidy isn't there. Photos are read on this phone."
                     AiMode.OnDevice -> "On this phone, with the model below: the text of notes and tasks stays here."
-                    AiMode.Cloud -> "$CLOUD_MODEL_NAME with your Google AI Studio key: what is read leaves the phone, faster and more careful."
+                    AiMode.Cloud -> "${settings.cloudAi.ui.model} with your own ${settings.cloudAi.ui.name} key: what is read leaves the phone, faster and more careful."
                 } + " What Extract proposes is always reviewed first.",
                 listOf(AiMode.Off to "Off", AiMode.OnDevice to "Local", AiMode.Cloud to "Cloud"), settings.aiMode,
             ) { change { s -> s.copy(aiMode = it) } }
-            if (settings.aiMode == AiMode.Cloud) ActionRow(
-                AppIcons.Lock, "Google AI Studio key",
-                state.aiKey?.let { "$CLOUD_MODEL_NAME · key …${it.ending}" } ?: "Not set. Your own key, needed for AI in the cloud",
-            ) { editingAiKey = true }
+            if (settings.aiMode == AiMode.Cloud) CloudAiCard(
+                settings.cloudAi, state.aiKeys,
+                onPick = { change { s -> s.copy(cloudAi = it) } }, onKey = { editingKeyOf = it },
+            )
             if (settings.aiMode == AiMode.OnDevice) {
                 OptionsCard("Local model", "Only the selected model is loaded. Note text stays on this device.",
                     LocalModel.entries.map { it to it.displayName() }, settings.localModel,
@@ -533,7 +446,7 @@ fun ProfileScreen(
                 if (state.trash.isEmpty()) "Empty. What you delete stays 30 days, to put it back"
                 else "${state.trash.size} deleted " + (if (state.trash.size == 1) "thing" else "things") + ", each kept 30 days",
             ) { showTrash = true }
-            ActionRow(AppIcons.Trash, "Erase all data", "Deletes everything on this phone: tasks, notes, spaces, projects, places and preferences", danger = true) {
+            ActionRow(AppIcons.Trash, "Erase all data", "Deletes everything on this phone: tasks, notes, spaces, projects and preferences", danger = true) {
                 confirmErase = true
             }
 
@@ -553,10 +466,12 @@ fun ProfileScreen(
         }
     }
 
-    if (editingAiKey) AiKeyDialog(
-        saved = state.aiKey, onSave = viewModel::saveAiKey,
-        onRemove = { viewModel.onAction(ProfileAction.AiKeyRemoved) }, onDone = { editingAiKey = false },
-    )
+    editingKeyOf?.let { service ->
+        AiKeyDialog(
+            service.ui, saved = state.aiKeys[service], onSave = { viewModel.saveAiKey(service, it) },
+            onRemove = { viewModel.onAction(ProfileAction.AiKeyRemoved(service)) }, onDone = { editingKeyOf = null },
+        )
+    }
 
     if (signingIn) {
         val cloud = state.cloud
@@ -648,85 +563,6 @@ fun ProfileScreen(
                 TextButton(onClick = { viewModel.onAction(ProfileAction.BackupConfirmed) }) { Text(if (restoring) "Restore" else "Import") }
             },
             dismissButton = { TextButton(onClick = { viewModel.onAction(ProfileAction.BackupDismissed) }) { Text("Cancel") } },
-        )
-    }
-}
-
-/**
- * Places the user goes often. "at Main library" in a task is then recognised as a whole, and the task editor
- * offers them as choices.
- */
-@Composable
-private fun KnownLocations(places: List<Place>, onAction: (ProfileAction) -> Unit) {
-    var newPlace by remember { mutableStateOf("") }
-    var renaming by remember { mutableStateOf<Place?>(null) }
-    fun add() {
-        val n = newPlace.trim()
-        if (n.isEmpty()) return
-        onAction(ProfileAction.PlaceAdded(n))
-        newPlace = ""
-    }
-    Text(
-        "Write “at ${places.firstOrNull()?.name ?: "Main library"}” in a task and Pallino knows the place, even with more than one word.",
-        color = Ink.Muted, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(horizontal = 4.dp),
-    )
-    places.forEach { p ->
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(16.dp))
-                .background(Ink.Chip)
-                .clickable(onClickLabel = "Rename ${p.name}") { renaming = p }
-                .padding(start = 14.dp, end = 4.dp, top = 2.dp, bottom = 2.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Icon(AppIcons.Place, null, tint = Ink.Text, modifier = Modifier.size(20.dp))
-            Text(p.name, color = Ink.Text, fontSize = 16.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
-            RoundIconButton(AppIcons.Trash, "Remove ${p.name}", { onAction(ProfileAction.PlaceDeleted(p.id)) }, background = Color.Transparent, tint = Ink.Muted)
-        }
-    }
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .border(1.dp, Ink.Line, RoundedCornerShape(16.dp))
-            .padding(start = 14.dp, end = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        Icon(AppIcons.Plus, null, tint = Ink.Muted, modifier = Modifier.size(18.dp))
-        BasicTextField(
-            value = newPlace,
-            onValueChange = { newPlace = it },
-            singleLine = true,
-            textStyle = TextStyle(color = Ink.Text, fontSize = 16.sp),
-            cursorBrush = SolidColor(Ink.Text),
-            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
-            keyboardActions = KeyboardActions(onDone = { add() }),
-            modifier = Modifier.weight(1f).padding(vertical = 16.dp).semantics { contentDescription = "New known location" },
-            decorationBox = { inner ->
-                Box {
-                    if (newPlace.isEmpty()) Text("Add a place", color = Ink.Faint, fontSize = 16.sp)
-                    inner()
-                }
-            },
-        )
-        if (newPlace.isNotBlank()) RoundIconButton(AppIcons.Plus, "Add place", { add() }, size = 40.dp, iconSize = 18.dp, background = Ink.Accent, tint = Ink.OnAccent)
-    }
-    renaming?.let { p ->
-        var text by remember(p.id) { mutableStateOf(p.name) }
-        AlertDialog(
-            onDismissRequest = { renaming = null },
-            title = { Text("Rename place") },
-            text = { OutlinedTextField(value = text, onValueChange = { text = it }, singleLine = true, modifier = Modifier.fillMaxWidth()) },
-            confirmButton = {
-                TextButton(onClick = {
-                    onAction(ProfileAction.PlaceRenamed(p.id, text))
-                    renaming = null
-                }) { Text("Save") }
-            },
-            dismissButton = { TextButton(onClick = { renaming = null }) { Text("Cancel") } },
         )
     }
 }

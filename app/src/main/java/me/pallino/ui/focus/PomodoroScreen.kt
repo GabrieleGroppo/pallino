@@ -64,11 +64,9 @@ import me.pallino.notify.ReminderAlarms
 import me.pallino.ui.AppIcons
 import me.pallino.ui.Pill
 import me.pallino.ui.RoundIconButton
-import me.pallino.ui.theme.Appearance
 import me.pallino.ui.theme.Header
 import me.pallino.ui.theme.Ink
 import me.pallino.ui.theme.NeutralHeader
-import me.pallino.ui.theme.PomodoroColours
 
 /** What keeps the end of a phase from ringing, on this phone. */
 enum class PomodoroWarning { Notifications, ExactAlarms }
@@ -149,7 +147,7 @@ fun PomodoroScreen(
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            RoundIconButton(AppIcons.Back, "Back to Focus", onBack, background = h.fill, tint = h.fg)
+            RoundIconButton(AppIcons.Back, "Back", onBack, background = h.fill, tint = h.fg)
             Text("Pomodoro", color = h.fg, fontSize = 20.sp, fontWeight = FontWeight.Bold)
         }
         if (state.isLoading) return@Column
@@ -195,17 +193,10 @@ fun PomodoroScreen(
     }
 }
 
-/** The phase's colour: the tomato's red for the focus, its leaves' green for the break; neutral in low colour. */
-private fun phaseColour(phase: PomodoroPhase?, h: Header): Color = when {
-    Appearance.lowColour -> h.strong
-    phase == PomodoroPhase.Break -> PomodoroColours.Break
-    else -> PomodoroColours.Focus
-}
-
 /** What is left of the phase, as a ring that empties, with the time in it. */
 @Composable
 private fun PomodoroRing(state: PomodoroUiState, h: Header, modifier: Modifier) {
-    val colour = phaseColour(state.phase, h)
+    val colour = h.strong
     val track = h.fill
     Box(modifier, contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {
@@ -261,8 +252,8 @@ private fun StepButton(icon: ImageVector, description: String, enabled: Boolean,
             .size(40.dp)
             .alpha(if (enabled) 1f else 0.35f)
             .clip(CircleShape)
-            // on the card's fill: a second, see-through one shows on the dark header; low colour's is opaque, so the page's
-            .background(if (Appearance.lowColour) Ink.Surface else h.fill)
+            // on the card's fill, which is opaque: the page's
+            .background(Ink.Surface)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .semantics { contentDescription = description },
         contentAlignment = Alignment.Center,
@@ -299,28 +290,3 @@ private fun MainButton(icon: ImageVector, label: String, h: Header, modifier: Mo
     }
 }
 
-/**
- * The tomato at the top of Focus: it opens the Pomodoro page, and shows what is left while one is going. [state] is
- * read here only, so the countdown redraws this button and not the page.
- */
-@Composable
-fun PomodoroButton(state: () -> PomodoroUiState, background: Color, tint: Color, onClick: () -> Unit) {
-    val s = state()
-    val tomato = if (Appearance.lowColour) AppIcons.TomatoOutline else AppIcons.Tomato
-    val tomatoTint = if (Appearance.lowColour) tint else Color.Unspecified
-    if (s.phase == null) {
-        RoundIconButton(tomato, "Pomodoro", onClick, iconSize = 26.dp, background = background, tint = tomatoTint)
-        return
-    }
-    val left = countdownLabel(s.left)
-    val what = if (s.phase == PomodoroPhase.Focus) "focus" else "break"
-    Pill(
-        onClick = onClick, background = background, height = 44.dp, startPad = 10.dp, endPad = 14.dp,
-        modifier = Modifier.semantics(mergeDescendants = true) {
-            contentDescription = "Pomodoro: $left of the $what left" + if (s.running) "" else ", paused"
-        },
-    ) {
-        Icon(tomato, null, tint = tomatoTint, modifier = Modifier.size(24.dp))
-        Text(left, color = tint.copy(alpha = if (s.running) 1f else 0.7f), fontSize = 15.sp, fontWeight = FontWeight.Bold)
-    }
-}

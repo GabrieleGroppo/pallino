@@ -33,7 +33,7 @@ fun demoData(): TestData = TestData().also { demoStore(RoomPersistence(it.databa
 
 /**
  * The bar with Tasks first, so that the app opens on Tasks: for the tests of the whole app written when it always did
- * (it opens on the first tab of the bar, Focus unless it was moved).
+ * (it opens on the first tab of the bar, Home unless it was moved).
  */
 val TASKS_FIRST = NavigationPreferences(listOf(NavDestination.Tasks, NavDestination.Focus, NavDestination.Timeline, NavDestination.Notes))
 

@@ -14,6 +14,7 @@ import me.pallino.data.sameProjectName
 import me.pallino.data.sameSpaceName
 import me.pallino.data.settings.SettingsRepository
 import me.pallino.data.spaces.SpaceRepository
+import me.pallino.logic.tidy.tidyDay
 import java.time.Clock
 import java.time.LocalDateTime
 import kotlinx.coroutines.flow.Flow
@@ -40,22 +41,22 @@ class TidyTask(
     private val ai: AiProvider?,
     private val clock: Clock,
     private val models: LocalModelRepository? = null,
-    private val key: AiKeyRepository? = null,
+    private val keys: AiKeyRepository? = null,
     /** The spaces and projects the AI may put a task in; none where it isn't told (it keeps the task where it is). */
     private val spaces: SpaceRepository? = null,
     private val projects: ProjectRepository? = null,
 ) {
     /**
-     * Whether a task can be tidied now: on the phone, with the model picked downloaded; in the cloud, with a key saved;
+     * Whether a task can be tidied now: on the phone, with the model picked downloaded; in the cloud, with a key saved for the service picked;
      * never with AI off.
      * The models on the phone are looked at first, as nobody may have opened Profile yet.
      */
     fun observeReady(): Flow<Boolean> {
         if (ai == null) return flowOf(false)
         val states = models?.states?.onStart { models.refresh() } ?: flowOf(emptyMap())
-        return combine(settings.observeSettings(), states, key?.observeKey() ?: flowOf(null)) { s, installed, saved ->
+        return combine(settings.observeSettings(), states, keys?.observeKeys() ?: flowOf(emptyMap())) { s, installed, saved ->
             when (val engine = s.aiEngine(AiStep.TaskTidy)) {
-                AiEngine.Cloud -> saved != null
+                is AiEngine.Cloud -> engine.service in saved
                 is AiEngine.OnDevice -> installed[engine.model]?.let { it.totalBytes > 0 && it.installedBytes == it.totalBytes } == true
                 null -> false
             }
@@ -70,10 +71,9 @@ class TidyTask(
 
     /**
      * [written] tidied, given [rules]: the task the rules of Add read in it (as [me.pallino.logic.TaskParse]
-     * gives it, or as saved). [places] are the known ones, which the AI may name; [projectToken], the project written
-     * with "&" that isn't made yet.
+     * gives it, or as saved). [projectToken] is the project written with "&" that isn't made yet.
      */
-    suspend operator fun invoke(written: String, rules: Task, places: List<String> = emptyList(), projectToken: String? = null): TidyResult {
+    suspend operator fun invoke(written: String, rules: Task, projectToken: String? = null): TidyResult {
         val provider = ai ?: return TidyResult.Problem(AiTidy.Unavailable)
         if (written.isBlank()) return TidyResult.Problem(AiTidy.InvalidResponse)
         val preferences = settings.getSettings()
@@ -88,12 +88,13 @@ class TidyTask(
         )
         val known = allSpaces.map { s -> TidySpace(s.name, s.prompt, allProjects.filter { it.space == s.id }.map { it.name }) }
         val parts = preferences.dayParts
-        val request = TaskTidyRequest(written, reading, now, clock.zone, places, parts.morning, parts.afternoon, parts.evening, known)
+        val request = TaskTidyRequest(written, reading, now, clock.zone, parts.morning, parts.afternoon, parts.evening, known)
         return when (val result = provider.tidyTask(engine, request)) {
             is AiTidy.Success -> {
                 val answer = result.reading
                 // as when it's written: a repeat starts on its first day, which the rules know; a time alone is today
-                val day = answer.day ?: rules.day.takeIf { rules.recurrence != null } ?: today.takeIf { answer.time != null }
+                val day = tidyDay(answer.day?.epochDay(), answer.time?.minutesOfDay(),
+                    rules.day?.takeIf { rules.recurrence != null }?.epochDay(), today.epochDay())?.asDate()
                 // the names it gave, as the space and project they are
                 val space = allSpaces.firstOrNull { s -> answer.space?.let { sameSpaceName(s.name, it) } == true }
                 val project = space?.let { s -> allProjects.firstOrNull { it.space == s.id && answer.project?.let { n -> sameProjectName(it.name, n) } == true } }

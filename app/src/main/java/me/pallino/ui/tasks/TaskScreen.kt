@@ -393,7 +393,7 @@ fun TaskScreen(
                         .padding(top = 2.dp)
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(18.dp))
-                        .background(nc.cardBrush)
+                        .background(nc.cardBg)
                         .clickable(onClickLabel = "Open note") { onOpenNote(note.id) }
                         .padding(14.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -473,7 +473,6 @@ fun TaskScreen(
         TaskEditor(
             task = t,
             projects = state.projects,
-            places = state.placeNames,
             onSave = {
                 onAction(TaskAction.Saved(it))
                 editing = false
@@ -529,7 +528,7 @@ fun CompleteParentDialog(t: Task, openSubtasks: Int, onAll: () -> Unit, onOnlyTh
 @Composable
 private fun NotePicker(notes: List<Note>, space: Space, current: NoteId?, onPick: (NoteId) -> Unit, onDismiss: () -> Unit) {
     val c = space
-    val notes = notes.filter { !it.isTemplate && it.space == space.id && (!it.archived || it.id == current) }.sortedByDescending { it.pinned }
+    val notes = notes.filter { !it.isTemplate && it.space == space.id && (!it.archived || it.id == current) }
     BackHandler(onBack = onDismiss)
     Box(Modifier.fillMaxSize()) {
         Box(

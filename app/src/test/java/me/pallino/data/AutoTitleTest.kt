@@ -18,11 +18,4 @@ class AutoTitleTest {
         assertEquals("Saturday", s.note(n.id)!!.title)
     }
 
-    @Test fun aListsTitleFollowsItsItemsWhenOneIsTicked() {
-        val s = editor()
-        val list = s.addNote(buildNote(sid(0), "", "- [ ] milk\n- [ ] bread", NoteType.List))
-        assertEquals("milk, bread", list.title)
-        s.toggleTodo(list.id, 0)
-        assertEquals("bread, milk", s.note(list.id)!!.title)
-    }
 }

@@ -22,14 +22,14 @@ class RoutingAiProviderTest {
     @Test fun eachStepGoesOnlyToTheEngineAskedFor() = runTest {
         val local = Engine(AiExtraction.Success(emptyList()))
         val cloud = Engine(AiExtraction.KeyMissing)
-        val ai = RoutingAiProvider(local, cloud)
+        val ai = RoutingAiProvider(local, mapOf(CloudAi.Google to cloud))
         assertEquals(AiExtraction.Success(emptyList()), ai.extractTasks(onPhone, note))
         assertEquals(listOf<AiEngine>(onPhone), local.asked)
         assertTrue(cloud.asked.isEmpty())
         // a cloud failure stays a failure: the note isn't moved to the phone, nor the other way round
-        assertEquals(AiExtraction.KeyMissing, ai.extractTasks(AiEngine.Cloud, note))
+        assertEquals(AiExtraction.KeyMissing, ai.extractTasks(AiEngine.Cloud(CloudAi.Google), note))
         assertEquals(listOf<AiEngine>(onPhone), local.asked)
-        assertEquals(listOf<AiEngine>(AiEngine.Cloud), cloud.asked)
+        assertEquals(listOf<AiEngine>(AiEngine.Cloud(CloudAi.Google)), cloud.asked)
     }
 
     /** Tidies tasks as [name] would; counts where it was asked. */
@@ -44,22 +44,22 @@ class RoutingAiProviderTest {
         val local = Tidier("phone")
         val cloud = Tidier("cloud")
         val photos = Tidier("photos")
-        val ai = RoutingAiProvider(local, cloud, photosOnDevice = photos)
+        val ai = RoutingAiProvider(local, mapOf(CloudAi.Google to cloud), photosOnDevice = photos)
         val task = TaskTidyRequest("ritira il pane", TaskReading("Ritira il pane"), note.now, note.zone)
         assertEquals(AiTidy.Success(TaskReading("phone")), ai.tidyTask(onPhone, task))
-        assertEquals(AiTidy.Success(TaskReading("cloud")), ai.tidyTask(AiEngine.Cloud, task))
+        assertEquals(AiTidy.Success(TaskReading("cloud")), ai.tidyTask(AiEngine.Cloud(CloudAi.Google), task))
         assertEquals(listOf<AiEngine>(onPhone), local.asked)
-        assertEquals(listOf<AiEngine>(AiEngine.Cloud), cloud.asked)
+        assertEquals(listOf<AiEngine>(AiEngine.Cloud(CloudAi.Google)), cloud.asked)
         assertTrue(photos.asked.isEmpty())
-        assertEquals(AiTidy.Unavailable, RoutingAiProvider(local, cloud = null).tidyTask(AiEngine.Cloud, task))
+        assertEquals(AiTidy.Unavailable, RoutingAiProvider(local, cloud = emptyMap()).tidyTask(AiEngine.Cloud(CloudAi.Google), task))
         // an engine with nothing for it says so
-        assertEquals(AiTidy.Unavailable, RoutingAiProvider(Engine(AiExtraction.Failed), cloud = null).tidyTask(onPhone, task))
+        assertEquals(AiTidy.Unavailable, RoutingAiProvider(Engine(AiExtraction.Failed), cloud = emptyMap()).tidyTask(onPhone, task))
     }
 
     @Test fun aMissingEngineIsUnavailable() = runTest {
         val local = Engine(AiExtraction.Failed)
-        assertEquals(AiExtraction.Unavailable, RoutingAiProvider(local, cloud = null).extractTasks(AiEngine.Cloud, note))
-        assertEquals(AiExtraction.Unavailable, RoutingAiProvider(onDevice = null, cloud = local).extractTasks(onPhone, note))
+        assertEquals(AiExtraction.Unavailable, RoutingAiProvider(local, cloud = emptyMap()).extractTasks(AiEngine.Cloud(CloudAi.Google), note))
+        assertEquals(AiExtraction.Unavailable, RoutingAiProvider(onDevice = null, cloud = mapOf(CloudAi.Google to local)).extractTasks(onPhone, note))
         assertTrue(local.asked.isEmpty())
     }
 
@@ -74,14 +74,25 @@ class RoutingAiProviderTest {
         val model = Reader("model")
         val cloud = Reader("cloud")
         val photos = Reader("phone")
-        val ai = RoutingAiProvider(model, cloud, photosOnDevice = photos)
+        val ai = RoutingAiProvider(model, mapOf(CloudAi.Google to cloud), photosOnDevice = photos)
         assertEquals(PhotoReading.Read("phone"), ai.readPhoto(onPhone, "content://p"))
-        assertEquals(PhotoReading.Read("cloud"), ai.readPhoto(AiEngine.Cloud, "content://p"))
+        assertEquals(PhotoReading.Read("cloud"), ai.readPhoto(AiEngine.Cloud(CloudAi.Google), "content://p"))
         assertTrue(model.asked.isEmpty())
         assertEquals(listOf<AiEngine>(onPhone), photos.asked)
-        assertEquals(listOf<AiEngine>(AiEngine.Cloud), cloud.asked)
+        assertEquals(listOf<AiEngine>(AiEngine.Cloud(CloudAi.Google)), cloud.asked)
         // nothing that reads photos where the step runs
-        assertEquals(PhotoReading.Unavailable, RoutingAiProvider(model, cloud = null, photosOnDevice = null).readPhoto(AiEngine.Cloud, "p"))
-        assertEquals(PhotoReading.Unavailable, RoutingAiProvider(Engine(AiExtraction.Failed), cloud).readPhoto(onPhone, "p"))
+        assertEquals(PhotoReading.Unavailable, RoutingAiProvider(model, cloud = emptyMap(), photosOnDevice = null).readPhoto(AiEngine.Cloud(CloudAi.Google), "p"))
+        assertEquals(PhotoReading.Unavailable, RoutingAiProvider(Engine(AiExtraction.Failed), mapOf(CloudAi.Google to cloud)).readPhoto(onPhone, "p"))
+    }
+
+    @Test fun eachServiceOfTheCloudIsAskedOnlyWhenItIsTheOnePicked() = runTest {
+        val google = Engine(AiExtraction.RateLimited)
+        val mistral = Engine(AiExtraction.Success(emptyList()))
+        val ai = RoutingAiProvider(onDevice = null, cloud = mapOf(CloudAi.Google to google, CloudAi.Mistral to mistral))
+        assertEquals(AiExtraction.Success(emptyList()), ai.extractTasks(AiEngine.Cloud(CloudAi.Mistral), note))
+        assertTrue(google.asked.isEmpty())
+        // one over its quota doesn't send the note to the other
+        assertEquals(AiExtraction.RateLimited, ai.extractTasks(AiEngine.Cloud(CloudAi.Google), note))
+        assertEquals(1, mistral.asked.size)
     }
 }

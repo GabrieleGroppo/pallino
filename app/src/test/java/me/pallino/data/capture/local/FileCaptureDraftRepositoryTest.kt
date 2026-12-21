@@ -21,9 +21,9 @@ class FileCaptureDraftRepositoryTest {
     private val file get() = File(folder.root, "add-draft.json")
     private fun repository(at: File = file) = FileCaptureDraftRepository(at, Dispatchers.Unconfined)
     private val everything = CaptureDraft(
-        isNote = true, isList = true, isBookmark = true, task = "Call \"Ada\"", title = "Titolo è",
-        body = "# Testo\n- [ ] a\r\n\$x^2\$ 😀", list = "- [x] b\n  - [ ] c", bookmarkUrl = "https://x.org/?a=1&b=2",
-        project = ProjectId("p1"), listTitle = "Spesa #casa",
+        isNote = true, task = "Call \"Ada\"", title = "Titolo è",
+        body = "# Testo\n- [ ] a\r\n\$x^2\$ 😀",
+        project = ProjectId("p1"),
     )
 
     @Test fun whatIsWrittenIsReadBackWhole() = runTest {
@@ -32,10 +32,10 @@ class FileCaptureDraftRepositoryTest {
         assertEquals(everything, repository().read())
     }
 
-    /** One an earlier version wrote has no list title of its own: its title, a note's or a list's, is read as it was. */
-    @Test fun anEarlierVersionsDraftIsReadWithoutAListTitle() = runTest {
-        file.writeText("""{"version":1,"isNote":true,"isList":true,"title":"Groceries","list":"- [ ] milk"}""")
-        assertEquals(CaptureDraft(isNote = true, isList = true, title = "Groceries", list = "- [ ] milk"), repository().read())
+    /** What an earlier version wrote of a list or a bookmark isn't read: the rest of the draft is. */
+    @Test fun anEarlierVersionsListOrBookmarkIsLeftOut() = runTest {
+        file.writeText("""{"version":1,"isNote":true,"isList":true,"title":"Groceries","list":"- [ ] milk","bookmarkUrl":"https://x.org","task":"Call"}""")
+        assertEquals(CaptureDraft(isNote = true, title = "Groceries", task = "Call"), repository().read())
     }
 
     @Test fun aDraftWithoutAProjectHasNone() = runTest {

@@ -27,7 +27,7 @@ import me.pallino.ui.AppIcons
 
 /**
  * Native vector particles: no Compose frame clock, recomposition loop or bitmap frames. [inCloud] says the note is
- * being read in the cloud (Google AI Studio), not on the phone.
+ * being read in the cloud, not on the phone.
  */
 @Composable
 internal fun ExtractionWaitingMascot(colour: Color, inCloud: Boolean = false) {

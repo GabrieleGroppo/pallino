@@ -23,7 +23,7 @@ class NoteTagsTest {
         val settings = FakeSettingsRepository()
         val tasks = FakeTaskRepository()
         val model = NoteViewModel(id, notes, tasks, FakeSpaceRepository(listOf(Space("Personal", id = PERSONAL))),
-            FakeProjectRepository(), FakePlaceRepository(), settings, FakeTrashRepository(), Messages(backgroundScope), backgroundScope,
+            FakeProjectRepository(), settings, FakeTrashRepository(), Messages(backgroundScope), backgroundScope,
             ExtractNoteTasks(settings, tasks, null, Clock.systemUTC()), StandardTestDispatcher(testScheduler))
         store.put("note", model)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { model.uiState.collect {} }

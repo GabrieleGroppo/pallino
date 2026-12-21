@@ -24,9 +24,6 @@ import me.pallino.logic.notes.proseOnly
 import me.pallino.logic.notes.quoteLineRe
 import me.pallino.logic.notes.replaceInProse
 import me.pallino.logic.notes.todoLineRe
-import me.pallino.logic.bookmarks.BookmarkMarkdown
-import me.pallino.logic.notes.writtenTitle
-import me.pallino.logic.notes.writtenText
 
 // compiled once, not at every call
 private val LINK_MARKER = Regex("\\s*\\^\\d+\\s*$")
@@ -47,10 +44,10 @@ typealias Proposed = me.pallino.data.tasks.Proposed
 
 /**
  * Tasks the note suggests, for "Extract tasks": every open to-do, plus list items and lines that mention a date or a
- * priority ("Call Luca tomorrow", "- book the room !!"); in a list, every open item. An item under another one becomes
+ * priority ("Call Luca tomorrow", "- book the room !!"). An item under another one becomes
  * its subtask, when that one is proposed too. Runs on the phone with the task language.
  */
-fun extractTasks(note: Note, existing: List<Task>, places: List<String> = emptyList(), dayParts: DayParts = DayParts(), now: java.time.LocalDateTime = java.time.LocalDateTime.now()): List<Proposed> {
+fun extractTasks(note: Note, existing: List<Task>, dayParts: DayParts = DayParts(), now: java.time.LocalDateTime = java.time.LocalDateTime.now()): List<Proposed> {
     if (note.isTemplate) return emptyList()
     val linked = LinkedTasks(note, existing) { it.lowercase() }
     val seen = mutableSetOf<String>()
@@ -59,11 +56,9 @@ fun extractTasks(note: Note, existing: List<Task>, places: List<String> = emptyL
     var parent: Int? = null
     var under: Task? = null
     val code = structuredLines(note.body)
-    // a bookmark's first lines are what the site says, not the user's
-    val from = if (note.type == NoteType.Bookmark) BookmarkMarkdown.notesLine(note.body) else 0
     note.body.split('\n').forEachIndexed { i, line ->
         // a code block's lines are code, a table's are cells: not things to do
-        if (line.isBlank() || i in code || i < from) return@forEachIndexed
+        if (line.isBlank() || i in code) return@forEachIndexed
         val todo = todoLineRe.matchEntire(line)
         val item = todo != null || bulletLineRe.matches(line) || numberedLineRe.matches(line)
         val sub = item && listLevel(line) == 1
@@ -76,13 +71,13 @@ fun extractTasks(note: Note, existing: List<Task>, places: List<String> = emptyL
                     ?: numberedLineRe.matchEntire(line)?.groupValues?.get(3)
                     ?: quoteLineRe.matchEntire(line)?.groupValues?.get(2)?.takeUnless { it.trim().startsWith("[!") }
                     ?: line
-                val p = TaskParse(content, places, now = now, dayParts = dayParts)
-                if (note.type == NoteType.List || p.dateSet || p.prio != null || p.deadlineSet) content else null
+                val p = TaskParse(content, now = now, dayParts = dayParts)
+                if (p.dateSet || p.prio != null || p.deadlineSet) content else null
             }
         }
         // the line as written is the task's words in the note
         val words = line.trim()
-        val parsed = text?.let(::plainText)?.takeIf { it.isNotBlank() }?.let { TaskParse(it, places, now = now, dayParts = dayParts) }
+        val parsed = text?.let(::plainText)?.takeIf { it.isNotBlank() }?.let { TaskParse(it, now = now, dayParts = dayParts) }
         val task = parsed?.toTask(note.space)?.copy(noteId = note.id, source = words)
         val match = task?.let { linked.match(it.title, words) }
         if (task == null || match != null || !seen.add(task.title.lowercase())) {
@@ -123,16 +118,14 @@ fun writtenTags(had: List<String>, title: String, body: String): List<String> {
 
 /**
  * [note] with its tags written in it, where they are read and changed. Older versions took the #tags out of the text
- * and kept them apart: the ones its title and text don't mention go back, on a last line of a note's text, or at the
- * end of a list's title (a line of a list would be one more item).
+ * and kept them apart: the ones its title and text don't mention go back, on a last line of its text.
  */
 fun withTagsWritten(note: Note): Note {
-    val written = noteTags(note.writtenTitle + " " + note.writtenText).map { it.lowercase() }.toSet()
+    val written = noteTags(note.title + " " + note.body).map { it.lowercase() }.toSet()
     val missing = note.tags.filter { writable(it) && it.lowercase() !in written }
     if (missing.isEmpty()) return note
     val line = missing.joinToString(" ") { "#$it" }
-    return if (note.type == NoteType.List) note.copy(title = (note.title.trimEnd() + " " + line).trim())
-    else note.copy(body = if (note.body.isBlank()) line else note.body.trimEnd() + "\n\n" + line)
+    return note.copy(body = if (note.body.isBlank()) line else note.body.trimEnd() + "\n\n" + line)
 }
 
 private val projectRe = Regex(TaskParse.PROJECT_RE)
@@ -223,90 +216,10 @@ fun shortTitle(s: String): String {
 
 /** Turns what was written in the note fields into a note; the store gives it an id and reads its tags. */
 fun buildNote(space: SpaceId, title: String, body: String, type: NoteType = NoteType.Note): Note =
-    Note(NoteId.new(), space, title.trim().ifEmpty { autoTitle(type, body) }, body.trimEnd(), type = type)
+    Note(NoteId.new(), space, title.trim().ifEmpty { autoTitle(body) }, body.trimEnd(), type = type)
 
-/** The title a note takes when none is written: a list's items, or the first line of a text. */
-fun autoTitle(type: NoteType, body: String): String = when (type) {
-    NoteType.List -> listTitleFrom(body)
-    NoteType.Bookmark -> BookmarkMarkdown.read(body)?.title ?: "New bookmark"
-    else -> noteTitleFrom(body)
-}
-
-// ---------- lists: a note of type List, written one item per row ----------
-
-/** A list's items are all ticks ("- [ ] milk"), all dots ("- milk") or all numbered ("1. milk"). */
-enum class ListStyle { Checks, Bullets, Numbers }
-
-/** One item of a list: its text, whether it is ticked (ticks only), and its [level] (1: under the item above). */
-data class ListItem(val text: String, val done: Boolean = false, val level: Int = 0)
-
-/** A list's style, read from its text: ticks if any item has one, and for an empty list; numbers if its first has one. */
-fun listStyle(body: String): ListStyle = when {
-    body.isBlank() || body.split('\n').any { todoLineRe.matches(it) } -> ListStyle.Checks
-    body.split('\n').firstOrNull { it.isNotBlank() }?.let { numberedLineRe.matches(it) } == true -> ListStyle.Numbers
-    else -> ListStyle.Bullets
-}
-
-/** A list's text as items: every line is one, without its Markdown mark; the first can't be indented. */
-fun listItems(body: String): List<ListItem> =
-    parseBlocks(body, perLine = true).mapIndexed { i, b -> ListItem(b.text.trim(), b.done, if (i == 0) 0 else b.level) }
-
-/**
- * Items back to the list's text, in its [style]: "- [ ] milk", "- milk" or "1. milk", two spaces before an indented
- * one (three under a number, as Markdown has it).
- */
-fun listBody(items: List<ListItem>, style: ListStyle): String {
-    val kept = items.filter { it.text.isNotBlank() }
-    val levels = kept.mapIndexed { i, it -> if (i == 0) 0 else it.level.coerceIn(0, 1) }
-    val numbers = listNumbers(levels)
-    return kept.mapIndexed { i, it ->
-        when (style) {
-            ListStyle.Checks -> "  ".repeat(levels[i]) + "- [${if (it.done) "x" else " "}] "
-            ListStyle.Bullets -> "  ".repeat(levels[i]) + "- "
-            ListStyle.Numbers -> "   ".repeat(levels[i]) + "${numbers[i]}. "
-        } + it.text.trim()
-    }.joinToString("\n")
-}
-
-/** The number each item of a numbered list shows, by its level: 1, 2, 3… and again from 1 under each item. */
-fun listNumbers(levels: List<Int>): List<Int> {
-    var top = 0
-    var under = 0
-    return levels.map { level ->
-        if (level == 0) {
-            under = 0
-            ++top
-        } else ++under
-    }
-}
-
-/** Items in groups: an item with the sub-items under it. */
-private fun groups(items: List<ListItem>): List<List<ListItem>> = buildList<MutableList<ListItem>> {
-    items.forEach { if (it.level == 0 || isEmpty()) add(mutableListOf(it)) else last().add(it) }
-}
-
-/**
- * A list with its ticked items at the bottom, each in the order it had: an item goes down with its sub-items, a
- * sub-item goes down within its group.
- */
-fun sinkDone(body: String): String {
-    val sorted = groups(listItems(body))
-        .map { g -> listOf(g.first()) + g.drop(1).sortedBy { it.done } }
-        .sortedBy { it.first().done }
-    return listBody(sorted.flatten(), listStyle(body))
-}
-
-/** A list without its ticked items: an item goes with its sub-items. */
-fun clearDone(body: String): String {
-    val kept = groups(listItems(body)).filterNot { it.first().done }.flatMap { g -> listOf(g.first()) + g.drop(1).filterNot { it.done } }
-    return listBody(kept, listStyle(body))
-}
-
-/** A title for a list left without one: its top items, separated by commas, shortened like any title ("milk, bread, eggs"). */
-fun listTitleFrom(body: String): String {
-    val names = listItems(stripProjects(stripTags(body))).filter { it.level == 0 }.map { plainText(it.text) }.filter { it.isNotBlank() }
-    return if (names.isEmpty()) "New list" else shortTitle(names.joinToString(", "))
-}
+/** The title a note takes when none is written: its first heading, or the first line of its text ([noteTitleFrom]). */
+fun autoTitle(body: String): String = noteTitleFrom(body)
 
 /** The tags used in [space] by its tasks and notes (not templates), the most used first, as first written. */
 fun tagsIn(space: SpaceId, tasks: List<Task>, notes: List<Note>): List<String> =

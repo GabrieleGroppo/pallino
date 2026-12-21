@@ -2,7 +2,7 @@
 
 Data: 5 novembre 2026. Obiettivo: riutilizzare l'architettura MVVM e i contratti esistenti (`docs/MVVM.md`) per portare Pallino su iOS con **Kotlin Multiplatform (KMP)** e **Compose Multiplatform**, senza regressioni di prestazioni, sicurezza o stabilità su Android.
 
-L'AI on-device (`litertlm`) è fuori dal perimetro iniziale su iOS (`AiExtraction.RuntimeUnavailable`); le regole locali e l'AI Cloud (`GeminiAiProvider`) restano invece attive e condivise su entrambe le piattaforme.
+L'AI on-device (`litertlm`) è fuori dal perimetro iniziale su iOS (`AiExtraction.RuntimeUnavailable`); le regole locali e l'AI Cloud (`CloudAiProvider`) restano invece attive e condivise su entrambe le piattaforme.
 
 ---
 
@@ -27,7 +27,7 @@ Il codice specifico iOS (`iosMain`) da scrivere ex novo è inferiore a **700 rig
 Nessuna libreria ridondante in parallelo; si consolida ciò che è già nel progetto (`gradle/libs.versions.toml`):
 
 1. **Unificazione JSON su `kotlinx-serialization-json` (già presente)**
-   - Sostituire `org.json.JSONObject` / `JSONArray` in `Backup.kt`, `DataEditor.kt`, `Recurrence.kt`, `SpaceSchedules.kt`, `Trash.kt`, `TaskExtractionProtocol.kt`, `GeminiAiProvider.kt` e `GeminiApi.kt` con `kotlinx.serialization.json`.
+   - Sostituire `org.json.JSONObject` / `JSONArray` in `Backup.kt`, `DataEditor.kt`, `Recurrence.kt`, `SpaceSchedules.kt`, `Trash.kt`, `TaskExtractionProtocol.kt`, `AiHttp.kt`, `MistralApi.kt` e `GeminiApi.kt` con `kotlinx.serialization.json`.
    - *Effetto*: parsing tipizzato a compile-time, zero allocazioni di `HashMap` intermedie, migliore velocità su Android e compatibilità nativa iOS.
 2. **Rimozione di `org.jsoup:jsoup` (0 dipendenze sostitutive)**
    - Usato solo in `WebBookmarkPreviewRepository.kt` per leggere `<title>` e i tag `<meta>` OpenGraph/Twitter nell'`<head>`.
@@ -58,7 +58,7 @@ Le **Fasi 1–4** si eseguono e verificano interamente su Linux (test unitari + 
 - **Verifica**: suite test completa (`./gradlew testPlayDebugUnitTest`), lint e verifica su `Pixel_10`.
 
 ### Fase 2 — Pulizia di `data/` per `commonMain` (eseguibile su Linux)
-- Convertire tutti gli usi di `org.json.*` (`Backup.kt`, `DataEditor.kt`, `Recurrence.kt`, `SpaceSchedules.kt`, `Trash.kt`, `TaskExtractionProtocol.kt`, `GeminiApi.kt`, `GeminiAiProvider.kt`) a `kotlinx.serialization.json`.
+- Convertire tutti gli usi di `org.json.*` (`Backup.kt`, `DataEditor.kt`, `Recurrence.kt`, `SpaceSchedules.kt`, `Trash.kt`, `TaskExtractionProtocol.kt`, `GeminiApi.kt`, `AiHttp.kt`, `MistralApi.kt`) a `kotlinx.serialization.json`.
 - Sostituire `org.jsoup` in `WebBookmarkPreviewRepository.kt` con un parser Kotlin puro per `<title>` e `<meta>` e rimuovere `jsoup` da `gradle/libs.versions.toml`.
 - Sostituire `java.util.UUID` con `kotlin.uuid.Uuid` e `java.security.MessageDigest` (se usato solo nei modelli locali) con implementazione `expect`/`actual`.
 - Isolare `PallinoDatabase` builder con `BundledSQLiteDriver` / factory per piattaforma, lasciando `Entities.kt`, `DataDao.kt`, `RoomPersistence.kt`, `RoomStore.kt` e `DataEditor.kt` privi di import `android.*`.

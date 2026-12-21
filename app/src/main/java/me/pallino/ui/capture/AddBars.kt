@@ -2,20 +2,15 @@ package me.pallino.ui.capture
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import me.pallino.logic.ListStyle
 import me.pallino.ui.AppIcons
 import me.pallino.ui.notes.BarButton
 import me.pallino.ui.notes.EditorBar
 import me.pallino.ui.notes.Group
-import me.pallino.ui.notes.ListDraft
-import me.pallino.ui.notes.listStyleIcon
-import me.pallino.ui.notes.listStyleLabel
 import me.pallino.ui.theme.Header
 
 /*
  * Add's bars, at the bottom and over the keyboard: the editor of notes' bar, with what fits what is written. A note has
- * the formatting (FormatBar), a task its shortcuts, a list its ticks and indent; Project, the tags and the date are on
- * each of them.
+ * the formatting (FormatBar), a task its shortcuts; Project, the tags and the date are on each of them.
  */
 
 /**
@@ -56,29 +51,4 @@ internal fun TaskBar(
         BarButton(AppIcons.Undo, "Undo", h, enabled = canUndo, onClick = onUndo)
         BarButton(AppIcons.Redo, "Redo", h, enabled = canRedo, onClick = onRedo)
     }
-}
-
-/**
- * A list's bar: its style (ticks, dots or numbers, picked from the choices above the bar: [styleOpen] while they are)
- * and the indent of the item with the cursor, as on its page, then [tiles] (its Project, tags and the date of its
- * title), which open their choices above the bar too.
- */
-@Composable
-internal fun ListBar(
-    list: ListDraft, tiles: List<Tile>, h: Header, styleOpen: Boolean, onStyle: () -> Unit, modifier: Modifier = Modifier,
-    /** An item moved in or out: a list's page saves it. */
-    onChanged: () -> Unit = {},
-) = EditorBar(h, "List", modifier) {
-    Group {
-        BarButton(listStyleIcon(list.style), "Style: ${listStyleLabel(list.style)}", h, open = styleOpen, onClick = onStyle)
-        BarButton(AppIcons.Indent, "Indent", h, enabled = list.canIndent(list.focused)) {
-            list.focused?.let(list::indent)
-            onChanged()
-        }
-        BarButton(AppIcons.Outdent, "Outdent", h, enabled = list.canOutdent(list.focused)) {
-            list.focused?.let(list::outdent)
-            onChanged()
-        }
-    }
-    if (tiles.isNotEmpty()) Group { tiles.forEach { BarTile(it, h) } }
 }

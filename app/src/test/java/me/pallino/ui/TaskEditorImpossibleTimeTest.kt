@@ -23,7 +23,7 @@ class TaskEditorImpossibleTimeTest {
     @get:Rule val rule = createComposeRule()
 
     private fun openPicker(t: Task) {
-        rule.setContent { TaskEditor(t, emptyList(), emptyList(), onSave = {}, onCancel = {}, spaces = listOf(Space("Space", 0, id = sid(0)))) }
+        rule.setContent { TaskEditor(t, emptyList(), onSave = {}, onCancel = {}, spaces = listOf(Space("Space", 0, id = sid(0)))) }
         rule.onNodeWithText("5:75 PM").performScrollTo().performClick()
         rule.onNodeWithText("Set").assertExists()
     }

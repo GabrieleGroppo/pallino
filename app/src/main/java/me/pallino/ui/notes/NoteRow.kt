@@ -31,7 +31,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import me.pallino.data.NoteType
 import me.pallino.data.Space
 import me.pallino.logic.notes.BlockKind
 import me.pallino.logic.notes.References
@@ -39,10 +38,8 @@ import me.pallino.logic.notes.isDiagram
 import me.pallino.ui.AppIcons
 import me.pallino.ui.theme.NoteFamily
 import me.pallino.ui.theme.cardBg
-import me.pallino.ui.theme.cardBrush
 import me.pallino.ui.theme.cardEdge
 import me.pallino.ui.theme.onCard
-import java.net.URI
 
 /**
  * The row grows with the note's opening text and, when available, its place, tags and date.
@@ -57,13 +54,9 @@ fun NoteRow(
 ) {
     val c = space
     val refs = remember(n.links) { if (n.links.isEmpty()) References.None else References(n.links) }
-    val (lead, preview) = remember(n.blocks, n.bookmark) { rowLines(n) }
-    // Keep room for the next block when there is one. Lists and bookmarks keep their single-line titles.
-    val leadLimit = when {
-        n.type == NoteType.List || n.type == NoteType.Bookmark -> 1
-        preview.isNotBlank() -> 2
-        else -> 3
-    }
+    val (lead, preview) = remember(n.blocks) { rowLines(n) }
+    // Keep room for the next block when there is one.
+    val leadLimit = if (preview.isNotBlank()) 2 else 3
     // At most three lines across both blocks, with no reserved space for a shorter note.
     val previewLimit = with(LocalDensity.current) { 20.sp.toDp() * 3 + 3.dp }
     val shape = RoundedCornerShape(18.dp)
@@ -71,7 +64,7 @@ fun NoteRow(
         Modifier
             .fillMaxWidth()
             .clip(shape)
-            .background(c.cardBrush)
+            .background(c.cardBg)
             .border(if (selected == true) 2.dp else 1.dp, if (selected == true) c.onCard else c.cardEdge, shape)
             .combinedClickable(
                 onClickLabel = when (selected) {
@@ -98,9 +91,9 @@ fun NoteRow(
         ) {
             if (selected) Icon(AppIcons.Check, null, tint = c.cardBg, modifier = Modifier.size(14.dp))
         }
-        // a note's name, never shown over its text, is what TalkBack calls it; a list's title is in the row
+        // a note's name, never shown over its text, is what TalkBack calls it
         Column(
-            Modifier.weight(1f).then(if (n.type == NoteType.List) Modifier else Modifier.semantics { contentDescription = n.title }),
+            Modifier.weight(1f).semantics { contentDescription = n.title },
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             Column(Modifier.heightIn(max = previewLimit), verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -115,7 +108,6 @@ fun NoteRow(
                     when {
                         n.isTemplate -> Unit // the Templates page says it
                         n.archived -> Icon(AppIcons.ArchiveSmall, "Archived", tint = c.onCard, modifier = Modifier.padding(top = 3.dp).size(14.dp))
-                        n.pinned -> Icon(AppIcons.PinSmall, "Pinned", tint = c.onCard, modifier = Modifier.padding(top = 3.dp).size(14.dp))
                     }
                 }
                 if (preview.isNotBlank()) Text(
@@ -123,7 +115,7 @@ fun NoteRow(
                     fontFamily = NoteFamily, maxLines = 2, overflow = TextOverflow.Ellipsis,
                 )
             }
-            if (showSpace || project != null || n.tags.isNotEmpty() || n.progress != null || date != null) Row(
+            if (showSpace || project != null || n.tags.isNotEmpty() || date != null) Row(
                 Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
@@ -134,9 +126,6 @@ fun NoteRow(
                         maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
                     )
                 }
-                n.progress?.let { (done, all) ->
-                    Text("$done/$all", color = c.onCard.copy(alpha = 0.8f), fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1)
-                }
                 if (date != null) NoteDate(date, c)
             }
         }
@@ -144,29 +133,18 @@ fun NoteRow(
 }
 
 /**
- * [n]'s row as two parts, Markdown kept: the line in bold (its first block; a bookmark's page, a list's title) and what
- * follows it on one line ([rowPreview]). Both empty when nothing is written.
+ * [n]'s row as two parts, Markdown kept: the line in bold (its first block) and what follows it on one line. Both empty
+ * when nothing is written.
  */
 internal fun rowLines(n: NoteCardUi): Pair<String, String> {
-    n.bookmark?.let { b -> return b.title to rowPreview(n) }
-    if (n.type == NoteType.List) return n.title to rowPreview(n)
     val parts = blockLines(n)
     return (parts.firstOrNull() ?: "") to parts.drop(1).joinToString("  ·  ")
 }
 
 /**
- * The start of [n]'s text on one line, Markdown kept: its first blocks one after the other, a to-do with its circle or
- * tick, a picture, a diagram or a formula said in a word; a bookmark's site and what it says of itself.
+ * Each of [n]'s first blocks said on one line, Markdown kept: a to-do with its circle or tick, a picture, a diagram or a
+ * formula said in a word.
  */
-internal fun rowPreview(n: NoteCardUi): String {
-    n.bookmark?.let { b ->
-        val site = runCatching { URI(b.url).host?.removePrefix("www.") }.getOrNull().orEmpty()
-        return listOf(site, b.description).filter { it.isNotBlank() }.joinToString(" · ")
-    }
-    return blockLines(n).joinToString("  ·  ")
-}
-
-/** Each of [n]'s first blocks said on one line, as [rowPreview] has them. */
 private fun blockLines(n: NoteCardUi): List<String> =
     n.blocks.mapNotNull { b ->
         when {

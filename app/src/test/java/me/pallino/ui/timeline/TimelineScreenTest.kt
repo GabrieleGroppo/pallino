@@ -1,17 +1,20 @@
 package me.pallino.ui.timeline
 
+import me.pallino.ui.hasClickLabel
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.performTouchInput
-import androidx.compose.ui.semantics.getOrNull
-import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
@@ -22,7 +25,8 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import me.pallino.data.TaskId
 import me.pallino.data.tid
-import me.pallino.ui.menu.MenuActions
+import me.pallino.ui.menu.SideMenuUiState
+import me.pallino.ui.workspace.Workspace
 import me.pallino.ui.theme.PallinoTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -36,15 +40,15 @@ import org.robolectric.annotation.Config
 class TimelineScreenTest {
     @get:Rule val rule = createComposeRule()
 
-    /** What a tap does, as TalkBack says it: "Show Mon 23 Nov", "Show the month". */
-    private fun hasClickLabel(label: String) = SemanticsMatcher("tap: $label") { it.config.getOrNull(SemanticsActions.OnClick)?.label == label }
-
     private val day = TimelineSamples.day
-    private val menu = MenuActions({}, {}, {})
+    private val menu = Workspace(SideMenuUiState(), {}, {}, {})
+
+    /** A tap on the tab of the bar at the bottom, already the one shown. */
+    private fun timelineAgain() = rule.onNode(isSelectable() and hasText("Timeline")).performClick()
 
     @Test fun theDayReadsFromTheTopDown() {
         val actions = mutableListOf<TimelineAction>()
-        rule.setContent { PallinoTheme { TimelineScreen(TimelineSamples.state(day.atTime(11, 40)), actions::add, onNav = {}, menu = menu) } }
+        rule.setContent { PallinoTheme { TimelineScreen(TimelineSamples.state(day.atTime(11, 40)), actions::add, onNav = {}, workspace = menu) } }
         // The calendar already shows the day. The bar keeps just the planned time.
         rule.onNodeWithText("7 h 5 min planned").assertExists()
         rule.onNodeWithText("Wed 25 Nov", substring = true).assertDoesNotExist()
@@ -64,7 +68,7 @@ class TimelineScreenTest {
     }
 
     @Test fun aTaskGoingOnFillsUpAndSaysWhatIsLeft() {
-        rule.setContent { PallinoTheme { TimelineScreen(TimelineSamples.state(day.atTime(9, 40)), {}, onNav = {}, menu = menu) } }
+        rule.setContent { PallinoTheme { TimelineScreen(TimelineSamples.state(day.atTime(9, 40)), {}, onNav = {}, workspace = menu) } }
         rule.onNodeWithText("Now · 50 min left").assertExists()
         rule.onNodeWithContentDescription("In progress. Complete: Write chapter 3").assertExists()
         // inside a task, the time it is needs no line of its own
@@ -72,23 +76,25 @@ class TimelineScreenTest {
     }
 
     @Test fun anotherDayHasNoNowNorWhatIsLeftBehind() {
-        rule.setContent { PallinoTheme { TimelineScreen(TimelineSamples.state(day.atTime(11, 40), day.plusDays(1)), {}, onNav = {}, menu = menu) } }
+        rule.setContent { PallinoTheme { TimelineScreen(TimelineSamples.state(day.atTime(11, 40), day.plusDays(1)), {}, onNav = {}, workspace = menu) } }
         rule.onNodeWithText("Board meeting").assertExists()
         rule.onNodeWithText("1 h 30 min planned").assertExists()
         rule.onNodeWithText("Pay the rent").assertDoesNotExist()
         rule.onNodeWithContentDescription("Now, 11:40 AM").assertDoesNotExist()
     }
 
-    @Test fun theMenuAndSearchAreAtTheTopAndThereIsNoAdd() {
+    @Test fun thePathIsAtTheTopAndThereIsNoAdd() {
         val done = mutableListOf<String>()
         rule.setContent {
             PallinoTheme {
-                TimelineScreen(TimelineSamples.state(day.atTime(11, 40)), {}, onNav = {}, menu = MenuActions({ done += "menu" }, { done += "search" }, { done += "add" }))
+                TimelineScreen(
+                    TimelineSamples.state(day.atTime(11, 40)), {}, onNav = { done += "tab ${it.label}" },
+                    workspace = Workspace(SideMenuUiState(), { done += "go $it" }, { done += "add" }, { done += "profile" }),
+                )
             }
         }
-        rule.onNodeWithContentDescription("Menu: spaces and projects").performClick()
-        rule.onNodeWithContentDescription("Search").performClick()
-        assertEquals(listOf("menu", "search"), done)
+        rule.onNodeWithContentDescription("Home").performClick()
+        assertEquals(listOf("go Home"), done)
         rule.onNodeWithContentDescription("Add").assertDoesNotExist()
     }
 
@@ -97,7 +103,7 @@ class TimelineScreenTest {
         rule.setContent {
             PallinoTheme {
                 TimelineScreen(
-                    TimelineSamples.state(day.atTime(11, 40), space = TimelineSamples.university), {}, onNav = {}, onOpenTask = opened::add, menu = menu,
+                    TimelineSamples.state(day.atTime(11, 40), space = TimelineSamples.university), {}, onNav = {}, onOpenTask = opened::add, workspace = menu,
                 )
             }
         }
@@ -114,7 +120,7 @@ class TimelineScreenTest {
 
     @Test fun aSpaceWithNothingToDoSaysSoOverTheOthersBlocks() {
         rule.setContent {
-            PallinoTheme { TimelineScreen(TimelineSamples.state(day.atTime(11, 40), day.plusDays(1), TimelineSamples.university), {}, onNav = {}, menu = menu) }
+            PallinoTheme { TimelineScreen(TimelineSamples.state(day.atTime(11, 40), day.plusDays(1), TimelineSamples.university), {}, onNav = {}, workspace = menu) }
         }
         rule.onNodeWithText("Nothing to do in University on this day.").assertExists()
         rule.onNodeWithText("Board meeting").assertExists()
@@ -126,7 +132,7 @@ class TimelineScreenTest {
         var dots by mutableStateOf(false)
         rule.setContent {
             PallinoTheme {
-                TimelineScreen(TimelineSamples.state(day.atTime(11, 40), space = TimelineSamples.personal).copy(spaceDots = dots), actions::add, onNav = {}, menu = menu)
+                TimelineScreen(TimelineSamples.state(day.atTime(11, 40), space = TimelineSamples.personal).copy(spaceDots = dots), actions::add, onNav = {}, workspace = menu)
             }
         }
         rule.onAllNodes(hasContentDescription("Space:", substring = true)).assertCountEquals(0)
@@ -136,12 +142,12 @@ class TimelineScreenTest {
     }
 
     @Test fun anEmptyDaySaysHowToFillIt() {
-        rule.setContent { PallinoTheme { TimelineScreen(TimelineSamples.state(day.atTime(11, 40), day.plusDays(4)), {}, onNav = {}, menu = menu) } }
+        rule.setContent { PallinoTheme { TimelineScreen(TimelineSamples.state(day.atTime(11, 40), day.plusDays(4)), {}, onNav = {}, workspace = menu) } }
         rule.onNodeWithText("Nothing to do on this day.", substring = true).assertExists()
     }
 
     @Test fun theEventsOfTheCalendarsAreOnTheLineAndAllDayOnesAbove() {
-        rule.setContent { PallinoTheme { TimelineScreen(TimelineSamples.state(day.atTime(11, 40), events = TimelineSamples.events), {}, onNav = {}, menu = menu) } }
+        rule.setContent { PallinoTheme { TimelineScreen(TimelineSamples.state(day.atTime(11, 40), events = TimelineSamples.events), {}, onNav = {}, workspace = menu) } }
         rule.onNodeWithText("All day").assertExists()
         rule.onNodeWithText("University closed").assertExists()
         rule.onNodeWithText("Work · Until Thu 26 Nov").assertExists()
@@ -154,7 +160,7 @@ class TimelineScreenTest {
 
     @Test fun aDayWithOnlyEventsHasNothingToDoButNoHint() {
         rule.setContent {
-            PallinoTheme { TimelineScreen(TimelineSamples.state(day.atTime(11, 40), day.plusDays(1), TimelineSamples.university, TimelineSamples.events), {}, onNav = {}, menu = menu) }
+            PallinoTheme { TimelineScreen(TimelineSamples.state(day.atTime(11, 40), day.plusDays(1), TimelineSamples.university, TimelineSamples.events), {}, onNav = {}, workspace = menu) }
         }
         rule.onNodeWithText("Nothing to do in University on this day.").assertExists()
         rule.onNodeWithText("University closed").assertExists()
@@ -167,21 +173,23 @@ class TimelineScreenTest {
             PallinoTheme {
                 TimelineScreen(
                     TimelineSamples.state(day.atTime(11, 40), shown),
-                    { if (it is TimelineAction.DayPicked) { picked += it.day; shown = it.day } }, onNav = {}, menu = menu,
+                    { if (it is TimelineAction.DayPicked) { picked += it.day; shown = it.day } }, onNav = {}, workspace = menu,
                 )
             }
         }
         // the week from Monday: the days before today are there too
         rule.onNode(hasClickLabel("Show Mon 23 Nov")).performClick()
         assertEquals(day.minusDays(2), picked.last())
-        // away from today, Today in the bar at the top goes back to it, and is gone there
-        rule.onNode(hasClickLabel("Go to today")).performClick()
-        assertEquals(day, picked.last())
+        // back to today with a tap on it, the day circled: there is no button for it
         rule.onNode(hasClickLabel("Go to today")).assertDoesNotExist()
-        // a swipe to the right shows the week before; today out of sight, Today is back, though today is still shown
+        rule.onNode(hasClickLabel("Show Wed 25 Nov")).performClick()
+        assertEquals(day, picked.last())
+        // a swipe to the right shows the week before; today out of sight, Timeline tapped again goes back to its week
         rule.onNode(hasClickLabel("Show Mon 23 Nov")).performTouchInput { swipeRight(startX = centerX, endX = centerX + width * 5, durationMillis = 300) }
-        rule.onNode(hasClickLabel("Show Mon 16 Nov")).assertExists()
-        rule.onNode(hasClickLabel("Go to today")).assertExists()
+        rule.onNode(hasClickLabel("Show Mon 16 Nov")).assertIsDisplayed()
+        rule.onNode(hasClickLabel("Show Wed 25 Nov")).assertIsNotDisplayed()
+        timelineAgain()
+        rule.onNode(hasClickLabel("Show Wed 25 Nov")).assertIsDisplayed()
         // the handle, pulled down, opens the month: back to October with its arrow, and a day of it
         rule.onNode(hasClickLabel("Show the month")).performTouchInput { swipeDown(startY = centerY, endY = centerY + 300f) }
         rule.onNodeWithText("November 2026").assertExists()
@@ -201,8 +209,8 @@ class TimelineScreenTest {
         // and a tap on the handle opens it again, on the day shown
         rule.onNode(hasClickLabel("Show the month")).performClick()
         rule.onNodeWithText("October 2026").assertExists()
-        // Today, with the month open, goes to today's month and shows today
-        rule.onNode(hasClickLabel("Go to today")).performClick()
+        // Timeline tapped again, with the month open, goes to today's month and shows today
+        timelineAgain()
         rule.onNodeWithText("November 2026").assertExists()
         assertEquals(day, picked.last())
         rule.onNode(hasClickLabel("Show the week")).performClick()

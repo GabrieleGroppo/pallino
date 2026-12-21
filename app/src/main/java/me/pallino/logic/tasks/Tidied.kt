@@ -8,11 +8,18 @@ import me.pallino.data.sameProjectName
 import me.pallino.data.sameSpaceName
 import me.pallino.logic.formatTime
 import me.pallino.logic.timeOf
+import me.pallino.logic.tidy.Reading
+import me.pallino.logic.tidy.TidyReview
 import java.time.LocalTime
 import java.util.Locale
 
 /** What the rules of Add and the AI can read differently in a task, and where they put it. */
-enum class TaskField { Day, Time, Deadline, DeadlineTime, Priority, Location, Space, Project }
+typealias TaskField = me.pallino.logic.tidy.TaskField
+
+private fun TaskReading.toCore() = Reading(
+    title, day?.epochDay(), time?.minutesOfDay(), deadline?.epochDay(), deadlineTime?.minutesOfDay(),
+    priority, location, space, project,
+)
 
 /**
  * A task as written on Add ([written]), read by the rules ([rules]) and by the AI ([ai]). Where the two agree, the AI
@@ -30,32 +37,11 @@ data class Tidied(
     /** The project [ai] puts the task in ([TaskReading.project] by name), in [aiSpace]; null for none, or a new one. */
     val aiProject: ProjectId? = null,
 ) {
-    val disagreements: List<TaskField> = buildList {
-        if (rules.day != ai.day) add(TaskField.Day)
-        if (rules.time != ai.time) add(TaskField.Time)
-        if (rules.deadline != ai.deadline) add(TaskField.Deadline)
-        if (rules.deadlineTime != ai.deadlineTime) add(TaskField.DeadlineTime)
-        if (rules.priority != ai.priority) add(TaskField.Priority)
-        if (place(rules.location) != place(ai.location)) add(TaskField.Location)
-        val sameSpace = same(rules.space, ai.space, ::sameSpaceName)
-        if (!sameSpace && aiSpace != null) add(TaskField.Space)
-        // a project is of its space: another space is another project, even of the same name
-        if (!same(rules.project, ai.project, ::sameProjectName) || (TaskField.Space in this && (rules.project != null || ai.project != null))) {
-            add(TaskField.Project)
-        }
-    }
-
-    /** The AI words the task otherwise than the rules left it. */
-    val retitled: Boolean get() = ai.title != rules.title
-
-    /**
-     * Whether [applyTo] puts the task in the AI's space or project: then the project written with "&" isn't the one
-     * it goes in.
-     */
-    fun movesProject(aiWins: Boolean): Boolean = aiWins && (TaskField.Space in disagreements || TaskField.Project in disagreements)
-
-    /** Whether [applyTo] changes a task the rules read. */
-    fun changes(aiWins: Boolean): Boolean = if (disagreements.isEmpty()) retitled else aiWins
+    internal val review = TidyReview(rules.toCore(), ai.toCore(), aiSpace != null, ::sameSpaceName, ::sameProjectName)
+    val disagreements get() = review.disagreements
+    val retitled get() = review.retitled
+    fun movesProject(aiWins: Boolean) = review.movesProject(aiWins)
+    fun changes(aiWins: Boolean) = review.changes(aiWins)
 
     /**
      * [task] (what the rules read, saved or about to be) tidied: its title the AI's, and where they disagree the AI's
@@ -94,11 +80,6 @@ data class Tidied(
             priority = task.prio.takeIf { it in 1..3 },
             location = task.location.ifBlank { null },
         )
-
-        private fun place(name: String?) = name?.trim()?.lowercase(Locale.ROOT)?.ifEmpty { null }
-
-        private fun same(a: String?, b: String?, sameName: (String, String) -> Boolean) =
-            if (a == null || b == null) a == b else sameName(a, b)
 
         private fun taskTime(time: LocalTime) = formatTime(String.format(Locale.ROOT, "%d:%02d", time.hour, time.minute))
 

@@ -56,18 +56,17 @@ class FocusPallinoCardScreenTest {
         rule.onNodeWithText("1 of 3").assertExists()
     }
 
-    @Test fun focusShowsTheProjectAndReviewsOnlyItsTasks() {
+    @Test fun focusIsFreeOfTheProjectTasksAndNotesShow() {
         val data = week()
         val project = data.store.addProject(sid(0), "Conference")
         data.store.addTask(Task(tid(0), sid(0), "Reserve hall", day = inDays(0), projectId = project.id))
         data.store.showInOverviews(sid(0), project.id.value)
         rule.setContent { FocusScreen(data, Toaster(), onNav = {}) }
-        rule.onNodeWithText("Conference").assertIsDisplayed()
-        rule.onNodeWithText("Reserve hall").assertIsDisplayed()
-        rule.onNodeWithText("Call the bank").assertDoesNotExist()
-        shot("focus-project")
-        rule.onNodeWithText("Review today").performClick()
-        rule.onNodeWithText("1 of 1").assertExists()
+        // for now Focus ranks every task, whatever folder is open in Tasks and Notes
+        rule.onAllNodesWithText("Conference").assertCountEquals(0)
+        rule.onNodeWithText("Reserve hall").assertExists()
+        rule.onNodeWithText("Call the bank").assertExists()
+        shot("focus-free")
     }
 
     @Test fun withNothingForTodayThereIsNoReviewButton() {
