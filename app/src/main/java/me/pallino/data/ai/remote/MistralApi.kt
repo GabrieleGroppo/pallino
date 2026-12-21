@@ -53,8 +53,9 @@ internal class MistralApi(transport: HttpTransport, io: CoroutineDispatcher = Di
         const val BASE = "https://api.mistral.ai/v1"
 
         /**
-         * Mistral Small 4: generally available, cheap and fast, reads text and pictures and answers in JSON. Chosen on
-         * 2026-12-21, when Mistral 5 Nano and Flash were four days old and in preview.
+         * Mistral Small 4: generally available, reads text and pictures and answers in JSON. Chosen on 2026-12-21 by asking
+         * the models Pallino's own questions: Ministral 3 (3B, 8B, 14B) costs little less and got days wrong ("entro
+         * venerdì", "wednesday"), and Mistral 5 Nano, in preview, always thinks and took up to 14 seconds.
          */
         const val MODEL = "mistral-small-2603"
     }
