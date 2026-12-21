@@ -1,8 +1,8 @@
 # Add, ricorrenze, abitudini, promemoria e scadenze con il core Kotlin
 
-Il modulo `:core` del repository `pallino` contiene il parser di Add e le regole per ricorrenze, abitudini, promemoria e scadenze. Android usa la build JVM, il web la build Kotlin/JS: dal 20 dicembre 2026 è l'**unico motore** del web per queste parti, e il vecchio codice TypeScript (parser, ricorrenze, promemoria, il selettore per scheda e **Compare**) non c'è più. La cartella `core/` contiene il modulo generato, i tipi, i casi di prova, la licenza e un [manifest](../core/manifest.json) con la revisione sorgente e le impronte SHA-256 dei file.
+Il modulo `:core` del repository `pallino` contiene il parser di Add, le regole per ricorrenze, abitudini, promemoria e scadenze e, dal 21 dicembre 2026, l’API di Mistral per l’AI nel cloud. Android usa la build JVM, il web la build Kotlin/JS: dal 20 dicembre 2026 è l'**unico motore** del web per queste parti, e il vecchio codice TypeScript (parser, ricorrenze, promemoria, il selettore per scheda e **Compare**) non c'è più. La cartella `core/` contiene il modulo generato, i tipi, i casi di prova, la licenza e un [manifest](../core/manifest.json) con la revisione sorgente e le impronte SHA-256 dei file.
 
-Restano in TypeScript ciò che il core non copre ancora: **Tidy**, l'interfaccia Svelte, le primitive di calendario, la risoluzione di persone e progetti, la persistenza e la sincronizzazione. I **luoghi** non ci sono più, né qui né in Android: una frase che il parser condiviso legge ancora come luogo resta nel titolo.
+Restano in TypeScript ciò che il core non copre ancora: **Tidy** (il protocollo, il confronto fra le letture e Gemini), l'interfaccia Svelte, le primitive di calendario, la risoluzione di persone e progetti, la persistenza e la sincronizzazione. I **luoghi** non ci sono più, né qui né in Android: una frase che il parser condiviso legge ancora come luogo resta nel titolo.
 
 ## Prova locale
 
@@ -25,6 +25,8 @@ Android e Kotlin/JS compilano lo stesso parser per date con anno, orari, scorcia
 Per una ricorrenza `logic/tasks/completion.ts` calcola l’intero gruppo prima di scrivere e, se il calcolo fallisce, scarta i risultati parziali. `SqliteTaskRepository` invia una sola transazione al worker; un errore SQLite annulla la transazione senza ripeterla.
 
 Per i promemoria, `TaskCore.reminders` restituisce minuti locali distinti per task e verifica quando una scadenza è superata. La scheda leader controlla gli avvisi ogni 20 secondi se l’app è aperta e ha il permesso di mostrare le notifiche. `reminderWindow` ricalcola il piano al cambio di elenco o di anticipo automatico e converte gli orari nel fuso corrente a ogni controllo.
+
+Per l’AI nel cloud, `TaskCore.mistral` dà gli indirizzi, l’intestazione con la chiave e il corpo della richiesta a Mistral, e dice che cosa significa la risposta (`MistralChat.kt`, `AiStatus.kt`; il JSON è letto e scritto da `Json.kt`, senza librerie). Il core non usa la rete: lo scambio è di `HttpURLConnection` sul telefono e di `fetch` nel browser (`data/ai/mistral.ts`). Con questa parte e con le regole di Tidy già presenti nel modulo, che il web non usa ancora, il chunk passa da 31,6 a 36,3 KB gzip sui 40 della soglia.
 
 I checkpoint qui sotto sono del periodo in cui TypeScript e Kotlin/JS convivevano: i confronti fra i due motori sono rimasti come misurati allora.
 

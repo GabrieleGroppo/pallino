@@ -9,7 +9,7 @@ import type { Tidied } from '$lib/logic/tasks/Tidied';
 const MAX_INPUT_BYTES = 2000;
 
 /** Why there is no AI reading. */
-export type TidyProblem = 'keyMissing' | 'keyRejected' | 'rateLimited' | 'offline' | 'inputTooLong' | 'invalidResponse' | 'failed';
+export type TidyProblem = 'keyMissing' | 'keyRejected' | 'noCredit' | 'rateLimited' | 'offline' | 'inputTooLong' | 'invalidResponse' | 'failed';
 
 export type TidyResult = { kind: 'done'; tidied: Tidied } | { kind: 'problem'; reason: TidyProblem };
 
@@ -17,13 +17,15 @@ export type TidyResult = { kind: 'done'; tidied: Tidied } | { kind: 'problem'; r
 export function tidyProblemMessage(reason: TidyProblem): string {
 	switch (reason) {
 		case 'keyMissing':
-			return 'Tidy runs in the cloud: add your Google AI Studio key in Profile → AI.';
+			return 'Tidy runs in the cloud: add your key in Profile → AI.';
 		case 'keyRejected':
-			return "Google AI Studio didn't accept your key. Change it in Profile → AI.";
+			return "The AI service didn't accept your key. Change it in Profile → AI.";
+		case 'noCredit':
+			return "Your AI account has no plan or credit. Add one on the service's site.";
 		case 'rateLimited':
-			return 'Your Google AI Studio key is over its quota for now. Try again later.';
+			return 'Your AI key is over its quota for now. Try again later.';
 		case 'offline':
-			return "Couldn't reach Google AI Studio. Check the connection and try again.";
+			return "Couldn't reach the AI service. Check the connection and try again.";
 		case 'inputTooLong':
 			return `Too long to tidy: AI takes up to ${MAX_INPUT_BYTES} UTF-8 bytes.`;
 		case 'invalidResponse':
@@ -33,6 +35,6 @@ export function tidyProblemMessage(reason: TidyProblem): string {
 	}
 }
 
-/** What, failing as a task is saved, is worth a toast: what the user can set right in Profile. */
-export const TOLD_ON_SAVE: TidyProblem[] = ['keyMissing', 'keyRejected', 'rateLimited'];
+/** What, failing as a task is saved, is worth a toast: what the user can set right. */
+export const TOLD_ON_SAVE: TidyProblem[] = ['keyMissing', 'keyRejected', 'noCredit', 'rateLimited'];
 

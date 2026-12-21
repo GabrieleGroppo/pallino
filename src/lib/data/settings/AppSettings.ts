@@ -1,3 +1,4 @@
+import { readCloudAi, type CloudAi } from '$lib/data/ai/CloudAi';
 import type { SpaceId } from '$lib/data/ids';
 import { isoTime, parseIsoTime, timeOfDay, type LocalTime } from '$lib/logic/time';
 import { DEFAULT_POMODORO, encodePomodoro, readPomodoro, type PomodoroLengths } from './PomodoroLengths';
@@ -109,6 +110,8 @@ export interface AppSettings {
 	 * user's key: one choice for every step (data/ai/AiMode.kt, "aiMode").
 	 */
 	aiMode: AiMode;
+	/** The service AI in the cloud runs on, with the user's key for it ("cloudAi"). */
+	cloudAi: CloudAi;
 	/** Every task written on Add is tidied by AI once it is saved, not only with Tidy (Android's "tidyOnSave"). */
 	tidyOnSave: boolean;
 	/**
@@ -135,6 +138,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
 	notesLayout: 'grid',
 	pullForPath: true,
 	aiMode: 'Off',
+	cloudAi: 'Google',
 	tidyOnSave: false,
 	tidyAiWins: false
 };
@@ -184,6 +188,7 @@ export function settingsToRows(s: AppSettings): Record<string, string> {
 		notesLayout: s.notesLayout,
 		pullToSearch: String(s.pullForPath),
 		aiMode: s.aiMode,
+		cloudAi: s.cloudAi,
 		// as earlier versions read it, for a backup restored there
 		extractionMode: s.aiMode === 'Off' ? 'Rules' : 'Ai',
 		aiCloudSteps: s.aiMode === 'Cloud' ? AI_STEPS.join(',') : '',
@@ -212,6 +217,7 @@ export function settingsFromRows(rows: Record<string, string>): AppSettings {
 		notesLayout: rows.notesLayout === 'list' ? 'list' : 'grid',
 		pullForPath: rows.pullToSearch !== 'false',
 		aiMode: readAiMode(rows.aiMode, rows.extractionMode, rows.aiCloudSteps, rows.tidyOnSave === 'true'),
+		cloudAi: readCloudAi(rows.cloudAi),
 		tidyOnSave: rows.tidyOnSave === 'true',
 		tidyAiWins: rows.tidyAiWins === 'true'
 	};

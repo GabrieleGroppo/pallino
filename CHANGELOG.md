@@ -9,6 +9,7 @@
 - Sul telefono, come nell’app Android, il percorso in alto apre **Go to folder**: i posti di Pallino e le tue cartelle, filtrati da ciò che scrivi. Lo apre anche una trascinata verso il basso dalla cima di una pagina; si spegne da Profile, *Pull down for the path*.
 - Sul telefono la ricerca è una pagina, `/search`, fra i posti di **Go to folder**: tornando indietro da un risultato ritrovi le parole cercate.
 - Sul telefono Tasks ha anche il filtro *Overdue*.
+- **Tidy** può usare anche **Mistral**, oltre a Google: il servizio si sceglie da Profile, **AI**, *Cloud service*, e ognuno ha la propria chiave. Si usa solo quello scelto. L’API di Mistral richiede un piano a pagamento o del credito prepagato.
 - La barra in alto mostra dove sei come un percorso (`~ / tasks / Spazio / Progetto`). Ogni parte si apre con un clic, la freccia sale di un livello (**Alt ↑**) e **Go to folder** (**Alt L**) accetta un percorso scritto, con i suggerimenti.
 - La ricerca sta nella stessa barra: si apre con **/**, **Ctrl K** o **Tab** quando nella pagina non è selezionato niente, e filtra per tipo e per spazio. **Tab** passa dalla ricerca al percorso e conserva ciò che hai scritto in entrambi.
 - Tasks e Notes mostrano spazi e progetti come cartelle, con il numero di task o di note. Le note e le task di uno spazio fuori dai progetti stanno in *Loose*.
@@ -34,7 +35,7 @@
 - **Attach task** in una nota propone solo le task dello stesso spazio e progetto (per una nota fuori dai progetti, quelle fuori dai progetti dello spazio). Una task scritta con **New task** da una nota resta nel suo spazio e progetto.
 - In Add, `tt` seguito da spazio all’inizio del testo di una nota la trasforma in task: le righe diventano una sola, e **Backspace** subito dopo la riporta a nota. Più avanti nel testo, `tt` resta una parola.
 - Le note si aprono sempre a pagina intera. La barra di formattazione raccoglie i comandi meno frequenti nel menu ⋯.
-- Add, ricorrenze, abitudini, promemoria e scadenze usano solo il core Kotlin/JS condiviso con Android, caricato insieme al database e disponibile offline. Il parser TypeScript, il selettore del motore e **Compare** sono stati rimossi. Tidy resta in TypeScript.
+- Add, ricorrenze, abitudini, promemoria e scadenze usano solo il core Kotlin/JS condiviso con Android, caricato insieme al database e disponibile offline. Il parser TypeScript, il selettore del motore e **Compare** sono stati rimossi. Tidy resta in TypeScript, tranne le richieste a Mistral, che sono nel core.
 - Rimossi i bookmark e il tipo lista: Add crea task e note (`tt`, `nn`) e Notes non ha più schede per tipo. I filtri *Pinned* e *With unchecked items* stanno nel pannello *Filters*.
 - I filtri salvati si salvano, si rinominano e si eliminano dal pannello *Filters*. Sopra l’elenco restano come chip da applicare.
 - Sul computer la vista delle task (*List* o *Board*) si sceglie dalle schede sotto la testata; **V** passa all’altra.

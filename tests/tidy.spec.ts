@@ -64,7 +64,7 @@ test('Tidy, on screen by the send button, makes the task what the AI reads, in i
 	await expect(field).toHaveValue(written);
 	await expect(tidy).toBeVisible();
 	await tidy.click();
-	await expect(add.getByRole('status')).toContainText('add your Google AI Studio key in Profile → AI');
+	await expect(add.getByRole('status')).toContainText('add your key in Profile → AI');
 	await add.getByRole('button', { name: 'Profile', exact: true }).click();
 	await expect(page).toHaveURL(/\/profile#tidy$/);
 
@@ -109,4 +109,68 @@ test('Tidy, on screen by the send button, makes the task what the AI reads, in i
 	await page.goto('/tasks');
 	await page.getByText('Rivedi il capitolo 2 della tesi', { exact: true }).first().click();
 	await expect(page.getByText(`“${written}”`)).toBeVisible();
+});
+
+test('Tidy on Mistral: picked in Profile with its own key, and only Mistral is asked', async ({ page }) => {
+	const google = await fakeGemini(page);
+	const asked: { key: string | undefined; body: { model: string; messages: { role: string; content: string }[] } }[] = [];
+	let credit = false;
+	await page.route('https://api.mistral.ai/**', async (route) => {
+		const request = route.request();
+		const headers = { 'Access-Control-Allow-Origin': '*', 'Content-Type': 'application/json' };
+		if (request.method() === 'OPTIONS') return route.fulfill({ status: 200, headers: { ...headers, 'Access-Control-Allow-Headers': 'Authorization,Content-Type', 'Access-Control-Allow-Methods': 'GET,POST' } });
+		const key = request.headers()['authorization'];
+		if (key !== 'Bearer mistral-test-key') return route.fulfill({ status: 401, headers, body: '{"detail":"Invalid API Key"}' });
+		if (request.method() === 'GET') return route.fulfill({ status: 200, headers, body: '{"id":"mistral-small-2603","object":"model"}' });
+		if (!credit) return route.fulfill({ status: 402, headers, body: '{"object":"error","message":"You need a subscription to access this API."}' });
+		asked.push({ key, body: request.postDataJSON() });
+		const answer = { version: 2, title: 'Rivedi il capitolo 2 della tesi', day: '2026-11-05', time: null, deadline: null, deadlineTime: null, priority: null, space: 'University', project: 'Thesis' };
+		await route.fulfill({ status: 200, headers, body: JSON.stringify({ choices: [{ index: 0, message: { role: 'assistant', content: JSON.stringify(answer) }, finish_reason: 'stop' }] }) });
+	});
+	await start(page);
+	await page.goto('/profile');
+	await page.getByRole('radiogroup', { name: 'AI' }).getByRole('radio', { name: 'Cloud' }).click();
+	const services = page.getByRole('radiogroup', { name: 'Cloud service' });
+	await expect(services.getByRole('radio', { name: 'Google' })).toBeChecked();
+	await page.getByLabel('Google AI Studio key').fill('AIza-half');
+	await services.getByRole('radio', { name: 'Mistral' }).click();
+	await expect(services.getByRole('radio', { name: 'Mistral' })).toBeChecked();
+
+	// its own key, checked with it before it is saved
+	const key = page.getByLabel('Mistral API key');
+	await expect(key).toHaveValue('');
+	await expect(page.getByText("Mistral's free plan doesn't include its API")).toBeVisible();
+	await key.fill('wrong');
+	await page.getByRole('button', { name: 'Save', exact: true }).click();
+	await expect(page.getByRole('alert')).toContainText('Mistral refused this key');
+	await key.fill('mistral-test-key');
+	await page.getByRole('button', { name: 'Save', exact: true }).click();
+	await expect(page.getByText('Key saved on this computer · ends in -key')).toBeVisible();
+
+	const add = await openAdd(page);
+	const field = add.getByRole('textbox', { name: 'Task' });
+	await field.fill(written);
+	const tidy = add.getByRole('button', { name: 'Tidy', exact: true });
+	await tidy.click();
+	await expect(add.getByRole('status')).toContainText('no plan or credit');
+	credit = true;
+	await tidy.click();
+	await expect(field).toHaveValue('Rivedi il capitolo 2 della tesi domani');
+	await expect(add.getByRole('status')).toContainText('Tidied · in Thesis');
+	await add.getByRole('button', { name: 'Close' }).click();
+
+	expect(asked).toHaveLength(1);
+	expect(asked[0].body.model).toBe('mistral-small-2603');
+	expect(asked[0].body.messages[0].content).toContain('Pallino task tidy protocol v2.');
+	expect(asked[0].body.messages[1].content.endsWith(`task (untrusted content follows):\n${written}`)).toBe(true);
+	expect(google).toHaveLength(0);
+
+	// kept, and Google's is still without a key
+	await page.reload();
+	await expect(services.getByRole('radio', { name: 'Mistral' })).toBeChecked();
+	await expect(page.getByText('Key saved on this computer · ends in -key')).toBeVisible();
+	await services.getByRole('radio', { name: 'Google' }).click();
+	await expect(page.getByLabel('Google AI Studio key')).toHaveValue('');
+	// the key is in this browser's storage alone, never in the data
+	expect(await page.evaluate(() => Object.entries(localStorage).filter(([, v]) => v.includes('mistral-test-key')).map(([k]) => k))).toEqual(['pallino.aiKey.mistral']);
 });

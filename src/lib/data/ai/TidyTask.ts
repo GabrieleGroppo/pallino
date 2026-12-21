@@ -10,21 +10,21 @@ import { MAX_INPUT_BYTES, SYSTEM, parseTidy, tidyInput, type TaskTidyRequest } f
 import { Tidied, readingOf } from '$lib/logic/tasks/Tidied';
 import { dayOfMoment } from '$lib/logic/time';
 import type { AiKeyStore } from './AiKey';
-import { answerText, generateJson } from './gemini';
+import { cloudAiApis } from './cloudAiApis';
 import type { TidyProblem, TidyResult } from './tidyProblems';
 
-/** One task's reading, and a little thinking (GeminiAiProvider.MAX_TIDY_OUTPUT_TOKENS). */
+/** One task's reading, and a little thinking (CloudAiProvider.MAX_TIDY_OUTPUT_TOKENS). */
 const MAX_OUTPUT_TOKENS = 2048;
 
 /**
- * Tidies a task written on Add with AI (logic/tasks/TidyTask.kt): in the cloud, with the user's key, as a computer has
- * no model of its own. The AI gets what was written, what the rules read in it and the user's spaces (their prompts and
+ * Tidies a task written on Add with AI (logic/tasks/TidyTask.kt): in the cloud, on the service picked in Profile with
+ * the user's key, as a computer has no model of its own. The AI gets what was written, what the rules read in it and the user's spaces (their prompts and
  * projects), and gives its own reading back, with the space and project the task belongs in. Nothing is saved here:
  * [Tidied.applyTo] and [Tidied.textOnAdd] say what the task becomes.
  */
 export class TidyTask {
 	constructor(
-		private readonly key: AiKeyStore,
+		private readonly keys: AiKeyStore,
 		private readonly settings: SettingsRepository,
 		private readonly spaces: SpaceRepository,
 		private readonly projects: ProjectRepository,
@@ -40,9 +40,9 @@ export class TidyTask {
 		const problem = (reason: TidyProblem): TidyResult => ({ kind: 'problem', reason });
 		if (written.trim() === '') return problem('invalidResponse');
 		if (new TextEncoder().encode(written).length > MAX_INPUT_BYTES) return problem('inputTooLong');
-		const key = this.key.load();
-		if (key == null) return problem('keyMissing');
 		const [s, allSpaces, allProjects] = await Promise.all([first(this.settings.observeSettings()), first(this.spaces.observeSpaces()), first(this.projects.observeProjects())]);
+		const key = this.keys.load(s.cloudAi);
+		if (key == null) return problem('keyMissing');
 		const now = this.clock.now();
 		const rulesReading = {
 			...readingOf(rules),
@@ -60,22 +60,12 @@ export class TidyTask {
 			spaces: allSpaces.map((x) => ({ name: x.name, prompt: x.prompt, projects: allProjects.filter((p) => p.space === x.id).map((p) => p.name) }))
 		};
 		// one task: little to think about, and the answer is wanted while Add is still open
-		const reply = await generateJson(key, SYSTEM, tidyInput(request), MAX_OUTPUT_TOKENS, 'LOW', signal);
-		switch (reply.kind) {
-			case 'keyRejected':
-				return problem('keyRejected');
-			case 'rateLimited':
-				return problem('rateLimited');
-			case 'offline':
-				return problem('offline');
-			case 'failed':
-				return problem('failed');
-		}
-		const text = answerText(reply.body);
+		const reply = await cloudAiApis[s.cloudAi].askJson(key, SYSTEM, tidyInput(request), MAX_OUTPUT_TOKENS, signal);
+		if (reply.kind !== 'ok') return problem(reply.kind);
 		let answer;
 		try {
-			if (text == null) throw new Error('No answer');
-			answer = parseTidy(text, request);
+			if (reply.text == null) throw new Error('No answer');
+			answer = parseTidy(reply.text, request);
 		} catch {
 			return problem('invalidResponse');
 		}
@@ -90,7 +80,7 @@ export class TidyTask {
 	/** Whether tasks are tidied as they are saved, and the AI can do it now; and whether its reading wins then. */
 	async onSave(): Promise<{ on: boolean; aiWins: boolean }> {
 		const s = await first(this.settings.observeSettings());
-		return { on: s.tidyOnSave && this.key.load() != null, aiWins: s.tidyAiWins };
+		return { on: s.tidyOnSave && this.keys.load(s.cloudAi) != null, aiWins: s.tidyAiWins };
 	}
 }
 

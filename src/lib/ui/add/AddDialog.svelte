@@ -33,7 +33,6 @@
 	import Icon from '$lib/ui/components/Icon.svelte';
 	import Wordmark from '$lib/ui/components/Wordmark.svelte';
 	import Mascot from '$lib/ui/components/Mascot.svelte';
-	import { TOLD_ON_SAVE, tidyProblemMessage } from '$lib/data/ai/tidyProblems';
 	import type { Task } from '$lib/data/tasks/Task';
 	import type { Tidied } from '$lib/logic/tasks/Tidied';
 	import { phone } from '$lib/ui/phone.svelte';
@@ -706,8 +705,9 @@
 		return t;
 	}
 
-	let aiKeyReady = $state(app.aiKey.load() != null);
-	$effect(() => app.aiKey.observeKey().subscribe((k) => (aiKeyReady = k != null)));
+	/** The service AI in the cloud runs on, and whether its key is here. */
+	const cloudAi = $derived(settingsFromRows(values).cloudAi);
+	const aiKeyReady = () => app.aiKey.load(cloudAi) != null;
 
 	/** The task being tidied, as it was written when Tidy was pressed, and the way to stop asking. */
 	let tidying = $state.raw<{ written: string; stop: AbortController } | null>(null);
@@ -743,17 +743,21 @@
 		tidying = null;
 	}
 
+	/** What Tidy says when it can't: loaded when it is, as the first page needs none of it. */
+	const tidyProblems = () => import('$lib/data/ai/tidyProblems');
+
 	/** Tidy pressed: the AI's reading of the task, or, once tidied, the task back as it was written. */
 	async function tidyNow() {
 		if (current !== 'task') return;
 		if (asWritten) return putBackAsWritten();
 		if (!parse || !space || tidying) return;
-		if (!aiKeyReady) {
+		if (!aiKeyReady()) {
+			const { tidyProblemMessage } = await tidyProblems();
 			tidyNote = { message: tidyProblemMessage('keyMissing'), kind: 'problem', profile: true };
 			return;
 		}
 		const written = text;
-		const key = `${written}\u0000${space.id}\u0000${project?.id ?? ''}`;
+		const key = `${written}\u0000${space.id}\u0000${project?.id ?? ''}\u0000${cloudAi}`;
 		if (lastTidied?.key === key) return becomeTidied(lastTidied.tidied);
 		const stop = new AbortController();
 		tidying = { written, stop };
@@ -772,6 +776,8 @@
 		}
 		if (stop.signal.aborted) return;
 		if (result.kind === 'problem') {
+			const { tidyProblemMessage } = await tidyProblems();
+			if (stop.signal.aborted) return;
 			tidyNote = { message: tidyProblemMessage(result.reason), kind: 'problem', profile: result.reason === 'keyMissing' || result.reason === 'keyRejected' };
 			return;
 		}
@@ -816,12 +822,13 @@
 	 */
 	async function tidyOnSave(saved: Task, written: string, keepLocation = false) {
 		// off, or no key: Tidy isn't even loaded
-		if (!aiCloud || !settingsFromRows(values).tidyOnSave || !aiKeyReady) return;
+		if (!aiCloud || !settingsFromRows(values).tidyOnSave || !aiKeyReady()) return;
 		const tidy = await app.tidy();
 		const { on, aiWins } = await tidy.onSave();
 		if (!on) return;
 		const result = await tidy.run(written, saved, null);
 		if (result.kind === 'problem') {
+			const { TOLD_ON_SAVE, tidyProblemMessage } = await tidyProblems();
 			if (TOLD_ON_SAVE.includes(result.reason)) toast(`Not tidied. ${tidyProblemMessage(result.reason)}`);
 			return;
 		}

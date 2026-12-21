@@ -46,7 +46,7 @@ export interface AppContainer {
 	pomodoro: PomodoroRepository;
 	/** Pallino Cloud: the account, the sync, sharing, the versions of notes. */
 	cloud: CloudContainer;
-	/** The Google AI Studio key, in this browser only. */
+	/** The user's keys for AI in the cloud, in this browser only. */
 	aiKey: AiKeyStore;
 	/** Tidy: AI puts a task written on Add in order and in its place, with that key. Loaded the first time it is asked. */
 	tidy(): Promise<TidyTask>;
@@ -97,7 +97,7 @@ export function app(): AppContainer {
 	const aiKey = new BrowserAiKeyStore();
 	// a key saved before AI was one choice (0.25): AI is in the cloud, as Tidy was
 	void store.settings.current().then((rows) => {
-		if (rows.aiMode == null && aiKey.load()) void settings.update((s) => ({ ...s, aiMode: 'Cloud' }));
+		if (rows.aiMode == null && aiKey.load('Google')) void settings.update((s) => ({ ...s, aiMode: 'Cloud' }));
 	});
 	let tidy: Promise<TidyTask> | undefined;
 	container = {
