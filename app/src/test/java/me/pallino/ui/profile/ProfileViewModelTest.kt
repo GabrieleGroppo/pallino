@@ -106,11 +106,9 @@ class ProfileViewModelTest {
         assertEquals(1, state.doneTasks)
         assertEquals(SpaceCounts(openTasks = 1, notes = 1, projects = 1), state.counts[UNIVERSITY])
         model.onAction(ProfileAction.Settings { it.copy(theme = ThemeMode.Dark, lastName = "Lovelace") })
-        model.onAction(ProfileAction.SpaceMoved(0, 1))
         runCurrent()
         assertEquals(ThemeMode.Dark, model.uiState.value.settings.theme)
         assertEquals("AL", model.uiState.value.settings.initials)
-        assertEquals(listOf(PERSONAL, UNIVERSITY), model.uiState.value.spaces.map { it.id })
     }
 
     @Test fun aPlaceAlreadyThereIsSaid() = runTest {

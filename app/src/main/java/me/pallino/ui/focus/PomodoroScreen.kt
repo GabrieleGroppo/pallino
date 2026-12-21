@@ -299,28 +299,3 @@ private fun MainButton(icon: ImageVector, label: String, h: Header, modifier: Mo
     }
 }
 
-/**
- * The tomato at the top of Focus: it opens the Pomodoro page, and shows what is left while one is going. [state] is
- * read here only, so the countdown redraws this button and not the page.
- */
-@Composable
-fun PomodoroButton(state: () -> PomodoroUiState, background: Color, tint: Color, onClick: () -> Unit) {
-    val s = state()
-    val tomato = if (Appearance.lowColour) AppIcons.TomatoOutline else AppIcons.Tomato
-    val tomatoTint = if (Appearance.lowColour) tint else Color.Unspecified
-    if (s.phase == null) {
-        RoundIconButton(tomato, "Pomodoro", onClick, iconSize = 26.dp, background = background, tint = tomatoTint)
-        return
-    }
-    val left = countdownLabel(s.left)
-    val what = if (s.phase == PomodoroPhase.Focus) "focus" else "break"
-    Pill(
-        onClick = onClick, background = background, height = 44.dp, startPad = 10.dp, endPad = 14.dp,
-        modifier = Modifier.semantics(mergeDescendants = true) {
-            contentDescription = "Pomodoro: $left of the $what left" + if (s.running) "" else ", paused"
-        },
-    ) {
-        Icon(tomato, null, tint = tomatoTint, modifier = Modifier.size(24.dp))
-        Text(left, color = tint.copy(alpha = if (s.running) 1f else 0.7f), fontSize = 15.sp, fontWeight = FontWeight.Bold)
-    }
-}

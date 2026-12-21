@@ -5,9 +5,9 @@ import me.pallino.data.TASKS_FIRST
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import androidx.compose.ui.test.assertCountEquals
-import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasAnyChild
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
@@ -76,8 +76,6 @@ class ColourAndSizeScreenTest {
         }
     }
 
-    /** [text] as a whole text, as the title of all spaces, not a part of the menu's "All spaces, 14 open". */
-    private fun showsTitle(text: String) = rule.waitUntil(10_000) { rule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
     private fun shows(text: String) = rule.waitUntil(10_000) { rule.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty() }
     /** The theme [name] in Profile: the page scrolled down to the themes, then their row sideways to it. */
     private fun pickTheme(name: String) {
@@ -116,13 +114,12 @@ class ColourAndSizeScreenTest {
     /** As Profile does it: the screens hear of it. */
     private fun choose(change: (AppSettings) -> AppSettings) = runBlocking { app.container.settings.updateSettings(change) }
 
-    /** Tasks of University is up: one of its tasks, without a project, is shown. */
-    private fun onTasks() = shows("Prepare slides for the reading group")
+    /** Tasks of University is up: its folders are shown, Exams among them. */
+    private fun onTasks() = rule.waitUntil(10_000) { rule.onAllNodesWithContentDescription("Folder Exams", substring = true).fetchSemanticsNodes().isNotEmpty() }
 
     @Test fun profileChoosesDraculaAtTheEndOfTheThemesRow() = withTheApp {
         onTasks()
-        rule.onNodeWithContentDescription("Menu: spaces and projects").performClick()
-        rule.onNodeWithText("Profile & settings").performClick()
+        rule.onNodeWithContentDescription("Profile").performClick()
         // the last of the row, reached by scrolling it sideways
         pickTheme("Dracula")
         saved { it.appTheme == AppTheme.Dracula && it.colour == ColourMode.Low }
@@ -132,8 +129,7 @@ class ColourAndSizeScreenTest {
     @Test fun profileChoosesFireworksForAllTheColours() = withTheApp {
         onTasks()
         assertEquals(ColourMode.Low, app.store.colour)
-        rule.onNodeWithContentDescription("Menu: spaces and projects").performClick()
-        rule.onNodeWithText("Profile & settings").performClick()
+        rule.onNodeWithContentDescription("Profile").performClick()
         shows("Fireworks")
         // no choice of colour of its own any more: the theme is it
         rule.onAllNodesWithText("Extra high").assertCountEquals(0)
@@ -148,21 +144,19 @@ class ColourAndSizeScreenTest {
         assertEquals("true", app.store.settingsSnapshot()["lowColour"])
     }
 
-    @Test fun theBarSaysTheSpaceAndTheProjectWithNoBigTitle() = withTheApp {
+    @Test fun aFolderOpensItsProjectInTasksAndNotes() = withTheApp {
         onTasks()
         choose { it.copy(appTheme = AppTheme.Fireworks) }
         until { Appearance.colour == ColourMode.Extra }
-        // the space beside ☰ is the title: no big one under it, the page is said by the navigation bar only
+        // the space is the page's title, the path says the section; the navigation bar alone says "Tasks"
         rule.onAllNodesWithText("University").onFirst().assertExists()
         rule.onAllNodesWithText("Tasks").assertCountEquals(1)
-        rule.onNodeWithContentDescription("Menu: spaces and projects").performClick()
-        rule.waitUntil(10_000) { rule.onAllNodesWithContentDescription("Exams, ", substring = true).fetchSemanticsNodes().isNotEmpty() }
-        rule.onNodeWithContentDescription("Exams, ", substring = true).performClick()
-        until { rule.onAllNodes(hasText("University") and hasText("Exams", substring = true)).fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithContentDescription("Folder Exams", substring = true).performClick()
+        until { rule.onAllNodes(hasText("Exams") and isHeading()).fetchSemanticsNodes().size == 2 } // in the path and as the title
         shot("high_4_project")
         rule.onNodeWithText("Notes").performClick()
         described("Algorithms – midterm topics")
-        rule.onNode(hasText("University") and hasText("Exams", substring = true)).assertExists()
+        rule.onAllNodes(hasText("Exams") and isHeading()).assertCountEquals(2)
         shot("high_5_notes_project")
     }
 
@@ -227,52 +221,16 @@ class ColourAndSizeScreenTest {
         return colour
     }
 
-    @Test fun allSpacesInFireworksHasTheSpacesColoursBehindTheHeader() = withTheApp {
+    @Test fun thePathBarIsOnTheThemesOwnColoursNotTheSpaces() = withTheApp {
         onTasks()
-        choose { it.copy(appTheme = AppTheme.Fireworks) }
-        until { Appearance.colour == ColourMode.Extra }
-        rule.onNodeWithContentDescription("Menu: spaces and projects").performClick()
-        rule.waitUntil(10_000) { rule.onAllNodesWithContentDescription("All spaces, ", substring = true).fetchSemanticsNodes().isNotEmpty() }
-        rule.onNodeWithContentDescription("All spaces, ", substring = true).performClick()
-        showsTitle("All spaces")
-        shot("high_all_spaces_tasks")
-        // a gradient through the spaces' colours from side to side, not the charcoal
-        val left = pixel(3f, 4f)
-        val right = pixel(-3f, 4f)
-        val charcoal = Ink.Neutral.toArgb()
-        assertTrue("left ${Integer.toHexString(left)}, right ${Integer.toHexString(right)}", left != right && left != charcoal && right != charcoal)
-        // in low colour it is grey, as before
-        choose { it.copy(appTheme = AppTheme.Pallino) }
-        until { Appearance.lowColour }
-        assertEquals(pixel(3f, 4f), pixel(-3f, 4f))
-    }
-
-    @Test fun theSideMenuInFireworksIsOnTheColourShown() = withTheApp {
-        onTasks()
-        val university = app.store.spaces.first { it.id == UNIVERSITY }
-        run {
-            choose { it.copy(appTheme = AppTheme.Fireworks) }
-            until { Appearance.colour == ColourMode.Extra }
-            rule.onNodeWithContentDescription("Menu: spaces and projects").performClick()
-            rule.waitUntil(10_000) { rule.onAllNodesWithContentDescription("All spaces, ", substring = true).fetchSemanticsNodes().isNotEmpty() }
-            rule.mainClock.advanceTimeBy(1_000) // the drawer all the way in
-            shot("menu_extra")
-            run {
-                // University's colour while it is shown…
-                assertEquals(Integer.toHexString(university.main.toArgb()), Integer.toHexString(pixel(200f, 6f)))
-                // …all the spaces' colours, from side to side, with All spaces
-                rule.onNodeWithContentDescription("All spaces, ", substring = true).performClick()
-                showsTitle("All spaces")
-                rule.onNodeWithContentDescription("Menu: spaces and projects").performClick()
-                rule.waitUntil(10_000) { rule.onAllNodesWithContentDescription("All spaces, ", substring = true).fetchSemanticsNodes().isNotEmpty() }
-                rule.mainClock.advanceTimeBy(1_000)
-                shot("menu_extra_all")
-                val left = pixel(8f, 6f)
-                val right = pixel(300f, 6f)
-                assertTrue("left ${Integer.toHexString(left)}, right ${Integer.toHexString(right)}", left != right)
-            }
-            rule.onNodeWithContentDescription("Close the menu").performClick()
-            rule.waitForIdle()
+        for (theme in listOf(AppTheme.Fireworks, AppTheme.Pallino)) {
+            choose { it.copy(appTheme = theme) }
+            until { (theme == AppTheme.Fireworks) == (Appearance.colour == ColourMode.Extra) }
+            // from side to side, behind the status bar too
+            val toolbar = Integer.toHexString(WorkspaceInk.Toolbar.toArgb())
+            assertEquals(toolbar, Integer.toHexString(pixel(3f, 4f)))
+            assertEquals(toolbar, Integer.toHexString(pixel(-3f, 4f)))
+            shot("path_${theme.name.lowercase()}")
         }
     }
 

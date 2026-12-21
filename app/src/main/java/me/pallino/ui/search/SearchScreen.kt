@@ -275,6 +275,7 @@ fun SearchScreen(
                 onNav(tab)
             },
             modifier = Modifier.fillMaxWidth(),
+            onSearch = {}, searching = true,
         )
     }
 }

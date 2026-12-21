@@ -17,7 +17,8 @@ import me.pallino.data.TestData
 import me.pallino.data.Note
 import me.pallino.data.NoteId
 import me.pallino.data.SpaceId
-import me.pallino.ui.menu.MenuActions
+import me.pallino.ui.menu.SideMenuUiState
+import me.pallino.ui.workspace.Workspace
 import me.pallino.ui.notes.NoteRoute
 import me.pallino.ui.notes.NoteViewModel
 import me.pallino.ui.notes.NotesMode
@@ -57,8 +58,8 @@ fun ComposeTestRule.notePageShown() =
 
 /* The notes screens as the app shows them, with their ViewModels on a store's repositories, for screen tests. */
 
-/** The menu, Search and the + of a screen on its own: they go nowhere. */
-private val NoMenu = MenuActions({}, {}, {})
+/** The path bar, Search, Profile and the + of a screen on its own, with no folders: they go nowhere. */
+val NoWorkspace = Workspace(SideMenuUiState(), {}, {}, {}, {})
 
 /** Shows the messages the ViewModels post with [toaster], as the app's root does. */
 @Composable
@@ -87,7 +88,7 @@ fun NotesScreen(
     }
     NotesRoute(
         model, onNav, onOpenNote, onOpenArchive, onBack, onOpenTemplates, onCreateTemplate,
-        menu = if (mode == NotesMode.Notes) NoMenu else null,
+        workspace = if (mode == NotesMode.Notes) NoWorkspace else null,
     )
 }
 
@@ -117,7 +118,7 @@ fun TasksScreen(
             TaskCommands(container.tasks, container.messages),
         )
     }
-    TasksRoute(model, onNav, onOpenTask, noteFilter, onClearNoteFilter, NoMenu)
+    TasksRoute(model, onNav, onOpenTask, noteFilter, onClearNoteFilter, NoWorkspace)
 }
 
 @Composable
@@ -144,7 +145,6 @@ fun CaptureScreen(
 @Composable
 fun FocusScreen(
     data: TestData, toaster: Toaster, onNav: (NavTab) -> Unit, onOpenTask: (TaskId) -> Unit = {},
-    pomodoro: PomodoroViewModel? = null, onOpenPomodoro: () -> Unit = {},
 ) {
     val container = data.container
     ShowMessages(container, toaster)
@@ -154,5 +154,5 @@ fun FocusScreen(
             container.trash, container.messages,
         )
     }
-    FocusRoute(model, onNav, onOpenTask, pomodoro = pomodoro, onOpenPomodoro = onOpenPomodoro, menu = NoMenu)
+    FocusRoute(model, onNav, onOpenTask, workspace = NoWorkspace)
 }

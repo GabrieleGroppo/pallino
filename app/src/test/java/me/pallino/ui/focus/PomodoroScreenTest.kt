@@ -74,18 +74,4 @@ class PomodoroScreenTest {
         rule.onNodeWithText("Notifications are off: the end won't ring").performClick()
         assertEquals(1, fixed)
     }
-
-    @Test fun theTomatoOnFocusOpensThePageAndShowsWhatIsLeft() {
-        val start = Instant.parse("2026-11-23T09:00:00Z")
-        val pomodoro = FakePomodoroRepository()
-        val model = PomodoroViewModel(FakeSettingsRepository(), pomodoro, Clock.fixed(start + Duration.ofMinutes(10), ZoneOffset.UTC))
-        var opened = 0
-        rule.setContent { FocusScreen(TestData(), Toaster(), onNav = {}, pomodoro = model, onOpenPomodoro = { opened++ }) }
-        rule.onNodeWithContentDescription("Pomodoro").performClick()
-        assertEquals(1, opened)
-        pomodoro.timer.value = PomodoroTimer.Running(start, PomodoroLengths(25, 5))
-        rule.waitForIdle()
-        rule.onNodeWithContentDescription("Pomodoro: 15:00 of the focus left").performClick()
-        assertEquals(2, opened)
-    }
 }

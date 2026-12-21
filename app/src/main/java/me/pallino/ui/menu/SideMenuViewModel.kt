@@ -77,16 +77,19 @@ sealed interface SideMenuAction {
     data class Picked(val space: SpaceId?, val project: String? = null, val fromTimeline: Boolean = false) : SideMenuAction
     /** A space folded away ([folded]) with its arrow, or opened again. */
     data class Folded(val space: SpaceId, val folded: Boolean) : SideMenuAction
+    /** A space dragged from place [from] to [to] on the page of the spaces: the order of the folders, of the dots on Add, of Profile. */
+    data class Moved(val from: Int, val to: Int) : SideMenuAction
 }
 
 /**
- * The side menu: every space with its Inbox and projects, how much each holds, and which one the overviews show.
- * Picking one shows it in Tasks, Notes, Focus and Timeline at once ([SettingsRepository.showInOverviews]).
+ * The folders: every space with its Inbox and projects, how much each holds, and which one the overviews show.
+ * Opening one shows it in Tasks, Notes, Focus and Timeline at once ([SettingsRepository.showInOverviews]). (Once a side
+ * menu, hence the names.)
  */
 class SideMenuViewModel(
     tasks: TaskRepository,
     notes: NoteRepository,
-    spaces: SpaceRepository,
+    private val spaces: SpaceRepository,
     projects: ProjectRepository,
     private val settings: SettingsRepository,
     compute: CoroutineDispatcher,
@@ -150,6 +153,7 @@ class SideMenuViewModel(
     fun onAction(action: SideMenuAction) {
         when (action) {
             is SideMenuAction.Picked -> viewModelScope.launch { settings.showInOverviews(action.space, action.project, action.fromTimeline) }
+            is SideMenuAction.Moved -> if (action.from != action.to) viewModelScope.launch { spaces.move(action.from, action.to) }
             is SideMenuAction.Folded -> {
                 foldedTouched = true
                 // the spaces gone since aren't kept

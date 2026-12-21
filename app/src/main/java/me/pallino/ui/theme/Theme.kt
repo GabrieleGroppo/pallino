@@ -177,18 +177,6 @@ private val Space.colouredHeader: Header
 val Space.noteBarHeader: Header
     get() = noteHeader
 
-/**
- * The side menu, on what is shown: in Fireworks in its space's colour, as its header (with all the spaces, on
- * their colours); in the other themes on the grey, with the space's colour on its name, its dots and the main
- * buttons.
- */
-val Space.menuHeader: Header
-    get() = if (Appearance.colour == ColourMode.Extra) colouredHeader else quietHeader
-
-/** The side menu with all the spaces: as [menuHeader], the charcoal in Fireworks, else the grey. */
-val NeutralMenuHeader: Header
-    get() = neutralHeader(low = Appearance.colour != ColourMode.Extra)
-
 /** The charcoal header of Focus, Profile and "all spaces". */
 val NeutralHeader: Header
     get() = neutralHeader(low = Appearance.lowColour)

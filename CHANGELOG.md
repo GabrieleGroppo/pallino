@@ -22,8 +22,21 @@ Tests, docs, refactors and CI get no line.
 
 - Bookmarks and the old list type are gone: Add writes tasks and notes, Notes has no Bookmarks tab, and Pallino no longer appears when sharing a link. Existing bookmarks and lists become notes with their text unchanged, also from older backups and files.
 
+### Added
+
+- Home (`~`) shows today's tasks, the latest notes and the folders of Tasks, Notes and Spaces. Spaces lists every
+  space; drag one by its handle to change their order.
+
 ### Changed
 
+- Tasks, Notes, Focus and Timeline look like folders, as on the web's desktop. A path bar at the top
+  (`~ / tasks / University / Thesis`) replaces the side menu: tap a folder to open it, the pencil to go to one by its
+  name, the photo for Profile. When the path is too long, its first folders fold into `…`.
+- Add is the + at the bottom right, and Search is in the bar at the bottom, after the tabs.
+- The folder of what has no project is called Loose, as on the web.
+- Focus and Timeline show every space, whatever Tasks and Notes show: the Timeline eye and the space dots are gone from
+  both, and so is the pomodoro button at the top of Focus.
+- The order of the spaces changes on Spaces, no longer with arrows in Profile.
 - Tidy now uses the same rules as the optional Kotlin engine on the web to compare the AI answer with what you wrote and rebuild the editable preview in Add.
 
 ### Fixed

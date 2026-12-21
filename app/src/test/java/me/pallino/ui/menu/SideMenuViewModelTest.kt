@@ -144,4 +144,16 @@ class SideMenuViewModelTest {
         // Notes can have its own project, from its filters
         assertEquals("paperwork", state.noteProject)
     }
+
+    @Test fun aSpaceDraggedOnSpacesTakesItsNewPlace() = runTest {
+        val r = Repositories()
+        val model = model(r)
+        model.onAction(SideMenuAction.Moved(0, 1))
+        runCurrent()
+        assertEquals(listOf(PERSONAL, UNIVERSITY), model.uiState.value.spaces.map { it.space.id })
+        // dropped where it was: nothing to keep
+        model.onAction(SideMenuAction.Moved(1, 1))
+        runCurrent()
+        assertEquals(listOf(PERSONAL, UNIVERSITY), r.spaces.spaces.value.map { it.id })
+    }
 }

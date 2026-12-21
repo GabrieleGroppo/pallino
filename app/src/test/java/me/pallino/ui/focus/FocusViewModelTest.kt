@@ -69,15 +69,27 @@ class FocusViewModelTest {
 
     private val celebrations = Celebrations(Clock.fixed(day.atTime(12, 0).toInstant(ZoneOffset.UTC), ZoneOffset.UTC))
 
-    private fun TestScope.model(): FocusViewModel {
+    /** A Focus that follows the folders' choice ([inFolders]), as before it was free. */
+    private fun TestScope.model(inFolders: Boolean = true): FocusViewModel {
         val model = FocusViewModel(
             tasks, spaces, projects, settings, FakeTodayRepository(day), FakeTrashRepository(), Messages(backgroundScope),
-            ObserveOthersTasks(spaces, sharing, settings), celebrations,
+            ObserveOthersTasks(spaces, sharing, settings), celebrations, inFolders,
         )
         models.put("focus", model)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { model.uiState.collect {} }
         runCurrent()
         return model
+    }
+
+    @Test fun aFreeFocusRanksEverySpaceWhateverTheFoldersShow() = runTest {
+        settings.showInOverviews(home, NO_PROJECT)
+        settings.tasksPreferences.value = settings.tasksPreferences.value.copy(spaceDots = true)
+        with(model(inFolders = false).uiState.value) {
+            assertNull(space)
+            assertEquals(false, inbox)
+            assertEquals(false, spaceDots)
+            assertEquals(setOf(home, club), ranked.map { it.task.space }.toSet())
+        }
     }
 
     @Test fun rankingReviewAndMoodFollowTheProjectInboxAndWholeSpace() = runTest {

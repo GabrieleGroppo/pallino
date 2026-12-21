@@ -172,7 +172,7 @@ internal fun navigationIcon(destination: NavTab, selected: Boolean = false): Ima
 /**
  * One renderer for all primary destinations, in the user's chosen order and visibility: Material 3's short navigation
  * bar, docked along the bottom in the page's colour ([Ink.Surface]), the tab shown in a pill of [activeBg]. It is
- * [me.pallino.ui.menu.NavBarHeight] tall, so what sits above it (the +) keeps clear of it.
+ * [NavBarHeight] tall, so what sits above it (the +) keeps clear of it.
  */
 @Composable
 fun BottomNav(
@@ -183,6 +183,10 @@ fun BottomNav(
     onSelect: (NavTab) -> Unit,
     modifier: Modifier = Modifier,
     preferences: NavigationPreferences = NavigationPreferences(),
+    /** Search, after the tabs: not one of them (it can't be moved or hidden), a page over the one it was opened from. */
+    onSearch: (() -> Unit)? = null,
+    /** Search is the page shown. */
+    searching: Boolean = false,
 ) {
     // Phones: the tabs share the width, icon over label. Wider screens (tablets, foldables open): grouped in the
     // middle, icon beside label, as Material asks of the short bar.
@@ -211,9 +215,26 @@ fun BottomNav(
                     ),
                 )
             }
+            if (onSearch != null) ShortNavigationBarItem(
+                selected = searching,
+                onClick = { if (!searching) onSearch() },
+                icon = { Icon(AppIcons.Search, null, modifier = Modifier.size(24.dp)) },
+                label = { Text("Search", fontSize = 12.sp, fontWeight = if (searching) FontWeight.Bold else FontWeight.Medium, maxLines = 1) },
+                iconPosition = if (wide) NavigationItemIconPosition.Start else NavigationItemIconPosition.Top,
+                colors = ShortNavigationBarItemDefaults.colors(
+                    selectedIconColor = Ink.Text,
+                    selectedTextColor = Ink.Text,
+                    selectedIndicatorColor = Ink.NeutralContainer,
+                    unselectedIconColor = Ink.Muted,
+                    unselectedTextColor = Ink.Muted,
+                ),
+            )
         }
     }
 }
+
+/** The height of the navigation bar (Material 3's short bar), above the phone's own bar: the + goes above it. */
+val NavBarHeight = 64.dp
 
 /** The corners of [pageSheet]. */
 val PageSheetShape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp)

@@ -1,12 +1,11 @@
 package me.pallino.ui.focus
 
-import me.pallino.ui.pageSheet
-import me.pallino.ui.menu.MenuActions
-import me.pallino.ui.menu.MenuBar
-import me.pallino.ui.menu.BarPlace
-import me.pallino.ui.menu.TopOnNewChoice
+import me.pallino.ui.common.TopOnNewChoice
 import me.pallino.ui.spaces.SpaceRail
-import me.pallino.ui.spaces.allSpacesBackground
+import me.pallino.ui.workspace.PathBar
+import me.pallino.ui.workspace.Workspace
+import me.pallino.ui.workspace.WorkspaceSection
+import me.pallino.ui.workspace.crumbs
 
 import me.pallino.ui.common.rememberCollapsingHeaderState
 import me.pallino.ui.common.HoldPageGestures
@@ -100,15 +99,10 @@ fun FocusRoute(
     onOpenTask: (TaskId) -> Unit = {},
     startReview: Boolean = false,
     onReviewStarted: () -> Unit = {},
-    pomodoro: PomodoroViewModel? = null,
-    onOpenPomodoro: () -> Unit = {},
-    menu: MenuActions,
+    workspace: Workspace,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val timer = pomodoro?.uiState?.collectAsStateWithLifecycle()
-    // read by the tomato alone: its countdown doesn't redraw the page
-    val pomodoroState = { timer?.value ?: PomodoroUiState(isLoading = false) }
-    FocusScreen(state, viewModel, onNav, onOpenTask, startReview, onReviewStarted, menu, pomodoroState, onOpenPomodoro)
+    FocusScreen(state, viewModel, onNav, onOpenTask, startReview, onReviewStarted, workspace)
 }
 
 @Composable
@@ -119,10 +113,8 @@ fun FocusScreen(
     onOpenTask: (TaskId) -> Unit = {},
     startReview: Boolean = false,
     onReviewStarted: () -> Unit = {},
-    /** ☰ and Search at the top; Focus has no +, Add is on Tasks and Notes. */
-    menu: MenuActions,
-    pomodoro: () -> PomodoroUiState = { PomodoroUiState(isLoading = false) },
-    onOpenPomodoro: () -> Unit = {},
+    /** The path bar at the top; Focus has no +, Add is on Tasks and Notes. */
+    workspace: Workspace,
 ) {
     var reviewing by remember { mutableStateOf(false) }
     // the evening summary opens the review straight away
@@ -139,7 +131,7 @@ fun FocusScreen(
     if (reviewing) {
         ReviewDeck(state, viewModel, onExit = { reviewing = false })
     } else {
-        FocusList(state, viewModel::onAction, onReview = { reviewing = true }, onNav = onNav, onOpenTask = onOpenTask, menu = menu, pomodoro = pomodoro, onOpenPomodoro = onOpenPomodoro)
+        FocusList(state, viewModel::onAction, onReview = { reviewing = true }, onNav = onNav, onOpenTask = onOpenTask, workspace = workspace)
     }
 }
 
@@ -148,45 +140,34 @@ fun FocusScreen(
 @Composable
 private fun FocusList(
     state: FocusUiState, onAction: (FocusAction) -> Unit, onReview: () -> Unit, onNav: (NavTab) -> Unit, onOpenTask: (TaskId) -> Unit,
-    menu: MenuActions, pomodoro: () -> PomodoroUiState, onOpenPomodoro: () -> Unit,
+    workspace: Workspace,
 ) {
     val selectedSpace = state.space
     val ranked = state.ranked
     val today = state.todayQueue.size
 
-    val h = selectedSpace?.header ?: NeutralHeader
-    val place = BarPlace(
-        selectedSpace, state.spaces, detail = "",
-        project = if (state.inbox) "Inbox" else state.project?.name,
-        inbox = state.inbox, projectIcon = state.project?.icon.orEmpty(),
-    )
+    val h = WorkspaceInk.header
     val scroll = rememberScrollState()
     TopOnNewChoice(Triple(selectedSpace?.id, state.project?.id, state.inbox)) { scroll.scrollTo(0) }
     // The space and project stay above Pallino as the ranking scrolls.
     val collapsing = rememberCollapsingHeaderState()
     Box(Modifier.fillMaxSize()) {
-    // all the spaces: their colours behind the header, in Fireworks
-    val spectrum = if (selectedSpace == null) allSpacesBackground(state.spaces) else null
-    Column(Modifier.fillMaxSize().then(if (spectrum != null) Modifier.background(spectrum) else Modifier.background(h.bg)).nestedScroll(collapsing.connection)) {
-        Box(Modifier.statusBarsPadding()) {
-            // the pomodoro next to Search, in the bar that stays: its countdown is seen with the title gone up too
-            MenuBar(h, "Focus", collapsing.collapsed, menu.onMenu, menu.onSearch, place = place, beforeSearch = {
-                PomodoroButton(pomodoro, if (Appearance.lowColour) h.fill else Color.White.copy(alpha = 0.2f), h.fg, onOpenPomodoro)
-            })
-        }
+    Column(Modifier.fillMaxSize().background(WorkspaceInk.Page).nestedScroll(collapsing.connection)) {
+        // where it is, staying as the ranking scrolls
+        PathBar(workspace, crumbs(WorkspaceSection.Focus, selectedSpace, state.project, state.inbox))
         Column(
-            Modifier.padding(start = 24.dp, end = 20.dp, top = 12.dp, bottom = 16.dp),
+            Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp),
         ) {
             // Pallino, and beside it why it feels so with Review today (Tinder style) under: it stays as the ranking scrolls
             PallinoCard(state.pallino, h, forToday = today, onReview = onReview)
         }
+        Box(Modifier.fillMaxWidth().height(1.dp).background(WorkspaceInk.Line))
 
         Column(
             Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                .pageSheet()
                 .verticalScroll(scroll)
                 .padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 16.dp),
         ) {
@@ -222,9 +203,11 @@ private fun FocusList(
             )
         }
 
+        Box(Modifier.fillMaxWidth().height(1.dp).background(WorkspaceInk.Line))
         BottomNav(
             preferences = state.navigation,
             selected = NavTab.Focus,
+            onSearch = workspace.onSearch,
             activeBg = selectedSpace?.container ?: Ink.NeutralContainer,
             activeFg = selectedSpace?.ink ?: Ink.Text,
             onSelect = onNav,

@@ -53,13 +53,13 @@ class NotesFiltersScreenTest {
         assertEquals(work, data.store.overviewSpace)
     }
 
-    @Test fun inNotesTheMenuPicksTheSpaceAndTheProjectNotChips() {
+    @Test fun inNotesThePathAndTheFoldersPickTheSpaceAndTheProjectNotChips() {
         val data = TestData()
         val work = data.store.addSpace("Work", 0)
         data.store.addProject(work, "Launch")
         data.store.selectSpaceScope(work)
         rule.setContent { NotesScreen(data, onNav = {}, onOpenNote = {}) }
-        rule.onNodeWithContentDescription("Menu: spaces and projects").assertExists()
+        rule.onNodeWithContentDescription("Go to folder").assertExists()
         rule.onAllNodesWithContentDescription("Work, selected").assertCountEquals(0)
         rule.onAllNodesWithContentDescription("Launch").assertCountEquals(0)
         rule.onAllNodes(hasContentDescription("Space:", substring = true)).assertCountEquals(0)

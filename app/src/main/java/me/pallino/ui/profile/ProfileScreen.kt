@@ -151,7 +151,6 @@ fun ProfileScreen(
     var showTrash by remember { mutableStateOf(false) }
     var showAutoBackups by remember { mutableStateOf(false) }
     var showNavigation by remember { mutableStateOf(false) }
-    var reordering by remember { mutableStateOf(false) }
     var exportNotes by remember { mutableStateOf(false) }
     var signingIn by remember { mutableStateOf(false) }
     var deletingCloudAccount by remember { mutableStateOf(false) }
@@ -250,17 +249,9 @@ fun ProfileScreen(
                 .padding(start = 20.dp, end = 20.dp, top = 24.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            // the order here is the order of the dots on Add; "Reorder" swaps the arrow for up/down buttons
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.weight(1f)) { Section("Spaces") }
-                if (state.spaces.size > 1) {
-                    Text(
-                        if (reordering) "Done" else "Reorder", color = Ink.Text, fontSize = 14.sp, fontWeight = FontWeight.Medium,
-                        modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button) { reordering = !reordering }.padding(8.dp),
-                    )
-                }
-            }
-            state.spaces.forEachIndexed { i, s ->
+            // the order here is the order of the dots on Add: it is changed on Spaces (~/spaces), by dragging
+            Section("Spaces")
+            state.spaces.forEach { s ->
                 val counts = state.counts[s.id] ?: SpaceCounts()
                 val tasks = counts.openTasks
                 val notes = counts.notes
@@ -270,8 +261,8 @@ fun ProfileScreen(
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(16.dp))
                         .background(s.rowBg)
-                        .clickable(enabled = !reordering, onClickLabel = "Open ${s.name} settings") { onOpenSpace(s.id) }
-                        .padding(start = 14.dp, end = if (reordering) 4.dp else 10.dp, top = 12.dp, bottom = 12.dp),
+                        .clickable(onClickLabel = "Open ${s.name} settings") { onOpenSpace(s.id) }
+                        .padding(start = 14.dp, end = 10.dp, top = 12.dp, bottom = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
@@ -287,19 +278,7 @@ fun ProfileScreen(
                             overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                         )
                     }
-                    if (reordering) {
-                        RoundIconButton(
-                            AppIcons.ChevronUp, "Move ${s.name} up", { viewModel.onAction(ProfileAction.SpaceMoved(i, i - 1)) },
-                            size = 40.dp, iconSize = 18.dp, background = Ink.Surface.copy(alpha = if (i > 0) 1f else 0.4f), tint = if (i > 0) s.ink else Ink.Faint,
-                        )
-                        RoundIconButton(
-                            AppIcons.ChevronDown, "Move ${s.name} down", { viewModel.onAction(ProfileAction.SpaceMoved(i, i + 1)) },
-                            size = 40.dp, iconSize = 18.dp, background = Ink.Surface.copy(alpha = if (i < state.spaces.lastIndex) 1f else 0.4f),
-                            tint = if (i < state.spaces.lastIndex) s.ink else Ink.Faint,
-                        )
-                    } else {
-                        Icon(AppIcons.ChevronRight, null, tint = Ink.Faint, modifier = Modifier.size(18.dp))
-                    }
+                    Icon(AppIcons.ChevronRight, null, tint = Ink.Faint, modifier = Modifier.size(18.dp))
                 }
             }
             // at most MAX_SPACES: with them all made, the row is faint and says why when tapped

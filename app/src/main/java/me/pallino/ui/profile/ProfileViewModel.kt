@@ -112,7 +112,6 @@ data class ProfileUiState(
 sealed interface ProfileAction {
     /** Any preference: [change] gets them as they are and gives them back as they should be. */
     class Settings(val change: (AppSettings) -> AppSettings) : ProfileAction
-    data class SpaceMoved(val from: Int, val to: Int) : ProfileAction
     data class PlaceAdded(val name: String) : ProfileAction
     data class PlaceRenamed(val id: PlaceId, val name: String) : ProfileAction
     data class PlaceDeleted(val id: PlaceId) : ProfileAction
@@ -243,7 +242,6 @@ class ProfileViewModel(
                 }
                 is ProfileAction.Settings -> settings.updateSettings(action.change)
                 is ProfileAction.PicturesInAdvance -> blobs?.setPrefetch(action.on)
-                is ProfileAction.SpaceMoved -> spaces.move(action.from, action.to)
                 is ProfileAction.PlaceAdded -> {
                     val name = action.name.trim()
                     if (name.isNotEmpty() && !places.add(name)) messages.show("“$name” is already there")

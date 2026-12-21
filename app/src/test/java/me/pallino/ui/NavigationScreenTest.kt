@@ -60,12 +60,14 @@ class NavigationScreenTest {
         val notes = rule.onNode(isSelectable() and hasText("Notes")).getUnclippedBoundsInRoot()
         val tasks = rule.onNode(isSelectable() and hasText("Tasks")).getUnclippedBoundsInRoot()
         assertTrue(notes.left < tasks.left)
-        // Add and Search aren't tabs
+        // Add isn't in the bar; Search is, after the tabs, where it can't be moved or hidden
         rule.onAllNodes(isSelectable() and hasText("Add")).assertCountEquals(0)
-        rule.onAllNodes(isSelectable() and hasText("Search")).assertCountEquals(0)
+        val searchTab = rule.onNode(isSelectable() and hasText("Search")).assertIsNotSelected().getUnclippedBoundsInRoot()
+        assertTrue(tasks.left < searchTab.left)
         searching = true
         rule.onNodeWithContentDescription("Search notes and tasks").assertIsFocused().performTextInput("needle")
-        // no tab is chosen on Search; one leaves it
+        // on Search, it is the one chosen, not a tab; a tab leaves it
+        rule.onNode(isSelectable() and hasText("Search")).assertIsSelected()
         rule.onNode(isSelectable() and hasText("Tasks")).assertIsNotSelected().performClick()
         rule.onAllNodesWithContentDescription("Search notes and tasks").assertCountEquals(0)
         searching = true
