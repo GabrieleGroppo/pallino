@@ -48,6 +48,8 @@ Tests, docs, refactors and CI get no line.
 - The folder of what has no project is called Loose, as on the web.
 - Focus and Timeline show every space, whatever Tasks and Notes show: the Timeline eye and the space dots are gone from
   both, and so is the pomodoro button at the top of Focus.
+- A task in Focus takes two lines: its title, and icons for its space, its priority and the day that counts most. All of
+  why it ranks there is on its page.
 - The order of the spaces changes on Spaces, no longer with arrows in Profile.
 - Tidy now uses the same rules as the optional Kotlin engine on the web to compare the AI answer with what you wrote and rebuild the editable preview in Add.
 

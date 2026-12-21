@@ -54,10 +54,8 @@ import me.pallino.data.Space
 import me.pallino.data.Task
 import me.pallino.data.TaskId
 import me.pallino.data.settings.HomeSection
-import me.pallino.data.tasks.TaskStatus
 import me.pallino.logic.dateLabel
 import me.pallino.logic.firstDay
-import me.pallino.logic.tasks.statusAt
 import me.pallino.ui.focus.FocusRow
 import me.pallino.ui.focus.FocusUiState
 import me.pallino.ui.focus.FocusViewModel
@@ -185,7 +183,7 @@ fun HomeScreen(
                         itemsIndexed(focus.ranked.take(HOME_TASKS), key = { _, r -> HomeSection.Focus.key + r.task.id.value }) { i, r ->
                             Box(Modifier.padding(horizontal = 12.dp)) {
                                 FocusRow(
-                                    i + 1, r, focus.spaceOf(r.task.space), inProgress = r.task.statusAt(focus.context.now) == TaskStatus.InProgress,
+                                    i + 1, r.task, focus.spaceOf(r.task.space), focus.context.now,
                                     onOpen = { onOpenTask(r.task.id) },
                                 ) { onAction(HomeAction.Toggled(r.task.id)) }
                             }

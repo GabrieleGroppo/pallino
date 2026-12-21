@@ -2,6 +2,7 @@ package me.pallino.ui.focus
 
 import me.pallino.ui.common.TopOnNewChoice
 import me.pallino.ui.spaces.SpaceRail
+import me.pallino.ui.spaces.SpaceShapes
 import me.pallino.ui.workspace.PathBar
 import me.pallino.ui.workspace.Workspace
 import me.pallino.ui.workspace.WorkspaceSection
@@ -11,6 +12,7 @@ import me.pallino.ui.common.rememberCollapsingHeaderState
 import me.pallino.ui.common.HoldPageGestures
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import java.time.LocalDate
+import java.time.LocalDateTime
 import me.pallino.ui.*
 import me.pallino.ui.theme.*
 import androidx.activity.compose.BackHandler
@@ -67,6 +69,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -81,6 +84,10 @@ import me.pallino.logic.deadlineLabel
 import me.pallino.logic.Bucket
 import me.pallino.logic.Ranked
 import me.pallino.logic.rank
+import me.pallino.logic.dateLabel
+import me.pallino.logic.dayLabel
+import me.pallino.logic.deadlinePassed
+import me.pallino.logic.prioLabel
 import me.pallino.logic.prioMarks
 import me.pallino.logic.rankAll
 import kotlinx.coroutines.Deferred
@@ -190,7 +197,7 @@ private fun FocusList(
                     items.forEach { r ->
                         n++
                         FocusRow(
-                            n, r, state.spaceOf(r.task.space), inProgress = r.task.statusAt(state.context.now) == TaskStatus.InProgress,
+                            n, r.task, state.spaceOf(r.task.space), state.context.now,
                             onOpen = { onOpenTask(r.task.id) },
                         ) { onAction(FocusAction.Toggled(r.task.id)) }
                     }
@@ -217,10 +224,13 @@ private fun FocusList(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+/**
+ * A task of the ranking, in two lines: its title, and in icons its space, its priority and the day that counts most, in
+ * red when it has gone. The rest of why it is there is on its page.
+ */
 @Composable
-internal fun FocusRow(n: Int, r: Ranked, c: Space, inProgress: Boolean, onOpen: () -> Unit, onToggle: () -> Unit) {
-    val t = r.task
+internal fun FocusRow(n: Int, t: Task, c: Space, now: LocalDateTime, onOpen: () -> Unit, onToggle: () -> Unit) {
+    val inProgress = t.statusAt(now) == TaskStatus.InProgress
     Row(verticalAlignment = Alignment.Top) {
         Text(
             "$n", color = Ink.Faint, fontSize = 13.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.End,
@@ -240,29 +250,31 @@ internal fun FocusRow(n: Int, r: Ranked, c: Space, inProgress: Boolean, onOpen: 
             }
         }
         Column(
-            Modifier.weight(1f).clickable(onClickLabel = "Open task", onClick = onOpen).padding(top = 11.dp, end = 8.dp, bottom = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
+            Modifier.weight(1f).clickable(onClickLabel = "Open task", onClick = onOpen).padding(top = 11.dp, end = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(5.dp),
         ) {
-            Text(t.title, color = Ink.Text, fontSize = 16.sp, lineHeight = 22.sp, fontWeight = FontWeight.Medium)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Row(
-                    Modifier.height(24.dp).background(c.container, RoundedCornerShape(12.dp)).padding(horizontal = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(5.dp),
-                ) {
-                    Box(Modifier.size(7.dp).background(c.main, CircleShape))
-                    Text(c.name, color = c.ink, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+            Text(t.title, color = Ink.Text, fontSize = 16.sp, lineHeight = 22.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                Icon(SpaceShapes.of(c.palette).fill, c.name, tint = c.main, modifier = Modifier.size(15.dp))
+                if (t.prio in 1..3) {
+                    Icon(AppIcons.FlagFilled, null, tint = Ink.Muted, modifier = Modifier.padding(start = 7.dp).size(13.dp))
+                    Text(prioMarks(t.prio), color = Ink.Muted, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.semantics { contentDescription = prioLabel(t.prio) })
                 }
-                r.reasons.forEach { reason ->
-                    Box(
-                        Modifier.height(24.dp).background(Ink.Chip, RoundedCornerShape(12.dp)).padding(horizontal = 8.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(reason, color = Ink.Muted, fontSize = 12.sp)
-                    }
+                // the deadline, else the day it is for
+                val day = t.deadline ?: t.day
+                if (day != null) {
+                    val late = if (t.deadline != null) t.deadlinePassed(now) else day.isBefore(now.toLocalDate())
+                    val time = if (t.deadline != null) t.deadlineTime else t.time
+                    val tint = if (late) Ink.Danger else Ink.Muted
+                    Icon(if (t.deadline != null) AppIcons.Deadline else AppIcons.CalSmall, if (t.deadline != null) "Deadline" else null, tint = tint, modifier = Modifier.padding(start = 7.dp).size(14.dp))
+                    Text(
+                        // today its time says more than the date
+                        if (late) dateLabel(day) else if (day == now.toLocalDate() && time.isNotEmpty()) time else dayLabel(day, now.toLocalDate()),
+                        color = tint, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1,
+                    )
                 }
             }
-            Box(Modifier.padding(top = 6.dp).fillMaxWidth().height(1.dp).background(Ink.Line))
+            Box(Modifier.padding(top = 5.dp).fillMaxWidth().height(1.dp).background(Ink.Line))
         }
     }
 }

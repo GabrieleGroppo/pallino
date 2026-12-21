@@ -34,6 +34,7 @@ import me.pallino.data.settings.HomeSection
 import me.pallino.data.tid
 import me.pallino.logic.NO_PROJECT
 import me.pallino.logic.Bucket
+import me.pallino.logic.FocusContext
 import me.pallino.logic.Ranked
 import me.pallino.ui.focus.FocusUiState
 import me.pallino.ui.home.HomeAction
@@ -189,16 +190,20 @@ class WorkspaceScreenTest {
     }
 
     @Test fun homeCanHaveFocussRankingAndPallinosReview() {
-        val task = Task(tid(1), UNIVERSITY, "Submit the assignment")
+        val now = LocalDate.of(2026, 11, 4).atTime(12, 0)
+        val task = Task(tid(1), UNIVERSITY, "Submit the assignment", prio = 1, day = now.toLocalDate().minusDays(2))
         val focus = FocusUiState(
             isLoading = false, spaces = listOf(university), ranked = listOf(Ranked(task, 9, listOf("Overdue"), Bucket.Now)),
-            todayQueue = listOf(Ranked(task, 9, listOf("Overdue"), Bucket.Now)),
+            todayQueue = listOf(Ranked(task, 9, listOf("Overdue"), Bucket.Now)), context = FocusContext(now = now),
         )
         var reviews = 0
         val state = HomeUiState(isLoading = false, today = LocalDate.of(2026, 11, 4), sections = setOf(HomeSection.Pallino, HomeSection.Focus), spaces = listOf(university))
         rule.setContent { PallinoTheme { HomeScreen(state, {}, workspace, {}, {}, {}, focus) { reviews++ } } }
         rule.onNodeWithText("Submit the assignment").assertExists()
-        rule.onNodeWithText("Overdue").assertExists() // why it is first
+        // why it is first, in icons: where, how urgent and since when; the words are on its page
+        rule.onNodeWithContentDescription("University").assertExists()
+        rule.onNodeWithText("Mon 2 Nov").assertExists()
+        rule.onAllNodesWithText("Overdue").assertCountEquals(0)
         rule.onNodeWithText("Open Focus").performClick()
         assertEquals(listOf<PathTarget>(PathTarget.Overview(WorkspaceSection.Focus)), went)
         rule.onNodeWithText("Review today").performClick()
