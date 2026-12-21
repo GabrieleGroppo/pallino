@@ -19,6 +19,23 @@ Tests, docs, refactors and CI get no line.
 
 ## [Unreleased]
 
+### Added
+
+- The release stack serves pallino-web `77d114c`. In the web app **Tidy** runs on Google or on Mistral: *Profile → AI →
+  Cloud service* picks one, each with its own key, kept in that browser only, never on this server. Only the one picked
+  is asked; the web app's CSP lets it reach `api.mistral.ai` too. Nothing changes in the deploy.
+- **Home** on the web shows the parts chosen with *Choose what to show* (*Overdue*, *Today*, *Coming up*, *Recent notes*,
+  *Notes to finish* and, on a computer, *Folders*); a phone and a computer have each its own choice.
+- On a phone the path at the top opens **Go to folder**, with Pallino's places and the folders, filtered by what is
+  typed; a pull down from the top of a page opens it too, unless turned off in Profile. Search is a page of its own, and
+  Tasks has the *Overdue* filter.
+
+### Changed
+
+- The web app on a phone is laid out as the Android app: the + is over the list, at the bottom right. The layout of a
+  computer is as before.
+- The web app no longer has the Fireworks theme: who had it gets Pallino's.
+
 ## [0.19.0] - 2026-12-20
 
 ### Added
