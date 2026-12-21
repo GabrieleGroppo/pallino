@@ -37,12 +37,6 @@ export const THEME_LOOKS: Record<AppTheme, ThemeLook> = {
 	},
 	// the wallpaper's colours are the phone's: on a computer, Pallino's
 	you: { ...PALLINO, label: 'Material You' },
-	// Pallino with the spaces' colours let loose: a sunny chip, a pink and a blue header
-	fireworks: {
-		label: 'Fireworks',
-		light: { ...PALLINO.light, chip: '#ffd166', accent: '#ef476f', header: '#118ab2' },
-		dark: { ...PALLINO.dark, chip: '#ffd166', accent: '#ef476f', header: '#118ab2' }
-	},
 	// Dracula's palette (draculatheme.com, MIT: static/licenses/Dracula-MIT.txt), Alucard in light; a pink chip
 	dracula: {
 		label: 'Dracula',
@@ -53,7 +47,7 @@ export const THEME_LOOKS: Record<AppTheme, ThemeLook> = {
 
 /** The themes Profile offers: Material You only where it is chosen already (a computer has no wallpaper's colours). */
 export function offeredThemes(chosen: AppTheme): AppTheme[] {
-	const all: AppTheme[] = ['pallino', 'typewriter', 'you', 'fireworks', 'dracula'];
+	const all: AppTheme[] = ['pallino', 'typewriter', 'you', 'dracula'];
 	return all.filter((t) => t !== 'you' || chosen === 'you');
 }
 

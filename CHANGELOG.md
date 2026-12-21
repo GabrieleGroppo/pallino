@@ -4,7 +4,11 @@
 
 ### Added
 
-- **Home** (`G H`, e la prima voce della barra in basso sul telefono) raccoglie le task di oggi, le note recenti e le cartelle *Tasks*, *Notes* e *Spaces*.
+- **Home** (`G H`, e la prima voce della barra in basso sul telefono) raccoglie le task di oggi e le note recenti; sul computer anche le cartelle *Tasks*, *Notes* e *Spaces*.
+- **Choose what to show** sceglie le parti di Home: *Overdue*, *Today*, *Coming up*, *Recent notes* e *Notes to finish*, e sul computer *Folders*. Telefono e computer hanno ciascuno la propria scelta; sul computer, finché non scegli, Home resta com’era.
+- Sul telefono, come nell’app Android, il percorso in alto apre **Go to folder**: i posti di Pallino e le tue cartelle, filtrati da ciò che scrivi. Lo apre anche una trascinata verso il basso dalla cima di una pagina; si spegne da Profile, *Pull down for the path*.
+- Sul telefono la ricerca è una pagina, `/search`, fra i posti di **Go to folder**: tornando indietro da un risultato ritrovi le parole cercate.
+- Sul telefono Tasks ha anche il filtro *Overdue*.
 - La barra in alto mostra dove sei come un percorso (`~ / tasks / Spazio / Progetto`). Ogni parte si apre con un clic, la freccia sale di un livello (**Alt ↑**) e **Go to folder** (**Alt L**) accetta un percorso scritto, con i suggerimenti.
 - La ricerca sta nella stessa barra: si apre con **/**, **Ctrl K** o **Tab** quando nella pagina non è selezionato niente, e filtra per tipo e per spazio. **Tab** passa dalla ricerca al percorso e conserva ciò che hai scritto in entrambi.
 - Tasks e Notes mostrano spazi e progetti come cartelle, con il numero di task o di note. Le note e le task di uno spazio fuori dai progetti stanno in *Loose*.
@@ -21,7 +25,7 @@
 - La barra laterale, il selettore degli spazi e il menu laterale del telefono lasciano il posto alla barra del percorso e alle cartelle. **S** apre *Spaces*, dove ogni spazio si apre, si modifica e si elimina.
 - *Spaces* è un elenco da riordinare: trascina la maniglia a destra di uno spazio, o usa **↑** e **↓** su di lei. La scheda di uno spazio non ha più le frecce su e giù.
 - La ricerca a finestra è stata sostituita da quella nella barra in alto.
-- Sul telefono la barra in basso ha *Home*, *Tasks* e *Notes*, e il + sopra l’elenco lascia il posto ad **Add** nella testata.
+- Sul telefono la barra in basso ha *Home*, *Tasks* e *Notes*, e il + sta sopra l’elenco, in basso a destra. Un tocco sulla voce già aperta torna in cima alla pagina, un altro esce dalla cartella.
 - Il Pomodoro è nascosto per ora: `/pomodoro` porta a Home.
 - Il calendario delle task è nascosto per ora: sul computer Tasks ha *List* e *Board*, e un indirizzo del calendario o della Timeline mostra la lista.
 - Sul telefono Tasks è per ora solo la lista, senza schede: la board e la Timeline sono nascoste.
@@ -37,7 +41,9 @@
 - Tasks senza uno spazio scelto si intitola *Tasks* (prima *All tasks*), e il titolo sta alla stessa altezza di quelli di Home e Notes, sul computer e sul telefono.
 - Sul computer la board sta al centro, sotto la testata e larga quanto lei: tre colonne la riempiono, meno restano al centro, di più scorrono.
 - La guida di Add (la (i), **Ctrl /**) è più larga: ciò che Pallino legge in una task e i tasti stanno su tre colonne, e sul computer si legge quasi senza scorrere.
-- Sul telefono la barra in alto resta fissa, con titolo e sottotitolo, come nell’app Android.
+- Sul telefono la barra in alto resta fissa e il percorso fa da titolo, nel colore dello spazio. Gli spazi e i progetti sono pillole in Tasks e righe in Notes, e le note recenti sono schede con la data.
+- Sul telefono uno spazio in *Spaces* si apre con un tocco; l’ingranaggio apre le sue impostazioni.
+- Rimosso il tema *Fireworks*: chi lo aveva scelto trova *Pallino*.
 - Mentre scrivi un callout in Live vedi i suoi `>` allineati, senza icona.
 - L’eliminazione di uno spazio chiede esplicitamente se spostare i contenuti in un altro spazio o mandarli nel cestino, con anteprima dei progetti uniti.
 - Rimossi i luoghi (*places*) da Add, dalle task e da Tidy.

@@ -7,7 +7,9 @@
 	import { MAX_SPACES, type Person, type Space } from '$lib/data/spaces/Space';
 	import SpaceSharing from '$lib/ui/cloud/SpaceSharing.svelte';
 	import Icon from '$lib/ui/components/Icon.svelte';
-	import { spacesHref } from '$lib/ui/navigation';
+	import { sectionHref, spacesHref } from '$lib/ui/navigation';
+	import { phone } from '$lib/ui/phone.svelte';
+	import FolderGlyph from '$lib/ui/shell/FolderGlyph.svelte';
 	import WorkspaceBar from '$lib/ui/shell/WorkspaceBar.svelte';
 	import { spaceStyle } from '$lib/ui/theme/palettes';
 	import SpaceIcon from './SpaceIcon.svelte';
@@ -162,6 +164,7 @@
 					{#snippet sharing()}<SpaceSharing {space} shared={sharedOf(space.id)} />{/snippet}
 				</SpaceCard>
 			{:else if !asked}
+				{#if !phone.current}
 				<header>
 					<div>
 						<h1>Spaces</h1>
@@ -171,6 +174,7 @@
 						<button class="new" onclick={openNewSpace}><Icon name="plus" size={18} />New space</button>
 					{/if}
 				</header>
+				{/if}
 				<nav aria-label="Spaces" class="spaces" bind:this={list}>
 					{#each shown as space (space.id)}
 						{@const counts = shellVm.uiState.spaces.find((row) => row.space.id === space.id)?.counts}
@@ -182,6 +186,18 @@
 							data-space={space.id}
 							style:transform={dragId === space.id ? `translateY(${offset}px)` : null}
 						>
+						{#if phone.current}
+							<!-- a folder, as in the path: a tap goes into it; what it is made of is behind the gear -->
+							<a class="open" href={sectionHref('tasks', { space: space.id, project: null })} aria-label={space.name} style={spaceStyle(space)}>
+								<FolderGlyph {space} />
+								<span class="info">
+									<strong>{space.name}</strong>
+									{#if counts}<span>{counts.tasks} open · {counts.notes}&nbsp;{counts.notes === 1 ? 'note' : 'notes'} · {projects}&nbsp;{projects === 1 ? 'project' : 'projects'}</span>{/if}
+									{#if shared?.role === 'member'}<span>Owned by @{shared.owner ?? '…'}</span>{/if}
+								</span>
+							</a>
+							<a class="gear" href={spacesHref(space.id)} aria-label={`${space.name}: settings`}><Icon name="settings" size={20} /></a>
+						{:else}
 						<a href={spacesHref(space.id)} aria-label={space.name} style={spaceStyle(space)}>
 							<span class="symbol"><SpaceIcon {space} size={29} /></span>
 							<span class="info">
@@ -195,6 +211,7 @@
 							{/if}
 							<Icon name="chevronRight" size={18} />
 						</a>
+						{/if}
 						{#if shown.length > 1}
 							<button
 								class="handle"
@@ -211,6 +228,9 @@
 						</div>
 					{/each}
 				</nav>
+				{#if phone.current && s.loaded && s.spaces.length < MAX_SPACES}
+					<button class="new-row" onclick={openNewSpace}><Icon name="plus" size={20} />New space</button>
+				{/if}
 			{/if}
 		</div>
 	</div>
@@ -333,13 +353,50 @@
 		letter-spacing: -.022em;
 	}
 	.stat { gap: 7px; width: 110px; }
-	@media (max-width: 660px) {
-		header { margin-bottom: 21px; }
-		a { padding: 14px 12px; gap: 12px; font-size: 12px; }
+	@media (max-width: 860px) {
+		.scroll { scrollbar-gutter: auto; scrollbar-width: none; }
+		.content { padding: 14px 0 32px; }
+		.spaces { gap: 8px; }
+		.row { gap: 0; }
+		.open {
+			--glyph: 36px;
+			gap: 14px;
+			min-height: 66px;
+			padding: 10px 14px;
+			border-color: color-mix(in srgb, var(--main) 18%, var(--line));
+			background: color-mix(in srgb, var(--main) 6%, var(--surface));
+			font-size: 12.5px;
+		}
+		.open:active { background: color-mix(in srgb, var(--main) 12%, var(--surface)); }
+		.info { gap: 2px; }
 		strong { font-size: 16px; }
-		.stat { display: none; }
-		.symbol { width: 42px; height: 42px; }
-		.row { gap: 2px; }
-		.handle { width: 34px; }
+		.gear {
+			flex: none;
+			justify-content: center;
+			width: 44px;
+			height: 48px;
+			margin-left: 4px;
+			padding: 0;
+			border: 0;
+			background: none;
+		}
+		.handle { width: 32px; margin-right: -8px; }
+		.new-row {
+			display: flex;
+			align-items: center;
+			gap: 14px;
+			width: 100%;
+			min-height: 56px;
+			margin-top: 8px;
+			padding: 0 21px;
+			border: 1px dashed var(--handle);
+			border-radius: 12px;
+			background: none;
+			color: var(--muted);
+			font-size: 15px;
+			font-weight: 550;
+			text-align: left;
+		}
+		.new-row:active { background: var(--chip); }
 	}
 </style>

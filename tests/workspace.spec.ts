@@ -217,6 +217,66 @@ test('Home opens and edits a task in place, completes it and supports Undo', asy
 	await expect(tick).toBeVisible();
 });
 
+test('Home on a computer shows what is chosen, kept after a reload', async ({ page }) => {
+	await start(page);
+	await page.goto(`/home?today=${TODAY}`);
+	const parts = page.getByRole('region');
+	const folders = page.locator('[data-folder]');
+	const choose = page.getByRole('button', { name: 'Choose what to show' });
+	const sheet = page.getByRole('dialog', { name: 'Home shows' });
+	const change = async (...names: string[]) => {
+		await choose.first().click();
+		for (const name of names) await sheet.getByRole('switch', { name }).click();
+		await sheet.getByRole('button', { name: 'Done' }).click();
+		await expect(sheet).toBeHidden();
+	};
+	await expect(folders).toHaveCount(3);
+	await expect(parts.getByRole('heading')).toHaveText([/^Today/, 'Recent notes']);
+
+	await change('Folders', 'Coming up', 'Notes to finish');
+	await expect(folders).toHaveCount(0);
+	// the tasks on the left, the notes on the right
+	await expect(parts.getByRole('heading')).toHaveText([/^Today/, /^Coming up/, 'Recent notes', 'Notes to finish']);
+	await page.reload();
+	await expect(parts.getByRole('heading')).toHaveText([/^Today/, /^Coming up/, 'Recent notes', 'Notes to finish']);
+	const today = (await parts.nth(0).boundingBox())!;
+	const recent = (await parts.nth(2).boundingBox())!;
+	expect(recent.y).toBe(today.y);
+	expect(recent.x).toBeGreaterThan(today.x + today.width);
+	await parts.nth(1).getByRole('link', { name: 'Open Tasks' }).click();
+	await expect(page.getByRole('button', { name: 'Next 7 days' })).toHaveAttribute('aria-pressed', 'true');
+
+	// one switch right after another, faster than they are written: none is lost
+	await page.goto(`/home?today=${TODAY}`);
+	await choose.first().click();
+	const flip = () =>
+		sheet.evaluate((s) => {
+			for (const name of ['Overdue', 'Coming up', 'Recent notes', 'Overdue', 'Coming up', 'Overdue']) s.querySelector<HTMLInputElement>(`[aria-label="${name}"]`)!.click();
+		});
+	await flip();
+	const now = async () => {
+		await expect(sheet.getByRole('switch', { name: 'Overdue' })).toBeChecked();
+		await expect(sheet.getByRole('switch', { name: 'Coming up' })).toBeChecked();
+		await expect(sheet.getByRole('switch', { name: 'Recent notes' })).not.toBeChecked();
+		await sheet.getByRole('button', { name: 'Done' }).click();
+		await expect(parts.getByRole('heading')).toHaveText([/^Today/, /^Coming up/, 'Notes to finish']);
+	};
+	await now();
+	await page.waitForTimeout(500);
+	await page.reload();
+	await choose.first().click();
+	await now();
+	await change('Overdue', 'Recent notes');
+
+	// nothing at all is a choice too, and says how to change it
+	await change('Today', 'Coming up', 'Recent notes', 'Notes to finish');
+	await expect(page.getByText('Home has nothing chosen to show.')).toBeVisible();
+	await page.reload();
+	await expect(page.getByText('Home has nothing chosen to show.')).toBeVisible();
+	await change('Folders');
+	await expect(folders).toHaveCount(3);
+});
+
 test('Home on a phone confirms completion of subtasks and restores them with Undo', async ({ page }) => {
 	await page.setViewportSize({ width: 390, height: 844 });
 	await page.clock.install({ time: new Date(`${TODAY}T10:30:00`) });

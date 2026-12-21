@@ -75,7 +75,7 @@ test.describe('As on the phone', () => {
 		await trash.check();
 		await ask.getByRole('button', { name: 'Delete everything' }).click();
 		await expect(page).toHaveURL('/spaces');
-		const restored = page.getByRole('link', { name: 'Rotaract' });
+		const restored = page.getByRole('link', { name: 'Rotaract: settings' });
 		await expect(restored).toHaveCount(0);
 		await page.getByRole('button', { name: 'Undo' }).click();
 		await restored.click();

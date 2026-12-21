@@ -115,12 +115,12 @@
 	.card {
 		position: relative;
 		text-decoration: none;
-		background: var(--workspace-toolbar);
+		background: var(--chip);
 		color: var(--text);
 		border: 1px solid var(--line);
 		/* the colours of a diagram on it (NoteDiagrams.kt, cardDiagramLook) */
-		--ground: var(--workspace-toolbar);
-		--diagram-fill: color-mix(in srgb, var(--ink) 10%, var(--tint));
+		--ground: var(--chip);
+		--diagram-fill: color-mix(in srgb, var(--text) 10%, var(--chip));
 		--diagram-accent: var(--main);
 		border-radius: 12px;
 		padding: 13px 15px;
@@ -268,11 +268,13 @@
 		padding: 2px 8px;
 		border-radius: 8px;
 		background: color-mix(in srgb, var(--surface) 60%, transparent);
+		color: var(--text);
 	}
 	.where {
 		display: flex;
 		align-items: center;
 		gap: 8px;
+		color: var(--ink);
 		font-size: 13px;
 		font-weight: 500;
 		min-width: 0;
@@ -282,25 +284,6 @@
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
-	}
-	/*
-	 * Low and high colour: a neutral chip with the page's text; the space's name and symbol keep its colour (Space.cardBg).
-	 * Extra high: a soft gradient of the space's tint, with its ink (Space.cardBrush, Space.onCard).
-	 */
-	:global(:root:not([data-colour='extra'])) .card {
-		background: var(--chip);
-		color: var(--text);
-		--ground: var(--chip);
-		--diagram-fill: color-mix(in srgb, var(--text) 10%, var(--chip));
-	}
-	:global(:root:not([data-colour='extra'])) .where {
-		color: var(--ink);
-	}
-	:global(:root:not([data-colour='extra'])) .chip {
-		color: var(--text);
-	}
-	:global(:root[data-colour='extra']) .card {
-		background: linear-gradient(135deg, var(--tint), color-mix(in srgb, var(--tint) 40%, var(--tint-faint)));
 	}
 	@media (max-width: 860px) {
 		.card {

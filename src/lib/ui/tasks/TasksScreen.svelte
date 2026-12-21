@@ -18,13 +18,13 @@
 	import { longPress, underHeld, type Hold } from '$lib/ui/components/longPress';
 	import TaskHeader from './TaskHeader.svelte';
 	import { shell } from '$lib/ui/context';
+	import WorkspaceFolders from '$lib/ui/shell/WorkspaceFolders.svelte';
 	import { noteHref, scopeFrom, taskHref } from '$lib/ui/navigation';
 	import { phone } from '$lib/ui/phone.svelte';
 	import { spaceStyle } from '$lib/ui/theme/palettes';
 	import TaskBoard from './TaskBoard.svelte';
 	import { BOARD_GROUPS, boardGroupOf, canMove, movedTo, type BoardColumn, type BoardGroup } from './taskBoard';
 	import TaskPanel from './TaskPanel.svelte';
-	import TaskFiltersDialog from './TaskFiltersDialog.svelte';
 	import TaskRow from './TaskRow.svelte';
 	import { nextTaskView, setTaskView, shownView, taskView } from './taskView.svelte';
 	import { TasksViewModel, type QuickFilter } from './TasksViewModel.svelte';
@@ -44,6 +44,8 @@
 	// ---- a list, or a board of columns (or the timeline, another screen: taskView) ----
 	let chosenGroup = $state<BoardGroup>(boardGroupOf(stored('pallino.taskBoard')));
 	const board = $derived(shownView(taskView.current) === 'board');
+	/** A phone's list has its folders and its filters in it: the folders go up as it scrolls, the filters stay. */
+	const phoneList = $derived(phone.current && !board);
 	/** What the board's columns are: with one space shown, a board of spaces would be one column, so it is by status. */
 	const group = $derived<BoardGroup>(chosenGroup === 'space' && scope.space ? 'status' : chosenGroup);
 	$effect(() => vm.showBoard(board ? group : null));
@@ -119,8 +121,14 @@
 	});
 	// the same rows (a new selection, another filter) don't set the virtualizer up again
 	const listRows = $derived(s.rows);
+	let foldersHeight = $state(0);
+	let filtersHeight = $state(0);
+	/** What is over the rows in what scrolls, on a phone. */
+	const over = $derived(phoneList ? foldersHeight + filtersHeight : 0);
 	$effect(() => {
 		const rows = listRows;
+		const scrollMargin = over;
+		const scrollPaddingStart = phoneList ? filtersHeight : 0;
 		// asked for every row below one just measured: worked out once per list
 		const keys = rows.map((r) => r.key);
 		const sizes = Float64Array.from(rows, (r, i) => (r.kind === 'header' ? (i === 0 ? 34 : 52) : 84));
@@ -128,6 +136,8 @@
 		untrack(() =>
 			$virtualizer.setOptions({
 			count: rows.length,
+			scrollMargin,
+			scrollPaddingStart,
 			getItemKey: (i) => keys[i] ?? i,
 			estimateSize: (i) => sizes[i] ?? 84
 			})
@@ -139,6 +149,11 @@
 
 	let panel: ReturnType<typeof TaskPanel>;
 	let filtersOpen = $state(false);
+	// loaded the first time it opens, then kept
+	let TaskFiltersDialog = $state<typeof import('./TaskFiltersDialog.svelte').default | null>(null);
+	$effect(() => {
+		if (filtersOpen && !TaskFiltersDialog) void import('./TaskFiltersDialog.svelte').then((m) => (TaskFiltersDialog = m.default));
+	});
 
 	// ---- the board: a card put in another column ----
 	/** [t] as it is now: another device may have changed it since it was drawn. */
@@ -408,9 +423,12 @@
 
 <svelte:window onkeydown={onKeydown} />
 
+{#if !phoneList}
 <TaskHeader space={!scope.project && !scope.inbox && !noteFilter ? s.space : null} title={quick === 'today' && !scope.space && !noteFilter ? 'Today' : s.title} subtitle={s.loaded ? s.subtitle : ''} view={shownView(taskView.current)} date={quick === 'today' ? s.today : undefined}>
 	{#snippet controls()}
 		<Chip pressed={quick == null} onclick={() => setQuick(null)}>All</Chip>
+		<!-- from Home's part of them: a computer's list has it only then -->
+		{#if quick === 'overdue'}<Chip pressed onclick={() => setQuick('overdue')}>Overdue</Chip>{/if}
 		<Chip pressed={quick === 'today'} onclick={() => setQuick('today')}>Today</Chip>
 		<Chip pressed={quick === 'week'} onclick={() => setQuick('week')}>Next 7 days</Chip>
 		<Chip pressed={quick === 'mine'} onclick={() => setQuick('mine')}>Assigned to me</Chip>
@@ -423,6 +441,7 @@
 		<Chip round={phone.current} icon="filters" label={phone.current ? 'Filters' : undefined} badge={s.moreFilters ? 1 : 0} onclick={() => (filtersOpen = true)}>Filters</Chip>
 	{/snippet}
 </TaskHeader>
+{/if}
 
 <div class="panel task-panel" style={spaceStyle(s.space)}>
 	{#if board}
@@ -455,11 +474,32 @@
 				{onscroll}
 				oncontextmenu={onContextMenu}
 				use:longPress={{ selector: '[data-task]', onpress: (at) => void openMenu(underHeld(at)) }}
-				role="listbox"
-				aria-label="Tasks"
+				role={phoneList ? undefined : 'listbox'}
+				aria-label={phoneList ? undefined : 'Tasks'}
 				tabindex="-1"
 				data-ready={s.loaded ? 'true' : undefined}
+				data-page-scroll
 			>
+				{#if phoneList}
+					<div class="phone-folders" bind:offsetHeight={foldersHeight}>
+						<WorkspaceFolders section="tasks" {scope} />
+						{#if noteFilter}
+							<button class="of-note" aria-label={`From “${s.title}”: show every task`} onclick={() => goto(hrefWith({ note: null }), { replaceState: true, keepFocus: true, noScroll: true })}>
+								<Icon name="note" size={17} /><span>{s.title}</span><Icon name="close" size={16} />
+							</button>
+						{/if}
+					</div>
+					<div class="phone-filters" bind:offsetHeight={filtersHeight}>
+						<div class="scroll-row" role="group" aria-label="Task filters">
+							<Chip icon="all" pressed={quick == null} onclick={() => setQuick(null)}>All</Chip>
+							<Chip icon="warning" pressed={quick === 'overdue'} onclick={() => setQuick('overdue')}>Overdue</Chip>
+							<Chip icon="taskCircle" pressed={quick === 'today'} onclick={() => setQuick('today')}>Today</Chip>
+							<Chip icon="calendar" pressed={quick === 'week'} onclick={() => setQuick('week')}>Next 7 days</Chip>
+							<Chip icon="person" pressed={quick === 'mine'} onclick={() => setQuick('mine')}>Assigned to me</Chip>
+						</div>
+						<Chip round icon="filters" label="Filters" badge={s.moreFilters ? 1 : 0} onclick={() => (filtersOpen = true)} />
+					</div>
+				{/if}
 				{#if s.loaded && s.rows.length === 0}
 					<div class="empty">
 						<p>{quick || s.moreFilters ? 'No task matches these filters.' : 'Nothing to do here.'}</p>
@@ -467,11 +507,11 @@
 						{:else if !quick && !phone.current}<button onclick={() => openAdd('task')}>Add a task <span class="kbd">N</span></button>{/if}
 					</div>
 				{/if}
-				<div class="sizer" style:height={`${$virtualizer.getTotalSize()}px`}>
+				<div class="sizer" role={phoneList ? 'listbox' : undefined} aria-label={phoneList ? 'Tasks' : undefined} style:height={`${$virtualizer.getTotalSize()}px`}>
 					{#each $virtualizer.getVirtualItems() as item (item.key)}
 						{@const row = s.rows[item.index]}
 						{#if row}
-							<div class="item" data-index={item.index} use:measure style:transform={`translateY(${item.start}px)`}>
+							<div class="item" data-index={item.index} use:measure style:transform={`translateY(${item.start - over}px)`}>
 								{#if row.kind === 'header'}
 									<h2 class:first={row.first}>{row.label}{#if row.sub}<span>{row.sub}</span>{/if}</h2>
 								{:else}
@@ -502,15 +542,17 @@
 	<TaskPanel bind:this={panel} {vm} onselect={open} />
 </div>
 
-<TaskFiltersDialog
-	open={filtersOpen}
-	filters={s.filters}
-	space={s.space}
-	projects={s.projects}
-	spaces={s.spaces}
-	onchange={(f) => vm.setFilters(f)}
-	onclose={() => (filtersOpen = false)}
-/>
+{#if TaskFiltersDialog}
+	<TaskFiltersDialog
+		open={filtersOpen}
+		filters={s.filters}
+		space={s.space}
+		projects={s.projects}
+		spaces={s.spaces}
+		onchange={(f) => vm.setFilters(f)}
+		onclose={() => (filtersOpen = false)}
+	/>
+{/if}
 
 <ContextMenu {menu} onclose={() => (menu = null)} />
 
@@ -592,8 +634,74 @@
 			padding: 0;
 		}
 		.list-col > .scroller {
-			padding: 4px var(--workspace-gutter) 24px;
+			/* the + is over the end of it */
+			padding: 0 var(--workspace-gutter) 100px;
 			scrollbar-width: none;
+		}
+		.phone-filters {
+			position: sticky;
+			top: 0;
+			z-index: 3;
+			display: flex;
+			align-items: center;
+			gap: 8px;
+			margin: 0 calc(-1 * var(--workspace-gutter));
+			padding: 8px 12px 8px 0;
+			border-bottom: 1px solid var(--line);
+			background: var(--surface);
+		}
+		.phone-filters .scroll-row {
+			flex: 1;
+			min-width: 0;
+			gap: 6px;
+			padding-left: var(--workspace-gutter);
+		}
+		.phone-filters :global(.chip) {
+			height: 36px;
+			padding: 0 12px 0 10px;
+			gap: 6px;
+			border: 1px solid var(--line);
+			background: transparent;
+			color: var(--muted);
+			font-size: 14px;
+		}
+		.phone-filters :global(.chip[aria-pressed='true']) {
+			border-color: var(--neutral-container);
+			background: var(--neutral-container);
+			color: var(--text);
+			font-weight: 650;
+		}
+		.phone-filters :global(.chip.round) {
+			width: 40px;
+			height: 40px;
+			padding: 0;
+			border: 0;
+			background: var(--chip);
+			color: var(--text);
+		}
+		.phone-filters :global(.chip .on) {
+			background: var(--accent);
+			box-shadow: 0 0 0 2px var(--chip);
+		}
+		.of-note {
+			display: flex;
+			align-items: center;
+			gap: 8px;
+			max-width: 100%;
+			min-height: 40px;
+			margin-top: 8px;
+			padding: 0 12px;
+			border: 0;
+			border-radius: 999px;
+			background: var(--chip);
+			font-size: 14px;
+			font-weight: 500;
+		}
+		.of-note span {
+			min-width: 0;
+			overflow: hidden;
+			text-overflow: ellipsis;
+			white-space: nowrap;
 		}
 		.item {
 			padding: 0;

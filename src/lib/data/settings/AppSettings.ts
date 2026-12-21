@@ -40,38 +40,24 @@ export function readDayParts(value: string | null | undefined): DayParts {
 export type ThemeMode = 'system' | 'light' | 'dark';
 
 /**
- * How much of a space's colour the app shows, as its theme says (data/settings/ColourMode.kt since 0.26): low, grey
- * headers with the space's colour on its name, its dots and the main buttons; extra, the theme Fireworks: headers in
- * the space's colour, and the notes too (their cards and an open note) on a soft gradient of their space's tint.
- */
-export type ColourMode = 'low' | 'extra';
-
-/**
  * The app's theme, chosen in Profile (data/settings/AppTheme.kt since 0.26): its neutral colours and its typefaces, in
  * light and dark alike. Its key is how it is saved; one not known (from a newer version) reads as Pallino.
  * - pallino: paper and cocoa, from the brand's beige and brown; serif titles, Inter.
  * - typewriter: paper and ink, almost black and white; everything in iA Writer Quattro.
  * - you: Material You, the colours of the phone's wallpaper; on a computer, which has none, Pallino's.
- * - fireworks: Pallino with every space's colour let loose (what extra high colour was).
  * - dracula: Dracula's night of greys and purple, with its light twin Alucard; JetBrains Mono titles, Inter.
  */
-export type AppTheme = 'pallino' | 'typewriter' | 'you' | 'fireworks' | 'dracula';
+export type AppTheme = 'pallino' | 'typewriter' | 'you' | 'dracula';
 
-export const APP_THEMES: AppTheme[] = ['pallino', 'typewriter', 'you', 'fireworks', 'dracula'];
-
-/** How much of the spaces' colours [theme] shows: all of them in Fireworks, else low colour. */
-export function colourOf(theme: AppTheme): ColourMode {
-	return theme === 'fireworks' ? 'extra' : 'low';
-}
+export const APP_THEMES: AppTheme[] = ['pallino', 'typewriter', 'you', 'dracula'];
 
 /**
  * The theme saved as [key] (AppTheme.read); without one, Material You for who had turned its switch on before themes
- * ([materialYou], "materialYou"), else Pallino. Pallino in extra high colour ([colour], the "colour" of before) is
- * Fireworks; high colour, a choice of the versions before, is low now.
+ * ([materialYou], "materialYou"), else Pallino: for Fireworks too, the phone's theme with the spaces' colours on
+ * everything, that the web no longer has.
  */
-export function readAppTheme(key: string | undefined, materialYou: string | undefined, colour: string | undefined): AppTheme {
-	const theme = APP_THEMES.find((t) => t === key) ?? (key == null && materialYou === 'true' ? 'you' : 'pallino');
-	return theme === 'pallino' && colour === 'extra' ? 'fireworks' : theme;
+export function readAppTheme(key: string | undefined, materialYou: string | undefined): AppTheme {
+	return APP_THEMES.find((t) => t === key) ?? (key == null && materialYou === 'true' ? 'you' : 'pallino');
 }
 
 /**
@@ -97,7 +83,7 @@ export interface AppSettings {
 	firstName: string;
 	lastName: string;
 	theme: ThemeMode;
-	/** The theme: its colours and typefaces; Fireworks brings the spaces' colours back (ui/theme/Themes.kt). */
+	/** The theme: its colours and typefaces (ui/theme/Themes.kt). */
 	appTheme: AppTheme;
 	/** The typeface of notes: the theme's, or another. */
 	noteFont: NoteFont;
@@ -116,6 +102,8 @@ export interface AppSettings {
 	/** The eye on Timeline (0.27): the day of every space, whatever space or project is chosen; kept. */
 	timelineShowAll: boolean;
 	notesLayout: NotesLayout;
+	/** On a phone, a pull down at the top of a page opens the path (Android's "pullToSearch"). */
+	pullForPath: boolean;
 	/**
 	 * AI off, on the phone (OnDevice: here it is as off, a computer hasn't the phone's model) or in the cloud with the
 	 * user's key: one choice for every step (data/ai/AiMode.kt, "aiMode").
@@ -145,6 +133,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
 	othersTasks: false,
 	timelineShowAll: false,
 	notesLayout: 'grid',
+	pullForPath: true,
 	aiMode: 'Off',
 	tidyOnSave: false,
 	tidyAiWins: false
@@ -181,8 +170,8 @@ export function settingsToRows(s: AppSettings): Record<string, string> {
 		appTheme: s.appTheme,
 		// as the versions before themes read them, for a backup restored there
 		materialYou: String(s.appTheme === 'you'),
-		colour: colourOf(s.appTheme),
-		lowColour: String(colourOf(s.appTheme) === 'low'),
+		colour: 'low',
+		lowColour: 'true',
 		noteFont: s.noteFont,
 		reminderLead: s.reminderLead == null ? 'off' : String(s.reminderLead),
 		dayParts: encodeDayParts(s.dayParts),
@@ -193,6 +182,7 @@ export function settingsToRows(s: AppSettings): Record<string, string> {
 		othersTasks: String(s.othersTasks),
 		timelineShowAll: String(s.timelineShowAll),
 		notesLayout: s.notesLayout,
+		pullToSearch: String(s.pullForPath),
 		aiMode: s.aiMode,
 		// as earlier versions read it, for a backup restored there
 		extractionMode: s.aiMode === 'Off' ? 'Rules' : 'Ai',
@@ -209,7 +199,7 @@ export function settingsFromRows(rows: Record<string, string>): AppSettings {
 		firstName: rows.user_first ?? '',
 		lastName: rows.user_last ?? '',
 		theme: theme === 'light' || theme === 'dark' ? theme : 'system',
-		appTheme: readAppTheme(rows.appTheme, rows.materialYou, rows.colour),
+		appTheme: readAppTheme(rows.appTheme, rows.materialYou),
 		noteFont: NOTE_FONTS.find((f) => f === rows.noteFont) ?? 'theme',
 		reminderLead: lead === 'off' ? null : lead != null && /^\d+$/.test(lead) ? Number(lead) : 0,
 		dayParts: readDayParts(rows.dayParts),
@@ -220,6 +210,7 @@ export function settingsFromRows(rows: Record<string, string>): AppSettings {
 		othersTasks: rows.othersTasks === 'true',
 		timelineShowAll: rows.timelineShowAll === 'true',
 		notesLayout: rows.notesLayout === 'list' ? 'list' : 'grid',
+		pullForPath: rows.pullToSearch !== 'false',
 		aiMode: readAiMode(rows.aiMode, rows.extractionMode, rows.aiCloudSteps, rows.tidyOnSave === 'true'),
 		tidyOnSave: rows.tidyOnSave === 'true',
 		tidyAiWins: rows.tidyAiWins === 'true'

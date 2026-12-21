@@ -5,6 +5,7 @@
 	import ConfirmDialog from '$lib/ui/components/ConfirmDialog.svelte';
 	import Icon from '$lib/ui/components/Icon.svelte';
 	import { ALL } from '$lib/ui/navigation';
+	import { phone } from '$lib/ui/phone.svelte';
 	import WorkspaceBar from '$lib/ui/shell/WorkspaceBar.svelte';
 	import { shell } from '$lib/ui/context';
 
@@ -39,7 +40,7 @@
 	<div class="content">
 		<header class="page-head">
 			<div>
-				<h1>Trash</h1>
+				{#if !phone.current}<h1>Trash</h1>{/if}
 				<p>What was deleted in the last {TRASH_DAYS} days</p>
 			</div>
 			{#if entries.length > 0}
@@ -187,6 +188,18 @@
 	@media (max-width: 660px) {
 		.scroll {
 			scrollbar-width: none;
+		}
+		.content {
+			padding-top: 10px;
+		}
+		.page-head {
+			min-height: 48px;
+			padding-bottom: 14px;
+			margin-bottom: 14px;
+		}
+		.page-head p {
+			color: var(--muted);
+			font-size: 14px;
 		}
 		li {
 			padding: 12px;

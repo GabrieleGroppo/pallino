@@ -567,11 +567,9 @@
 		<button class="edit" onclick={onback}>Back</button>
 	</article>
 {:else if s.note && mode}
-	<!-- data-quiet: on the page's grey in high colour too (its edge in its space's colour), as in low colour -->
 	<article
 		class="pane"
 		class:edge={!phone.current}
-		data-quiet=""
 		style={spaceStyle(s.space)}
 		aria-label={s.title || s.note.title}
 	>
@@ -742,7 +740,7 @@
 		font-family: var(--code-font);
 		font-variant-ligatures: none;
 		font-size: 13px;
-		background: rgba(255, 255, 255, 0.16);
+		background: var(--neutral-container);
 		border-radius: 6px;
 		padding: 1px 5px;
 	}
@@ -768,21 +766,22 @@
 		min-width: 0;
 		min-height: 0;
 		border-radius: 28px;
-		background: var(--main);
-		color: #fff;
+		/* the page's grey with the page's text; the space's colour is on its dot, a chosen button and Edit */
+		background: var(--surface);
+		color: var(--text);
 		/* the text goes to the bottom edge, under what floats there */
 		padding: 0 28px;
 		--pad-x: 28px;
-		--float: color-mix(in srgb, var(--main) 78%, black);
+		--float: var(--neutral-container);
 		--foot: 112px;
 		display: flex;
 		flex-direction: column;
 		max-width: var(--pane-max, 900px);
-		box-shadow: var(--pane-shadow, 0 18px 48px rgba(0, 0, 0, 0.35));
-		--ground: var(--main);
+		box-shadow: 0 12px 36px rgba(0, 0, 0, 0.14);
+		--ground: var(--surface);
 		/* the colours of a diagram on it (NoteDiagrams.kt, diagramLook) */
-		--diagram-fill: color-mix(in srgb, black 18%, var(--main));
-		--diagram-accent: #fff;
+		--diagram-fill: var(--neutral-container);
+		--diagram-accent: var(--main);
 		--md-size: 17px;
 		--md-gap: 10px;
 	}
@@ -795,7 +794,6 @@
 		align-items: center;
 		justify-content: center;
 		gap: 16px;
-		background: var(--frame-deep);
 	}
 	.round {
 		width: 34px;
@@ -997,10 +995,10 @@
 		}
 	}
 	.edited {
-		font-size: 14px;
+		font-size: 13px;
 		line-height: 1.3;
 		margin-top: -10px;
-		color: rgba(255, 255, 255, 0.8);
+		color: var(--faint);
 	}
 	.edit {
 		height: 52px;
@@ -1015,49 +1013,6 @@
 		align-items: center;
 		gap: 10px;
 		box-shadow: var(--shadow-float);
-	}
-	/*
-	 * Low colour, and in high colour too (data-quiet): the note on the page's grey with the page's text (ui/theme/Theme.kt,
-	 * Space.header). The title is in the space's ink; its dot, a chosen button and Edit keep the space's colour. On a
-	 * phone too: in its space's colour from edge to edge, as on Android, it was too loud.
-	 */
-	:global(:root[data-colour='low']) .pane,
-	.pane[data-quiet] {
-		--ground: var(--surface);
-		--diagram-fill: var(--neutral-container);
-		--diagram-accent: var(--main);
-		--float: var(--neutral-container);
-		background: var(--surface);
-		color: var(--text);
-		box-shadow: var(--pane-shadow, 0 12px 36px rgba(0, 0, 0, 0.14));
-	}
-	:global(:root[data-colour='low']) .pane.edge,
-	.pane[data-quiet].edge {
-		box-shadow: none;
-	}
-	/*
-	 * Extra high colour: the note on a soft gradient of its space's tint, from its top down (Space.noteBrush); what is on it
-	 * takes a shade of the space's colour instead of the grey.
-	 */
-	:global(:root[data-colour='extra']) .pane[data-quiet] {
-		--ground: color-mix(in srgb, var(--tint) 27%, var(--surface));
-		--float: color-mix(in srgb, var(--main) 14%, var(--tint));
-		--diagram-fill: color-mix(in srgb, var(--main) 12%, var(--tint-faint));
-		background: color-mix(in srgb, var(--tint) 27%, var(--surface));
-	}
-	.pane.missing .edit,
-	[data-quiet] .template .use {
-		background: var(--main);
-		color: #fff;
-	}
-	:global(:root[data-colour='low']) .template code,
-	[data-quiet] .template code {
-		background: var(--neutral-container);
-	}
-	:global(:root[data-colour='low']) .edited,
-	[data-quiet] .edited {
-		color: var(--faint);
-		font-size: 13px;
 	}
 	@media (max-width: 860px) {
 		.pane {

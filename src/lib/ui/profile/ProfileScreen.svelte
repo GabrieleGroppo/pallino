@@ -174,7 +174,7 @@
 					</button>
 				{/each}
 			</div>
-			<p class="help">Each theme has its colours and typefaces, in light and dark alike. Fireworks lets the spaces' colours loose: headers in them, and the notes on a soft shade of theirs.</p>
+			<p class="help">Each theme has its colours and typefaces, in light and dark alike.</p>
 			<span class="field" id="light-label">Light or dark</span>
 			<div class="seg" role="radiogroup" aria-labelledby="light-label">
 				{#each [['system', phone.current ? 'Like the phone' : 'Like the computer'], ['light', 'Light'], ['dark', 'Dark']] as [id, label] (id)}
@@ -191,6 +191,24 @@
 			</div>
 			<p class="help">The title and text of notes, written and read. Theme's: the theme's own (Inter, or iA Writer Quattro in Typewriter). Code is always in JetBrains Mono.</p>
 		</section>
+
+		{#if phone.current}
+			<section>
+				<h2>Navigation</h2>
+				<label class="switch"
+					>Pull down for the path<input
+						class="toggle"
+						type="checkbox"
+						checked={s.settings.pullForPath}
+						onchange={(e) => {
+							const on = e.currentTarget.checked;
+							void vm.update((x) => ({ ...x, pullForPath: on }));
+						}}
+					/></label
+				>
+				<p class="help">A pull down at the top of a page opens the path, to go to another folder. Off, only a tap on the path does.</p>
+			</section>
+		{/if}
 
 		<section>
 			<h2>Morning, afternoon, evening</h2>

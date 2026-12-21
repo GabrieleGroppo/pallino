@@ -7,11 +7,12 @@
 	import { provideShell, type ForNote } from '$lib/ui/context';
 	import { ALL, CALENDAR_ENABLED, lastSpace, PHONE_TASK_VIEWS_ENABLED, POMODORO_ENABLED, rememberPlace, scopeFrom, sectionOf, type Scope, type Section } from '$lib/ui/navigation';
 	import { phone } from '$lib/ui/phone.svelte';
-	import { spaceStyle, spectrumStyle } from '$lib/ui/theme/palettes';
+	import { spaceStyle } from '$lib/ui/theme/palettes';
 	import type { Space } from '$lib/data/spaces/Space';
 	import type { SpaceId } from '$lib/data/ids';
 	import { ShellViewModel } from '$lib/ui/shell/ShellViewModel.svelte';
 	import { NotesViewModel } from '$lib/ui/notes/NotesViewModel.svelte';
+	import AddFab from '$lib/ui/shell/AddFab.svelte';
 	import BottomNav from '$lib/ui/shell/BottomNav.svelte';
 	import Toasts, { type Toast } from '$lib/ui/components/Toasts.svelte';
 	import AddDialog from '$lib/ui/add/AddDialog.svelte';
@@ -20,14 +21,13 @@
 	import { startPomodoroEnds } from '$lib/ui/notify/pomodoroEnds';
 	import { startReminders } from '$lib/ui/notify/reminders';
 	import { recoverNoteDrafts } from '$lib/ui/notes/recoverDrafts';
-	import { APP_THEMES, NOTE_FONTS, colourOf, type AppTheme, type NoteFont } from '$lib/data/settings/AppSettings';
+	import { APP_THEMES, NOTE_FONTS, type AppTheme, type NoteFont } from '$lib/data/settings/AppSettings';
 
 	/** Where this browser keeps the theme and the notes' typeface, for the first paint of the next visit. */
 	const LOOK_KEY = 'pallino.look';
 	function applyLook(appTheme: AppTheme, noteFont: NoteFont) {
 		const root = document.documentElement;
 		root.dataset.appTheme = appTheme;
-		root.dataset.colour = colourOf(appTheme);
 		root.dataset.noteFont = noteFont;
 	}
 	// before the settings are read: as it was left
@@ -105,7 +105,7 @@
 	const noteDetail = $derived(page.url.pathname.startsWith('/note/'));
 	const noteBrowser = $derived(section === 'notes' || noteDetail);
 	const home = $derived(page.url.pathname === '/home');
-	const workspace = $derived(home || noteBrowser || section === 'tasks' || page.url.pathname === '/spaces');
+	const workspace = $derived(phone.current || home || noteBrowser || section === 'tasks' || page.url.pathname === '/spaces');
 	const ui = $derived(vm.uiState);
 	// a note, Profile and the trash say no space: the one chosen before stays (the project too), and at the first page
 	// the one chosen last on this computer
@@ -123,13 +123,18 @@
 		rememberPlace(section, scope.space);
 	});
 
-	// the frame is in the colour of the space chosen; on a phone, where a note is the whole screen, of the note's, and
-	// Profile has the charcoal of all spaces
+	// the frame has the colour of the space chosen on its name; on a phone, where a note is the whole screen, of the note's
 	const chosen = $derived(ui.spaces.find((r) => r.space.id === scope.space)?.space ?? null);
 	const tint = $derived(pageTint ?? (section || !phone.current ? chosen : null));
-	// all the spaces: in high colour the frame goes through their colours (app.css, data-spectrum)
-	const spectrum = $derived(tint ? null : spectrumStyle(ui.spaces.map((r) => r.space)));
 	const fullscreen = $derived(phone.current && noteDetail);
+	// a phone's +: a note from Notes, a task from Tasks (today's, from today's). The archive and the templates have none
+	const adds = $derived(phone.current && ui.loaded && (home || (!!section && !page.url.searchParams.has('archived') && !page.url.searchParams.has('templates'))));
+	function addHere() {
+		addMode = section === 'notes' ? 'note' : 'task';
+		addWhen = section === 'tasks' && page.url.searchParams.get('when') === 'today' ? { day: container.clock.today() } : null;
+		addForNote = null;
+		addOpen = true;
+	}
 	const welcome = $derived(ui.loaded && ui.settings.firstName.trim() === '');
 
 	// the theme: the user's choice, or the computer's
@@ -145,8 +150,8 @@
 		return () => media.removeEventListener('change', apply);
 	});
 
-	// the theme (its colours and typefaces, app.css) and the notes' typeface, on the root; low colour unless the theme is
-	// Fireworks, where the spaces' colours are let loose. Kept in this browser, so that the next visit starts in them
+	// the theme (its colours and typefaces, app.css) and the notes' typeface, on the root. Kept in this browser, so that
+	// the next visit starts in them
 	$effect(() => {
 		if (!ui.loaded) return;
 		const { appTheme, noteFont } = ui.settings;
@@ -162,7 +167,7 @@
 	let frameEl = $state<HTMLDivElement>();
 	$effect(() => {
 		// what the frame's colour comes from
-		void [tint, spectrum, workspace, ui.settings.appTheme, ui.settings.theme, phone.current];
+		void [tint, workspace, ui.settings.appTheme, ui.settings.theme, phone.current];
 		const el = frameEl;
 		if (!el) return;
 		const media = matchMedia('(prefers-color-scheme: dark)');
@@ -260,8 +265,7 @@
 	class:workspace
 	bind:this={frameEl}
 	data-tint={tint ? '' : undefined}
-	data-spectrum={spectrum && !workspace ? '' : undefined}
-	style={tint ? spaceStyle(tint) : (spectrum ?? undefined)}
+	style={tint ? spaceStyle(tint) : undefined}
 >
 	<div class="main">
 		{#if ui.error}
@@ -276,6 +280,7 @@
 		{:else if !ui.error}
 			<div class="loading" aria-busy="true"></div>
 		{/if}
+		{#if adds}<AddFab onclick={addHere} />{/if}
 	</div>
 	{#if phone.current && !fullscreen}
 		<BottomNav {section} {scope} space={tint} {home} />
@@ -298,8 +303,7 @@
 		grid-template-columns: minmax(0, 1fr);
 		height: 100vh;
 		height: 100dvh;
-		/* a colour, or the gradient of all the spaces (app.css) */
-		background: var(--frame-paint, var(--frame));
+		background: var(--frame);
 		transition: background-color 0.3s ease;
 		--workspace-toolbar: color-mix(in srgb, var(--surface) 72%, var(--backdrop));
 		--workspace-content: 1080px;
@@ -344,7 +348,8 @@
 			grid-template-rows: minmax(0, 1fr) auto;
 		}
 		/* while a field of the page is being written, the keyboard has the bottom */
-		:global(.frame:has(.main input:not([type='checkbox']):focus, .main textarea:focus) > .bottom) {
+		:global(.frame:has(.main input:not([type='checkbox']):focus, .main textarea:focus) > .bottom),
+		:global(.frame:has(.main input:not([type='checkbox']):focus, .main textarea:focus) .fab) {
 			display: none;
 		}
 		.banner {

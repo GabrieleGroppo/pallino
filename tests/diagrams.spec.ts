@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { fireworks, lockNote, start, TODAY } from './helpers';
+import { lockNote, start, TODAY } from './helpers';
 
 /* A note's diagrams (```mermaid), as the phone draws them: docs/DIAGRAMS.md of the Android app is the contract. */
 
@@ -127,14 +127,11 @@ test.describe('Diagrams', () => {
 
 	test('is in the colours of the page, and again when they change', async ({ page }) => {
 		await start(page);
-		await fireworks(page);
-		await page.goto(`/tasks?today=${TODAY}`);
-		await expect(page.locator('.scroller[data-ready="true"]')).toBeVisible();
 		const pane = await note(page, 'Colours', block(FLOW));
 		const img = pane.getByRole('img', { name: 'Diagram: flowchart' });
 		await expect(img).toBeVisible();
 		const light = await svgOf(img);
-		// the page's ink, Pallino's, in Fireworks too
+		// the page's ink, Pallino's
 		expect(light).toContain('fill:#221a13');
 		await page.evaluate(() => (document.documentElement.dataset.theme = 'dark'));
 		await expect.poll(() => svgOf(img)).not.toBe(light);

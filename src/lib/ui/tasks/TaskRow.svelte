@@ -267,6 +267,18 @@
 			border-radius: 0;
 		}
 
+		/* the circle under a finger: a little bigger, in the space's pale tone */
+		.tick {
+			width: 23px;
+			height: 23px;
+			border-width: 2px;
+		}
+		.tick:not(.progress) {
+			background: var(--tint);
+		}
+		.row.done .tick {
+			background: var(--main);
+		}
 		.row:hover {
 			background: none;
 		}

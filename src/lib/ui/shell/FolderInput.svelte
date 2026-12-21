@@ -198,7 +198,4 @@
 	button :global(svg) { flex: none; color: var(--muted); }
 	button[aria-selected=true], button:hover { background: var(--chip); }
 	p { color: var(--muted); padding-inline: 10px; font-size: 13px; }
-	@media (max-width: 860px) {
-		input { font-size: 16px; }
-	}
 </style>

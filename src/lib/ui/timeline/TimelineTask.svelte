@@ -134,14 +134,9 @@
 		padding: 16px 18px 18px 20px;
 		gap: 10px;
 	}
-	:global(:root:not([data-colour='low'])) .front {
-		border: 3px solid var(--main);
-		border-left-width: 5px;
-	}
 	/* on a phone a sheet from the bottom: the sheet is its ground and its edge */
 	@media (max-width: 860px) {
-		.front,
-		:global(:root:not([data-colour='low'])) .front {
+		.front {
 			background: none;
 			border: 0;
 			border-radius: 0;

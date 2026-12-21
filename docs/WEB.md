@@ -340,7 +340,7 @@ questa direzione. Fatto:
   più dalla barra.
 - **Home** (`routes/home`, `G H`): le task di oggi (si completano lì, con Undo), le note recenti
   (`ui/notes/recentNotes.ts`, per data di modifica) e le cartelle Tasks, Notes e Spaces. Sul telefono è la prima voce di
-  `BottomNav`; il + sopra l'elenco è tolto (Add è nella testata).
+  `BottomNav`.
 - **Le cartelle** (`ui/shell/WorkspaceFolders.svelte`): spazi e progetti sotto la testata di Tasks e di Notes, col loro
   numero; ciò che di uno spazio non sta in un progetto è *Loose* (prima *Inbox*, nome che resta ai giorni senza data
   della lista).
@@ -373,6 +373,40 @@ questa direzione. Fatto:
   `calendar.spec.ts` restano, saltati, con un test che controlla che non si veda); sul telefono la board e la Timeline
   (`PHONE_TASK_VIEWS_ENABLED`: la lista sola, senza schede, e `?view=` mostra lei; `timeline.spec.ts` saltato, con un
   test della lista sola). Con le due pause `G D` non fa niente e non è fra le scorciatoie.
+
+## Il telefono come l'app, e Home da scegliere (21 dicembre 2026)
+
+La vista sotto gli 860 px prende la forma dell'app Android (`ui/workspace`, `ui/home`, `ui/search`). Quella grande è la
+stessa di prima, confrontata schermata per schermata con la build precedente (chiaro e scuro, 1280 e 900 px, e i tre
+temi); di nuovo ha solo la scelta di ciò che Home mostra. Fatto:
+
+- **Il percorso** (`ui/shell/PhonePath.svelte`, dentro `PathField.svelte`): un solo campo, nel colore dello spazio, che
+  fa da titolo della pagina; le parti prima dell'ultima sono link, e si stringono a icone quando non ci stanno. Un tocco
+  altrove apre **Go to folder** (`GoToFolderSheet.svelte`): i posti di Pallino e le cartelle della sezione da cui lo si
+  apre (`places.ts`, con i suoi test), filtrati da ciò che si scrive; la tastiera aspetta un tocco sul campo. Il foglio
+  si carica solo su un telefono. Una nota ha una barra sua (`PhoneNoteBar.svelte`): indietro, la cartella, le azioni.
+- **Una trascinata verso il basso** di 72 px dalla cima di una pagina apre lo stesso foglio (`pullDown.ts`; non in una
+  nota). Si spegne da Profile, *Navigation*: chiave `pullToSearch`, quella del telefono.
+- **La ricerca è una pagina** (`/search`, `ui/search/SearchScreen.svelte`), uno dei posti del percorso: niente lente
+  nelle altre. Le parole restano nell'indirizzo (`?q=`) quando si apre un risultato. La logica è in comune con la barra
+  del computer (`useSearch.svelte.ts`); su una finestra larga `/search` porta a Home.
+- **Home** (`ui/home/PhoneHome.svelte`): Overdue, Today, Coming up, Recent notes e, a scelta, Notes to finish, cinque
+  righe al massimo ciascuna (`logic/tasks/homeTasks.ts`). *Choose what to show* le accende e le spegne.
+- **Home del computer** (`HomeScreen.svelte`) si sceglie allo stesso modo, con le cartelle in più: le task a sinistra e
+  le note a destra; se resta un solo tipo, le parti si alternano fra le due colonne. Le due scelte sono separate
+  (`data/settings/HomeSections.ts`): il telefono usa `homeSections`, la chiave di Android, che un backup porta con sé; il
+  computer `homeSectionsDesktop`, così un backup del telefono non cambia la Home grande. Ciò che solo Android ha
+  (Pallino, le scorciatoie, Focus) resta scritto nella chiave e qui non si vede.
+- **Tasks e Notes**: gli spazi e i progetti sono pillole che scorrono con la lista in Tasks e righe in Notes; i filtri
+  dei giorni restano in vista, con *Overdue* (`?when=overdue`); le note sono schede con la data. Il **+**
+  (`AddFab.svelte`) sta sopra l'elenco, in Home, Tasks e Notes.
+- **La barra in basso**: un tocco sulla voce già aperta torna in cima, un altro esce dalla cartella.
+- **Spaces**: un tocco apre lo spazio, l'ingranaggio le sue impostazioni.
+- **Fireworks non c'è più** (richiesta), e con lui la cornice nei colori degli spazi (`data-colour`, `data-spectrum`,
+  `spectrumStyle`): le regole del *low colour* sono ora quelle di base. Chi l'aveva scelto, qui o in un backup del
+  telefono, dove il tema resta, ha Pallino (`readAppTheme`).
+- **Il JavaScript iniziale** era salito a 201,4 KB: il foglio delle cartelle, la barra di una nota e i filtri di Tasks si
+  caricano quando servono. 199,6 KB, al limite della soglia di 200.
 
 ## Icone dei progetti sincronizzate (17 dicembre 2026)
 
@@ -439,7 +473,7 @@ escluso. Fatto, ognuno col suo commit:
   dall'altra (`logic/timeline/dayPlan.ts`, `elsewhere`, con i casi di `DayPlanTest.kt`); l'occhio mostra la giornata di
   tutti gli spazi, ricordato in `timelineShowAll`, e si spegne scegliendo un altro spazio o progetto.
 - **Temi** (0.26-0.28): *Pallino* (carta e cacao, titoli in Literata, Inter), *Typewriter* (carta e inchiostro, iA
-  Writer Quattro), *Fireworks* (l'*Extra high colour* di prima), *Dracula* con Alucard (0.28); ognuno chiaro o scuro.
+  Writer Quattro), *Dracula* con Alucard (0.28); ognuno chiaro o scuro. *Fireworks* è stato tolto il 21 dicembre.
   I neutri di `Themes.kt` sono variabili CSS per `data-app-theme` (`app.css`); la cornice in low colour ora è fatta dei
   neutri, così ogni tema la ha. *Material You* vuole i colori dello sfondo del telefono: qui non è offerto, e chi lo ha
   scelto là ha i colori di Pallino. Le chiavi sono quelle del telefono (`appTheme`, con `materialYou`, `colour` e
