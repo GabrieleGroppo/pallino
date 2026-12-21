@@ -17,16 +17,19 @@ sealed interface PhotoReading {
     /** Nothing reads photos where the step runs (no reader in this build, or no Google Play services). */
     data object Unavailable : PhotoReading
 
-    /** The step runs in the cloud and no Google AI Studio key is saved. */
+    /** The step runs in the cloud and no key for its service is saved. */
     data object KeyMissing : PhotoReading
 
-    /** Google refused the saved key. */
+    /** The service refused the saved key. */
     data object KeyRejected : PhotoReading
+
+    /** The key is good, but its account has no plan or credit the service takes requests with. */
+    data object NoCredit : PhotoReading
 
     /** The key's quota is used up for now. */
     data object RateLimited : PhotoReading
 
-    /** Google AI Studio couldn't be reached. */
+    /** The service couldn't be reached. */
     data object Offline : PhotoReading
 
     data object Failed : PhotoReading

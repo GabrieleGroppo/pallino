@@ -520,6 +520,14 @@ Verifica e limiti effettivi: suite completa, prove dispositivo e dati di test so
   `AiKeyDialog`; il foglio di estrazione ha i messaggi per chiave assente/rifiutata, quota e rete.
 - Nuova funzione AI: aggiungere il passo a `AiStep`, la funzione ad `AiProvider` (e alle due implementazioni e al
   router), le etichette in `ui/ai/AiSteps`; l'interruttore compare da sé.
+- Due servizi nel cloud (21 dicembre 2026): `CloudAi` (`Google`, `Mistral`), scelto in `AppSettings.cloudAi`; l'engine è
+  `AiEngine.Cloud(service)` e `RoutingAiProvider` ha un provider per servizio. `GeminiAiProvider` è diventato
+  `CloudAiProvider`, con protocolli, limiti e controlli comuni; ciò che cambia (indirizzi, formato, errori) sta in un
+  `CloudAiApi`: `GeminiApi` e `MistralApi` (`/v1/chat/completions`, `Authorization: Bearer`, `json_object`,
+  `reasoning_effort` `none`, foto come `image_url` in base64). `GoogleAiKeyRepository` è diventato
+  `CheckedAiKeyRepository`: una chiave per servizio, ognuna nel suo `KeystoreAiKeyVault`; quella di Google resta dov'era.
+  Un servizio nuovo: una voce in `CloudAi`, il suo `CloudAiApi` in `PallinoApp`, nome, modello e logo in
+  `ui/ai/CloudAiUi`. I messaggi di errore non nominano il servizio; il dialogo della chiave sì.
 
 Verifica: 351 test, lint senza errori. Forma della richiesta verificata contro l'API reale con una chiave finta
 (la validazione del payload precede quella della chiave: campi ed enum accettati, chiave rifiutata). Pixel 10

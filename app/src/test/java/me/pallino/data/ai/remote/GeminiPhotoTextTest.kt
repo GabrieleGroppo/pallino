@@ -1,6 +1,7 @@
 package me.pallino.data.ai.remote
 
 import me.pallino.data.ai.AiEngine
+import me.pallino.data.ai.CloudAi
 import me.pallino.data.ai.LocalModel
 import me.pallino.data.ai.PhotoReading
 import me.pallino.data.ai.PhotoTextProtocol
@@ -40,12 +41,12 @@ class GeminiPhotoTextTest {
     )).toString())
 
     private fun provider(google: Google, key: String? = "AIzaTestKey0042", photos: (suspend (String) -> ByteArray?)? = { jpeg }) =
-        GeminiAiProvider(GeminiAiProviderTest.Vault(key), GeminiApi(google, Dispatchers.Unconfined), Dispatchers.Unconfined, photos)
+        CloudAiProvider(CloudAi.Google, GeminiAiProviderTest.Vault(key), GeminiApi(google, Dispatchers.Unconfined), Dispatchers.Unconfined, photos)
 
     @Test fun sendsThePhotoAsAJpegWithTheKeyInAHeaderAndGivesItsText() = runTest {
         val google = Google { answer("```markdown\n# Spesa\n- [ ] pane\n- [x] latte\n```") }
         val asked = mutableListOf<String>()
-        val read = provider(google, photos = { uri -> asked += uri; jpeg }).readPhoto(AiEngine.Cloud, photo)
+        val read = provider(google, photos = { uri -> asked += uri; jpeg }).readPhoto(AiEngine.Cloud(CloudAi.Google), photo)
         assertEquals(PhotoReading.Read("# Spesa\n- [ ] pane\n- [x] latte"), read)
         assertEquals(listOf(photo), asked)
         val request = google.requests.single()
@@ -63,21 +64,21 @@ class GeminiPhotoTextTest {
     }
 
     @Test fun aPhotoWithoutTextAndAnAnswerCutShort() = runTest {
-        assertEquals(PhotoReading.NoText, provider(Google { answer("NO_TEXT") }).readPhoto(AiEngine.Cloud, photo))
-        assertEquals(PhotoReading.NoText, provider(Google { answer("  ") }).readPhoto(AiEngine.Cloud, photo))
-        assertEquals(PhotoReading.Failed, provider(Google { answer("# Half", finish = "MAX_TOKENS") }).readPhoto(AiEngine.Cloud, photo))
+        assertEquals(PhotoReading.NoText, provider(Google { answer("NO_TEXT") }).readPhoto(AiEngine.Cloud(CloudAi.Google), photo))
+        assertEquals(PhotoReading.NoText, provider(Google { answer("  ") }).readPhoto(AiEngine.Cloud(CloudAi.Google), photo))
+        assertEquals(PhotoReading.Failed, provider(Google { answer("# Half", finish = "MAX_TOKENS") }).readPhoto(AiEngine.Cloud(CloudAi.Google), photo))
     }
 
     @Test fun whatGoesWrongIsSaidAndNothingIsSentWithoutAKeyOrAPhoto() = runTest {
         val google = Google { error("not called") }
-        assertEquals(PhotoReading.KeyMissing, provider(google, key = null).readPhoto(AiEngine.Cloud, photo))
-        assertEquals(PhotoReading.Unreadable, provider(google, photos = { null }).readPhoto(AiEngine.Cloud, photo))
-        assertEquals(PhotoReading.Unavailable, provider(google, photos = null).readPhoto(AiEngine.Cloud, photo))
+        assertEquals(PhotoReading.KeyMissing, provider(google, key = null).readPhoto(AiEngine.Cloud(CloudAi.Google), photo))
+        assertEquals(PhotoReading.Unreadable, provider(google, photos = { null }).readPhoto(AiEngine.Cloud(CloudAi.Google), photo))
+        assertEquals(PhotoReading.Unavailable, provider(google, photos = null).readPhoto(AiEngine.Cloud(CloudAi.Google), photo))
         assertEquals(PhotoReading.Unavailable, provider(google).readPhoto(AiEngine.OnDevice(LocalModel.Gemma4E2B), photo))
         assertTrue(google.requests.isEmpty())
-        assertEquals(PhotoReading.KeyRejected, provider(Google { HttpResponse(403, "{}") }).readPhoto(AiEngine.Cloud, photo))
-        assertEquals(PhotoReading.RateLimited, provider(Google { HttpResponse(429, "{}") }).readPhoto(AiEngine.Cloud, photo))
-        assertEquals(PhotoReading.Offline, provider(Google { throw IOException("no route") }).readPhoto(AiEngine.Cloud, photo))
-        assertEquals(PhotoReading.Failed, provider(Google { HttpResponse(500, "{}") }).readPhoto(AiEngine.Cloud, photo))
+        assertEquals(PhotoReading.KeyRejected, provider(Google { HttpResponse(403, "{}") }).readPhoto(AiEngine.Cloud(CloudAi.Google), photo))
+        assertEquals(PhotoReading.RateLimited, provider(Google { HttpResponse(429, "{}") }).readPhoto(AiEngine.Cloud(CloudAi.Google), photo))
+        assertEquals(PhotoReading.Offline, provider(Google { throw IOException("no route") }).readPhoto(AiEngine.Cloud(CloudAi.Google), photo))
+        assertEquals(PhotoReading.Failed, provider(Google { HttpResponse(500, "{}") }).readPhoto(AiEngine.Cloud(CloudAi.Google), photo))
     }
 }

@@ -9,7 +9,9 @@ import me.pallino.ui.ai.LocalModelsCard
 import me.pallino.data.ai.LocalModel
 import me.pallino.data.ai.AiMode
 import me.pallino.ui.ai.AiKeyDialog
-import me.pallino.ui.ai.CLOUD_MODEL_NAME
+import me.pallino.data.ai.CloudAi
+import me.pallino.ui.ai.CloudAiCard
+import me.pallino.ui.ai.ui
 import me.pallino.ui.ai.displayName
 import me.pallino.data.settings.DayParts
 import me.pallino.data.settings.DayPart
@@ -154,7 +156,7 @@ fun ProfileScreen(
     var exportNotes by remember { mutableStateOf(false) }
     var signingIn by remember { mutableStateOf(false) }
     var deletingCloudAccount by remember { mutableStateOf(false) }
-    var editingAiKey by remember { mutableStateOf(false) }
+    var editingKeyOf by remember { mutableStateOf<CloudAi?>(null) }
     val exporter = rememberExporter(toaster)
     val open = state.openTasks
     val done = state.doneTasks
@@ -415,14 +417,14 @@ fun ProfileScreen(
                 when (settings.aiMode) {
                     AiMode.Off -> "Extract reads tasks with the rules of what you write, and Tidy isn't there. Photos are read on this phone."
                     AiMode.OnDevice -> "On this phone, with the model below: the text of notes and tasks stays here."
-                    AiMode.Cloud -> "$CLOUD_MODEL_NAME with your Google AI Studio key: what is read leaves the phone, faster and more careful."
+                    AiMode.Cloud -> "${settings.cloudAi.ui.model} with your own ${settings.cloudAi.ui.name} key: what is read leaves the phone, faster and more careful."
                 } + " What Extract proposes is always reviewed first.",
                 listOf(AiMode.Off to "Off", AiMode.OnDevice to "Local", AiMode.Cloud to "Cloud"), settings.aiMode,
             ) { change { s -> s.copy(aiMode = it) } }
-            if (settings.aiMode == AiMode.Cloud) ActionRow(
-                AppIcons.Lock, "Google AI Studio key",
-                state.aiKey?.let { "$CLOUD_MODEL_NAME · key …${it.ending}" } ?: "Not set. Your own key, needed for AI in the cloud",
-            ) { editingAiKey = true }
+            if (settings.aiMode == AiMode.Cloud) CloudAiCard(
+                settings.cloudAi, state.aiKeys,
+                onPick = { change { s -> s.copy(cloudAi = it) } }, onKey = { editingKeyOf = it },
+            )
             if (settings.aiMode == AiMode.OnDevice) {
                 OptionsCard("Local model", "Only the selected model is loaded. Note text stays on this device.",
                     LocalModel.entries.map { it to it.displayName() }, settings.localModel,
@@ -532,10 +534,12 @@ fun ProfileScreen(
         }
     }
 
-    if (editingAiKey) AiKeyDialog(
-        saved = state.aiKey, onSave = viewModel::saveAiKey,
-        onRemove = { viewModel.onAction(ProfileAction.AiKeyRemoved) }, onDone = { editingAiKey = false },
-    )
+    editingKeyOf?.let { service ->
+        AiKeyDialog(
+            service.ui, saved = state.aiKeys[service], onSave = { viewModel.saveAiKey(service, it) },
+            onRemove = { viewModel.onAction(ProfileAction.AiKeyRemoved(service)) }, onDone = { editingKeyOf = null },
+        )
+    }
 
     if (signingIn) {
         val cloud = state.cloud

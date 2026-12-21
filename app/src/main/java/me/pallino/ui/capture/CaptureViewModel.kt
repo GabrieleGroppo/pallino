@@ -74,7 +74,7 @@ data class CaptureUiState(
     val tidyReady: Boolean = false,
     /** The task being tidied, as it was written when Tidy was tapped; null when none is. */
     val tidying: String? = null,
-    /** [tidying] went to the cloud (Google AI Studio), not to the model on the phone. */
+    /** [tidying] went to the cloud, not to the model on the phone. */
     val tidyInCloud: Boolean = false,
 ) {
     /** [task] with its person as the space knows them ("@anna" for Anna Maria, "@ada" for you), you when it says nobody. */
@@ -251,7 +251,7 @@ class CaptureViewModel(
         }
         tidying.value = Tidying(busy = action.written)
         tidyJob = viewModelScope.launch {
-            val inCloud = use.engine() == AiEngine.Cloud
+            val inCloud = use.engine() is AiEngine.Cloud
             tidying.update { if (it.busy == action.written) it.copy(inCloud = inCloud) else it }
             val result = use(action.written, action.rules, uiState.value.placeNames, action.projectToken)
             ensureActive()
@@ -350,7 +350,7 @@ class CaptureViewModel(
 
     companion object {
         /** What, failing as a task is saved, is worth a toast: what the user can set right in Profile. */
-        private val TOLD_ON_SAVE = setOf(AiTidy.ModelMissing, AiTidy.KeyMissing, AiTidy.KeyRejected, AiTidy.RateLimited)
+        private val TOLD_ON_SAVE = setOf(AiTidy.ModelMissing, AiTidy.KeyMissing, AiTidy.KeyRejected, AiTidy.NoCredit, AiTidy.RateLimited)
 
         fun factory(container: AppContainer) = viewModelFactory {
             initializer {
@@ -370,9 +370,10 @@ internal fun tidyProblem(reason: AiTidy): String = when (reason) {
     AiTidy.Unavailable -> "AI is unavailable on this device."
     is AiTidy.InputTooLong -> "Too long to tidy: AI takes up to ${reason.maxUtf8Bytes} UTF-8 bytes."
     AiTidy.InvalidResponse -> "The AI's answer didn't fit the task. It stays as written; try again."
-    AiTidy.KeyMissing -> "Tidy runs in the cloud: add your Google AI Studio key in Profile → AI."
-    AiTidy.KeyRejected -> "Google AI Studio didn't accept your key. Change it in Profile → AI."
-    AiTidy.RateLimited -> "Your Google AI Studio key is over its quota for now. Try again later."
-    AiTidy.Offline -> "Couldn't reach Google AI Studio. Check the connection and try again."
+    AiTidy.KeyMissing -> "Tidy runs in the cloud: add your key in Profile → AI."
+    AiTidy.KeyRejected -> "The AI service didn't accept your key. Change it in Profile → AI."
+    AiTidy.NoCredit -> "Your AI account has no plan or credit. Add one on the service's site."
+    AiTidy.RateLimited -> "Your AI key is over its quota for now. Try again later."
+    AiTidy.Offline -> "Couldn't reach the AI service. Check the connection and try again."
     is AiTidy.Success, AiTidy.Failed -> "Couldn't tidy the task. It stays as written."
 }

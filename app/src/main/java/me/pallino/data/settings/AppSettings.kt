@@ -4,6 +4,7 @@ import me.pallino.data.ai.AiEngine
 import me.pallino.data.ai.AiStep
 import me.pallino.data.ai.LocalModel
 import me.pallino.data.ai.AiMode
+import me.pallino.data.ai.CloudAi
 import me.pallino.data.NavigationPreferences
 import me.pallino.data.SpaceId
 import me.pallino.data.SwipeAction
@@ -63,6 +64,8 @@ data class AppSettings(
     /** AI off, on the phone ([localModel]) or in the cloud with the user's key: one choice for every step. */
     val aiMode: AiMode = AiMode.Off,
     val localModel: LocalModel = LocalModel.Gemma4E2B,
+    /** The service AI in the cloud runs on, with the user's key for it. */
+    val cloudAi: CloudAi = CloudAi.Google,
     /** Every task written on Add is tidied by AI once it is saved ([AiStep.TaskTidy]), not only with Tidy. */
     val tidyOnSave: Boolean = false,
     /**
@@ -72,13 +75,13 @@ data class AppSettings(
     val tidyAiWins: Boolean = false,
 ) {
     /**
-     * Where [step] runs: on the phone with the model picked, or in the cloud, as [aiMode] says; null with AI off. The text
+     * Where [step] runs: on the phone with the model picked, or on the service picked in the cloud, as [aiMode] says; null with AI off. The text
      * of a photo is read on the phone then, which needs no language model.
      */
     fun aiEngine(step: AiStep): AiEngine? = when (aiMode) {
         AiMode.Off -> if (step == AiStep.PhotoText) AiEngine.OnDevice(localModel) else null
         AiMode.OnDevice -> AiEngine.OnDevice(localModel)
-        AiMode.Cloud -> AiEngine.Cloud
+        AiMode.Cloud -> AiEngine.Cloud(cloudAi)
     }
 
     /** With [shortcut] on Home, after the others, or without it. Home shows its shortcuts again when one is added. */

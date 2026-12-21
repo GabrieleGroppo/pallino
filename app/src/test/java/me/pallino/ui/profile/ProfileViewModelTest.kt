@@ -9,6 +9,7 @@ import me.pallino.data.account.CloudAccount
 import me.pallino.data.account.CloudError
 import me.pallino.data.account.CloudProfile
 import me.pallino.data.ai.AiKeyRepository
+import me.pallino.data.ai.CloudAi
 import me.pallino.data.ai.SaveAiKeyResult
 import me.pallino.data.ai.SavedAiKey
 import me.pallino.data.settings.AppSettings
@@ -49,10 +50,11 @@ class ProfileViewModelTest {
     }
 
     private class FakeAiKeys(var answer: SaveAiKeyResult = SaveAiKeyResult.Saved) : AiKeyRepository {
-        val key = MutableStateFlow<SavedAiKey?>(null)
-        override fun observeKey() = key
-        override suspend fun save(key: String) = answer.also { if (it == SaveAiKeyResult.Saved) this.key.value = SavedAiKey(key.takeLast(4)) }
-        override suspend fun remove() { key.value = null }
+        val keys = MutableStateFlow<Map<CloudAi, SavedAiKey>>(emptyMap())
+        override fun observeKeys() = keys
+        override suspend fun save(service: CloudAi, key: String) =
+            answer.also { if (it == SaveAiKeyResult.Saved) keys.value += service to SavedAiKey(key.takeLast(4)) }
+        override suspend fun remove(service: CloudAi) { keys.value -= service }
     }
 
     private lateinit var messages: Messages
@@ -61,7 +63,7 @@ class ProfileViewModelTest {
         messages = Messages(backgroundScope)
         val model = ProfileViewModel(
             r.tasks, r.notes, r.spaces, r.projects, r.places, r.trash, r.settings, r.transfer, messages, backgroundScope, r.account,
-            SyncProfile(r.account, r.settings), "http://10.0.2.2:8080", aiKey = aiKeys, calendars = calendars,
+            SyncProfile(r.account, r.settings), "http://10.0.2.2:8080", aiKeys = aiKeys, calendars = calendars,
         )
         models.put("profile", model)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { model.uiState.collect {} }
@@ -69,19 +71,24 @@ class ProfileViewModelTest {
         return model
     }
 
-    @Test fun theAiKeyIsSavedOnlyWhenGoogleTakesItAndShowsOnlyItsEnding() = runTest {
+    @Test fun anAiKeyIsSavedOnlyWhenItsServiceTakesItAndShowsOnlyItsEnding() = runTest {
         val keys = FakeAiKeys(SaveAiKeyResult.Rejected)
         val model = model(Repositories(), keys)
-        assertNull(model.uiState.value.aiKey)
-        assertEquals("Google didn't accept this key", model.saveAiKey("wrong"))
-        assertNull(model.uiState.value.aiKey)
+        assertTrue(model.uiState.value.aiKeys.isEmpty())
+        assertEquals("Google didn't accept this key", model.saveAiKey(CloudAi.Google, "wrong"))
+        assertEquals("Mistral didn't accept this key", model.saveAiKey(CloudAi.Mistral, "wrong"))
+        assertTrue(model.uiState.value.aiKeys.isEmpty())
         keys.answer = SaveAiKeyResult.Saved
-        assertNull(model.saveAiKey("AIzaSyExample1234"))
+        assertNull(model.saveAiKey(CloudAi.Google, "AIzaSyExample1234"))
         runCurrent()
-        assertEquals(SavedAiKey("1234"), model.uiState.value.aiKey)
         assertEquals("Google AI Studio key saved", messages.current.value?.text)
-        model.onAction(ProfileAction.AiKeyRemoved); runCurrent()
-        assertNull(model.uiState.value.aiKey)
+        assertNull(model.saveAiKey(CloudAi.Mistral, "mistralExample5678"))
+        runCurrent()
+        assertEquals("Mistral API key saved", messages.current.value?.text)
+        assertEquals(mapOf(CloudAi.Google to SavedAiKey("1234"), CloudAi.Mistral to SavedAiKey("5678")), model.uiState.value.aiKeys)
+        // each goes alone
+        model.onAction(ProfileAction.AiKeyRemoved(CloudAi.Google)); runCurrent()
+        assertEquals(mapOf(CloudAi.Mistral to SavedAiKey("5678")), model.uiState.value.aiKeys)
     }
 
     @Test fun newSpaceIsOffWithFiveSpaces() = runTest {

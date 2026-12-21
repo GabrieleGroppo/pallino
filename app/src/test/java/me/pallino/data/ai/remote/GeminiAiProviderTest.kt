@@ -1,6 +1,7 @@
 package me.pallino.data.ai.remote
 
 import me.pallino.data.ai.AiEngine
+import me.pallino.data.ai.CloudAi
 import me.pallino.data.ai.AiExtraction
 import me.pallino.data.ai.LocalModel
 import me.pallino.data.ai.TaskExtractionProtocol
@@ -50,11 +51,11 @@ class GeminiAiProviderTest {
 
     private fun text(text: String, thought: Boolean = false) = JSONObject().put("text", text).apply { if (thought) put("thought", true) }
 
-    private fun provider(google: Google, vault: AiKeyVault = Vault()) = GeminiAiProvider(vault, GeminiApi(google, Dispatchers.Unconfined), Dispatchers.Unconfined)
+    private fun provider(google: Google, vault: AiKeyVault = Vault()) = CloudAiProvider(CloudAi.Google, vault, GeminiApi(google, Dispatchers.Unconfined), Dispatchers.Unconfined)
 
     @Test fun sendsTheNoteAsDataWithTheKeyInAHeaderAndChecksTheAnswer() = runTest {
         val google = Google { candidate(text("thinking about it", thought = true), text(tasks)) }
-        val result = provider(google).extractTasks(AiEngine.Cloud, note)
+        val result = provider(google).extractTasks(AiEngine.Cloud(CloudAi.Google), note)
         assertEquals("Chiamare Luca", (result as AiExtraction.Success).tasks.single().title)
         assertEquals(LocalDate.of(2026, 11, 3), result.tasks.single().day)
         assertEquals(java.time.LocalTime.of(18, 0), result.tasks.single().time)
@@ -87,7 +88,7 @@ class GeminiAiProviderTest {
             candidate(text("Sure! Here are your tasks.")),
         )
         answers.forEach { answer ->
-            assertEquals(answer.body, AiExtraction.InvalidResponse, provider(Google { answer }).extractTasks(AiEngine.Cloud, note))
+            assertEquals(answer.body, AiExtraction.InvalidResponse, provider(Google { answer }).extractTasks(AiEngine.Cloud(CloudAi.Google), note))
         }
     }
 
@@ -102,16 +103,16 @@ class GeminiAiProviderTest {
             // not even an answer of the API's: something between the phone and Google
             HttpResponse(200, "<html>captive portal</html>") to AiExtraction.Failed,
         )
-        cases.forEach { (answer, expected) -> assertEquals(answer.body, expected, provider(Google { answer }).extractTasks(AiEngine.Cloud, note)) }
-        assertEquals(AiExtraction.Offline, provider(Google { throw IOException("no route") }).extractTasks(AiEngine.Cloud, note))
+        cases.forEach { (answer, expected) -> assertEquals(answer.body, expected, provider(Google { answer }).extractTasks(AiEngine.Cloud(CloudAi.Google), note)) }
+        assertEquals(AiExtraction.Offline, provider(Google { throw IOException("no route") }).extractTasks(AiEngine.Cloud(CloudAi.Google), note))
     }
 
     @Test fun nothingLeavesThePhoneWithoutAKeyForATooLongNoteOrForAnotherEngine() = runTest {
         val google = Google { candidate(text(tasks)) }
-        assertEquals(AiExtraction.KeyMissing, provider(google, Vault(key = null)).extractTasks(AiEngine.Cloud, note))
+        assertEquals(AiExtraction.KeyMissing, provider(google, Vault(key = null)).extractTasks(AiEngine.Cloud(CloudAi.Google), note))
         assertEquals(
-            AiExtraction.InputTooLong(GeminiAiProvider.MAX_INPUT_BYTES),
-            provider(google).extractTasks(AiEngine.Cloud, note.copy(text = "è".repeat(GeminiAiProvider.MAX_INPUT_BYTES / 2 + 1))),
+            AiExtraction.InputTooLong(CloudAiProvider.MAX_INPUT_BYTES),
+            provider(google).extractTasks(AiEngine.Cloud(CloudAi.Google), note.copy(text = "è".repeat(CloudAiProvider.MAX_INPUT_BYTES / 2 + 1))),
         )
         assertEquals(AiExtraction.Unavailable, provider(google).extractTasks(AiEngine.OnDevice(LocalModel.Qwen3Small), note))
         assertTrue(google.requests.isEmpty())

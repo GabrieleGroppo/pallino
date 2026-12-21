@@ -138,14 +138,15 @@ Preferences and the trash stay on each phone.
 ## AI and Focus
 
 - Send each space's prompt to the real AI (now matched by words on the phone), and an AI section in
-  Profile for Focus (on/off, local or cloud). Profile → AI already has the per-step choice between phone and
-  Google AI Studio (bring your own key); new AI functions add their `AiStep` and their function to `AiProvider`.
+  Profile for Focus (on/off, local or cloud). Profile → AI already has the choice between phone and cloud
+  (Google or Mistral, bring your own key); new AI functions add their `AiStep` and their function to `AiProvider`.
 - An AI-centric Focus: an on-device ranking model instead of rules, with a short reason per task.
 - Semantic Ask: search by meaning (embeddings) for tasks and notes, not just words.
 - Location from Wi-Fi (home, university) to bring up tasks with "at …".
 - A chat assistant inside Focus.
 - Validate task extraction quality, peak memory and latency for Gemma 4 E2B and Qwen3 0.6B on a Pixel 10a;
-  the local `AiProvider`/LiteRT-LM implementation exists, and Gemini 3.5 Flash-Lite with the user's key. Gemini Nano
+  the local `AiProvider`/LiteRT-LM implementation exists, and Gemini 3.5 Flash-Lite or Mistral Small 4 with the user's key: compare
+  the two on the same notes. Gemini Nano
   (AICore) remains future work; a choice of cloud model (3.8 Flash) if Flash-Lite falls short.
 - Tidy, next: a real handling of disagreements between the AI and the rules, field by field (today one of the two
   readings wins whole: the AI's first on the card of Add, a tap from the rules'; Profile's for those saved), and the ones of the tasks tidied as they are saved, kept to

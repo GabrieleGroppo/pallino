@@ -126,7 +126,7 @@ class ExtractNoteTasksTest {
         val ai = Provider(AiExtraction.KeyMissing)
         val extract = ExtractNoteTasks(settings, FakeTaskRepository(), ai, clock)
         assertEquals(NoteExtraction.Problem(AiExtraction.KeyMissing), extract(note, emptyList()))
-        assertEquals(AiEngine.Cloud, ai.engine)
+        assertEquals(AiEngine.Cloud(CloudAi.Google), ai.engine)
         settings.settings.value = settings.settings.value.copy(aiMode = AiMode.OnDevice)
         extract(note, emptyList())
         assertEquals(AiEngine.OnDevice(LocalModel.Qwen3Small), ai.engine)

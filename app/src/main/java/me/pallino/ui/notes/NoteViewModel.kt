@@ -108,7 +108,7 @@ data class NoteUiState(
     /** The tasks "Extract tasks" proposes, while its sheet is open. */
     val candidates: List<Proposed>? = null,
     val extracting: Boolean = false,
-    /** The note being extracted has gone to the cloud (Google AI Studio), not the phone's model or the rules. */
+    /** The note being extracted has gone to the cloud, not the phone's model or the rules. */
     val extractingInCloud: Boolean = false,
     val extractionProblem: AiExtraction? = null,
     val extractionStale: Boolean = false,
@@ -480,7 +480,7 @@ class NoteViewModel(
         extractionJob?.cancel()
         review.value = Review(source = source, busy = true)
         extractionJob = viewModelScope.launch {
-            if (extractNoteTasks.engineFor(rules) == AiEngine.Cloud) review.value = review.value.copy(inCloud = true)
+            if (extractNoteTasks.engineFor(rules) is AiEngine.Cloud) review.value = review.value.copy(inCloud = true)
             val result = extractNoteTasks(source, placeNames.value, rules)
             ensureActive()
             review.value = when (result) {

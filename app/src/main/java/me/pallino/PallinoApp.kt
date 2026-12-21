@@ -20,8 +20,11 @@ import me.pallino.data.ai.local.MlKitAiProvider
 import me.pallino.data.ai.local.PhotoJpeg
 import me.pallino.data.ai.local.FileLocalModelRepository
 import me.pallino.data.ai.local.KeystoreAiKeyVault
-import me.pallino.data.ai.remote.GeminiAiProvider
-import me.pallino.data.ai.remote.GoogleAiKeyRepository
+import me.pallino.data.ai.CloudAi
+import me.pallino.data.ai.remote.CheckedAiKeyRepository
+import me.pallino.data.ai.remote.CloudAiProvider
+import me.pallino.data.ai.remote.GeminiApi
+import me.pallino.data.ai.remote.MistralApi
 import me.pallino.data.ai.RoutingAiProvider
 import android.app.Application
 import me.pallino.data.legacy.LegacyImporter
@@ -106,17 +109,18 @@ open class PallinoApp : Application(), androidx.work.Configuration.Provider {
         val blobScheduler = WorkBlobScheduler(this)
         val blobs = CloudBlobRepository(session, HttpBlobApi(UrlConnectionByteTransport()), RoomBlobStore(data), attachments, capabilities, blobScheduler)
         val models = FileLocalModelRepository(File(noBackupFilesDir, "ai-models"))
-        val aiKeys = KeystoreAiKeyVault(this)
+        val aiVaults = CloudAi.entries.associateWith { KeystoreAiKeyVault(this, it) }
         // a model answering a long note takes longer than Pallino Cloud
         val aiTransport = UrlConnectionTransport(timeoutMs = 90_000)
+        val aiApis = mapOf(CloudAi.Google to GeminiApi(aiTransport), CloudAi.Mistral to MistralApi(aiTransport))
         val photoJpeg = PhotoJpeg(this)
         // photos on the phone go to ML Kit (Play builds), not to the language model
         val ai = RoutingAiProvider(
             onDevice = LiteRtAiProvider(models),
-            cloud = GeminiAiProvider(aiKeys, aiTransport) { uri -> photoJpeg(uri) },
+            cloud = aiApis.mapValues { (service, api) -> CloudAiProvider(service, aiVaults.getValue(service), api) { uri -> photoJpeg(uri) } },
             photosOnDevice = MlKitAiProvider(this),
         )
-        AppContainer(data, account, models, ai, GoogleAiKeyRepository(aiKeys, aiTransport), contentSync = contentSync, sharing = sharing, noteVersions = versions, scheduler = syncScheduler, push = push, network = NetworkMonitor(this).changes(), drafts = FileCaptureDraftRepository(File(noBackupFilesDir, "add-draft.json")),
+        AppContainer(data, account, models, ai, CheckedAiKeyRepository(aiVaults, aiApis), contentSync = contentSync, sharing = sharing, noteVersions = versions, scheduler = syncScheduler, push = push, network = NetworkMonitor(this).changes(), drafts = FileCaptureDraftRepository(File(noBackupFilesDir, "add-draft.json")),
             noteCursors = FileNoteCursorRepository(File(noBackupFilesDir, "note-cursors.json")),
             noteModes = FileNoteModeRepository(File(noBackupFilesDir, "note-modes.json")),
             foldedSpaces = FileFoldedSpacesRepository(File(noBackupFilesDir, "menu-folded-spaces.json")),
