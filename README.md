@@ -55,7 +55,7 @@ Pallino 0.27.0 on a Pixel 10a emulator (Android 17), light **Material You** them
 - **Notes**: Markdown with a live preview, checklists, formulas, diagrams, images, templates, archive and trash.
 - **Shared spaces**: invite people to a space with a link or a QR code, and assign them tasks.
 - **Optional AI**: extracts tasks from a note or a photo, with an on-device model or your own API key.
-- **Themes**: Pallino, Typewriter, Material You, Fireworks and Dracula, light and dark.
+- **Themes**: Pallino, Typewriter, Material You and Dracula, light and dark.
 - **Your data stays yours**: automatic backups and export to `.json`, `.md` and `.pallino`.
 
 The full guide, feature by feature, is in [docs/FEATURES.md](docs/FEATURES.md) (in Italian).

@@ -385,7 +385,7 @@ private fun HomeTaskRow(t: Task, space: Space, project: String?, late: Boolean, 
             Column(Modifier.weight(1f)) {
                 Text(t.title, color = Ink.Text, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                    SpaceIcon(space, on = false, WorkspaceInk.header, size = 12.dp, quiet = true)
+                    SpaceIcon(space, on = false, WorkspaceInk.header, size = 12.dp)
                     Text(
                         space.name + (project?.let { " / $it" } ?: ""), color = Ink.Muted, fontSize = 12.5.sp,
                         maxLines = 1, overflow = TextOverflow.Ellipsis,

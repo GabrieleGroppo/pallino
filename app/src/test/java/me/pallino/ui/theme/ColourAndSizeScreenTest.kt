@@ -30,11 +30,9 @@ import me.pallino.data.demoStore
 import me.pallino.data.local.RoomPersistence
 import me.pallino.data.settings.AppSettings
 import me.pallino.data.settings.AppTheme
-import me.pallino.data.settings.ColourMode
 import me.pallino.data.settings.NotesLayout
 import me.pallino.data.store
 import kotlinx.coroutines.runBlocking
-import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -46,8 +44,7 @@ import org.robolectric.annotation.GraphicsMode
 import java.io.File
 
 /**
- * Profile → Colour and Size in the real app, on the demo's data: what they change on Tasks, Notes and a note; and
- * Notes as a list (⋯ → Show as list).
+ * Profile → Theme in the real app, on the demo's data: what it changes; and Notes as a list (⋯ → Show as list).
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], qualifiers = "w412dp-h915dp")
@@ -56,11 +53,6 @@ class ColourAndSizeScreenTest {
     @get:Rule val rule = createEmptyComposeRule()
     private val app get() = ApplicationProvider.getApplicationContext<PallinoApp>()
     private var scenario: ActivityScenario<MainActivity>? = null
-
-    @After
-    fun backToDefaults() {
-        Appearance.colour = ColourMode.Default
-    }
 
     private fun withTheApp(test: (ActivityScenario<MainActivity>) -> Unit) {
         runBlocking { app.awaitOpen() }
@@ -125,44 +117,39 @@ class ColourAndSizeScreenTest {
         rule.onNodeWithContentDescription("Profile").performClick()
         // the last of the row, reached by scrolling it sideways
         pickTheme("Dracula")
-        saved { it.appTheme == AppTheme.Dracula && it.colour == ColourMode.Low }
+        saved { it.appTheme == AppTheme.Dracula }
         until { DisplayFamily == CodeFamily } // its titles in JetBrains Mono
     }
 
-    @Test fun profileChoosesFireworksForAllTheColours() = withTheApp {
+    @Test fun profileHasNoChoiceOfColourOrSizeAndNoFireworks() = withTheApp {
         onTasks()
-        assertEquals(ColourMode.Low, app.store.colour)
         rule.onNodeWithContentDescription("Home").performClick()
         described("Profile")
         rule.onNodeWithContentDescription("Profile").performClick()
-        shows("Fireworks")
-        // no choice of colour of its own any more: the theme is it
-        rule.onAllNodesWithText("Extra high").assertCountEquals(0)
-        pickTheme("Fireworks")
-        saved { it.appTheme == AppTheme.Fireworks && it.colour == ColourMode.Extra }
-        assertEquals("extra", app.store.settingsSnapshot()["colour"]) // for a version before themes took the colour
-        // one size only: no choice of it
-        rule.onAllNodesWithText("Size").assertCountEquals(0)
+        shows("Typewriter")
+        listOf("Fireworks", "Extra high", "Size").forEach { rule.onAllNodesWithText(it, substring = true).assertCountEquals(0) }
+        pickTheme("Typewriter")
+        saved { it.appTheme == AppTheme.Typewriter }
+        // for a version before themes took the colour
+        assertEquals("low", app.store.settingsSnapshot()["colour"])
+        assertEquals("true", app.store.settingsSnapshot()["lowColour"])
         shot("profile_choices")
         pickTheme("Pallino")
-        saved { it.colour == ColourMode.Low }
-        assertEquals("true", app.store.settingsSnapshot()["lowColour"])
+        saved { it.appTheme == AppTheme.Pallino }
     }
 
     @Test fun aFolderOpensItsProjectInTasksAndNotes() = withTheApp {
         onTasks()
-        choose { it.copy(appTheme = AppTheme.Fireworks) }
-        until { Appearance.colour == ColourMode.Extra }
         // the path is the page's title; the navigation bar alone says "Tasks"
         rule.onAllNodesWithText("University").onFirst().assertExists()
         rule.onAllNodesWithText("Tasks").assertCountEquals(1)
         rule.onNodeWithContentDescription("Folder Exams", substring = true).performClick()
         until { rule.onAllNodes(hasText("Exams") and isHeading()).fetchSemanticsNodes().size == 1 } // in the path, which is the title
-        shot("high_4_project")
+        shot("4_project")
         rule.onNodeWithText("Notes").performClick()
         described("Algorithms – midterm topics")
         rule.onAllNodes(hasText("Exams") and isHeading()).assertCountEquals(1)
-        shot("high_5_notes_project")
+        shot("5_notes_project")
     }
 
     @Test fun notesShowAsAListUnlessCardsAreChosenFromTheMoreMenu() = withTheApp {
@@ -177,7 +164,7 @@ class ColourAndSizeScreenTest {
         rule.waitUntil(10_000) { rule.onAllNodesWithText("Folders").fetchSemanticsNodes().isNotEmpty() }
         assertEquals(NotesLayout.List, app.store.notesLayout) // the default
         rule.waitForIdle()
-        shot("notes_list_low")
+        shot("notes_list")
         // the one written last first, with the same gap all along
         val density = app.resources.displayMetrics.density
         val library = rule.onNodeWithContentDescription("Library").fetchSemanticsNode().boundsInRoot
@@ -191,9 +178,6 @@ class ColourAndSizeScreenTest {
         rule.onAllNodesWithText("Today").assertCountEquals(2)
         rule.onAllNodesWithText("Pinned").assertCountEquals(0)
         rule.onAllNodesWithText("Others").assertCountEquals(0)
-        choose { it.copy(appTheme = AppTheme.Fireworks) }
-        until { Appearance.colour == ColourMode.Extra }
-        shot("notes_list_fireworks")
         rule.onNodeWithContentDescription("Thesis ideas").performClick()
         rule.waitUntil(10_000) { rule.notePageShown() }
         assertEquals(NotesLayout.List, app.store.notesLayout) // a note opened from the list leaves it a list
@@ -239,9 +223,9 @@ class ColourAndSizeScreenTest {
     @Test fun thePathsFieldTakesTheColourOfTheSpaceItIsIn() = withTheApp {
         onTasks()
         val university = app.store.spaces.first { it.id == UNIVERSITY }
-        for (theme in listOf(AppTheme.Fireworks, AppTheme.Pallino)) {
+        for (theme in listOf(AppTheme.Dracula, AppTheme.Pallino)) {
             choose { it.copy(appTheme = theme) }
-            until { (theme == AppTheme.Fireworks) == (Appearance.colour == ColourMode.Extra) }
+            until { Appearance.appTheme == theme }
             assertEquals(Integer.toHexString(university.container.toArgb()), Integer.toHexString(field()))
             // the field only: the bar around it is the theme's
             assertEquals(Integer.toHexString(WorkspaceInk.Toolbar.toArgb()), Integer.toHexString(pixel(3f, 4f)))
@@ -253,23 +237,16 @@ class ColourAndSizeScreenTest {
         assertEquals(Integer.toHexString(Ink.Chip.toArgb()), Integer.toHexString(field()))
     }
 
-    @Test fun eachColourOnTasksNotesAndANote() = withTheApp { scenario ->
+    @Test fun tasksNotesAndANote() = withTheApp { scenario ->
         onTasks()
-        for (colour in ColourMode.entries) {
-            choose { it.copy(appTheme = if (colour == ColourMode.Extra) AppTheme.Fireworks else AppTheme.Pallino) }
-            until { Appearance.colour == colour }
-            val name = colour.key
-            onTasks()
-            shot("${name}_1_tasks")
-            rule.onNodeWithText("Notes").performClick()
-            described("Thesis ideas")
-            shot("${name}_2_notes")
-            rule.onNodeWithContentDescription("Thesis ideas").performClick()
-            rule.waitUntil(10_000) { rule.notePageShown() }
-            shot("${name}_3_note")
-            scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
-            described("Thesis ideas")
-            rule.onNodeWithText("Tasks").performClick() // from Notes, only the navigation's
-        }
+        shot("1_tasks")
+        rule.onNodeWithText("Notes").performClick()
+        described("Thesis ideas")
+        shot("2_notes")
+        rule.onNodeWithContentDescription("Thesis ideas").performClick()
+        rule.waitUntil(10_000) { rule.notePageShown() }
+        shot("3_note")
+        scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        described("Thesis ideas")
     }
 }

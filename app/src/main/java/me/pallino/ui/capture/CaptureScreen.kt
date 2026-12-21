@@ -892,8 +892,8 @@ fun CaptureScreen(
                     ) {
                         PallinoLogo()
                         PallinoWordmark(
-                            color = if (Appearance.lowColour && !Appearance.dark) Brand.Brown else Color.White,
-                            dotColor = if (Appearance.lowColour) Brand.Beige else Color.White,
+                            color = if (Appearance.dark) Color.White else Brand.Brown,
+                            dotColor = Brand.Beige,
                         )
                     }
                     Spacer(Modifier.weight(1f))
@@ -1287,11 +1287,7 @@ fun CaptureScreen(
                             !listening && (canAdd || isNote) -> AppIcons.Send
                             else -> AppIcons.Mic
                         }
-                        Icon(icon, null, tint = when {
-                            listening && locked -> Color.White
-                            Appearance.lowColour -> h.onStrong
-                            else -> cur.main
-                        }.copy(alpha = if (isNote && !canAdd) 0.4f else 1f), modifier = Modifier.size(24.dp))
+                        Icon(icon, null, tint = (if (listening && locked) Color.White else h.onStrong).copy(alpha = if (isNote && !canAdd) 0.4f else 1f), modifier = Modifier.size(24.dp))
                     }
             }
         }

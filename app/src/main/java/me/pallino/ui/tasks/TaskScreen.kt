@@ -393,7 +393,7 @@ fun TaskScreen(
                         .padding(top = 2.dp)
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(18.dp))
-                        .background(nc.cardBrush)
+                        .background(nc.cardBg)
                         .clickable(onClickLabel = "Open note") { onOpenNote(note.id) }
                         .padding(14.dp),
                     verticalAlignment = Alignment.CenterVertically,

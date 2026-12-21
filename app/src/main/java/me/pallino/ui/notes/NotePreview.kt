@@ -161,7 +161,7 @@ private fun rememberRead(body: String): Read? =
     else produceState<Read?>(null, body) { value = withContext(Dispatchers.Default) { read(body) } }.value
 
 /**
- * A note rendered on a header ([h]: a space colour, or grey in low colour), with tappable to-dos and links; the line
+ * A note rendered on a header ([h]: the grey of a header), with tappable to-dos and links; the line
  * [titleLine], the heading the title above it is taken from, isn't shown again. [scrollable], it is a lazy list: only
  * the blocks in sight are made, and their formulas measured. All its formulas share one measurer.
  */

@@ -17,7 +17,6 @@ import me.pallino.logic.DayFilter
 import me.pallino.logic.NO_PROJECT
 import me.pallino.logic.TaskFilters
 import me.pallino.logic.extractTasks
-import me.pallino.data.settings.ColourMode
 import me.pallino.data.settings.NoteFont
 import me.pallino.data.settings.NotesLayout
 import me.pallino.data.calendar.CalendarId
@@ -292,9 +291,6 @@ class PersistenceTest {
             assertEquals(NoteFont.Theme, a.noteFont)
             assertEquals(AppTheme.Pallino, a.appTheme)
             a.theme = ThemeMode.Dark
-            assertEquals(ColourMode.Low, a.colour) // low colour unless the theme is Fireworks
-            a.appTheme = AppTheme.Fireworks
-            assertEquals(ColourMode.Extra, a.colour)
             assertEquals(NotesLayout.List, a.notesLayout)
             a.notesLayout = NotesLayout.Grid
             assertTrue(a.timelineCalendars.isEmpty())
@@ -305,10 +301,8 @@ class PersistenceTest {
             a.appTheme = AppTheme.MaterialYou
             a.noteFont = NoteFont.Literata
             Appearance.theme = ThemeMode.System // as if the app had been closed
-            Appearance.colour = ColourMode.Low
             val b = editor(db())
             assertEquals(ThemeMode.Dark, b.theme)
-            assertEquals(ColourMode.Low, b.colour) // Material You, chosen after Fireworks
             assertEquals("dark", b.settingsSnapshot()["theme"]) // so it's in the backup too
             assertEquals("low", b.settingsSnapshot()["colour"]) // what a version before themes took the colour reads
             assertEquals("true", b.settingsSnapshot()["lowColour"])
@@ -326,7 +320,6 @@ class PersistenceTest {
             assertEquals("literata", b.settingsSnapshot()["noteFont"])
             b.eraseAll()
             assertEquals(ThemeMode.System, b.theme)
-            assertEquals(ColourMode.Low, b.colour)
             assertEquals(NotesLayout.List, b.notesLayout)
             assertTrue(b.timelineCalendars.isEmpty())
             assertFalse(b.othersTasks)
@@ -334,7 +327,6 @@ class PersistenceTest {
             assertEquals(NoteFont.Theme, b.noteFont)
         } finally {
             Appearance.theme = ThemeMode.System
-            Appearance.colour = ColourMode.Low
         }
     }
 
