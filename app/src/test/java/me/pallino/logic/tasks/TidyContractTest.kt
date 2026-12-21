@@ -38,7 +38,7 @@ class TidyContractTest {
             val parse = TaskParse(written, places, now)
             val task = parse.toTask(SpaceId("Personal"))
             val rules = Tidied.readingOf(task).copy(space = task.space.value, project = parse.projectToken)
-            val request = TaskTidyRequest(written, rules, now, ZoneId.of("Europe/Rome"), places, spaces = spaces)
+            val request = TaskTidyRequest(written, rules, now, ZoneId.of("Europe/Rome"), spaces = spaces)
             val raw = c.getValue("answer").toString()
             if (c.getValue("preview") == JsonNull) {
                 val error = assertThrows(name, RuntimeException::class.java) { TaskTidyProtocol.parse(raw, request) }

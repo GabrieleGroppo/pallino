@@ -47,7 +47,7 @@ typealias Proposed = me.pallino.data.tasks.Proposed
  * priority ("Call Luca tomorrow", "- book the room !!"). An item under another one becomes
  * its subtask, when that one is proposed too. Runs on the phone with the task language.
  */
-fun extractTasks(note: Note, existing: List<Task>, places: List<String> = emptyList(), dayParts: DayParts = DayParts(), now: java.time.LocalDateTime = java.time.LocalDateTime.now()): List<Proposed> {
+fun extractTasks(note: Note, existing: List<Task>, dayParts: DayParts = DayParts(), now: java.time.LocalDateTime = java.time.LocalDateTime.now()): List<Proposed> {
     if (note.isTemplate) return emptyList()
     val linked = LinkedTasks(note, existing) { it.lowercase() }
     val seen = mutableSetOf<String>()
@@ -71,13 +71,13 @@ fun extractTasks(note: Note, existing: List<Task>, places: List<String> = emptyL
                     ?: numberedLineRe.matchEntire(line)?.groupValues?.get(3)
                     ?: quoteLineRe.matchEntire(line)?.groupValues?.get(2)?.takeUnless { it.trim().startsWith("[!") }
                     ?: line
-                val p = TaskParse(content, places, now = now, dayParts = dayParts)
+                val p = TaskParse(content, now = now, dayParts = dayParts)
                 if (p.dateSet || p.prio != null || p.deadlineSet) content else null
             }
         }
         // the line as written is the task's words in the note
         val words = line.trim()
-        val parsed = text?.let(::plainText)?.takeIf { it.isNotBlank() }?.let { TaskParse(it, places, now = now, dayParts = dayParts) }
+        val parsed = text?.let(::plainText)?.takeIf { it.isNotBlank() }?.let { TaskParse(it, now = now, dayParts = dayParts) }
         val task = parsed?.toTask(note.space)?.copy(noteId = note.id, source = words)
         val match = task?.let { linked.match(it.title, words) }
         if (task == null || match != null || !seen.add(task.title.lowercase())) {

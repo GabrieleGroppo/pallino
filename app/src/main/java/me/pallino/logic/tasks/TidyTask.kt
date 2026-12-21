@@ -71,10 +71,9 @@ class TidyTask(
 
     /**
      * [written] tidied, given [rules]: the task the rules of Add read in it (as [me.pallino.logic.TaskParse]
-     * gives it, or as saved). [places] are the known ones, which the AI may name; [projectToken], the project written
-     * with "&" that isn't made yet.
+     * gives it, or as saved). [projectToken] is the project written with "&" that isn't made yet.
      */
-    suspend operator fun invoke(written: String, rules: Task, places: List<String> = emptyList(), projectToken: String? = null): TidyResult {
+    suspend operator fun invoke(written: String, rules: Task, projectToken: String? = null): TidyResult {
         val provider = ai ?: return TidyResult.Problem(AiTidy.Unavailable)
         if (written.isBlank()) return TidyResult.Problem(AiTidy.InvalidResponse)
         val preferences = settings.getSettings()
@@ -89,7 +88,7 @@ class TidyTask(
         )
         val known = allSpaces.map { s -> TidySpace(s.name, s.prompt, allProjects.filter { it.space == s.id }.map { it.name }) }
         val parts = preferences.dayParts
-        val request = TaskTidyRequest(written, reading, now, clock.zone, places, parts.morning, parts.afternoon, parts.evening, known)
+        val request = TaskTidyRequest(written, reading, now, clock.zone, parts.morning, parts.afternoon, parts.evening, known)
         return when (val result = provider.tidyTask(engine, request)) {
             is AiTidy.Success -> {
                 val answer = result.reading

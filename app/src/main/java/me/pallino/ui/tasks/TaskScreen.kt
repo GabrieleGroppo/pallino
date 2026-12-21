@@ -473,7 +473,6 @@ fun TaskScreen(
         TaskEditor(
             task = t,
             projects = state.projects,
-            places = state.placeNames,
             onSave = {
                 onAction(TaskAction.Saved(it))
                 editing = false

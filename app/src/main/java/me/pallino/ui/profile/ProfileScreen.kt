@@ -1,5 +1,6 @@
 package me.pallino.ui.profile
 
+import me.pallino.data.Backup
 import me.pallino.data.settings.AppTheme
 import me.pallino.ui.pageSheet
 import me.pallino.ui.common.rememberCollapsingHeaderState
@@ -46,14 +47,10 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import android.text.format.DateFormat
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Icon
@@ -79,18 +76,13 @@ import kotlinx.coroutines.withContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -99,7 +91,6 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import me.pallino.notify.Notifier
 import java.time.LocalTime
 import me.pallino.notify.ReminderAlarms
-import me.pallino.data.Backup
 import me.pallino.data.SwipeAction
 import me.pallino.logic.dictationLanguage
 import me.pallino.logic.dictationLanguages
@@ -107,7 +98,6 @@ import me.pallino.logic.speechLanguageName
 import me.pallino.voice.phoneLocales
 import me.pallino.data.ThemeMode
 import me.pallino.data.settings.NoteFont
-import me.pallino.data.Place
 import me.pallino.data.SpaceId
 import me.pallino.data.account.CloudAccount
 import me.pallino.data.settings.AppSettings
@@ -299,10 +289,6 @@ fun ProfileScreen(
                 Icon(AppIcons.Plus, null, tint = newSpaceColor, modifier = Modifier.size(18.dp))
                 Text("New space", color = newSpaceColor, fontSize = 16.sp, fontWeight = FontWeight.Medium)
             }
-
-            Spacer(Modifier.height(8.dp))
-            Section("Known locations")
-            KnownLocations(state.places, viewModel::onAction)
 
             Spacer(Modifier.height(8.dp))
             Section("Reminders")
@@ -514,7 +500,7 @@ fun ProfileScreen(
                 if (state.trash.isEmpty()) "Empty. What you delete stays 30 days, to put it back"
                 else "${state.trash.size} deleted " + (if (state.trash.size == 1) "thing" else "things") + ", each kept 30 days",
             ) { showTrash = true }
-            ActionRow(AppIcons.Trash, "Erase all data", "Deletes everything on this phone: tasks, notes, spaces, projects, places and preferences", danger = true) {
+            ActionRow(AppIcons.Trash, "Erase all data", "Deletes everything on this phone: tasks, notes, spaces, projects and preferences", danger = true) {
                 confirmErase = true
             }
 
@@ -631,85 +617,6 @@ fun ProfileScreen(
                 TextButton(onClick = { viewModel.onAction(ProfileAction.BackupConfirmed) }) { Text(if (restoring) "Restore" else "Import") }
             },
             dismissButton = { TextButton(onClick = { viewModel.onAction(ProfileAction.BackupDismissed) }) { Text("Cancel") } },
-        )
-    }
-}
-
-/**
- * Places the user goes often. "at Main library" in a task is then recognised as a whole, and the task editor
- * offers them as choices.
- */
-@Composable
-private fun KnownLocations(places: List<Place>, onAction: (ProfileAction) -> Unit) {
-    var newPlace by remember { mutableStateOf("") }
-    var renaming by remember { mutableStateOf<Place?>(null) }
-    fun add() {
-        val n = newPlace.trim()
-        if (n.isEmpty()) return
-        onAction(ProfileAction.PlaceAdded(n))
-        newPlace = ""
-    }
-    Text(
-        "Write “at ${places.firstOrNull()?.name ?: "Main library"}” in a task and Pallino knows the place, even with more than one word.",
-        color = Ink.Muted, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(horizontal = 4.dp),
-    )
-    places.forEach { p ->
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(16.dp))
-                .background(Ink.Chip)
-                .clickable(onClickLabel = "Rename ${p.name}") { renaming = p }
-                .padding(start = 14.dp, end = 4.dp, top = 2.dp, bottom = 2.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Icon(AppIcons.Place, null, tint = Ink.Text, modifier = Modifier.size(20.dp))
-            Text(p.name, color = Ink.Text, fontSize = 16.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
-            RoundIconButton(AppIcons.Trash, "Remove ${p.name}", { onAction(ProfileAction.PlaceDeleted(p.id)) }, background = Color.Transparent, tint = Ink.Muted)
-        }
-    }
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .border(1.dp, Ink.Line, RoundedCornerShape(16.dp))
-            .padding(start = 14.dp, end = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        Icon(AppIcons.Plus, null, tint = Ink.Muted, modifier = Modifier.size(18.dp))
-        BasicTextField(
-            value = newPlace,
-            onValueChange = { newPlace = it },
-            singleLine = true,
-            textStyle = TextStyle(color = Ink.Text, fontSize = 16.sp),
-            cursorBrush = SolidColor(Ink.Text),
-            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
-            keyboardActions = KeyboardActions(onDone = { add() }),
-            modifier = Modifier.weight(1f).padding(vertical = 16.dp).semantics { contentDescription = "New known location" },
-            decorationBox = { inner ->
-                Box {
-                    if (newPlace.isEmpty()) Text("Add a place", color = Ink.Faint, fontSize = 16.sp)
-                    inner()
-                }
-            },
-        )
-        if (newPlace.isNotBlank()) RoundIconButton(AppIcons.Plus, "Add place", { add() }, size = 40.dp, iconSize = 18.dp, background = Ink.Accent, tint = Ink.OnAccent)
-    }
-    renaming?.let { p ->
-        var text by remember(p.id) { mutableStateOf(p.name) }
-        AlertDialog(
-            onDismissRequest = { renaming = null },
-            title = { Text("Rename place") },
-            text = { OutlinedTextField(value = text, onValueChange = { text = it }, singleLine = true, modifier = Modifier.fillMaxWidth()) },
-            confirmButton = {
-                TextButton(onClick = {
-                    onAction(ProfileAction.PlaceRenamed(p.id, text))
-                    renaming = null
-                }) { Text("Save") }
-            },
-            dismissButton = { TextButton(onClick = { renaming = null }) { Text("Cancel") } },
         )
     }
 }

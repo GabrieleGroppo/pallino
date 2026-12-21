@@ -432,13 +432,12 @@ fun CaptureScreen(
     val showKb = WindowInsets.isImeVisible && (taskFocused || bodyFocused) && !listening
     val haptic = LocalHapticFeedback.current
 
-    val placeNames = ui.placeNames
     val dayParts = ui.preferences.dayParts
     val context = LocalContext.current
     // several tasks heard at once: picked on a sheet before they're added
     var heardTasks by remember { mutableStateOf<List<String>?>(null) }
-    val parse = remember(isNote, text, body, placeNames, dayParts) {
-        TaskParse(if (isNote) body.trim() else text, placeNames, dayParts = dayParts)
+    val parse = remember(isNote, text, body, dayParts) {
+        TaskParse(if (isNote) body.trim() else text, dayParts = dayParts)
     }
     val projectsHere = ui.projects
     // the project on the tile, for a task too: Add opened from a project starts in it
@@ -673,22 +672,9 @@ fun CaptureScreen(
         state.text = TextFieldValue(before + after, TextRange(before.length))
         typedDone()
     }
-    // "at …" being typed in a task: the known locations it could be
+    // "at …" being typed in a task
     val typingPlace = if (isNote || typingProject != null) null else activeField?.let { f ->
         if (inReminderAtCursor(f.text, f.selection.end)) null else placeAtCursor(f.text, f.selection.end)
-    }
-    // right after "at " every known location fits; then the ones starting with what is typed
-    val placeSuggestions = typingPlace?.let { part ->
-        placeNames.filter { it.startsWith(part.trimStart(), ignoreCase = true) && !it.equals(part.trim(), true) }
-    }.orEmpty()
-    fun completePlace(name: String) {
-        val f = activeField ?: return
-        val part = typingPlace ?: return
-        val cut = f.selection.end
-        val before = f.text.substring(0, cut).dropLast(part.length) + name + " "
-        val after = f.text.substring(cut).trimStart()
-        state.text = TextFieldValue(before + after, TextRange(before.length))
-        typedDone()
     }
     // "~…" being typed in a task: how long it takes
     val typingDuration = if (isNote || typingProject != null) null else activeField?.let { durationTokenAtCursor(it.text, it.selection.end) }
@@ -749,7 +735,6 @@ fun CaptureScreen(
     val typedShortcut = when {
         typingProject != null -> null
         personOptions.isNotEmpty() -> Shortcut.Person
-        placeSuggestions.isNotEmpty() -> Shortcut.Place
         typingDuration != null -> Shortcut.Duration
         typingReminder != null -> Shortcut.Reminder
         typingTag != null -> Shortcut.Tags
@@ -1119,20 +1104,6 @@ fun CaptureScreen(
                     }
                 }
             }
-            // writing "at …": the known locations that match
-            placeSuggestions.isNotEmpty() -> {
-                {
-                    SuggestionRow("Place") {
-                        placeSuggestions.forEach { p ->
-                            Pill(onClick = { completePlace(p) }, background = cur.container, startPad = 12.dp, endPad = 14.dp,
-                                modifier = Modifier.semantics { contentDescription = "Place $p" }) {
-                                Icon(AppIcons.Place, null, tint = cur.ink, modifier = Modifier.size(18.dp))
-                                Text(p, color = cur.ink, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1)
-                            }
-                        }
-                    }
-                }
-            }
             // writing "~…": how long it takes
             typingDuration != null -> {
                 {
@@ -1184,9 +1155,9 @@ fun CaptureScreen(
                     SuggestionRow("Tags") { PanelChip("New #$t", AppIcons.Plus, false, cur, chip = true) { completeTag(t) } }
                 }
             }
-            // writing after the "@" or "at" of the bar's choices, and none fits
-            barPanel == Shortcut.Person && typingPerson != null || barPanel == Shortcut.Place && typingPlace != null -> {
-                { SuggestionRow(if (barPanel == Shortcut.Person) "Person" else "Place") { Text("None fits: keep typing", color = Ink.Faint, fontSize = 13.sp) } }
+            // writing after the "@" of the bar's choices, and none fits
+            barPanel == Shortcut.Person && typingPerson != null -> {
+                { SuggestionRow("Person") { Text("None fits: keep typing", color = Ink.Faint, fontSize = 13.sp) } }
             }
             else -> null
         }
@@ -1333,7 +1304,6 @@ fun CaptureScreen(
         HeardTasksSheet(
             tasks = tasks,
             cur = cur,
-            places = placeNames,
             dayParts = dayParts,
             onDismiss = { heardTasks = null },
             onKeepOne = {
@@ -1494,7 +1464,6 @@ private fun ListeningView(locked: Boolean, finishing: Boolean, heard: String, h:
 private fun HeardTasksSheet(
     tasks: List<String>,
     cur: Space,
-    places: List<String>,
     dayParts: DayParts,
     onDismiss: () -> Unit,
     onKeepOne: () -> Unit,
@@ -1529,7 +1498,7 @@ private fun HeardTasksSheet(
             Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 tasks.forEachIndexed { i, said ->
                     val on = i !in skipped
-                    val t = remember(said, places, dayParts) { TaskParse(said, places, dayParts = dayParts) }
+                    val t = remember(said, dayParts) { TaskParse(said, dayParts = dayParts) }
                     Row(
                         Modifier
                             .fillMaxWidth()

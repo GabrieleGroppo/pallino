@@ -9,7 +9,6 @@ import me.pallino.data.account.CloudError
 import me.pallino.data.account.CloudProfile
 import me.pallino.data.account.CloudResult
 import me.pallino.data.notes.NoteRepository
-import me.pallino.data.places.PlaceRepository
 import me.pallino.data.projects.ProjectRepository
 import me.pallino.data.transfer.ImportResult
 import me.pallino.data.transfer.TransferRepository
@@ -190,18 +189,6 @@ class FakeProjectRepository(projects: List<Project> = emptyList()) : ProjectRepo
         return true
     }
     override suspend fun delete(id: ProjectId): Long? { projects.value = projects.value.filterNot { it.id == id }; return 1L }
-}
-
-class FakePlaceRepository(places: List<Place> = emptyList()) : PlaceRepository {
-    val places = MutableStateFlow(places)
-    override fun observePlaces() = places
-    override suspend fun add(name: String): Boolean {
-        if (name.isBlank() || places.value.any { it.name.equals(name.trim(), true) }) return false
-        places.value += Place(PlaceId.new(), name.trim())
-        return true
-    }
-    override suspend fun rename(id: PlaceId, name: String) { places.value = places.value.map { if (it.id == id) it.copy(name = name) else it } }
-    override suspend fun delete(id: PlaceId) { places.value = places.value.filterNot { it.id == id } }
 }
 
 class FakeTrashRepository : TrashRepository {

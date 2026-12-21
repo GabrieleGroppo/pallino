@@ -15,8 +15,6 @@ import me.pallino.logic.account.SyncProfile
 import me.pallino.logic.transfer.EraseThisPhone
 import me.pallino.data.notes.NoteRepository
 import me.pallino.data.notes.local.RoomNoteRepository
-import me.pallino.data.places.PlaceRepository
-import me.pallino.data.places.local.RoomPlaceRepository
 import me.pallino.data.projects.ProjectRepository
 import me.pallino.data.projects.local.RoomProjectRepository
 import me.pallino.data.settings.SettingsRepository
@@ -99,7 +97,6 @@ class AppContainer(
     val spaces: SpaceRepository = RoomSpaceRepository(data)
     val spaceConflicts: SpaceConflictRepository = RoomSpaceConflictRepository(data)
     val projects: ProjectRepository = RoomProjectRepository(data)
-    val places: PlaceRepository = RoomPlaceRepository(data)
     val trash: TrashRepository = RoomTrashRepository(data)
     val settings: SettingsRepository = RoomSettingsRepository(data)
     val transfer: TransferRepository = RoomTransferRepository(data)

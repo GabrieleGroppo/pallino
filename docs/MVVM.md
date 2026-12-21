@@ -584,7 +584,7 @@ chiave reale: le quattro proposte della nota "AI tes" (tag #franco e #salute) li
 - *Edit proposal* apre `TaskEditor` (lo stesso della pagina della task) in un `Dialog` a tutto schermo sopra il
   foglio, con il solo spazio della nota e senza progetti (il progetto è quello della nota, imposto da `addProposed`);
   il salvataggio passa da `NoteAction.ProposalEdited`, che il ViewModel accetta solo con stesso id, nota e spazio.
-  `NoteUiState.placeNames` porta i luoghi noti all'editor.
+  I luoghi noti non ci sono più (21 dicembre 2026): via `PlaceRepository` e `placeNames`; tabella `places` e backup restano.
 - La relazione task/sottotask passa sulla scheda (`ParentChoice`: *Make it a subtask* / *Subtask of …*, solo se c'è
   una scelta); tolto il vecchio `ProposalEditor` con i campi di testo per le date.
 

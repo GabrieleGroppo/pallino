@@ -17,7 +17,6 @@ import me.pallino.data.notes.NoteCursor
 import me.pallino.data.notes.NoteCursorRepository
 import me.pallino.data.notes.NoteMode
 import me.pallino.data.notes.NoteModeRepository
-import me.pallino.data.places.PlaceRepository
 import me.pallino.data.projects.ProjectRepository
 import me.pallino.data.spaces.SpaceRepository
 import me.pallino.data.tasks.TaskRepository
@@ -112,8 +111,6 @@ data class NoteUiState(
     val extractingInCloud: Boolean = false,
     val extractionProblem: AiExtraction? = null,
     val extractionStale: Boolean = false,
-    /** The known places, for the location of a proposed task. */
-    val placeNames: List<String> = emptyList(),
     /** The name the saved text gives: shown in an emptied name field, as the name the note will take. */
     val titleFromText: String = "",
     /**
@@ -187,7 +184,6 @@ class NoteViewModel(
     private val tasks: TaskRepository,
     spaces: SpaceRepository,
     private val projects: ProjectRepository,
-    places: PlaceRepository,
     private val settings: SettingsRepository,
     private val trash: TrashRepository,
     private val messages: Messages,
@@ -213,7 +209,6 @@ class NoteViewModel(
     )
     private val review = MutableStateFlow(Review())
     private var extractionJob: Job? = null
-    private val placeNames = MutableStateFlow<List<String>>(emptyList())
 
     /** What is written and not saved yet: the text (the name follows it, when it is taken from it). */
     private data class Draft(val body: String)
@@ -232,7 +227,6 @@ class NoteViewModel(
     private val chosen = MutableStateFlow(if (modes == null) Chosen(null) else null)
 
     init {
-        viewModelScope.launch { places.observePlaces().collect { list -> placeNames.value = list.map { it.name } } }
         // one save after a pause in writing, however many keys
         viewModelScope.launch { draft.filterNotNull().debounce(SAVE_PAUSE_MS).collect { saveDraft() } }
         viewModelScope.launch { cursors?.read(id)?.let { kept -> if (cursor.value == null && lastCursor == null) cursor.value = kept } }
@@ -276,9 +270,9 @@ class NoteViewModel(
         .flowOn(compute)
         .onStart { emit(null) }
 
-    /** What the page shows besides the note: Extract tasks' review, the places, the similar notes, the templates. */
+    /** What the page shows besides the note: Extract tasks' review, the similar notes, the templates. */
     private data class Around(
-        val review: Review, val places: List<String>, val similar: List<Pair<Note, Double>>, val templates: List<Note>,
+        val review: Review, val similar: List<Pair<Note, Double>>, val templates: List<Note>,
         val longText: FromText?, val pictures: Map<String, Picture> = emptyMap(), val cursor: NoteCursor? = null,
         val tags: List<String> = emptyList(), val chosen: Chosen? = null, val onHome: Boolean = false,
     )
@@ -311,7 +305,7 @@ class NoteViewModel(
         .onStart { emit(emptyList()) }
 
     private val around = combine(
-        combine(review, placeNames, similar, notes.observeTemplates().map { all -> all.filter { it.id != id } }, longText, ::Around),
+        combine(review, similar, notes.observeTemplates().map { all -> all.filter { it.id != id } }, longText, ::Around),
         pictures,
         cursor,
         spaceTags,
@@ -321,13 +315,13 @@ class NoteViewModel(
     val uiState: StateFlow<NoteUiState> = combine(
         theNote, tasks.observeTasks(), spaces.observeSpaces(), projects.observeProjects(), around,
     ) { note, taskItems, spaceList, projectList, a ->
-        val (proposed, knownPlaces, alike, templates, long) = a
+        val (proposed, alike, templates, long) = a
         if (note == null) NoteUiState(isLoading = false) else NoteUiState(
             isLoading = false, note = note, space = spaceList.firstOrNull { it.id == note.space }, spaces = spaceList,
             projects = projectList.filter { it.space == note.space }, allProjects = projectList, linkedTasks = taskItems.count { it.noteId == id },
             similar = alike, templates = templates, tags = a.tags, candidates = proposed.proposals,
             extracting = proposed.busy, extractingInCloud = proposed.busy && proposed.inCloud, extractionProblem = proposed.problem,
-            extractionStale = proposed.source != null && proposed.source != note, placeNames = knownPlaces, pictures = a.pictures,
+            extractionStale = proposed.source != null && proposed.source != note, pictures = a.pictures,
             // with no mode chosen for it, a note opens written in, rendered as it is typed
             cursor = a.cursor, mode = a.chosen?.let { it.mode ?: NoteMode(locked = false) }, onHome = a.onHome,
         ).withText(note, long?.takeIf { it.note == note } ?: if (note.body.length <= READ_APART_CHARS) fromText(note) else null)
@@ -481,7 +475,7 @@ class NoteViewModel(
         review.value = Review(source = source, busy = true)
         extractionJob = viewModelScope.launch {
             if (extractNoteTasks.engineFor(rules) is AiEngine.Cloud) review.value = review.value.copy(inCloud = true)
-            val result = extractNoteTasks(source, placeNames.value, rules)
+            val result = extractNoteTasks(source, rules)
             ensureActive()
             review.value = when (result) {
                 is NoteExtraction.Ready -> Review(source, result.proposals)
@@ -549,7 +543,7 @@ class NoteViewModel(
         val parts = settings.getSettings().dayParts
         val now = LocalDateTime.now(clock)
         val made = lines.associate { l ->
-            val parse = TaskParse(plainText(l.words), placeNames.value, now, parts)
+            val parse = TaskParse(plainText(l.words), now = now, dayParts = parts)
             val parsed = parse.toTask(n.space)
             // the note's space, project and tags, after the line's own tags
             val task = parsed.copy(
@@ -591,7 +585,7 @@ class NoteViewModel(
         fun factory(container: AppContainer, id: NoteId, compute: CoroutineDispatcher = Dispatchers.Default) = viewModelFactory {
             initializer {
                 NoteViewModel(
-                    id, container.notes, container.tasks, container.spaces, container.projects, container.places, container.settings,
+                    id, container.notes, container.tasks, container.spaces, container.projects, container.settings,
                     container.trash,
                     container.messages, container.appScope, container.extractNoteTasks, compute, container.attachments, container.blobs,
                     container.readPhotoText, container.noteCursors, container.noteModes, container.clock,

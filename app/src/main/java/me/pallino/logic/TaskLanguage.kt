@@ -31,8 +31,8 @@ fun placeAtCursor(text: String, cursor: Int): String? =
     PLACE_AT_CURSOR.find(text.substring(0, cursor.coerceIn(0, text.length)))?.groupValues?.get(1)
 
 /**
- * Whether the cursor is in the first words after a ";" (";fri at "): an "at" there is the reminder's time, so
- * no known locations are offered for it.
+ * Whether the cursor is in the first words after a ";" (";fri at "): an "at" there is the reminder's time,
+ * not a place.
  */
 fun inReminderAtCursor(text: String, cursor: Int): Boolean =
     REMINDER_AT_CURSOR.containsMatchIn(text.substring(0, cursor.coerceIn(0, text.length)))

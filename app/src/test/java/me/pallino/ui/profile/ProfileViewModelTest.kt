@@ -42,7 +42,6 @@ class ProfileViewModelTest {
         val notes = FakeNoteRepository(listOf(Note(NoteId("a"), UNIVERSITY, "Thesis", "")))
         val spaces = FakeSpaceRepository(listOf(Space("University", id = UNIVERSITY), Space("Personal", id = PERSONAL)))
         val projects = FakeProjectRepository(listOf(Project(ProjectId("p"), UNIVERSITY, "Thesis")))
-        val places = FakePlaceRepository()
         val trash = FakeTrashRepository()
         val settings = FakeSettingsRepository().apply { settings.value = AppSettings(firstName = "Ada", currentSpace = PERSONAL) }
         val transfer = FakeTransferRepository()
@@ -62,7 +61,7 @@ class ProfileViewModelTest {
     private fun TestScope.model(r: Repositories, aiKeys: AiKeyRepository? = null, calendars: FakeCalendarRepository? = null): ProfileViewModel {
         messages = Messages(backgroundScope)
         val model = ProfileViewModel(
-            r.tasks, r.notes, r.spaces, r.projects, r.places, r.trash, r.settings, r.transfer, messages, backgroundScope, r.account,
+            r.tasks, r.notes, r.spaces, r.projects, r.trash, r.settings, r.transfer, messages, backgroundScope, r.account,
             SyncProfile(r.account, r.settings), "http://10.0.2.2:8080", aiKeys = aiKeys, calendars = calendars,
         )
         models.put("profile", model)
@@ -116,16 +115,6 @@ class ProfileViewModelTest {
         runCurrent()
         assertEquals(ThemeMode.Dark, model.uiState.value.settings.theme)
         assertEquals("AL", model.uiState.value.settings.initials)
-    }
-
-    @Test fun aPlaceAlreadyThereIsSaid() = runTest {
-        val model = model(Repositories())
-        model.onAction(ProfileAction.PlaceAdded(" Library "))
-        runCurrent()
-        model.onAction(ProfileAction.PlaceAdded("library"))
-        runCurrent()
-        assertEquals(listOf("Library"), model.uiState.value.places.map { it.name })
-        assertEquals("“library” is already there", messages.current.value?.text)
     }
 
     @Test fun anImportedBackupWaitsToBeConfirmedThenIsAdded() = runTest {

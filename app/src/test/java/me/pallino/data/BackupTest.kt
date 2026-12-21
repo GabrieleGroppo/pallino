@@ -96,7 +96,6 @@ class BackupTest {
         val work = a.addSpace("Work", 5)
         a.updateSpace(work, spaceFor(work).copy(prompt = "Clients first"))
         val clients = a.addProject(work, "Clients")
-        a.addPlace("Office")
         val sub = a.addSubtask(a.tasks.first { it.parentId == null }.id, Task(tid(0), sid(0), "Child", day = inDays(0), reminders = listOf(Reminder.Before(10))))!!
         val list = a.addNote(Note(NoteId(""), sid(0), "Shopping", "- milk\n- bread"))
         val text = Backup.write(a)
@@ -119,7 +118,7 @@ class BackupTest {
         assertFalse(reopened.pullForPath)
         assertEquals("Clients first", spaceFor(work).prompt)
         assertEquals(clients, reopened.project(clients.id))
-        assertEquals(demoPlaces().map { it.name } + "Office", reopened.placeNames)
+        assertEquals(demoPlaces(), reopened.places) // the known locations of earlier versions: only carried
         assertEquals(PROJECT_EXAMS, reopened.task(tid(4))!!.projectId)
         assertEquals(null, reopened.task(tid(8))!!.day) // a task with no date
         assertEquals(PROJECT_THESIS, reopened.note(NOTE_THESIS)!!.projectId)

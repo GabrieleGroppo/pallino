@@ -2,7 +2,6 @@ package me.pallino.ui.notes
 
 import androidx.lifecycle.ViewModelStore
 import me.pallino.data.settings.HomeShortcut
-import me.pallino.data.FakePlaceRepository
 import me.pallino.data.FakeProjectRepository
 import me.pallino.data.FakeSettingsRepository
 import me.pallino.data.FakeSpaceRepository
@@ -64,7 +63,7 @@ class NoteViewModelTest {
         notes: NoteRepository, tasks: FakeTaskRepository = FakeTaskRepository(), compute: TestDispatcher, settings: FakeSettingsRepository = FakeSettingsRepository(),
     ): NoteViewModel {
         val model = NoteViewModel(dinner.id, notes, tasks, FakeSpaceRepository(listOf(Space("Personal", id = PERSONAL), Space("University", id = UNIVERSITY))),
-            FakeProjectRepository(), FakePlaceRepository(), settings, FakeTrashRepository(), Messages(backgroundScope), backgroundScope,
+            FakeProjectRepository(), settings, FakeTrashRepository(), Messages(backgroundScope), backgroundScope,
             ExtractNoteTasks(settings, tasks, null, Clock.systemUTC()), compute)
         store.put("note", model)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { model.uiState.collect {} }

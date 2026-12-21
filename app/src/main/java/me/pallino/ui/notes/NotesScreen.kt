@@ -1516,7 +1516,6 @@ fun NoteDetailScreen(
                 TaskEditor(
                     task = editingTask,
                     projects = state.allProjects,
-                    places = state.placeNames,
                     onSave = {
                         onAction(NoteAction.TaskEdited(it))
                         taskEditing = null

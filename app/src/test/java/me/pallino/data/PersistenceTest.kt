@@ -368,13 +368,10 @@ class PersistenceTest {
     }
 
     @Test
-    fun knownLocationsSurviveARestart() {
-        val a = demoStore(db())
-        assertEquals(demoPlaces().map { it.name }, a.placeNames)
-        assertTrue(a.addPlace("Gym"))
-        assertFalse(a.addPlace("gym")) // already there
-        a.renamePlace(a.places.first { it.name == "Home" }.id, "Home, Milan")
-        a.deletePlace(a.places.first { it.name == "Campus" }.id)
-        assertEquals(listOf("Home, Milan", "Main library", "Gym"), editor(db()).placeNames)
+    fun theKnownLocationsOfEarlierVersionsAreKept() {
+        demoStore(db())
+        val reopened = editor(db())
+        reopened.addSpace("Work", 5)
+        assertEquals(demoPlaces(), editor(db()).places)
     }
 }

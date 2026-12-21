@@ -24,7 +24,7 @@ points 2, 3 and 8 below (sharing comes before notes) and the conflict copy of po
    interrupted round from its page (`sync_page`).
 4. **People and the order of the spaces**, in the space's record (`/v1/spaces/sync`). People are recreated from
    tasks already (`peopleOfTasks`), so it matters little.
-5. **Places**: a global list of names.
+5. **Places**: nothing to do, the known locations are gone (21 December 2026).
 6. **A server to use from real phones**: the release build proposes `https://cloud.pallino.me`, where the backend's
    releases run; the app hides what the server lacks. Left on the backend: the rate limit behind the proxy (one limit
    for everyone), then email.
@@ -81,8 +81,8 @@ Preferences and the trash stay on each phone.
   (`LOCATION` in `logic/TaskLanguage.kt`), so "Hand in the report by tomorrow" saves a task called "Hand" at the place
   "Report" (seen 2026-11-28), like "Hand in homework", "Check in at 18" and "in the morning". It isn't alone: dates
   with slashes, "13pm", an email taken for @someone, "next" left in the title and two deadlines are in `docs/BUGS.md`
-  (D1–D14), and nothing says before saving that part of the title went. To fix them together: *in* a place only for a
-  known place (Profile → Known locations); phrases that stay in the title ("hand in", "check in", "in the morning",
+  (D1–D14), and nothing says before saving that part of the title went. To fix them together: when *in* is a
+  place (there are no known locations to tell it by any more); phrases that stay in the title ("hand in", "check in", "in the morning",
   "in inglese"); Add showing the title it will save when it took something out; a table test over all these sentences,
   so that fixing one doesn't break another. What already works keeps its meaning (promise 4 of the semver skill). The
   local AI may do it better later (`docs/BETA.md`). (Requested 2026-11-28.)
