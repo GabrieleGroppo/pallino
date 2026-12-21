@@ -187,6 +187,8 @@ fun BottomNav(
     onSelect: (NavTab) -> Unit,
     modifier: Modifier = Modifier,
     preferences: NavigationPreferences = NavigationPreferences(),
+    /** A tap on the place shown: up to the start of the page, and from there out of the folder it is in. */
+    onAgain: () -> Unit = {},
 ) {
     // Phones: the tabs share the width, icon over label. Wider screens (tablets, foldables open): grouped in the
     // middle, icon beside label, as Material asks of the short bar.
@@ -202,7 +204,7 @@ fun BottomNav(
                 val on = selected == tab
                 ShortNavigationBarItem(
                     selected = on,
-                    onClick = { if (!on) onSelect(tab) },
+                    onClick = { if (on) onAgain() else onSelect(tab) },
                     icon = { Icon(navigationIcon(tab, on), null, modifier = Modifier.size(24.dp)) },
                     label = { Text(tab.label, fontSize = 12.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium, maxLines = 1) },
                     iconPosition = if (wide) NavigationItemIconPosition.Start else NavigationItemIconPosition.Top,

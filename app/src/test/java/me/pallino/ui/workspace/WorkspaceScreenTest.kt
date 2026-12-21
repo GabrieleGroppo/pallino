@@ -1,5 +1,6 @@
 package me.pallino.ui.workspace
 
+import androidx.compose.ui.test.assertIsNotFocused
 import me.pallino.ui.hasClickLabel
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.getValue
@@ -100,6 +101,8 @@ class WorkspaceScreenTest {
         assertEquals(listOf("search"), done)
         // the page's own folder is the field itself: another can be gone to
         rule.onNode(hasClickLabel("Go to folder")).performClick()
+        // the keyboard waits for a tap on the field: the tiles and the folders have the room
+        rule.onNodeWithContentDescription("Folder path").assertIsNotFocused()
         rule.onNodeWithContentDescription("Folder path").performTextInput("pers loose")
         rule.onAllNodesWithText("Your folders").assertCountEquals(1)
         rule.onAllNodesWithText("Pallino").assertCountEquals(0) // none of its places is called that

@@ -114,7 +114,7 @@ fun NoteDetailScreen(
 @Composable
 fun TasksScreen(
     data: TestData, toaster: Toaster, onNav: (NavTab) -> Unit, onOpenTask: (TaskId) -> Unit = {}, noteFilter: NoteId? = null,
-    onClearNoteFilter: () -> Unit = {},
+    onClearNoteFilter: () -> Unit = {}, workspace: Workspace = NoWorkspace,
 ) {
     val container = data.container
     ShowMessages(container, toaster)
@@ -124,7 +124,7 @@ fun TasksScreen(
             TaskCommands(container.tasks, container.messages),
         )
     }
-    TasksRoute(model, onNav, onOpenTask, noteFilter, onClearNoteFilter, NoWorkspace)
+    TasksRoute(model, onNav, onOpenTask, noteFilter, onClearNoteFilter, workspace)
 }
 
 @Composable

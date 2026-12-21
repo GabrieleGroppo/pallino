@@ -62,7 +62,9 @@ import androidx.compose.ui.unit.sp
 import me.pallino.data.NoteId
 import me.pallino.data.TaskId
 import me.pallino.logic.whenLabel
-import me.pallino.ui.notes.NoteGrid
+import me.pallino.logic.noteDateLabel
+import me.pallino.ui.notes.NoteRow
+import me.pallino.ui.notes.ProvideFormulaMeasurer
 import me.pallino.ui.workspace.PathFrame
 import me.pallino.ui.workspace.Prompt
 
@@ -240,7 +242,18 @@ fun SearchScreen(
                 Column {
                     SectionTitle(if (r.noQuery) "Notes" else "Notes · ${r.noteMatches.size}")
                     Spacer(Modifier.height(10.dp))
-                    NoteGrid(state.noteCards, onOpenNote, remember(spaces) { spaces.associateBy { it.id } })
+                    // one note per row, as on Home and in Notes
+                    val byId = remember(spaces) { spaces.associateBy { it.id } }
+                    ProvideFormulaMeasurer {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            state.noteCards.forEach { n ->
+                                byId[n.space]?.let { space ->
+                                    val date = n.createdAt?.let { noteDateLabel(it.atZone(LocalClock.current.zone).toLocalDate(), LocalToday.current) }
+                                    NoteRow(n, space, showSpace = r.space == null, date = date) { onOpenNote(n.id) }
+                                }
+                            }
+                        }
+                    }
                 }
             }
 

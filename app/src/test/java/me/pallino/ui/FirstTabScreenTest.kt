@@ -1,5 +1,10 @@
 package me.pallino.ui
 
+import androidx.compose.ui.test.swipeDown
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.assertIsNotFocused
+import androidx.compose.ui.test.assertCountEquals
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import androidx.activity.ComponentActivity
@@ -135,6 +140,22 @@ class FirstTabScreenTest {
         app.store.navigation = NavigationPreferences(listOf(NavDestination.Search, NavDestination.Timeline, NavDestination.Tasks))
         ActivityScenario.launch(MainActivity::class.java).use {
             shown("Timeline")
+        }
+    }
+
+    /** A pull down brings the path to the thumb, with the keyboard waiting; its magnifier is the way to Search. */
+    @Test fun aPullDownOpensThePathAndSearchIsFromThere() {
+        app.store.firstName = "Ada"
+        ActivityScenario.launch(MainActivity::class.java).use {
+            shown("Home")
+            fun there(what: String) = rule.waitUntil(10_000) { rule.onAllNodesWithContentDescription(what).fetchSemanticsNodes().isNotEmpty() }
+            rule.onAllNodesWithContentDescription("Folder path").assertCountEquals(0)
+            rule.onNodeWithText("Nothing due today.").performTouchInput { swipeDown(startY = center.y, endY = center.y + 900f, durationMillis = 400) }
+            there("Folder path")
+            rule.onNodeWithContentDescription("Folder path").assertIsNotFocused()
+            rule.onNodeWithContentDescription("Search instead").performClick()
+            there("Search notes and tasks")
+            rule.onAllNodesWithContentDescription("Folder path").assertCountEquals(0)
         }
     }
 }

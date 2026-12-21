@@ -1,5 +1,9 @@
 package me.pallino.ui
 
+import me.pallino.ui.workspace.WorkspaceSection
+import me.pallino.ui.workspace.Workspace
+import me.pallino.ui.workspace.PathTarget
+import me.pallino.ui.menu.SideMenuUiState
 import kotlinx.coroutines.Dispatchers
 import me.pallino.ui.search.*
 import androidx.compose.runtime.*
@@ -75,5 +79,28 @@ class NavigationScreenTest {
         rule.onAllNodesWithContentDescription("Search notes and tasks").assertCountEquals(0)
         searching = true
         rule.onNodeWithContentDescription("Search notes and tasks").assertTextEquals("needle")
+    }
+
+    @Test fun aTapOnThePlaceShownGoesBackUpAndThenOutOfItsFolder() {
+        val data = TestData()
+        val work = data.store.addSpace("Work", 0)
+        (1..40).forEach { data.store.addTask(Task(tid(0), work, "Task $it")) }
+        data.store.selectSpaceScope(work)
+        val went = mutableListOf<PathTarget>()
+        rule.setContent { TasksScreen(data, Toaster(), onNav = {}, workspace = Workspace(SideMenuUiState(), { went += it }, {}, {}, {})) }
+        fun again() = rule.onNode(isSelectable() and hasText("Tasks")).performClick()
+        rule.onNode(hasScrollToIndexAction() and hasAnyDescendant(hasText("Inbox"))).performScrollToIndex(35)
+        rule.onAllNodesWithText("Inbox").assertCountEquals(0)
+        again()
+        rule.waitForIdle()
+        rule.onNodeWithText("Inbox").assertExists() // the first of the list
+        assertTrue(went.isEmpty())
+        again()
+        assertEquals(listOf<PathTarget>(PathTarget.Overview(WorkspaceSection.Tasks)), went)
+        // out of every folder already, there is nowhere to go
+        data.store.selectSpaceScope(null)
+        rule.waitForIdle()
+        again()
+        assertEquals(1, went.size)
     }
 }

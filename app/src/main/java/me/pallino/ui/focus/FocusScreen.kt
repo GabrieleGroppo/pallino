@@ -155,6 +155,7 @@ private fun FocusList(
 
     val h = WorkspaceInk.header
     val scroll = rememberScrollState()
+    val again = rememberCoroutineScope()
     TopOnNewChoice(Triple(selectedSpace?.id, state.project?.id, state.inbox)) { scroll.scrollTo(0) }
     // The space and project stay above Pallino as the ranking scrolls.
     val collapsing = rememberCollapsingHeaderState()
@@ -218,6 +219,7 @@ private fun FocusList(
             activeFg = selectedSpace?.ink ?: Ink.Text,
             onSelect = onNav,
             modifier = Modifier.fillMaxWidth(),
+            onAgain = { again.launch { scroll.animateScrollTo(0) } },
         )
     }
     if (state.spaceDots) SpaceRail(state.spaces, selectedSpace?.id, { onAction(FocusAction.SpacePicked(it)) }, Modifier.align(Alignment.CenterEnd))

@@ -136,6 +136,7 @@ fun TimelineScreen(
     val plan = state.plan
     val day = plan.day
     val scroll = rememberScrollState()
+    val again = rememberCoroutineScope()
     TopOnNewChoice(Triple(selectedSpace?.id, state.project?.id, state.inbox)) { scroll.scrollTo(0) }
     val collapsing = rememberCollapsingHeaderState()
     val context = LocalContext.current
@@ -237,6 +238,7 @@ fun TimelineScreen(
                 activeFg = selectedSpace?.ink ?: Ink.Text,
                 onSelect = onNav,
                 modifier = Modifier.fillMaxWidth(),
+                onAgain = { again.launch { collapsing.show(); scroll.animateScrollTo(0) } },
             )
         }
         if (state.spaceDots) {

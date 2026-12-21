@@ -54,6 +54,7 @@ import me.pallino.ui.spaces.SPACES_FULL
 import me.pallino.ui.spaces.SpacesScreen
 import me.pallino.ui.home.HomeRoute
 import me.pallino.ui.home.HomeViewModel
+import me.pallino.ui.workspace.GoToFolderSheet
 import me.pallino.ui.workspace.PathTarget
 import me.pallino.ui.workspace.Workspace
 import me.pallino.ui.workspace.WorkspaceSection
@@ -376,6 +377,13 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
         screen = Screen.Space
     }
 
+    // the path pulled down, over any page
+    var choosingFolder by rememberSaveable { mutableStateOf(false) }
+    if (choosingFolder) GoToFolderSheet(
+        folders, from = when (screen) { Screen.Tasks -> WorkspaceSection.Tasks; Screen.Notes -> WorkspaceSection.Notes; else -> null },
+        onGo = { choosingFolder = false; go(it) }, onSearch = { choosingFolder = false; openSearch() }, onDismiss = { choosingFolder = false },
+    )
+
     /** What a page of folders does with its path bar, Search, Profile and the +. */
     fun workspace(from: Screen) = Workspace(
         folders = folders,
@@ -571,10 +579,10 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
                         .semantics { contentDescription = "Loading Pallino" },
                 )
             }
-        } else if (!app.hasUser) WelcomeRoute(WelcomeViewModel.factory(container, BuildConfig.CLOUD_URL), toaster) else PullToSearch(
+        } else if (!app.hasUser) WelcomeRoute(WelcomeViewModel.factory(container, BuildConfig.CLOUD_URL), toaster) else PullForPath(
             // not on a note's page: pulling down there is going back up the text, or writing; nowhere when turned off in Profile
-            on = app.pullToSearch && !gestures.held && screen != Screen.Note, typingToo = screen == Screen.Capture,
-            onSearch = { if (screen != Screen.Search) { openSearch(); true } else false },
+            on = app.pullForPath && !gestures.held && screen != Screen.Note, typingToo = screen == Screen.Capture,
+            onPull = { choosingFolder = true },
         ) { ScreenSwitch(screen) { s ->
             when (s) {
                 Screen.Capture -> CaptureRoute(
@@ -738,18 +746,19 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
 }
 
 /**
- * The screens, where a pull down at the top of any page opens Search while [on]: with a tick, once it has gone far enough.
- * Not while typing, which a slip would interrupt, unless [typingToo] (Add, whose draft waits). [onSearch] says whether it
- * did.
+ * The screens, where a pull down at the top of any page opens the path while [on], to go to another folder with the thumb:
+ * with a tick, once it has gone far enough ([onPull]). Not while typing, which a slip would interrupt, unless [typingToo]
+ * (Add, whose draft waits).
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun PullToSearch(on: Boolean, typingToo: Boolean, onSearch: () -> Boolean, content: @Composable () -> Unit) {
+private fun PullForPath(on: Boolean, typingToo: Boolean, onPull: () -> Unit, content: @Composable () -> Unit) {
     val haptic = LocalHapticFeedback.current
     val typing = WindowInsets.isImeVisible && !typingToo
     Box(
         Modifier.fillMaxSize().pullDown(enabled = on && !typing) {
-            if (onSearch()) haptic.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
+            haptic.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
+        onPull()
         },
     ) { content() }
 }

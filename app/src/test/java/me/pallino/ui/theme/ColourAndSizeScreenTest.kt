@@ -232,7 +232,7 @@ class ColourAndSizeScreenTest {
     private fun field(): Int {
         val search = rule.onNodeWithContentDescription("Search").fetchSemanticsNode().boundsInRoot
         val density = app.resources.displayMetrics.density
-        return pixel(search.left / density + 1f, search.center.y / density)
+        return pixel(search.left / density - 10f, search.center.y / density)
     }
 
     @Test fun thePathsFieldTakesTheColourOfTheSpaceItIsIn() = withTheApp {

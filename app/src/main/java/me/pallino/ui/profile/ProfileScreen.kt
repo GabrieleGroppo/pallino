@@ -391,10 +391,10 @@ fun ProfileScreen(
             Section("Navigation")
             ActionRow(AppIcons.Sliders, "Navigation bar", "Choose up to 5 places, and their order") { showNavigation = true }
             SettingSwitch(
-                "Pull down for Search",
-                "A pull down at the top of a page opens Search. Off, Search opens only from its button at the top.",
-                settings.pullToSearch,
-            ) { change { s -> s.copy(pullToSearch = it) } }
+                "Pull down for the path",
+                "A pull down at the top of a page opens the path, to go to another folder. Off, only a tap on the path does.",
+                settings.pullForPath,
+            ) { change { s -> s.copy(pullForPath = it) } }
 
             Spacer(Modifier.height(8.dp))
             Section("Add")

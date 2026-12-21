@@ -24,10 +24,11 @@ Quello che resta aperto dopo il passaggio al percorso (`~ / tasks / University`)
 
 **Da decidere**
 
-- **C4. Il percorso non sembra toccabile.** Si cambia cartella toccandolo, ma tolta la matita niente lo dice, tranne
-  "Go to folder…" in Home.
-- **C5. È lontano dal pollice.** Provato in basso al posto della barra: scartato per ora, perché la parte alta della
-  pagina restava senza testata.
+- **C4. Il percorso non sembra toccabile.** Si cambia cartella toccandolo o tirando giù la pagina, ma tolta la matita
+  niente lo dice, tranne "Go to folder…" in Home.
+- **C5. È lontano dal pollice.** Attenuato: tirando giù da qualsiasi punto della pagina il percorso si apre in basso.
+  Provato anche fisso in basso al posto della barra: scartato per ora, perché la parte alta della pagina restava senza
+  testata.
 - **C6. `~` e `>` sono da terminale.** Chiari per chi lo usa, da verificare con chi non lo usa.
 - **C7. "Inbox" e "Loose".** In Tasks "Inbox" è il gruppo delle task senza data (`TasksScreen.kt:291`), mentre "Loose" è
   la cartella di ciò che non ha un progetto. Due nomi vicini per cose diverse.

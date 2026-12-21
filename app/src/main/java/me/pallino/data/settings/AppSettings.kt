@@ -52,8 +52,8 @@ data class AppSettings(
     val navigation: NavigationPreferences = NavigationPreferences(),
     /** What Home shows. */
     val homeSections: Set<HomeSection> = HomeSection.Default,
-    /** A pull down at the top of a page opens Search; off, Search is only in the bar at the bottom. */
-    val pullToSearch: Boolean = true,
+    /** A pull down at the top of a page opens the path, to go to another folder; off, only a tap on it does. */
+    val pullForPath: Boolean = true,
     /** The space Add writes to. */
     val currentSpace: SpaceId? = null,
     /** A name typed before 0.9 (one field), offered on the welcome screen. */

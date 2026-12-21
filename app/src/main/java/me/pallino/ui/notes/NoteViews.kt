@@ -43,16 +43,13 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import me.pallino.data.NoteId
 import me.pallino.data.Space
-import me.pallino.data.SpaceId
 import me.pallino.logic.notes.BlockKind
 import me.pallino.logic.notes.isDiagram
 import me.pallino.logic.notes.References
 import me.pallino.ui.notes.CardFormula
 import me.pallino.ui.notes.NoteCardUi
 import me.pallino.ui.notes.NoteLine
-import me.pallino.ui.notes.ProvideFormulaMeasurer
 import me.pallino.ui.notes.calloutLook
 import me.pallino.ui.notes.calloutTitle
 import me.pallino.ui.notes.markdownText
@@ -249,29 +246,4 @@ private fun CardCode(code: String, color: Color) {
         overflow = TextOverflow.Clip, softWrap = false,
         modifier = Modifier.fillMaxWidth().background(TagBg, RoundedCornerShape(6.dp)).padding(horizontal = 6.dp, vertical = 3.dp),
     )
-}
-
-/**
- * Two-column masonry of note cards, each on its space ([spaces], by id). With [onLongPress] they can be selected;
- * [selected] has those that are.
- */
-@Composable
-fun NoteGrid(
-    notes: List<NoteCardUi>, onOpen: (NoteId) -> Unit, spaces: Map<SpaceId, Space>, selected: Set<NoteId> = emptySet(),
-    onLongPress: ((NoteId) -> Unit)? = null,
-) {
-    ProvideFormulaMeasurer { Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        listOf(0, 1).forEach { col ->
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                notes.filterIndexed { i, _ -> i % 2 == col }.forEach { n ->
-                    spaces[n.space]?.let { space ->
-                        NoteCard(
-                            n, space, selected = if (selected.isEmpty()) null else n.id in selected,
-                            onLongClick = onLongPress?.let { press -> { press(n.id) } },
-                        ) { onOpen(n.id) }
-                    }
-                }
-            }
-        }
-    } }
 }

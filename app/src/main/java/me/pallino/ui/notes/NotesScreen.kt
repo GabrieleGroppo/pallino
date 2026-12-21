@@ -344,11 +344,15 @@ fun NotesScreen(
 
     // scrolling the notes takes what is over them up
     val collapsing = scroll.header
+    val again = rememberCoroutineScope()
     // under the folders, always one note per row
     val rows = state.layout == NotesLayout.List || state.folders
     val grid = scroll.grid(if (rows) NotesLayout.List else state.layout)
     BackHandler(enabled = state.canFold && !state.folders && !selecting) { onAction(NotesAction.FoldersShown(true)) }
-    if (menu != null) TopOnNewChoice(Triple(scope, projectFilter, state.folders)) { grid.scrollToItem(0) }
+    if (menu != null) TopOnNewChoice(Triple(scope, projectFilter, state.folders)) {
+        collapsing.show()
+        grid.scrollToItem(0)
+    }
     // from cards to rows and back, the notes in sight stay in sight
     var shownLayout by remember { mutableStateOf(state.layout) }
     LaunchedEffect(state.layout) {
@@ -518,6 +522,11 @@ fun NotesScreen(
             activeFg = sp?.ink ?: Ink.Text,
             onSelect = onNav,
             modifier = Modifier.fillMaxWidth(),
+            onAgain = {
+                if (grid.canScrollBackward) again.launch { collapsing.show(); grid.animateScrollToItem(0) }
+                else if (menu != null && sp != null) workspace.onGo(PathTarget.Overview(WorkspaceSection.Notes))
+                else if (state.canFold && !state.folders) onAction(NotesAction.FoldersShown(true))
+            },
         )
     }
     if (menu != null) {

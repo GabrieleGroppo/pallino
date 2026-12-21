@@ -1,5 +1,8 @@
 package me.pallino.ui.tasks
 
+import me.pallino.ui.workspace.PathTarget
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.graphics.vector.ImageVector
 import me.pallino.ui.projects.ProjectIcons
 import me.pallino.ui.common.rememberCollapsingHeaderState
@@ -213,8 +216,12 @@ fun TasksScreen(
     // scrolling the list takes the folders up; the views stay
     val collapsing = rememberCollapsingHeaderState()
     val list = rememberLazyListState()
+    val again = rememberCoroutineScope()
     HoldPageGestures(sheet)
-    TopOnNewChoice(scope to filters.project) { list.scrollToItem(0) }
+    TopOnNewChoice(scope to filters.project) {
+        collapsing.show()
+        list.scrollToItem(0)
+    }
     Box(Modifier.fillMaxSize().background(WorkspaceInk.Page)) {
         Column(Modifier.fillMaxSize().nestedScroll(collapsing.connection)) {
             // where it is, as a path: it stays as the list scrolls
@@ -331,6 +338,10 @@ fun TasksScreen(
                 activeFg = sp?.ink ?: Ink.Text,
                 onSelect = onNav,
                 modifier = Modifier.fillMaxWidth(),
+                onAgain = {
+                    if (list.canScrollBackward) again.launch { collapsing.show(); list.animateScrollToItem(0) }
+                    else if (sp != null) workspace.onGo(PathTarget.Overview(WorkspaceSection.Tasks))
+                },
             )
         }
 

@@ -9,7 +9,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 
 /**
- * The gestures of a whole page: a pull down at its top opens Search. They are [held] while something over the page has the
+ * The gestures of a whole page: a pull down at its top opens the path. They are [held] while something over the page has the
  * finger (a sheet, the review's cards), not from the middle of a gesture, which would end it; or while leaving
  * the page would lose what is being written on it: a page says so with [HoldPageGestures].
  */

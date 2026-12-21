@@ -41,7 +41,8 @@ Tests, docs, refactors and CI get no line.
 - The bar at the bottom has the places you pin, up to five: Home, Timeline, Tasks and Notes to start with, and Search,
   Focus, Spaces and Profile to choose from (Profile → Navigation bar). Home takes the place of Focus, and Pallino opens
   on it; the order chosen for the other tabs stays.
-- Search opens from the magnifier in the path bar, and has that bar as its field, with `>` in place of `~`.
+- Search opens from the magnifier beside the path, and has that bar as its field, with `>` in place of `~`. It lists the
+  notes one per row, as Home and Notes do.
 - Notes shows its folders first, with the notes written last under them, or all of them together. In Tasks the folders
   are a low row over the tasks.
 - Add is the + at the bottom right.
@@ -50,6 +51,9 @@ Tests, docs, refactors and CI get no line.
   both. The Pomodoro opens from `~/pomodoro`, no longer from the top of Focus.
 - A task in Focus takes two lines: its title, and icons for its space, its priority and the day that counts most. All of
   why it ranks there is on its page.
+- A pull down at the top of a page opens the path instead of Search, with no keyboard until its field is tapped. It can
+  still be turned off in Profile → Navigation.
+- A tap on the tab shown goes back to the top of the page and, in Tasks and Notes, from there out of the space or project.
 - The order of the spaces changes on Spaces, no longer with arrows in Profile.
 - Tidy now uses the same rules as the optional Kotlin engine on the web to compare the AI answer with what you wrote and rebuild the editable preview in Add.
 

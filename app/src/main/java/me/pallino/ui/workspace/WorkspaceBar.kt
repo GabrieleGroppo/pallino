@@ -32,7 +32,6 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -43,8 +42,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -97,14 +94,16 @@ class Workspace(
 fun PathBar(workspace: Workspace, crumbs: List<Crumb>, modifier: Modifier = Modifier) {
     var going by rememberSaveable { mutableStateOf(false) }
     val c = WorkspaceInk.path(crumbs.firstNotNullOfOrNull { it.space })
-    PathFrame(c, modifier, onClick = { going = true }, onClickLabel = "Go to folder") {
+    PathFrame(
+        c, modifier, onClick = { going = true }, onClickLabel = "Go to folder",
+        beside = { RoundIconButton(AppIcons.Search, "Search", workspace.onSearch, size = 48.dp, iconSize = 22.dp, background = Color.Transparent, tint = Ink.Text) },
+    ) {
         Segment(onClick = if (crumbs.isEmpty()) null else { { workspace.onGo(PathTarget.Home) } }, Modifier.semantics { contentDescription = "Home" }) {
             Prompt("~", if (crumbs.isEmpty()) c.text else c.quiet)
         }
         Slash(c)
         if (crumbs.isEmpty()) Text("Go to folder…", color = c.quiet, fontSize = 16.sp, maxLines = 1, modifier = Modifier.weight(1f).padding(start = 4.dp))
         else Crumbs(crumbs, c, workspace.onGo, Modifier.weight(1f))
-        RoundIconButton(AppIcons.Search, "Search", workspace.onSearch, size = 44.dp, iconSize = 20.dp, background = Color.Transparent, tint = c.quiet)
     }
     if (going) GoToFolderSheet(
         workspace.folders, (crumbs.firstOrNull()?.target as? PathTarget.Overview)?.section,
@@ -114,27 +113,32 @@ fun PathBar(workspace: Workspace, crumbs: List<Crumb>, modifier: Modifier = Modi
 
 /**
  * The bar at the top of a page, with one field as wide as it in the colours [c]: a path, from its ~, or Search's words,
- * from their >. The same in both, so that only what is in it changes from one to the other.
+ * from their >. The same in both, so that only what is in it changes from one to the other. [beside] is at its right.
  */
 @Composable
 fun PathFrame(
-    c: PathInk, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, onClickLabel: String? = null, content: @Composable RowScope.() -> Unit,
+    c: PathInk, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, onClickLabel: String? = null,
+    /** At the right of the field, not in it. */
+    beside: (@Composable () -> Unit)? = null,
+    content: @Composable RowScope.() -> Unit,
 ) {
     val shape = RoundedCornerShape(14.dp)
     Column(modifier.fillMaxWidth().background(WorkspaceInk.Toolbar).statusBarsPadding()) {
-        Row(
-            Modifier
-                .padding(horizontal = 12.dp, vertical = 8.dp)
-                .fillMaxWidth()
-                .height(50.dp)
-                .clip(shape)
-                .background(c.field)
-                .border(1.dp, c.line, shape)
-                .then(if (onClick != null) Modifier.clickable(onClickLabel = onClickLabel, onClick = onClick) else Modifier)
-                .padding(start = 8.dp, end = 3.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            content = content,
-        )
+        Row(Modifier.padding(start = 12.dp, end = if (beside == null) 12.dp else 4.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                Modifier
+                    .weight(1f)
+                    .height(50.dp)
+                    .clip(shape)
+                    .background(c.field)
+                    .border(1.dp, c.line, shape)
+                    .then(if (onClick != null) Modifier.clickable(onClickLabel = onClickLabel, onClick = onClick) else Modifier)
+                    .padding(start = 8.dp, end = if (beside == null) 3.dp else 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                content = content,
+            )
+            beside?.invoke()
+        }
         Box(Modifier.fillMaxWidth().height(1.dp).background(WorkspaceInk.Line))
     }
 }
@@ -259,37 +263,45 @@ fun ProfileButton(initials: String, onClick: () -> Unit) {
 /**
  * Every folder by its path, filtered by what is typed; Go opens the best match. Pallino's own places are tiles with their
  * icon and colour; the user's folders, below, are drawn as folders in their space's colour, so the two are never mixed.
- * The magnifier, or > typed first, searches instead ([onSearch]).
+ * The magnifier, or > typed first, searches instead ([onSearch]). The keyboard waits for a tap on the field: most of the
+ * time a tile or a folder is what is wanted, and without it there is room for them.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun GoToFolderSheet(
+internal fun GoToFolderSheet(
     folders: SideMenuUiState, from: WorkspaceSection?, onGo: (PathTarget) -> Unit, onSearch: () -> Unit, onDismiss: () -> Unit,
 ) {
     var query by remember { mutableStateOf("") }
     val all = remember(folders, from) { folderPaths(folders, from) }
     val shown = remember(all, query) { all.matching(query) }
     val (places, own) = shown.partition { it.system }
-    val focus = remember { FocusRequester() }
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = Ink.Elevated) {
         Column(Modifier.fillMaxWidth().navigationBarsPadding().imePadding().padding(start = 20.dp, end = 20.dp, bottom = 16.dp)) {
             val shape = RoundedCornerShape(14.dp)
-            Row(
-                Modifier.fillMaxWidth().height(50.dp).clip(shape).background(Ink.Surface).border(1.dp, Ink.Outline, shape).padding(start = 16.dp, end = 3.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text("~/", color = Ink.Muted, fontSize = 18.sp, fontFamily = CodeFamily)
-                BasicTextField(
-                    // > is where a search starts, wherever the bar has it or not
-                    query, { if (it.trimStart().startsWith('>')) onSearch() else query = it },
-                    singleLine = true,
-                    textStyle = TextStyle(color = Ink.Text, fontSize = 18.sp, fontFamily = CodeFamily),
-                    cursorBrush = SolidColor(Ink.Text),
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
-                    keyboardActions = KeyboardActions(onGo = { shown.firstOrNull()?.let { onGo(it.target) } }),
-                    modifier = Modifier.weight(1f).focusRequester(focus).semantics { contentDescription = "Folder path" },
-                )
-                RoundIconButton(AppIcons.Search, "Search instead", onSearch, size = 44.dp, iconSize = 20.dp, background = Color.Transparent, tint = Ink.Muted)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    Modifier.weight(1f).height(50.dp).clip(shape).background(Ink.Surface).border(1.dp, Ink.Outline, shape).padding(horizontal = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("~/", color = Ink.Muted, fontSize = 18.sp, fontFamily = CodeFamily)
+                    BasicTextField(
+                        // > is where a search starts, wherever the bar has it or not
+                        query, { if (it.trimStart().startsWith('>')) onSearch() else query = it },
+                        singleLine = true,
+                        textStyle = TextStyle(color = Ink.Text, fontSize = 18.sp, fontFamily = CodeFamily),
+                        cursorBrush = SolidColor(Ink.Text),
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
+                        keyboardActions = KeyboardActions(onGo = { shown.firstOrNull()?.let { onGo(it.target) } }),
+                        modifier = Modifier.weight(1f).semantics { contentDescription = "Folder path" },
+                        decorationBox = { inner ->
+                            Box {
+                                if (query.isEmpty()) Text("Go to folder…", color = Ink.Muted, fontSize = 17.sp, modifier = Modifier.padding(start = 6.dp))
+                                inner()
+                            }
+                        },
+                    )
+                }
+                RoundIconButton(AppIcons.Search, "Search instead", onSearch, size = 48.dp, iconSize = 22.dp, background = Color.Transparent, tint = Ink.Text)
             }
             LazyColumn(Modifier.fillMaxWidth().heightIn(max = 460.dp), contentPadding = PaddingValues(top = 4.dp, bottom = 8.dp)) {
                 if (shown.isEmpty()) item {
@@ -310,7 +322,6 @@ private fun GoToFolderSheet(
             }
         }
     }
-    LaunchedEffect(Unit) { focus.requestFocus() }
 }
 
 @Composable

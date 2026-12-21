@@ -1,5 +1,8 @@
 package me.pallino.ui.home
 
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -115,6 +118,8 @@ fun HomeScreen(
     focus: FocusUiState? = null,
     onReview: () -> Unit = {},
 ) {
+    val list = rememberLazyListState()
+    val again = rememberCoroutineScope()
     var choosing by rememberSaveable { mutableStateOf(false) }
     if (choosing) HomeSectionsSheet(state.sections, { section, shown -> onAction(HomeAction.SectionShown(section, shown)) }) { choosing = false }
     val spacesById = state.spaces.associateBy { it.id }
@@ -123,7 +128,7 @@ fun HomeScreen(
     Box(Modifier.fillMaxSize().background(WorkspaceInk.Page)) {
         Column(Modifier.fillMaxSize()) {
             PathBar(workspace, emptyList())
-            LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(bottom = 96.dp)) {
+            LazyColumn(Modifier.weight(1f).fillMaxWidth(), list, contentPadding = PaddingValues(bottom = 96.dp)) {
                 item(key = "title") {
                     Row(
                         Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp, top = 18.dp),
@@ -208,6 +213,7 @@ fun HomeScreen(
             BottomNav(
                 preferences = state.navigation, selected = NavTab.Home, activeBg = Ink.NeutralContainer, activeFg = Ink.Text,
                 onSelect = onNav, modifier = Modifier.fillMaxWidth(),
+                onAgain = { again.launch { list.animateScrollToItem(0) } },
             )
         }
         AddButton(
