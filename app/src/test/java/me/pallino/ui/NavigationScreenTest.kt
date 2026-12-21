@@ -39,13 +39,13 @@ class NavigationScreenTest {
         rule.setContent { NavigationSettingsSheet(navigation, { data.store.navigation = it; navigation = data.store.navigation }, { dismissed = true }) }
         rule.onNodeWithContentDescription("Move Notes up").performScrollTo().performClick()
         assertEquals(2, data.store.navigation.visible.indexOf(NavDestination.Notes))
-        rule.onNodeWithContentDescription("Pin Search").performScrollTo().performClick()
+        rule.onNodeWithContentDescription("Pin Spaces").performScrollTo().performClick()
         // five already: one goes before another comes
         rule.onNodeWithContentDescription("Pin Focus").assertIsNotEnabled()
         rule.onNodeWithContentDescription("Pin Timeline").performScrollTo().performClick()
         rule.onNodeWithContentDescription("Pin Focus").performScrollTo().performClick()
         assertEquals(
-            listOf(NavDestination.Home, NavDestination.Notes, NavDestination.Tasks, NavDestination.Search, NavDestination.Focus),
+            listOf(NavDestination.Home, NavDestination.Notes, NavDestination.Tasks, NavDestination.Spaces, NavDestination.Focus),
             data.store.navigation.visible,
         )
         rule.onNodeWithText("Reset").performClick()
@@ -56,7 +56,7 @@ class NavigationScreenTest {
 
     @Test fun theBarUsesTheSameOrderAndVisibilityAndSearchFocusesImmediately() {
         val data = TestData()
-        data.store.navigation = NavigationPreferences().move(NavDestination.Notes, -3).pinning(NavDestination.Search, true)
+        data.store.navigation = NavigationPreferences().move(NavDestination.Notes, -3)
         val search = searchModel(data)
         var searching by mutableStateOf(false)
         rule.setContent {
@@ -67,14 +67,12 @@ class NavigationScreenTest {
         val notes = rule.onNode(isSelectable() and hasText("Notes")).getUnclippedBoundsInRoot()
         val tasks = rule.onNode(isSelectable() and hasText("Tasks")).getUnclippedBoundsInRoot()
         assertTrue(notes.left < tasks.left)
-        // Add isn't in the bar; Search is
+        // neither Add nor Search is in the bar
         rule.onAllNodes(isSelectable() and hasText("Add")).assertCountEquals(0)
-        val searchTab = rule.onNode(isSelectable() and hasText("Search")).assertIsNotSelected().getUnclippedBoundsInRoot()
-        assertTrue(tasks.left < searchTab.left)
+        rule.onAllNodes(isSelectable() and hasText("Search")).assertCountEquals(0)
         searching = true
         rule.onNodeWithContentDescription("Search notes and tasks").assertIsFocused().performTextInput("needle")
-        // on Search, it is the one chosen, not a tab; a tab leaves it
-        rule.onNode(isSelectable() and hasText("Search")).assertIsSelected()
+        // no tab is chosen on Search; one leaves it
         rule.onNode(isSelectable() and hasText("Tasks")).assertIsNotSelected().performClick()
         rule.onAllNodesWithContentDescription("Search notes and tasks").assertCountEquals(0)
         searching = true
@@ -87,7 +85,7 @@ class NavigationScreenTest {
         (1..40).forEach { data.store.addTask(Task(tid(0), work, "Task $it")) }
         data.store.selectSpaceScope(work)
         val went = mutableListOf<PathTarget>()
-        rule.setContent { TasksScreen(data, Toaster(), onNav = {}, workspace = Workspace(SideMenuUiState(), { went += it }, {}, {}, {})) }
+        rule.setContent { TasksScreen(data, Toaster(), onNav = {}, workspace = Workspace(SideMenuUiState(), { went += it }, {}, {})) }
         fun again() = rule.onNode(isSelectable() and hasText("Tasks")).performClick()
         rule.onNode(hasScrollToIndexAction() and hasAnyDescendant(hasText("Inbox"))).performScrollToIndex(35)
         rule.onAllNodesWithText("Inbox").assertCountEquals(0)

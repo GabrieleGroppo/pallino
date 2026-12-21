@@ -134,16 +134,16 @@ class FirstTabScreenTest {
         }
     }
 
-    /** Search first in the bar is a page over another: the app opens on the one after it. */
-    @Test fun aSearchPinnedFirstIsNotWhereItOpens() {
+    /** Profile isn't a page to stay on: pinned first, the app opens on the one after it. */
+    @Test fun aProfilePinnedFirstIsNotWhereItOpens() {
         app.store.firstName = "Ada"
-        app.store.navigation = NavigationPreferences(listOf(NavDestination.Search, NavDestination.Timeline, NavDestination.Tasks))
+        app.store.navigation = NavigationPreferences(listOf(NavDestination.Profile, NavDestination.Timeline, NavDestination.Tasks))
         ActivityScenario.launch(MainActivity::class.java).use {
             shown("Timeline")
         }
     }
 
-    /** A pull down brings the path to the thumb, with the keyboard waiting; its magnifier is the way to Search. */
+    /** A pull down brings the path to the thumb, with the keyboard waiting; Search is one of its places. */
     @Test fun aPullDownOpensThePathAndSearchIsFromThere() {
         app.store.firstName = "Ada"
         ActivityScenario.launch(MainActivity::class.java).use {
@@ -153,7 +153,7 @@ class FirstTabScreenTest {
             rule.onNodeWithText("Nothing due today.").performTouchInput { swipeDown(startY = center.y, endY = center.y + 900f, durationMillis = 400) }
             there("Folder path")
             rule.onNodeWithContentDescription("Folder path").assertIsNotFocused()
-            rule.onNodeWithContentDescription("Search instead").performClick()
+            rule.onNodeWithContentDescription("~/search/").performClick()
             there("Search notes and tasks")
             rule.onAllNodesWithContentDescription("Folder path").assertCountEquals(0)
         }

@@ -160,7 +160,6 @@ private fun screenOf(tab: NavTab) = when (tab) {
     NavTab.Timeline -> Screen.Timeline
     NavTab.Notes -> Screen.Notes
     NavTab.Spaces -> Screen.Spaces
-    NavTab.Search -> Screen.Search
     NavTab.Profile -> Screen.Profile
 }
 
@@ -263,8 +262,6 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
     }
 
     fun nav(tab: NavTab) {
-        // Search is over the page it is opened from, which Back returns to
-        if (tab == NavTab.Search) return openSearch()
         tasksNoteFilter = null
         screen = screenOf(tab)
     }
@@ -359,6 +356,8 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
             PathTarget.Spaces -> screen = Screen.Spaces
             PathTarget.Profile -> screen = Screen.Profile
             PathTarget.About -> about = true
+            // over the page it is opened from, which Back returns to
+            PathTarget.Search -> openSearch()
             PathTarget.Pomodoro -> if (pomodoroModel != null) {
                 navigation.pomodoroBack = screen
                 screen = Screen.Pomodoro
@@ -381,14 +380,13 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
     var choosingFolder by rememberSaveable { mutableStateOf(false) }
     if (choosingFolder) GoToFolderSheet(
         folders, from = when (screen) { Screen.Tasks -> WorkspaceSection.Tasks; Screen.Notes -> WorkspaceSection.Notes; else -> null },
-        onGo = { choosingFolder = false; go(it) }, onSearch = { choosingFolder = false; openSearch() }, onDismiss = { choosingFolder = false },
+        onGo = { choosingFolder = false; go(it) }, onDismiss = { choosingFolder = false },
     )
 
-    /** What a page of folders does with its path bar, Search, Profile and the +. */
+    /** What a page of folders does with its path bar, Profile and the +. */
     fun workspace(from: Screen) = Workspace(
         folders = folders,
         onGo = ::go,
-        onSearch = ::openSearch,
         onAdd = { openAdd(from) },
         onProfile = { screen = Screen.Profile },
     )

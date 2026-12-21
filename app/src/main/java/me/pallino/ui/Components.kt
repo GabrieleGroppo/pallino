@@ -168,7 +168,6 @@ internal fun navigationIcon(destination: NavTab, selected: Boolean = false): Ima
     NavTab.Timeline -> AppIcons.Timeline
     NavTab.Tasks -> AppIcons.ListCheck
     NavTab.Notes -> AppIcons.NoteDoc
-    NavTab.Search -> AppIcons.Search
     NavTab.Spaces -> AppIcons.Layers
     NavTab.Profile -> AppIcons.Person
 }

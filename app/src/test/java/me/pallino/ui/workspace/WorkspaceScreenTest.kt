@@ -77,7 +77,7 @@ class WorkspaceScreenTest {
     )
     private val went = mutableListOf<PathTarget>()
     private val done = mutableListOf<String>()
-    private val workspace = Workspace(folders, { went += it }, { done += "search" }, { done += "add" }, { done += "profile" })
+    private val workspace = Workspace(folders, { went += it }, { done += "add" }, { done += "profile" })
 
     private fun hasCustomAction(label: String) = SemanticsMatcher("custom action $label") { node ->
         node.config.getOrNull(SemanticsActions.CustomActions).orEmpty().any { it.label == label }
@@ -98,8 +98,6 @@ class WorkspaceScreenTest {
         rule.onAllNodesWithContentDescription("Profile").assertCountEquals(0)
 
         went.clear()
-        rule.onNodeWithContentDescription("Search").performClick()
-        assertEquals(listOf("search"), done)
         // the page's own folder is the field itself: another can be gone to
         rule.onNode(hasClickLabel("Go to folder")).performClick()
         // the keyboard waits for a tap on the field: the tiles and the folders have the room
@@ -143,7 +141,7 @@ class WorkspaceScreenTest {
         val moves = mutableListOf<Pair<Int, Int>>()
         var pulled = 0
         rule.setContent {
-            val shown = Workspace(SideMenuUiState(isLoading = false, spaces = spaces.map { MenuSpace(it, MenuCount(1, 1), MenuCount(1, 1), emptyList()) }), {}, {}, {}, {})
+            val shown = Workspace(SideMenuUiState(isLoading = false, spaces = spaces.map { MenuSpace(it, MenuCount(1, 1), MenuCount(1, 1), emptyList()) }), {}, {}, {})
             PallinoTheme {
                 // as in the app, where a pull down on the page opens Search
                 Box(Modifier.pullDown(enabled = true) { pulled++ }) {

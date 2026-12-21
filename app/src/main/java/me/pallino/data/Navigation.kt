@@ -2,7 +2,7 @@ package me.pallino.data
 
 /** The places the bottom bar can have, by stable keys; presentation and routes stay in the UI layer. */
 enum class NavDestination(val key: String, val label: String) {
-    Home("home", "Home"), Timeline("timeline", "Timeline"), Tasks("tasks", "Tasks"), Notes("notes", "Notes"), Search("search", "Search"),
+    Home("home", "Home"), Timeline("timeline", "Timeline"), Tasks("tasks", "Tasks"), Notes("notes", "Notes"),
     Focus("focus", "Focus"), Spaces("spaces", "Spaces"), Profile("profile", "Profile");
 
     companion object {
@@ -24,8 +24,8 @@ data class NavigationPreferences(val pins: List<NavDestination> = DefaultPins) {
 
     val visible: List<NavDestination> get() = normalized().pins
 
-    /** Where the app opens and where Back ends: the first place of the bar to stay on, which Search and Profile aren't. */
-    val first: NavDestination get() = visible.firstOrNull { it != NavDestination.Search && it != NavDestination.Profile } ?: NavDestination.Home
+    /** Where the app opens and where Back ends: the first place of the bar to stay on, which Profile isn't. */
+    val first: NavDestination get() = visible.firstOrNull { it != NavDestination.Profile } ?: NavDestination.Home
 
     /** Whether [destination] can be pinned, or taken off: the bar has room, or enough left. */
     fun canChange(destination: NavDestination): Boolean = visible.let { if (destination in it) it.size > MIN_PINS else it.size < MAX_PINS }
@@ -50,7 +50,6 @@ data class NavigationPreferences(val pins: List<NavDestination> = DefaultPins) {
         const val MIN_PINS = 2
         const val MAX_PINS = 5
 
-        /** Search isn't one: it is in every path. */
         private val DefaultPins = listOf(NavDestination.Home, NavDestination.Timeline, NavDestination.Tasks, NavDestination.Notes)
 
         /** The tabs up to 0.29, when Home wasn't there. */

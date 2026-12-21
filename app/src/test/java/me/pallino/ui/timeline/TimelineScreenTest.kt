@@ -37,7 +37,7 @@ class TimelineScreenTest {
     @get:Rule val rule = createComposeRule()
 
     private val day = TimelineSamples.day
-    private val menu = Workspace(SideMenuUiState(), {}, {}, {}, {})
+    private val menu = Workspace(SideMenuUiState(), {}, {}, {})
 
     @Test fun theDayReadsFromTheTopDown() {
         val actions = mutableListOf<TimelineAction>()
@@ -76,19 +76,18 @@ class TimelineScreenTest {
         rule.onNodeWithContentDescription("Now, 11:40 AM").assertDoesNotExist()
     }
 
-    @Test fun thePathAndSearchAreAtTheTopAndThereIsNoAdd() {
+    @Test fun thePathIsAtTheTopAndThereIsNoAdd() {
         val done = mutableListOf<String>()
         rule.setContent {
             PallinoTheme {
                 TimelineScreen(
                     TimelineSamples.state(day.atTime(11, 40)), {}, onNav = { done += "tab ${it.label}" },
-                    workspace = Workspace(SideMenuUiState(), { done += "go $it" }, { done += "search" }, { done += "add" }, { done += "profile" }),
+                    workspace = Workspace(SideMenuUiState(), { done += "go $it" }, { done += "add" }, { done += "profile" }),
                 )
             }
         }
         rule.onNodeWithContentDescription("Home").performClick()
-        rule.onNodeWithContentDescription("Search").performClick()
-        assertEquals(listOf("go Home", "search"), done)
+        assertEquals(listOf("go Home"), done)
         rule.onNodeWithContentDescription("Add").assertDoesNotExist()
     }
 

@@ -1,5 +1,6 @@
 package me.pallino.ui.theme
 
+import me.pallino.ui.hasClickLabel
 import me.pallino.ui.notePageShown
 import me.pallino.data.TASKS_FIRST
 import android.graphics.Bitmap
@@ -228,11 +229,11 @@ class ColourAndSizeScreenTest {
         return colour
     }
 
-    /** The colour of the path's field, beside its magnifier. */
+    /** The colour of the path's field, after the path. */
     private fun field(): Int {
-        val search = rule.onNodeWithContentDescription("Search").fetchSemanticsNode().boundsInRoot
+        val path = rule.onNode(hasClickLabel("Go to folder")).fetchSemanticsNode().boundsInRoot
         val density = app.resources.displayMetrics.density
-        return pixel(search.left / density - 10f, search.center.y / density)
+        return pixel(path.right / density - 12f, path.center.y / density)
     }
 
     @Test fun thePathsFieldTakesTheColourOfTheSpaceItIsIn() = withTheApp {

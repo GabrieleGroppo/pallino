@@ -12,7 +12,7 @@ import org.robolectric.annotation.Config
 @Config(sdk = [35])
 class NavigationPersistenceTest {
     private val context: Context get() = ApplicationProvider.getApplicationContext()
-    private val chosen = NavigationPreferences().move(NavDestination.Notes, -2).pinning(NavDestination.Search, true)
+    private val chosen = NavigationPreferences().move(NavDestination.Notes, -2).pinning(NavDestination.Focus, true)
 
     @Test fun preferencesSurviveRestartBackupAndEraseRestoresDefaults() {
         testPersistence(context).use { db -> editor(db).navigation = chosen }

@@ -32,6 +32,7 @@ object WorkspaceInk {
     val TimelineFolder = Color(0xFF7D5FB2)
     val PomodoroFolder = Color(0xFFC9503C)
     val HomeFolder = Color(0xFF8A6A4F)
+    val SearchFolder = Color(0xFF4F63B5)
     val ProfileFolder = Color(0xFF6C7683)
     val AboutFolder = Color(0xFF3B8A9C)
 

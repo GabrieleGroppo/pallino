@@ -64,8 +64,8 @@ fun ComposeTestRule.notePageShown() =
 /** Notes with the notes of every space together, not as folders: what [NotesViewModel] keeps for it. */
 val ALL_NOTES = mapOf("allTogether" to "")
 
-/** The path bar, Search, Profile and the + of a screen on its own, with no folders: they go nowhere. */
-val NoWorkspace = Workspace(SideMenuUiState(), {}, {}, {}, {})
+/** The path bar, Profile and the + of a screen on its own, with no folders: they go nowhere. */
+val NoWorkspace = Workspace(SideMenuUiState(), {}, {}, {})
 
 /** Shows the messages the ViewModels post with [toaster], as the app's root does. */
 @Composable
