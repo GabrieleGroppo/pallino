@@ -131,22 +131,23 @@ class ExportTest {
         assertEquals(words.body, back.body)
         // a file named otherwise keeps its name as the title
         assertEquals("Menu", parseNoteMarkdown("Risotto\n", "Menu").title)
-        // a list has its title over its items, when it was written apart; one taken from them isn't repeated
-        fun list(title: String) = note(title, "- [ ] milk\n- [ ] eggs").copy(type = me.pallino.data.NoteType.List)
-        assertEquals("# Groceries\n\n- [ ] milk\n- [ ] eggs\n", noteMarkdown(list("Groceries")))
-        assertEquals("- [ ] milk\n- [ ] eggs\n", noteMarkdown(list("milk, eggs")))
     }
 
     @Test
-    fun aListKeepsItsTypeInThePallinoFile() {
-        val list = me.pallino.data.Note(NoteId("n-4"), sid(0), "Shopping", "- milk\n- bread", type = me.pallino.data.NoteType.List)
-        val file = notePallino(list, emptyList())
-        assertTrue(file.contains("Type: list"))
-        assertEquals(me.pallino.data.NoteType.List, parseNoteMarkdown(file).type)
+    fun aPallinoFileOfAnEarlierListOrBookmarkIsANote() {
+        val note = me.pallino.data.Note(NoteId("n-4"), sid(0), "Shopping", "- milk\n- bread")
         // a text note writes no type, and a file without one is text
-        val text = notePallino(list.copy(type = me.pallino.data.NoteType.Note), emptyList())
+        val text = notePallino(note, emptyList())
         assertFalse(text.contains("Type:"))
         assertEquals(me.pallino.data.NoteType.Note, parseNoteMarkdown(text).type)
+        // the types earlier versions wrote are notes, their text as it was
+        for (old in listOf("list", "bookmark")) {
+            val file = text.replaceFirst("Title: Shopping\n", "Title: Shopping\nType: $old\n")
+            assertEquals(me.pallino.data.NoteType.Note to "- milk\n- bread", parseNoteMarkdown(file).let { it.type to it.body })
+        }
+        // a template keeps its type
+        val template = notePallino(note.copy(type = me.pallino.data.NoteType.Template), emptyList())
+        assertEquals(me.pallino.data.NoteType.Template, parseNoteMarkdown(template).type)
     }
 
     @Test
@@ -180,9 +181,6 @@ class ExportTest {
         // the ones not written yet, on a last line; one already written isn't repeated, one that can't be written stays apart
         assertEquals(note.copy(body = "Ideas about #Thesis\n\n#research"), withTagsWritten(note))
         assertEquals("#thesis #research", withTagsWritten(note.copy(body = "")).body)
-        // a list: at the end of its title, not as one more item
-        val list = note.copy(title = "Shopping", body = "- [ ] milk", type = me.pallino.data.NoteType.List)
-        assertEquals(list.copy(title = "Shopping #thesis #research"), withTagsWritten(list))
         // all written: the same note
         val written = withTagsWritten(note)
         assertEquals(written, withTagsWritten(written))
@@ -194,65 +192,11 @@ class ExportTest {
     }
 
     @Test
-    fun listItemsKeepTheirTickAndLevel() {
-        val items = listItems("- [ ] milk\n  - [x] skimmed\n- [ ] bread\n\n    - [ ] rye")
-        assertEquals(listOf("milk", "skimmed", "bread", "rye"), items.map { it.text })
-        assertEquals(listOf(false, true, false, false), items.map { it.done })
-        // one level only: deeper is still one step in
-        assertEquals(listOf(0, 1, 0, 1), items.map { it.level })
-        // the first item can't be under anything
-        assertEquals(0, listItems("  - milk").single().level)
-    }
-
-    @Test
-    fun aListIsWrittenInItsStyle() {
-        val items = listOf(ListItem("milk"), ListItem("skimmed", done = true, level = 1), ListItem("  "), ListItem("bread"))
-        assertEquals("- [ ] milk\n  - [x] skimmed\n- [ ] bread", listBody(items, ListStyle.Checks))
-        assertEquals("- milk\n  - skimmed\n- bread", listBody(items, ListStyle.Bullets))
-        // and read back
-        assertEquals(ListStyle.Checks, listStyle("- [ ] milk\n- bread"))
-        assertEquals(ListStyle.Bullets, listStyle("- milk\n  - skimmed"))
-        assertEquals(ListStyle.Checks, listStyle(""))
-        assertEquals(listOf("milk", "skimmed", "bread"), listItems(listBody(items, ListStyle.Bullets)).map { it.text })
-    }
-
-    @Test
-    fun aNumberedListCountsEachLevel() {
-        val items = listOf(ListItem("milk"), ListItem("skimmed", level = 1), ListItem("whole", level = 1), ListItem("bread"), ListItem("rye", level = 1))
-        val body = listBody(items, ListStyle.Numbers)
-        // three spaces under a number, as Markdown has it
-        assertEquals("1. milk\n   1. skimmed\n   2. whole\n2. bread\n   1. rye", body)
-        assertEquals(ListStyle.Numbers, listStyle(body))
-        assertEquals(items, listItems(body))
-        assertEquals(listOf(1, 1, 2, 2, 1), listNumbers(listOf(0, 1, 1, 0, 1)))
-    }
-
-    @Test
-    fun aListWithoutTitleTakesItsTopItems() {
-        assertEquals("milk, bread, eggs", listTitleFrom("- [ ] milk\n  - [ ] skimmed\n- [x] **bread**\n- [ ] eggs #shop"))
-        assertEquals("milk, bread, eggs, flour…", listTitleFrom("- milk\n- bread\n- eggs\n- flour\n- sugar"))
-        assertEquals("New list", listTitleFrom("- #shop"))
-        assertEquals("milk, bread", buildNote(sid(0), "", "- milk\n- bread", me.pallino.data.NoteType.List).title)
-        // a text note made of the same lines takes its first line
-        assertEquals("milk", buildNote(sid(0), "", "- milk\n- bread").title)
-    }
-
-    @Test
     fun savingKeepsTheIndentAndDropsItemsThatWereOnlyTags() {
         assertEquals("- [ ] milk\n  - [ ] skimmed\n- bread", stripTags("- [ ] milk #shop\n  - [ ] skimmed\n- [ ] #groceries\n- bread\n- #more"))
         assertEquals("- milk\n  - skimmed", stripProjects("- milk &home\n  - skimmed"))
         // an empty to-do written as such stays
         assertEquals("- [ ] milk\n- [ ]", stripTags("- [ ] milk\n- [ ]"))
-    }
-
-    @Test
-    fun tickedItemsSinkWithTheirSubItems() {
-        val list = "- [x] milk\n  - [ ] skimmed\n- [ ] bread\n  - [x] rye\n  - [ ] white\n- [ ] eggs"
-        // open groups first; a ticked item takes its sub-items down; inside a group, ticked sub-items go last
-        assertEquals("- [ ] bread\n  - [ ] white\n  - [x] rye\n- [ ] eggs\n- [x] milk\n  - [ ] skimmed", sinkDone(list))
-        // Clear done: a ticked item goes with its sub-items, a ticked sub-item alone
-        assertEquals("- [ ] bread\n  - [ ] white\n- [ ] eggs", clearDone(list))
-        assertEquals("", clearDone("- [x] milk"))
     }
 
     @Test

@@ -5,7 +5,6 @@ import me.pallino.data.SpaceId
 import me.pallino.data.TaskId
 import me.pallino.data.SwipeAction
 import me.pallino.logic.NoteFilters
-import me.pallino.logic.NoteKind
 import me.pallino.logic.TaskFilters
 import kotlinx.coroutines.flow.Flow
 
@@ -83,12 +82,6 @@ interface SettingsRepository {
     suspend fun showSpace(space: SpaceId?, fromTimeline: Boolean = false)
 
     suspend fun setNoteFilters(filters: NoteFilters)
-
-    /**
-     * Notes shows the tab of [tab], notes or bookmarks: each keeps filters of its own, and those of the tab left wait
-     * for it. The project, the menu's choice, stays.
-     */
-    suspend fun showNotesTab(tab: NoteKind)
 
     /** Notes, its archive and the templates as cards in two columns or one note per row. */
     suspend fun setNotesLayout(layout: NotesLayout)

@@ -16,8 +16,6 @@ import me.pallino.data.settings.SavedNoteFilter
 import me.pallino.logic.NO_PROJECT
 import me.pallino.logic.NO_TAG
 import me.pallino.logic.NoteFilters
-import me.pallino.logic.NoteKind
-import me.pallino.data.NoteType
 import me.pallino.logic.NotePin
 import me.pallino.ui.common.Messages
 import kotlinx.coroutines.Dispatchers
@@ -204,14 +202,14 @@ class NotesViewModelTest {
         act(model, NotesAction.FiltersChanged(model.filters().copy(tag = "home")), NotesAction.FilterSaved("Home"))
         val kept = model.uiState.value.savedFilters.single()
         assertEquals("Home", kept.name)
-        assertEquals(NoteFilters(kind = NoteKind.Text, tag = "home"), kept.filters)
+        assertEquals(NoteFilters(tag = "home"), kept.filters)
         assertEquals(kept, model.uiState.value.appliedFilter)
         // taken off, the project shown stays; applied, it stays too
         act(model, NotesAction.SavedFilterPicked(kept.id))
-        assertEquals(NoteFilters(kind = NoteKind.Text, project = NO_PROJECT), model.filters())
+        assertEquals(NoteFilters(project = NO_PROJECT), model.filters())
         assertNull(model.uiState.value.appliedFilter)
         act(model, NotesAction.SavedFilterPicked(kept.id))
-        assertEquals(NoteFilters(kind = NoteKind.Text, project = NO_PROJECT, tag = "home"), model.filters())
+        assertEquals(NoteFilters(project = NO_PROJECT, tag = "home"), model.filters())
         assertEquals(listOf(a), (model.uiState.value.pinned + model.uiState.value.others).map { it.id })
     }
 
@@ -226,29 +224,6 @@ class NotesViewModelTest {
         assertEquals(listOf("Lists"), model.names())
         undo()
         assertEquals(listOf("At home", "Lists"), model.names())
-    }
-
-    @Test fun notesAndBookmarksHaveFiltersOfTheirOwnAndTheProjectStays() = runTest {
-        notes.notes.value = notes.notes.value + Note(NoteId("k"), space, "Site", "", type = NoteType.Bookmark, tags = listOf("read"))
-        val model = model()
-        act(model, NotesAction.ScopePicked(space), NotesAction.ProjectPicked(NO_PROJECT))
-        act(model, NotesAction.FiltersChanged(model.filters().copy(tag = "home")), NotesAction.FilterSaved("Home"))
-        // the bookmarks: their own tags, none of the notes' filters, none kept yet
-        act(model, NotesAction.TabPicked(NoteKind.Bookmarks))
-        assertEquals(NoteFilters(kind = NoteKind.Bookmarks, project = NO_PROJECT), model.filters())
-        assertEquals(listOf("read"), model.uiState.value.tags)
-        assertEquals(emptyList<String>(), model.names())
-        act(model, NotesAction.FiltersChanged(model.filters().copy(pin = NotePin.Unpinned)), NotesAction.FilterSaved("Unread"))
-        assertEquals(listOf(NoteId("k")), model.uiState.value.others.map { it.id })
-        // back: the notes as they were left, and their filter kept
-        act(model, NotesAction.TabPicked(NoteKind.Text))
-        assertEquals(NoteFilters(kind = NoteKind.Text, project = NO_PROJECT, tag = "home"), model.filters())
-        assertEquals(listOf("Home"), model.names())
-        assertEquals("Home", model.uiState.value.appliedFilter?.name)
-        // and the bookmarks as they were left
-        act(model, NotesAction.TabPicked(NoteKind.Bookmarks))
-        assertEquals(NoteFilters(kind = NoteKind.Bookmarks, project = NO_PROJECT, pin = NotePin.Unpinned), model.filters())
-        assertEquals(listOf("Unread"), model.names())
     }
 
     @Test fun aKeptFilterForATagNothingHereHasIsNotOffered() = runTest {

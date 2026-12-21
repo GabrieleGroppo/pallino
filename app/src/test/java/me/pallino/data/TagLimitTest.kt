@@ -31,9 +31,6 @@ class TagLimitTest {
         s.commitNote(note.id)
         assertEquals(listOf("thesis", "research", "reading"), s.note(note.id)!!.tags)
         assertEquals("Ideas #research #reading #new", s.note(note.id)!!.body)
-        val list = s.addNote(Note(NoteId(""), sid(0), "Shopping", "- [ ] milk #a #b\n- [ ] bread #c #d", type = NoteType.List))
-        assertEquals(listOf("a", "b", "c"), list.tags)
-        assertEquals("- [ ] milk #a #b\n- [ ] bread #c #d", list.body)
     }
 
     @Test
@@ -50,11 +47,6 @@ class TagLimitTest {
         // settling again changes nothing
         s.commitNote(note.id)
         assertEquals(note, s.note(note.id))
-        // a line of a list would be an item: in the title
-        val list = s.addNote(Note(NoteId(""), sid(0), "Shopping", "- [ ] milk", tags = listOf("groceries"), type = NoteType.List))
-        assertEquals("Shopping #groceries", list.title)
-        assertEquals("- [ ] milk", list.body)
-        assertEquals(listOf("groceries"), list.tags)
         // a tag that can't be written as a #tag stays as it was
         val odd = s.addNote(Note(NoteId(""), sid(0), "Odd", "Text", tags = listOf("two words")))
         assertEquals("Text", odd.body)

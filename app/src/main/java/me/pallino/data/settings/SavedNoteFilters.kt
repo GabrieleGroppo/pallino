@@ -2,7 +2,6 @@ package me.pallino.data.settings
 
 import me.pallino.logic.NoteContent
 import me.pallino.logic.NoteFilters
-import me.pallino.logic.NoteKind
 import me.pallino.logic.NotePin
 import org.json.JSONArray
 import org.json.JSONObject
@@ -43,12 +42,14 @@ data class SavedNoteFilters(val all: List<SavedNoteFilter> = emptyList()) {
         }.getOrDefault(SavedNoteFilters())
 
         /** [filters] without the project, as a filter is kept: a tag that is any is left out, "no tags" is an empty one. */
-        fun encodeFilters(filters: NoteFilters): JSONObject = JSONObject().put("kind", filters.kind.name).put("pin", filters.pin.name)
+        fun encodeFilters(filters: NoteFilters): JSONObject = JSONObject().put("pin", filters.pin.name)
             .putOpt("tag", filters.tag).put("content", filters.content.name)
 
-        /** What [encodeFilters] wrote; a choice this version doesn't know counts as any. */
+        /**
+         * What [encodeFilters] wrote; a choice this version doesn't know counts as any. The "kind" earlier versions wrote
+         * (text notes or bookmarks) isn't read: every note is a note.
+         */
         fun decodeFilters(o: JSONObject): NoteFilters = NoteFilters(
-            kind = NoteKind.entries.firstOrNull { it.name == o.optString("kind") } ?: NoteKind.Any,
             pin = NotePin.entries.firstOrNull { it.name == o.optString("pin") } ?: NotePin.Any,
             tag = if (o.has("tag")) o.optString("tag") else null,
             content = NoteContent.entries.firstOrNull { it.name == o.optString("content") } ?: NoteContent.Any,

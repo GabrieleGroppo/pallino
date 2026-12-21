@@ -13,7 +13,6 @@ import me.pallino.data.settings.SearchPreferences
 import me.pallino.data.settings.SettingsRepository
 import me.pallino.data.settings.TasksPreferences
 import me.pallino.logic.NoteFilters
-import me.pallino.logic.NoteKind
 import me.pallino.logic.TaskFilters
 import kotlinx.coroutines.flow.Flow
 
@@ -35,7 +34,6 @@ class RoomSettingsRepository(private val data: RoomStore) : SettingsRepository {
 
     override suspend fun setNoteFilters(filters: NoteFilters) = data.edit { noteFilters = filters }
 
-    override suspend fun showNotesTab(tab: NoteKind) = data.edit { showNotesTab(tab) }
 
     override suspend fun setNotesLayout(layout: NotesLayout) = data.edit { notesLayout = layout }
 

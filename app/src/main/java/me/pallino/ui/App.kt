@@ -53,7 +53,6 @@ import me.pallino.ui.menu.SideMenuViewModel
 import me.pallino.ui.spaces.NEW_SPACE
 import me.pallino.data.ProjectId
 import me.pallino.logic.NO_PROJECT
-import me.pallino.logic.NoteKind
 import me.pallino.ui.theme.*
 import androidx.compose.material3.DrawerState
 import androidx.compose.material3.DrawerValue
@@ -256,20 +255,16 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
     fun openTaskFrom(from: Screen, id: TaskId) = navigation.showTask(from, id)
 
     /** Add has nothing written on it, and isn't listening: it can be set up afresh. */
-    fun nothingWritten() = capture.text.text.isBlank() && me.pallino.ui.notes.noteTextEmpty(capture.body.text) &&
-        capture.bookmarkUrl.text.isBlank() && !capture.listening
+    fun nothingWritten() = capture.text.text.isBlank() && me.pallino.ui.notes.noteTextEmpty(capture.body.text) && !capture.listening
 
     /**
-     * The + over a list: Add as a page of its own, closed back to [from]. Empty, it takes what is shown there: a note (a
-     * list, a bookmark) from Notes, a task elsewhere, in the project chosen in the menu.
+     * The + over a list: Add as a page of its own, closed back to [from]. Empty, it takes what is shown there: a note from
+     * Notes, a task elsewhere, in the project chosen in the menu.
      */
     fun openAdd(from: Screen) {
         capture.fromOutside = false
         if (nothingWritten()) {
-            val notes = from == Screen.Notes
-            val kind = if (notes) notesModel.uiState.value.filters.kind else NoteKind.Any
-            capture.isNote = notes
-            capture.isBookmark = notes && kind == NoteKind.Bookmarks
+            capture.isNote = from == Screen.Notes
             capture.preview = false
             val project = when (from) {
                 Screen.Tasks -> tasksModel.uiState.value.filters.project
@@ -292,7 +287,6 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
             val n = appModel.note(id) ?: return@launch
             captureModel.onAction(CaptureAction.SpacePicked(n.space))
             capture.isNote = false
-            capture.isBookmark = false
             capture.preview = false
             capture.projectId = n.projectId
             capture.forNote = NoteTarget(id, at)
@@ -311,7 +305,6 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
     fun openNewTask() {
         if (nothingWritten()) {
             capture.isNote = false
-            capture.isBookmark = false
             capture.preview = false
             capture.projectId = null
         }

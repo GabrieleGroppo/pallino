@@ -16,7 +16,6 @@ class NoteTitleTest {
     @Test fun aTitleIsTheTextsWhenItIsTheOneTheTextGives() {
         assertTrue(hasAutoTitle(note("Agenda", "# Agenda\n- budget")))
         assertTrue(hasAutoTitle(note("Buy bread", "Buy bread")))
-        assertTrue(hasAutoTitle(note("milk, bread", "- [ ] milk\n- [ ] bread", NoteType.List)))
         assertFalse(hasAutoTitle(note("Meeting", "# Agenda\n- budget")))
     }
 
@@ -39,23 +38,9 @@ class NoteTitleTest {
         assertEquals(1, titleHeadingLine(note("Agenda", "#work\n# Agenda\n- budget")))
         // further down too: it is the title
         assertEquals(2, titleHeadingLine(note("Agenda", "Wednesday\n\n# Agenda\n# Budget")))
-        // a written title, a title from the first words, a list: all the text shows
+        // a written title, a title from the first words: all the text shows
         assertNull(titleHeadingLine(note("Meeting", "# Agenda\n- budget")))
         assertNull(titleHeadingLine(note("Buy bread", "Buy bread")))
-        assertNull(titleHeadingLine(note("milk", "- milk", NoteType.List)))
-    }
-
-    @Test fun aListBecomesANoteWithItsTitleAsAHeading() {
-        val named = listAsNote(note("Groceries", "- [ ] milk\n- [ ] bread", NoteType.List))
-        assertEquals(note("Groceries", "# Groceries\n\n- [ ] milk\n- [ ] bread"), named)
-        assertTrue(hasAutoTitle(named))
-        // a title taken from the items adds nothing: the name is taken from the text, as any note's
-        val untitled = listAsNote(note("milk, bread", "- [ ] milk\n- [ ] bread", NoteType.List))
-        assertEquals(NoteType.Note to "- [ ] milk\n- [ ] bread", untitled.type to untitled.body)
-        assertTrue(hasAutoTitle(untitled))
-        // a note stays as it is
-        val text = note("Plan", "Words")
-        assertEquals(text, listAsNote(text))
     }
 }
 

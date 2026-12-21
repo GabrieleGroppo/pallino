@@ -38,7 +38,7 @@ data class NoteHeader(
     val isTemplate: Boolean get() = type == NoteType.Template
 }
 
-/** The notes, lists, bookmarks and templates of every space. */
+/** The notes and templates of every space. */
 interface NoteRepository {
     /** Every note, in list order, archived ones and templates included; emits again after every change. */
     fun observeNotes(): Flow<List<Note>>

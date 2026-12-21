@@ -12,9 +12,9 @@ import java.time.Instant
 class NoteDataCodecTest {
     @Test fun whatAnotherAppWroteGoesBackAsItCame() {
         val raw = Json.parseToJsonElement("""{"schema":1,"type":"note","pinned":false,"colour":"teal","archived":false}""") as JsonObject
-        val written = NoteDataCodec.write(NoteHeaderData(NoteType.List, pinned = true, tags = listOf("idee")), raw)
+        val written = NoteDataCodec.write(NoteHeaderData(NoteType.Template, pinned = true, tags = listOf("idee")), raw)
         assertEquals(JsonPrimitive("teal"), written["colour"])
-        assertEquals(NoteHeaderData(NoteType.List, pinned = true, tags = listOf("idee")), NoteDataCodec.read(written))
+        assertEquals(NoteHeaderData(NoteType.Template, pinned = true, tags = listOf("idee")), NoteDataCodec.read(written))
     }
 
     @Test fun whatIsMissingOrUnknownIsItsDefault() {

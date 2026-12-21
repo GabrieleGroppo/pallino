@@ -4,7 +4,6 @@ import me.pallino.data.Note
 import me.pallino.data.NoteId
 import me.pallino.data.sid
 import me.pallino.logic.extractTasks
-import me.pallino.logic.listItems
 import me.pallino.logic.mergeNotes
 import me.pallino.logic.noteTags
 import me.pallino.logic.noteTitleFrom
@@ -55,7 +54,5 @@ class MarkdownTablesTest {
         val keep = Note(NoteId("k"), sid(0), "A", "| x |")
         val other = Note(NoteId("o"), sid(0), "B", "| A | B |\n|---|---|\n| x |")
         assertEquals("| x |\n\n## B\n| A | B |\n|---|---|\n| x |", mergeNotes(keep, other).body)
-        // a list reads each line as an item
-        assertEquals(2, listItems("| a |\n|---|").size)
     }
 }

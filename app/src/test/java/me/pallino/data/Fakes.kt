@@ -257,16 +257,6 @@ class FakeSettingsRepository(search: SearchPreferences = SearchPreferences()) : 
         notesPreferences.value = notesPreferences.value.copy(space = space)
     }
     override suspend fun setNoteFilters(filters: me.pallino.logic.NoteFilters) { notesPreferences.value = notesPreferences.value.copy(filters = filters) }
-    /** The filters of the tab of Notes not shown, as [showNotesTab] keeps them. */
-    var otherNotesTab: me.pallino.logic.NoteFilters? = null
-    override suspend fun showNotesTab(tab: me.pallino.logic.NoteKind) {
-        val now = notesPreferences.value.filters
-        val to = me.pallino.logic.notesTab(tab)
-        if (me.pallino.logic.notesTab(now.kind) == to) return setNoteFilters(now.copy(kind = to))
-        val left = otherNotesTab
-        otherNotesTab = now.leaving
-        setNoteFilters(now.inTab(tab, left))
-    }
     override suspend fun setNotesLayout(layout: me.pallino.data.settings.NotesLayout) { notesPreferences.value = notesPreferences.value.copy(layout = layout) }
     override suspend fun updateSavedNoteFilters(
         change: (me.pallino.data.settings.SavedNoteFilters) -> me.pallino.data.settings.SavedNoteFilters,

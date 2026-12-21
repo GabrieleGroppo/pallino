@@ -7,8 +7,6 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.text.input.TextFieldValue
 import me.pallino.data.TestData
 import me.pallino.data.capture.CaptureDraft
-import me.pallino.logic.ListStyle
-import me.pallino.logic.listItems
 import me.pallino.ui.capture.CaptureState
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -44,19 +42,12 @@ class CaptureDraftTest {
     }
 
     /**
-     * Notes have no title any more: one written in an earlier version's draft leads the text, so no word is lost. A
-     * list, left when Add had a List mode, becomes a note: its title a heading, then its items.
+     * Notes have no title any more: one written in an earlier version's draft leads the text, so no word is lost.
      */
     @Test fun anEarlierDraftsTitleLeadsTheText() {
         val note = CaptureState().apply { restore(CaptureDraft(isNote = true, title = "Trip", body = "Pack the tent")) }
         assertEquals("# Trip\n\nPack the tent", note.body.text)
         assertEquals("", note.saved().title)
-        val list = CaptureState().apply { restore(CaptureDraft(isNote = true, isList = true, title = "Groceries", list = "- [ ] milk")) }
-        assertEquals(true to "# Groceries\n\n- [ ] milk", list.isNote to list.body.text)
-        assertEquals(CaptureDraft(isNote = true, body = "# Groceries\n\n- [ ] milk"), list.saved())
-        // a list's title, left while a note was in front, goes with the list
-        val back = CaptureState().apply { restore(CaptureDraft(isNote = true, body = "Words", listTitle = "Groceries")) }
-        assertEquals("Words", back.body.text)
     }
 
     /** Undo on the bar over the keyboard takes back a shortcut's words, then the typing before them. */

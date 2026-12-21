@@ -8,7 +8,6 @@ import me.pallino.data.sid
 import me.pallino.logic.NoteStats
 import me.pallino.ui.notes.continueLists
 import me.pallino.logic.extractTasks
-import me.pallino.logic.listItems
 import me.pallino.logic.mergeNotes
 import me.pallino.logic.noteTags
 import me.pallino.logic.noteTitleFrom
@@ -95,11 +94,5 @@ class MarkdownCodeTest {
         val keep = Note(NoteId("k"), sid(0), "A", "fun a() {\n}")
         val other = Note(NoteId("o"), sid(0), "B", "```\nfun b() {\n}\n```")
         assertEquals("fun a() {\n}\n\n## B\n```\nfun b() {\n}\n```", mergeNotes(keep, other).body)
-    }
-
-    @Test
-    fun aListReadsEveryLineAsAnItem() {
-        assertEquals(listOf("```", "milk", "```"), listItems("- ```\n- milk\n- ```").map { it.text })
-        assertEquals(3, listItems("```\nmilk\n```").size)
     }
 }

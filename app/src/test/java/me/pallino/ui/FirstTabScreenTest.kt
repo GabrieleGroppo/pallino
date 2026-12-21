@@ -98,7 +98,7 @@ class FirstTabScreenTest {
             assertTrue(headers.tryEmit(emptyList()))
             shown("Notes")
             rule.onNodeWithContentDescription("Loading Pallino").assertDoesNotExist()
-            rule.onNodeWithText("Bookmarks").assertIsDisplayed()
+            rule.onNodeWithContentDescription("Filters").assertIsDisplayed()
         }
     }
 

@@ -45,9 +45,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
-import me.pallino.data.bookmarks.BookmarkPreview
-import me.pallino.data.bookmarks.BookmarkPreviewRepository
-import me.pallino.logic.bookmarks.BookmarkMarkdown
 import me.pallino.data.ai.AiEngine
 import me.pallino.data.ai.AiTidy
 import me.pallino.logic.tasks.Tidied
@@ -73,11 +70,6 @@ data class CaptureUiState(
     /** The tags of the space's tasks and notes, the most used first: what the Tags quick toggle offers. */
     val tags: List<String> = emptyList(),
     val preferences: CapturePreferences = CapturePreferences(),
-    val bookmarkUrl: String? = null,
-    val bookmarkPreview: BookmarkPreview? = null,
-    val bookmarkLoading: Boolean = false,
-    /** The preview of [bookmarkUrl] couldn't be had (offline, no such site): the link can be saved all the same. */
-    val bookmarkFailed: Boolean = false,
     /** AI can tidy a task now (Tidy on the bar): the model picked is on the phone, or the cloud has a key. */
     val tidyReady: Boolean = false,
     /** The task being tidied, as it was written when Tidy was tapped; null when none is. */
@@ -113,12 +105,6 @@ sealed interface CaptureAction {
     /** The wait for the AI given up: the task stays as written. */
     data object TidyDismissed : CaptureAction
     data class NoteWritten(val note: Note) : CaptureAction
-    /**
-     * The site's preview for [url]: [asked] with a tap, or not when a link was pasted or the address left, and then
-     * only for an address that looks complete and has no preview yet: none while it is typed.
-     */
-    data class PreviewBookmark(val url: String, val asked: Boolean = true) : CaptureAction
-    data object ClearBookmarkPreview : CaptureAction
     /** Tasks heard by voice, as written: each is parsed like a typed one. */
     data class TasksHeard(val texts: List<String>) : CaptureAction
 }
@@ -135,7 +121,6 @@ class CaptureViewModel(
     places: PlaceRepository,
     private val settings: SettingsRepository,
     private val messages: Messages,
-    private val bookmarkPreviews: BookmarkPreviewRepository? = null,
     private val drafts: CaptureDraftRepository? = null,
     /** Reads the text of a photo into the note; none in tests that don't need it. */
     private val readPhotoText: ReadPhotoText? = null,
@@ -154,9 +139,6 @@ class CaptureViewModel(
     /** What is being written: here it outlasts the screen, which is built again when the phone turns. */
     val draft = CaptureState()
 
-    private data class WebPreview(val url: String? = null, val page: BookmarkPreview? = null, val busy: Boolean = false, val failed: Boolean = false)
-    private val webPreview = MutableStateFlow(WebPreview())
-    private var previewJob: Job? = null
     private val lists = combine(tasks.observeTasks(), notes.observeNotes(), spaces.observeSpaces(), projects.observeProjects(), places.observePlaces()) {
         taskList, noteList, spaceList, projectList, placeList -> Lists(taskList, noteList, spaceList, projectList, placeList.map { it.name })
     }
@@ -175,14 +157,13 @@ class CaptureViewModel(
 
     private val tidyState = combine(tidying, tidyReady) { t, ready -> t to ready }
 
-    val uiState: StateFlow<CaptureUiState> = combine(lists, settings.observeCapturePreferences(), webPreview, tidyState) { l, prefs, web, tidy ->
+    val uiState: StateFlow<CaptureUiState> = combine(lists, settings.observeCapturePreferences(), tidyState) { l, prefs, tidy ->
         val space = l.spaces.firstOrNull { it.id == prefs.currentSpace } ?: l.spaces.firstOrNull()
         val (t, ready) = tidy
         CaptureUiState(
             isLoading = false, spaces = l.spaces, space = space, projects = l.projects.filter { it.space == space?.id },
             placeNames = l.places, notes = l.notes, preferences = prefs,
             tags = space?.let { tagsIn(it.id, l.tasks, l.notes) }.orEmpty(),
-            bookmarkUrl = web.url, bookmarkPreview = web.page, bookmarkLoading = web.busy, bookmarkFailed = web.failed,
             tidyReady = ready, tidying = t.busy, tidyInCloud = t.inCloud,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), CaptureUiState())
@@ -212,15 +193,6 @@ class CaptureViewModel(
     }
 
     fun onAction(action: CaptureAction) {
-        if (action is CaptureAction.PreviewBookmark) {
-            previewBookmark(action)
-            return
-        }
-        if (action == CaptureAction.ClearBookmarkPreview) {
-            previewJob?.cancel()
-            webPreview.value = WebPreview()
-            return
-        }
         when (action) {
             is CaptureAction.Tidy -> return tidyNow(action)
             CaptureAction.AsWritten -> return asWritten()
@@ -254,8 +226,7 @@ class CaptureViewModel(
                         tidyOnSave(save(withProject(parse.toTask(space.id), parse.projectToken)), text, s.placeNames)
                     }
                 }
-                is CaptureAction.PreviewBookmark, CaptureAction.ClearBookmarkPreview, is CaptureAction.Tidy,
-                CaptureAction.AsWritten, CaptureAction.TidyDismissed -> Unit
+                is CaptureAction.Tidy, CaptureAction.AsWritten, CaptureAction.TidyDismissed -> Unit
             }
         }
     }
@@ -361,22 +332,6 @@ class CaptureViewModel(
         }
     }
 
-    private fun previewBookmark(action: CaptureAction.PreviewBookmark) {
-        val url = BookmarkMarkdown.url(action.url)
-        if (!action.asked && (url == null || !BookmarkMarkdown.looksComplete(url) || url == webPreview.value.url)) return
-        previewJob?.cancel()
-        if (url == null) {
-            webPreview.value = WebPreview()
-            return
-        }
-        webPreview.value = WebPreview(url = url, busy = true)
-        previewJob = viewModelScope.launch {
-            val page = bookmarkPreviews?.preview(url)
-            ensureActive()
-            webPreview.value = WebPreview(url, page, failed = page == null)
-        }
-    }
-
     /** Whether a picture can be put in the note being written ([addPicture]). */
     val canAddPictures: Boolean get() = attachments != null
 
@@ -401,7 +356,7 @@ class CaptureViewModel(
             initializer {
                 CaptureViewModel(
                     container.tasks, container.notes, container.spaces, container.projects, container.places, container.settings,
-                    container.messages, container.bookmarkPreviews, container.drafts, container.readPhotoText, container.attachments,
+                    container.messages, container.drafts, container.readPhotoText, container.attachments,
                     container.tidyTask, container.appScope,
                 )
             }

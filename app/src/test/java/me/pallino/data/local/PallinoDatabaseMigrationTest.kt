@@ -296,6 +296,28 @@ class PallinoDatabaseMigrationTest {
         } finally { db.close() }
     }
 
+    @Test fun version17MakesTheListsAndBookmarksNotesAndKeepsTheirText() {
+        helper.createDatabase(FILE, 16).apply {
+            listOf("n1" to "list", "n2" to "bookmark", "n3" to "template", "n4" to "note").forEachIndexed { i, (id, type) ->
+                execSQL(
+                    """INSERT INTO notes(id,space_id,position,title,pinned,project_id,type,archived,created_at)
+                       VALUES('$id','s1',$i,'Title $id',0,NULL,'$type',0,NULL)""",
+                )
+                execSQL("INSERT INTO note_bodies(note_id,body) VALUES('$id','- [ ] milk')")
+            }
+            close()
+        }
+        helper.runMigrationsAndValidate(FILE, 17, true, MIGRATION_9_10).close()
+        val db = Room.databaseBuilder(ApplicationProvider.getApplicationContext(), PallinoDatabase::class.java, FILE).addMigrations(MIGRATION_9_10)
+            .allowMainThreadQueries().build()
+        try {
+            val notes = db.data().notes(listOf("n1", "n2", "n3", "n4")).sortedBy { it.id }
+            assertEquals(listOf("note", "note", "template", "note"), notes.map { it.type })
+            assertEquals(listOf("Title n1", "Title n2", "Title n3", "Title n4"), notes.map { it.title })
+            assertEquals(List(4) { "- [ ] milk" }, db.data().noteBodies(listOf("n1", "n2", "n3", "n4")).map { it.body })
+        } finally { db.close() }
+    }
+
     @Test fun version12KeepsTheSyncBookkeepingAsTheOwnersWithNothingRefused() {
         helper.createDatabase(FILE, 11).apply {
             execSQL("INSERT INTO space_sync(space_id,remote_id,updated_at,deleted_at,pending) VALUES('s1','r1','2026-11-01T00:00:00Z',NULL,0)")

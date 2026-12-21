@@ -12,7 +12,7 @@ data class NoteMode(val locked: Boolean, val writing: Writing = Writing.Live) {
 
 /**
  * The mode chosen for each note, kept on the phone: a way of looking at it, not the user's data, so not in backups nor
- * in Pallino Cloud; elsewhere the note opens in its kind's mode. Writes are main-safe.
+ * in Pallino Cloud; elsewhere the note opens written in, Live. Writes are main-safe.
  */
 interface NoteModeRepository {
     /** The mode chosen for [note]; null when none was, or it can't be read. */

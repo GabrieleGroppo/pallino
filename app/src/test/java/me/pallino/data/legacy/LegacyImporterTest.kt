@@ -67,7 +67,7 @@ class LegacyImporterTest {
         )
         val notes = listOf(
             LegacyNote("note-dinner", 2, "Menu", "- [ ] Starters", pinned = true, tags = listOf("dinner"), projectId = "project-dinner"),
-            LegacyNote("note-list", 1, "Shopping", "- [ ] Milk", type = NoteType.List, archived = true),
+            LegacyNote("note-list", 1, "Shopping", "- [ ] Milk", type = NoteType.of("list"), archived = true),
             LegacyNote("note-template", 0, "Meeting", "## Agenda", type = NoteType.Template),
         )
         // a task deleted with its subtask, whose parent is still here; it was in Rotaract (position 2 then). Deleted

@@ -40,7 +40,7 @@ class SideMenuViewModelTest {
             Note(NoteId("b"), UNIVERSITY, "Midterm topics", ""),
             Note(NoteId("c"), UNIVERSITY, "Last year", "", archived = true),
             Note(NoteId("d"), UNIVERSITY, "Weekly report", "", type = NoteType.Template),
-            Note(NoteId("e"), PERSONAL, "Groceries", "", type = NoteType.List),
+            Note(NoteId("e"), PERSONAL, "Groceries", ""),
         ))
         val spaces = FakeSpaceRepository(listOf(Space("University", id = UNIVERSITY), Space("Personal", 1, id = PERSONAL)))
         val projects = FakeProjectRepository(listOf(thesis, exams, paperwork))

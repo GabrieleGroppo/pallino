@@ -2,7 +2,6 @@ package me.pallino.logic.notes
 
 import me.pallino.data.Note
 import me.pallino.data.NoteId
-import me.pallino.data.NoteType
 import me.pallino.data.SpaceId
 import me.pallino.data.diagrams.DiagramResult
 import java.io.File
@@ -26,13 +25,6 @@ class NoteHtmlTest {
         assertTrue(h.contains("<blockquote><p>citazione</p></blockquote>"))
         assertTrue(h.contains("<th style=\"text-align:right\">b</th>"))
         assertTrue(h.contains("<pre><code>x &lt; y</code></pre>"))
-    }
-
-    @Test
-    fun aListHasItsTitleOverItsItems() {
-        val h = noteHtml(Note(NoteId("n"), SpaceId("s"), "Spesa & casa", "- [ ] latte", type = NoteType.List))
-        assertTrue(h.contains("<h1 class=\"title\">Spesa &amp; casa</h1>"))
-        assertTrue(h.indexOf("<h1 class=\"title\">") < h.indexOf("☐ latte"))
     }
 
     @Test

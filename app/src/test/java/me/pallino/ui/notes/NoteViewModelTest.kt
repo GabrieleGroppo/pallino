@@ -169,27 +169,6 @@ class NoteViewModelTest {
         assertEquals("Market", notes.notes.value.single().title)
     }
 
-    /**
-     * A list (made when Notes had lists of their own) opens as a note and is saved as one: its title a heading over its
-     * items, which the name then follows.
-     */
-    @Test fun aListOpensAsANote() = runTest {
-        val list = dinner.copy(title = "Groceries #home", body = "- [ ] milk\n- [x] eggs", type = NoteType.List, tags = listOf("home"))
-        val notes = FakeNoteRepository(listOf(list))
-        val model = model(notes, compute = StandardTestDispatcher(testScheduler))
-        runCurrent()
-        val shown = model.uiState.value.note!!
-        assertEquals(NoteType.Note to "# Groceries #home\n\n- [ ] milk\n- [x] eggs", shown.type to shown.body)
-        val saved = notes.notes.value.single()
-        assertEquals(shown.type to shown.body, saved.type to saved.body)
-        // the name is the heading's, and follows it; its #tag stays the note's, written in the heading
-        assertEquals(me.pallino.logic.autoTitle(NoteType.Note, saved.body), saved.title)
-        assertEquals(listOf("home"), saved.tags)
-        model.onAction(NoteAction.Edited("# Market\n\n- [ ] milk"))
-        model.onAction(NoteAction.SaveNow); runCurrent()
-        assertEquals("Market", notes.notes.value.single().title)
-    }
-
     @Test fun pinningRightAfterWritingKeepsTheText() = runTest {
         val notes = FakeNoteRepository(listOf(dinner))
         val model = model(notes, compute = StandardTestDispatcher(testScheduler))

@@ -12,7 +12,6 @@ import me.pallino.data.personKey
 import me.pallino.data.settings.DayPart
 import me.pallino.data.settings.QuickToggle
 import me.pallino.data.whoLabel
-import me.pallino.logic.ListStyle
 import me.pallino.logic.TaskParse
 import me.pallino.logic.cap
 import me.pallino.logic.dateWordFor
@@ -29,14 +28,11 @@ import me.pallino.logic.tasks.durationLabel
 import me.pallino.logic.tasks.durationSuggestions
 import me.pallino.logic.timeWordFor
 import me.pallino.ui.AppIcons
-import me.pallino.ui.notes.listStyleChoices
 import me.pallino.ui.notes.textChoices
 import me.pallino.ui.notes.TextChoice
 import me.pallino.ui.notes.ChoiceGroup
 import me.pallino.ui.notes.BarChoice
 import me.pallino.ui.notes.ShortcutContent
-import me.pallino.ui.notes.listStyleIcon
-import me.pallino.ui.notes.listStyleLabel
 import java.time.Clock
 import java.time.LocalDate
 import java.time.LocalTime
@@ -105,7 +101,6 @@ internal fun shortcutTiles(
                 tile(QuickToggle.Template, false, "${t.size} " + if (t.size == 1) "template" else "templates") { open(Shortcut.Template) }
             },
         ).toMap()
-        AddMode.Bookmark -> mapOf(tagsTile(noteTags(state.body.text), open, opened), date)
     }
 }
 
@@ -134,7 +129,7 @@ internal fun shortcutContent(
 ): ShortcutContent {
     fun task(s: String) = state.writeTask(s)
     val days = listOf("Today" to "today", "Tomorrow" to "tomorrow")
-    // a note's text and a bookmark's notes: the same choices as on a note's page
+    // a note's text: the same choices as on a note's page
     fun textChoice(c: TextChoice): ShortcutContent {
         return textChoices(
             c, state.body,

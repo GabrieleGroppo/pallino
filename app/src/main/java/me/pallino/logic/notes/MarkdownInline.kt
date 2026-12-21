@@ -66,7 +66,8 @@ private const val LINK_WORDS = """[^\[\]\\\n]*+(?:(?:\\.|\[[^\[\]\\\n]*+])[^\[\]
 
 /**
  * [text](address "title"), and ![words](address) for a picture (shown as a link with its words for now). The address
- * can be <in angle brackets>, with spaces, as bookmarks write it, or hold balanced brackets (Wikipedia's "Foo_(bar)").
+ * can be <in angle brackets>, with spaces, as the bookmarks of earlier versions wrote it, or hold balanced brackets
+ * (Wikipedia's "Foo_(bar)").
  */
 private const val LINK = """!?\[($LINK_WORDS)]\(\s*(<[^<>\n]*>|(?:[^\s()\\]|\\.|\((?:[^\s()\\]|\\.)*\))*)(?:\s+(?:"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'))?\s*\)"""
 
