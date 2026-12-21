@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { addTasks, fireworks, lockNote, markdownMode, openSpace, start, TODAY, unlockNote } from './helpers';
+import { addTasks, lockNote, markdownMode, openSpace, start, TODAY, unlockNote } from './helpers';
 
 test.describe('Welcome', () => {
 	test('signing in asks only for the account, not for a name', async ({ page }) => {
@@ -704,11 +704,13 @@ test.describe('Notes, as on the phone', () => {
 		await folders.filter({ hasText: 'Thesis' }).click();
 		await page.locator('[data-note]').first().click();
 		const path = page.getByRole('navigation', { name: 'Note path' });
-		await expect(path.locator('[aria-current]')).toBeVisible();
 		await expect(page.getByRole('navigation', { name: 'Where the note is' })).toHaveCount(0);
 		await expect(page.getByRole('button', { name: 'More', exact: true })).toBeVisible();
 		expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
-		expect(await path.locator('ol').evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+		// a note says the folder it is in; the folder, all of its path
+		await path.getByRole('link', { name: 'Thesis' }).click();
+		await expect(page.getByRole('heading', { name: 'Thesis', level: 1 })).toBeVisible();
+		expect(await path.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
 		await path.getByRole('link', { name: 'Notes' }).click();
 		await expect(page).toHaveURL(/\/notes$/);
 		await expect(folders.filter({ hasText: 'University' })).toBeVisible();
@@ -845,9 +847,8 @@ test.describe('Projects and the keyboard', () => {
 });
 
 test.describe('Themes', () => {
-	test('grey frame and headers, the space’s colour on its marks; Fireworks brings it back, kept after a reload', async ({ page }) => {
+	test('notes on the page’s paper, and the themes there are; the one chosen is kept after a reload', async ({ page }) => {
 		await start(page);
-		await expect(page.locator('html')).toHaveAttribute('data-colour', 'low');
 		await expect(page.locator('html')).toHaveAttribute('data-app-theme', 'pallino');
 		await page.goto('/notes');
 		await page.locator('[data-note][aria-label="Thesis ideas"]').click();
@@ -869,25 +870,20 @@ test.describe('Themes', () => {
 		const themes = page.getByRole('radiogroup', { name: 'Theme' });
 		await expect(themes.getByRole('radio', { name: 'Pallino' })).toHaveAttribute('aria-checked', 'true');
 		// Material You is the phone's wallpaper's: not offered on a computer
-		await expect(themes.getByRole('radio')).toHaveText(['Pallino', 'Typewriter', 'Fireworks', 'Dracula']);
-		await themes.getByRole('radio', { name: 'Fireworks' }).click();
-		await expect(page.locator('html')).toHaveAttribute('data-colour', 'extra');
+		await expect(themes.getByRole('radio')).toHaveText(['Pallino', 'Typewriter', 'Dracula']);
+		await themes.getByRole('radio', { name: 'Dracula' }).click();
+		await expect(page.locator('html')).toHaveAttribute('data-app-theme', 'dracula');
 		await page.reload();
-		await expect(page.locator('html')).toHaveAttribute('data-colour', 'extra');
+		await expect(page.locator('html')).toHaveAttribute('data-app-theme', 'dracula');
 		await themes.getByRole('radio', { name: 'Pallino' }).click();
-		await expect(page.locator('html')).toHaveAttribute('data-colour', 'low');
+		await expect(page.locator('html')).toHaveAttribute('data-app-theme', 'pallino');
 	});
 
-	test('Fireworks puts the notes on a shade of their space', async ({ page }) => {
+	test('a theme no longer there is Pallino’s', async ({ page }) => {
+		// as Fireworks left it in this browser
+		await page.addInitScript(() => localStorage.setItem('pallino.look', JSON.stringify({ appTheme: 'fireworks', noteFont: 'theme' })));
 		await start(page);
-		await page.goto('/notes?view=all');
-		const card = page.locator('[data-note][aria-label="Thesis ideas"]');
-		await expect(card).toHaveCSS('background-image', 'none');
-		await fireworks(page);
-		await page.goto('/notes?view=all');
-		await expect(card).toHaveCSS('background-image', /linear-gradient/);
-		await card.click();
-		await expect(page.getByRole('article', { name: 'Thesis ideas' })).not.toHaveCSS('background-color', 'rgb(255, 252, 248)');
+		await expect(page.locator('html')).toHaveAttribute('data-app-theme', 'pallino');
 	});
 
 	test('a theme has its colours and typefaces, and notes the one chosen', async ({ page }) => {

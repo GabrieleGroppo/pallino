@@ -1,5 +1,5 @@
 import type { Task } from '$lib/data/tasks/Task';
-import { clockLabel, dateLabel, localDateOf, partsOf, yearDateLabel, type LocalDate } from './time';
+import { clockLabel, dateLabel, localDateOf, monthName, partsOf, yearDateLabel, type LocalDate } from './time';
 
 /* Port of logic/Dates.kt. */
 
@@ -40,6 +40,16 @@ export function createdLabel(at: string, today: LocalDate): string | null {
 					? dateLabel(day)
 					: yearDateLabel(day);
 	return `Created ${dayPart}, ${clockLabel(d.getHours() * 60 + d.getMinutes())}`;
+}
+
+/** When a note of a list was last written: "Today", "Yesterday", "3 days ago", "28 Oct", "28 Oct 2025". */
+export function noteDateLabel(day: LocalDate, today: LocalDate): string {
+	const age = today - day;
+	if (age === 0) return 'Today';
+	if (age === 1) return 'Yesterday';
+	if (age >= 2 && age <= 6) return `${age} days ago`;
+	const { year, month, dayOfMonth } = partsOf(day);
+	return year === partsOf(today).year ? `${dayOfMonth} ${monthName(month)}` : yearDateLabel(day);
 }
 
 /** "Edited 2 min ago", "Edited yesterday": how long ago [at] (epoch ms) was, for a note's footer. */

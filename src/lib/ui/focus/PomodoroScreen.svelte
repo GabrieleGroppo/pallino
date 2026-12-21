@@ -68,7 +68,7 @@
 
 <div class="panel">
 	{#if s.loaded}
-		<div class="page" class:break={s.phase === 'break'}>
+		<div class="page">
 			<div class="ring" role="timer" aria-label={`${s.phase === 'break' ? 'Break' : 'Focus'}: ${countdownLabel(s.left)} left`}>
 				<svg viewBox="0 0 200 200" aria-hidden="true">
 					<circle class="track" cx="100" cy="100" r={R} />
@@ -128,8 +128,7 @@
 		overflow-y: auto;
 	}
 	.page {
-		/* the tomato's red for the focus, its leaves' green for the break */
-		--phase: #e5483b;
+		--phase: var(--accent);
 		margin: auto;
 		width: min(100%, 420px);
 		padding: 28px 24px 36px;
@@ -137,12 +136,6 @@
 		flex-direction: column;
 		align-items: center;
 		gap: 24px;
-	}
-	.page.break {
-		--phase: #34a853;
-	}
-	:global(:root[data-colour='low']) .page {
-		--phase: var(--accent);
 	}
 	.ring {
 		position: relative;

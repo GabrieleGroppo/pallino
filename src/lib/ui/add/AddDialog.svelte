@@ -33,7 +33,6 @@
 	import Icon from '$lib/ui/components/Icon.svelte';
 	import Wordmark from '$lib/ui/components/Wordmark.svelte';
 	import Mascot from '$lib/ui/components/Mascot.svelte';
-	import { TOLD_ON_SAVE, tidyProblemMessage } from '$lib/data/ai/tidyProblems';
 	import type { Task } from '$lib/data/tasks/Task';
 	import type { Tidied } from '$lib/logic/tasks/Tidied';
 	import { phone } from '$lib/ui/phone.svelte';
@@ -706,8 +705,9 @@
 		return t;
 	}
 
-	let aiKeyReady = $state(app.aiKey.load() != null);
-	$effect(() => app.aiKey.observeKey().subscribe((k) => (aiKeyReady = k != null)));
+	/** The service AI in the cloud runs on, and whether its key is here. */
+	const cloudAi = $derived(settingsFromRows(values).cloudAi);
+	const aiKeyReady = () => app.aiKey.load(cloudAi) != null;
 
 	/** The task being tidied, as it was written when Tidy was pressed, and the way to stop asking. */
 	let tidying = $state.raw<{ written: string; stop: AbortController } | null>(null);
@@ -743,17 +743,21 @@
 		tidying = null;
 	}
 
+	/** What Tidy says when it can't: loaded when it is, as the first page needs none of it. */
+	const tidyProblems = () => import('$lib/data/ai/tidyProblems');
+
 	/** Tidy pressed: the AI's reading of the task, or, once tidied, the task back as it was written. */
 	async function tidyNow() {
 		if (current !== 'task') return;
 		if (asWritten) return putBackAsWritten();
 		if (!parse || !space || tidying) return;
-		if (!aiKeyReady) {
+		if (!aiKeyReady()) {
+			const { tidyProblemMessage } = await tidyProblems();
 			tidyNote = { message: tidyProblemMessage('keyMissing'), kind: 'problem', profile: true };
 			return;
 		}
 		const written = text;
-		const key = `${written}\u0000${space.id}\u0000${project?.id ?? ''}`;
+		const key = `${written}\u0000${space.id}\u0000${project?.id ?? ''}\u0000${cloudAi}`;
 		if (lastTidied?.key === key) return becomeTidied(lastTidied.tidied);
 		const stop = new AbortController();
 		tidying = { written, stop };
@@ -772,6 +776,8 @@
 		}
 		if (stop.signal.aborted) return;
 		if (result.kind === 'problem') {
+			const { tidyProblemMessage } = await tidyProblems();
+			if (stop.signal.aborted) return;
 			tidyNote = { message: tidyProblemMessage(result.reason), kind: 'problem', profile: result.reason === 'keyMissing' || result.reason === 'keyRejected' };
 			return;
 		}
@@ -816,12 +822,13 @@
 	 */
 	async function tidyOnSave(saved: Task, written: string, keepLocation = false) {
 		// off, or no key: Tidy isn't even loaded
-		if (!aiCloud || !settingsFromRows(values).tidyOnSave || !aiKeyReady) return;
+		if (!aiCloud || !settingsFromRows(values).tidyOnSave || !aiKeyReady()) return;
 		const tidy = await app.tidy();
 		const { on, aiWins } = await tidy.onSave();
 		if (!on) return;
 		const result = await tidy.run(written, saved, null);
 		if (result.kind === 'problem') {
+			const { TOLD_ON_SAVE, tidyProblemMessage } = await tidyProblems();
 			if (TOLD_ON_SAVE.includes(result.reason)) toast(`Not tidied. ${tidyProblemMessage(result.reason)}`);
 			return;
 		}
@@ -1459,9 +1466,10 @@
 		display: flex;
 		flex-direction: column;
 	}
+	/* the header on the page's grey (Space.header); the chosen kind and the space's dot in its colour */
 	.top {
-		background: var(--main);
-		color: #fff;
+		background: var(--backdrop);
+		color: var(--text);
 		padding: 18px 20px;
 		display: flex;
 		flex-wrap: wrap;
@@ -1472,7 +1480,7 @@
 	.modes {
 		margin-left: auto;
 		display: flex;
-		background: rgba(0, 0, 0, 0.18);
+		background: var(--neutral-container);
 		border-radius: 10px;
 		padding: 3px;
 		gap: 2px;
@@ -1480,7 +1488,7 @@
 	.modes button {
 		border: 0;
 		background: transparent;
-		color: #fff;
+		color: var(--text);
 		height: 36px;
 		padding: 0 14px;
 		border-radius: 7px;
@@ -1491,8 +1499,8 @@
 		font-weight: 500;
 	}
 	.modes button[aria-checked='true'] {
-		background: #fff;
-		color: var(--dark);
+		background: var(--main);
+		color: #fff;
 	}
 	.space-wrap {
 		position: relative;
@@ -1504,8 +1512,8 @@
 		padding: 0 12px 0 16px;
 		border: 0;
 		border-radius: 10px;
-		background: rgba(0, 0, 0, 0.18);
-		color: #fff;
+		background: var(--neutral-container);
+		color: var(--text);
 		display: flex;
 		align-items: center;
 		gap: 9px;
@@ -1563,7 +1571,7 @@
 		width: 8px;
 		height: 8px;
 		border-radius: 50%;
-		background: #fff;
+		background: var(--main);
 		flex: none;
 	}
 	.body {
@@ -1781,18 +1789,11 @@
 		height: 42px;
 		border: 0;
 		border-radius: 10px;
-		background: rgba(0, 0, 0, 0.18);
-		color: #fff;
+		background: var(--neutral-container);
+		color: var(--text);
 		display: flex;
 		align-items: center;
 		justify-content: center;
-	}
-	.top .info:hover {
-		background: rgba(0, 0, 0, 0.26);
-	}
-	:global(:root[data-colour='low']) .top .info {
-		background: var(--neutral-container);
-		color: var(--text);
 	}
 	.status {
 		display: flex;
@@ -1967,48 +1968,19 @@
 		color: var(--main);
 		--main: var(--ink);
 	}
-	/* low colour: the header on the page's grey (Space.header); the chosen kind and the space's dot in its colour */
-	:global(:root[data-colour='low']) .top {
-		background: var(--backdrop);
-		color: var(--text);
-	}
-	:global(:root[data-colour='low']) .modes,
-	:global(:root[data-colour='low']) .space {
-		background: var(--neutral-container);
-	}
-	:global(:root[data-colour='low']) .modes button,
-	:global(:root[data-colour='low']) .space {
-		color: var(--text);
-	}
-	:global(:root[data-colour='low']) .modes button[aria-checked='true'] {
-		background: var(--main);
-		color: #fff;
-	}
-	:global(:root[data-colour='low']) .dot {
-		background: var(--main);
-	}
-
-	/* a page of its own in the space's colour, written on in white, as Add is on Android (CaptureScreen.kt) */
+	/* a page of its own, as Add is on Android (CaptureScreen.kt) */
 	@media (max-width: 860px) {
 		.add {
-			--fill: rgba(0, 0, 0, 0.18);
-			--on: #fff;
-			--on-faint: rgba(255, 255, 255, 0.62);
-			--strong: #fff;
-			--on-strong: var(--main);
-			min-height: 100%;
-			padding: calc(14px + var(--safe-top)) 20px calc(16px + var(--safe-bottom));
-			background: var(--main);
-			color: var(--on);
-			transition: background-color 0.25s ease;
-		}
-		:global(:root[data-colour='low']) .add {
 			--fill: var(--neutral-container);
 			--on: var(--text);
 			--on-faint: var(--faint);
 			--strong: var(--main);
 			--on-strong: #fff;
+			min-height: 100%;
+			padding: calc(14px + var(--safe-top)) 20px calc(16px + var(--safe-bottom));
 			background: var(--backdrop);
+			color: var(--on);
+			transition: background-color 0.25s ease;
 		}
 		.brand {
 			display: flex;
@@ -2030,8 +2002,7 @@
 			align-items: center;
 			justify-content: center;
 		}
-		.top,
-		:global(:root[data-colour='low']) .top {
+		.top {
 			display: flex;
 			flex-wrap: nowrap;
 			padding: 0;

@@ -247,10 +247,10 @@ export function lookOf(node: HTMLElement): DiagramLook {
 	return look;
 }
 
-/** Calls [changed] when the colours [node] is on may have changed: the theme, low colour, the note's space. */
+/** Calls [changed] when the colours [node] is on may have changed: the theme, the note's space. */
 export function watchLook(node: HTMLElement, changed: () => void): () => void {
 	const watch = new MutationObserver(changed);
-	watch.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'data-colour'] });
+	watch.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'data-app-theme'] });
 	const space = node.closest('[style*="--main"]');
 	if (space) watch.observe(space, { attributes: true, attributeFilter: ['style'] });
 	return () => watch.disconnect();

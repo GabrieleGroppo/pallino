@@ -1,122 +1,36 @@
 <script lang="ts">
-	import { goto } from '$app/navigation';
-	import type { Task } from '$lib/data/tasks/Task';
 	import { whenLabel } from '$lib/logic/dates';
-	import { readSearch, searchResults, searchTasks, searchesNotes, type NoteHit, type SearchResults, type SearchType } from '$lib/logic/search/Search';
+	import type { SearchType } from '$lib/logic/search/Search';
 	import { snippetPieces } from '$lib/logic/search/snippet';
 	import SpaceIcon from '$lib/ui/spaces/SpaceIcon.svelte';
 	import Icon from '$lib/ui/components/Icon.svelte';
 	import { shell } from '$lib/ui/context';
-	import { noteHref, taskHref } from '$lib/ui/navigation';
 	import { paletteOf } from '$lib/ui/theme/palettes';
-	import { onDestroy, onMount } from 'svelte';
+	import { onMount } from 'svelte';
+	import { useSearch } from './useSearch.svelte';
 
 	let { query = $bindable(), onclose }: { query: string; onclose: () => void } = $props();
 	const { app, vm } = shell();
-
-	/** How long after the last key the search runs: typing never waits for it. */
-	const WAIT_MS = 100;
-	/** The results shown of each kind. */
-	const SHOWN = 40;
 
 	let field: HTMLInputElement;
 	onMount(() => {
 		field.focus({ preventScroll: true });
 		field.select();
 	});
-	// the last three searches, as on the phone (the setting recentSearches, in the backups too)
-	let recent = $state.raw<string[]>([]);
-	const stopValues = app.settings.observeValues().subscribe((v) => {
-		try {
-			const list = JSON.parse(v.recentSearches ?? '[]');
-			recent = Array.isArray(list) ? list.filter((x): x is string => typeof x === 'string').slice(0, 3) : [];
-		} catch {
-			recent = [];
-		}
-	});
-	onDestroy(stopValues);
-
-	/** [q] at the top of the recent searches, once, three at most. */
-	function remember(q: string) {
-		const cleaned = q.trim();
-		if (cleaned === '') return;
-		const next = [cleaned, ...recent.filter((r) => r.toLowerCase() !== cleaned.toLowerCase())].slice(0, 3);
-		if (JSON.stringify(next) !== JSON.stringify(recent)) void app.settings.setValues({ recentSearches: JSON.stringify(next) });
-	}
-	$effect(() => {
-		const q = query;
-		if (!q.trim()) return;
-		const pause = setTimeout(() => remember(q), 1500);
-		return () => clearTimeout(pause);
-	});
-
-	let tasks = $state.raw<Task[]>([]);
-	onDestroy(app.tasks.observeTasks().subscribe((v) => (tasks = v)));
 	let suggestions: HTMLDivElement;
-	let results = $state.raw<SearchResults | null>(null);
-	let active = $state(0);
-	const spaces = $derived(vm.uiState.spaces.map((r) => r.space));
-	const spaceChoice = $derived(spaces.length > 1 && spaces.some((sp) => sp.id === vm.searchSpace) ? vm.searchSpace : null);
+	const search = useSearch({ query: () => query, onresults: () => (suggestions.scrollTop = 0), onleave: () => onclose() });
+	const { results, hits, recent, spaces, spaceChoice, active } = $derived(search);
+	const { go, spaceOf } = search;
 
-	// Enter can start the pending lookup immediately. Ignore old worker replies after typing or changing mode.
-	let lookup: (() => Promise<void>) | undefined;
-	let first = true;
-	$effect(() => {
-		const q = readSearch(query, vm.searchType, spaceChoice, spaces, app.clock.today());
-		const all = tasks;
-		let pending: Promise<void> | undefined;
-		async function run() {
-			const notes: NoteHit[] = searchesNotes(q) ? await app.notes.search(q.words, q.space, SHOWN) : [];
-			if (lookup === start) {
-				results = searchResults(q, searchTasks(q, all).slice(0, SHOWN), notes);
-				active = 0;
-				suggestions.scrollTop = 0;
-			}
-		}
-		const start = () => pending ??= run();
-		lookup = start;
-		const timer = setTimeout(start, first ? 0 : WAIT_MS);
-		first = false;
-		return () => {
-			clearTimeout(timer);
-			lookup = undefined;
-		};
-	});
-
-	type Hit = { kind: 'task'; task: Task } | { kind: 'note'; note: NoteHit };
-	const hits = $derived.by<Hit[]>(() => {
-		if (!results) return [];
-		const out: Hit[] = [];
-		if (results.showTasks) for (const t of results.taskMatches) out.push({ kind: 'task', task: t });
-		if (results.showNotes) for (const n of results.noteMatches) out.push({ kind: 'note', note: n });
-		return out;
-	});
-
-	/** Enter: the result chosen among the answers to what is written now, even typed a moment ago. */
-	async function enter() {
-		const current = lookup;
-		await current?.();
-		if (current && current === lookup) go(hits[active]);
-	}
-
-	function go(hit: Hit | undefined) {
-		if (!hit) return;
-		remember(query);
-		onclose();
-		if (hit.kind === 'task') void goto(taskHref({ space: null, project: null }, hit.task.id));
-		else void goto(noteHref(hit.note.id));
-	}
-
-	const spaceOf = (id: string) => spaces.find((s) => s.id === id);
 	function keydown(e: KeyboardEvent) {
 		if (e.isComposing) return;
 		if (e.key === 'Enter') {
 			e.preventDefault();
-			void enter();
+			void search.enter();
 		} else if (hits.length && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
 			e.preventDefault();
-			active = (active + (e.key === 'ArrowDown' ? 1 : -1) + hits.length) % hits.length;
-			document.getElementById('hit-' + active)?.scrollIntoView({ block: 'nearest' });
+			search.active = (active + (e.key === 'ArrowDown' ? 1 : -1) + hits.length) % hits.length;
+			document.getElementById('hit-' + search.active)?.scrollIntoView({ block: 'nearest' });
 		}
 	}
 </script>
@@ -151,7 +65,7 @@
 		{#each hits as hit, i (hit.kind === 'task' ? hit.task.id : hit.note.id)}
 			{@const sp = spaceOf(hit.kind === 'task' ? hit.task.space : hit.note.space)}
 			<li id={'hit-' + i} role="option" aria-selected={i === active}>
-				<button tabindex="-1" class:active={i === active} onclick={() => go(hit)} onmousemove={() => (active = i)}>
+				<button tabindex="-1" class:active={i === active} onclick={() => go(hit)} onmousemove={() => (search.active = i)}>
 					<span class="mark" style:background={paletteOf(sp).container} style:color={paletteOf(sp).dark}>
 						<Icon name={hit.kind === 'task' ? 'tasks' : 'notes'} size={16} />
 					</span>
@@ -304,14 +218,5 @@
 		background: color-mix(in srgb, var(--accent) 28%, transparent);
 		color: inherit;
 		border-radius: 3px;
-	}
-	@media (max-width: 860px) {
-		input { font-size: 16px; }
-		.types {
-			flex-wrap: nowrap;
-			overflow-x: auto;
-			scrollbar-width: none;
-		}
-		.types button { flex: none; padding: 7px 10px; }
 	}
 </style>

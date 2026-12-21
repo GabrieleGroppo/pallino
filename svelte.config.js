@@ -25,7 +25,7 @@ const config = {
 				'style-src': ['self', 'unsafe-inline'],
 				'img-src': ['self', 'data:', 'blob:', 'https:'],
 				'font-src': ['self'],
-				'connect-src': ['self', 'https://generativelanguage.googleapis.com'],
+				'connect-src': ['self', 'https://generativelanguage.googleapis.com', 'https://api.mistral.ai'],
 				'manifest-src': ['self'],
 				'object-src': ['none'],
 				'base-uri': ['self'],

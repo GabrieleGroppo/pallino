@@ -93,6 +93,37 @@ export declare namespace Mark {
         const constructor: abstract new () => Mark;
     }
 }
+export declare abstract class MistralAi {
+    static readonly getInstance: () => typeof MistralAi.$metadata$.type;
+    private constructor();
+}
+export declare namespace MistralAi {
+    /** @deprecated $metadata$ is used for internal purposes, please don't use it in your code, because it can be removed at any moment */
+    namespace $metadata$ {
+        abstract class type extends KtSingleton<constructor>() {
+            private constructor();
+        }
+        abstract class constructor {
+            get keyCheck(): string;
+            get questions(): string;
+            authorization(key: string): Array<string>;
+            question(system: string, input: string, maxTokens: number): string;
+            read(status: number, body: string): MistralAnswer;
+            private constructor();
+        }
+    }
+}
+export declare class MistralAnswer {
+    private constructor();
+    get status(): string;
+    get text(): Nullable<string>;
+}
+export declare namespace MistralAnswer {
+    /** @deprecated $metadata$ is used for internal purposes, please don't use it in your code, because it can be removed at any moment */
+    namespace $metadata$ {
+        const constructor: abstract new () => MistralAnswer;
+    }
+}
 export declare class RepeatSchedule {
     constructor(monthIndex: (p0: number) => number, dayOfMonth: (p0: number) => number, inMonth: (p0: number, p1: number) => number);
     next(unit: string, interval: number, fromCompletion: boolean, anchorDay: Nullable<number>, scheduled: number, completed: number): number;
@@ -120,5 +151,29 @@ export declare namespace TaskReminders {
             deadlinePassed(day: Nullable<number>, time: string, now: number): boolean;
             private constructor();
         }
+    }
+}
+export declare function resolveTidyDay(day: Nullable<number>, time: Nullable<number>, repeatStart: Nullable<number>, today: number): Nullable<number>;
+export declare class TidyReading {
+    constructor(title: string, day: Nullable<number>, time: Nullable<number>, deadline: Nullable<number>, deadlineTime: Nullable<number>, priority: Nullable<number>, location: Nullable<string>, space: Nullable<string>, project: Nullable<string>);
+}
+export declare namespace TidyReading {
+    /** @deprecated $metadata$ is used for internal purposes, please don't use it in your code, because it can be removed at any moment */
+    namespace $metadata$ {
+        const constructor: abstract new () => TidyReading;
+    }
+}
+export declare class TidyDecision {
+    constructor(rules: TidyReading, ai: TidyReading, spaceKnown: boolean, sameSpaceName: (p0: string, p1: string) => boolean, sameProjectName: (p0: string, p1: string) => boolean);
+    get disagreements(): Array<string>;
+    get retitled(): boolean;
+    changes(aiWins: boolean): boolean;
+    movesProject(aiWins: boolean): boolean;
+    textOnAdd(written: string, places: Array<string>, now: number, morning: number, afternoon: number, evening: number, yearOf: (p0: number) => number, dateOf: (p0: number, p1: number, p2: number) => Nullable<number>, dateLabel: (p0: number) => string, weekdayName: (p0: number) => string, dateWordFor: (p0: number, p1: number) => string, projectKey: (p0: string) => string): string;
+}
+export declare namespace TidyDecision {
+    /** @deprecated $metadata$ is used for internal purposes, please don't use it in your code, because it can be removed at any moment */
+    namespace $metadata$ {
+        const constructor: abstract new () => TidyDecision;
     }
 }

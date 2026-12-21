@@ -5,20 +5,17 @@
 
 	/**
 	 * A space's icon (SpaceIcon.kt): its shape in its colour, turned when it is the one shown ([on]). With [spaces] instead
-	 * it is all of them: a dot that goes through their colours. [frame]: it is drawn on the frame, where in high colour the
-	 * space's pale tint is what can be seen.
+	 * it is all of them: a dot that goes through their colours.
 	 */
 	let {
 		space = null,
 		spaces = [],
 		on = false,
-		frame = false,
 		size = 22
 	}: {
 		space?: Pick<Space, 'palette'> | null;
 		spaces?: Pick<Space, 'palette'>[];
 		on?: boolean;
-		frame?: boolean;
 		size?: number;
 	} = $props();
 
@@ -33,7 +30,7 @@
 </script>
 
 {#if space}
-	<svg class="shape" class:on class:frame viewBox="0 0 24 24" width={size} height={size} aria-hidden="true" style:--tone={paletteOf(space).main} style:--pale={paletteOf(space).container}>
+	<svg class="shape" class:on viewBox="0 0 24 24" width={size} height={size} aria-hidden="true" style:--tone={paletteOf(space).main}>
 		<path d={spaceShape(space.palette)} />
 	</svg>
 {:else}
@@ -50,13 +47,6 @@
 	}
 	.on {
 		transform: rotate(30deg);
-	}
-	/* the space's pale tint on the charcoal (or on its own colour, on a phone), its colour on the grey of low colour */
-	:global(:root:not([data-colour='low'])) .frame {
-		fill: var(--pale);
-	}
-	:global(:root:not([data-colour='low'])) .frame.on {
-		fill: var(--frame-title);
 	}
 	.dot {
 		flex: none;

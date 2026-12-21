@@ -34,16 +34,10 @@
 		border-radius: 16px;
 		height: 32px;
 		padding: 0 12px;
-		background: rgba(255, 255, 255, 0.16);
+		background: color-mix(in srgb, var(--neutral-container) 88%, var(--text));
 		color: inherit;
 		font: inherit;
 		font-size: 14px;
 		cursor: pointer;
-	}
-	button:hover {
-		background: rgba(255, 255, 255, 0.26);
-	}
-	:global(:root[data-colour='low']) button {
-		background: color-mix(in srgb, var(--neutral-container) 88%, var(--text));
 	}
 </style>

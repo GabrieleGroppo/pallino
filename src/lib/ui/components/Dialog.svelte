@@ -14,7 +14,6 @@
 		radius = undefined,
 		plain = false,
 		full = false,
-		tone = undefined,
 		children
 	}: {
 		open: boolean;
@@ -24,8 +23,6 @@
 		radius?: number;
 		plain?: boolean;
 		full?: boolean;
-		/** The colour the content starts with (a space's header): the sheet's handle is on it. */
-		tone?: string;
 		children: Snippet;
 	} = $props();
 
@@ -114,7 +111,7 @@
 >
 	{#if open}
 		{#if phone.current && !full}
-			<div class="grip" class:toned={tone} style:background={tone} role="presentation" onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up}><span></span></div>
+			<div class="grip" role="presentation" onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up}><span></span></div>
 		{/if}
 		<div class="content" tabindex="-1" bind:this={content}>{@render children()}</div>
 	{/if}
@@ -202,9 +199,6 @@
 			height: 4px;
 			border-radius: 2px;
 			background: var(--handle);
-		}
-		.grip.toned span {
-			background: rgba(255, 255, 255, 0.55);
 		}
 		.content {
 			flex: 1 1 auto;

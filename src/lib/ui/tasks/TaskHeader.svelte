@@ -6,6 +6,7 @@
 	import { shell } from '$lib/ui/context';
 	import WorkspaceFolders from '$lib/ui/shell/WorkspaceFolders.svelte';
 	import { page } from '$app/state';
+	import { phone } from '$lib/ui/phone.svelte';
 	import { scopeFrom } from '$lib/ui/navigation';
 	import TaskViews from './TaskViews.svelte';
 	import type { TaskView } from './taskView.svelte';
@@ -27,6 +28,8 @@
 </script>
 
 <header class="task-header" class:wide={view === 'calendar'}>
+	<!-- a phone has the title in the path over it, and Add in the + -->
+	{#if !phone.current}
 	<div class="task-heading">
 		<div class="title">
 			<h1>{#if space}<SpaceIcon {space} size={32} />{/if}{title}</h1>
@@ -37,6 +40,7 @@
 			<button class="new" onclick={() => openAdd('task', date == null ? null : { day: date })}><Icon name="plus" size={18} />Add</button>
 		</div>
 	</div>
+	{/if}
 	<WorkspaceFolders section="tasks" scope={scopeFrom(page.url)} />
 	<div class="view-line">
 		<TaskViews {view} />
@@ -106,11 +110,7 @@
 	.task-header :global(.chip .on) { background: var(--accent); box-shadow: none; width: 6px; height: 6px; }
 	.task-header :global(.chip .badge) { background: var(--chip); color: var(--text); }
 	@media (max-width: 860px) {
-		.task-header { padding-top: 22px; }
-		.task-heading { align-items: flex-start; }
-		.view-line { margin-top: 12px; }
-		.primary { flex-wrap: wrap; justify-content: flex-end; flex: none; max-width: 45%; }
-		.new { padding-inline: 9px; }
+		.task-header { padding-top: 0; }
 		.task-header :global(.chip) { height: 34px; }
 	}
 </style>
