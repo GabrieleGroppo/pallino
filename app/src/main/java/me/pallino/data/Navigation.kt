@@ -50,21 +50,21 @@ data class NavigationPreferences(val pins: List<NavDestination> = DefaultPins) {
         const val MIN_PINS = 2
         const val MAX_PINS = 5
 
-        private val DefaultPins =
-            listOf(NavDestination.Home, NavDestination.Timeline, NavDestination.Tasks, NavDestination.Notes, NavDestination.Search)
+        /** Search isn't one: it is in every path. */
+        private val DefaultPins = listOf(NavDestination.Home, NavDestination.Timeline, NavDestination.Tasks, NavDestination.Notes)
 
-        /** The tabs up to 0.29, when Search was always after them and Home wasn't there. */
+        /** The tabs up to 0.29, when Home wasn't there. */
         private val OldTabs = listOf(NavDestination.Focus, NavDestination.Timeline, NavDestination.Tasks, NavDestination.Notes)
 
         /**
          * The [pins] saved; before there were any, from the [order] of the tabs and the ones [hidden]: Home takes the place
-         * of Focus, which is part of it, first, and Search stays last.
+         * of Focus, which is part of it, first.
          */
         fun read(pins: String?, order: String?, hidden: String?): NavigationPreferences {
             fun places(keys: String?) = keys.orEmpty().split(',').mapNotNull(NavDestination::of)
             if (pins != null) return NavigationPreferences(places(pins)).normalized()
             val tabs = (places(order).filter { it in OldTabs } + OldTabs).distinct() - places(hidden).toSet() - NavDestination.Focus
-            return NavigationPreferences(listOf(NavDestination.Home) + tabs + NavDestination.Search).normalized()
+            return NavigationPreferences(listOf(NavDestination.Home) + tabs).normalized()
         }
     }
 }

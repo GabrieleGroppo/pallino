@@ -76,7 +76,7 @@ class TimelineScreenTest {
         rule.onNodeWithContentDescription("Now, 11:40 AM").assertDoesNotExist()
     }
 
-    @Test fun thePathIsAtTheTopSearchAtTheBottomAndThereIsNoAdd() {
+    @Test fun thePathAndSearchAreAtTheTopAndThereIsNoAdd() {
         val done = mutableListOf<String>()
         rule.setContent {
             PallinoTheme {
@@ -87,8 +87,8 @@ class TimelineScreenTest {
             }
         }
         rule.onNodeWithContentDescription("Home").performClick()
-        rule.onNodeWithText("Search").performClick() // in the bar at the bottom
-        assertEquals(listOf("go Home", "tab Search"), done)
+        rule.onNodeWithContentDescription("Search").performClick()
+        assertEquals(listOf("go Home", "search"), done)
         rule.onNodeWithContentDescription("Add").assertDoesNotExist()
     }
 

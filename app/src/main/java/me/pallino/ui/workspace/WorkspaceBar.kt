@@ -319,10 +319,10 @@ private fun SheetHead(name: String) = Text(
     modifier = Modifier.padding(top = 10.dp, bottom = 2.dp).semantics { heading() },
 )
 
-/** Pallino's places, four to a row: each its icon in a small tile of its colour, and its name in the path's letters. */
+/** Pallino's places, three to a row: each its icon in a small tile of its colour, and its name in the path's letters. */
 @Composable
 private fun Places(places: List<FolderPath>, onGo: (PathTarget) -> Unit) {
-    places.chunked(4).forEach { row ->
+    places.chunked(3).forEach { row ->
         Row(Modifier.fillMaxWidth()) {
             row.forEach { p ->
                 Row(
@@ -334,14 +334,14 @@ private fun Places(places: List<FolderPath>, onGo: (PathTarget) -> Unit) {
                         .height(48.dp)
                         .padding(horizontal = 2.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     PlaceTile(p.target)
-                    Text(p.name.ifEmpty { "~" }, color = Ink.Text, fontSize = 12.5.sp, letterSpacing = (-0.4).sp, fontFamily = CodeFamily, maxLines = 1, softWrap = false)
+                    Text(p.name.ifEmpty { "~" }, color = Ink.Text, fontSize = 13.5.sp, fontFamily = CodeFamily, maxLines = 1, softWrap = false)
                 }
             }
             // the last row's as wide as the others
-            repeat(4 - row.size) { Box(Modifier.weight(1f)) }
+            repeat(3 - row.size) { Box(Modifier.weight(1f)) }
         }
     }
 }
@@ -379,6 +379,7 @@ private fun lookOf(t: PathTarget): Pair<ImageVector, Color> = when (t) {
     PathTarget.Home -> AppIcons.Home to WorkspaceInk.HomeFolder
     PathTarget.Spaces -> AppIcons.Layers to WorkspaceInk.SpacesFolder
     PathTarget.Profile -> AppIcons.Person to WorkspaceInk.ProfileFolder
+    PathTarget.Pomodoro -> AppIcons.TomatoOutline to WorkspaceInk.PomodoroFolder
     PathTarget.About -> AppIcons.Info to WorkspaceInk.AboutFolder
     is PathTarget.Overview -> when (t.section) {
         WorkspaceSection.Tasks -> AppIcons.ListCheck to WorkspaceInk.TasksFolder

@@ -56,11 +56,11 @@ class WorkspacePathsTest {
         val all = folderPaths(folders)
         val paths = all.map { it.written }
         // Pallino's own places first, apart from the user's folders, which are the ones in a space
-        assertEquals(listOf("~/", "~/tasks/", "~/notes/", "~/focus/", "~/timeline/", "~/spaces/", "~/profile/", "~/about/"), all.filter { it.system }.map { it.written })
-        assertEquals(paths.take(8), all.filter { it.system }.map { it.written })
-        assertEquals("~/tasks/University/", paths[8])
+        assertEquals(listOf("~/", "~/tasks/", "~/notes/", "~/focus/", "~/timeline/", "~/pomodoro/", "~/spaces/", "~/profile/", "~/about/"), all.filter { it.system }.map { it.written })
+        assertEquals(paths.take(9), all.filter { it.system }.map { it.written })
+        assertEquals("~/tasks/University/", paths[9])
         // from Notes, its folders before those of Tasks
-        assertEquals("~/notes/University/", folderPaths(folders, WorkspaceSection.Notes)[8].written)
+        assertEquals("~/notes/University/", folderPaths(folders, WorkspaceSection.Notes)[9].written)
         assertTrue("~/tasks/University/Thesis/" in paths)
         assertTrue("~/notes/Personal/Loose/" in paths)
         // free, for now: every space, so no folders in them

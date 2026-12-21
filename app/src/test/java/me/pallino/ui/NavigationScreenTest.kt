@@ -35,6 +35,7 @@ class NavigationScreenTest {
         rule.setContent { NavigationSettingsSheet(navigation, { data.store.navigation = it; navigation = data.store.navigation }, { dismissed = true }) }
         rule.onNodeWithContentDescription("Move Notes up").performScrollTo().performClick()
         assertEquals(2, data.store.navigation.visible.indexOf(NavDestination.Notes))
+        rule.onNodeWithContentDescription("Pin Search").performScrollTo().performClick()
         // five already: one goes before another comes
         rule.onNodeWithContentDescription("Pin Focus").assertIsNotEnabled()
         rule.onNodeWithContentDescription("Pin Timeline").performScrollTo().performClick()
@@ -51,7 +52,7 @@ class NavigationScreenTest {
 
     @Test fun theBarUsesTheSameOrderAndVisibilityAndSearchFocusesImmediately() {
         val data = TestData()
-        data.store.navigation = NavigationPreferences().move(NavDestination.Notes, -3)
+        data.store.navigation = NavigationPreferences().move(NavDestination.Notes, -3).pinning(NavDestination.Search, true)
         val search = searchModel(data)
         var searching by mutableStateOf(false)
         rule.setContent {

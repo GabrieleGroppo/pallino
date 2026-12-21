@@ -358,6 +358,10 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
             PathTarget.Spaces -> screen = Screen.Spaces
             PathTarget.Profile -> screen = Screen.Profile
             PathTarget.About -> about = true
+            PathTarget.Pomodoro -> if (pomodoroModel != null) {
+                navigation.pomodoroBack = screen
+                screen = Screen.Pomodoro
+            }
             is PathTarget.Overview -> {
                 // Focus and Timeline are free, for now: opening them leaves the folders of Tasks and Notes as they are
                 if (target.section.hasFolders) sideMenuModel.onAction(SideMenuAction.Picked(target.space, target.project))
@@ -517,7 +521,7 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
             Screen.Account, Screen.Keys -> screen = Screen.Profile
             Screen.Spaces -> screen = Screen.Home
             Screen.Archive, Screen.Templates -> screen = Screen.Notes
-            Screen.Pomodoro -> screen = Screen.Focus
+            Screen.Pomodoro -> screen = navigation.pomodoroBack
             else -> screen = navigation.home
         }
     }
@@ -666,7 +670,7 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
                     onOpenTask = { openTaskFrom(Screen.Focus, it) },
                     workspace = workspace(Screen.Focus),
                 )
-                Screen.Pomodoro -> if (pomodoroModel != null) PomodoroRoute(pomodoroModel, onBack = { screen = Screen.Focus })
+                Screen.Pomodoro -> if (pomodoroModel != null) PomodoroRoute(pomodoroModel, onBack = { screen = navigation.pomodoroBack })
                 Screen.Timeline -> TimelineRoute(
                     viewModel = timelineModel,
                     onNav = ::nav,
