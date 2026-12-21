@@ -17,30 +17,31 @@ fun folderDetail(section: WorkspaceSection, count: MenuCount): String {
 }
 
 /**
- * The folders an overview of [section] shows under its title (Tasks and Notes: the others have none): with all the
- * spaces, the spaces; in a space, Loose and its projects, the one shown ([project]) chosen: tapping it again goes back
- * to the whole space.
+ * The folders inside the one an overview of [section] shows (Tasks and Notes: the others have none): with all the
+ * spaces, the spaces; in a space, Loose and its projects; in one of these ([project]) none, as on the web.
  */
 fun overviewFolders(section: WorkspaceSection, folders: SideMenuUiState, space: SpaceId?, project: String?): List<FolderItem> {
-    if (!section.hasFolders) return emptyList()
+    if (!section.hasFolders || project != null) return emptyList()
     if (space == null) return folders.spaces.map { s ->
         FolderItem(
             key = s.space.id.value, name = s.space.name, detail = folderDetail(section, s.count), color = s.space.main,
             icon = SpaceShapes.of(s.space.palette).fill, target = PathTarget.Overview(section, s.space.id),
+            count = s.count.of(section.counts),
         )
     }
     val s = folders.spaces.firstOrNull { it.space.id == space } ?: return emptyList()
-    fun target(id: String) = if (project == id) PathTarget.Overview(section, space) else PathTarget.Overview(section, space, id)
     return listOf(
         FolderItem(
             key = NO_PROJECT, name = LOOSE_FOLDER, detail = folderDetail(section, s.inbox), color = s.space.main,
-            icon = AppIcons.Inbox, target = target(NO_PROJECT), selected = project == NO_PROJECT,
+            icon = AppIcons.Inbox, target = PathTarget.Overview(section, space, NO_PROJECT),
+            count = s.inbox.of(section.counts),
         ),
     ) + s.projects.map { p ->
         val id = p.project.id.value
         FolderItem(
             key = id, name = p.project.name, detail = folderDetail(section, p.count), color = s.space.main,
-            icon = ProjectIcons.of(p.project), target = target(id), selected = project == id,
+            icon = ProjectIcons.onFolder(p.project.icon), target = PathTarget.Overview(section, space, id),
+            count = p.count.of(section.counts),
         )
     }
 }

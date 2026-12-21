@@ -9,10 +9,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -32,7 +32,6 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -49,10 +48,10 @@ private val MarkInk = Color(0xFF241D17)
 
 /**
  * A folder drawn as on the web: its back with the tab in [color], a sheet of paper, the front a soft gradient of it with
- * [icon] on it. [pale] for a space's folders, lighter, so the spaces' own colours stay the brighter ones.
+ * [icon] on it.
  */
 @Composable
-fun FolderGlyph(color: Color, icon: ImageVector?, modifier: Modifier = Modifier, size: Dp = 34.dp, pale: Boolean = false) {
+fun FolderGlyph(color: Color, icon: ImageVector?, modifier: Modifier = Modifier, size: Dp = 34.dp) {
     Box(modifier.size(width = size * 1.18f, height = size), contentAlignment = Alignment.Center) {
         Canvas(Modifier.size(width = size * 1.18f, height = size)) {
             val w = this.size.width
@@ -64,8 +63,8 @@ fun FolderGlyph(color: Color, icon: ImageVector?, modifier: Modifier = Modifier,
             // a sheet of paper peeping out
             drawRoundRect(Paper, Offset(w * 0.07f, h * 0.2f), Size(w * 0.86f, h * 0.5f), CornerRadius(h * 0.05f))
             // the front
-            val top = lerp(color, Color.White, if (pale) 0.78f else 0.52f)
-            val bottom = lerp(color, Color.White, if (pale) 0.55f else 0.24f)
+            val top = lerp(color, Color.White, 0.52f)
+            val bottom = lerp(color, Color.White, 0.24f)
             drawRoundRect(Brush.verticalGradient(listOf(top, bottom), startY = h * 0.3f, endY = h), Offset(0f, h * 0.3f), Size(w, h * 0.7f), r)
         }
         if (icon != null) Icon(
@@ -75,7 +74,7 @@ fun FolderGlyph(color: Color, icon: ImageVector?, modifier: Modifier = Modifier,
     }
 }
 
-/** A folder as a page shows it: its [name], what it holds ([detail]), and its look ([color], [icon], [pale]). */
+/** A folder as a page shows it: its [name], what it holds ([count], in words [detail]), and its look ([color], [icon]). */
 @Immutable
 data class FolderItem(
     val key: String,
@@ -84,50 +83,63 @@ data class FolderItem(
     val color: Color,
     val icon: ImageVector?,
     val target: PathTarget,
-    val pale: Boolean = false,
-    /** The folder the page is showing now. */
-    val selected: Boolean = false,
+    val count: Int = 0,
 )
 
-/** A folder to open: on a card in the path bar's colour, its glyph, name and what it holds; [FolderItem.selected] outlined. */
+/** A folder to open: on a card with a little of its colour, its glyph, name and what it holds. */
 @Composable
-fun FolderCard(item: FolderItem, onClick: () -> Unit, modifier: Modifier = Modifier, chevron: Boolean = true) {
+fun FolderCard(item: FolderItem, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val shape = RoundedCornerShape(12.dp)
     Row(
         modifier
             .clip(shape)
-            .background(WorkspaceInk.Toolbar)
-            .border(if (item.selected) 1.5.dp else 1.dp, if (item.selected) Ink.Outline else WorkspaceInk.Line, shape)
+            .background(lerp(WorkspaceInk.Page, item.color, 0.06f))
+            .border(1.dp, lerp(WorkspaceInk.Line, item.color, 0.18f), shape)
             .clickable(role = Role.Button, onClick = onClick)
-            .semantics(mergeDescendants = true) {
-                selected = item.selected
-                contentDescription = "Folder ${item.name}, ${item.detail}"
-            }
+            .semantics(mergeDescendants = true) { contentDescription = "Folder ${item.name}, ${item.detail}" }
             .heightIn(min = 60.dp)
             .padding(start = 12.dp, end = 8.dp, top = 10.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        FolderGlyph(item.color, item.icon, pale = item.pale)
+        FolderGlyph(item.color, item.icon)
         Column(Modifier.weight(1f)) {
             Text(item.name, color = Ink.Text, fontSize = 14.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(item.detail, color = Ink.Muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        if (chevron) Icon(AppIcons.ChevronRight, null, tint = Ink.Muted, modifier = Modifier.size(18.dp))
+        Icon(AppIcons.ChevronRight, null, tint = Ink.Muted, modifier = Modifier.size(18.dp))
     }
 }
 
-/** Folders side by side, scrolled sideways when they don't fit: the spaces of an overview, or a space's projects. */
+/**
+ * Folders in one low row, scrolled sideways when they don't fit, for a page that is about what is in them: a small mark in
+ * each one's colour, its name and [count] of what it holds.
+ */
 @Composable
-fun FolderStrip(items: List<FolderItem>, onOpen: (PathTarget) -> Unit, modifier: Modifier = Modifier, start: Dp = 16.dp) {
+fun FolderPills(items: List<FolderItem>, onOpen: (PathTarget) -> Unit, modifier: Modifier = Modifier) {
     if (items.isEmpty()) return
     LazyRow(
         modifier,
-        contentPadding = PaddingValues(horizontal = start),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        contentPadding = PaddingValues(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        items(items, key = { it.key }) { item ->
-            FolderCard(item, { onOpen(item.target) }, Modifier.width(184.dp), chevron = false)
+        items(items, key = { it.key }) { f ->
+            val shape = RoundedCornerShape(10.dp)
+            Row(
+                Modifier
+                    .clip(shape)
+                    .background(lerp(WorkspaceInk.Page, f.color, 0.1f))
+                    .clickable(role = Role.Button, onClick = { onOpen(f.target) })
+                    .semantics(mergeDescendants = true) { contentDescription = "Folder ${f.name}, ${f.detail}" }
+                    .height(40.dp)
+                    .padding(start = 10.dp, end = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                FolderGlyph(f.color, f.icon, size = 19.dp)
+                Text(f.name, color = Ink.Text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                Text("${f.count}", color = Ink.Muted, fontSize = 13.sp)
+            }
         }
     }
 }

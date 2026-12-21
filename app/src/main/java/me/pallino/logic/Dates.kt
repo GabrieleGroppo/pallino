@@ -61,6 +61,9 @@ fun whenLabel(t: Task, today: LocalDate): String? = when {
     else -> dayLabel(t.day, today) + if (t.time.isNotEmpty()) ", ${t.time}" else ""
 }
 
+/** The first of the task's day and its deadline, or null when it has neither. */
+fun Task.firstDay(): LocalDate? = listOfNotNull(day, deadline).minOrNull()
+
 /** A task's deadline, as one line ("Fri 30 Oct", "Fri 30 Oct, 5:00 PM"), or null when it has none. */
 fun deadlineLabel(t: Task): String? =
     t.deadline?.let { dateLabel(it) + if (t.deadlineTime.isNotEmpty()) ", ${t.deadlineTime}" else "" }

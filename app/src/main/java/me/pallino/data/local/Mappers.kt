@@ -146,7 +146,7 @@ fun PlaceEntity.toModel() = Place(PlaceId(id), name)
  * gives had to be worked out now (a note from before version 8), in place of the row's.
  */
 fun NoteHeaderRow.toHeader(tags: List<NoteTagEntity>, filterTags: List<NoteFilterTagEntity>, derived: NoteDerived? = null) = NoteHeader(
-    id = NoteId(id), space = SpaceId(spaceId), title = title, pinned = pinned, tags = tags.map { it.tag },
+    id = NoteId(id), space = SpaceId(spaceId), title = title, tags = tags.map { it.tag },
     projectId = projectId?.let(::ProjectId), type = NoteType.of(type), archived = archived, createdAt = createdAt?.let(Instant::parse),
     preview = derived?.preview ?: preview.withPlainLineEnds(),
     filterTags = derived?.filterTags ?: filterTags.map { it.tag },

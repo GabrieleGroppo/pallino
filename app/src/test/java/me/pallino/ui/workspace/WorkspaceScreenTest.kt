@@ -1,15 +1,18 @@
 package me.pallino.ui.workspace
 
-import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -23,14 +26,18 @@ import me.pallino.data.Project
 import me.pallino.data.ProjectId
 import me.pallino.data.Space
 import me.pallino.data.SpaceId
-import me.pallino.ui.common.LocalPageGestures
-import me.pallino.ui.common.PageGestures
+import me.pallino.ui.common.pullDown
 import me.pallino.data.Task
 import me.pallino.data.UNIVERSITY
+import me.pallino.data.settings.HomeSection
 import me.pallino.data.tid
 import me.pallino.logic.NO_PROJECT
+import me.pallino.logic.Bucket
+import me.pallino.logic.Ranked
+import me.pallino.ui.focus.FocusUiState
 import me.pallino.ui.home.HomeAction
 import me.pallino.ui.home.HomeScreen
+import me.pallino.ui.home.HomeTasks
 import me.pallino.ui.home.HomeUiState
 import me.pallino.ui.menu.MenuCount
 import me.pallino.ui.menu.MenuProject
@@ -39,13 +46,12 @@ import me.pallino.ui.menu.SideMenuUiState
 import me.pallino.ui.spaces.SpacesScreen
 import me.pallino.ui.theme.PallinoTheme
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 import java.time.LocalDate
 
 @RunWith(RobolectricTestRunner::class)
@@ -84,14 +90,16 @@ class WorkspaceScreenTest {
             listOf(PathTarget.Overview(WorkspaceSection.Tasks), PathTarget.Overview(WorkspaceSection.Tasks, UNIVERSITY), PathTarget.Home),
             went,
         )
-        rule.onNodeWithContentDescription("Profile").performClick()
-        assertEquals(listOf("profile"), done)
+        // the path has the room to itself: Profile is on Home, and a folder too
+        rule.onAllNodesWithContentDescription("Profile").assertCountEquals(0)
 
         went.clear()
         rule.onNodeWithContentDescription("Go to folder").performClick()
         rule.onNodeWithContentDescription("Folder path").performTextInput("pers loose")
-        rule.onAllNodesWithText("~/tasks/Personal/Loose/").onFirst().performClick()
-        assertEquals(listOf(PathTarget.Overview(WorkspaceSection.Tasks, PERSONAL, NO_PROJECT)), went)
+        rule.onAllNodesWithText("Your folders").assertCountEquals(1)
+        rule.onAllNodesWithText("Pallino").assertCountEquals(0) // none of its places is called that
+        rule.onNodeWithContentDescription("~/tasks/Personal/Loose/").performClick()
+        assertEquals(listOf<PathTarget>(PathTarget.Overview(WorkspaceSection.Tasks, PERSONAL, NO_PROJECT)), went)
     }
 
     @Test fun aSpaceIsMovedByItsHandleOrByAScreenReadersActions() {
@@ -116,15 +124,16 @@ class WorkspaceScreenTest {
         assertEquals(listOf<PathTarget>(PathTarget.Overview(WorkspaceSection.Tasks, PERSONAL)), went)
     }
 
-    @Test fun aDraggedSpaceGoesPastOthersInOneGestureWithThePageHeldAndCanBeDraggedAgain() {
+    @Test fun aDraggedSpaceGoesPastOthersInOneGestureWithoutPullingThePageDownAndCanBeDraggedAgain() {
         val rotaract = Space("Rotaract", 2, id = SpaceId("rotaract"))
         var spaces by mutableStateOf(listOf(university, personal, rotaract))
         val moves = mutableListOf<Pair<Int, Int>>()
-        val gestures = PageGestures()
+        var pulled = 0
         rule.setContent {
             val shown = Workspace(SideMenuUiState(isLoading = false, spaces = spaces.map { MenuSpace(it, MenuCount(1, 1), MenuCount(1, 1), emptyList()) }), {}, {}, {}, {})
-            CompositionLocalProvider(LocalPageGestures provides gestures) {
-                PallinoTheme {
+            PallinoTheme {
+                // as in the app, where a pull down on the page opens Search
+                Box(Modifier.pullDown(enabled = true) { pulled++ }) {
                     SpacesScreen(shown, NavigationPreferences(), {}, { a, b -> moves += a to b; spaces = spaces.toMutableList().apply { add(b, removeAt(a)) } }, {}, {})
                 }
             }
@@ -138,36 +147,70 @@ class WorkspaceScreenTest {
                 handle.performTouchInput { moveBy(Offset(0f, by / 20)) }
                 rule.waitForIdle()
             }
-            assertTrue(gestures.held)
             handle.performTouchInput { up() }
             rule.waitForIdle()
-            assertFalse(gestures.held)
         }
         drag(step * 2 + 20)
         assertEquals(listOf(0 to 2), moves)
         drag(-step - 20)
         assertEquals(listOf(0 to 2, 2 to 1), moves)
         assertEquals(listOf(personal, university, rotaract), spaces)
+        assertEquals(0, pulled)
     }
 
-    @Test fun homeHasTheFoldersTodayAndTheLatestNotes() {
+    @Test fun homeHasWhatTheUserWantsToSee() {
         val toggled = mutableListOf<HomeAction>()
         val day = LocalDate.of(2026, 11, 4)
         val state = HomeUiState(
-            isLoading = false, today = day, todayTasks = listOf(Task(tid(1), UNIVERSITY, "Submit the assignment", day = day, time = "9:00 PM")),
-            todayCount = 1, spaces = listOf(university, personal),
+            isLoading = false, today = day, sections = setOf(HomeSection.Overdue, HomeSection.Today),
+            overdue = HomeTasks(listOf(Task(tid(2), UNIVERSITY, "Return the books", day = day.minusDays(2))), 1),
+            due = HomeTasks(listOf(Task(tid(1), UNIVERSITY, "Submit the assignment", day = day, time = "9:00 PM")), 1),
+            next = HomeTasks(listOf(Task(tid(3), UNIVERSITY, "Not wanted here", day = day.plusDays(1))), 1), spaces = listOf(university, personal),
         )
         rule.setContent { PallinoTheme { HomeScreen(state, toggled::add, workspace, {}, {}, {}) } }
-        rule.onNodeWithContentDescription("Folder Spaces, 2 spaces").performClick()
-        rule.onNodeWithContentDescription("Folder Tasks, 5 open tasks").performClick()
-        rule.onNodeWithText("Open Notes").performClick()
-        assertEquals(
-            listOf(PathTarget.Spaces, PathTarget.Overview(WorkspaceSection.Tasks), PathTarget.Overview(WorkspaceSection.Notes)),
-            went,
-        )
+        rule.onNodeWithText("Mon 2 Nov").assertExists() // since when it is overdue
+        rule.onAllNodesWithText("Not wanted here").assertCountEquals(0)
+        rule.onAllNodesWithText("Recent notes").assertCountEquals(0)
+        rule.onAllNodesWithText("Open Tasks").onFirst().performClick()
+        assertEquals(listOf<PathTarget>(PathTarget.Overview(WorkspaceSection.Tasks)), went)
         rule.onNodeWithContentDescription("Complete: Submit the assignment").performClick()
         assertEquals(listOf<HomeAction>(HomeAction.Toggled(tid(1))), toggled)
         rule.onNodeWithContentDescription("Add").performClick()
-        assertEquals(listOf("add"), done)
+        rule.onNodeWithContentDescription("Profile").performClick()
+        assertEquals(listOf("add", "profile"), done)
+        toggled.clear()
+        rule.onNodeWithText("Choose what to show").performClick()
+        rule.onNodeWithText("Recent notes").performClick()
+        assertEquals(listOf<HomeAction>(HomeAction.SectionShown(HomeSection.Recent, true)), toggled)
+    }
+
+    @Test fun homeCanHaveFocussRankingAndPallinosReview() {
+        val task = Task(tid(1), UNIVERSITY, "Submit the assignment")
+        val focus = FocusUiState(
+            isLoading = false, spaces = listOf(university), ranked = listOf(Ranked(task, 9, listOf("Overdue"), Bucket.Now)),
+            todayQueue = listOf(Ranked(task, 9, listOf("Overdue"), Bucket.Now)),
+        )
+        var reviews = 0
+        val state = HomeUiState(isLoading = false, today = LocalDate.of(2026, 11, 4), sections = setOf(HomeSection.Pallino, HomeSection.Focus), spaces = listOf(university))
+        rule.setContent { PallinoTheme { HomeScreen(state, {}, workspace, {}, {}, {}, focus) { reviews++ } } }
+        rule.onNodeWithText("Submit the assignment").assertExists()
+        rule.onNodeWithText("Overdue").assertExists() // why it is first
+        rule.onNodeWithText("Open Focus").performClick()
+        assertEquals(listOf<PathTarget>(PathTarget.Overview(WorkspaceSection.Focus)), went)
+        rule.onNodeWithText("Review today").performClick()
+        assertEquals(1, reviews)
+    }
+
+    // text as wide as on a phone: the default graphics have letters of a pixel
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Test fun aPathWithNoRoomHasIconsForTheFoldersBeforeThePagesOwnAndEachStillOpens() {
+        val long = thesis.copy(name = "A thesis with quite a long name, longer than the screen")
+        rule.setContent { PallinoTheme { PathBar(workspace, crumbs(WorkspaceSection.Tasks, university, long)) } }
+        rule.onAllNodesWithText("tasks").assertCountEquals(0)
+        rule.onAllNodesWithText("University").assertCountEquals(0)
+        rule.onNodeWithText(long.name).assertExists()
+        rule.onNodeWithContentDescription("tasks").performClick()
+        rule.onNodeWithContentDescription("University").performClick()
+        assertEquals(listOf<PathTarget>(PathTarget.Overview(WorkspaceSection.Tasks), PathTarget.Overview(WorkspaceSection.Tasks, UNIVERSITY)), went)
     }
 }

@@ -7,15 +7,12 @@ import me.pallino.ui.common.collapsible
 import me.pallino.ui.common.HoldPageGestures
 import me.pallino.ui.common.TopOnNewChoice
 import me.pallino.ui.spaces.SpaceRail
-import me.pallino.ui.spaces.SpaceIcon
 import me.pallino.ui.workspace.AddButton
-import me.pallino.ui.workspace.FolderStrip
+import me.pallino.ui.workspace.FolderPills
 import me.pallino.ui.workspace.PathBar
 import me.pallino.ui.workspace.Workspace
 import me.pallino.ui.workspace.WorkspaceSection
-import me.pallino.ui.workspace.WorkspaceTitle
 import me.pallino.ui.workspace.crumbs
-import me.pallino.ui.workspace.LOOSE_FOLDER
 import me.pallino.ui.workspace.overviewFolders
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -25,7 +22,6 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -108,6 +104,15 @@ import java.time.LocalDateTime
 import java.time.temporal.ChronoUnit
 import me.pallino.logic.tasks.durationLabel
 
+/** The views of Tasks one tap away, over the list: some of its filters, as the web has them. */
+private enum class TaskView(val label: String, val icon: ImageVector, val day: DayFilter = DayFilter.Any, val who: String? = null) {
+    All("All", AppIcons.ListCheck),
+    Overdue("Overdue", AppIcons.Warning, DayFilter.Overdue),
+    Today("Today", AppIcons.CalSmall, DayFilter.Today),
+    Week("Next 7 days", AppIcons.CalFrame, DayFilter.Week),
+    Mine("Assigned to me", AppIcons.Person, who = ME),
+}
+
 /** Tasks ([TasksViewModel]); the lifecycle boundary. */
 @Composable
 fun TasksRoute(
@@ -148,7 +153,6 @@ fun TasksScreen(
     val filterNoteTitle = noteFilter?.let { state.noteTitles[it] }
     val visible = if (filterNoteTitle == null) state.visible else state.visible.filter { it.noteId == noteFilter }
     val byId = remember(state.tasks) { state.tasks.associateBy { it.id } }
-    val openCount = visible.count { !it.done }
     // subtasks sit indented under their parent; one whose parent is filtered out shows at the top level
     val visibleIds = visible.map { it.id }.toSet()
     val roots = visible.filter { it.parentId == null || it.parentId !in visibleIds }
@@ -180,10 +184,8 @@ fun TasksScreen(
     }
     // the project is the folder opened, not a filter
     val filtersOn = filters.copy(project = null).any
-    // the title is the folder opened: the project, the space, or Tasks with all of them
     val project = spaceProjects.firstOrNull { it.id.value == filters.project }
     val inbox = filters.project == NO_PROJECT
-    val title = if (inbox) LOOSE_FOLDER else project?.name ?: sp?.name ?: "Tasks"
     val filtersButton: @Composable () -> Unit = {
         Box {
             RoundIconButton(
@@ -202,13 +204,13 @@ fun TasksScreen(
                         .offset(x = (-6).dp, y = 6.dp)
                         .size(10.dp)
                         .background(Ink.Text, CircleShape)
-                        .border(2.dp, WorkspaceInk.Toolbar, CircleShape),
+                        .border(2.dp, WorkspaceInk.Page, CircleShape),
                 )
             }
         }
     }
 
-    // scrolling the list takes the title up; the chips stay
+    // scrolling the list takes the folders up; the views stay
     val collapsing = rememberCollapsingHeaderState()
     val list = rememberLazyListState()
     HoldPageGestures(sheet)
@@ -218,15 +220,11 @@ fun TasksScreen(
             // where it is, as a path: it stays as the list scrolls
             PathBar(workspace, crumbs(WorkspaceSection.Tasks, sp, project, inbox))
             Column {
-                // the folder's name and its folders go up with the list; the chips stay
-                Column(Modifier.collapsible(collapsing)) {
-                    WorkspaceTitle(
-                        title, "$openCount open" + if (sp == null) " · all spaces" else "",
-                        lead = if (sp != null && project == null && !inbox) { { SpaceIcon(sp, on = false, h, size = 26.dp, quiet = true) } } else null,
-                    ) { filtersButton() }
-                    FolderStrip(
+                // the tasks come first: the folders inside this one are a low row, and go up with the list
+                Box(Modifier.collapsible(collapsing)) {
+                    FolderPills(
                         overviewFolders(WorkspaceSection.Tasks, workspace.folders, sp?.id, filters.project), workspace.onGo,
-                        Modifier.padding(bottom = 6.dp),
+                        Modifier.padding(top = 10.dp),
                     )
                 }
                 if (filterNoteTitle != null) Row(
@@ -250,21 +248,21 @@ fun TasksScreen(
                         }
                     }
                 }
-                Row(
-                    Modifier
-                        .horizontalScroll(rememberScrollState())
-                        .padding(start = 20.dp, end = 20.dp, top = 10.dp, bottom = 12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    // the folders pick the space and the project; here, the views of the web app
-                    listOf(
-                        "All" to filters.copy(day = DayFilter.Any, who = null),
-                        "Today" to filters.copy(day = DayFilter.Today, who = null),
-                        "Next 7 days" to filters.copy(day = DayFilter.Week, who = null),
-                        "Assigned to me" to filters.copy(day = DayFilter.Any, who = ME),
-                    ).forEach { (name, view) ->
-                        ScopeChip(name, filters == view, null, h.strong, h.onStrong, h, height = 36.dp) { setFilters(view) }
+                Row(Modifier.padding(end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(
+                        Modifier
+                            .weight(1f)
+                            .horizontalScroll(rememberScrollState())
+                            .padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        // the folders pick the space and the project; here, the views of the web app
+                        TaskView.entries.forEach { v ->
+                            val view = filters.copy(day = v.day, who = v.who)
+                            ScopeChip(v.label, filters == view, null, h.strong, h.onStrong, h, height = 36.dp, icon = v.icon) { setFilters(view) }
+                        }
                     }
+                    filtersButton()
                 }
                 Box(Modifier.fillMaxWidth().height(1.dp).background(WorkspaceInk.Line))
             }

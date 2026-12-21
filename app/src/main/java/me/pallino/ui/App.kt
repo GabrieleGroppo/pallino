@@ -46,6 +46,7 @@ import me.pallino.ui.search.SearchViewModel
 import me.pallino.ui.common.LocalPageGestures
 import me.pallino.ui.common.PageGestures
 import me.pallino.ui.common.pullDown
+import me.pallino.ui.menu.PallinoInfoSheet
 import me.pallino.ui.menu.SideMenuAction
 import me.pallino.ui.menu.SideMenuViewModel
 import me.pallino.ui.spaces.NEW_SPACE
@@ -107,6 +108,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.saveable.rememberSaveable
 import java.time.LocalDate
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -335,6 +337,10 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
         (context as? android.app.Activity)?.moveTaskToBack(true)
     }
 
+    // ~/about, over the page it was opened from
+    var about by rememberSaveable { mutableStateOf(false) }
+    if (about) PallinoInfoSheet(folders.counts) { about = false }
+
     /**
      * A folder of the path opened: Home, Spaces, or an overview; in Tasks and Notes, a space and a project, which both
      * show from then on, as the side menu did ([SideMenuAction.Picked]).
@@ -344,6 +350,8 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
         when (target) {
             PathTarget.Home -> screen = Screen.Home
             PathTarget.Spaces -> screen = Screen.Spaces
+            PathTarget.Profile -> screen = Screen.Profile
+            PathTarget.About -> about = true
             is PathTarget.Overview -> {
                 // Focus and Timeline are free, for now: opening them leaves the folders of Tasks and Notes as they are
                 if (target.section.hasFolders) sideMenuModel.onAction(SideMenuAction.Picked(target.space, target.project))
@@ -581,7 +589,8 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
                     },
                 )
                 Screen.Home -> HomeRoute(
-                    homeModel, workspace(Screen.Home), onNav = ::nav,
+                    homeModel, focusModel, workspace(Screen.Home), onNav = ::nav,
+                    onReview = { reviewNow = true; screen = Screen.Focus },
                     onOpenTask = { openTaskFrom(Screen.Home, it) },
                     onOpenNote = { openNoteFrom(Screen.Home, it) },
                 )
@@ -670,11 +679,13 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
                     archiveModel, onNav = ::nav, onOpenNote = { openNoteFrom(Screen.Archive, it) },
                     onBack = { screen = Screen.Notes },
                     scroll = archiveScroll,
+                    workspace = workspace(Screen.Notes),
                 )
                 Screen.Templates -> NotesRoute(
                     templatesModel, onNav = ::nav, onOpenNote = { openNoteFrom(Screen.Templates, it) },
                     onBack = { screen = Screen.Notes },
                     scroll = templatesScroll,
+                    workspace = workspace(Screen.Notes),
                     onCreateTemplate = { space ->
                         scope.launch { openNoteFrom(Screen.Templates, appModel.newTemplate(space), edit = true) }
                     },

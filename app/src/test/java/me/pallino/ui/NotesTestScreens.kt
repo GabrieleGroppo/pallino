@@ -58,6 +58,9 @@ fun ComposeTestRule.notePageShown() =
 
 /* The notes screens as the app shows them, with their ViewModels on a store's repositories, for screen tests. */
 
+/** Notes with the notes of every space together, not as folders: what [NotesViewModel] keeps for it. */
+val ALL_NOTES = mapOf("allTogether" to "")
+
 /** The path bar, Search, Profile and the + of a screen on its own, with no folders: they go nowhere. */
 val NoWorkspace = Workspace(SideMenuUiState(), {}, {}, {}, {})
 
@@ -88,7 +91,7 @@ fun NotesScreen(
     }
     NotesRoute(
         model, onNav, onOpenNote, onOpenArchive, onBack, onOpenTemplates, onCreateTemplate,
-        workspace = if (mode == NotesMode.Notes) NoWorkspace else null,
+        workspace = NoWorkspace,
     )
 }
 

@@ -6,7 +6,6 @@ import me.pallino.data.notes.NoteHeader
 /** Empty is a deliberate 'no tags' choice; null means any. */
 const val NO_TAG = ""
 
-enum class NotePin(val label: String) { Any("Any"), Pinned("Pinned"), Unpinned("Not pinned") }
 enum class NoteContent(val label: String) {
     Any("Any"), Checklist("With a checklist"), Open("With unchecked items"), Done("All items checked"), NoChecklist("No checklist");
 
@@ -40,11 +39,10 @@ fun Note.filterTags(): List<String> {
 }
 
 /**
- * Composable filters for Notes and its archive; templates have their own library. A "kind" kept by earlier versions
- * (text notes or bookmarks, Notes' two tabs) isn't read: every note is a note.
+ * Composable filters for Notes and its archive; templates have their own library. A "kind" (text notes or bookmarks) and
+ * a "pin" kept by earlier versions aren't read: every note is a note, and none is pinned.
  */
 data class NoteFilters(
-    val pin: NotePin = NotePin.Any,
     val project: String? = null,
     val tag: String? = null,
     val content: NoteContent = NoteContent.Any,
@@ -53,14 +51,12 @@ data class NoteFilters(
 
     /** A note as a list reads it: its tags and to-dos are already worked out. */
     fun matches(note: NoteHeader): Boolean = !note.isTemplate &&
-        (pin == NotePin.Any || note.pinned == (pin == NotePin.Pinned)) &&
         (project == null || (note.projectId?.value ?: NO_PROJECT) == project) &&
         (tag == null || if (tag == NO_TAG) note.filterTags.isEmpty() else note.filterTags.any { it.equals(tag, true) }) &&
         content.matches(note.todoTotal, note.todoDone)
 
     /** With [tags] ([filterTags]) and [stats] of [note] already read, or read only when they count. */
     fun matches(note: Note, tags: () -> List<String>, stats: () -> NoteStats): Boolean = !note.isTemplate &&
-        (pin == NotePin.Any || note.pinned == (pin == NotePin.Pinned)) &&
         (project == null || (note.projectId?.value ?: NO_PROJECT) == project) &&
         (tag == null || if (tag == NO_TAG) tags().isEmpty() else tags().any { it.equals(tag, true) }) &&
         content.matches(stats)

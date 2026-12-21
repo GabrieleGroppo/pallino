@@ -207,8 +207,6 @@ fun NoteCard(
             Icon(AppIcons.Template, "Template", tint = c.onCard, modifier = Modifier.align(Alignment.TopEnd).size(14.dp))
         } else if (n.archived) {
             Icon(AppIcons.ArchiveSmall, "Archived", tint = c.onCard, modifier = Modifier.align(Alignment.TopEnd).size(14.dp))
-        } else if (n.pinned) {
-            Icon(AppIcons.PinSmall, "Pinned", tint = c.onCard, modifier = Modifier.align(Alignment.TopEnd).size(14.dp))
         }
     }
 }

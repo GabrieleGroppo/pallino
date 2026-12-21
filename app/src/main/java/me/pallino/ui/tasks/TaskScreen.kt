@@ -529,7 +529,7 @@ fun CompleteParentDialog(t: Task, openSubtasks: Int, onAll: () -> Unit, onOnlyTh
 @Composable
 private fun NotePicker(notes: List<Note>, space: Space, current: NoteId?, onPick: (NoteId) -> Unit, onDismiss: () -> Unit) {
     val c = space
-    val notes = notes.filter { !it.isTemplate && it.space == space.id && (!it.archived || it.id == current) }.sortedByDescending { it.pinned }
+    val notes = notes.filter { !it.isTemplate && it.space == space.id && (!it.archived || it.id == current) }
     BackHandler(onBack = onDismiss)
     Box(Modifier.fillMaxSize()) {
         Box(

@@ -220,7 +220,7 @@ private fun FocusList(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun FocusRow(n: Int, r: Ranked, c: Space, inProgress: Boolean, onOpen: () -> Unit, onToggle: () -> Unit) {
+internal fun FocusRow(n: Int, r: Ranked, c: Space, inProgress: Boolean, onOpen: () -> Unit, onToggle: () -> Unit) {
     val t = r.task
     Row(verticalAlignment = Alignment.Top) {
         Text(
@@ -570,4 +570,4 @@ private fun ReviewDone(history: List<Step>, skipped: Int, h: Header, modifier: M
 }
 
 /** The space with [id] (the first one if it has gone meanwhile). */
-private fun FocusUiState.spaceOf(id: me.pallino.data.SpaceId): Space = spaces.firstOrNull { it.id == id } ?: spaces.first()
+internal fun FocusUiState.spaceOf(id: me.pallino.data.SpaceId): Space = spaces.firstOrNull { it.id == id } ?: spaces.first()

@@ -92,8 +92,7 @@ class TimelineScreenTest {
         }
         rule.onNodeWithContentDescription("Home").performClick()
         rule.onNodeWithText("Search").performClick() // in the bar at the bottom
-        rule.onNodeWithContentDescription("Profile").performClick()
-        assertEquals(listOf("go Home", "search", "profile"), done)
+        assertEquals(listOf("go Home", "search"), done)
         rule.onNodeWithContentDescription("Add").assertDoesNotExist()
     }
 

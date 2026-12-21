@@ -12,21 +12,20 @@ import androidx.compose.foundation.layout.isImeVisible
 import me.pallino.ui.LocalClock
 import me.pallino.ui.common.TopOnNewChoice
 import me.pallino.ui.spaces.SpaceRail
-import me.pallino.ui.spaces.SpaceIcon
 import me.pallino.ui.workspace.AddButton
-import me.pallino.ui.workspace.FolderStrip
+import me.pallino.ui.workspace.Crumb
+import me.pallino.ui.workspace.CrumbKind
+import me.pallino.ui.workspace.FolderCard
+import me.pallino.ui.workspace.PathTarget
 import me.pallino.ui.workspace.PathBar
 import me.pallino.ui.workspace.Workspace
 import me.pallino.ui.workspace.WorkspaceSection
-import me.pallino.ui.workspace.WorkspaceTitle
 import me.pallino.ui.workspace.crumbs
-import me.pallino.ui.workspace.LOOSE_FOLDER
 import me.pallino.ui.workspace.overviewFolders
 
 import me.pallino.ui.common.CollapsingHeaderState
 import me.pallino.ui.common.rememberCollapsingHeaderState
 import me.pallino.ui.common.collapsible
-import me.pallino.ui.common.OverviewTitle
 import me.pallino.data.settings.NotesLayout
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.lazy.staggeredgrid.LazyStaggeredGridState
@@ -40,8 +39,6 @@ import me.pallino.ui.*
 import me.pallino.ui.theme.*
 import androidx.activity.compose.BackHandler
 
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -109,6 +106,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextRange
 import me.pallino.logic.notes.FormatCommand
@@ -198,8 +196,8 @@ fun NotesRoute(
     onOpenTemplates: () -> Unit = {},
     onCreateTemplate: (SpaceId) -> Unit = {},
     scroll: NotesScroll = rememberNotesScroll(),
-    /** Notes' own path bar, folders and +; none in the archive and the templates, which have chips for the space and the project. */
-    workspace: Workspace? = null,
+    /** The path bar, and in Notes the folders and the +; the archive and the templates have chips for the space and the project. */
+    workspace: Workspace,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -245,8 +243,9 @@ fun rememberNotesScroll(): NotesScroll {
 }
 
 /**
- * The notes and lists of a space, or of all of them, pinned first; in the archive, the archived ones instead (opened
- * from its button here, left with [onBack]); or the templates.
+ * Notes, where the folders come first: the spaces, or a space's projects, with the notes written last under them; or all
+ * the notes of a folder together. In the archive, the archived ones instead (opened from its button here, left with
+ * [onBack]); or the templates.
  */
 @Composable
 fun NotesScreen(
@@ -261,8 +260,8 @@ fun NotesScreen(
     scroll: NotesScroll = rememberNotesScroll(),
     /** Opens the picker of a file of notes to import here. */
     onImport: () -> Unit = {},
-    /** Notes only: the path bar with Filters and ⋯, the folders, the filters kept, Add as a + over the notes. */
-    workspace: Workspace? = null,
+    /** The path bar; in Notes only, the folders, the filters kept and Add as a + over the notes. */
+    workspace: Workspace,
     /** Opens the photo picker: the text of the photo becomes a new note here. */
     onNoteFromPhoto: () -> Unit = {},
 ) {
@@ -271,7 +270,7 @@ fun NotesScreen(
     val sp = state.space
     val scope = sp?.id // null: all spaces
     val h = WorkspaceInk.header
-    val menu = workspace
+    val menu = workspace.takeIf { state.mode == NotesMode.Notes }
     val sideMargin = 16.dp
     val spaceProjects = state.projects
     val tagsHere = state.tags
@@ -282,8 +281,6 @@ fun NotesScreen(
     fun pickProject(id: String?) = onAction(NotesAction.ProjectPicked(id))
     fun pickTag(tag: String?) = onAction(NotesAction.TagPicked(tag))
     fun pickScope(id: SpaceId?) = onAction(NotesAction.ScopePicked(id))
-    val pinned = state.pinned
-    val others = state.others
     val count = state.count
     // a long press starts selecting; then a tap selects too, and the bar takes the navigation's place
     val selecting = state.selected.isNotEmpty()
@@ -291,14 +288,10 @@ fun NotesScreen(
     val selectCard: ((NoteId) -> Unit)? = if (templates) null else { id -> onAction(NotesAction.SelectionToggled(id)) }
     val spacesById = remember(state.spaces) { state.spaces.associateBy { it.id } }
 
-    // in Notes the title is the folder opened: the project, the space, or Notes with all of them
     val project = if (menu == null) null else spaceProjects.firstOrNull { it.id.value == projectFilter }
     val inbox = menu != null && projectFilter == NO_PROJECT
-    val projectName = if (inbox) LOOSE_FOLDER else project?.name
-    val title = if (templates) "Templates" else if (archive) "Archive" else projectName ?: sp?.name ?: "Notes"
-    // in the path bar the buttons are bare, as Search beside them; on the archive's page, on a soft fill
-    val fill = if (menu != null) Color.Transparent else h.fill
-    val buttonSize = if (menu != null) 40.dp else 44.dp
+    val fill = Color.Transparent
+    val buttonSize = 40.dp
     // in Notes the project is the folder opened, not a filter
     val filtersOn = if (menu != null) filters.anyBesidesProject else filters.any
     val filtersButton: @Composable () -> Unit = {
@@ -306,7 +299,7 @@ fun NotesScreen(
             RoundIconButton(AppIcons.Filter, if (filtersOn) "Filters (active)" else "Filters", { sheet = true },
                 size = buttonSize, iconSize = 22.dp, background = fill, tint = h.fg)
             if (filtersOn) Box(Modifier.align(Alignment.TopEnd).offset(x = (-6).dp, y = 6.dp)
-                .size(10.dp).background(h.accent, CircleShape).border(2.dp, WorkspaceInk.Toolbar, CircleShape))
+                .size(10.dp).background(h.accent, CircleShape).border(2.dp, WorkspaceInk.Page, CircleShape))
         }
     }
     // a note from a photo, import, the templates and the archive: one menu, so the header keeps only Filters beside the title
@@ -327,7 +320,7 @@ fun NotesScreen(
                 )
                 // one note per row, or cards in two columns: for the archive and the templates too
                 val asList = state.layout == NotesLayout.List
-                DropdownMenuItem(
+                if (!state.folders) DropdownMenuItem(
                     text = { Text(if (asList) "Show as grid" else "Show as list", color = Ink.Text) },
                     leadingIcon = { Icon(if (asList) AppIcons.Grid else AppIcons.Bullets, null, tint = Ink.Muted, modifier = Modifier.size(20.dp)) },
                     onClick = { more = false; onAction(NotesAction.LayoutChanged(if (asList) NotesLayout.Grid else NotesLayout.List)) },
@@ -349,10 +342,13 @@ fun NotesScreen(
         }
     }
 
-    // scrolling the notes takes the title up; the chips stay
+    // scrolling the notes takes what is over them up
     val collapsing = scroll.header
-    val grid = scroll.grid(state.layout)
-    if (menu != null) TopOnNewChoice(scope to projectFilter) { grid.scrollToItem(0) }
+    // under the folders, always one note per row
+    val rows = state.layout == NotesLayout.List || state.folders
+    val grid = scroll.grid(if (rows) NotesLayout.List else state.layout)
+    BackHandler(enabled = state.canFold && !state.folders && !selecting) { onAction(NotesAction.FoldersShown(true)) }
+    if (menu != null) TopOnNewChoice(Triple(scope, projectFilter, state.folders)) { grid.scrollToItem(0) }
     // from cards to rows and back, the notes in sight stay in sight
     var shownLayout by remember { mutableStateOf(state.layout) }
     LaunchedEffect(state.layout) {
@@ -363,67 +359,65 @@ fun NotesScreen(
     }
     Box(Modifier.fillMaxSize().background(WorkspaceInk.Page)) {
     Column(Modifier.fillMaxSize().nestedScroll(collapsing.connection)) {
-        // Notes: where it is, as a path, staying as the notes scroll
-        if (menu != null) PathBar(menu, crumbs(WorkspaceSection.Notes, sp, project, inbox))
-        Column(if (menu != null) Modifier else Modifier.statusBarsPadding()) {
-            // in Notes, what the filters let through, under the title: the filter kept by its name, else what is chosen
-            val tagged = if (menu != null) "" else activeTag?.let { if (it.isEmpty()) " without tags" else " tagged #$it" } ?: ""
-            val filtered = if (menu == null || !filters.anyBesidesProject) "" else
-                " · " + (state.appliedFilter?.name ?: filters.copy(project = null).suggestedName())
-            // under the title what is shown, not how many: the tag, the filter, a project's space (none, no line)
-            val summary = listOfNotNull(
-                if (menu != null) null else activeTag?.let { if (it.isEmpty()) "Without tags" else "Tagged #$it" },
-                if (menu == null || !filters.anyBesidesProject) null else state.appliedFilter?.name ?: filters.copy(project = null).suggestedName(),
-                if (menu == null || projectName == null) null else sp?.name ?: "All spaces",
-            ).joinToString(" · ")
-            // the folder's name, what it holds and the filter kept, then its folders: they go up with the notes
-            if (menu != null) Column(Modifier.collapsible(collapsing)) {
-                val held = "$count ${if (count == 1) "note" else "notes"}" + (if (sp == null) " · all spaces" else "") + tagged + filtered
-                WorkspaceTitle(
-                    title, held,
-                    lead = if (sp != null && project == null && !inbox) { { SpaceIcon(sp, on = false, h, size = 26.dp, quiet = true) } } else null,
-                ) {
-                    if (!selecting) {
-                        filtersButton()
-                        moreButton()
+        // where it is, as a path, staying as the notes scroll
+        PathBar(
+            workspace,
+            if (menu != null) crumbs(WorkspaceSection.Notes, sp, project, inbox)
+            else crumbs(WorkspaceSection.Notes) + Crumb(if (templates) "templates" else "archive", PathTarget.Overview(WorkspaceSection.Notes), CrumbKind.Section),
+        )
+        Column {
+            // what the page shows, in a line, and its buttons: they go up with the notes
+            if (menu != null) Row(
+                Modifier.collapsible(collapsing).fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(Modifier.weight(1f)) {
+                    if (state.canFold && !state.folders) Pill(
+                        onClick = { onAction(NotesAction.FoldersShown(true)) }, background = Ink.Chip, height = 36.dp, startPad = 10.dp, endPad = 14.dp,
+                    ) {
+                        Icon(AppIcons.Folder, null, tint = WorkspaceInk.NotesFolder, modifier = Modifier.size(18.dp))
+                        Text("Folders", color = Ink.Text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                    } else {
+                        val filter = if (!filters.anyBesidesProject) null else state.appliedFilter?.name ?: filters.copy(project = null).suggestedName()
+                        Text(
+                            listOfNotNull(if (state.folders) (if (sp == null) "Spaces" else "Projects") else noteCount(count), filter).joinToString(" · "),
+                            color = Ink.Muted, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(start = 4.dp),
+                        )
                     }
                 }
-                FolderStrip(
-                    overviewFolders(WorkspaceSection.Notes, menu.folders, sp?.id, projectFilter), menu.onGo,
-                    Modifier.padding(bottom = 12.dp),
-                )
+                if (!selecting) {
+                    filtersButton()
+                    moreButton()
+                }
             }
-            // with the menu, where it is is the bar's title; the archive and the templates, without one, have their own
-            if (menu == null) Row(
-                Modifier.collapsible(collapsing).padding(start = 24.dp, end = 20.dp, top = 16.dp),
-                verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                OverviewTitle(title, h, summary, Modifier.weight(1f))
-                if (archive && !selecting) filtersButton()
+            // in Notes the folders pick the space and the project; the archive and the templates have chips
+            if (menu == null) Row(Modifier.padding(end = 8.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    Modifier
+                        .weight(1f)
+                        .horizontalScroll(rememberScrollState())
+                        .padding(start = 16.dp, end = 8.dp, top = 4.dp, bottom = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    ScopeChip("All", scope == null, null, h.strong, h.onStrong, h) { pickScope(null) }
+                    state.spaces.forEach { s ->
+                        SpaceScopeChip(s, scope == s.id, h) { pickScope(s.id) }
+                    }
+                }
                 if (templates) {
                     RoundIconButton(AppIcons.Plus, "New template", { state.newTemplateSpace?.let(onCreateTemplate) }, iconSize = 22.dp, background = fill, tint = h.fg)
                     RoundIconButton(AppIcons.Close, "Close templates", onBack, iconSize = 22.dp, background = fill, tint = h.fg)
-                } else if (archive && !selecting) {
+                } else if (!selecting) {
+                    filtersButton()
                     RoundIconButton(AppIcons.Close, "Close the archive", onBack, iconSize = 22.dp, background = fill, tint = h.fg)
-                }
-            }
-            // with the menu, it picks the space and the project; without it, the chips here
-            if (menu == null) Row(
-                Modifier
-                    .horizontalScroll(rememberScrollState())
-                    .padding(start = 24.dp, end = 24.dp, top = HeaderSizes.chipsTop, bottom = if (tagsHere.isEmpty() && spaceProjects.isEmpty()) HeaderSizes.chipsBottom else HeaderSizes.rowGap),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                ScopeChip("All", scope == null, null, h.strong, h.onStrong, h) { pickScope(null) }
-                state.spaces.forEach { s ->
-                    SpaceScopeChip(s, scope == s.id, h) { pickScope(s.id) }
                 }
             }
             if (menu == null && spaceProjects.isNotEmpty() && sp != null) {
                 Row(
                     Modifier
                         .horizontalScroll(rememberScrollState())
-                        .padding(start = 24.dp, end = 24.dp, bottom = if (tagsHere.isEmpty()) HeaderSizes.chipsBottom else HeaderSizes.rowGap),
+                        .padding(start = 16.dp, end = 24.dp, bottom = if (tagsHere.isEmpty()) HeaderSizes.chipsBottom else HeaderSizes.rowGap),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     ScopeChip("All projects", projectFilter == null, null, h.strong, h.onStrong, h, height = HeaderSizes.smallChip) { pickProject(null) }
@@ -437,7 +431,7 @@ fun NotesScreen(
                 Row(
                     Modifier
                         .horizontalScroll(rememberScrollState())
-                        .padding(start = 24.dp, end = 24.dp, bottom = HeaderSizes.chipsBottom - 4.dp),
+                        .padding(start = 16.dp, end = 24.dp, bottom = HeaderSizes.chipsBottom - 4.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     tagsHere.forEach { t ->
@@ -456,11 +450,10 @@ fun NotesScreen(
                 }
             }
         }
-        Box(Modifier.fillMaxWidth().height(1.dp).background(WorkspaceInk.Line))
+        if (menu == null) Box(Modifier.fillMaxWidth().height(1.dp).background(WorkspaceInk.Line))
 
         // only the cards in sight are made: a space with hundreds of notes opens as one with a few
         // as cards in two columns, or one note per row (⋯ → Show as list)
-        val rows = state.layout == NotesLayout.List
         ProvideFormulaMeasurer { LazyVerticalStaggeredGrid(
             columns = StaggeredGridCells.Fixed(if (rows) 1 else 2),
             state = grid,
@@ -468,7 +461,7 @@ fun NotesScreen(
                 .weight(1f)
                 .fillMaxWidth(),
             // in Notes, room for the + under the last card
-            contentPadding = PaddingValues(start = sideMargin, end = sideMargin, top = 16.dp, bottom = if (menu != null) 96.dp else 16.dp),
+            contentPadding = PaddingValues(start = sideMargin, end = sideMargin, top = if (menu != null) 8.dp else 16.dp, bottom = if (menu != null) 96.dp else 16.dp),
             verticalItemSpacing = if (rows) 8.dp else 10.dp,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
@@ -479,7 +472,7 @@ fun NotesScreen(
                         filters.any -> "Nothing here. Try changing the filters."
                         !archive -> "No notes here yet. Write one from Add."
                         state.archivedCount == 0 ->
-                            "Nothing archived. A note or a list you archive waits here, out of the way."
+                            "Nothing archived. A note you archive waits here, out of the way."
                         else -> "Nothing archived here."
                     },
                     color = Ink.Muted, fontSize = 16.sp, textAlign = TextAlign.Center,
@@ -498,16 +491,30 @@ fun NotesScreen(
                     else NoteCard(n, space, selected, press, showSpace = sp == null, project = project, projectIcon = projectIcon, date = date) { openCard(n.id) }
                 }
             }
-            // Pins come first and keep their icon. Both columns continue straight into the other notes.
-            cards(pinned)
-            cards(others)
+            if (state.folders) {
+                items(
+                    overviewFolders(WorkspaceSection.Notes, workspace.folders, sp?.id, null), key = { "folder " + it.key }, contentType = { "folder" },
+                    span = { StaggeredGridItemSpan.FullLine },
+                ) { f -> FolderCard(f, { workspace.onGo(f.target) }, Modifier.fillMaxWidth()) }
+                if (count > 0) item(key = "recent", contentType = "head", span = StaggeredGridItemSpan.FullLine) {
+                    Row(Modifier.padding(start = 4.dp, top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(AppIcons.History, null, tint = WorkspaceInk.NotesFolder, modifier = Modifier.padding(end = 8.dp).size(20.dp))
+                        Text("Recent notes", color = Ink.Text, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f).semantics { heading() })
+                        Pill(onClick = { onAction(NotesAction.FoldersShown(false)) }, background = Color.Transparent, height = 44.dp, startPad = 8.dp, endPad = 4.dp) {
+                            Text("All ${noteCount(count)}", color = Ink.Muted, fontSize = 13.5.sp, fontWeight = FontWeight.Medium)
+                            Icon(AppIcons.ChevronRight, null, tint = Ink.Muted, modifier = Modifier.size(16.dp))
+                        }
+                    }
+                }
+            }
+            cards(state.shown)
         } }
 
         Box(Modifier.fillMaxWidth().height(1.dp).background(WorkspaceInk.Line))
-        if (selecting) SelectionBar(state.selected.size, archive, state.selectionPinned, onAction) else BottomNav(
+        if (selecting) SelectionBar(state.selected.size, archive, onAction) else BottomNav(
             preferences = state.navigation,
             selected = NavTab.Notes,
-            onSearch = menu?.onSearch,
+            onSearch = workspace.onSearch,
             activeBg = sp?.container ?: Ink.NeutralContainer,
             activeFg = sp?.ink ?: Ink.Text,
             onSelect = onNav,
@@ -535,7 +542,7 @@ fun NotesScreen(
 
 /** What can be done to the selected notes, as tall as the navigation so the notes don't move; Back ends the selection. */
 @Composable
-private fun SelectionBar(count: Int, inArchive: Boolean, allPinned: Boolean, onAction: (NotesAction) -> Unit) {
+private fun SelectionBar(count: Int, inArchive: Boolean, onAction: (NotesAction) -> Unit) {
     var confirmDelete by remember { mutableStateOf(false) }
     BackHandler { onAction(NotesAction.SelectionCleared) }
     Row(
@@ -546,11 +553,6 @@ private fun SelectionBar(count: Int, inArchive: Boolean, allPinned: Boolean, onA
         val fill = Ink.NeutralContainer
         RoundIconButton(AppIcons.Close, "Clear selection", { onAction(NotesAction.SelectionCleared) }, iconSize = 22.dp, background = fill, tint = Ink.Text)
         Text("$count selected", color = Ink.Text, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f).padding(start = 4.dp))
-        // an archived note isn't pinned while it is in the archive
-        if (!inArchive) RoundIconButton(
-            AppIcons.Pin, if (allPinned) "Unpin" else "Pin", { onAction(NotesAction.PinSelected) },
-            iconSize = 22.dp, background = if (allPinned) Ink.Text else fill, tint = if (allPinned) Ink.Surface else Ink.Text,
-        )
         RoundIconButton(
             AppIcons.Archive, if (inArchive) "Unarchive" else "Archive", { onAction(NotesAction.ArchiveSelected) },
             iconSize = 22.dp, background = fill, tint = Ink.Text,
@@ -967,16 +969,6 @@ fun NoteDetailScreen(
                     }, background = bar.fill, tint = bar.fg)
                     DropdownMenu(expanded = moreMenu, onDismissRequest = { moreMenu = false }, containerColor = Ink.Elevated, shape = RoundedCornerShape(16.dp)) {
                         val current = { state.note }
-                        // pinned at the top of Notes; an archived note isn't pinned while it is in the archive (its pin
-                        // waits for it)
-                        if (!note.archived && !note.isTemplate) DropdownMenuItem(
-                            text = { Text(if (note.pinned) "Unpin" else "Pin", color = Ink.Text) },
-                            leadingIcon = { Icon(AppIcons.Pin, null, tint = Ink.Muted, modifier = Modifier.size(20.dp)) },
-                            onClick = {
-                                moreMenu = false
-                                onAction(NoteAction.TogglePin)
-                            },
-                        )
                         if (!note.isTemplate) DropdownMenuItem(
                             text = { Text(if (note.archived) "Unarchive" else "Archive", color = Ink.Text) },
                             leadingIcon = { Icon(AppIcons.Archive, null, tint = Ink.Muted, modifier = Modifier.size(20.dp)) },

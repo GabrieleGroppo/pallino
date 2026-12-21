@@ -43,7 +43,7 @@ interface DataDao {
 
     // what a list of notes reads: no text ([NoteHeaderRow]); one note whole
     @Query(
-        """SELECT id, space_id, position, title, pinned, project_id, type, archived, created_at, preview, preview_version,
+        """SELECT id, space_id, position, title, project_id, type, archived, created_at, preview, preview_version,
            todo_total, todo_done, title_line, updated_at FROM notes ORDER BY position""",
     )
     fun noteHeaders(): List<NoteHeaderRow>

@@ -84,7 +84,7 @@ private class Search(
     }
     val noteMatches = if (type == SearchType.Tasks || pred != null) emptyList() else notes.filter { n ->
         !n.isTemplate && (space == null || n.space == space) && hit(n.title + " " + n.body + " " + n.tags.joinToString(" ") { "#$it" })
-    }.sortedWith(compareBy({ it.archived }, { !it.pinned })) // archived ones too, after the others
+    }.sortedBy { it.archived } // archived ones too, after the others
 
     val noQuery = q.isEmpty()
     val showTasks = taskMatches.isNotEmpty() && (!noQuery || type == SearchType.Tasks)

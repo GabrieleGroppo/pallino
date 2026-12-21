@@ -171,7 +171,7 @@ private val Space.colouredHeader: Header
     )
 
 /**
- * The top row of an open note (Back, the space, Pin, Archive, ⋯): as the note, on the grey or, in Fireworks, on its
+ * The top row of an open note (Back, the space, Archive, ⋯): as the note, on the grey or, in Fireworks, on its
  * tint with the rest of it.
  */
 val Space.noteBarHeader: Header

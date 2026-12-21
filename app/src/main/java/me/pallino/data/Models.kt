@@ -148,7 +148,7 @@ data class Note(
     val tags: List<String> = emptyList(),
     val projectId: ProjectId? = null,
     val type: NoteType = NoteType.Note,
-    /** In the archive: out of Notes (and of the lists that pick a note), still searched. A pinned one stays pinned for when it comes back. */
+    /** In the archive: out of Notes (and of the lists that pick a note), still searched. */
     val archived: Boolean = false,
     /** When the note was made (a copy or a note from a template is made anew); null for notes from before it was kept. */
     val createdAt: Instant? = null,

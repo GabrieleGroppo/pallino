@@ -150,7 +150,6 @@ sealed interface NoteAction {
     data class CursorMoved(val cursor: NoteCursor) : NoteAction
     /** The note is locked or opened for writing, or written in another way: kept, for the next time it opens. */
     data class ModeChanged(val mode: NoteMode) : NoteAction
-    data object TogglePin : NoteAction
     data class Archive(val archived: Boolean) : NoteAction
     data class ProjectPicked(val project: ProjectId?) : NoteAction
     data class TodoToggled(val line: Int) : NoteAction
@@ -405,7 +404,6 @@ class NoteViewModel(
                 lastCursor = action.cursor
                 cursorMoved.value = action.cursor
             }
-            NoteAction.TogglePin -> afterSaving { n -> notes.update(n.copy(pinned = !n.pinned)) }
             is NoteAction.Archive -> afterSaving { n ->
                 val what = what(n)
                 notes.archive(id, action.archived)

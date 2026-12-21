@@ -35,6 +35,10 @@ sealed interface PathTarget {
     data object Home : PathTarget
     /** ~/spaces: every space, to open or set up. */
     data object Spaces : PathTarget
+    /** ~/profile: the user, the settings and the data. */
+    data object Profile : PathTarget
+    /** ~/about: Pallino's version and what it keeps, over the page. */
+    data object About : PathTarget
     /** An overview showing [space] (null: all of them) and in it [project] (an id, [NO_PROJECT] for Loose, null: all). */
     data class Overview(val section: WorkspaceSection, val space: SpaceId? = null, val project: String? = null) : PathTarget
 }
@@ -59,23 +63,36 @@ fun crumbs(section: WorkspaceSection, space: Space? = null, project: Project? = 
     else if (project != null) add(Crumb(project.name, PathTarget.Overview(section, space.id, project.id.value), CrumbKind.Project, icon = project.icon))
 }
 
-/** A folder Go to folder offers: its [path] after ~ ("tasks/University/Thesis") and where it leads. */
-data class FolderPath(val path: String, val target: PathTarget) {
+/**
+ * A folder Go to folder offers: its [path] after ~ ("tasks/University/Thesis") and where it leads. One of the user's own
+ * is in a [space], with the [icon] of its project; the others are Pallino's places ([system]).
+ */
+data class FolderPath(val path: String, val target: PathTarget, val space: Space? = null, val icon: String? = null) {
+    val system: Boolean get() = space == null
+    val name: String get() = path.substringAfterLast('/')
+
     /** As the path bar writes it: "~/tasks/University/". */
     val written: String get() = if (path.isEmpty()) "~/" else "~/$path/"
 }
 
-/** Every folder there is: Home, Spaces, each section and, in Tasks and Notes, the spaces with their Loose folder and projects. */
-fun folderPaths(folders: SideMenuUiState): List<FolderPath> = buildList {
+/**
+ * Every folder there is: Pallino's places (Home, each section, Spaces, Profile, About), then the user's, the spaces with their
+ * Loose folder and projects, in Tasks and in Notes; those of the section shown ([from]) come first.
+ */
+fun folderPaths(folders: SideMenuUiState, from: WorkspaceSection? = null): List<FolderPath> = buildList {
     add(FolderPath("", PathTarget.Home))
+    WorkspaceSection.entries.forEach { add(FolderPath(it.key, PathTarget.Overview(it))) }
     add(FolderPath("spaces", PathTarget.Spaces))
-    WorkspaceSection.entries.forEach { section ->
-        add(FolderPath(section.key, PathTarget.Overview(section)))
-        if (section.hasFolders) folders.spaces.forEach { s ->
+    add(FolderPath("profile", PathTarget.Profile))
+    add(FolderPath("about", PathTarget.About))
+    WorkspaceSection.entries.filter { it.hasFolders }.sortedBy { it != from }.forEach { section ->
+        folders.spaces.forEach { s ->
             val at = "${section.key}/${s.space.name}"
-            add(FolderPath(at, PathTarget.Overview(section, s.space.id)))
-            add(FolderPath("$at/$LOOSE_FOLDER", PathTarget.Overview(section, s.space.id, NO_PROJECT)))
-            s.projects.forEach { p -> add(FolderPath("$at/${p.project.name}", PathTarget.Overview(section, s.space.id, p.project.id.value))) }
+            add(FolderPath(at, PathTarget.Overview(section, s.space.id), s.space))
+            add(FolderPath("$at/$LOOSE_FOLDER", PathTarget.Overview(section, s.space.id, NO_PROJECT), s.space))
+            s.projects.forEach { p ->
+                add(FolderPath("$at/${p.project.name}", PathTarget.Overview(section, s.space.id, p.project.id.value), s.space, p.project.icon))
+            }
         }
     }
 }

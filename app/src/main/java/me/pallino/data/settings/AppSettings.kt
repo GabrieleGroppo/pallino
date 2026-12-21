@@ -50,7 +50,9 @@ data class AppSettings(
     /** Labs: the dots of the spaces on Tasks, Notes, Focus and Timeline too, as on Add. */
     val spaceDots: Boolean = false,
     val navigation: NavigationPreferences = NavigationPreferences(),
-    /** A pull down at the top of a page opens Search; off, Search is only its button at the top. */
+    /** What Home shows. */
+    val homeSections: Set<HomeSection> = HomeSection.Default,
+    /** A pull down at the top of a page opens Search; off, Search is only in the bar at the bottom. */
     val pullToSearch: Boolean = true,
     /** The space Add writes to. */
     val currentSpace: SpaceId? = null,

@@ -1,6 +1,7 @@
 package me.pallino.data
 
 import me.pallino.data.settings.AppTheme
+import me.pallino.data.settings.HomeSection
 import me.pallino.data.ai.AiStep
 import me.pallino.data.projects.MAX_PROJECTS
 import me.pallino.data.spaces.MAX_PEOPLE
@@ -11,7 +12,6 @@ import me.pallino.logic.DayFilter
 import me.pallino.logic.NO_PRIORITY
 import me.pallino.logic.NoteFilters
 import me.pallino.logic.projects.ProjectIconKeys
-import me.pallino.logic.NotePin
 import me.pallino.logic.NoteContent
 import me.pallino.logic.TaskFilters
 import me.pallino.logic.noteProjectToken
@@ -323,6 +323,16 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
             persistence?.setSetting("timelineShowAll", v.toString())
         }
 
+    private var homeSectionsState: Set<HomeSection> = HomeSection.Default
+
+    /** What Home shows. */
+    var homeSections: Set<HomeSection>
+        get() = homeSectionsState
+        set(v) {
+            homeSectionsState = v
+            persistence?.setSetting("homeSections", HomeSection.encode(v))
+        }
+
     private var timelineCalendarsState: Set<CalendarId> = emptySet()
 
     /** The calendars of the phone whose events Timeline shows; none: Timeline shows only tasks. */
@@ -504,7 +514,6 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
         }
 
     private fun noteFilterSettings() = mapOf(
-        "notesPin" to noteFiltersState.pin.name,
         "notesProject" to choice(noteFiltersState.project), "notesTag" to choice(noteFiltersState.tag),
         "notesContent" to noteFiltersState.content.name,
     )
@@ -687,6 +696,7 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
         notesLayoutState = NotesLayout.read(get("notesLayout"))
         timelineShowAllState = get("timelineShowAll") == "true"
         timelineCalendarsState = readCalendars(get("timelineCalendars"))
+        homeSectionsState = HomeSection.read(get("homeSections"))
         othersTasksState = get("othersTasks") == "true"
         // Pallino in extra high colour, chosen before themes took the colour, is Fireworks
         appThemeState = AppTheme.read(get("appTheme"), materialYou = get("materialYou") == "true", colour = get("colour"))
@@ -706,9 +716,9 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
         spaceDotsState = get("sharedSpaceNavigation") == "true"
         pullToSearchState = get("pullToSearch") != "false"
         speechLanguageState = get("speechLanguage").orEmpty()
-        // "notesKind" and "notesOtherTab", Notes' tabs of notes and bookmarks until bookmarks went, aren't read any more
+        // "notesKind" and "notesOtherTab", Notes' tabs of notes and bookmarks until bookmarks went, and "notesPin" aren't
+        // read any more
         noteFiltersState = NoteFilters(
-            pin = NotePin.entries.firstOrNull { it.name == get("notesPin") } ?: NotePin.Any,
             project = choiceOf(get("notesProject")), tag = choiceOf(get("notesTag")),
             content = NoteContent.entries.firstOrNull { it.name == get("notesContent") } ?: NoteContent.Any,
         )
@@ -770,6 +780,7 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
         put("notesLayout", notesLayoutState.key)
         put("timelineShowAll", timelineShowAllState.toString())
         put("timelineCalendars", encodeCalendars(timelineCalendarsState))
+        put("homeSections", HomeSection.encode(homeSectionsState))
         put("othersTasks", othersTasksState.toString())
         put("appTheme", appThemeState.key)
         put("materialYou", (appThemeState == AppTheme.MaterialYou).toString())
@@ -1445,7 +1456,7 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
         saveNotes()
     }
 
-    /** Puts a note in the archive, or back in Notes with false; the rest stays as it is, its pin too. */
+    /** Puts a note in the archive, or back in Notes with false; the rest stays as it is. */
     fun archiveNote(id: NoteId, archived: Boolean = true) = archiveNotes(listOf(id), archived)
 
     /** [archiveNote] for several at once, saved together. */
@@ -1455,19 +1466,6 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
         notes.forEachIndexed { i, n ->
             if (n.id in wanted && !n.isTemplate && n.archived != archived) {
                 notes[i] = n.copy(archived = archived)
-                changed = true
-            }
-        }
-        if (changed) saveNotes()
-    }
-
-    /** Pins notes at the top of Notes, or unpins them, saved together; templates aren't pinned. */
-    fun pinNotes(ids: Collection<NoteId>, pinned: Boolean = true) {
-        val wanted = ids.toSet()
-        var changed = false
-        notes.forEachIndexed { i, n ->
-            if (n.id in wanted && !n.isTemplate && n.pinned != pinned) {
-                notes[i] = n.copy(pinned = pinned)
                 changed = true
             }
         }

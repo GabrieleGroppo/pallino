@@ -43,11 +43,11 @@ class NotesGridScreenTest {
         d.store.notesLayout = NotesLayout.Grid // the cards: a list is the default
     }
     private val model = data.container.let { c ->
-        NotesViewModel(NotesMode.Notes, c.notes, c.spaces, c.projects, c.settings, c.trash, c.messages, c.appScope, SavedStateHandle(), Dispatchers.Unconfined)
+        NotesViewModel(NotesMode.Notes, c.notes, c.spaces, c.projects, c.settings, c.trash, c.messages, c.appScope, SavedStateHandle(ALL_NOTES), Dispatchers.Unconfined)
     }
 
     @Test fun onlyTheCardsInSightAreMade() {
-        rule.setContent { NotesRoute(model, onNav = {}, onOpenNote = {}) }
+        rule.setContent { NotesRoute(model, onNav = {}, onOpenNote = {}, workspace = NoWorkspace) }
         rule.onNodeWithContentDescription("Note 200").assertExists()
         rule.onAllNodesWithContentDescription("Note 1").assertCountEquals(0)
         // a card shows the note's text (it has no title over it)
@@ -60,7 +60,7 @@ class NotesGridScreenTest {
         lateinit var scroll: NotesScroll
         rule.setContent {
             scroll = rememberNotesScroll()
-            if (shown) NotesRoute(model, onNav = {}, onOpenNote = {}, scroll = scroll)
+            if (shown) NotesRoute(model, onNav = {}, onOpenNote = {}, scroll = scroll, workspace = NoWorkspace)
         }
         rule.onNode(hasScrollToIndexAction()).performScrollToIndex(150)
         rule.waitForIdle()

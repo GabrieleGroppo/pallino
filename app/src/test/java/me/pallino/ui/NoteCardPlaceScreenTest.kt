@@ -64,9 +64,9 @@ class NoteCardPlaceScreenTest {
         val data = data()
         rule.setContent { NotesScreen(data, onNav = {}, onOpenNote = {}) }
         rule.onNodeWithContentDescription("Plan").assertExists()
-        // "Work" is the path's and the page's title only: the cards don't repeat it, and a note without a project says nothing
+        // "Work" is in the path only: the cards don't repeat it, and a note without a project says nothing
         cardsSay("Launch", absent = listOf("Work · Launch"))
-        rule.onAllNodesWithText("Work").assertCountEquals(2)
+        rule.onAllNodesWithText("Work").assertCountEquals(1)
     }
 
     @Test fun asAListTooTheProjectNotTheSpace() {
@@ -74,7 +74,7 @@ class NoteCardPlaceScreenTest {
         data.store.notesLayout = NotesLayout.List
         rule.setContent { NotesScreen(data, onNav = {}, onOpenNote = {}) }
         cardsSay("Launch", absent = listOf("Work · Launch"))
-        rule.onAllNodesWithText("Work").assertCountEquals(2)
+        rule.onAllNodesWithText("Work").assertCountEquals(1)
     }
 
     @Test fun inAProjectNothingIsRepeated() {
@@ -82,7 +82,7 @@ class NoteCardPlaceScreenTest {
         data.store.noteFilters = data.store.noteFilters.copy(project = data.store.projects.first { it.name == "Launch" }.id.value)
         rule.setContent { NotesScreen(data, onNav = {}, onOpenNote = {}) }
         rule.onNodeWithContentDescription("Plan").assertExists()
-        rule.onAllNodesWithText("Launch").assertCountEquals(2) // the path's and the page's title only
+        rule.onAllNodesWithText("Launch").assertCountEquals(1) // in the path only
     }
 
     @Test fun inAllSpacesACardSaysTheSpaceAndTheProject() {

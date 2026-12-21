@@ -109,7 +109,6 @@ fun NoteRow(
                     when {
                         n.isTemplate -> Unit // the Templates page says it
                         n.archived -> Icon(AppIcons.ArchiveSmall, "Archived", tint = c.onCard, modifier = Modifier.padding(top = 3.dp).size(14.dp))
-                        n.pinned -> Icon(AppIcons.PinSmall, "Pinned", tint = c.onCard, modifier = Modifier.padding(top = 3.dp).size(14.dp))
                     }
                 }
                 if (preview.isNotBlank()) Text(

@@ -35,6 +35,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -53,13 +54,11 @@ import me.pallino.data.SpaceId
 import me.pallino.ui.AppIcons
 import me.pallino.ui.BottomNav
 import me.pallino.ui.NavTab
-import me.pallino.ui.Pill
 import me.pallino.ui.RoundIconButton
 import me.pallino.ui.menu.MenuSpace
 import me.pallino.ui.theme.Ink
 import me.pallino.ui.theme.WorkspaceInk
 import me.pallino.ui.theme.main
-import me.pallino.ui.common.HoldPageGestures
 import me.pallino.ui.workspace.Crumb
 import me.pallino.ui.workspace.CrumbKind
 import me.pallino.ui.workspace.FolderGlyph
@@ -67,7 +66,6 @@ import me.pallino.ui.workspace.PathBar
 import me.pallino.ui.workspace.PathTarget
 import me.pallino.ui.workspace.Workspace
 import me.pallino.ui.workspace.WorkspaceSection
-import me.pallino.ui.workspace.WorkspaceTitle
 
 /** The room between two spaces of the list. */
 private val Gap = 10.dp
@@ -104,26 +102,15 @@ fun SpacesScreen(
         dragged = null
         offset = 0f
     }
-    // a space dragged down is not a pull down for Search
-    HoldPageGestures(dragged != null)
 
     Column(Modifier.fillMaxSize().background(WorkspaceInk.Page)) {
         PathBar(workspace, listOf(Crumb("spaces", PathTarget.Spaces, CrumbKind.Section)))
-        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
-            WorkspaceTitle(
-                "Spaces",
-                if (spaces.size > 1) "${spaces.size} spaces · drag one by its handle to move it" else "${spaces.size} space",
-            ) {
-                Pill(onClick = onNewSpace, background = Ink.Accent, height = 40.dp, startPad = 12.dp, endPad = 14.dp) {
-                    Icon(AppIcons.Plus, null, tint = Ink.OnAccent, modifier = Modifier.size(18.dp))
-                    Text("New space", color = Ink.OnAccent, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                }
-            }
+        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(top = 16.dp, bottom = 24.dp)) {
             Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(Gap)) {
                 order.forEachIndexed { i, id ->
                     val s = byId[id] ?: return@forEachIndexed
                     val lifted = dragged == id
-                    // the row moves with its space, and the finger stays on its handle
+                    // the row moves with its space, and the finger stays on its handle: let go, it would pull the page down
                     key(id) { SpaceRow(
                         s,
                         modifier = Modifier
@@ -177,6 +164,7 @@ fun SpacesScreen(
                         },
                     ) }
                 }
+                NewSpaceRow(onNewSpace)
             }
         }
         Box(Modifier.fillMaxWidth().height(1.dp).background(WorkspaceInk.Line))
@@ -184,6 +172,26 @@ fun SpacesScreen(
             preferences = navigation, selected = null, activeBg = Ink.NeutralContainer, activeFg = Ink.Text,
             onSelect = onNav, modifier = Modifier.fillMaxWidth(), onSearch = workspace.onSearch,
         )
+    }
+}
+
+/** After the spaces, the one that isn't there yet. */
+@Composable
+private fun NewSpaceRow(onClick: () -> Unit) {
+    val shape = RoundedCornerShape(12.dp)
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .border(1.dp, WorkspaceInk.Line, shape)
+            .clickable(role = Role.Button, onClick = onClick)
+            .heightIn(min = 64.dp)
+            .padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        FolderGlyph(WorkspaceInk.SpacesFolder, AppIcons.Plus)
+        Text("New space", color = Ink.Text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
     }
 }
 
@@ -197,8 +205,8 @@ private fun SpaceRow(s: MenuSpace, modifier: Modifier, onOpen: () -> Unit, onSet
         modifier
             .fillMaxWidth()
             .clip(shape)
-            .background(WorkspaceInk.Toolbar)
-            .border(1.dp, WorkspaceInk.Line, shape),
+            .background(lerp(WorkspaceInk.Page, s.space.main, 0.06f))
+            .border(1.dp, lerp(WorkspaceInk.Line, s.space.main, 0.18f), shape),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Row(

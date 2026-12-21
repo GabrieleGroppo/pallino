@@ -41,7 +41,7 @@ data class MenuCount(val tasks: Int = 0, val notes: Int = 0) {
 /** A project of a space, as the side menu lists it. */
 data class MenuProject(val project: Project, val count: MenuCount)
 
-/** How much is kept on this device, in the sheet behind the logo at the top of the menu ([PallinoInfoSheet]). */
+/** How much is kept on this device, in ~/about ([PallinoInfoSheet]). */
 data class DataCounts(
     val openTasks: Int = 0, val doneTasks: Int = 0, val notes: Int = 0, val archived: Int = 0, val templates: Int = 0,
     val spaces: Int = 0, val projects: Int = 0,

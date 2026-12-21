@@ -53,8 +53,14 @@ class WorkspacePathsTest {
     }
 
     @Test fun goToFolderOffersEveryFolderAndFocusAndTimelineHaveNone() {
-        val paths = folderPaths(folders).map { it.written }
-        assertEquals(listOf("~/", "~/spaces/", "~/tasks/"), paths.take(3))
+        val all = folderPaths(folders)
+        val paths = all.map { it.written }
+        // Pallino's own places first, apart from the user's folders, which are the ones in a space
+        assertEquals(listOf("~/", "~/tasks/", "~/notes/", "~/focus/", "~/timeline/", "~/spaces/", "~/profile/", "~/about/"), all.filter { it.system }.map { it.written })
+        assertEquals(paths.take(8), all.filter { it.system }.map { it.written })
+        assertEquals("~/tasks/University/", paths[8])
+        // from Notes, its folders before those of Tasks
+        assertEquals("~/notes/University/", folderPaths(folders, WorkspaceSection.Notes)[8].written)
         assertTrue("~/tasks/University/Thesis/" in paths)
         assertTrue("~/notes/Personal/Loose/" in paths)
         // free, for now: every space, so no folders in them
@@ -80,13 +86,13 @@ class WorkspacePathsTest {
         val spaces = overviewFolders(WorkspaceSection.Tasks, folders, null, null)
         assertEquals(listOf("University" to "4 open tasks", "Personal" to "1 open task"), spaces.map { it.name to it.detail })
         assertEquals(PathTarget.Overview(WorkspaceSection.Tasks, PERSONAL), spaces[1].target)
-        // in a space, Notes counts notes; the project shown is chosen, and leads back to the whole space
-        val inside = overviewFolders(WorkspaceSection.Notes, folders, UNIVERSITY, "thesis")
+        // in a space, Notes counts notes
+        val inside = overviewFolders(WorkspaceSection.Notes, folders, UNIVERSITY, null)
         assertEquals(listOf("Loose" to "1 note", "Thesis" to "1 note"), inside.map { it.name to it.detail })
-        assertEquals(listOf(false, true), inside.map { it.selected })
-        assertEquals(PathTarget.Overview(WorkspaceSection.Notes, UNIVERSITY), inside[1].target)
+        assertEquals(PathTarget.Overview(WorkspaceSection.Notes, UNIVERSITY, "thesis"), inside[1].target)
         assertEquals(PathTarget.Overview(WorkspaceSection.Notes, UNIVERSITY, NO_PROJECT), inside[0].target)
-        // Focus and Timeline have no folders inside a space
+        // in a project there are none, nor in Focus and Timeline
+        assertTrue(overviewFolders(WorkspaceSection.Notes, folders, UNIVERSITY, "thesis").isEmpty())
         assertTrue(overviewFolders(WorkspaceSection.Focus, folders, UNIVERSITY, null).isEmpty())
     }
 }

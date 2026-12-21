@@ -169,15 +169,15 @@ class NoteViewModelTest {
         assertEquals("Market", notes.notes.value.single().title)
     }
 
-    @Test fun pinningRightAfterWritingKeepsTheText() = runTest {
+    @Test fun archivingRightAfterWritingKeepsTheText() = runTest {
         val notes = FakeNoteRepository(listOf(dinner))
         val model = model(notes, compute = StandardTestDispatcher(testScheduler))
         runCurrent()
         model.onAction(NoteAction.Edited("New text"))
-        model.onAction(NoteAction.TogglePin); runCurrent()
+        model.onAction(NoteAction.Archive(true)); runCurrent()
         val saved = notes.notes.value.single()
         assertEquals("New text", saved.body)
-        assertTrue(saved.pinned)
+        assertTrue(saved.archived)
     }
 
     @Test fun goingOutOfSightSavesAtOnce() = runTest {
@@ -196,7 +196,6 @@ class NoteViewModelTest {
         model.onAction(NoteAction.Edited("Written right before Back"))
         store.clear(); runCurrent()
         assertEquals("Written right before Back", notes.notes.value.single().body)
-        assertFalse(notes.notes.value.single().pinned)
     }
 
     @Test fun linesMadeTasksAreTheNotesBlocksInItsSpaceWithItsTags() = runTest {

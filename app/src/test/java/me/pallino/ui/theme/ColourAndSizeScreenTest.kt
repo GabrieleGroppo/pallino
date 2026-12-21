@@ -119,6 +119,8 @@ class ColourAndSizeScreenTest {
 
     @Test fun profileChoosesDraculaAtTheEndOfTheThemesRow() = withTheApp {
         onTasks()
+        rule.onNodeWithContentDescription("Home").performClick()
+        described("Profile")
         rule.onNodeWithContentDescription("Profile").performClick()
         // the last of the row, reached by scrolling it sideways
         pickTheme("Dracula")
@@ -129,6 +131,8 @@ class ColourAndSizeScreenTest {
     @Test fun profileChoosesFireworksForAllTheColours() = withTheApp {
         onTasks()
         assertEquals(ColourMode.Low, app.store.colour)
+        rule.onNodeWithContentDescription("Home").performClick()
+        described("Profile")
         rule.onNodeWithContentDescription("Profile").performClick()
         shows("Fireworks")
         // no choice of colour of its own any more: the theme is it
@@ -148,38 +152,41 @@ class ColourAndSizeScreenTest {
         onTasks()
         choose { it.copy(appTheme = AppTheme.Fireworks) }
         until { Appearance.colour == ColourMode.Extra }
-        // the space is the page's title, the path says the section; the navigation bar alone says "Tasks"
+        // the path is the page's title; the navigation bar alone says "Tasks"
         rule.onAllNodesWithText("University").onFirst().assertExists()
         rule.onAllNodesWithText("Tasks").assertCountEquals(1)
         rule.onNodeWithContentDescription("Folder Exams", substring = true).performClick()
-        until { rule.onAllNodes(hasText("Exams") and isHeading()).fetchSemanticsNodes().size == 2 } // in the path and as the title
+        until { rule.onAllNodes(hasText("Exams") and isHeading()).fetchSemanticsNodes().size == 1 } // in the path, which is the title
         shot("high_4_project")
         rule.onNodeWithText("Notes").performClick()
         described("Algorithms – midterm topics")
-        rule.onAllNodes(hasText("Exams") and isHeading()).assertCountEquals(2)
+        rule.onAllNodes(hasText("Exams") and isHeading()).assertCountEquals(1)
         shot("high_5_notes_project")
     }
 
     @Test fun notesShowAsAListUnlessCardsAreChosenFromTheMoreMenu() = withTheApp {
         onTasks()
-        app.store.addNote(Note(NoteId(""), UNIVERSITY, "Library", "Return the library books\n\n#reading", pinned = true))
+        app.store.addNote(Note(NoteId(""), UNIVERSITY, "Library", "Return the library books\n\n#reading"))
         app.store.addNote(Note(NoteId(""), UNIVERSITY, "Lab", "Meet the research group in the lab to plan next month's experiments and order supplies.\n\n#research"))
         rule.onNodeWithText("Notes").performClick()
         described("Thesis ideas")
         described("Lab")
+        // from the folders to every note of the space
+        rule.onNodeWithText("All 4 notes").performClick()
+        rule.waitUntil(10_000) { rule.onAllNodesWithText("Folders").fetchSemanticsNodes().isNotEmpty() }
         assertEquals(NotesLayout.List, app.store.notesLayout) // the default
         rule.waitForIdle()
         shot("notes_list_low")
-        // The gap stays the same after the last pin.
+        // the one written last first, with the same gap all along
         val density = app.resources.displayMetrics.density
         val library = rule.onNodeWithContentDescription("Library").fetchSemanticsNode().boundsInRoot
         val thesis = rule.onNodeWithContentDescription("Thesis ideas").fetchSemanticsNode().boundsInRoot
         val lab = rule.onNodeWithContentDescription("Lab").fetchSemanticsNode().boundsInRoot
         val algo = rule.onNodeWithContentDescription("Algorithms – midterm topics").fetchSemanticsNode().boundsInRoot
         assertTrue(library.height < thesis.height)
+        assertEquals(8f, (library.top - lab.bottom) / density, 1f)
         assertEquals(8f, (thesis.top - library.bottom) / density, 1f)
-        assertEquals(8f, (lab.top - thesis.bottom) / density, 1f)
-        assertEquals(8f, (algo.top - lab.bottom) / density, 1f)
+        assertEquals(8f, (algo.top - thesis.bottom) / density, 1f)
         rule.onAllNodesWithText("Today").assertCountEquals(2)
         rule.onAllNodesWithText("Pinned").assertCountEquals(0)
         rule.onAllNodesWithText("Others").assertCountEquals(0)
@@ -197,9 +204,9 @@ class ColourAndSizeScreenTest {
         rule.onAllNodesWithText("Today").assertCountEquals(2)
         rule.onAllNodesWithText("Pinned").assertCountEquals(0)
         rule.onAllNodesWithText("Others").assertCountEquals(0)
-        val left = rule.onNodeWithContentDescription("Library").fetchSemanticsNode().boundsInRoot
-        val right = rule.onNodeWithContentDescription("Thesis ideas").fetchSemanticsNode().boundsInRoot
-        val next = rule.onNodeWithContentDescription("Lab").fetchSemanticsNode().boundsInRoot
+        val left = rule.onNodeWithContentDescription("Lab").fetchSemanticsNode().boundsInRoot
+        val right = rule.onNodeWithContentDescription("Library").fetchSemanticsNode().boundsInRoot
+        val next = rule.onNodeWithContentDescription("Thesis ideas").fetchSemanticsNode().boundsInRoot
         assertEquals(10f, (right.left - left.right) / density, 1f)
         assertEquals(left.top, right.top, 1f)
         assertEquals(10f, (next.top - minOf(left.bottom, right.bottom)) / density, 1f)
@@ -221,17 +228,28 @@ class ColourAndSizeScreenTest {
         return colour
     }
 
-    @Test fun thePathBarIsOnTheThemesOwnColoursNotTheSpaces() = withTheApp {
+    /** The colour of the path's field, beside its pencil. */
+    private fun field(): Int {
+        val pencil = rule.onNodeWithContentDescription("Go to folder").fetchSemanticsNode().boundsInRoot
+        val density = app.resources.displayMetrics.density
+        return pixel(pencil.left / density + 1f, pencil.center.y / density)
+    }
+
+    @Test fun thePathsFieldTakesTheColourOfTheSpaceItIsIn() = withTheApp {
         onTasks()
+        val university = app.store.spaces.first { it.id == UNIVERSITY }
         for (theme in listOf(AppTheme.Fireworks, AppTheme.Pallino)) {
             choose { it.copy(appTheme = theme) }
             until { (theme == AppTheme.Fireworks) == (Appearance.colour == ColourMode.Extra) }
-            // from side to side, behind the status bar too
-            val toolbar = Integer.toHexString(WorkspaceInk.Toolbar.toArgb())
-            assertEquals(toolbar, Integer.toHexString(pixel(3f, 4f)))
-            assertEquals(toolbar, Integer.toHexString(pixel(-3f, 4f)))
+            assertEquals(Integer.toHexString(university.container.toArgb()), Integer.toHexString(field()))
+            // the field only: the bar around it is the theme's
+            assertEquals(Integer.toHexString(WorkspaceInk.Toolbar.toArgb()), Integer.toHexString(pixel(3f, 4f)))
             shot("path_${theme.name.lowercase()}")
         }
+        // out of the spaces, the theme's own
+        rule.onNodeWithText("tasks").performClick()
+        rule.waitUntil(10_000) { rule.onAllNodesWithContentDescription("Folder University, ", substring = true).fetchSemanticsNodes().isNotEmpty() }
+        assertEquals(Integer.toHexString(Ink.Chip.toArgb()), Integer.toHexString(field()))
     }
 
     @Test fun eachColourOnTasksNotesAndANote() = withTheApp { scenario ->

@@ -28,6 +28,7 @@ import me.pallino.data.spaces.SpaceRepository
 import me.pallino.data.trash.TrashRepository
 import me.pallino.logic.NO_PROJECT
 import me.pallino.logic.NoteFilters
+import me.pallino.logic.notes.lastWrittenFirst
 import me.pallino.ui.common.Messages
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -71,8 +72,13 @@ data class NotesUiState(
     val savedFilters: List<SavedNoteFilter> = emptyList(),
     /** The names of every filter kept, those not shown here too: a name is there once. */
     val filterNames: List<String> = emptyList(),
-    val pinned: List<NoteCardUi> = emptyList(),
-    val others: List<NoteCardUi> = emptyList(),
+    /** The notes the space, the project and the filters let through. */
+    val notes: List<NoteCardUi> = emptyList(),
+    /** Notes can be browsed as folders here: all the spaces, or all of one, with no filter on. */
+    val canFold: Boolean = false,
+    /** It is: the folders inside this one, and only the notes written last ([recent]) under them. */
+    val folders: Boolean = false,
+    val recent: List<NoteCardUi> = emptyList(),
     /** How many notes are in the archive (the Archive button says it). */
     val archivedCount: Int = 0,
     val navigation: NavigationPreferences = NavigationPreferences(),
@@ -83,14 +89,17 @@ data class NotesUiState(
     /** Labs: the dots of the spaces at the right edge, on Notes (the archive and the templates have chips). */
     val spaceDots: Boolean = false,
 ) {
-    val count: Int get() = pinned.size + others.size
+    val count: Int get() = notes.size
 
-    /** Every note selected is pinned: Pin unpins them. */
-    val selectionPinned: Boolean get() = selected.isNotEmpty() && pinned.map { it.id }.toSet().containsAll(selected)
+    /** The notes on the page. */
+    val shown: List<NoteCardUi> get() = if (folders) recent else notes
 
     /** The kept filter that is the one applied, if any: the project shown isn't part of it. */
     val appliedFilter: SavedNoteFilter? get() = filters.copy(project = null).let { now -> savedFilters.firstOrNull { it.filters == now } }
 }
+
+/** How many of the notes written last are under the folders of Notes, as on the web. */
+const val RECENT_NOTES = 4
 
 internal fun noteCount(n: Int) = if (n == 1) "1 note" else "$n notes"
 
@@ -111,8 +120,8 @@ sealed interface NotesAction {
     data object SelectionCleared : NotesAction
     /** The selected notes go to the archive, or come back from it. */
     data object ArchiveSelected : NotesAction
-    /** The selected notes are pinned at the top, or unpinned when they all are. */
-    data object PinSelected : NotesAction
+    /** Browses the notes as folders, or shows all those of this folder and the ones inside it together. */
+    data class FoldersShown(val shown: Boolean) : NotesAction
     data object DeleteSelected : NotesAction
 }
 
@@ -149,14 +158,19 @@ class NotesViewModel(
     private val templateProject = saved.getStateFlow<String?>(TEMPLATE_PROJECT, null)
     private val templateTag = saved.getStateFlow<String?>(TEMPLATE_TAG, null)
     private val templateChoices = combine(templateScope, templateProject, templateTag, ::Triple)
+    /** The space whose notes are all shown together ([ALL_SPACES]: of every space); any other is browsed as folders. */
+    private val allTogether = saved.getStateFlow<String?>(ALL_TOGETHER, null)
     private val selection = saved.getStateFlow(SELECTED, ArrayList<String>())
 
     val uiState: StateFlow<NotesUiState> = combine(
         combine(
             notes.observeNoteHeaders(), spaces.observeSpaces(), projects.observeProjects(), settings.observeNotesPreferences(), templateChoices,
         ) { all, spaceList, projectList, prefs, (tScope, tProject, tTag) -> state(all, spaceList, projectList, prefs, tScope, tProject, tTag) },
-        selection,
-    ) { state, ids -> state.copy(selected = (state.pinned + state.others).map { it.id }.filter { it.value in ids }.toSet()) }
+        selection, allTogether,
+    ) { state, ids, together ->
+        val folded = state.copy(folders = state.canFold && together != (state.space?.id?.value ?: ALL_SPACES))
+        folded.copy(selected = folded.shown.map { it.id }.filter { it.value in ids }.toSet())
+    }
         .flowOn(compute)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), NotesUiState(mode = mode))
 
@@ -185,17 +199,17 @@ class NotesViewModel(
                 (activeTag == null || n.filterTags.any { it.equals(activeTag, true) }) else filters.matches(n)
         }
         val savedHere = prefs.savedFilters.all.filter { it.filters.keeping(emptyList(), tags) == it.filters }
-        // in the archive a pin doesn't count: it is kept for when the note comes back
-        val pinned = if (archive || templates) emptyList() else visible.filter { it.pinned }.map(::card)
+        val canFold = mode == NotesMode.Notes && projectFilter == null && !filters.anyBesidesProject
         return NotesUiState(
             isLoading = false, mode = mode, spaces = spaceList, space = space,
             newTemplateSpace = scope ?: prefs.currentSpace, projects = spaceProjects, projectNames = projectList.associate { it.id to it.name },
             projectIcons = projectList.associate { it.id to it.icon },
             tags = tags, filters = filters,
-            projectFilter = projectFilter, activeTag = activeTag, pinned = pinned,
+            projectFilter = projectFilter, activeTag = activeTag,
             savedFilters = savedHere,
             filterNames = prefs.savedFilters.all.map { it.name },
-            others = (if (archive || templates) visible else visible.filter { !it.pinned }).map(::card),
+            notes = visible.map(::card), canFold = canFold,
+            recent = if (canFold) visible.lastWrittenFirst().take(RECENT_NOTES).map(::card) else emptyList(),
             archivedCount = all.count { !it.isTemplate && it.archived }, navigation = prefs.navigation,
             spaceDots = prefs.spaceDots && mode == NotesMode.Notes,
             layout = prefs.layout,
@@ -252,16 +266,7 @@ class NotesViewModel(
                 notes.archive(ids, archived)
                 messages.show(noteCount(ids.size) + if (archived) " archived" else " back in Notes", "Undo") { notes.archive(ids, !archived) }
             }
-            NotesAction.PinSelected -> {
-                val pinned = !uiState.value.selectionPinned
-                val wasPinned = uiState.value.pinned.map { it.id }.toSet()
-                onSelected { ids ->
-                    // only the notes that change: Undo leaves one already pinned as it was
-                    val changing = ids.filter { (it in wasPinned) != pinned }
-                    notes.pin(changing, pinned)
-                    messages.show(noteCount(changing.size) + if (pinned) " pinned" else " unpinned", "Undo") { notes.pin(changing, !pinned) }
-                }
-            }
+            is NotesAction.FoldersShown -> saved[ALL_TOGETHER] = if (action.shown) null else state.space?.id?.value ?: ALL_SPACES
             NotesAction.DeleteSelected -> onSelected { ids ->
                 val entries = notes.delete(ids)
                 messages.show(noteCount(ids.size) + " deleted", "Undo") { if (trash.restore(entries) > 0) messages.show("Put back") }
@@ -317,6 +322,8 @@ class NotesViewModel(
         private const val TEMPLATE_PROJECT = "templateProject"
         private const val TEMPLATE_TAG = "templateTag"
         private const val SELECTED = "selected"
+        private const val ALL_TOGETHER = "allTogether"
+        private const val ALL_SPACES = ""
 
         fun factory(container: AppContainer, mode: NotesMode) = viewModelFactory {
             initializer {
