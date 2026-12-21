@@ -9,9 +9,10 @@ tranne quelle segnate *dal codice*, che vengono solo dalla lettura dei sorgenti.
 ## Interfaccia a cartelle (dal 2026-12-21)
 
 Quello che resta aperto dopo il passaggio al percorso (`~ / tasks / University`) su `feature/filesystem-ui`. Build
-`0.29.0` debug, commit `ade46ba`, emulatore AVD `Pixel_10a`, tema chiaro e scuro, tre spazi di esempio.
+`0.29.0` debug, commit `ade46ba`, emulatore AVD `Pixel_10a`, tema chiaro e scuro, tre spazi di esempio. C2 (l'etichetta di Back
+nel Pomodoro) e C3 (questi documenti e le immagini del README) sono a posto dalla 0.30.0.
 
-**Da correggere prima di unire a `dev`**
+**Da decidere**
 
 - **C1. Task doppie in Home.** Con *Focus* e *Overdue* accesi la stessa task compare in entrambe le sezioni ("Submit
   Machine Learning assignment"). *Overdue* esclude solo quelle di oggi (`HomeViewModel.state`). Direzione: togliere da
@@ -19,14 +20,6 @@ Quello che resta aperto dopo il passaggio al percorso (`~ / tasks / University`)
 - **C11. Due conti diversi in Home.** Pallino dice "11 tasks overdue", la lista *Overdue* 14: Focus lascia fuori le task
   assegnate ad altri e quelle con sotto-task aperte (`FocusViewModel.uiState`), Home le conta tutte. Da decidere insieme
   a C1 quale regola vale per entrambe.
-- **C2. "Back to Focus" nel Pomodoro.** Il pulsante in alto ha ancora questa etichetta per TalkBack
-  (`PomodoroScreen.kt:152`), ma ora torna alla pagina da cui si è aperto `~/pomodoro`.
-- **C3. Documentazione indietro.** `docs/FEATURES.md` descrive ancora il menù laterale con ☰ (righe 687–743), le note
-  fissate (503–592) e i *Bookmarks* (66, 550–554, 709). Nel README le immagini sono della 0.27.0: quella di Notes dice
-  "pinned ones on top" e quella degli spazi mostra il menù laterale.
-
-**Da decidere**
-
 - **C4. Il percorso non sembra toccabile.** Si cambia cartella toccandolo o tirando giù la pagina, ma tolta la matita
   niente lo dice, tranne "Go to folder…" in Home.
 - **C5. È lontano dal pollice.** Attenuato: tirando giù da qualsiasi punto della pagina il percorso si apre in basso.
@@ -45,7 +38,8 @@ Quello che resta aperto dopo il passaggio al percorso (`~ / tasks / University`)
 **Da provare**
 
 - Testo ingrandito, tablet e schermi larghi, TalkBack, molti spazi e progetti, nomi molto lunghi.
-- L'aggiornamento dalla 0.29.0 pubblicata con dati veri, compresa la barra già personalizzata.
+- L'aggiornamento dalla 0.29.0 è provato con dati di esempio (liste, bookmark, note fissate, Fireworks, barra e filtri
+  personalizzati): testi e tabelle identici, database 16 → 17. Mancano un telefono vero e un account Pallino Cloud.
 
 **Strumenti**
 
