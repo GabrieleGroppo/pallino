@@ -82,6 +82,11 @@ class FocusViewModel(
     othersTasks: ObserveOthersTasks? = null,
     /** The celebrations of the tasks ticked here, and when the last one was done anywhere (Pallino's mood). */
     private val celebrations: Celebrations? = null,
+    /**
+     * Shows the space and project of the folders chosen in Tasks and Notes. For now Focus is free, as the app makes it:
+     * every space, always, and no dots of the spaces.
+     */
+    private val inFolders: Boolean = false,
 ) : ViewModel() {
     private val lists = combine(tasks.observeTasks(), spaces.observeSpaces(), projects.observeProjects(), today.observeToday(), today.observeNow()) {
         taskList, spaceList, projectList, day, now -> Lists(taskList, spaceList, projectList, focusContextOf(spaceList, projectList, now), day)
@@ -94,7 +99,7 @@ class FocusViewModel(
     val uiState: StateFlow<FocusUiState> = combine(
         lists, settings.observeTasksPreferences(), othersTasks?.invoke() ?: flowOf(OthersTasks()), celebrations?.lastDone ?: flowOf(null),
     ) { l, prefs, others, lastDone ->
-        val space = l.spaces.firstOrNull { it.id == prefs.space }
+        val space = l.spaces.firstOrNull { it.id == prefs.space }?.takeIf { inFolders }
         val project = l.projects.firstOrNull { it.space == space?.id && it.id.value == prefs.filters.project }
         val inbox = space != null && prefs.filters.project == NO_PROJECT
         // Rank before narrowing to the project so an open subtask elsewhere still keeps its parent out.
@@ -108,7 +113,7 @@ class FocusViewModel(
             isLoading = false, spaces = l.spaces, space = space, project = project, inbox = inbox, ranked = ranked,
             todayQueue = ranked.filter { r -> r.task.day?.let { !it.isAfter(l.today) } == true }, tasks = l.tasks,
             context = l.context, today = l.today,
-            navigation = prefs.navigation, spaceDots = prefs.spaceDots,
+            navigation = prefs.navigation, spaceDots = prefs.spaceDots && inFolders,
             pallino = pallinoMood(ranked.map { it.task }, l.context.now, lastDone),
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), FocusUiState())

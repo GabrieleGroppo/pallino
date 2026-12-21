@@ -1,53 +1,69 @@
 package me.pallino.data
 
-/** Stable keys for the tabs of the bottom bar; presentation and routes stay in the UI layer. */
+/** The places the bottom bar can have, by stable keys; presentation and routes stay in the UI layer. */
 enum class NavDestination(val key: String, val label: String) {
-    Focus("focus", "Focus"), Timeline("timeline", "Timeline"), Tasks("tasks", "Tasks"), Notes("notes", "Notes");
+    Home("home", "Home"), Timeline("timeline", "Timeline"), Tasks("tasks", "Tasks"), Notes("notes", "Notes"),
+    Focus("focus", "Focus"), Spaces("spaces", "Spaces"), Profile("profile", "Profile");
 
     companion object {
-        /** The tab saved as [key], or null for one this version doesn't have (Add and Search were tabs once). */
+        /** The place saved as [key], or null for one this version doesn't have. */
         fun of(key: String) = entries.firstOrNull { it.key.equals(key.trim(), ignoreCase = true) }
     }
 }
 
 /**
- * One immutable configuration, shared by every bottom bar. Focus and Timeline can be hidden, and retain their place;
- * Tasks and Notes are always there.
+ * The places pinned in the bottom bar, from the left: one immutable configuration, shared by every bar. From [MIN_PINS]
+ * to [MAX_PINS] of them; the others are still a path away.
  */
-data class NavigationPreferences(
-    val order: List<NavDestination> = NavDestination.entries.toList(),
-    val hidden: Set<NavDestination> = emptySet(),
-) {
-    /** Repairs old or incomplete settings. */
-    fun normalized(): NavigationPreferences =
-        copy(order = (order + NavDestination.entries).distinct(), hidden = hidden.filter(::canHide).toSet())
+data class NavigationPreferences(val pins: List<NavDestination> = DefaultPins) {
+    /** Repairs damaged settings: each place once, no more than fit, and never an empty bar. */
+    fun normalized(): NavigationPreferences {
+        val kept = pins.distinct().take(MAX_PINS)
+        return copy(pins = if (kept.size >= MIN_PINS) kept else (kept + DefaultPins).distinct().take(MIN_PINS))
+    }
 
-    val visible: List<NavDestination> get() = normalized().let { p -> p.order.filterNot { it in p.hidden } }
+    val visible: List<NavDestination> get() = normalized().pins
 
-    fun canHide(destination: NavDestination): Boolean = destination == NavDestination.Focus || destination == NavDestination.Timeline
+    /** Where the app opens and where Back ends: the first place of the bar to stay on, which Profile isn't. */
+    val first: NavDestination get() = visible.firstOrNull { it != NavDestination.Profile } ?: NavDestination.Home
 
-    fun showing(destination: NavDestination, show: Boolean): NavigationPreferences {
-        val p = normalized()
-        return p.copy(hidden = if (show) p.hidden - destination else p.hidden + destination).normalized()
+    /** Whether [destination] can be pinned, or taken off: the bar has room, or enough left. */
+    fun canChange(destination: NavDestination): Boolean = visible.let { if (destination in it) it.size > MIN_PINS else it.size < MAX_PINS }
+
+    fun pinning(destination: NavDestination, pinned: Boolean): NavigationPreferences {
+        val now = normalized()
+        if (pinned == destination in now.pins || !canChange(destination)) return now
+        return now.copy(pins = if (pinned) now.pins + destination else now.pins - destination)
     }
 
     fun move(destination: NavDestination, delta: Int): NavigationPreferences {
-        val p = normalized()
-        val from = p.order.indexOf(destination)
-        val to = (from + delta).coerceIn(p.order.indices)
-        if (from == to) return p
-        return p.copy(order = p.order.toMutableList().apply { add(to, removeAt(from)) })
+        val now = normalized()
+        val from = now.pins.indexOf(destination)
+        if (from < 0) return now
+        val to = (from + delta).coerceIn(now.pins.indices)
+        return if (from == to) now else now.copy(pins = now.pins.toMutableList().apply { add(to, removeAt(from)) })
     }
 
-    fun settings(): Map<String, String> = normalized().let { p -> mapOf(
-        "navigationOrder" to p.order.joinToString(",") { it.key },
-        "navigationHidden" to NavDestination.entries.filter { it in p.hidden }.joinToString(",") { it.key },
-    ) }
+    fun settings(): Map<String, String> = mapOf("navigationPins" to visible.joinToString(",") { it.key })
 
     companion object {
-        fun read(order: String?, hidden: String?) = NavigationPreferences(
-            order.orEmpty().split(',').mapNotNull(NavDestination::of),
-            hidden.orEmpty().split(',').mapNotNull(NavDestination::of).toSet(),
-        ).normalized()
+        const val MIN_PINS = 2
+        const val MAX_PINS = 5
+
+        private val DefaultPins = listOf(NavDestination.Home, NavDestination.Timeline, NavDestination.Tasks, NavDestination.Notes)
+
+        /** The tabs up to 0.29, when Home wasn't there. */
+        private val OldTabs = listOf(NavDestination.Focus, NavDestination.Timeline, NavDestination.Tasks, NavDestination.Notes)
+
+        /**
+         * The [pins] saved; before there were any, from the [order] of the tabs and the ones [hidden]: Home takes the place
+         * of Focus, which is part of it, first.
+         */
+        fun read(pins: String?, order: String?, hidden: String?): NavigationPreferences {
+            fun places(keys: String?) = keys.orEmpty().split(',').mapNotNull(NavDestination::of)
+            if (pins != null) return NavigationPreferences(places(pins)).normalized()
+            val tabs = (places(order).filter { it in OldTabs } + OldTabs).distinct() - places(hidden).toSet() - NavDestination.Focus
+            return NavigationPreferences(listOf(NavDestination.Home) + tabs).normalized()
+        }
     }
 }

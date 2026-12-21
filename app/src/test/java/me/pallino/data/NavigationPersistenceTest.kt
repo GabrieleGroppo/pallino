@@ -12,7 +12,7 @@ import org.robolectric.annotation.Config
 @Config(sdk = [35])
 class NavigationPersistenceTest {
     private val context: Context get() = ApplicationProvider.getApplicationContext()
-    private val chosen = NavigationPreferences().move(NavDestination.Notes, -2).showing(NavDestination.Focus, false)
+    private val chosen = NavigationPreferences().move(NavDestination.Notes, -2).pinning(NavDestination.Focus, true)
 
     @Test fun preferencesSurviveRestartBackupAndEraseRestoresDefaults() {
         testPersistence(context).use { db -> editor(db).navigation = chosen }
@@ -31,8 +31,8 @@ class NavigationPersistenceTest {
     @Test fun inMemoryBackupsIncludeTheConfigurationAndBadPreferencesCannotHideEverything() {
         val store = editor().apply { navigation = chosen }
         val settings = Backup.read(Backup.write(store)).settings!!
-        assertEquals(chosen, NavigationPreferences.read(settings["navigationOrder"], settings["navigationHidden"]))
-        store.navigation = NavigationPreferences(order = listOf(NavDestination.Notes), hidden = NavDestination.entries.toSet())
-        assertEquals(listOf(NavDestination.Notes, NavDestination.Tasks), store.navigation.visible)
+        assertEquals(chosen, NavigationPreferences.read(settings["navigationPins"], null, null))
+        store.navigation = NavigationPreferences(emptyList())
+        assertEquals(listOf(NavDestination.Home, NavDestination.Timeline), store.navigation.visible)
     }
 }

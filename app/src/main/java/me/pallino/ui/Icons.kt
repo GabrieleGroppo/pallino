@@ -142,8 +142,6 @@ object AppIcons {
     val ArchiveSmall = stroke("M3 4h18v4H3zM5 8v11a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8M10 12h4", 2.4f)
     /** Three dots: more actions, in a menu. */
     val More = stroke("M5 12h.01M12 12h.01M19 12h.01", 3.2f)
-    val Pin = stroke("M12 17v5M8 3h8l-1 6 3 3v2H6v-2l3-3z")
-    val PinSmall = stroke("M12 17v5M8 3h8l-1 6 3 3v2H6v-2l3-3z", 2.2f)
     val Edit = stroke("M4 20h4L19 9l-4-4L4 16zM14 6l4 4")
     val Stop = stroke("M7 5h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z", 2.2f, filled = true)
     val Users = stroke("M12 8a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM3 20c0-3 2.7-5 6-5s6 2 6 5M16 5.5a3 3 0 0 1 0 5M18 15c2 .6 3 2.3 3 5")

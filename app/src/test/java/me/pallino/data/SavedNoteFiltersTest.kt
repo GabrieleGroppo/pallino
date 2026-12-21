@@ -5,7 +5,6 @@ import me.pallino.data.settings.SavedNoteFilters
 import me.pallino.logic.NO_TAG
 import me.pallino.logic.NoteContent
 import me.pallino.logic.NoteFilters
-import me.pallino.logic.NotePin
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -17,7 +16,7 @@ import org.robolectric.annotation.Config
 @Config(sdk = [35])
 class SavedNoteFiltersTest {
     private val shopping = SavedNoteFilter("Shopping", NoteFilters(tag = "shopping"), id = "1")
-    private val open = SavedNoteFilter("To finish", NoteFilters(pin = NotePin.Pinned, content = NoteContent.Open), id = "2")
+    private val open = SavedNoteFilter("To finish", NoteFilters(content = NoteContent.Open), id = "2")
     private val both = SavedNoteFilters().with(shopping).with(open)
 
     @Test fun whatIsKeptIsReadBackAsItWas() {
@@ -33,6 +32,13 @@ class SavedNoteFiltersTest {
         assertEquals(listOf(SavedNoteFilter("New", NoteFilters(tag = "x"), id = "9")), read.all)
         // Lists, gone when lists became a note's, counts as any too
         assertEquals(NoteFilters(tag = "x"), SavedNoteFilters.read("""[{"id":"1","name":"Old","kind":"Lists","tag":"x"}]""").all.single().filters)
+    }
+
+    @Test fun aFilterForPinnedNotesOnlyGoesWithPinsAndTheRestOfAnotherStays() {
+        val read = SavedNoteFilters.read(
+            """[{"id":"1","name":"Pinned","pin":"Pinned","content":"Any"},{"id":"2","name":"To finish","pin":"Pinned","content":"Open"}]""",
+        )
+        assertEquals(listOf(SavedNoteFilter("To finish", NoteFilters(content = NoteContent.Open), id = "2")), read.all)
     }
 
     @Test fun theProjectIsNotKept() {

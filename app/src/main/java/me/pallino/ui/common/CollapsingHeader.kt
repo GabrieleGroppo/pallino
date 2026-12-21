@@ -59,6 +59,11 @@ class CollapsingHeaderState(initial: Float = 0f) {
         }
     }
 
+    /** The part is all there again: the page was taken back to its start. */
+    fun show() {
+        offset = 0f
+    }
+
     companion object {
         val Saver: Saver<CollapsingHeaderState, Float> = Saver(save = { it.offset }, restore = { CollapsingHeaderState(it) })
     }

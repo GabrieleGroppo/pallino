@@ -115,7 +115,6 @@ class FakeNoteRepository(notes: List<Note> = emptyList()) : NoteRepository {
     override suspend fun commit(id: NoteId) = Unit
     override suspend fun archive(id: NoteId, archived: Boolean) = change(id) { it.copy(archived = archived && !it.isTemplate) }
     override suspend fun archive(ids: List<NoteId>, archived: Boolean) = ids.forEach { archive(it, archived) }
-    override suspend fun pin(ids: List<NoteId>, pinned: Boolean) = ids.forEach { id -> change(id) { it.copy(pinned = pinned && !it.isTemplate) } }
     override suspend fun delete(id: NoteId): Long? = notes.value.firstOrNull { it.id == id }?.let { notes.value -= it; 1L }
     override suspend fun delete(ids: List<NoteId>): List<Long> = ids.mapNotNull { delete(it) }
     override suspend fun merge(keepId: NoteId, otherId: NoteId): me.pallino.data.notes.MergeResult? = null

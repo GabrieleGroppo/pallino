@@ -15,8 +15,8 @@ import me.pallino.data.SpaceId
 import me.pallino.data.settings.SavedNoteFilter
 import me.pallino.logic.NO_PROJECT
 import me.pallino.logic.NO_TAG
+import me.pallino.logic.NoteContent
 import me.pallino.logic.NoteFilters
-import me.pallino.logic.NotePin
 import me.pallino.ui.common.Messages
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -119,34 +119,6 @@ class NotesViewModelTest {
         assertFalse(archived(a) || archived(b))
     }
 
-    @Test fun pinningTheSelectedPinsThemOrUnpinsThemWhenTheyAllAre() = runTest {
-        fun pinned(id: NoteId) = notes.notes.value.first { it.id == id }.pinned
-        val model = model()
-        act(model, NotesAction.SelectionToggled(a), NotesAction.SelectionToggled(b), NotesAction.PinSelected)
-        assertTrue(pinned(a) && pinned(b))
-        assertTrue(model.selected().isEmpty())
-        assertEquals("2 notes pinned", messages.current.value?.text)
-        undo()
-        assertFalse(pinned(a) || pinned(b))
-        act(model, NotesAction.SelectionToggled(a), NotesAction.PinSelected)
-        act(model, NotesAction.SelectionToggled(a), NotesAction.PinSelected)
-        assertFalse(pinned(a))
-        assertEquals("1 note unpinned", messages.current.value?.text)
-    }
-
-    @Test fun pinningSomePinnedAndSomeNotPinsTheOthersAndUndoLeavesThePinnedAsTheyWere() = runTest {
-        fun pinned(id: NoteId) = notes.notes.value.first { it.id == id }.pinned
-        val model = model()
-        act(model, NotesAction.SelectionToggled(a), NotesAction.PinSelected)
-        assertTrue(pinned(a))
-        act(model, NotesAction.SelectionToggled(a), NotesAction.SelectionToggled(b), NotesAction.PinSelected)
-        assertTrue(pinned(a) && pinned(b))
-        assertEquals("1 note pinned", messages.current.value?.text)
-        undo()
-        assertTrue(pinned(a))
-        assertFalse(pinned(b))
-    }
-
     @Test fun inTheArchiveTheSelectedComeBackAndCanBeUndone() = runTest {
         val model = model(NotesMode.Archive)
         act(model, NotesAction.SelectionToggled(c), NotesAction.ArchiveSelected)
@@ -210,13 +182,13 @@ class NotesViewModelTest {
         assertNull(model.uiState.value.appliedFilter)
         act(model, NotesAction.SavedFilterPicked(kept.id))
         assertEquals(NoteFilters(project = NO_PROJECT, tag = "home"), model.filters())
-        assertEquals(listOf(a), (model.uiState.value.pinned + model.uiState.value.others).map { it.id })
+        assertEquals(listOf(a), model.uiState.value.notes.map { it.id })
     }
 
     @Test fun aKeptFilterIsRenamedAndADeletedOneComesBackInItsPlace() = runTest {
         val model = model()
         act(model, NotesAction.FiltersChanged(NoteFilters(tag = "home")), NotesAction.FilterSaved("Home"))
-        act(model, NotesAction.FiltersChanged(NoteFilters(pin = NotePin.Pinned)), NotesAction.FilterSaved("Lists"))
+        act(model, NotesAction.FiltersChanged(NoteFilters(content = NoteContent.Checklist)), NotesAction.FilterSaved("Lists"))
         val first = model.uiState.value.savedFilters.first()
         act(model, NotesAction.SavedFilterRenamed(first.id, "At home"))
         assertEquals(listOf("At home", "Lists"), model.names())
@@ -235,5 +207,19 @@ class NotesViewModelTest {
         assertEquals(listOf("Untagged"), model.names())
         // its name is still taken
         assertEquals(listOf("Work", "Untagged"), model.uiState.value.filterNames)
+    }
+
+    @Test fun notesAreFoldersWithTheLastOnesUntilAllAreAskedForAndAFilterShowsWhatItLetsThrough() = runTest {
+        val model = model()
+        assertTrue(model.uiState.value.folders)
+        assertEquals(model.uiState.value.recent, model.uiState.value.shown)
+        act(model, NotesAction.FoldersShown(false))
+        assertFalse(model.uiState.value.folders)
+        assertEquals(model.uiState.value.notes, model.uiState.value.shown)
+        act(model, NotesAction.FoldersShown(true))
+        assertTrue(model.uiState.value.folders)
+        // a filter looks through the folders
+        act(model, NotesAction.FiltersChanged(NoteFilters(tag = "home")))
+        assertFalse(model.uiState.value.canFold || model.uiState.value.folders)
     }
 }

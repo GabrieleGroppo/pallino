@@ -65,8 +65,8 @@ class PersistenceTest {
         a.lastName = "Lovelace"
         a.showAddTiles = false
         a.keyboardOnAdd = false
-        assertTrue(a.pullToSearch)
-        a.pullToSearch = false
+        assertTrue(a.pullForPath)
+        a.pullForPath = false
         a.showShortcutTiles = false
         a.quickToggleOrder = me.pallino.data.settings.QuickToggleOrder(listOf(me.pallino.data.settings.QuickToggle.Repeat))
 
@@ -89,7 +89,7 @@ class PersistenceTest {
         assertEquals("AL", b.initials)
         assertFalse(b.showAddTiles)
         assertFalse(b.keyboardOnAdd)
-        assertFalse(b.pullToSearch)
+        assertFalse(b.pullForPath)
         assertFalse(b.showShortcutTiles)
         assertEquals(me.pallino.data.settings.QuickToggle.Repeat, b.quickToggleOrder.order.first())
         // notes get UUIDs; tags stay in the text; to-dos stay text and make no tasks

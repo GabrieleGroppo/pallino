@@ -41,7 +41,7 @@ data class AppUiState(
     val appTheme: AppTheme = AppTheme.Default,
     val noteFont: NoteFont = NoteFont.Default,
     /** A pull down at the top of a page opens Search (Profile → Navigation). */
-    val pullToSearch: Boolean = true,
+    val pullForPath: Boolean = true,
     /** A reminder or a summary is still to come: the app needs notifications. */
     val needsNotifications: Boolean = false,
     /** The first tab of the bar, from the left: where the app opens after it was closed, and where Back ends. */
@@ -64,9 +64,9 @@ class AppViewModel(
             val now = LocalDateTime.now(clock)
             AppUiState(
                 isLoading = false, hasUser = s.hasUser, theme = s.theme, colour = s.colour, appTheme = s.appTheme, noteFont = s.noteFont,
-                pullToSearch = s.pullToSearch,
+                pullForPath = s.pullForPath,
                 needsNotifications = s.hasUser && alarms(t, day, s.reminderLead, s.summaryAt, s.eveningAt).any { it.at.isAfter(now) },
-                firstTab = s.navigation.visible.first(),
+                firstTab = s.navigation.first,
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AppUiState())
 

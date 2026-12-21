@@ -54,9 +54,12 @@ class TimelineViewModelTest {
 
     private lateinit var messages: Messages
 
-    private fun TestScope.model(r: Repositories, calendars: FakeCalendarRepository? = null, othersTasks: ObserveOthersTasks? = null): TimelineViewModel {
+    /** A Timeline that follows the folders' choice ([inFolders]), as before it was free: most of what is tested here. */
+    private fun TestScope.model(
+        r: Repositories, calendars: FakeCalendarRepository? = null, othersTasks: ObserveOthersTasks? = null, inFolders: Boolean = true,
+    ): TimelineViewModel {
         messages = Messages(backgroundScope)
-        val model = TimelineViewModel(r.tasks, r.spaces, r.projects, r.settings, r.today, messages, calendars, othersTasks)
+        val model = TimelineViewModel(r.tasks, r.spaces, r.projects, r.settings, r.today, messages, calendars, othersTasks, inFolders = inFolders)
         models.put("timeline", model)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { model.uiState.collect {} }
         runCurrent()
@@ -98,6 +101,22 @@ class TimelineViewModelTest {
         s = model.uiState.value
         assertEquals(day.plusDays(2), s.plan.day)
         assertEquals(listOf("Exam: Distributed systems"), s.plan.blocks.map { it.task.title })
+    }
+
+    @Test fun aFreeTimelineShowsEverySpaceWhateverTheFoldersShow() = runTest {
+        val r = Repositories(day)
+        r.settings.showInOverviews(TimelineSamples.university.id, TimelineSamples.thesis.id.value)
+        r.settings.setTimelineShowAll(true)
+        r.settings.tasksPreferences.value = r.settings.tasksPreferences.value.copy(spaceDots = true)
+        val free = model(r, inFolders = false).uiState.value
+        r.settings.showInOverviews(null, null)
+        val all = model(r).uiState.value
+        assertNull(free.space)
+        assertNull(free.project)
+        assertFalse(free.showingAll)
+        assertFalse(free.spaceDots)
+        assertEquals(all.plan, free.plan)
+        assertEquals(all.open, free.open)
     }
 
     @Test fun theSpacePickedInTheMenuIsTheOneShown() = runTest {

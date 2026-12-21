@@ -22,7 +22,6 @@ data class NoteHeader(
     val id: NoteId,
     val space: SpaceId,
     val title: String,
-    val pinned: Boolean = false,
     val tags: List<String> = emptyList(),
     val projectId: ProjectId? = null,
     val type: NoteType = NoteType.Note,
@@ -64,7 +63,7 @@ interface NoteRepository {
     /** Adds [note] with a new id, the #tags it has written as its tags and an &project into its project; returns it as saved. */
     suspend fun add(note: Note): Note
 
-    /** Saves a change to a note (its title, text, pin, tags, project); one that isn't there is ignored. */
+    /** Saves a change to a note (its title, text, tags, project); one that isn't there is ignored. */
     suspend fun update(note: Note)
 
     /** Settles a note after editing: the #tags written become its tags and stay in the text, an &project its project. */
@@ -75,9 +74,6 @@ interface NoteRepository {
 
     /** The same for several notes, in one change. */
     suspend fun archive(ids: List<NoteId>, archived: Boolean = true)
-
-    /** Pins several notes at the top of Notes, or unpins them with false, in one change; templates aren't pinned. */
-    suspend fun pin(ids: List<NoteId>, pinned: Boolean = true)
 
     /** Moves a note to the trash; its tasks stay, without the link. Returns the trash entry, or null if there was no note. */
     suspend fun delete(id: NoteId): Long?

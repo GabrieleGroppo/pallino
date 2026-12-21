@@ -1,19 +1,22 @@
 package me.pallino.ui.tasks
 
+import me.pallino.ui.workspace.PathTarget
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.graphics.vector.ImageVector
 import me.pallino.ui.projects.ProjectIcons
-import me.pallino.ui.pageSheet
 import me.pallino.ui.common.rememberCollapsingHeaderState
 import me.pallino.ui.common.collapsible
 import me.pallino.ui.common.HoldPageGestures
-import me.pallino.ui.menu.AddButton
-import me.pallino.ui.menu.MenuActions
-import me.pallino.ui.menu.MenuBar
-import me.pallino.ui.menu.BarPlace
-import me.pallino.ui.menu.NavBarHeight
-import me.pallino.ui.menu.TopOnNewChoice
+import me.pallino.ui.common.TopOnNewChoice
 import me.pallino.ui.spaces.SpaceRail
-import me.pallino.ui.spaces.allSpacesBackground
+import me.pallino.ui.workspace.AddButton
+import me.pallino.ui.workspace.FolderPills
+import me.pallino.ui.workspace.PathBar
+import me.pallino.ui.workspace.Workspace
+import me.pallino.ui.workspace.WorkspaceSection
+import me.pallino.ui.workspace.crumbs
+import me.pallino.ui.workspace.overviewFolders
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import me.pallino.ui.*
@@ -22,7 +25,6 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -105,6 +107,15 @@ import java.time.LocalDateTime
 import java.time.temporal.ChronoUnit
 import me.pallino.logic.tasks.durationLabel
 
+/** The views of Tasks one tap away, over the list: some of its filters, as the web has them. */
+private enum class TaskView(val label: String, val icon: ImageVector, val day: DayFilter = DayFilter.Any, val who: String? = null) {
+    All("All", AppIcons.ListCheck),
+    Overdue("Overdue", AppIcons.Warning, DayFilter.Overdue),
+    Today("Today", AppIcons.CalSmall, DayFilter.Today),
+    Week("Next 7 days", AppIcons.CalFrame, DayFilter.Week),
+    Mine("Assigned to me", AppIcons.Person, who = ME),
+}
+
 /** Tasks ([TasksViewModel]); the lifecycle boundary. */
 @Composable
 fun TasksRoute(
@@ -113,10 +124,10 @@ fun TasksRoute(
     onOpenTask: (TaskId) -> Unit = {},
     noteFilter: NoteId? = null,
     onClearNoteFilter: () -> Unit = {},
-    menu: MenuActions,
+    workspace: Workspace,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    TasksScreen(state, viewModel::onAction, onNav, onOpenTask, noteFilter, onClearNoteFilter, menu)
+    TasksScreen(state, viewModel::onAction, onNav, onOpenTask, noteFilter, onClearNoteFilter, workspace)
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -129,8 +140,8 @@ fun TasksScreen(
     /** Show only the tasks attached to this note (from the note's "tasks" button). */
     noteFilter: NoteId? = null,
     onClearNoteFilter: () -> Unit = {},
-    /** ☰, Search and Filters at the top, Add as a + over the list. */
-    menu: MenuActions,
+    /** The path bar with Filters, Search and Profile at the top, Add as a + over the list. */
+    workspace: Workspace,
 ) {
     // the space and the filters stay as they were left, also after closing the app
     val sp = state.space
@@ -140,13 +151,11 @@ fun TasksScreen(
     var sheet by remember { mutableStateOf(false) }
     fun setFilters(f: TaskFilters) = onAction(TasksAction.FiltersChanged(f))
 
-    val h = sp?.header ?: NeutralHeader
-    val main by animateColorAsState(h.bg, tween(300), label = "scope")
+    val h = WorkspaceInk.header
 
     val filterNoteTitle = noteFilter?.let { state.noteTitles[it] }
     val visible = if (filterNoteTitle == null) state.visible else state.visible.filter { it.noteId == noteFilter }
     val byId = remember(state.tasks) { state.tasks.associateBy { it.id } }
-    val openCount = visible.count { !it.done }
     // subtasks sit indented under their parent; one whose parent is filtered out shows at the top level
     val visibleIds = visible.map { it.id }.toSet()
     val roots = visible.filter { it.parentId == null || it.parentId !in visibleIds }
@@ -176,59 +185,57 @@ fun TasksScreen(
             SwipeAction.Start -> onAction(TasksAction.StartToggled(t.id))
         }
     }
-    // the project is the menu's choice, not a filter
+    // the project is the folder opened, not a filter
     val filtersOn = filters.copy(project = null).any
-    // the title is the project chosen in the menu, if any
-    val projectName = filters.project?.let { p ->
-        if (p == NO_PROJECT) "Inbox" else spaceProjects.firstOrNull { it.id.value == p }?.name
-    }
-    // all spaces is titled as in the menu, as a space is its name: the tab is already in the bar below
-    val title = projectName ?: sp?.name ?: "All spaces"
+    val project = spaceProjects.firstOrNull { it.id.value == filters.project }
+    val inbox = filters.project == NO_PROJECT
     val filtersButton: @Composable () -> Unit = {
         Box {
             RoundIconButton(
                 AppIcons.Filter,
                 if (filtersOn) "Filters (active)" else "Filters",
                 { sheet = true },
-                iconSize = 24.dp,
-                // a little lighter than the other buttons on a header, as before low colour
-                background = if (Appearance.lowColour) h.fill else Color.White.copy(alpha = 0.2f),
-                tint = h.fg,
+                size = 40.dp,
+                iconSize = 22.dp,
+                background = Color.Transparent,
+                tint = Ink.Text,
             )
             if (filtersOn) {
                 Box(
                     Modifier
                         .align(Alignment.TopEnd)
-                        .offset(x = (-8).dp, y = 8.dp)
+                        .offset(x = (-6).dp, y = 6.dp)
                         .size(10.dp)
-                        .background(h.accent, CircleShape)
-                        .border(2.dp, if (Appearance.lowColour) h.bg else Color.Black.copy(alpha = 0.35f), CircleShape),
+                        .background(Ink.Text, CircleShape)
+                        .border(2.dp, WorkspaceInk.Page, CircleShape),
                 )
             }
         }
     }
 
-    // scrolling the list takes the title up; the chips stay
+    // scrolling the list takes the folders up; the views stay
     val collapsing = rememberCollapsingHeaderState()
     val list = rememberLazyListState()
+    val again = rememberCoroutineScope()
     HoldPageGestures(sheet)
-    TopOnNewChoice(scope to filters.project) { list.scrollToItem(0) }
-    // all the spaces: their colours behind the header, in Fireworks
-    val spectrum = if (sp == null) allSpacesBackground(state.spaces) else null
-    Box(Modifier.fillMaxSize().then(if (spectrum != null) Modifier.background(spectrum) else Modifier.background(main))) {
+    TopOnNewChoice(scope to filters.project) {
+        collapsing.show()
+        list.scrollToItem(0)
+    }
+    Box(Modifier.fillMaxSize().background(WorkspaceInk.Page)) {
         Column(Modifier.fillMaxSize().nestedScroll(collapsing.connection)) {
-            // header
-            Column(Modifier.statusBarsPadding()) {
-                // where it is is the bar's title, the page in the navigation: under it only the note's filter, if any
-                MenuBar(
-                    h, title, collapsing.collapsed, menu.onMenu, menu.onSearch,
-                    place = BarPlace(
-                        sp, state.spaces, "", projectName, inbox = filters.project == NO_PROJECT,
-                        projectIcon = spaceProjects.firstOrNull { it.id.value == filters.project }?.icon.orEmpty(),
-                    ),
-                ) { filtersButton() }
+            // where it is, as a path: it stays as the list scrolls
+            PathBar(workspace, crumbs(WorkspaceSection.Tasks, sp, project, inbox))
+            Column {
+                // the tasks come first: the folders inside this one are a low row, and go up with the list
+                Box(Modifier.collapsible(collapsing)) {
+                    FolderPills(
+                        overviewFolders(WorkspaceSection.Tasks, workspace.folders, sp?.id, filters.project), workspace.onGo,
+                        Modifier.padding(top = 10.dp),
+                    )
+                }
                 if (filterNoteTitle != null) Row(
-                    Modifier.collapsible(collapsing).padding(start = 24.dp, end = 20.dp, top = HeaderSizes.titleTop),
+                    Modifier.padding(start = 20.dp, end = 20.dp),
                     verticalAlignment = Alignment.Top,
                 ) {
                     Column(Modifier.weight(1f)) {
@@ -248,22 +255,23 @@ fun TasksScreen(
                         }
                     }
                 }
-                Row(
-                    Modifier
-                        .horizontalScroll(rememberScrollState())
-                        .padding(start = 24.dp, end = 24.dp, top = HeaderSizes.chipsTop, bottom = HeaderSizes.chipsBottom),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    // the menu picks the space and the project; here, the views of the web app
-                    listOf(
-                        "All" to filters.copy(day = DayFilter.Any, who = null),
-                        "Today" to filters.copy(day = DayFilter.Today, who = null),
-                        "Next 7 days" to filters.copy(day = DayFilter.Week, who = null),
-                        "Assigned to me" to filters.copy(day = DayFilter.Any, who = ME),
-                    ).forEach { (name, view) ->
-                        ScopeChip(name, filters == view, null, h.strong, h.onStrong, h, height = HeaderSizes.chip) { setFilters(view) }
+                Row(Modifier.padding(end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(
+                        Modifier
+                            .weight(1f)
+                            .horizontalScroll(rememberScrollState())
+                            .padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        // the folders pick the space and the project; here, the views of the web app
+                        TaskView.entries.forEach { v ->
+                            val view = filters.copy(day = v.day, who = v.who)
+                            ScopeChip(v.label, filters == view, null, h.strong, h.onStrong, h, height = 36.dp, icon = v.icon) { setFilters(view) }
+                        }
                     }
+                    filtersButton()
                 }
+                Box(Modifier.fillMaxWidth().height(1.dp).background(WorkspaceInk.Line))
             }
 
             // task list
@@ -271,8 +279,7 @@ fun TasksScreen(
                 state = list,
                 modifier = Modifier
                     .weight(1f)
-                    .fillMaxWidth()
-                    .pageSheet(),
+                    .fillMaxWidth(),
                 // room for the + under the last task
                 contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 96.dp),
             ) {
@@ -299,7 +306,7 @@ fun TasksScreen(
                         val parent = if (level > 0) byId[t.parentId] else null
                         val space = state.spaces.firstOrNull { it.id == t.space } ?: return@items
                         SwipeRow(
-                            // a swipe to the right opens the menu, also from a task
+                            // only to the left: a swipe to the right is the system's Back on many phones
                             right = SwipeAction.Off, left = state.swipeLeft, space.main, onSwipe = { swiped(t, it) },
                         ) {
                             TaskRow(
@@ -323,6 +330,7 @@ fun TasksScreen(
             }
 
             // navigation
+            Box(Modifier.fillMaxWidth().height(1.dp).background(WorkspaceInk.Line))
             BottomNav(
                 preferences = state.navigation,
                 selected = NavTab.Tasks,
@@ -330,12 +338,16 @@ fun TasksScreen(
                 activeFg = sp?.ink ?: Ink.Text,
                 onSelect = onNav,
                 modifier = Modifier.fillMaxWidth(),
+                onAgain = {
+                    if (list.canScrollBackward) again.launch { collapsing.show(); list.animateScrollToItem(0) }
+                    else if (sp != null) workspace.onGo(PathTarget.Overview(WorkspaceSection.Tasks))
+                },
             )
         }
 
         AddButton(
-            sp?.main ?: Ink.Accent, if (sp != null) Color.White else Ink.OnAccent, menu.onAdd,
-            Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(end = 16.dp, bottom = NavBarHeight + 16.dp),
+            workspace.onAdd,
+            Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(end = 16.dp, bottom = NavBarHeight + 17.dp),
         )
         if (state.spaceDots) SpaceRail(state.spaces, scope, { onAction(TasksAction.SpacePicked(it)) }, Modifier.align(Alignment.CenterEnd))
 

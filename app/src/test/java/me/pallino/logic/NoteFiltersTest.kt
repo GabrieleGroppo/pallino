@@ -9,12 +9,11 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class NoteFiltersTest {
-    private val list = Note(NoteId("list"), sid(0), "Shopping", "- [ ] Milk\n- [x] Bread", pinned = true, tags = listOf("Home"), projectId = ProjectId("p"))
+    private val list = Note(NoteId("list"), sid(0), "Shopping", "- [ ] Milk\n- [x] Bread", tags = listOf("Home"), projectId = ProjectId("p"))
 
     @Test fun filtersCombineAndLeaveTemplatesOut() {
-        val filters = NoteFilters(NotePin.Pinned, "p", "home", NoteContent.Open)
+        val filters = NoteFilters("p", "home", NoteContent.Open)
         assertTrue(filters.matches(list))
-        assertFalse(filters.matches(list.copy(pinned = false)))
         assertFalse(filters.matches(list.copy(projectId = null)))
         assertFalse(filters.matches(list.copy(tags = listOf("work"))))
         assertFalse(NoteFilters().matches(list.copy(type = NoteType.Template)))
@@ -45,7 +44,7 @@ class NoteFiltersTest {
         assertEquals(specific, specific.keeping(listOf("p"), listOf("Home")))
         assertEquals(NoteFilters(content = NoteContent.Open), specific.keeping(emptyList(), emptyList()))
         assertEquals(NoteFilters(content = NoteContent.Open), specific.forOtherSpace())
-        val generic = NoteFilters(project = NO_PROJECT, tag = NO_TAG, pin = NotePin.Pinned)
+        val generic = NoteFilters(project = NO_PROJECT, tag = NO_TAG, content = NoteContent.Open)
         assertEquals(generic, generic.forOtherSpace())
         assertEquals(generic.copy(project = null), generic.forOtherSpace(toAll = true))
     }

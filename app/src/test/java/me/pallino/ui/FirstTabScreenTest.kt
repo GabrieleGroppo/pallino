@@ -1,5 +1,10 @@
 package me.pallino.ui
 
+import androidx.compose.ui.test.swipeDown
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.assertIsNotFocused
+import androidx.compose.ui.test.assertCountEquals
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import androidx.activity.ComponentActivity
@@ -65,7 +70,7 @@ class FirstTabScreenTest {
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
     @Test fun theMascotStaysUntilTheFirstPageHasItsDataEvenWhenTheListIsEmpty() {
         app.store.firstName = "Ada"
-        app.store.navigation = NavigationPreferences(listOf(NavDestination.Notes))
+        app.store.navigation = NavigationPreferences(listOf(NavDestination.Notes, NavDestination.Tasks))
         val c = app.container
         val headers = MutableSharedFlow<List<NoteHeader>>(replay = 1)
         val notes = object : NoteRepository by c.notes {
@@ -85,7 +90,6 @@ class FirstTabScreenTest {
             }
             rule.onNodeWithContentDescription("Loading Pallino").assertIsDisplayed()
             rule.onNodeWithText("All spaces").assertDoesNotExist()
-            rule.onNodeWithContentDescription("Menu: spaces and projects").assertDoesNotExist()
             System.getenv("PALLINO_SHOTS")?.let { dir ->
                 File(dir).mkdirs()
                 scenario.onActivity { activity ->
@@ -102,15 +106,15 @@ class FirstTabScreenTest {
         }
     }
 
-    @Test fun itOpensOnFocusTheFirstTabUnlessTheTabsWereMoved() {
+    @Test fun itOpensOnHomeTheFirstTabUnlessTheTabsWereMoved() {
         app.store.firstName = "Ada"
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-            shown("Focus")
+            shown("Home")
             // another tab: Back goes to the first, and from there leaves the app
             rule.onNode(tab("Tasks")).performClick()
             shown("Tasks")
             assertFalse(back(scenario))
-            shown("Focus")
+            shown("Home")
             assertTrue(back(scenario))
         }
     }
@@ -130,12 +134,28 @@ class FirstTabScreenTest {
         }
     }
 
-    /** Focus hidden: the first tab shown is the one it opens on. */
-    @Test fun aHiddenFirstTabIsSkipped() {
+    /** Profile isn't a page to stay on: pinned first, the app opens on the one after it. */
+    @Test fun aProfilePinnedFirstIsNotWhereItOpens() {
         app.store.firstName = "Ada"
-        app.store.navigation = NavigationPreferences(hidden = setOf(NavDestination.Focus))
+        app.store.navigation = NavigationPreferences(listOf(NavDestination.Profile, NavDestination.Timeline, NavDestination.Tasks))
         ActivityScenario.launch(MainActivity::class.java).use {
             shown("Timeline")
+        }
+    }
+
+    /** A pull down brings the path to the thumb, with the keyboard waiting; Search is one of its places. */
+    @Test fun aPullDownOpensThePathAndSearchIsFromThere() {
+        app.store.firstName = "Ada"
+        ActivityScenario.launch(MainActivity::class.java).use {
+            shown("Home")
+            fun there(what: String) = rule.waitUntil(10_000) { rule.onAllNodesWithContentDescription(what).fetchSemanticsNodes().isNotEmpty() }
+            rule.onAllNodesWithContentDescription("Folder path").assertCountEquals(0)
+            rule.onNodeWithText("Nothing due today.").performTouchInput { swipeDown(startY = center.y, endY = center.y + 900f, durationMillis = 400) }
+            there("Folder path")
+            rule.onNodeWithContentDescription("Folder path").assertIsNotFocused()
+            rule.onNodeWithContentDescription("~/search/").performClick()
+            there("Search notes and tasks")
+            rule.onAllNodesWithContentDescription("Folder path").assertCountEquals(0)
         }
     }
 }

@@ -237,7 +237,6 @@ data class NoteHeaderRow(
     @ColumnInfo(name = "space_id") val spaceId: String,
     val position: Long,
     val title: String,
-    val pinned: Boolean,
     @ColumnInfo(name = "project_id") val projectId: String?,
     val type: String,
     val archived: Boolean,

@@ -1,6 +1,8 @@
 package me.pallino.data
 
 import me.pallino.data.settings.AppTheme
+import me.pallino.data.settings.HomeSection
+import me.pallino.data.settings.HomeShortcut
 import me.pallino.data.ai.AiStep
 import me.pallino.data.projects.MAX_PROJECTS
 import me.pallino.data.spaces.MAX_PEOPLE
@@ -11,7 +13,6 @@ import me.pallino.logic.DayFilter
 import me.pallino.logic.NO_PRIORITY
 import me.pallino.logic.NoteFilters
 import me.pallino.logic.projects.ProjectIconKeys
-import me.pallino.logic.NotePin
 import me.pallino.logic.NoteContent
 import me.pallino.logic.TaskFilters
 import me.pallino.logic.noteProjectToken
@@ -140,7 +141,7 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
     private var pomodoroState = PomodoroLengths()
     private var autoBackupState = true
     private var spaceDotsState = false
-    private var pullToSearchState = true
+    private var pullForPathState = true
     private var speechLanguageState = ""
     private var swipeLeftState = SwipeAction.Snooze
     private var recentSearchesState: List<String> = emptyList()
@@ -323,6 +324,26 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
             persistence?.setSetting("timelineShowAll", v.toString())
         }
 
+    private var homeSectionsState: List<HomeSection> = HomeSection.Default
+
+    /** What Home shows, from the top. */
+    var homeSections: List<HomeSection>
+        get() = homeSectionsState
+        set(v) {
+            homeSectionsState = v
+            persistence?.setSetting("homeSections", HomeSection.encode(v))
+        }
+
+    private var homeShortcutsState: List<HomeShortcut> = emptyList()
+
+    /** The notes and folders kept on Home. */
+    var homeShortcuts: List<HomeShortcut>
+        get() = homeShortcutsState
+        set(v) {
+            homeShortcutsState = v
+            persistence?.setSetting("homeShortcuts", HomeShortcut.encode(v))
+        }
+
     private var timelineCalendarsState: Set<CalendarId> = emptySet()
 
     /** The calendars of the phone whose events Timeline shows; none: Timeline shows only tasks. */
@@ -450,11 +471,11 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
             persistence?.setSetting("sharedSpaceNavigation", v.toString())
         }
 
-    /** A pull down at the top of a page opens Search. */
-    var pullToSearch: Boolean
-        get() = pullToSearchState
+    /** A pull down at the top of a page opens the path (Search, until 0.29: the key saved is still its). */
+    var pullForPath: Boolean
+        get() = pullForPathState
         set(v) {
-            pullToSearchState = v
+            pullForPathState = v
             persistence?.setSetting("pullToSearch", v.toString())
         }
 
@@ -504,7 +525,6 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
         }
 
     private fun noteFilterSettings() = mapOf(
-        "notesPin" to noteFiltersState.pin.name,
         "notesProject" to choice(noteFiltersState.project), "notesTag" to choice(noteFiltersState.tag),
         "notesContent" to noteFiltersState.content.name,
     )
@@ -672,7 +692,7 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
 
     /** Reads every preference, in one reading of the saved ones (defaults where none is saved). */
     private fun loadSettings(get: (String) -> String? = persistence?.allSettings().orEmpty()::get) {
-        navigationState = NavigationPreferences.read(get("navigationOrder"), get("navigationHidden"))
+        navigationState = NavigationPreferences.read(get("navigationPins"), get("navigationOrder"), get("navigationHidden"))
         recentSearchesState = readRecentSearches(get("recentSearches"))
         spaceState = get("space")?.let(::SpaceId)?.takeIf { spaceOf(it) != null } ?: spaces.first().id
         keyboardBarState = get("keyboardBar") != "false"
@@ -687,6 +707,8 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
         notesLayoutState = NotesLayout.read(get("notesLayout"))
         timelineShowAllState = get("timelineShowAll") == "true"
         timelineCalendarsState = readCalendars(get("timelineCalendars"))
+        homeSectionsState = HomeSection.read(get("homeSections"))
+        homeShortcutsState = HomeShortcut.read(get("homeShortcuts"))
         othersTasksState = get("othersTasks") == "true"
         // Pallino in extra high colour, chosen before themes took the colour, is Fireworks
         appThemeState = AppTheme.read(get("appTheme"), materialYou = get("materialYou") == "true", colour = get("colour"))
@@ -704,11 +726,11 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
         swipeLeftState = SwipeAction.entries.firstOrNull { it.name == get("swipeLeft") } ?: SwipeAction.Snooze
         autoBackupState = get("autoBackup") != "false"
         spaceDotsState = get("sharedSpaceNavigation") == "true"
-        pullToSearchState = get("pullToSearch") != "false"
+        pullForPathState = get("pullToSearch") != "false"
         speechLanguageState = get("speechLanguage").orEmpty()
-        // "notesKind" and "notesOtherTab", Notes' tabs of notes and bookmarks until bookmarks went, aren't read any more
+        // "notesKind" and "notesOtherTab", Notes' tabs of notes and bookmarks until bookmarks went, and "notesPin" aren't
+        // read any more
         noteFiltersState = NoteFilters(
-            pin = NotePin.entries.firstOrNull { it.name == get("notesPin") } ?: NotePin.Any,
             project = choiceOf(get("notesProject")), tag = choiceOf(get("notesTag")),
             content = NoteContent.entries.firstOrNull { it.name == get("notesContent") } ?: NoteContent.Any,
         )
@@ -770,6 +792,8 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
         put("notesLayout", notesLayoutState.key)
         put("timelineShowAll", timelineShowAllState.toString())
         put("timelineCalendars", encodeCalendars(timelineCalendarsState))
+        put("homeSections", HomeSection.encode(homeSectionsState))
+        put("homeShortcuts", HomeShortcut.encode(homeShortcutsState))
         put("othersTasks", othersTasksState.toString())
         put("appTheme", appThemeState.key)
         put("materialYou", (appThemeState == AppTheme.MaterialYou).toString())
@@ -789,7 +813,7 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
         put("swipeLeft", swipeLeftState.name)
         put("autoBackup", autoBackupState.toString())
         put("sharedSpaceNavigation", spaceDotsState.toString())
-        put("pullToSearch", pullToSearchState.toString())
+        put("pullToSearch", pullForPathState.toString())
         put("speechLanguage", speechLanguageState)
         put("tasksSpace", overviewSpaceState?.value.orEmpty())
         putAll(noteFilterSettings())
@@ -1445,7 +1469,7 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
         saveNotes()
     }
 
-    /** Puts a note in the archive, or back in Notes with false; the rest stays as it is, its pin too. */
+    /** Puts a note in the archive, or back in Notes with false; the rest stays as it is. */
     fun archiveNote(id: NoteId, archived: Boolean = true) = archiveNotes(listOf(id), archived)
 
     /** [archiveNote] for several at once, saved together. */
@@ -1455,19 +1479,6 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
         notes.forEachIndexed { i, n ->
             if (n.id in wanted && !n.isTemplate && n.archived != archived) {
                 notes[i] = n.copy(archived = archived)
-                changed = true
-            }
-        }
-        if (changed) saveNotes()
-    }
-
-    /** Pins notes at the top of Notes, or unpins them, saved together; templates aren't pinned. */
-    fun pinNotes(ids: Collection<NoteId>, pinned: Boolean = true) {
-        val wanted = ids.toSet()
-        var changed = false
-        notes.forEachIndexed { i, n ->
-            if (n.id in wanted && !n.isTemplate && n.pinned != pinned) {
-                notes[i] = n.copy(pinned = pinned)
                 changed = true
             }
         }

@@ -1,8 +1,6 @@
 package me.pallino.ui.timeline
 
 import me.pallino.ui.projects.ProjectIcons
-import me.pallino.ui.pageSheet
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -23,7 +21,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -75,16 +72,16 @@ import me.pallino.ui.BottomNav
 import me.pallino.ui.NavTab
 import me.pallino.ui.RoundIconButton
 import me.pallino.ui.common.rememberCollapsingHeaderState
-import me.pallino.ui.theme.HeaderSizes
-import me.pallino.ui.theme.Appearance
-import me.pallino.ui.menu.MenuActions
-import me.pallino.ui.menu.MenuBar
-import me.pallino.ui.menu.BarPlace
-import me.pallino.ui.menu.TopOnNewChoice
+import me.pallino.ui.common.TopOnNewChoice
+import me.pallino.ui.common.collapsible
+import me.pallino.ui.workspace.PathBar
+import me.pallino.ui.theme.WorkspaceInk
+import me.pallino.ui.workspace.Workspace
+import me.pallino.ui.workspace.WorkspaceSection
+import me.pallino.ui.workspace.crumbs
+import me.pallino.ui.workspace.LOOSE_FOLDER
 import me.pallino.ui.spaces.SpaceRail
-import me.pallino.ui.spaces.allSpacesBackground
 import me.pallino.ui.theme.Ink
-import me.pallino.ui.theme.NeutralHeader
 import me.pallino.ui.theme.container
 import me.pallino.ui.theme.header
 import me.pallino.ui.theme.ink
@@ -100,14 +97,14 @@ import java.util.Locale
 
 /** Timeline ([TimelineViewModel]); the lifecycle boundary. */
 @Composable
-fun TimelineRoute(viewModel: TimelineViewModel, onNav: (NavTab) -> Unit, onOpenTask: (TaskId) -> Unit = {}, menu: MenuActions) {
+fun TimelineRoute(viewModel: TimelineViewModel, onNav: (NavTab) -> Unit, onOpenTask: (TaskId) -> Unit = {}, workspace: Workspace) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     // the phone's settings may have let Pallino read the calendars, or stopped it, while it was away
     LifecycleResumeEffect(Unit) {
         viewModel.onAction(TimelineAction.Resumed)
         onPauseOrDispose {}
     }
-    TimelineScreen(state, viewModel::onAction, onNav, onOpenTask, menu)
+    TimelineScreen(state, viewModel::onAction, onNav, onOpenTask, workspace)
 }
 
 /** Width of the times on the left, and of the track the tasks hang on. */
@@ -123,68 +120,65 @@ private val MomentHeight = 40.dp
 private val ShortestBlock = 52.dp
 private val LongestBlock = 220.dp
 
-/** The header is in the colour of the space shown, or neutral with all of them, as on Focus. */
+/** Under the path bar: what is planned, the week, then the day. */
 @Composable
 fun TimelineScreen(
     state: TimelineUiState,
     onAction: (TimelineAction) -> Unit,
     onNav: (NavTab) -> Unit,
     onOpenTask: (TaskId) -> Unit = {},
-    /** ☰ and Search at the top; as Focus, Timeline has no +. */
-    menu: MenuActions,
+    /** The path bar at the top; as Focus, Timeline has no +. */
+    workspace: Workspace,
 ) {
     val selectedSpace = state.space
-    val projectName = if (state.inbox) "Inbox" else state.project?.name
-    val h = selectedSpace?.header ?: NeutralHeader
+    val projectName = if (state.inbox) LOOSE_FOLDER else state.project?.name
+    val h = WorkspaceInk.header
     val plan = state.plan
     val day = plan.day
     val scroll = rememberScrollState()
+    val again = rememberCoroutineScope()
     TopOnNewChoice(Triple(selectedSpace?.id, state.project?.id, state.inbox)) { scroll.scrollTo(0) }
     val collapsing = rememberCollapsingHeaderState()
     val context = LocalContext.current
-    // all the spaces: their colours behind the header, in Fireworks
-    val spectrum = if (selectedSpace == null) allSpacesBackground(state.spaces.values.toList()) else null
-    Box(Modifier.fillMaxSize().then(if (spectrum != null) Modifier.background(spectrum) else Modifier.background(h.bg))) {
+    Box(Modifier.fillMaxSize().background(WorkspaceInk.Page)) {
         Column(Modifier.fillMaxSize().nestedScroll(collapsing.connection)) {
-            val title = "Timeline"
-            val bar = BarPlace(
-                selectedSpace, state.spaces.values.toList(),
-                detail = plan.plannedMinutes.takeIf { it > 0 }?.let { "${durationLabel(it)} planned" }.orEmpty(),
-                project = projectName, inbox = state.inbox, projectIcon = state.project?.icon.orEmpty(),
-            )
+            val planned = plan.plannedMinutes.takeIf { it > 0 }?.let { "${durationLabel(it)} planned" }.orEmpty()
             val days = rememberDayPickerState(day)
             val scope = rememberCoroutineScope()
-            Box(Modifier.statusBarsPadding()) {
-                MenuBar(h, title, collapsing.collapsed, menu.onMenu, menu.onSearch, place = bar, beforeSearch = {
-                    val fill = if (Appearance.lowColour) h.fill else Color.White.copy(alpha = 0.2f)
-                    if (selectedSpace != null || state.showingAll) {
-                        RoundIconButton(
-                            AppIcons.Eye, if (state.showingAll) "Restore menu selection" else "Show all spaces on Timeline",
-                            onClick = { onAction(TimelineAction.ShowAll(!state.showingAll)) },
-                            modifier = Modifier.semantics { selected = state.showingAll },
-                            iconSize = 22.dp, background = if (state.showingAll) h.strong else fill,
-                            tint = if (state.showingAll) h.onStrong else h.fg,
-                        )
-                    }
-                    // away from today, the way back to it, where the page's own actions are
-                    AnimatedVisibility(days.isAway(day, state.today)) {
-                        TodayButton(state.today, fill, h.fg) {
-                            scope.launch { days.showDaysOf(state.today) }
-                            onAction(TimelineAction.DayPicked(state.today))
-                        }
-                    }
-                })
+            PathBar(workspace, crumbs(WorkspaceSection.Timeline, selectedSpace, state.project, state.inbox))
+            // what is planned, the eye and Today go up as the day scrolls; the week stays
+            val away = days.isAway(day, state.today)
+            val eye = selectedSpace != null || state.showingAll
+            if (planned.isNotEmpty() || away || eye) Row(
+                Modifier.collapsible(collapsing).fillMaxWidth().heightIn(min = 52.dp).padding(start = 20.dp, end = 16.dp, top = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                if (planned.isNotEmpty()) Icon(AppIcons.Hourglass, null, tint = WorkspaceInk.TimelineFolder, modifier = Modifier.size(18.dp))
+                Text(planned, color = Ink.Muted, fontSize = 15.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+                if (eye) RoundIconButton(
+                    AppIcons.Eye, if (state.showingAll) "Restore menu selection" else "Show all spaces on Timeline",
+                    onClick = { onAction(TimelineAction.ShowAll(!state.showingAll)) },
+                    modifier = Modifier.semantics { selected = state.showingAll },
+                    size = 40.dp, iconSize = 22.dp, background = if (state.showingAll) h.strong else Color.Transparent,
+                    tint = if (state.showingAll) h.onStrong else h.fg,
+                )
+                // away from today, the way back to it
+                if (away) TodayButton(state.today, Ink.Chip, h.fg) {
+                    scope.launch { days.showDaysOf(state.today) }
+                    onAction(TimelineAction.DayPicked(state.today))
+                }
             }
-            Column(Modifier.padding(start = 24.dp, end = 20.dp, top = HeaderSizes.titleTop, bottom = 8.dp)) {
+            Column(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 8.dp)) {
                 // the week of the day shown, and the month under its handle
                 DayPicker(days, day, state.today, state::openOn, h) { onAction(TimelineAction.DayPicked(it)) }
             }
+            Box(Modifier.fillMaxWidth().height(1.dp).background(WorkspaceInk.Line))
 
             Column(
                 Modifier
                     .weight(1f)
                     .fillMaxWidth()
-                    .pageSheet()
                     .verticalScroll(scroll)
                     .padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 24.dp),
             ) {
@@ -236,6 +230,7 @@ fun TimelineScreen(
                 }
             }
 
+            Box(Modifier.fillMaxWidth().height(1.dp).background(WorkspaceInk.Line))
             BottomNav(
                 preferences = state.navigation,
                 selected = NavTab.Timeline,
@@ -243,6 +238,7 @@ fun TimelineScreen(
                 activeFg = selectedSpace?.ink ?: Ink.Text,
                 onSelect = onNav,
                 modifier = Modifier.fillMaxWidth(),
+                onAgain = { again.launch { collapsing.show(); scroll.animateScrollTo(0) } },
             )
         }
         if (state.spaceDots) {

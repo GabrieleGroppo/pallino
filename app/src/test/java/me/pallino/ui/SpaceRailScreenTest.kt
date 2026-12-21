@@ -38,7 +38,7 @@ class SpaceRailScreenTest {
         }
     }
 
-    @Test fun theDotsPickTheSpaceOfTasksNotesAndFocusAcrossTabs() {
+    @Test fun theDotsPickTheSpaceOfTasksAndNotesAcrossTabs() {
         val data = TestData()
         val work = data.store.addSpace("Work", 0)
         data.store.addTask(Task(tid(0), sid(0), "Personal task", day = inDays(0)))
@@ -46,6 +46,7 @@ class SpaceRailScreenTest {
         data.store.addNote(Note(NoteId(""), sid(0), "Personal note", "Body"))
         data.store.addNote(Note(NoteId(""), work, "Work note", "Body"))
         data.store.spaceDots = true
+        data.store.navigation = TASKS_FIRST // with Focus in the bar
         data.store.selectSpaceScope(null)
         var tab by mutableStateOf(NavTab.Tasks)
         rule.setContent {
@@ -71,12 +72,15 @@ class SpaceRailScreenTest {
         rule.onAllNodesWithContentDescription("Personal note").assertCountEquals(0)
         rail().performSemanticsAction(SemanticsActions.OnClick)
         rule.onNodeWithContentDescription("Personal note").assertExists()
-        rule.onNodeWithText("Focus").performClick()
-        rule.onNodeWithText("Personal task").assertExists()
-        rule.onAllNodesWithText("Work task").assertCountEquals(0)
+        rule.onNodeWithText("Tasks").performClick()
         rail().performTouchInput { swipe(start = center.copy(y = 4f), end = center.copy(y = height - 4f), durationMillis = 500) }
         assertEquals(work, data.store.overviewSpace)
         rule.onNodeWithText("Work task").assertExists()
+        // Focus is free, for now: every space's tasks and no dots
+        rule.onNodeWithText("Focus").performClick()
+        rule.onNodeWithText("Personal task").assertExists()
+        rule.onNodeWithText("Work task").assertExists()
+        rule.onAllNodes(hasContentDescription("Space:", substring = true)).assertCountEquals(0)
     }
 
     @Test fun theDotsStayInThePlaceTheyHaveOnAddWhenTheTabChanges() {
@@ -96,7 +100,7 @@ class SpaceRailScreenTest {
         // the dots themselves: the overviews' pill is drawn around them
         val onAdd = rail().fetchSemanticsNode().boundsInRoot
         assertEquals(rule.onRoot().fetchSemanticsNode().boundsInRoot.center.y, onAdd.center.y, 0.5f)
-        for (overview in listOf(NavTab.Tasks, NavTab.Notes, NavTab.Focus)) {
+        for (overview in listOf(NavTab.Tasks, NavTab.Notes)) {
             tab = overview
             rule.waitForIdle()
             val there = rail().fetchSemanticsNode().boundsInRoot

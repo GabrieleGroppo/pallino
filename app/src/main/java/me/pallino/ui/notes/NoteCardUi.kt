@@ -24,7 +24,6 @@ data class NoteCardUi(
     /** Its name: never shown over its text, only where nothing is written yet, and to TalkBack. */
     val title: String,
     val type: NoteType,
-    val pinned: Boolean,
     val archived: Boolean,
     /** Its first blocks ([cardBlocks]): no line of only tags. A first heading leads the card, as the note has no title. */
     val blocks: List<Block> = emptyList(),
@@ -39,7 +38,7 @@ data class NoteCardUi(
 
 /** [n]'s card, from what its text gives ([NoteHeader]): the start of its text and its tags. */
 fun noteCardUi(n: NoteHeader): NoteCardUi = NoteCardUi(
-    id = n.id, space = n.space, project = n.projectId, title = n.title, type = n.type, pinned = n.pinned, archived = n.archived,
+    id = n.id, space = n.space, project = n.projectId, title = n.title, type = n.type, archived = n.archived,
     blocks = cardBlocks(n.preview, titleLine = null), links = noteReferences(n.preview).links, tags = n.filterTags,
     createdAt = n.createdAt,
 )

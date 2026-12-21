@@ -18,14 +18,14 @@ class NotesFiltersScreenTest {
 
     @Test fun filtersCombineFromTheSheetAndResetRestoresTheNotes() {
         val data = TestData()
-        data.store.addNote(Note(NoteId(""), sid(0), "Shopping", "- [ ] Milk", pinned = true))
+        data.store.addNote(Note(NoteId(""), sid(0), "Shopping", "- [ ] Milk\n#food"))
         data.store.addNote(Note(NoteId(""), sid(0), "Reading list", "- [ ] Book"))
         data.store.addNote(Note(NoteId(""), sid(0), "Thoughts", "Text"))
         rule.setContent { NotesScreen(data, onNav = {}, onOpenNote = {}) }
         rule.onNodeWithContentDescription("Filters").performClick()
         // every note is a note: no type to choose
         rule.onAllNodesWithContentDescription("Type: Text notes").assertCountEquals(0)
-        rule.onNodeWithContentDescription("Pinned: Pinned").performScrollTo().performClick()
+        rule.onNodeWithContentDescription("Tags: #food").performScrollTo().performClick()
         rule.onNodeWithText("Show 1 note").performClick()
         rule.onNodeWithContentDescription("Shopping").assertExists()
         rule.onAllNodesWithContentDescription("Reading list").assertCountEquals(0)
@@ -53,13 +53,13 @@ class NotesFiltersScreenTest {
         assertEquals(work, data.store.overviewSpace)
     }
 
-    @Test fun inNotesTheMenuPicksTheSpaceAndTheProjectNotChips() {
+    @Test fun inNotesThePathAndTheFoldersPickTheSpaceAndTheProjectNotChips() {
         val data = TestData()
         val work = data.store.addSpace("Work", 0)
         data.store.addProject(work, "Launch")
         data.store.selectSpaceScope(work)
         rule.setContent { NotesScreen(data, onNav = {}, onOpenNote = {}) }
-        rule.onNodeWithContentDescription("Menu: spaces and projects").assertExists()
+        rule.onNode(hasClickLabel("Go to folder")).assertExists()
         rule.onAllNodesWithContentDescription("Work, selected").assertCountEquals(0)
         rule.onAllNodesWithContentDescription("Launch").assertCountEquals(0)
         rule.onAllNodes(hasContentDescription("Space:", substring = true)).assertCountEquals(0)

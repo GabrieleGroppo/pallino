@@ -43,7 +43,6 @@ import me.pallino.data.settings.SavedNoteFilter
 import me.pallino.logic.NO_TAG
 import me.pallino.logic.NoteContent
 import me.pallino.logic.NoteFilters
-import me.pallino.logic.NotePin
 import me.pallino.ui.AppIcons
 import me.pallino.ui.theme.Ink
 
@@ -154,9 +153,8 @@ internal fun FilterNameDialog(title: String, name: String, taken: List<String>, 
     )
 }
 
-/** What a filter could be called, from what it lets through: "Pinned · #shopping". */
+/** What a filter could be called, from what it lets through: "#shopping · With unchecked items". */
 internal fun NoteFilters.suggestedName(): String = listOfNotNull(
-    pin.label.takeIf { pin != NotePin.Any },
     when (tag) {
         null -> null
         NO_TAG -> "No tags"

@@ -2,7 +2,6 @@ package me.pallino.data.settings
 
 import me.pallino.logic.NoteContent
 import me.pallino.logic.NoteFilters
-import me.pallino.logic.NotePin
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.UUID
@@ -31,26 +30,29 @@ data class SavedNoteFilters(val all: List<SavedNoteFilter> = emptyList()) {
     fun encode(): String = JSONArray(all.map { f -> encodeFilters(f.filters).put("id", f.id).put("name", f.name) }).toString()
 
     companion object {
-        /** What [encode] wrote; a filter that can't be read is left out, a choice this version doesn't know counts as any. */
+        /**
+         * What [encode] wrote; a filter that can't be read is left out, a choice this version doesn't know counts as any.
+         * One with nothing left to filter by (it was for pinned notes only) is left out too.
+         */
         fun read(text: String?): SavedNoteFilters = runCatching {
             val array = JSONArray(text.orEmpty())
             (0 until array.length()).mapNotNull(array::optJSONObject).fold(SavedNoteFilters()) { read, o ->
                 val filters = decodeFilters(o)
+                if (!filters.any) return@fold read
                 val id = o.optString("id").ifEmpty { UUID.randomUUID().toString() }
                 read.with(SavedNoteFilter(o.optString("name"), filters, id))
             }
         }.getOrDefault(SavedNoteFilters())
 
         /** [filters] without the project, as a filter is kept: a tag that is any is left out, "no tags" is an empty one. */
-        fun encodeFilters(filters: NoteFilters): JSONObject = JSONObject().put("pin", filters.pin.name)
+        fun encodeFilters(filters: NoteFilters): JSONObject = JSONObject()
             .putOpt("tag", filters.tag).put("content", filters.content.name)
 
         /**
          * What [encodeFilters] wrote; a choice this version doesn't know counts as any. The "kind" earlier versions wrote
-         * (text notes or bookmarks) isn't read: every note is a note.
+         * (text notes or bookmarks) and their "pin" aren't read: every note is a note, and none is pinned.
          */
         fun decodeFilters(o: JSONObject): NoteFilters = NoteFilters(
-            pin = NotePin.entries.firstOrNull { it.name == o.optString("pin") } ?: NotePin.Any,
             tag = if (o.has("tag")) o.optString("tag") else null,
             content = NoteContent.entries.firstOrNull { it.name == o.optString("content") } ?: NoteContent.Any,
         )

@@ -73,16 +73,4 @@ class NotesTogetherTest {
         c.notes.archive(notes.take(2), archived = false)
         assertTrue(c.notes.observeNotes().first().none { it.archived })
     }
-
-    @Test fun pinningTogetherLeavesTemplatesOut() = runBlocking {
-        val notes = fourNotes()
-        val template = c.notes.add(Note(NoteId.new(), space(), "Template", "Text", type = NoteType.Template))
-        c.notes.pin(notes.take(2) + template.id)
-        val all = c.notes.observeNotes().first().associateBy { it.id }
-        assertTrue(all.getValue(notes[0]).pinned && all.getValue(notes[1]).pinned)
-        assertFalse(all.getValue(notes[2]).pinned)
-        assertFalse(all.getValue(template.id).pinned)
-        c.notes.pin(notes.take(2), pinned = false)
-        assertTrue(c.notes.observeNotes().first().none { it.pinned })
-    }
 }

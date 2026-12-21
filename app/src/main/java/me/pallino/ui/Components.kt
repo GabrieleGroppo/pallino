@@ -163,26 +163,31 @@ fun Pill(
 typealias NavTab = NavDestination
 
 internal fun navigationIcon(destination: NavTab, selected: Boolean = false): ImageVector = when (destination) {
+    NavTab.Home -> AppIcons.Home
     NavTab.Focus -> if (selected) AppIcons.FocusChosen else AppIcons.Focus
     NavTab.Timeline -> AppIcons.Timeline
     NavTab.Tasks -> AppIcons.ListCheck
     NavTab.Notes -> AppIcons.NoteDoc
+    NavTab.Spaces -> AppIcons.Layers
+    NavTab.Profile -> AppIcons.Person
 }
 
 /**
- * One renderer for all primary destinations, in the user's chosen order and visibility: Material 3's short navigation
+ * One renderer for the places the user pinned, in their order: Material 3's short navigation
  * bar, docked along the bottom in the page's colour ([Ink.Surface]), the tab shown in a pill of [activeBg]. It is
- * [me.pallino.ui.menu.NavBarHeight] tall, so what sits above it (the +) keeps clear of it.
+ * [NavBarHeight] tall, so what sits above it (the +) keeps clear of it.
  */
 @Composable
 fun BottomNav(
-    /** The tab shown, or null on a page that isn't one of them (Search). */
+    /** The place shown, whether the bar has it or not. */
     selected: NavTab?,
     activeBg: Color,
     activeFg: Color,
     onSelect: (NavTab) -> Unit,
     modifier: Modifier = Modifier,
     preferences: NavigationPreferences = NavigationPreferences(),
+    /** A tap on the place shown: up to the start of the page, and from there out of the folder it is in. */
+    onAgain: () -> Unit = {},
 ) {
     // Phones: the tabs share the width, icon over label. Wider screens (tablets, foldables open): grouped in the
     // middle, icon beside label, as Material asks of the short bar.
@@ -198,7 +203,7 @@ fun BottomNav(
                 val on = selected == tab
                 ShortNavigationBarItem(
                     selected = on,
-                    onClick = { if (!on) onSelect(tab) },
+                    onClick = { if (on) onAgain() else onSelect(tab) },
                     icon = { Icon(navigationIcon(tab, on), null, modifier = Modifier.size(24.dp)) },
                     label = { Text(tab.label, fontSize = 12.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium, maxLines = 1) },
                     iconPosition = if (wide) NavigationItemIconPosition.Start else NavigationItemIconPosition.Top,
@@ -214,6 +219,9 @@ fun BottomNav(
         }
     }
 }
+
+/** The height of the navigation bar (Material 3's short bar), above the phone's own bar: the + goes above it. */
+val NavBarHeight = 64.dp
 
 /** The corners of [pageSheet]. */
 val PageSheetShape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp)
