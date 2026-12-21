@@ -19,6 +19,8 @@ Tests, docs, refactors and CI get no line.
 
 ## [Unreleased]
 
+## [0.20.0] - 2026-12-21
+
 ### Added
 
 - The release stack serves pallino-web `77d114c`. In the web app **Tidy** runs on Google or on Mistral: *Profile → AI →
