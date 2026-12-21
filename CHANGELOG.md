@@ -63,7 +63,7 @@ Tests, docs, refactors and CI get no line.
 - A pull down at the top of a page opens the path instead of Search, with no keyboard until its field is tapped. It can
   still be turned off in Profile → Navigation.
 - A tap on the tab shown goes back to the top of the page and, in Tasks and Notes, from there out of the space or project.
-- The order of the spaces changes on Spaces, no longer with arrows in Profile.
+- The spaces are on Spaces (`~/spaces`), no longer in Profile too: their order, their settings (the gear) and New space.
 - Tidy now uses the same rules as the optional Kotlin engine on the web to compare the AI answer with what you wrote and rebuild the editable preview in Add.
 
 ### Fixed

@@ -205,7 +205,7 @@ private fun FocusList(
                 }
             }
             Text(
-                "The ranking weighs priority, due dates, deadlines, who the task is assigned to and each space's prompt (Profile → a space).",
+                "The ranking weighs priority, due dates, deadlines, who the task is assigned to and each space's prompt (Spaces → its settings).",
                 color = Ink.Faint, fontSize = 12.sp, lineHeight = 17.sp,
                 modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 24.dp),
             )

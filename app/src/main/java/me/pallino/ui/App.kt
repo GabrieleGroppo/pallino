@@ -370,9 +370,8 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
         }
     }
 
-    fun openSpaceSettings(id: me.pallino.data.SpaceId, from: Screen) {
+    fun openSpaceSettings(id: me.pallino.data.SpaceId) {
         openSpace = id
-        navigation.spaceBack = from
         screen = Screen.Space
     }
 
@@ -519,7 +518,7 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
             Screen.Tasks -> if (tasksNoteFilter != null) screen = Screen.Note.also { tasksNoteFilter = null } else screen = navigation.home
             // Add goes back to where its + was
             Screen.Capture -> if (capture.fromOutside) leaveAdd() else screen = addBack
-            Screen.Space -> screen = navigation.spaceBack
+            Screen.Space -> screen = Screen.Spaces
             Screen.Account, Screen.Keys -> screen = Screen.Profile
             Screen.Spaces -> screen = Screen.Home
             Screen.Archive, Screen.Templates -> screen = Screen.Notes
@@ -622,9 +621,9 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
                     SpacesScreen(
                         workspace(Screen.Spaces), home.navigation, onNav = ::nav,
                         onMove = { from, to -> sideMenuModel.onAction(SideMenuAction.Moved(from, to)) },
-                        onOpenSettings = { openSpaceSettings(it, Screen.Spaces) },
+                        onOpenSettings = { openSpaceSettings(it) },
                         onNewSpace = {
-                            if (folders.spaces.size >= MAX_SPACES) toaster.show(SPACES_FULL) else openSpaceSettings(NEW_SPACE, Screen.Spaces)
+                            if (folders.spaces.size >= MAX_SPACES) toaster.show(SPACES_FULL) else openSpaceSettings(NEW_SPACE)
                         },
                     )
                 }
@@ -658,7 +657,6 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
                     // no link yet: the dialog asks for one
                     onJoinSpace = { container.openedInvite.value = "" },
                     onBack = { screen = navigation.home },
-                    onOpenSpace = { openSpaceSettings(it, Screen.Profile) },
                     onOpenAccount = { screen = Screen.Account },
                     onOpenKeys = { screen = Screen.Keys },
                 )
@@ -672,7 +670,7 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
                 )
                 Screen.Space -> SpaceRoute(
                     factory = SpaceViewModel.factory(container, openSpace), spaceId = openSpace,
-                    onBack = { screen = navigation.spaceBack },
+                    onBack = { screen = Screen.Spaces },
                     onCreated = { openSpace = it },
                 )
                 Screen.Focus -> FocusRoute(

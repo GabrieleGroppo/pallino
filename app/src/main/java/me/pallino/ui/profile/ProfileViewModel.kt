@@ -26,7 +26,6 @@ import me.pallino.data.notes.NoteRepository
 import me.pallino.data.projects.ProjectRepository
 import me.pallino.data.settings.AppSettings
 import me.pallino.data.settings.SettingsRepository
-import me.pallino.data.spaces.MAX_SPACES
 import me.pallino.data.spaces.SpaceRepository
 import me.pallino.data.tasks.TaskRepository
 import me.pallino.data.transfer.TransferRepository
@@ -68,16 +67,10 @@ import me.pallino.data.calendar.PhoneCalendar
 /** A backup picked, waiting to be confirmed: added to what is here, or (an automatic one, [restoring]) replacing it. */
 data class PendingBackup(val contents: Backup.Contents, val restoring: Boolean)
 
-/** What a space holds, for its row in Profile. */
-data class SpaceCounts(val openTasks: Int = 0, val notes: Int = 0, val projects: Int = 0)
-
 data class ProfileUiState(
     val isLoading: Boolean = true,
     val settings: AppSettings = AppSettings(),
     val spaces: List<Space> = emptyList(),
-    /** Under [MAX_SPACES]: New space can make one. */
-    val canAddSpace: Boolean = true,
-    val counts: Map<me.pallino.data.SpaceId, SpaceCounts> = emptyMap(),
     val openTasks: Int = 0,
     val doneTasks: Int = 0,
     val notes: Int = 0,
@@ -131,7 +124,7 @@ sealed interface ProfileAction {
     data object CalendarAccessChecked : ProfileAction
 }
 
-/** Profile: who the user is, the numbers, the spaces, the preferences and the data on this phone. */
+/** Profile: who the user is, the numbers, the preferences and the data on this phone. */
 class ProfileViewModel(
     private val tasks: TaskRepository,
     private val notes: NoteRepository,
@@ -201,10 +194,7 @@ class ProfileViewModel(
         val p = here.pending
         latest = l
         ProfileUiState(
-            isLoading = false, settings = s, spaces = l.spaces, canAddSpace = l.spaces.size < MAX_SPACES,
-            counts = l.spaces.associate { sp ->
-                sp.id to SpaceCounts(l.tasks.count { it.space == sp.id && !it.done }, l.notes.count { it.space == sp.id }, l.projects.count { it.space == sp.id })
-            },
+            isLoading = false, settings = s, spaces = l.spaces,
             openTasks = l.tasks.count { !it.done }, doneTasks = l.tasks.count { it.done }, notes = l.notes.size,
             trash = t, pendingBackup = p, cloud = cloud, refused = if (cloud is CloudAccount.SignedIn) refused else emptyList(),
             sharingAvailable = offered.sharing, picturesAvailable = offered.pictures, picturesInAdvance = offered.picturesInAdvance,
