@@ -19,6 +19,8 @@ Tests, docs, refactors and CI get no line.
 
 ## [Unreleased]
 
+## [0.21.0] - 2026-12-22
+
 ### Added
 
 - The release stack serves pallino-web `b07e168`. In a note **/** opens the list of blocks (headings, lists, formula,
