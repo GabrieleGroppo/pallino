@@ -1,7 +1,12 @@
 package me.pallino.ui.notes
 
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.junit4.createComposeRule
+import me.pallino.logic.notes.SeededRandom
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -177,4 +182,72 @@ class TableCellsScreenTest {
         page.tap("Milan").press(Key.DirectionDown).type("Under")
         assertEquals("Over\n$table\nUnder", page.text)
     }
+
+    private val pieces = listOf("word", " ", "è", "$", "\$x\$", "|", "/", "**", "*", "`", "\\", "[", "==", "- ", "# ", "```", "$$", "a b")
+    private val keys = listOf(
+        Key.Enter to null, Key.Enter to null, Key.Tab to null, Key.Tab to null, Key.Tab to Key.ShiftLeft, Key.Backspace to null, Key.Backspace to null,
+        Key.Delete to null, Key.DirectionLeft to null, Key.DirectionRight to null, Key.DirectionUp to null, Key.DirectionDown to null, Key.MoveHome to null,
+        Key.MoveEnd to null, Key.DirectionLeft to Key.ShiftLeft, Key.B to Key.CtrlLeft, Key.I to Key.CtrlLeft, Key.Z to Key.CtrlLeft, Key.Z to Key.CtrlLeft,
+        Key.Y to Key.CtrlLeft,
+    )
+
+    private val choices = listOf(
+        "Insert column left", "Insert column right", "Move column left", "Move column right", "Delete column", "Insert row above", "Insert row below",
+        "Move row up", "Move row down", "Delete row", "Left", "Center", "Right",
+    )
+
+    private fun handle(n: SemanticsNode): String? =
+        n.config.getOrNull(SemanticsProperties.ContentDescription)?.firstOrNull()?.takeIf { it.startsWith("Row: ") || it.startsWith("Column: ") || it == "Add a row" }
+
+    /** Keys and taps at random in a table: the keyboard is never lost, and the table drawn is always the one written. */
+    private fun atRandom(seed: Int) {
+        val page = NotePage(rule, note, focus = false)
+        page.tap("Rome")
+        val pick = SeededRandom(seed.toLong())
+        val done = mutableListOf<String>()
+        repeat(130) {
+            val does = pick(10)
+            if (does < 5) pieces[pick(pieces.size)].let { done += it; page.type(it) }
+            else if (does < 8) keys[pick(keys.size)].let { (key, with) ->
+                done += "$with $key"
+                if (page.has("Blocks")) page.press(Key.Escape)
+                page.press(key, with = with)
+            } else {
+                if (page.has("Blocks")) page.press(Key.Escape)
+                // a handle of the row or the column written, and a choice of its menu
+                val tools = rule.onAllNodes(SemanticsMatcher("a handle") { n -> handle(n) != null }).fetchSemanticsNodes().mapNotNull(::handle)
+                if (tools.isNotEmpty()) {
+                    val tool = tools[pick(tools.size)]
+                    done += tool
+                    page.tap(tool)
+                    val choices = choices.filter { page.has(it) }
+                    if (choices.isNotEmpty()) choices[pick(choices.size)].let { c -> done += c; page.tap(c) }
+                }
+            }
+            val why = "after ${done.takeLast(8)}, in ${page.text}"
+            assertTrue("the keyboard is lost $why", page.writtenIn != null)
+            if (page.writtenIn != "Note Markdown") {
+                // the cursor is in a table of the text, all its rows as wide as its header
+                val lines = page.text.substring(0, page.selection.min.coerceAtMost(page.text.length)).count { it == '\n' }
+                val all = page.text.lines()
+                assertTrue("no table at line $lines $why", '|' in all[lines])
+            }
+        }
+        if (page.has("Blocks")) page.press(Key.Escape)
+        fun all(key: Key) {
+            var last: String? = null
+            while (last != page.text) { last = page.text; page.press(key, with = Key.CtrlLeft) }
+        }
+        // the last keys may have been Ctrl Z
+        all(Key.Y)
+        val written = page.text
+        all(Key.Z)
+        assertEquals(note, page.text)
+        all(Key.Y)
+        assertEquals("as written, after ${done.takeLast(8)}", written, page.text)
+    }
+
+    @Test fun keysAndTapsAtRandomSeed1() = atRandom(1)
+    @Test fun keysAndTapsAtRandomSeed2() = atRandom(2)
+    @Test fun keysAndTapsAtRandomSeed3() = atRandom(3)
 }

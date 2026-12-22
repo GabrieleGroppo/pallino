@@ -29,7 +29,8 @@ Tests, docs, refactors and CI get no line.
 - Pictures in Live can be selected and resized with their handle; their width is kept in the note.
 - Tidy Markdown, in the menu of a note open for writing, puts its Markdown in order with AI in the cloud (Google or Mistral,
   with your key). The words stay the same: an answer that changes them is refused. Undo takes it back in one step.
-- With a keyboard, Ctrl Z, Y, B, I and U work while writing a note, and the arrows and Tab go through a table's cells.
+- With a keyboard, Ctrl Z, Y, B, I and U work while writing a note, Tab and Shift Tab move lines further in or out, and the
+  arrows and Tab go through a table's cells.
 
 ### Changed
 

@@ -74,12 +74,18 @@ internal class EditHistory(
     }
 
     private fun move(from: ArrayDeque<Kept>, to: ArrayDeque<Kept>, current: TextFieldValue): TextFieldValue? {
-        val kept = from.removeLastOrNull() ?: return null
-        to.addLast(Kept(current, joins.size))
+        var next: TextFieldValue? = null
+        while (next == null) {
+            val kept = from.removeLastOrNull() ?: break
+            // only now, for the one step asked: the changes made elsewhere since
+            next = joins.drop(kept.joins).fold(kept.value) { v, (was, now) -> v.become(mergeText(was, v.text, now)) }
+                // letters typed and taken back at once: a step that changes nothing is gone past
+                .takeIf { it.text != current.text }
+        }
+        if (next != null) to.addLast(Kept(current, joins.size))
         typing = false
         update()
-        // only now, for the one step asked: the changes made elsewhere since
-        return joins.drop(kept.joins).fold(kept.value) { v, (was, now) -> v.become(mergeText(was, v.text, now)) }
+        return next
     }
 
     private fun update() {

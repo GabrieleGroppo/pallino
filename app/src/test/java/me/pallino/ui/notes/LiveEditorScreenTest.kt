@@ -170,6 +170,17 @@ class LiveEditorScreenTest {
         assertEquals("Some **bold** words\n\nand more", page.shown)
     }
 
+    @Test fun tabPutsTheLinesFurtherInAndShiftTabOut() {
+        val page = NotePage(rule, "- one\n- two\nwords")
+        page.cursorAfter("two").press(Key.Tab)
+        assertEquals("- one\n  - two\nwords", page.text)
+        page.type("!").press(Key.Tab, with = Key.ShiftLeft)
+        assertEquals("- one\n- two!\nwords", page.text)
+        // with nothing to take away, the keyboard stays in the text
+        page.cursorAfter("words").press(Key.Tab, with = Key.ShiftLeft).type(".")
+        assertEquals("- one\n- two!\nwords.", page.text)
+    }
+
     @Test fun aBoxTickedLeavesTheCursorWhereItWas() {
         val page = NotePage(rule, "- [ ] Bread\n- [ ] Tea\n\nWords")
         page.cursorAfter("Words")

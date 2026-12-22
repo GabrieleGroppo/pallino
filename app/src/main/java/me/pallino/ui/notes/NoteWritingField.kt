@@ -400,6 +400,11 @@ internal fun NoteWritingField(
             }
             return true
         }
+        // the lines further in or out, as on the web: the keyboard doesn't leave the text
+        if (e.key == Key.Tab && !e.isAltPressed && onCommand != null) {
+            onCommand(FormatCommand.Indent(more = !e.isShiftPressed))
+            return true
+        }
         // a selected picture is gone past in one step
         val p = liveNow?.pictureSelected(latest.selection.min, latest.selection.max) ?: return false
         when (e.key) {

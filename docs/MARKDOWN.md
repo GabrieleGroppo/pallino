@@ -27,7 +27,8 @@ sintassi va in [FEATURES.md](FEATURES.md) (riga "Note in Markdown").
   Coil, backup/`.pallino`, pulizia delle immagini non più usate), sync più avanti. Fino ad allora `![alt](url)` si
   mostra come link "alt".
 - **Maniglie a 6 puntini nell'editor di testo: no.** Servirebbe un campo per riga: si perdono la selezione su più
-  righe, l'undo unico e il comportamento di Gboard; le liste le hanno già (`ListEditor`).
+  righe, l'undo unico e il comportamento di Gboard; le liste le hanno nel
+  pannello di *Manage list*, dal menu *Lists* della barra (`ListEditor`).
 - **Esclusi apposta**: titoli Setext (`Titolo` + `===`/`---` sotto: mentre si scrive, `---` trasformerebbe la riga
   sopra; `---` resta una linea), codice rientrato di 4 spazi (si confonde con i sotto-elementi; solo blocchi
   ```` ``` ````), HTML (resta testo, tranne i commenti), unione delle righe in paragrafi (in Pallino ogni riga resta
