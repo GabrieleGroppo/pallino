@@ -10,6 +10,7 @@ import { WRAP_MARKS, wrapSelection } from '$lib/logic/notes/wrapMarks';
 import { dollarTyped, emptyDollars, priceDollar } from '$lib/logic/notes/dollars';
 import { emptyItemStart, isDoneLastLine } from '$lib/logic/notes/noteLists';
 import { pastedBlock, pastedInCode } from '$lib/logic/notes/pasteCode';
+import { calloutMarks, calloutsOn } from '$lib/logic/notes/calloutOff';
 import { fencedLines, fencesIn } from '$lib/logic/notes/markdownBlocks';
 import { isLettered, letterLineRe } from '$lib/logic/notes/letteredLists';
 import { nextItem, pictureInList } from '$lib/logic/notes/pictureIndent';
@@ -21,6 +22,7 @@ import { cellInSight, inCells, inTable, tableMenus, underLast, underTable, write
 import type { ContextMenuState } from '$lib/ui/components/ContextMenu.svelte';
 import { slashMenu, type SlashAction } from './slashMenu';
 import { codeInMarkdown } from './codeLook';
+import { blockMenu, deletePicked } from './blockPick';
 import { fenceAround, indentLines, lineInCode, quotesRe } from './indent';
 import { steadyScroll } from './steady';
 import { textOf } from './docText';
@@ -237,13 +239,58 @@ export interface FormatState {
 	line: LineKind;
 	marks: Mark[];
 	listTools?: boolean;
+	/** In a callout, that can be taken off. */
+	callout?: boolean;
 }
-
 
 /** Whether line [n] (from 1) is an item of a list with letters, in a quote or a callout too. */
 function letteredAt(state: EditorState, n: number): boolean {
 	const words = (i: number) => state.doc.line(i + 1).text.replace(quotesRe, '');
 	return letterLineRe.test(words(n - 1)) && isLettered(words, n - 1);
+}
+
+/** The lines the selection is on, from 1: one that ends at the start of a line doesn't take that line. */
+function linesOver(state: EditorState) {
+	const { from, to } = state.selection.main;
+	return { first: state.doc.lineAt(from), last: state.doc.lineAt(to > from && to === state.doc.lineAt(to).from ? to - 1 : to) };
+}
+
+/** The callouts the selection is on: their lines, from 0. The whole note is read to leave out one written as code. */
+function calloutsOver(state: EditorState) {
+	const near = calloutsNear(state);
+	if (near.length === 0) return near;
+	const code = fencedLines(state.doc.toString(), true);
+	return near.filter((box) => !code.has(box.from));
+}
+
+/** The same, read only where the selection is: at each key. */
+function calloutsNear(state: EditorState) {
+	const { doc } = state;
+	const { first, last } = linesOver(state);
+	return calloutsOn((n) => doc.line(n + 1).text, doc.lines, first.number - 1, last.number - 1);
+}
+
+/**
+ * The callouts [command] takes off: "Callout" and "Quote" those the selection is on, "Text" too unless it has something
+ * else to take off first (a heading, an item). The ">" and the "[!NOTE]" go together. Null when there is none to take off.
+ */
+function calloutsOff(state: EditorState, command: FormatCommand): TransactionSpec | null {
+	const text = 'line' in command && command.line === 'text';
+	if (!text && !('line' in command && command.line === 'quote') && !('block' in command && command.block === 'callout')) return null;
+	const boxes = calloutsOver(state);
+	if (boxes.length === 0) return null;
+	const { doc } = state;
+	const { first, last } = linesOver(state);
+	if (text && !boxes.some((b) => b.from >= first.number - 1)) {
+		for (let n = first.number; n <= last.number; n++) if (!['quote', 'text'].includes(lineKind(doc.line(n).text, letteredAt(state, n)))) return null;
+	}
+	return {
+		changes: boxes.flatMap((box) => {
+			const start = doc.line(box.from + 1).from;
+			return calloutMarks(doc.sliceString(start, doc.line(box.to + 1).to)).map(({ from, to }) => ({ from: start + from, to: start + to }));
+		}),
+		scrollIntoView: true, userEvent: 'input', annotations: isolateHistory.of('full')
+	};
 }
 
 function formatState(view: EditorView): FormatState {
@@ -252,7 +299,7 @@ function formatState(view: EditorView): FormatState {
 	const line = doc.lineAt(from);
 	// Avoid parsing a whole pasted blob on every keystroke.
 	const marks = line.length > 4000 ? [] : marksAt(line.text, from - line.from, Math.min(to, line.to) - line.from);
-	return { line: lineKind(line.length > 4000 ? line.text.slice(0, 40) : line.text, letteredAt(view.state, line.number)), marks, listTools: !!editableList(view) };
+	return { line: lineKind(line.length > 4000 ? line.text.slice(0, 40) : line.text, letteredAt(view.state, line.number)), marks, listTools: !!editableList(view), callout: calloutsNear(view.state).length > 0 };
 }
 
 /** Keep the selection (including its direction) or select the word directly under the pointer. */
@@ -294,7 +341,11 @@ function format(view: EditorView, command: FormatCommand): boolean {
 		if ((command.do === 'indent' || command.do === 'outdent') && inTable(view.state)) return true;
 		if (command.do !== 'link') return { indent: () => indentLines(view, true), outdent: () => indentLines(view, false), undo, redo }[command.do](view);
 	}
-	if ('do' in command || 'mark' in command) view.dispatch(blockSpec(view.state, command));
+	const off = calloutsOff(view.state, command);
+	// "Text" is text too, in the same step: no heading, no item
+	if (off && 'line' in command && command.line === 'text') view.dispatch(view.state.update(off, { ...blockSpec(view.state.update(off).state, command), sequential: true }));
+	else if (off) view.dispatch(off);
+	else if ('do' in command || 'mark' in command) view.dispatch(blockSpec(view.state, command));
 	else {
 		// in a table's cell a line is no heading or list, and a block goes under the table
 		const under = underTable(view.state);
@@ -307,15 +358,13 @@ function format(view: EditorView, command: FormatCommand): boolean {
 /** What [command] (a mark, a line, a block, or a link) changes in [state], where its selection is. */
 function blockSpec(state: EditorState, command: FormatCommand): TransactionSpec {
 	const { from, to } = state.selection.main;
-	const first = state.doc.lineAt(from);
-	// a selection that ends at the start of a line doesn't take that line
-	const last = state.doc.lineAt(to > from && to === state.doc.lineAt(to).from ? to - 1 : to);
+	const { first, last } = linesOver(state);
 	const text = state.doc.sliceString(first.from, last.to);
 	const a = from - first.from;
 	const b = Math.min(to, last.to) - first.from;
 	let edit: TextEdit;
 	if ('mark' in command) edit = toggleMark(text, a, b, command.mark);
-	else if ('line' in command) edit = toggleLines(text, a, b, command.line, (i) => letteredAt(state, first.number + i));
+	else if ('line' in command) edit = toggleLines(text, a, b, command.line, (i) => letteredAt(state, first.number + i), calloutsOver(state).length > 0);
 	else if ('block' in command || 'insert' in command) {
 		const before = first.number > 1 ? state.doc.line(first.number - 1).text : null;
 		const after = last.number < state.doc.lines ? state.doc.line(last.number + 1).text : null;
@@ -614,6 +663,20 @@ export function createEditor(
 		formatMenu.open(point, formatState(view));
 		return true;
 	}
+	/** The menu of the block selected by its handle: what can be done to it whole. */
+	function showBlockMenu(view: EditorView, at: { x: number; y: number }) {
+		const { callout } = formatState(view);
+		const alone = isPictureSelection(view.state) || underTable(view.state) != null;
+		formatMenu?.show({
+			...at,
+			label: 'Block',
+			items: [
+				...(callout || !alone ? [{ label: callout ? 'Remove callout' : 'Callout', icon: 'info', onclick: () => void (format(view, { block: 'callout' }), view.focus()) }, { kind: 'rule' as const }] : []),
+				{ label: 'Copy', icon: 'copy', hint: 'Ctrl C', onclick: () => void (view.focus(), document.execCommand('copy')) },
+				{ label: 'Delete', icon: 'trash', hint: 'Del', danger: true, onclick: () => void (deletePicked(view), view.focus()) }
+			]
+		});
+	}
 	/** Set once the editor is there (see offTheEnd). */
 	let leaveEnd = () => {};
 	const view: EditorView = new EditorView({
@@ -639,7 +702,7 @@ export function createEditor(
 				// before Live's, which puts the ">" of a callout on the lines
 				indentPasted,
 				look.of(lookOf(live)),
-				...(formatMenu ? [tableMenus.of(formatMenu)] : []),
+				...(formatMenu ? [tableMenus.of(formatMenu), blockMenu.of(showBlockMenu)] : []),
 				wrapOnType,
 				dollarsPut,
 				dollarOnType,

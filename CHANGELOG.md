@@ -34,6 +34,7 @@
 - Un’immagine può stare sotto una voce di un elenco: aggiunta mentre scrivi la voce ci va da sola, **Tab** e **Shift Tab** la spostano.
 - Elenchi con le lettere: `a.` o `a)` all’inizio di una riga, *Lettered list* nella barra o in **/**. **Invio** continua con la lettera dopo, e le lettere si aggiornano come i numeri.
 - Una nota con immagini si salva in uno zip con le sue immagini nella cartella `img`, collegate dal Markdown; le immagini che questo computer non ha vengono scaricate da Pallino Cloud. Vale anche per l’export di tutte le note.
+- Un clic sulla maniglia di un blocco lo seleziona, con il contorno come un’immagine, e apre il suo menu: *Callout* o *Remove callout*, *Copy*, *Delete*. **Esc** lascia il blocco, **Invio** scrive alla sua fine.
 
 ### Changed
 
@@ -74,6 +75,7 @@
 
 ### Fixed
 
+- Togliere un callout toglie anche `[!NOTE]`: un titolo scritto da te resta come riga di testo. Vale per *Remove callout*, *Quote* e *Text*, dal testo selezionato o con il cursore nel callout. Un titolo o un elenco chiesti in un callout non toccano più la sua prima riga.
 - Scorrendo una nota con blocchi di codice, soprattutto in fondo alla pagina, il testo non trema e non salta più.
 - Nei callout funzionano anche codice, elenchi rientrati, tabelle e formule, e **/** e la barra mettono i blocchi dentro il callout invece che sotto.
 - In un callout o in una citazione **Tab** e **Shift Tab** spostano il testo e non più il `>`; mentre scrivi, tutti i `>` stanno sul bordo sinistro, anche accanto al codice.

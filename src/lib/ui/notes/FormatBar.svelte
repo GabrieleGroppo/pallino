@@ -64,7 +64,7 @@
 		],
 		marks: [styleChoice('highlight'), styleChoice('underline'), styleChoice('strike'), styleChoice('code')],
 		more: [
-			{ label: 'Callout', icon: 'info', hint: '> [!NOTE]', command: { block: 'callout' } },
+			{ label: now.callout ? 'Remove callout' : 'Callout', icon: 'info', hint: '> [!NOTE]', command: { block: 'callout' }, on: now.callout },
 			{ label: 'Quote', icon: 'quote', hint: '>', command: { line: 'quote' }, on: now.line === 'quote' },
 			{ label: 'Line', icon: 'rule', hint: '---', command: { block: 'rule' } },
 			{ label: 'Table', icon: 'table', command: { block: 'table' } },

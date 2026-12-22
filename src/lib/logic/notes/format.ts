@@ -202,12 +202,13 @@ const START: Partial<Record<LineKind, string>> = { h1: '# ', h2: '## ', h3: '###
 /**
  * The lines of [text] (whole ones) as [kind], or plain again when they all are it already. The empty ones between them
  * stay empty; a line alone takes it even so. The words selected stay selected. [lettered] tells which of them (from 0)
- * are of a list with letters.
+ * are of a list with letters; in a [callout] they stay in it, and its first line stays what it is.
  */
-export function toggleLines(text: string, from: number, to: number, kind: LineKind, lettered: (i: number) => boolean = () => false): TextEdit {
+export function toggleLines(text: string, from: number, to: number, kind: LineKind, lettered: (i: number) => boolean = () => false, callout = false): TextEdit {
 	const lines = text.split('\n');
 	const parts = lines.map((l, i) => partsOf(l, lettered(i)));
-	const full = lines.map((_, i) => i).filter((i) => lines[i].trim() !== '');
+	const head = (line: string) => callout && calloutHeadRe.test(line);
+	const full = lines.map((_, i) => i).filter((i) => lines[i].trim() !== '' && !head(lines[i]));
 	const each = full.length > 0 ? full : [...lines.keys()];
 	const is = (i: number) => (kind === 'quote' ? parts[i].quote !== '' : lineKind(lines[i], lettered(i)) === kind);
 	const off = kind !== 'text' && each.every(is);
@@ -218,7 +219,7 @@ export function toggleLines(text: string, from: number, to: number, kind: LineKi
 	let newAt = 0;
 	const out = lines.map((line, i) => {
 		const p = parts[i];
-		const skip = line.trim() === '' && full.length > 0 && kind !== 'quote';
+		const skip = head(line) || (line.trim() === '' && full.length > 0 && kind !== 'quote');
 		let quote = p.quote;
 		let indent = p.indent;
 		let mark = p.mark;
@@ -226,7 +227,7 @@ export function toggleLines(text: string, from: number, to: number, kind: LineKi
 			if (kind === 'quote') quote = off ? '' : quote || '> ';
 			else if (off || kind === 'text') {
 				mark = '';
-				if (kind === 'text') quote = '';
+				if (kind === 'text' && !callout) quote = '';
 				if (!/^[-*+\da-z]/.test(p.mark)) indent = '';
 			} else if (kind === 'number') mark = `${++number}. `;
 			else if (kind === 'letter') mark = `${letterOf(++number)}. `;

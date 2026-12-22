@@ -25,6 +25,7 @@ import { colourCode, languageCame, languages } from './codeLook';
 import { hasLanguage } from './codeLanguages';
 import { build as buildInline } from './Inline.svelte';
 import { drawFormula } from './math';
+import { pickedBlock } from './blockPick';
 import { remeasure } from './steady';
 import { TableWidget, enterTable, inCells, tables } from './tables';
 import { textOf } from './docText';
@@ -139,7 +140,8 @@ const reveal = StateField.define<{ held: boolean; line: number | null }>({
 		const state = tr.state;
 		const sel = state.selection.main;
 		let line = previous.line;
-		if (!writable(state) || !state.field(focusField)) line = null;
+		// a block selected as a whole stays drawn
+		if (!writable(state) || !state.field(focusField) || state.field(pickedBlock, false)) line = null;
 		else if (tr.docChanged || (!held && sel.empty)) line = state.doc.lineAt(sel.head).number - 1;
 		else if (!held) {
 			// words selected in one paragraph show its marks; a selection of more leaves the lines as they are, and a

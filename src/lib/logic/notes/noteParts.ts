@@ -66,3 +66,14 @@ export function moveParts(text: string, parts: NotePart[], first: number, last: 
 	const start = up ? from : to - (parts[last].to - parts[first].from);
 	return { changes: { from, to, insert }, start };
 }
+
+/** [part] taken away with the empty lines on the side that has fewer, so that what is around it stays as far apart. */
+export function withoutPart(text: string, part: NotePart) {
+	const before = text.slice(0, part.from).trimEnd().length;
+	const gap = /^\s*(?:\n|$)/u.exec(text.slice(part.to))?.[0].length ?? 0;
+	const lines = (from: number, to: number) => text.slice(from, to).split('\n').length;
+	const cut = part.to + gap === text.length || (before > 0 && lines(before, part.from) < lines(part.to, part.to + gap))
+		? { from: before, to: part.to + gap === text.length ? text.length : part.to }
+		: { from: part.from, to: part.to + gap };
+	return { changes: cut, selection: { anchor: cut.from } };
+}

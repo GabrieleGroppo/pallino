@@ -2,13 +2,20 @@ import { isolateHistory } from '@codemirror/commands';
 import { EditorView, ViewPlugin, type ViewUpdate } from '@codemirror/view';
 import { moveParts, noteParts, type NotePart } from '$lib/logic/notes/noteParts';
 import { PHONE_QUERY } from '$lib/ui/phone.svelte';
+import { blockMenu, blockPick, pickBlock } from './blockPick';
 
 interface Range {
 	first: number;
 	last: number;
 }
 
-/** One floating handle outside contentDOM. It never changes line widths, the selection, or the clipboard. */
+/** How far the pointer goes, in pixels, before a press on the handle is a drag. */
+const DRAG = 4;
+
+/**
+ * One floating handle outside contentDOM, that never changes line widths or the clipboard. Dragged it moves its block; a
+ * click selects it, with its menu (blockPick.ts).
+ */
 class MoveHandle {
 	private readonly phone = matchMedia(PHONE_QUERY);
 	private readonly scroller: HTMLElement;
@@ -29,7 +36,7 @@ class MoveHandle {
 		this.handle.className = 'cm-moveHandle';
 		this.handle.type = 'button';
 		this.handle.tabIndex = -1;
-		this.handle.title = 'Drag to move text';
+		this.handle.title = 'Drag to move, click to select';
 		this.handle.setAttribute('aria-label', 'Move text');
 		this.shade.className = 'cm-moveSource';
 		this.line.className = 'cm-moveLine';
@@ -84,6 +91,7 @@ class MoveHandle {
 	private move = (e: PointerEvent) => {
 		if (this.pointer != null) {
 			if (e.pointerId === this.pointer) {
+				if (this.target < 0 && Math.hypot(e.clientX - this.x, e.clientY - this.y) < DRAG) return;
 				this.x = e.clientX;
 				this.y = e.clientY;
 				this.aim();
@@ -101,7 +109,7 @@ class MoveHandle {
 		// Lazy, once per document version. Typing alone never scans the note.
 		const parts = this.parts ??= noteParts(this.view.state.doc.toString());
 		const index = parts.findIndex((part) => part.to >= block.from);
-		if (parts.length < 2 || index < 0 || parts[index].from > block.to) return this.hide();
+		if (index < 0 || parts[index].from > block.to) return this.hide();
 		const selection = this.view.state.selection.main;
 		let first = index, last = index;
 		if (!selection.empty && selection.from <= parts[index].to && selection.to > parts[index].from) {
@@ -127,6 +135,8 @@ class MoveHandle {
 		this.shade.hidden = false;
 		this.preview.textContent = this.view.state.doc.sliceString(from, Math.min(from + 100, to));
 		this.pointer = e.pointerId;
+		this.x = e.clientX;
+		this.y = e.clientY;
 		this.handle.setPointerCapture(e.pointerId);
 		this.handle.classList.add('moving');
 		window.addEventListener('keydown', this.escape, true);
@@ -173,8 +183,17 @@ class MoveHandle {
 		const { first, last } = this.source;
 		const bounds = this.scroller.getBoundingClientRect();
 		const parts = this.parts, target = this.target;
+		const under = this.handle.getBoundingClientRect();
 		this.cancel();
-		if (target < 0 || e.clientY < bounds.top || e.clientY > bounds.bottom || e.clientX < bounds.left || e.clientX > bounds.right) return;
+		if (target < 0) {
+			pickBlock(this.view, { from: parts[first].from, to: parts[last].to });
+			// under the block, that stays in sight; by the handle when its end is far
+			const end = this.view.documentTop + this.view.lineBlockAt(parts[last].to).bottom + 8;
+			const far = end - under.bottom > 260 || end > innerHeight - 160;
+			this.view.state.facet(blockMenu)[0]?.(this.view, { x: under.left, y: far ? under.bottom + 4 : end });
+			return;
+		}
+		if (e.clientY < bounds.top || e.clientY > bounds.bottom || e.clientX < bounds.left || e.clientX > bounds.right) return;
 		const move = moveParts(this.view.state.doc.toString(), parts, first, last, target);
 		if (!move) return;
 		const sel = this.view.state.selection.main;
@@ -212,6 +231,7 @@ class MoveHandle {
 }
 
 export const moveHandle = [
+	blockPick,
 	ViewPlugin.fromClass(MoveHandle),
 	EditorView.baseTheme({
 		'.cm-moveHandle': {
