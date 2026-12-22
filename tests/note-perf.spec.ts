@@ -61,7 +61,7 @@ export async function locked(page: Page, id: string) {
 
 /** Opens a note from its card, as a click in the app (the list is loaded first): until its first blocks show. */
 async function openNote(page: Page, title: string, during?: (gap: number) => void) {
-	await page.goto(`/notes?today=${TODAY}`);
+	await page.goto(`/notes?today=${TODAY}&view=all`);
 	const card = page.locator(`[data-note][aria-label="${title}"]`).first();
 	await expect(card).toBeVisible();
 	await locked(page, (await card.getAttribute('data-note'))!);
@@ -107,9 +107,11 @@ test('a heavy Markdown note opens, scrolls and ticks without blocking @perf', as
 	await preview.hover();
 	const scrollStart = await now(page);
 	m.scrollFrameMs = await frames(page, async () => {
-		for (;;) {
-			const atEnd = await preview.evaluate((el) => el.scrollTop + el.clientHeight >= el.scrollHeight - 2);
-			if (atEnd) break;
+		// at the end the wheel moves nothing more: the editor stops a few pixels before what it reckons the text's height
+		for (let last = -1; ; ) {
+			const top = await preview.evaluate((el) => el.scrollTop);
+			if (top === last) break;
+			last = top;
 			await page.mouse.wheel(0, 400);
 			await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => r(null))));
 		}
@@ -133,9 +135,15 @@ test('a heavy Markdown note opens, scrolls and ticks without blocking @perf', as
 	m.jumpLongTaskMs = await longest(page, jumpStart);
 
 	// 4. tick a to-do in the middle: the box answers at once
-	const box = page.locator('.preview .cm-live-box[aria-checked="false"]').first();
+	// one in sight, not among the lines drawn over it: a click would scroll to it, and other lines would be drawn
+	const boxes = page.locator('.preview .cm-live-box[aria-checked="false"]');
+	const inSight = await boxes.evaluateAll((all) => {
+		const { top, bottom } = document.querySelector('.preview')!.getBoundingClientRect();
+		return all.findIndex((el) => el.getBoundingClientRect().top > top + 100 && el.getBoundingClientRect().bottom < bottom - 100);
+	});
+	const box = boxes.nth(inSight);
 	await expect(box).toBeVisible();
-	// [box] is the first one unticked: once ticked it is another, so the ticked ones are counted
+	// once ticked, [box] is the next one unticked: the ticked ones are counted
 	const ticked = page.locator('.preview .cm-live-box[aria-checked="true"]');
 	const before = await ticked.count();
 	const tickStart = await now(page);

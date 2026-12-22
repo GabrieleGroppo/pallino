@@ -70,7 +70,7 @@ test('Notes on a realistic archive @perf', async ({ page, browserName }, info) =
 	await observe(page);
 	await start(page, false);
 	await restoreBackup(page, datasetPath('realistic'));
-	await page.goto(`/notes?today=${TODAY}`);
+	await page.goto(`/notes?today=${TODAY}&view=all`);
 	await page.waitForFunction(() => navigator.serviceWorker?.controller != null, null, { timeout: 30_000 });
 
 	const slowdown = Number(process.env.PERF_CPU_SLOWDOWN ?? 4);
