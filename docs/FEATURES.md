@@ -526,8 +526,9 @@ nelle righe; un primo `# titolo` del testo apre la scheda un po' più grande, co
 era il titolo è il **nome** della nota, che non si vede sopra il testo: è il nome del file quando la si salva, e come la
 chiamano la ricerca, le task collegate, l'unione e i template (`@nome`). Quando la nota nasce il nome è preso dal testo
 come prima il titolo: il primo `# titolo`, intero; senza, la prima riga (senza Markdown, #tag e &progetto), intera se
-sta in 25 caratteri, altrimenti fino all'ultima parola che ci sta, con "…"; gli elementi di una lista; "New note" se non c'è testo. Un nome preso dal testo **segue il testo**, comunque si modifichi la nota. Dal
-menu **⋯** della nota, **Rename** gli dà un nome scritto, che resta; svuotato, torna a seguire il testo (nel campo si
+sta in 25 caratteri, altrimenti fino all'ultima parola che ci sta, con "…"; gli elementi di una lista; "New note" se non c'è testo. Come sul web, il nome **segue il `# titolo` con cui la nota comincia**; senza, resta quello
+che era mentre il testo cambia (finché la nota ha una sola riga, appena cominciata, lo prende ancora da lì). Dal
+menu **⋯** della nota, **Rename** gli dà un nome scritto, che resta; svuotato, torna quello del testo (nel campo si
 vede in trasparenza quello che darebbe). Un `#tag` nel nome conta come uno nel testo. Una **lista** invece tiene il suo
 **titolo** sopra gli elementi, perché gli elementi da soli non dicono cos'è: si scrive lì, nella sua pagina e su Add,
 con i suoi `#tag`; lasciato vuoto si vede in trasparenza quello preso dagli elementi, che li segue. Le schede, le righe e

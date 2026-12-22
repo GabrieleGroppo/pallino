@@ -198,9 +198,26 @@ private const val TITLE_TRIM = ",;:.- "
  */
 fun noteTitleFrom(body: String): String {
     val blocks = parseBlocks(stripProjects(stripTags(body))).filter { it.kind !in notTitles }
-    fun words(b: Block) = plainText(b.text).replace(SPACES, " ").trimEnd { it in TITLE_TRIM }.takeIf { it.isNotBlank() }
-    blocks.filter { it.kind == BlockKind.H1 }.firstNotNullOfOrNull(::words)?.let { return it }
-    return blocks.firstNotNullOfOrNull(::words)?.let(::shortTitle) ?: "New note"
+    blocks.filter { it.kind == BlockKind.H1 }.firstNotNullOfOrNull(::titleWords)?.let { return it }
+    return blocks.firstNotNullOfOrNull(::titleWords)?.let(::shortTitle) ?: UNNAMED
+}
+
+/** What a note with nothing written is called. */
+internal const val UNNAMED = "New note"
+
+/** The words of [b] as a title has them, null when there are none. */
+private fun titleWords(b: Block): String? = plainText(b.text).replace(SPACES, " ").trimEnd { it in TITLE_TRIM }.takeIf { it.isNotBlank() }
+
+/**
+ * The title of a "# heading" on the first line of [body] with something on it; null when the note doesn't start with
+ * one. A note called by it follows it ([me.pallino.logic.notes.titleFollowingText]).
+ */
+fun leadingH1Title(body: String): String? {
+    // asked at every save: the rest of the note isn't looked at
+    val at = body.indexOfFirst { !it.isWhitespace() }
+    if (at < 0 || body[at] != '#') return null
+    val line = body.substring(body.lastIndexOf('\n', at) + 1, body.indexOf('\n', at).let { if (it < 0) body.length else it })
+    return parseBlocks(stripProjects(stripTags(line))).firstOrNull()?.takeIf { it.kind == BlockKind.H1 }?.let(::titleWords)
 }
 
 /** Code, a formula or a table isn't what a title is taken from. */

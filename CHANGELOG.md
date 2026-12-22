@@ -41,6 +41,8 @@ Tests, docs, refactors and CI get no line.
   keep its checked items at the bottom.
 - Two Enters leave a callout, and the text right under it is out of its box, also in the preview.
 - In Live the Markdown marks also show in the paragraph where you select words.
+- A note takes its name from the heading it starts with, until you rename it. Without one it keeps the name it had while its
+  text changes.
 
 ### Fixed
 
