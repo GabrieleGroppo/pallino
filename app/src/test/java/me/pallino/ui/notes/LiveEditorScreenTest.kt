@@ -9,6 +9,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.text.TextRange
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -174,5 +175,18 @@ class LiveEditorScreenTest {
         page.cursorAfter("Words")
         rule.onNodeWithContentDescription("Note Markdown").performClick()
         assertTrue(page.text.endsWith("Words"))
+    }
+
+    @Test fun aChangeThatComesWhileWritingIsTakenInWhereItIs() {
+        val page = NotePage(rule, "First\n\nSecond")
+        page.cursorAfter("Second").type("!")
+        val note = page.data.store.note(page.note.id)!!
+        runBlocking { page.data.container.notes.update(note.copy(body = "First, from the phone\n\nSecond"), note.copy(body = "First\n\nSecond")) }
+        rule.waitUntil(5_000) { "from the phone" in page.text }
+        page.type("?")
+        assertEquals("First, from the phone\n\nSecond!?", page.text)
+        page.undo().undo()
+        assertEquals("First, from the phone\n\nSecond", page.text)
+        page.saved("First, from the phone\n\nSecond")
     }
 }

@@ -18,6 +18,7 @@ import me.pallino.data.TaskId
 import me.pallino.data.UNIVERSITY
 import me.pallino.data.notes.NoteRepository
 import me.pallino.logic.notes.ExtractNoteTasks
+import me.pallino.logic.notes.mergeText
 import me.pallino.ui.common.Messages
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -55,19 +56,118 @@ class NoteViewModelTest {
     /** The notes, and what was asked of them, in order. */
     private class Recorded(val fake: FakeNoteRepository) : NoteRepository by fake {
         val calls = mutableListOf<String>()
-        override suspend fun update(note: Note) { calls += "update"; fake.update(note) }
+        override suspend fun update(note: Note, from: Note?): Note? { calls += "update"; return fake.update(note, from) }
         override suspend fun commit(id: NoteId) { calls += "commit"; fake.commit(id) }
     }
 
     private fun TestScope.model(
         notes: NoteRepository, tasks: FakeTaskRepository = FakeTaskRepository(), compute: TestDispatcher, settings: FakeSettingsRepository = FakeSettingsRepository(),
+        key: String = "note",
     ): NoteViewModel {
         val model = NoteViewModel(dinner.id, notes, tasks, FakeSpaceRepository(listOf(Space("Personal", id = PERSONAL), Space("University", id = UNIVERSITY))),
             FakeProjectRepository(), settings, FakeTrashRepository(), Messages(backgroundScope), backgroundScope,
             ExtractNoteTasks(settings, tasks, null, Clock.systemUTC()), compute)
-        store.put("note", model)
+        store.put(key, model)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { model.uiState.collect {} }
         return model
+    }
+
+    /** What the page does with a change made elsewhere: it takes it in, and says so with its next text. */
+    private class Page(private val model: NoteViewModel, var text: String) {
+        var seen = 0
+        init { model.onAction(NoteAction.WritingStarted(text, text)) }
+        fun type(change: (String) -> String) { text = change(text); model.onAction(NoteAction.Edited(text, seen)) }
+        fun takeIn() {
+            val j = model.uiState.value.joined?.takeIf { it.nth > seen } ?: return
+            seen = j.nth
+            type { mergeText(j.from, it, j.to) }
+        }
+    }
+
+    @Test fun aNoteChangedElsewhereWhileItIsWrittenKeepsBoth() = runTest {
+        val notes = FakeNoteRepository(listOf(dinner))
+        val model = model(notes, compute = StandardTestDispatcher(testScheduler))
+        runCurrent()
+        val page = Page(model, dinner.body)
+        page.type { "$it!" }
+        // the sync changes the first line before the page has saved
+        notes.update(dinner.copy(body = dinner.body.replace("main", "main course")))
+        runCurrent()
+        // a key typed before the page took it in
+        page.type { "$it?" }
+        advanceTimeBy(SAVE_PAUSE_MS + 1)
+        runCurrent()
+        val both = "- vegetarian main course\n- dessert tiramisù\n- caterer tasting!?"
+        assertEquals(both, notes.getNote(dinner.id)?.body)
+        page.takeIn()
+        assertEquals(both, page.text)
+        // and with nothing written, the page follows
+        advanceTimeBy(SAVE_PAUSE_MS + 1)
+        runCurrent()
+        notes.update(notes.getNote(dinner.id)!!.copy(body = "$both\n- wine"))
+        runCurrent()
+        page.takeIn()
+        assertEquals("$both\n- wine", page.text)
+        advanceTimeBy(SAVE_PAUSE_MS + 1)
+        runCurrent()
+        assertEquals("$both\n- wine", notes.getNote(dinner.id)?.body)
+    }
+
+    @Test fun thePagesOwnSavesAndTheRoomAroundTheTextChangeNothingInIt() = runTest {
+        val notes = FakeNoteRepository(listOf(dinner))
+        val model = model(notes, compute = StandardTestDispatcher(testScheduler))
+        runCurrent()
+        val page = Page(model, dinner.body)
+        repeat(5) {
+            page.type { "$it x " }
+            advanceTimeBy(SAVE_PAUSE_MS + 1)
+            runCurrent()
+        }
+        notes.update(notes.getNote(dinner.id)!!.let { it.copy(body = it.body.trim()) })
+        runCurrent()
+        assertEquals(null, model.uiState.value.joined)
+        page.type { "$it y" }
+        advanceTimeBy(SAVE_PAUSE_MS + 1)
+        runCurrent()
+        assertEquals(page.text, notes.getNote(dinner.id)?.body)
+    }
+
+    @Test fun lockedAndOpenedAgainBeforeASaveLosesNoKey() = runTest {
+        val notes = FakeNoteRepository(listOf(dinner))
+        val model = model(notes, compute = StandardTestDispatcher(testScheduler))
+        runCurrent()
+        Page(model, dinner.body).type { "$it and coffee" }
+        // the page starts from the note as it still sees it
+        val again = Page(model, dinner.body)
+        runCurrent()
+        again.takeIn()
+        assertEquals("${dinner.body} and coffee", again.text)
+        advanceTimeBy(SAVE_PAUSE_MS + 1)
+        runCurrent()
+        assertEquals("${dinner.body} and coffee", notes.getNote(dinner.id)?.body)
+    }
+
+    /** Two pages of the same note, a key at a time in turns: no key of either is lost. */
+    @Test fun writtenOnTwoPagesInTheSameMomentNoKeyIsLost() = runTest {
+        val notes = FakeNoteRepository(listOf(dinner.copy(body = "A:\n\nmiddle\n\nB:")))
+        val compute = StandardTestDispatcher(testScheduler)
+        val models = List(2) { i -> model(notes, compute = compute, key = "note$i") }
+        runCurrent()
+        val pages = models.map { Page(it, "A:\n\nmiddle\n\nB:") }
+        val pick = java.util.Random(7)
+        repeat(60) { n ->
+            val key = 'a' + n % 26
+            if (n % 2 == 0) pages[0].type { it.replace("\n\nmiddle", "$key\n\nmiddle") } else pages[1].type { "$it$key" }
+            advanceTimeBy(pick.nextInt(400).toLong())
+            runCurrent()
+            pages.forEach(Page::takeIn)
+        }
+        repeat(4) { advanceTimeBy(SAVE_PAUSE_MS + 1); runCurrent(); pages.forEach(Page::takeIn) }
+        val odd = (0 until 60 step 2).map { 'a' + it % 26 }.joinToString("")
+        val even = (1 until 60 step 2).map { 'a' + it % 26 }.joinToString("")
+        val whole = "A:$odd\n\nmiddle\n\nB:$even"
+        assertEquals(whole, notes.getNote(dinner.id)?.body)
+        assertEquals(listOf(whole, whole), pages.map { it.text })
     }
 
     @Test fun theNoteComesFirstAndTheSimilarOnesAfterOffTheMainThread() = runTest {

@@ -88,6 +88,7 @@ import me.pallino.data.notes.NoteMode
 import me.pallino.ui.common.LocalMessages
 import me.pallino.logic.notes.LiveMarkdown
 import me.pallino.logic.notes.formatNote
+import me.pallino.logic.notes.mergeText
 import me.pallino.logic.notes.noteLists
 import me.pallino.logic.notes.DONE_LAST
 import me.pallino.logic.notes.NoteList
@@ -734,9 +735,11 @@ fun NoteDetailScreen(
     // tags kept apart from the text by older versions are shown, and edited, in it
     val shown = state.shown ?: note
 
+    // the last change made elsewhere that the text has taken in
+    val joinedSeen = remember(noteId) { intArrayOf(0) }
     fun save(b: String = body.text) {
         // a name taken from the text follows it, as on Add
-        onAction(NoteAction.Edited(b))
+        onAction(NoteAction.Edited(b, joinedSeen[0]))
     }
     // what the text was while it is written, for Undo and Redo on the bar over the keyboard
     val history = remember(noteId) { EditHistory() }
@@ -875,10 +878,20 @@ fun NoteDetailScreen(
         restoring = focus && at != null
         writtenAt = null
         history.clear()
+        joinedSeen[0] = state.joined?.nth ?: 0
+        onAction(NoteAction.WritingStarted(stored = note.body, text = b))
         editing = true
     }
 
     LaunchedEffect(noteId) { if (editing) startEditing(focus = initialEditing) }
+    // changed elsewhere while it is written here (the sync, another page): the text takes that in, the cursor where it is
+    LaunchedEffect(state.joined) {
+        val j = state.joined?.takeIf { editing && it.nth > joinedSeen[0] } ?: return@LaunchedEffect
+        joinedSeen[0] = j.nth
+        history.joined(j.from, j.to)
+        body = body.become(if (body.text == j.from) j.to else mergeText(j.from, body.text, j.to))
+        save()
+    }
 
     /** What is written settled (its #tags, its &project), the page staying as it is: before a menu or an action. */
     fun settle() {

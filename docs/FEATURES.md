@@ -93,7 +93,8 @@ cosa manca è in [BACKLOG.md](BACKLOG.md) e [BETA.md](BETA.md).
     le altre app non la vedono).
   - I segni Markdown si vedono nel paragrafo dove si scrive o si selezionano parole. Un segno (`*`, `` ` ``, `=`, `(`…) scritto
     su parole selezionate le racchiude. Gli elenchi numerati si rinumerano quando si aggiunge, toglie o incolla una voce.
-  - *Undo* torna indietro di mille passi.
+  - *Undo* torna indietro di mille passi. Una nota cambiata altrove mentre la si scrive (la sincronizzazione, un'altra
+    pagina) tiene entrambe le modifiche (`logic/notes/MergeText.kt`): il testo le accoglie con il cursore dov'era.
 - **Liste in una nota**: accanto agli elenchi non c'è nessun pulsante. Con il cursore in un elenco di almeno due elementi o con
   un to-do, il menu *Lists* della barra ha **Manage list**, che apre la lista nel pannello che scende dall'alto: un
   elemento per riga, da spuntare e da spostare con la sua maniglia (con TalkBack *Move

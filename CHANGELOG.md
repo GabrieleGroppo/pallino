@@ -41,6 +41,8 @@ Tests, docs, refactors and CI get no line.
 
 ### Fixed
 
+- A note changed elsewhere while you write it, by the sync or on another page, keeps both changes, and the text takes the
+  other in under your eyes. Before, the last to save erased the other.
 - Numbered lists are renumbered as items are added, removed or pasted.
 - Enter on an empty item leaves the list on the same line.
 - An empty formula block is one block, from its first `$$` to its last.

@@ -22,7 +22,7 @@ class RoomNoteRepository(private val data: RoomStore) : NoteRepository {
     override suspend fun getNote(id: NoteId): Note? = data.getNote(id)
     override fun observeTemplates(): Flow<List<Note>> = data.observeTemplates()
     override suspend fun add(note: Note) = data.edit { addNote(note) }
-    override suspend fun update(note: Note) = data.updateNote(note)
+    override suspend fun update(note: Note, from: Note?) = data.updateNote(note, from)
     override suspend fun commit(id: NoteId) = data.edit { commitNote(id) }
     override suspend fun archive(id: NoteId, archived: Boolean) = data.edit { archiveNote(id, archived) }
     override suspend fun archive(ids: List<NoteId>, archived: Boolean) = data.edit { archiveNotes(ids, archived) }
