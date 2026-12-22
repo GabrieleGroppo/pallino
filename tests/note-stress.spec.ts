@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { start } from './helpers';
+import { pasteIn, start } from './helpers';
 
 /*
  * How writing feels, asked of the editor many times over: a click goes where it is, the arrows go through everything and
@@ -438,11 +438,7 @@ for (const lines of [1, 60])
 			await page.keyboard.type(`more ${k}`);
 			await still(`line ${k}`);
 		}
-		await page.locator('.cm-content').evaluate((el) => {
-			const data = new DataTransfer();
-			data.setData('text/plain', '\none\ntwo\nthree\nfour');
-			el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
-		});
+		await pasteIn(page, { 'text/plain': '\none\ntwo\nthree\nfour' });
 		await still('pasted');
 		expect(errors).toEqual([]);
 	});

@@ -70,14 +70,17 @@ test.describe('The handle of a block', () => {
 		await expect(outline(page)).toHaveCount(0);
 	});
 
-	test('makes a callout of a paragraph or of an item with what is under it, and copies as it is written', async ({ page, context }) => {
-		await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+	test('makes a callout of a paragraph or of an item with what is under it, and copies as it is written', async ({ page }) => {
 		await openNewNote(page, 'x');
 		await setNote(page, 'Words\n\n- item\n  - child\n- other');
 		await pick(page, line(page, /item/));
 		await inMenu(page, 'Copy').click();
-		expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('- item\n  - child');
 		await expect(outline(page)).toHaveCount(1);
+		// what was copied, pasted
+		await setNote(page, 'Words\n\n');
+		await page.keyboard.press('Control+v');
+		await expect.poll(() => noteText(page)).toBe('Words\n\n- item\n  - child');
+		await setNote(page, 'Words\n\n- item\n  - child\n- other');
 		await pick(page, line(page, /^Words$/));
 		await inMenu(page, 'Callout').click();
 		expect(await noteText(page)).toBe('> [!NOTE]\n> Words\n\n- item\n  - child\n- other');

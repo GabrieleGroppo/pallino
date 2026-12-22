@@ -148,11 +148,15 @@ export async function setNote(page: Page, text: string) {
 	);
 }
 
-/** Pastes in the note's editor what another program copied: the text by its type ("text/plain"). */
-export async function pasteIn(page: Page, copied: Record<string, string>) {
-	await page.locator('.cm-content').evaluate((el, copied) => {
+/** Pastes in the note's editor what another program copied: the text by its type ("text/plain"), or a PNG picture. */
+export async function pasteIn(page: Page, copied: Record<string, string>, png?: number[]) {
+	await page.locator('.cm-content').evaluate((el, [copied, png]) => {
 		const clipboardData = new DataTransfer();
 		for (const [type, text] of Object.entries(copied)) clipboardData.setData(type, text);
-		el.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }));
-	}, copied);
+		if (png) clipboardData.items.add(new File([new Uint8Array(png)], 'p.png', { type: 'image/png' }));
+		const paste = new ClipboardEvent('paste', { bubbles: true, cancelable: true });
+		// given to the event as it is made, Firefox leaves it out
+		Object.defineProperty(paste, 'clipboardData', { value: clipboardData });
+		el.dispatchEvent(paste);
+	}, [copied, png] as const);
 }
