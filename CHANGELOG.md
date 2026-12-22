@@ -19,6 +19,31 @@ Tests, docs, refactors and CI get no line.
 
 ## [Unreleased]
 
+## [0.22.0] - 2026-12-22
+
+### Added
+
+- The release stack serves pallino-web `d8620af`. Code blocks in a note have the colours of their language, while it is
+  written, locked and in print. Pasted code keeps its indentation, and code copied from VS Code becomes a block in its
+  language by itself; in a block **Tab** indents as its lines do and **Enter** keeps the indentation.
+- On the web the handle of a block selects it, with an outline, and opens its menu: *Callout* or *Remove callout*,
+  *Copy* and *Delete*.
+- Pictures in a note on the web have a caption under them, kept as standard Markdown (`![caption](img/…)`), and can stay
+  under an item of a list. A note with pictures is exported as a zip with them.
+- Lists with letters (`a.` or `a)`) on the web, that count on by themselves as the numbered ones do.
+
+### Changed
+
+- A quote on the web holds formatted text only; headings, lists, tables, code and formulas go under it. Callouts still
+  hold them all.
+
+### Fixed
+
+- Callouts on the web hold code, indented lists, tables and formulas, and taking one off no longer leaves `[!NOTE]`.
+- A quote on the web has one line beside all the rows of its text, in the note and in print.
+- Scrolling a note with code blocks on the web the text no longer shakes or jumps, and **Alt ↓** on its last line no
+  longer scrolls the page away.
+
 ## [0.21.0] - 2026-12-22
 
 ### Added
