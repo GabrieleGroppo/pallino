@@ -42,8 +42,8 @@ Tests, docs, refactors and CI get no line.
   keep its checked items at the bottom.
 - Two Enters leave a callout, and the text right under it is out of its box, also in the preview.
 - In Live the Markdown marks also show in the paragraph where you select words.
-- A note takes its name from the heading it starts with, until you rename it. Without one it keeps the name it had while its
-  text changes.
+- A note takes its name from the heading it starts with, also when you add one later; renamed over its heading, it keeps the
+  name you gave it. Without a heading its name stays while the text changes.
 - New task and Attach task in a note stay in its space and project: Add can't move the task elsewhere, and only the open
   tasks from there are offered.
 

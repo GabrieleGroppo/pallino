@@ -224,14 +224,26 @@ class NoteViewModelTest {
         assertEquals(listOf("update", "commit"), notes.calls)
         val saved = notes.fake.notes.value.single()
         assertEquals("# Menu\n- risotto #dinner", saved.body)
-        // a name given keeps, the #tags written are the note's
-        assertEquals("Dinner menu", saved.title)
+        // the heading it starts with now is its name, the #tags written are the note's
+        assertEquals("Menu", saved.title)
         assertEquals(listOf("dinner"), saved.tags)
         // Rename offers the one the text gives
         assertEquals("Menu", model.uiState.value.titleFromText)
         // nothing left to save after the pause
         advanceTimeBy(SAVE_PAUSE_MS + 1); runCurrent()
         assertEquals(listOf("update", "commit"), notes.calls)
+    }
+
+    @Test fun aNameGivenOverTheHeadingKeeps() = runTest {
+        val named = dinner.copy(title = "Dinner menu", body = "# Menu\n- risotto")
+        val notes = FakeNoteRepository(listOf(named))
+        val model = model(notes, compute = StandardTestDispatcher(testScheduler))
+        runCurrent()
+        model.onAction(NoteAction.Edited("# Menu for ten\n- risotto"))
+        model.onAction(NoteAction.FinishedEditing); runCurrent()
+        assertEquals("Dinner menu", notes.notes.value.single().title)
+        // Rename offers the one the text gives
+        assertEquals("Menu for ten", model.uiState.value.titleFromText)
     }
 
     @Test fun aNameTakenFromTheTextFollowsIt() = runTest {

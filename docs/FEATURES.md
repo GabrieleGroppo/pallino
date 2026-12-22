@@ -530,7 +530,8 @@ chiamano la ricerca, le task collegate, l'unione e i template (`@nome`). Quando 
 come prima il titolo: il primo `# titolo`, intero; senza, la prima riga (senza Markdown, #tag e &progetto), intera se
 sta in 25 caratteri, altrimenti fino all'ultima parola che ci sta, con "…"; gli elementi di una lista; "New note" se non c'è testo. Come sul web, il nome **segue il `# titolo` con cui la nota comincia**; senza, resta quello
 che era mentre il testo cambia (finché la nota ha una sola riga, appena cominciata, lo prende ancora da lì). Dal
-menu **⋯** della nota, **Rename** gli dà un nome scritto, che resta; svuotato, torna quello del testo (nel campo si
+menu **⋯** della nota, **Rename** gli dà un nome scritto, che resta (finché non si mette un `# titolo` in cima a una nota che non l'aveva);
+svuotato, torna quello del testo (nel campo si
 vede in trasparenza quello che darebbe). Un `#tag` nel nome conta come uno nel testo. Una **lista** invece tiene il suo
 **titolo** sopra gli elementi, perché gli elementi da soli non dicono cos'è: si scrive lì, nella sua pagina e su Add,
 con i suoi `#tag`; lasciato vuoto si vede in trasparenza quello preso dagli elementi, che li segue. Le schede, le righe e
