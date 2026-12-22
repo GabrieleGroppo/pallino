@@ -25,6 +25,7 @@ import { colourCode, languageCame, languages } from './codeLook';
 import { hasLanguage } from './codeLanguages';
 import { build as buildInline } from './Inline.svelte';
 import { drawFormula } from './math';
+import { remeasure } from './steady';
 import { TableWidget, enterTable, inCells, tables } from './tables';
 import { textOf } from './docText';
 
@@ -627,7 +628,8 @@ function svgIcon(name: string, size: number): SVGSVGElement {
 	return svg;
 }
 
-const quoteMarkRe = /^ {0,3}>[ \t]?/u;
+/** The mark of a callout's line. A tab just after it is the line's own: code is that far in. */
+const quoteMarkRe = /^ {0,3}> ?/u;
 
 /** Lines of a callout drawn as the blocks they are (MarkdownBlock), in [at]; the editor told as their size changes. */
 class CalloutBody {
@@ -650,7 +652,7 @@ class CalloutBody {
 		// whole at once: its last touches (the look of a table, a formula) a moment later changed its height while the page
 		// scrolled, and what was being read moved
 		flushSync();
-		this.resized = new ResizeObserver(() => view.requestMeasure());
+		this.resized = new ResizeObserver(() => remeasure(view));
 		this.resized.observe(at);
 	}
 	destroy() {
@@ -962,11 +964,8 @@ function calloutKey(view: EditorView, key: 'Enter' | 'Backspace' | 'Delete' | 'A
 	if (key === 'Enter') {
 		// Let Markdown's list commands continue and renumber items inside the quote.
 		const code = blockInside(c, line.number - 1);
-		if (code && line.number - 1 < code.to) {
-			// as far in as the line above, and never a list's next item
-			const lead = line.number - 1 > code.from ? /^[ \t]*/.exec(line.text.slice(start - line.from))![0].slice(0, head - start) : '';
-			return change(head, sel.to, `\n> ${lead}`);
-		}
+		// under the fence that opens a block, or over a table; in code it is lineInCode's (indent.ts)
+		if (code && line.number - 1 < code.to) return change(head, sel.to, '\n> ');
 		if (sel.empty && !header && /^\s*(?:[-+*]|(?:\d+|[a-c]?[a-z])[.)])\s/.test(line.text.slice(start - line.from))) return false;
 		if (last && blank) return change(line.from, line.to, '');
 		if (foldedCallout(state, c)) {
@@ -1038,7 +1037,7 @@ class PictureWidget extends WidgetType {
 		if (previous.width !== this.width) picture?.setWidth(this.width);
 		if (previous.caption !== this.caption) picture?.setCaption(this.caption);
 		this.indent(at);
-		view.requestMeasure();
+		remeasure(view);
 		return true;
 	}
 	get estimatedHeight() {
@@ -1094,8 +1093,8 @@ class PictureWidget extends WidgetType {
 			context: picturesContext(this.pictures)
 		}));
 		// its height comes with the picture, and changes with its caption
-		at.addEventListener('load', () => view.requestMeasure(), true);
-		const resized = new ResizeObserver(() => view.requestMeasure());
+		at.addEventListener('load', () => remeasure(view), true);
+		const resized = new ResizeObserver(() => remeasure(view));
 		resized.observe(at);
 		pictureSizes.set(at, resized);
 		at.addEventListener('mousedown', (e) => {
@@ -1130,7 +1129,7 @@ class PictureWidget extends WidgetType {
 
 interface Pictures {
 	/** The lines (from 0) that are a picture, with its path and caption, and how deep it is under the items above. */
-	lines: { n: number; path: string; caption: string; width: number; level: number }[];
+	lines: { n: number; path: string; caption: string; width: number; level: number; indented: boolean }[];
 	deco: DecorationSet;
 }
 
@@ -1157,7 +1156,7 @@ function pictureLines(state: EditorState): Pictures['lines'] {
 		if (!m) continue;
 		const far = indentWidth(line.text);
 		const level = far > 0 ? pictureLevel(itemsOver((n) => state.doc.line(n + 1).text, line.number - 1).map((x) => x.width), far) : 0;
-		out.push({ n: line.number - 1, path: m[2], caption: unescapeCaption(m[1]), width: pictureWidth(Number(m[3])), level });
+		out.push({ n: line.number - 1, path: m[2], caption: unescapeCaption(m[1]), width: pictureWidth(Number(m[3])), level, indented: far > 0 });
 	}
 	return out;
 }
@@ -1183,7 +1182,7 @@ const picturesField = StateField.define<Pictures>({
 	update(value, tr) {
 		if (!tr.docChanged && !tr.reconfigured && !tr.selection && !tr.effects.some((e) => e.is(redraw))) return value;
 		// one under an item moves with the items above it
-		const again = tr.reconfigured || (tr.docChanged && (picturesChanged(tr) || value.lines.some((p) => p.level > 0)));
+		const again = tr.reconfigured || (tr.docChanged && (picturesChanged(tr) || value.lines.some((p) => p.indented)));
 		const lines = again ? pictureLines(tr.state) : value.lines;
 		return { lines, deco: pictureDecorations(tr.state, lines) };
 	},
@@ -1468,7 +1467,7 @@ class EmbedWidget extends WidgetType {
 			box.append(shown);
 			drawFormula(this.source.trim(), true, (f) => {
 				shown.replaceWith(f);
-				view.requestMeasure();
+				remeasure(view);
 			});
 		} else this.diagram(box, view);
 		return box;
@@ -1486,8 +1485,8 @@ class EmbedWidget extends WidgetType {
 			}
 		}));
 		this.mounted = mount(NoteDiagram, { target: box, props: { source, children } });
-		box.addEventListener('load', () => view.requestMeasure(), true);
-		this.resized = new ResizeObserver(() => view.requestMeasure());
+		box.addEventListener('load', () => remeasure(view), true);
+		this.resized = new ResizeObserver(() => remeasure(view));
 		this.resized.observe(box);
 		// written in, the click is the editor's (into the code), not the picture's
 		box.addEventListener(
@@ -1922,11 +1921,15 @@ class LiveLines {
 				const box = calloutAt(state, n);
 				// locked it is drawn whole, and so are its formulas, tables and pictures until it is written in
 				if (box && (!writable(state) || (box !== active && box.parts.some((p) => p.from <= n && n <= p.to)))) continue;
+				const inside = box && blockInside(box, n);
 				if (box && box === active) {
 					const prefix = box.from === n ? box.titleAt : quoteMarkRe.exec(line.text)![0].length;
-					out.push(markOf('cm-live-mark').range(line.from, line.from + prefix));
+					// every ">" at the edge, whatever is before it or after it
+					const before = /^ */.exec(line.text)![0].length;
+					if (before > 0) out.push(hidden.range(line.from, line.from + before));
+					const edge = !inside || inside.kind === 'table' ? '' : line.text[prefix - 1] === '>' ? ' cm-live-callout-edge cm-live-callout-tight' : ' cm-live-callout-edge';
+					out.push(markOf('cm-live-mark' + edge).range(line.from + before, line.from + prefix));
 				}
-				const inside = box && blockInside(box, n);
 				if (inside && inside.kind !== 'table') {
 					(inside.kind === 'code' ? codeLine : sourceLine)(line, inside, line.length - calloutLine(line.text).length);
 					continue;
@@ -2119,8 +2122,14 @@ const theme = EditorView.baseTheme({
 	'.cm-line.cm-live-callout.cm-live-code-last.cm-live-callout-last': { borderRadius: '0 0 9px 9px', paddingBottom: '18px' },
 	'.cm-line.cm-live-callout.cm-live-code-last.cm-live-callout-last::after': { bottom: '12px' },
 	'.cm-live-callout.cm-live-code-first[data-code-language]::before': { left: '28px', right: '60px' },
-	// in the one being written its ">" show, two letters wide, and the language is after them
-	'.cm-live-callout-written.cm-live-code-first[data-code-language]::before': { left: 'calc(28px + 2ch)' },
+	// in the one being written its ">" show, at the edge as on the other lines, and the code's box is after them: "> " is
+	// 2.5ch + 8px wide (two letters a quarter larger than the code's, 4px apart), and the rows a long line wraps in stay in
+	'.cm-line.cm-live-callout-written.cm-live-code': { paddingLeft: 'calc(24px + 2.5ch)', textIndent: 'calc(-8px - 2.5ch)' },
+	'.cm-line.cm-live-callout-written.cm-live-code::after': { left: 'calc(12px + 2.5ch)' },
+	'.cm-live-callout-edge': { fontSize: '1.25em', lineHeight: '1', letterSpacing: '4px' },
+	// without its space, as wide
+	'.cm-live-callout-tight': { letterSpacing: 'calc(8px + 1ch)' },
+	'.cm-live-callout-written.cm-live-code-first[data-code-language]::before': { left: 'calc(24px + 2.5ch)', textIndent: '0' },
 	'.cm-live-callout.cm-live-code-first .cm-live-copy': { right: '21px' },
 	'.cm-live-callout-part': { paddingTop: '4px', paddingBottom: '4px', cursor: 'text' },
 	// a heading in a quote or a callout

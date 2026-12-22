@@ -1,4 +1,4 @@
-import { defaultKeymap, history, historyKeymap, indentLess, indentMore, indentWithTab, isolateHistory, redo, undo } from '@codemirror/commands';
+import { defaultKeymap, history, historyKeymap, isolateHistory, redo, undo } from '@codemirror/commands';
 import { markdown, markdownKeymap, markdownLanguage } from '@codemirror/lang-markdown';
 import { HighlightStyle, syntaxHighlighting } from '@codemirror/language';
 import { closeSearchPanel, openSearchPanel, search, searchKeymap } from '@codemirror/search';
@@ -21,6 +21,8 @@ import { cellInSight, inCells, inTable, tableMenus, underLast, underTable, write
 import type { ContextMenuState } from '$lib/ui/components/ContextMenu.svelte';
 import { slashMenu, type SlashAction } from './slashMenu';
 import { codeInMarkdown } from './codeLook';
+import { fenceAround, indentLines, lineInCode, quotesRe } from './indent';
+import { steadyScroll } from './steady';
 import { textOf } from './docText';
 
 /*
@@ -197,29 +199,6 @@ function deleteDollars(view: EditorView): boolean {
 	return true;
 }
 
-/**
- * The code block or the formula the cursor is in, over its last fence: what is before the cursor on its line, without
- * the ">" of the callout it is in. Null outside of one.
- */
-function fenceAround(state: EditorState): { code: boolean; lead: string } | null {
-	const { doc } = state;
-	const pos = state.selection.main.from;
-	const line = doc.lineAt(pos);
-	const quoteRe = /^ {0,3}>[ \t]?/;
-	const own = quoteRe.exec(line.text)?.[0].length ?? 0;
-	let lines: string[] = [];
-	let at = line.number - 1;
-	if (own === 0) lines = doc.toString().split('\n');
-	else {
-		let first = line.number;
-		while (first > 1 && quoteRe.test(doc.line(first - 1).text)) first--;
-		at = line.number - first;
-		for (let n = first; n <= doc.lines && quoteRe.test(doc.line(n).text); n++) lines.push(doc.line(n).text.replace(quoteRe, ''));
-	}
-	const fence = fencesIn(lines, true).find((f) => f.open < at && at < f.close);
-	return fence ? { code: !fence.math, lead: line.text.slice(own, Math.max(own, pos - line.from)) } : null;
-}
-
 /** Code pasted in a code block keeps its lines' indent to each other, wherever the cursor is (pasteCode.ts). */
 const indentPasted = EditorView.clipboardInputFilter.of((text, state) => {
 	if (!/[\r\n]/.test(text)) return text;
@@ -260,7 +239,6 @@ export interface FormatState {
 	listTools?: boolean;
 }
 
-const quotesRe = /^(?:[ \t]{0,3}>[ \t]?)*/;
 
 /** Whether line [n] (from 1) is an item of a list with letters, in a quote or a callout too. */
 function letteredAt(state: EditorState, n: number): boolean {
@@ -314,7 +292,7 @@ function format(view: EditorView, command: FormatCommand): boolean {
 			return true;
 		}
 		if ((command.do === 'indent' || command.do === 'outdent') && inTable(view.state)) return true;
-		if (command.do !== 'link') return { indent: indentMore, outdent: indentLess, undo, redo }[command.do](view);
+		if (command.do !== 'link') return { indent: () => indentLines(view, true), outdent: () => indentLines(view, false), undo, redo }[command.do](view);
 	}
 	if ('do' in command || 'mark' in command) view.dispatch(blockSpec(view.state, command));
 	else {
@@ -341,7 +319,7 @@ function blockSpec(state: EditorState, command: FormatCommand): TransactionSpec 
 	else if ('block' in command || 'insert' in command) {
 		const before = first.number > 1 ? state.doc.line(first.number - 1).text : null;
 		const after = last.number < state.doc.lines ? state.doc.line(last.number + 1).text : null;
-		const make = (text: string, before: string | null, after: string | null) => ('block' in command ? blockEdit(text, before, after, command.block) : (command.picture && pictureInList(text, before, command.insert)) || insertBlock(text, before, after, command.insert));
+		const make = (text: string, before: string | null, after: string | null) => ('block' in command ? blockEdit(text, before, after, command.block) : (command.picture && pictureInList(text, before, command.insert, first.number === last.number && letteredAt(state, first.number))) || insertBlock(text, before, after, command.insert));
 		// in a quote or a callout the block is in it too, but for a callout: one isn't drawn in another
 		const quoted = first.length < 4000 && /^[ \t]{0,3}>/.test(first.text) && !('block' in command && command.block === 'callout');
 		edit = quoted ? inQuote(text, before, after, calloutHeadRe.test(first.text), make) : make(text, before, after);
@@ -444,6 +422,10 @@ const formatKeys = [
 
 /** How the text looks: Live, or its Markdown as it is written, highlighted. */
 const look = new Compartment();
+
+/** How near its end, in pixels, CodeMirror takes a page to be at it; and the most room put under one (offTheEnd). */
+const END = 4;
+const MAX_ROOM = 40;
 
 /** The one change that makes [current] into [next]: what differs between their common start and end; null if none. */
 function difference(current: string, next: string): { from: number; to: number; insert: string } | null {
@@ -632,6 +614,8 @@ export function createEditor(
 		formatMenu.open(point, formatState(view));
 		return true;
 	}
+	/** Set once the editor is there (see offTheEnd). */
+	let leaveEnd = () => {};
 	const view: EditorView = new EditorView({
 		parent,
 		scrollTo: scroll,
@@ -648,6 +632,10 @@ export function createEditor(
 				EditorView.lineWrapping,
 				// the line being written stays over what floats at the bottom of the note (NotePane, .foot)
 				EditorView.scrollMargins.of(() => ({ bottom: 96 })),
+				steadyScroll,
+				EditorView.updateListener.of((u) => {
+					if (u.docChanged) leaveEnd();
+				}),
 				// before Live's, which puts the ">" of a callout on the lines
 				indentPasted,
 				look.of(lookOf(live)),
@@ -695,8 +683,8 @@ export function createEditor(
 						return true;
 					}
 				})),
-				Prec.highest(keymap.of([{ key: 'Enter', run: leavePrice }, { key: 'Enter', run: exitEmptyList }, { key: 'Enter', run: continueLetters }, { key: 'Backspace', run: deleteDollars }, { key: 'Backspace', run: deleteLetter }])),
-				keymap.of([...searchKeymap, ...formatKeys, ...markdownKeymap, ...defaultKeymap, ...historyKeymap, indentWithTab]),
+				Prec.highest(keymap.of([{ key: 'Enter', run: lineInCode }, { key: 'Enter', run: leavePrice }, { key: 'Enter', run: exitEmptyList }, { key: 'Enter', run: continueLetters }, { key: 'Backspace', run: deleteDollars }, { key: 'Backspace', run: deleteLetter }])),
+				keymap.of([...searchKeymap, ...formatKeys, ...markdownKeymap, ...defaultKeymap, ...historyKeymap, { key: 'Tab', run: (v) => indentLines(v, true), shift: (v) => indentLines(v, false) }]),
 				placeholder(hint),
 				theme,
 				EditorView.contentAttributes.of({ 'aria-label': 'Note text', spellcheck: 'true' }),
@@ -747,24 +735,45 @@ export function createEditor(
 		});
 	}
 	/*
-	 * A page scrolled to its very end is kept there by CodeMirror as the text grows, for logs and the like: under a last
-	 * line with room below, each new line would push the ones being read out of the top. It stops a hair before, as the
-	 * text is about to change and never while it is only scrolled: pulled back at each turn of the wheel, the end of a
-	 * note trembled. The event tells CodeMirror at once where the page is.
+	 * A page at its very end is kept there by CodeMirror as the text grows, for logs and the like: under a last line with
+	 * room below, each new line would push the ones being read out of the top. A few pixels more under it, and it isn't at
+	 * its end: they are put there as something is about to change, so nothing moves, and taken away once the end is far.
+	 * Never while the page is only scrolled: pulled back at each turn of the wheel, the end of a note trembled.
 	 */
+	const padding = parseFloat(getComputedStyle(scrollBox()).paddingBottom) || 0;
+	let room = 0;
+	let atEnd = false;
+	const fromEnd = () => {
+		const box = scrollBox();
+		return box.scrollHeight - box.clientHeight - box.scrollTop;
+	};
+	function setRoom(px: number) {
+		room = px;
+		scrollBox().style.paddingBottom = px > 0 ? `${padding + px}px` : '';
+	}
 	function offTheEnd() {
 		const box = scrollBox();
-		const end = Math.max(0, box.scrollHeight - box.clientHeight - 5);
-		if (box.scrollTop <= end || view.state.readOnly) return;
-		box.scrollTop = end;
+		const before = fromEnd();
+		if (box.scrollTop <= 0 || before > END) return;
+		if (room < MAX_ROOM) setRoom(room + END + 1);
+		if (fromEnd() <= END) box.scrollTop -= END + 1 - before;
+		// CodeMirror hears at once where the page is
 		box.dispatchEvent(new Event('scroll'));
 	}
-	const beforeChange = (e: Event) => {
-		// a key that only goes somewhere, or is held for another one, writes nothing
-		if (e instanceof KeyboardEvent && e.key.length > 1 && !['Enter', 'Tab', 'Backspace', 'Delete'].includes(e.key)) return;
-		offTheEnd();
+	const onScroll = () => {
+		const left = fromEnd();
+		atEnd = scrollBox().scrollTop > 0 && left <= END;
+		if (room > 0 && left > room + 40) setRoom(0);
 	};
-	for (const type of ['keydown', 'beforeinput', 'paste', 'drop']) view.dom.addEventListener(type, beforeChange, { capture: true, passive: true });
+	// before CodeMirror's own, which measures the page
+	scrollBox().addEventListener('scroll', onScroll, { capture: true, passive: true });
+	const CHANGES = ['keydown', 'beforeinput', 'paste', 'drop', 'pointerdown'];
+	for (const type of CHANGES) scrollBox().addEventListener(type, offTheEnd, { capture: true, passive: true });
+	leaveEnd = () => {
+		// a change nobody announced, made by the program: the page is moved by as little as makes CodeMirror look again
+		if (atEnd) scrollBox().scrollTop -= 2;
+		atEnd = false;
+	};
 	scrollBox().addEventListener('scroll', tellPlace, { passive: true });
 	// a keyboard that comes up takes half of the page: the line being written stays in sight
 	let height = 0;
@@ -784,6 +793,9 @@ export function createEditor(
 			if (telling) cancelAnimationFrame(telling);
 			if (tellingFormat) cancelAnimationFrame(tellingFormat);
 			scrollBox().removeEventListener('scroll', tellPlace);
+			scrollBox().removeEventListener('scroll', onScroll, { capture: true });
+			for (const type of CHANGES) scrollBox().removeEventListener(type, offTheEnd, { capture: true });
+			setRoom(0);
 			resized.disconnect();
 			view.destroy();
 		},

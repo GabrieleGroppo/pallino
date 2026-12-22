@@ -545,7 +545,8 @@ test.describe('Notes, as on the phone', () => {
 		await lockNote(page);
 		await expect(note.locator('[data-callout="tip"]')).toHaveClass(/tone-green/);
 		await expect(note.locator('[data-callout="tip"]')).toContainText('Bring water');
-		await expect(note.locator('[data-callout="tip"]')).toContainText('• a bottle');
+		await expect(note.locator('[data-callout="tip"]')).toContainText('a bottle');
+		await expect(note.locator('[data-callout="tip"] .bullet')).toHaveCount(1);
 		await expect(note.locator('[data-callout="tip"] svg')).toHaveCount(1);
 		await expect(note.locator('[data-callout="whatever"]')).toHaveClass(/tone-blue/);
 		await expect(note.locator('[data-callout="whatever"]')).toContainText('Whatever');

@@ -83,7 +83,7 @@ describe('a list with letters', () => {
 		const lines = ['a. one', 'b. two', ''];
 		expect(itemsOver((i) => lines[i], 2)).toEqual([{ line: 1, width: 0, under: '   ' }]);
 		expect(nextItem('  b) two')).toBe('  c) ');
-		expect(pictureInList('b. two', 'a. one', 'PIC')?.insert).toBe('\n   PIC\nc. ');
+		expect(pictureInList('b. two', '   ![](img/x.webp)', 'PIC', true)?.insert).toBe('\n   PIC\nc. ');
 		expect(pictureInList('e. g. this', 'words', 'PIC')).toBeNull();
 	});
 

@@ -1,5 +1,5 @@
 import { imageLineRe, MAX_PICTURE_LEVEL } from './noteImages';
-import { isLettered, letterLineRe, letterOf, letterValue } from './letteredLists';
+import { isLettered, letterOf, letterValue } from './letteredLists';
 import type { TextEdit } from './format';
 
 /*
@@ -73,12 +73,10 @@ export function nextItem(text: string): string {
 
 /**
  * Picture [body] added in a list, at [line] with [before] over it: under the item, writing going on in the next one.
- * In an item with nothing in it yet, just after another, it goes under that one. Null out of a list.
+ * In an item with nothing in it yet, just after another, it goes under that one. Null out of a list. [lettered]: the
+ * line is of a list with letters, which only the lines above it tell (letteredLists.ts).
  */
-export function pictureInList(line: string, before: string | null, body: string): TextEdit | null {
-	const letter = letterLineRe.exec(line);
-	// the one after the item over it, or the first
-	const lettered = letter != null && (letter[2] === 'a' || (before != null && letterLineRe.exec(before)?.[2] === letterOf(letterValue(letter[2]) - 1)));
+export function pictureInList(line: string, before: string | null, body: string, lettered = false): TextEdit | null {
 	const item = line.includes('\n') ? null : lettered ? letterItemRe.exec(line) : itemRe.exec(line);
 	if (!item) return null;
 	if (item[4].trim() === '') {

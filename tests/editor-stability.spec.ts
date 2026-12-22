@@ -607,7 +607,10 @@ test('a code block keeps its wrapping, typography and text position as the caret
 	});
 	const resting = await measure();
 	const point = await code.last().evaluate((line) => {
-		const text = line.firstChild!;
+		// the number is a piece of its own, in its colour
+		const walk = document.createTreeWalker(line, NodeFilter.SHOW_TEXT);
+		let text = walk.nextNode()!;
+		while (!text.textContent!.includes('3')) text = walk.nextNode()!;
 		const at = text.textContent!.indexOf('3');
 		const range = document.createRange();
 		range.setStart(text, at);

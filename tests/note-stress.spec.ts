@@ -74,7 +74,7 @@ for (const way of ['Live', 'Markdown'] as const) {
 		const errors = watchErrors(page);
 		await open(page);
 		if (way === 'Markdown') await mode(page, 'Markdown');
-		for (const word of ['Some', 'bold', 'marked', 'code', 'second', 'one', 'under', 'three', 'to do', 'done', 'words', 'more', 'let b', 'quote', 'first', 'Part', 'two', 'last', 'underlined', 'struck']) {
+		for (const word of ['Some', 'bold', 'marked', 'code', 'second', 'one', 'under', 'three', 'to do', 'done', 'words', 'more', 'let', 'quote', 'first', 'Part', 'two', 'last', 'underlined', 'struck']) {
 			await page.locator('.write').evaluate((el) => (el.scrollTop = 0));
 			// away from it, its line drawn
 			await page.keyboard.press('Control+Home');

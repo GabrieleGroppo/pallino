@@ -320,6 +320,8 @@
 		padding-right: 44px;
 	}
 	pre {
+		/* as in the editor */
+		tab-size: 4;
 		margin: 0;
 		padding: 12px 14px;
 		border-radius: 12px;

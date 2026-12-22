@@ -19,7 +19,7 @@ test.describe('"/" in a note', () => {
 	test('lists the blocks, filters them, and makes the line the one chosen, in one step', async ({ page }) => {
 		await open(page);
 		await page.keyboard.type('/');
-		await expect(menu(page).getByRole('option')).toHaveCount(17);
+		await expect(menu(page).getByRole('option')).toHaveCount(18);
 		await page.keyboard.type('h2');
 		await expect(menu(page).getByRole('option')).toHaveText([/Heading 2/]);
 		await page.keyboard.press('Enter');

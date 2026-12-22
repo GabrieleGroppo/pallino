@@ -100,8 +100,30 @@ test.describe('A picture under an item of a list', () => {
 		await expect.poll(x).toBe(inside);
 	});
 
+	test('is drawn where the items above it say, as they change', async ({ page }) => {
+		await openNewNote(page, 'x');
+		await setNote(page, 'one¦\n\nEnd');
+		await pastePicture(page);
+		const picture = (await noteText(page)).match(/!\[\]\(img\/#a\.webp\)/)![0];
+		const hash = await page.locator('.cm-content').evaluate((el) => /[0-9a-f]{64}/.exec((el as unknown as { cmTile: { root: { view: { state: { doc: string } } } } }).cmTile.root.view.state.doc.toString())![0]);
+		const line = picture.replace('#a', hash);
+		const x = async () => Math.round((await page.locator('figure img').first().boundingBox())!.x);
+		await setNote(page, `¦words\n ${line}\n\nEnd`);
+		await expect(pictures(page)).toHaveCount(1);
+		const out = await x();
+		await page.keyboard.type('- ');
+		await expect.poll(x).toBeGreaterThan(out);
+		await page.keyboard.press('Control+z');
+		await expect.poll(x).toBe(out);
+	});
+
 	test('keeps the list of numbers and of letters going', async ({ page }) => {
 		await openNewNote(page, 'x');
+		await setNote(page, 'a. one¦');
+		await pastePicture(page);
+		await page.keyboard.type('two');
+		await pastePicture(page, '#0a4');
+		expect(await noteText(page)).toBe('a. one\n   ![](img/#a.webp)\nb. two\n   ![](img/#b.webp)\nc. ');
 		await setNote(page, '1. one\n   a. in¦\n   b. two\n2. end');
 		await pastePicture(page);
 		expect(await noteText(page)).toMatch(/^1\. one\n {3}a\. in\n {6}!\[\]\(img\/#a\.webp\)\n {3}b\. \n {3}c\. two\n2\. end$/);
