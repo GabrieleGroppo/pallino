@@ -9,6 +9,14 @@ import org.junit.Test
 class NoteListsTest {
     private fun text(items: List<NoteListItem>) = items.joinToString("\n") { it.lines.joinToString("\n") }
 
+    @Test fun anEmptyItemIsLeftWithItsQuoteKept() {
+        listOf("-", "- ", "  *   ", "+\t", "3. ", "42) ", "- [ ]", "- [x]  ", "\t- [X] ").forEach {
+            assertEquals(it, 0, emptyItemStart(it) ?: -1)
+            assertEquals(it, 2, emptyItemStart("> $it") ?: -1)
+        }
+        listOf("", " ", "> ", "---", "2.5", "- words", "> - [ ] apples", "> [!NOTE]", "+1").forEach { assertNull(it, emptyItemStart(it)) }
+    }
+
     @Test fun listsAreTheRunsOfItemsInTheText() {
         val text = "# Shop\n- milk\n- [x] bread\n  - brown\nwords\n\n1. one\n2. two\n\n- [ ] alone"
         val lists = noteLists(text)
@@ -182,12 +190,12 @@ class NoteListsTest {
         val live = LiveMarkdown.of(text)
         val lineBreak = text.indexOf("\n- [ ]")
         // Backspace at the start of the first item
-        assertEquals("Shop- [ ] milk" to 4, live.keptWhole(text, text.removeRange(lineBreak, lineBreak + 1), lineBreak))
+        assertEquals(FormattedText("Shop- [ ] milk", 4), live.keptWhole(text, text.removeRange(lineBreak, lineBreak + 1), lineBreak))
         // Delete at the end of the line above
-        assertEquals("Shop- [ ] milk" to 4, live.keptWhole(text, text.removeRange(4, 5), 4))
+        assertEquals(FormattedText("Shop- [ ] milk", 4), live.keptWhole(text, text.removeRange(4, 5), 4))
         // at the top of the text, nothing goes
         val top = "<!-- pallino: done-last -->\n- [ ] milk"
         val at = top.indexOf("\n")
-        assertEquals(top to at + 1, LiveMarkdown.of(top).keptWhole(top, top.removeRange(at, at + 1), at))
+        assertEquals(FormattedText(top, at + 1), LiveMarkdown.of(top).keptWhole(top, top.removeRange(at, at + 1), at))
     }
 }

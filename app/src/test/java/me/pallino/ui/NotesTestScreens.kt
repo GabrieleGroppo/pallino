@@ -101,13 +101,13 @@ fun NotesScreen(
 @Composable
 fun NoteDetailScreen(
     data: TestData, noteId: NoteId, toaster: Toaster, onBack: () -> Unit, initialEditing: Boolean = false,
-    onUseTemplate: (NoteId) -> Unit = {}, onOpenNote: (NoteId) -> Unit = {},
+    onUseTemplate: (NoteId) -> Unit = {}, onOpenNote: (NoteId) -> Unit = {}, onNewTask: (NoteId, Int) -> Unit = { _, _ -> },
 ) {
     val container = data.container
     ShowMessages(container, toaster)
     NoteRoute(
         NoteViewModel.factory(container, noteId, Dispatchers.Unconfined), noteId, toaster, onBack, onOpenNote = onOpenNote,
-        initialEditing = initialEditing, onUseTemplate = onUseTemplate,
+        initialEditing = initialEditing, onUseTemplate = onUseTemplate, onNewTask = onNewTask,
     )
 }
 

@@ -73,7 +73,7 @@ internal fun calloutLook(kind: String): Pair<CalloutTone, ImageVector> = when (k
 }
 
 /** A callout's title: the one written after its kind, or the kind's name ("WARNING" is "Warning"). */
-internal fun calloutTitle(c: Callout) = c.title.ifBlank { c.kind.lowercase().replaceFirstChar { it.uppercase() }.replace('-', ' ') }
+internal fun calloutTitle(c: Callout) = c.title.ifBlank { c.name }
 
 /**
  * A callout ("> [!TIP] Title"): a box in its kind's colour with an edge on the left, its icon and title, then its

@@ -76,4 +76,28 @@ class NoteImagesTest {
         assertEquals(json, Backup.fromZip(zip))
         assertArrayEquals(byteArrayOf(9), picturesFromZip(zip)[file])
     }
+
+    @Test
+    fun aPictureKeepsItsWidthWhereItIsAndTheFileStaysTheSame() {
+        val original = "  " + imageLine(file, "Drawings [1]") + "  "
+        val small = resizePicture(original, 38)
+        val medium = resizePicture(small, 60)
+        val body = "$small\n$medium\n$original"
+        assertEquals(listOf(38, 60, 100), parseBlocks(body).map { it.width })
+        assertEquals(listOf(file), imageFiles(body))
+        assertEquals("  Drawings [1]  ", withoutImages(small))
+        assertEquals(original, resizePicture(medium, 100))
+        // the words the web writes
+        assertEquals("![](img/$file) <!-- pallino: width=60% -->", resizePicture(imageLine(file), 60))
+    }
+
+    @Test
+    fun aPicturesWidthHasLimitsAndOnlyAPictureHasOne() {
+        val original = imageLine(file)
+        val small = resizePicture(original, -80)
+        assertEquals(MIN_PICTURE_WIDTH, parseBlocks(small).single().width)
+        assertEquals(original, resizePicture(small, 112))
+        assertEquals("See $original", resizePicture("See $original", 50))
+        assertEquals(BlockKind.Code to small, parseBlocks("~~~\n$small\n~~~").single().let { it.kind to it.text })
+    }
 }

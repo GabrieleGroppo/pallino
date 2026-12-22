@@ -61,8 +61,8 @@ cosa manca è in [BACKLOG.md](BACKLOG.md) e [BETA.md](BETA.md).
   note con lo stesso testo, e Pallino non compare più tra le app a cui condividere un link.
 - Note in Markdown, scritte direttamente: `# titolo` (fino a `######`; `###` e i più piccoli hanno la stessa misura),
   `- elenco` (o `+`), `1. elenco` (o `1)`), sotto-elementi fino a tre livelli in anteprima, `- [ ] to-do`, `> citazione`
-  (con una barra a sinistra; le righe di seguito sono una citazione sola, anche quelle di testo subito sotto senza `>`;
-  `>>` va più dentro, con una barra sua; Invio
+  (con una barra a sinistra; le righe di seguito sono una citazione sola, anche quelle di testo subito sotto senza `>`,
+  tranne sotto un callout; `>>` va più dentro, con una barra sua; Invio
   continua con `> `, Invio su un `> ` vuoto la chiude), callout come su GitHub e Obsidian: `> [!NOTE]` (o `[!TIP]`,
   `[!WARNING]`, `[!info]`, qualsiasi tipo) sulla prima riga fa un riquadro con quel titolo, o con quello scritto dopo
   (`> [!TIP] Porta l'acqua`); `[!TIP]-` è chiuso e `[!TIP]+` aperto, un tocco sul titolo lo apre e chiude,
@@ -73,17 +73,37 @@ cosa manca è in [BACKLOG.md](BACKLOG.md) e [BETA.md](BETA.md).
   Blocchi di codice tra ```` ``` ```` (o `~~~`), con la lingua dopo i primi: in anteprima com'è scritto, in un riquadro
   che scorre di lato e si copia tenendo premuto; nella scheda le prime tre righe. Quello che c'è dentro non conta come
   tag, to-do, titolo o task, e Invio non continua le liste. Un blocco non ancora chiuso resta testo.
-- **Liste in una nota**: scrivendo in Live, accanto a ogni elenco con almeno due elementi o un to-do c'è una piccola
-  pillola a destra, sempre sulla prima riga della lista, così scrivendo non si sposta: per i to-do dice quanti sono
-  spuntati ("2/5", piena quando lo sono tutti), altrimenti è una maniglia. Un tocco apre la lista nel pannello che scende
-  dall'alto, come una tabella: un elemento per riga, da spuntare e da spostare con la sua maniglia (con TalkBack *Move
+- **L'editor delle note** è lo stesso del web, sulla pagina di una nota e su Add: in Live si scrive nel testo, senza
+  pannelli che si aprono sopra.
+  - **/** all'inizio di una riga o dopo uno spazio elenca i blocchi (titoli, elenchi, to-do, tabella, callout, citazione,
+    codice, formula, linea) e poi *Picture*, *Date* (quella di oggi), *New task* e *Attach task*; scrivendo si filtra,
+    anche in italiano (`/tabella`). Si sceglie con un tocco o con Invio (con una tastiera, anche frecce, Tab ed Esc). Sta
+    sotto la riga, o sopra dove c'è più posto. In codice, formule, celle e parole (`e/o`) è solo una barra.
+  - Le **tabelle** si scrivono nelle celle: un tocco mette il cursore nella cella, Invio (*Next* della tastiera) va in quella
+    sotto e in fondo aggiunge una riga; su un'ultima riga vuota esce. Con una tastiera, Tab e le frecce passano da una cella
+    all'altra e fuori. Le maniglie della riga e della colonna aprono il menu per aggiungerle, spostarle, allinearle,
+    toglierle, vedere la tabella come Markdown o eliminarla. Celle copiate da un foglio di calcolo vanno al loro posto. Una
+    tabella scritta a mano, `|` dopo `|`, resta Markdown finché il cursore non ne esce.
+  - **$** si chiude da solo (non per i prezzi) e scritto due volte su una riga vuota apre il blocco di una formula. Formule e
+    diagrammi si vedono disegnati; con un tocco mostrano il loro sorgente, e solo quello, finché ci si scrive. Il codice sono
+    righe del testo, con la lingua e *Copy code* in alto.
+  - Nei **callout** si scrivono titolo, tipo e corpo dove sono; mentre ci si scrive si vedono i `>`. Invio continua il
+    riquadro, due Invio ne escono; la freccia lo apre e lo chiude senza cambiare il testo.
+  - Una **foto** si seleziona con un tocco: l'occhio la apre, la maniglia ne cambia la larghezza (scritta accanto alla foto,
+    le altre app non la vedono).
+  - I segni Markdown si vedono nel paragrafo dove si scrive o si selezionano parole. Un segno (`*`, `` ` ``, `=`, `(`…) scritto
+    su parole selezionate le racchiude. Gli elenchi numerati si rinumerano quando si aggiunge, toglie o incolla una voce.
+  - *Undo* torna indietro di mille passi.
+- **Liste in una nota**: accanto agli elenchi non c'è nessun pulsante. Con il cursore in un elenco di almeno due elementi o con
+  un to-do, il menu *Lists* della barra ha **Manage list**, che apre la lista nel pannello che scende dall'alto: un
+  elemento per riga, da spuntare e da spostare con la sua maniglia (con TalkBack *Move
   up* / *Move down*) insieme ai suoi sotto-elementi, che restano sotto di lui; i numeri si riscrivono nel nuovo ordine.
   *Uncheck all* toglie tutte le spunte. **Checked to the bottom** fa della lista una lista della spesa: da allora un
   to-do spuntato, ovunque lo si spunti (nel testo, col lucchetto, nel pannello), scende in fondo con i suoi
   sotto-elementi, dopo quelli ancora da fare e prima di quelli già spuntati (un sotto-elemento dentro il suo gruppo); tolta
   la spunta, torna ultimo tra quelli da fare. La lista lo ricorda in una riga sopra di sé, un commento
   (`<!-- pallino: done-last -->`, `DONE_LAST` in `logic/notes/NoteLists.kt`), che non si vede: in Live sparisce col suo a
-  capo (scritta com'è solo sulla riga del cursore, o in Markdown) e a dirlo è una freccia ↓ sul pulsante della lista;
+  capo (scritta com'è solo sulla riga del cursore, o in Markdown);
   l'anteprima, le altre app e le versioni precedenti non la mostrano e lasciano la lista com'è. Backspace all'inizio del
   primo elemento, o Canc alla fine della riga sopra, uniscono le due righe che si vedono e la riga nascosta va con loro.
   Spegnere l'interruttore toglie la riga. Chiuso il pannello (la spunta, Indietro, un tocco sotto), la lista torna nel

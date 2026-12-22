@@ -19,6 +19,7 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -138,12 +139,14 @@ internal fun NoteLine(
     textAlign: TextAlign = TextAlign.Unspecified,
     maxLines: Int = Int.MAX_VALUE,
     overflow: TextOverflow = TextOverflow.Clip,
+    onTextLayout: (TextLayoutResult) -> Unit = {},
 ) {
     val formulas = remember(text) { text.getStringAnnotations(FORMULA_TAG, 0, text.length).map { it.item }.distinct() }
     val drawn = if (formulas.isEmpty()) emptyMap() else rememberFormulas(formulas, color, if (fontSize.isSpecified) fontSize else style.fontSize, inLine = true)
     Text(
         text, modifier, color, style = style, fontSize = fontSize, lineHeight = lineHeight, fontWeight = fontWeight,
         textDecoration = textDecoration, textAlign = textAlign, maxLines = maxLines, overflow = overflow, inlineContent = drawn,
+        onTextLayout = onTextLayout,
     )
 }
 

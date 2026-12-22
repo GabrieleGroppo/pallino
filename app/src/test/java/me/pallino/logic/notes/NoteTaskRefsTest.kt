@@ -108,15 +108,15 @@ class NoteTaskRefsTest {
         val live = LiveMarkdown.of(text, room = room(1))
         val e = live.embeds.single()
         // Backspace right after it: the block goes, with its line
-        assertEquals("Plan\nafter" to 5, live.keptWhole(text, text.removeRange(e.end - 1, e.end), e.end - 1))
+        assertEquals(FormattedText("Plan\nafter", 5), live.keptWhole(text, text.removeRange(e.end - 1, e.end), e.end - 1))
         // and from the start of the line under it
-        assertEquals("Plan\nafter" to 5, live.keptWhole(text, text.removeRange(e.end, e.end + 1), e.end))
+        assertEquals(FormattedText("Plan\nafter", 5), live.keptWhole(text, text.removeRange(e.end, e.end + 1), e.end))
         // words typed right after it: on a line of their own, under it
         val typed = text.substring(0, e.end) + "x" + text.substring(e.end)
-        assertEquals(text.substring(0, e.end) + "\nx" + text.substring(e.end) to e.end + 2, live.keptWhole(text, typed, e.end + 1))
+        assertEquals(FormattedText(text.substring(0, e.end) + "\nx" + text.substring(e.end), e.end + 2), live.keptWhole(text, typed, e.end + 1))
         // right before it: over it
         val over = text.substring(0, e.start) + "y" + text.substring(e.start)
-        assertEquals(text.substring(0, e.start) + "y\n" + text.substring(e.start) to e.start + 1, live.keptWhole(text, over, e.start + 1))
+        assertEquals(FormattedText(text.substring(0, e.start) + "y\n" + text.substring(e.start), e.start + 1), live.keptWhole(text, over, e.start + 1))
         // Enter after it is only a new line
         val enter = text.substring(0, e.end) + "\n" + text.substring(e.end)
         assertNull(live.keptWhole(text, enter, e.end + 1))

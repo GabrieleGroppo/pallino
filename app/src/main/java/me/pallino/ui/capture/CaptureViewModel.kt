@@ -4,6 +4,7 @@ import me.pallino.logic.tagsIn
 import me.pallino.logic.notes.ReadPhotoText
 import me.pallino.logic.notes.imageLine
 import me.pallino.data.attachments.AttachmentRepository
+import me.pallino.data.attachments.Picture
 import me.pallino.data.ai.PhotoReading
 import me.pallino.ui.notes.photoReadingMessage
 import androidx.lifecycle.ViewModel
@@ -39,6 +40,10 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import me.pallino.logic.notes.imageFiles
+import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Job
@@ -74,6 +79,8 @@ data class CaptureUiState(
     val tidying: String? = null,
     /** [tidying] went to the cloud, not to the model on the phone. */
     val tidyInCloud: Boolean = false,
+    /** The sizes of the pictures in the note being written, by file name. */
+    val pictures: Map<String, Picture> = emptyMap(),
 ) {
     /** [task] with its person as the space knows them ("@anna" for Anna Maria, "@ada" for you), you when it says nobody. */
     fun withPerson(task: Task): Task = space?.let { task.copy(who = personFor(it, preferences.firstName, task.who).ifEmpty { ME }) } ?: task
@@ -152,14 +159,21 @@ class CaptureViewModel(
 
     private val tidyState = combine(tidying, tidyReady) { t, ready -> t to ready }
 
-    val uiState: StateFlow<CaptureUiState> = combine(lists, settings.observeCapturePreferences(), tidyState) { l, prefs, tidy ->
+    /** Read again only when the pictures the note shows change, not at each key. */
+    private val pictures = snapshotFlow { draft.body.text }
+        .map { if ("](img/" in it) imageFiles(it) else emptyList() }
+        .distinctUntilChanged()
+        .map { files -> if (files.isEmpty()) emptyMap() else attachments?.sizes(files).orEmpty() }
+        .onStart { emit(emptyMap()) }
+
+    val uiState: StateFlow<CaptureUiState> = combine(lists, settings.observeCapturePreferences(), tidyState, pictures) { l, prefs, tidy, pictures ->
         val space = l.spaces.firstOrNull { it.id == prefs.currentSpace } ?: l.spaces.firstOrNull()
         val (t, ready) = tidy
         CaptureUiState(
             isLoading = false, spaces = l.spaces, space = space, projects = l.projects.filter { it.space == space?.id },
             notes = l.notes, preferences = prefs,
             tags = space?.let { tagsIn(it.id, l.tasks, l.notes) }.orEmpty(),
-            tidyReady = ready, tidying = t.busy, tidyInCloud = t.inCloud,
+            tidyReady = ready, tidying = t.busy, tidyInCloud = t.inCloud, pictures = pictures,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), CaptureUiState())
 

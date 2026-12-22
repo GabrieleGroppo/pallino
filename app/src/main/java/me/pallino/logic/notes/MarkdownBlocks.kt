@@ -16,7 +16,8 @@ enum class BlockKind { H1, H2, H3, Todo, Bullet, Numbered, Quote, Paragraph, Cod
  * a list item is under the ones above (0 to 3; in a list note 0 or 1), or how deep a quote is (">>" is 1). [line] is
  * where the block starts in the text; a code block's or a quote's [text] is its lines, a formula's its LaTeX, a
  * [table]'s its rows, their cells separated by " · ". A quote that starts with "[!TIP]" is a [callout]. A picture of
- * the note alone on its line ([imageLineRe]) is an Image: its [text] the caption, its [marker] the path ("img/…").
+ * the note alone on its line ([imageLineRe]) is an Image: its [text] the caption, its [marker] the path ("img/…"),
+ * as wide as [width] percent of the text.
  */
 data class Block(
     val kind: BlockKind,
@@ -29,13 +30,17 @@ data class Block(
     val callout: Callout? = null,
     /** A task ([TaskRef], kind Task): its id; [text] the title its line keeps. Whether it is done is the task's. */
     val task: String? = null,
+    val width: Int = 100,
 )
 
 /**
  * A callout, as GitHub and Obsidian write it ("> [!TIP] Its title"): its [kind] ("TIP", any word), its [title] (empty:
  * the kind's name), and whether a tap folds it: '+' open at first, '-' closed, null not foldable.
  */
-data class Callout(val kind: String, val title: String = "", val fold: Char? = null)
+data class Callout(val kind: String, val title: String = "", val fold: Char? = null) {
+    /** Its kind as a title of its own: "WARNING" is "Warning". */
+    val name: String get() = kind.lowercase().replaceFirstChar { it.uppercase() }.replace('-', ' ')
+}
 
 internal val todoLineRe = Regex("^\\s*[-*+] \\[( |x|X)]\\s?(.*)$")
 internal val headingLineRe = Regex("^ {0,3}(#{1,6})\\s+(.*)$")
@@ -76,7 +81,7 @@ private val mathLineRe = Regex("""^[ \t]*\$\$([^$\\]*(?:\\.[^$\\]*)*)\$\$[ \t]*$
 
 /**
  * The formula starting at line [i] of [lines], or null. Like a code block's fence, a "$$" that isn't closed opens
- * nothing unless [openEnded]; and one with nothing to show yet, right on another "$$", stays as it is written.
+ * nothing unless [openEnded].
  */
 private fun mathFenceAt(lines: List<String>, i: Int, openEnded: Boolean): Fence? {
     val line = lines[i]
@@ -86,7 +91,7 @@ private fun mathFenceAt(lines: List<String>, i: Int, openEnded: Boolean): Fence?
     val close = (i + 1 until lines.size).firstOrNull { mathFenceRe.matches(lines[it]) }
     return when {
         close == null -> if (openEnded) Fence(i, lines.size, "", 0, math = true) else null
-        (i + 1 until close).all { lines[it].isBlank() } -> null
+        // all that is between two "$$", nothing yet too: the closing one would open another formula otherwise
         else -> Fence(i, close, "", 0, math = true)
     }
 }
@@ -137,6 +142,9 @@ internal fun fencesIn(lines: List<String>, openEnded: Boolean = false): List<Fen
     }
     return out
 }
+
+/** Whether line [n] of [text] is in a code block or a formula opened on a line above it, one being written too. */
+fun openedAbove(text: String, n: Int): Boolean = fencesIn(text.split('\n'), openEnded = true).any { it.open < n && n <= it.close }
 
 /** Which of [lines] are in [fences], their fences too: one look for each line, however many blocks. */
 internal fun fencedMask(lines: List<String>, fences: List<Fence>): BooleanArray {
@@ -280,21 +288,25 @@ private val calloutRe = Regex("""^\[!([\p{L}][\p{L}\p{N}_-]*)]([+-]?)[ \t]*(.*)$
 
 /**
  * [blocks] with the lines of a quote, one after the other at the same depth, in one block. A line of text right under
- * a quote is part of it, as in any Markdown ("lazy"): on a phone, after "> [!NOTE]" the words go on the next line
- * without a ">". A quote whose first line is "[!WARNING]" is that callout, without the line; such a line starts a new
- * block wherever it is.
+ * a quote is part of it, as in any Markdown ("lazy"), but not under a callout, whose box ends with its last ">": as the
+ * editor and the web show it. A quote whose first line is "[!WARNING]" is that callout, without the line; such a line
+ * starts a new block wherever it is.
  */
 private fun quotes(blocks: List<Block>): List<Block> {
     val out = mutableListOf<Block>()
     var lastLine = -2
+    var inCallout = false
     for (b in blocks) {
         val prev = out.lastOrNull()
         val next = b.line == lastLine + 1 && prev?.kind == BlockKind.Quote
         // a "[!TIP]" line starts a callout of its own, even right under another quote
         val opensCallout = b.kind == BlockKind.Quote && calloutRe.matches(b.text.trim())
-        if (next && !opensCallout && (b.kind == BlockKind.Quote && prev!!.level == b.level || b.kind == BlockKind.Paragraph)) {
+        if (next && !opensCallout && (b.kind == BlockKind.Quote && prev!!.level == b.level || !inCallout && b.kind == BlockKind.Paragraph)) {
             out[out.lastIndex] = prev!!.copy(text = prev.text + "\n" + b.text)
-        } else out += b
+        } else {
+            inCallout = opensCallout
+            out += b
+        }
         lastLine = b.line
     }
     return out.map { b ->
@@ -329,7 +341,9 @@ internal fun blocksOf(t: MarkdownText, perLine: Boolean): List<Block> {
             // a one-line formula, as fenceAt found it; should the two patterns ever disagree, its line as written
             val text = if (fence.open == fence.close) mathLineRe.matchEntire(raw[fence.open])?.groupValues?.get(1)?.trim() ?: raw[fence.open].trim()
             else (fence.open + 1 until fence.close).joinToString("\n") { outdent(raw[it], fence.indent) }
-            out += Block(if (fence.math) BlockKind.Math else BlockKind.Code, text, fence.open, marker = fence.info)
+            // a formula with nothing in it yet has nothing to draw: its "$$" as they are written
+            if (fence.math && text.isBlank()) listOf(fence.open, fence.close).forEach { out += Block(BlockKind.Paragraph, raw[it], it) }
+            else out += Block(if (fence.math) BlockKind.Math else BlockKind.Code, text, fence.open, marker = fence.info)
             i = fence.close + 1
             continue
         }
@@ -345,7 +359,11 @@ internal fun blocksOf(t: MarkdownText, perLine: Boolean): List<Block> {
             i = end + 1
             continue
         }
-        lineBlock(lines[i], i)?.let { out += it }
+        lineBlock(lines[i], i)?.let { b ->
+            // the comments are gone from what is shown: only a picture's says how wide it is
+            val width = if (b.kind == BlockKind.Image) imageLineRe.matchEntire(raw[i])?.groupValues?.get(3)?.toIntOrNull() else null
+            out += if (width == null) b else b.copy(width = pictureWidth(width))
+        }
         i++
     }
     if (perLine) return out.map { if (it.kind == BlockKind.Quote) it.copy(level = 0) else it }

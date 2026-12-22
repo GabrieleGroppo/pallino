@@ -36,7 +36,7 @@ private fun StringBuilder.appendBlock(b: Block, refs: References, diagrams: Map<
             val callout = b.callout
             append(if (callout != null) "<blockquote class=\"callout\">" else "<blockquote>")
             if (callout != null) {
-                val title = callout.title.ifBlank { callout.kind.lowercase().replaceFirstChar { it.uppercase() } }
+                val title = callout.title.ifBlank { callout.name }
                 append("<p><b>").append(inline(title)).append("</b></p>")
             }
             append("<p>").append(inline(b.text).replace("\n", "<br>")).append("</p></blockquote>")
@@ -67,7 +67,9 @@ private fun StringBuilder.appendBlock(b: Block, refs: References, diagrams: Map<
             append("</table>")
         }
         BlockKind.Image -> {
-            append("<figure><img src=\"").append(esc(b.marker)).append("\" alt=\"").append(esc(b.text)).append("\">")
+            append("<figure><img src=\"").append(esc(b.marker)).append("\" alt=\"").append(esc(b.text)).append("\"")
+            if (b.width != 100) append(" style=\"width: ${b.width}%\"")
+            append(">")
             if (b.text.isNotBlank()) append("<figcaption>").append(esc(b.text)).append("</figcaption>")
             append("</figure>")
         }

@@ -42,11 +42,13 @@ class MarkdownQuotesTest {
 
     @Test
     fun linesOfTextRightUnderAQuoteArePartOfIt() {
-        // on a phone the words go on the next line without ">"
-        val blocks = parseBlocks("> [!NOTE]\nRemember the keys\nand the wallet\n\nAfter\n> quote\n- item")
+        val blocks = parseBlocks("> Remember the keys\nand the wallet\n\nAfter\n> quote\n- item")
         assertEquals("Remember the keys\nand the wallet", blocks[0].text)
         assertEquals(listOf(BlockKind.Quote, BlockKind.Paragraph, BlockKind.Quote, BlockKind.Bullet), blocks.map { it.kind })
         assertEquals("quote", blocks[2].text)
+        // a callout's box ends with its last ">", as where it is written
+        val callout = parseBlocks("> [!NOTE] Keys\n> Two\nand the wallet")
+        assertEquals(listOf(BlockKind.Quote to "Two", BlockKind.Paragraph to "and the wallet"), callout.map { it.kind to it.text })
     }
 
     @Test

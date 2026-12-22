@@ -9,36 +9,52 @@ data class MarkdownTable(val header: List<String>, val aligns: List<ColumnAlign>
 /** The line under a table's header: "| --- | :-: |", one dash or more a column, a "|" at least. */
 private val delimiterRe = Regex("""^[ \t]*\|?(?:[ \t]*:?-+:?[ \t]*\|)*[ \t]*:?-+:?[ \t]*\|?[ \t]*$""")
 
+/** A cell of a table's row: [start]..[end] of its line between the "|"s, its words [from]..[to] there, read as [text]. */
+data class TableCell(val start: Int, val end: Int, val from: Int, val to: Int, val text: String)
+
 /**
  * A row's cells: what is between the "|" (the ones at the ends are optional). "\|" is a "|" in a cell, and so is a
- * "|" in `code` or in a $formula$, where the "\|" stays as it is: it is LaTeX.
+ * "|" in `code` or in a $formula$, where the "\|" stays as it is: it is LaTeX. "\`" is a "`" that opens no code.
  */
-internal fun tableCells(line: String): List<String> {
-    var s = line.trim()
-    if (s.startsWith("|")) s = s.substring(1)
-    if (s.endsWith("|") && !s.endsWith("\\|")) s = s.dropLast(1)
-    val cells = mutableListOf<String>()
-    val cell = StringBuilder()
+fun tableRow(line: String): List<TableCell> {
+    var a = line.length - line.trimStart().length
+    var b = maxOf(a, line.trimEnd().length)
+    if (a < b && line[a] == '|') a++
+    if (b > a && line[b - 1] == '|' && !(b - 1 > a && line[b - 2] == '\\')) b--
+    val cells = mutableListOf<TableCell>()
+    val text = StringBuilder()
     // in the order they are in the line: one step through them, not a search at each character
-    val formulas = formulaRanges(s)
+    val formulas = formulaRanges(line.substring(a, b))
     var f = 0
+    var start = a
     var code = false
-    var i = 0
-    while (i < s.length) {
-        val c = s[i]
-        while (f < formulas.size && formulas[f].last < i) f++
+    fun close(end: Int) {
+        val within = line.substring(start, end)
+        val words = within.trim()
+        val from = if (words.isEmpty()) minOf(start + 1, end) else start + within.indexOf(words)
+        cells += TableCell(start, end, from, from + words.length, text.toString().trim())
+        text.clear()
+    }
+    var i = a
+    while (i < b) {
+        val c = line[i]
+        while (f < formulas.size && formulas[f].last < i - a) f++
         when {
-            f < formulas.size && i in formulas[f] -> cell.append(c)
-            c == '\\' && i + 1 < s.length && s[i + 1] == '|' -> { cell.append('|'); i++ }
-            c == '`' -> { code = !code; cell.append(c) }
-            c == '|' && !code -> { cells += cell.toString().trim(); cell.clear() }
-            else -> cell.append(c)
+            f < formulas.size && i - a in formulas[f] -> text.append(c)
+            c == '\\' && i + 1 < b && line[i + 1] == '|' -> { text.append('|'); i++ }
+            c == '\\' && !code && i + 1 < b && line[i + 1] == '`' -> { text.append("\\`"); i++ }
+            c == '`' -> { code = !code; text.append(c) }
+            c == '|' && !code -> { close(i); start = i + 1 }
+            else -> text.append(c)
         }
         i++
     }
-    cells += cell.toString().trim()
+    close(b)
     return cells
 }
+
+/** What the cells of row [line] read as. */
+internal fun tableCells(line: String): List<String> = tableRow(line).map { it.text }
 
 /** Whether [line] can be a table's row: it has a "|". */
 private fun rowLike(line: String) = '|' in line && line.isNotBlank()

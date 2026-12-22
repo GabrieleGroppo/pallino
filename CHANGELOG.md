@@ -18,6 +18,34 @@ Tests, docs, refactors and CI get no line.
 
 ## [Unreleased]
 
+### Added
+
+- `/` in a note lists its blocks: headings, lists, formula, code, table, callout, quote, line, a picture, today's date, a
+  task. Type to filter, in Italian too (`/tabella`), and tap one or press Enter.
+- Tables are written in their cells: tap one and type. Enter goes to the cell below and adds a row at the end; the handles
+  of a row and a column add, move, align and delete them. Cells copied from a spreadsheet are pasted in place.
+- `$` closes itself in a note, and typed twice on an empty line it opens a formula's block. A mark typed over selected words
+  goes around them.
+- Pictures in Live can be selected and resized with their handle; their width is kept in the note.
+- With a keyboard, Ctrl Z, Y, B, I and U work while writing a note, and the arrows and Tab go through a table's cells.
+
+### Changed
+
+- The note editor works as on the web, on a note's page and in Add: tables, code, formulas, diagrams and callouts are
+  written where they are, with no panels opening over the text. A formula or a diagram shows only its source while you
+  write in it.
+- The buttons beside the lists of a note are gone. Manage list, in the bar's Lists menu, opens a list to tick, reorder and
+  keep its checked items at the bottom.
+- Two Enters leave a callout, and the text right under it is out of its box, also in the preview.
+- In Live the Markdown marks also show in the paragraph where you select words.
+
+### Fixed
+
+- Numbered lists are renumbered as items are added, removed or pasted.
+- Enter on an empty item leaves the list on the same line.
+- An empty formula block is one block, from its first `$$` to its last.
+- Undo in a note goes back a thousand steps instead of two hundred.
+
 ## [0.30.0] - 2026-12-21
 
 ### Breaking

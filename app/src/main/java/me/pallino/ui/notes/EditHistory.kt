@@ -13,7 +13,7 @@ import androidx.compose.ui.text.input.TextFieldValue
  */
 @Stable
 internal class EditHistory(
-    private val limit: Int = 200,
+    private val limit: Int = 1_000,
     private val pauseMillis: Long = 1_000,
     private val now: () -> Long = System::currentTimeMillis,
 ) {

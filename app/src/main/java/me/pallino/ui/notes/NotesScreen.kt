@@ -86,11 +86,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import me.pallino.data.notes.NoteCursor
 import me.pallino.data.notes.NoteMode
 import me.pallino.ui.common.LocalMessages
-import me.pallino.logic.notes.removed
-import me.pallino.logic.notes.rewritten
-import me.pallino.logic.notes.formulaMarkdown
-import me.pallino.logic.notes.formulaStarted
 import me.pallino.logic.notes.LiveMarkdown
+import me.pallino.logic.notes.formatNote
+import me.pallino.logic.notes.noteLists
 import me.pallino.logic.notes.DONE_LAST
 import me.pallino.logic.notes.NoteList
 import me.pallino.logic.notes.NoteListItem
@@ -120,7 +118,6 @@ import me.pallino.ui.tasks.TaskPicker
 import me.pallino.ui.tasks.TaskEditor
 import androidx.compose.runtime.key
 import androidx.compose.runtime.CompositionLocalProvider
-import me.pallino.logic.notes.formatText
 import me.pallino.logic.notes.insertPhotoText
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -703,19 +700,19 @@ fun NoteDetailScreen(
     var renaming by remember(noteId) { mutableStateOf(false) }
     var body by remember(noteId) { mutableStateOf(TextFieldValue(note.body, TextRange(note.body.length))) }
     val bodyFocus = remember(noteId) { FocusRequester() }
+    /** The keyboard in the text, or left in the cell of a table where it is. */
+    fun writeOn() {
+        if (!bodyFocused) runCatching { bodyFocus.requestFocus() }
+    }
     // the choices of the tags, the date and a template above the bar, as on Add, and the calendar they open
     var choice by remember(noteId) { mutableStateOf<TextChoice?>(null) }
     val pickers = remember(noteId) { Pickers() }
     val keyboard = LocalSoftwareKeyboardController.current
     val clock = LocalClock.current
-    // a part drawn whole (code, a diagram, a formula, a table) open in its editor, coming down from the top
-    var panel by remember(noteId) { mutableStateOf<LiveMarkdown.Embed?>(null) }
-    // the panel is for a formula just started with "$$ ", which it writes in the place of those marks
-    var panelNew by remember(noteId) { mutableStateOf(false) }
-    // the text was being written when the panel opened: writing goes on there after it
-    var panelFromWriting by remember(noteId) { mutableStateOf(false) }
-    // the list open in its panel, from the button beside it
+    // the list open in its panel (Manage list, in the bar's Lists), and whether the text was being written then: writing
+    // goes on there after it
     var listPanel by remember(noteId) { mutableStateOf<NoteList?>(null) }
+    var listFromWriting by remember(noteId) { mutableStateOf(false) }
     val copy = rememberCopier()
     val messages = LocalMessages.current
     // writing: the text has the focus, or a choice of its bar (tags, a date and its calendar) is open over it
@@ -743,6 +740,8 @@ fun NoteDetailScreen(
     }
     // what the text was while it is written, for Undo and Redo on the bar over the keyboard
     val history = remember(noteId) { EditHistory() }
+    // what a key means where it is typed: a list that goes on, a "$" that closes, marks around what is selected
+    val typing = remember(noteId) { NoteTyping() }
 
     /** The text as it is now, by typing or as a step of its own ([step]: a command, a picture), and saved. */
     fun write(next: TextFieldValue, step: Boolean = false) {
@@ -751,48 +750,10 @@ fun NoteDetailScreen(
         save(b = next.text)
     }
 
-    /** [next], what a part's editor made of the text: one step to undo; the cursor stays by the words it was by. */
-    fun fromPanel(e: LiveMarkdown.Embed, next: String) {
-        panel = null
-        if (panelFromWriting) runCatching { bodyFocus.requestFocus() }
-        if (next == body.text) return
-        val delta = next.length - body.text.length
-        fun moved(i: Int) = (if (i >= e.end) i + delta else i).coerceIn(0, next.length)
-        write(TextFieldValue(next, TextRange(moved(body.selection.start), moved(body.selection.end))), step = true)
-    }
-
-    /**
-     * The formula just started with "$$" ([e], those marks) as its editor left it: [latex] written in their place, the
-     * writing going on past it (on the line after one on lines of its own). Nothing written: the "$$" stay, as two
-     * dollars that open nothing; [latex] null (Delete): they go.
-     */
-    fun fromNewFormula(e: LiveMarkdown.Embed, latex: String?) {
-        panel = null
-        panelNew = false
-        if (panelFromWriting) runCatching { bodyFocus.requestFocus() }
-        val text = body.text
-        if (!text.regionMatches(e.start, "$$", 0, 2)) return
-        val (next, cursor) = when {
-            latex == null -> text.removeRange(e.start, e.end) to e.start
-            latex.isBlank() -> text.replaceRange(e.start, e.end, "\\$\\$") to e.start + 4
-            e.kind == LiveMarkdown.EmbedKind.Math -> {
-                val formula = formulaMarkdown(latex, block = true)
-                val rest = text.substring(e.end).trimStart(' ')
-                text.substring(0, e.start) + formula + (if (rest.startsWith('\n')) rest else "\n" + rest) to e.start + formula.length + 1
-            }
-            else -> {
-                val formula = formulaMarkdown(latex, block = false)
-                text.replaceRange(e.start, e.end, formula) to e.start + formula.length
-            }
-        }
-        write(TextFieldValue(next, TextRange(cursor)), step = true)
-    }
-
-    /** [e] taken away, with Undo; a formula just started, its "$$" only. */
     /** [items], what a list's panel made of [list]: one step to undo; the cursor stays by the words it was by. */
     fun fromListPanel(list: NoteList, items: List<NoteListItem>, doneLast: Boolean) {
         listPanel = null
-        if (panelFromWriting) runCatching { bodyFocus.requestFocus() }
+        if (listFromWriting) writeOn()
         // the text changed under the panel: the list is not where it was
         if (body.text.length < list.end || body.text.substring(list.start, list.end) != list.lines.joinToString("\n")) return
         val next = withList(body.text, list, items, doneLast)
@@ -805,10 +766,10 @@ fun NoteDetailScreen(
         write(TextFieldValue(next, TextRange(moved(body.selection.start), moved(body.selection.end))), step = true)
     }
 
-    fun deleteEmbed(e: LiveMarkdown.Embed) {
-        val before = body
-        if (panelNew) fromNewFormula(e, null) else fromPanel(e, e.removed(body.text))
-        messages?.show("Deleted", "Undo") { write(before, step = true) }
+    /** The list the cursor is in, or the words selected start in, when it has something to arrange. */
+    fun listHere(): NoteList? {
+        val line = LiveMarkdown.lineOf(body.text, body.selection.min)
+        return noteLists(body.text).firstOrNull { list -> list.hasTools && list.items.any { it.line == line } }
     }
 
     // the lines selected, or the cursor's, made tasks; on a task's line, its task opened; a task is opened on the note,
@@ -829,7 +790,7 @@ fun NoteDetailScreen(
         val (text, end) = withTaskBlockAt(body.text, at, t.id, t.title)
         write(TextFieldValue(text, TextRange(end)), step = true)
         onAction(NoteAction.TaskAttached(t.id))
-        runCatching { bodyFocus.requestFocus() }
+        writeOn()
     }
     fun taskLineAtCursor(): String? {
         val text = body.text
@@ -866,15 +827,22 @@ fun NoteDetailScreen(
             val lines = next.split('\n')
             val end = lines.take(to + 1).sumOf { it.length + 1 } - 1
             write(TextFieldValue(next, TextRange(end.coerceIn(0, next.length))), step = true)
-            runCatching { bodyFocus.requestFocus() }
+            writeOn()
         }
+    }
+
+    fun undo() {
+        history.undo(body)?.let { body = it; save(b = it.text) }
+    }
+    fun redo() {
+        history.redo(body)?.let { body = it; save(b = it.text) }
     }
 
     /** What the bar asks for, where the cursor is in the text, which has the focus then. */
     fun format(command: FormatCommand) {
-        val done = formatText(body.text, body.selection.min, body.selection.max, command)
+        val done = formatNote(body.text, body.selection.min, body.selection.max, command)
         write(TextFieldValue(done.text, TextRange(done.start, done.end)), step = true)
-        runCatching { bodyFocus.requestFocus() }
+        writeOn()
     }
     // a picture from the system's picker (no permission needed), on its own line where the cursor is
     val pickPicture = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
@@ -1148,21 +1116,22 @@ fun NoteDetailScreen(
                 if (editing) {
                     // no title over a note's text: its name is in its menu (Rename), and follows the text unless one is
                     // given
+                    // what "/" lists after the blocks: the bar's buttons that aren't one
+                    val slash = remember(noteId, note.isTemplate) {
+                        val both = slashActions(clock) { pickPicture.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
+                        if (note.isTemplate) both else both + listOf(
+                            SlashAction("New task", AppIcons.Plus, "nuova task attività") { onNewTask(body.selection.max) },
+                            SlashAction("Attach task", AppIcons.Link, "allega collega task attività") { attaching = body.selection.max },
+                        )
+                    }
                     CompositionLocalProvider(LocalNoteTasks provides noteTasks) {
                     NoteWritingField(
                         value = body,
                         onValueChange = { v ->
-                            val before = body.text
-                            val next = noteTextTyped(body, v)
-                            write(next)
-                            // "$$": a formula, written in its editor
-                            if (mode.writing == NoteMode.Writing.Live) formulaStarted(before, next.text, next.selection.start)?.let { (at, block) ->
-                                val kind = if (block) LiveMarkdown.EmbedKind.Math else LiveMarkdown.EmbedKind.Formula
-                                panelNew = true
-                                panelFromWriting = true
-                                panel = LiveMarkdown.Embed(kind, at, at + 2, at, at, "")
-                            }
+                            val made = typing.typed(body, v, live = mode.writing == NoteMode.Writing.Live)
+                            write(made.value, made.step)
                         },
+                        onStep = { write(it, step = true) },
                         textStyle = NoteText.body.copy(color = h.fg),
                         cursor = h.fg,
                         placeholder = "Write freely. Markdown works here.",
@@ -1172,30 +1141,18 @@ fun NoteDetailScreen(
                         focusRequester = bodyFocus,
                         onFocusChanged = { bodyFocused = it },
                         markdown = if (mode.writing == NoteMode.Writing.Live) MarkdownInk(h.fg, h.bg) else null,
-                        embeds = remember(h, copy) {
-                            EmbedActions(h, open = { e ->
-                                panelNew = false
-                                panelFromWriting = bodyFocused
-                                // a table has no field to write in at once: the text's keyboard goes
-                                if (e.kind == LiveMarkdown.EmbedKind.Table) focusManager.clearFocus()
-                                panel = e
-                            }, copy = copy)
-                        },
-                        lists = remember(h) {
-                            ListActions(h) { list ->
-                                panelFromWriting = bodyFocused
-                                // the panel has nothing to write in: the text's keyboard goes
-                                focusManager.clearFocus()
-                                listPanel = list
-                            }
-                        },
+                        embeds = remember(h, copy, state.pictures) { EmbedActions(h, copy, state.pictures) },
+                        slash = slash,
+                        onUndo = ::undo,
+                        onRedo = ::redo,
+                        onCommand = ::format,
                         startAt = state.cursor?.takeIf { it.item == null }?.offset,
                     )
                     }
                     // the cursor put back: focused there, which takes the page to it
                     LaunchedEffect(restoring) {
                         if (restoring) {
-                            runCatching { bodyFocus.requestFocus() }
+                            writeOn()
                             // last: the key changing ends this effect
                             restoring = false
                         }
@@ -1288,7 +1245,7 @@ fun NoteDetailScreen(
                                     pickers.open(
                                         keyboardUp, hideKeyboard = { keyboard?.hide() },
                                         back = {
-                                            runCatching { bodyFocus.requestFocus() }
+                                            writeOn()
                                             keyboard?.show()
                                         },
                                     ) { pickers.day = pick }
@@ -1312,8 +1269,15 @@ fun NoteDetailScreen(
                                 formatting, h, ::format,
                                 canUndo = history.canUndo,
                                 canRedo = history.canRedo,
-                                onUndo = { history.undo(body)?.let { body = it; save(b = it.text) } },
-                                onRedo = { history.redo(body)?.let { body = it; save(b = it.text) } },
+                                onUndo = ::undo,
+                                onRedo = ::redo,
+                                listHere = ::listHere,
+                                onManageList = { list ->
+                                    listFromWriting = bodyFocused
+                                    // the panel has nothing to write in: the text's keyboard goes
+                                    focusManager.clearFocus()
+                                    listPanel = list
+                                },
                                 onPicture = { pickPicture.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
                                 onPhotoText = {
                                     if (!readingPhoto) pickPhotoText.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
@@ -1376,7 +1340,7 @@ fun NoteDetailScreen(
                     }
                 }
                 // read, or a text open for writing with nothing being written: the note's chips
-                if (!editing || (!writingNow && panel == null)) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (!editing || (!writingNow && listPanel == null)) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     val chipsScroll = rememberScrollState()
                     Row(
                         Modifier.weight(1f).fadeScrollEdges(chipsScroll).horizontalScroll(chipsScroll),
@@ -1459,19 +1423,6 @@ fun NoteDetailScreen(
             ExtractSheet(state, c, onAction)
         }
         PickerLayer(pickers)
-        EmbedPanel(
-            panel, h,
-            onDone = { e, source, info ->
-                when {
-                    panelNew -> fromNewFormula(e, source)
-                    // a formula left with nothing in it goes, as an empty one is text
-                    source.isBlank() && (e.kind == LiveMarkdown.EmbedKind.Math || e.kind == LiveMarkdown.EmbedKind.Formula) -> deleteEmbed(e)
-                    else -> fromPanel(e, e.rewritten(body.text, source, info))
-                }
-            },
-            onDelete = ::deleteEmbed,
-            onCopy = copy,
-        )
         ListPanel(listPanel, h, onDone = ::fromListPanel)
         NoteTaskPanel(
             taskShown?.let { appTasks?.tasks?.get(it) }, state.spaces, state.allProjects, h,

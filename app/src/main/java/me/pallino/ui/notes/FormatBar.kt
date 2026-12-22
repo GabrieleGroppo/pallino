@@ -42,6 +42,7 @@ import me.pallino.logic.notes.FormatCommand
 import me.pallino.logic.notes.FormatMark
 import me.pallino.logic.notes.FormatState
 import me.pallino.logic.notes.LineKind
+import me.pallino.logic.notes.NoteList
 import me.pallino.ui.AppIcons
 import me.pallino.ui.fadeScrollEdges
 import me.pallino.ui.theme.Header
@@ -79,6 +80,9 @@ internal fun FormatBar(
     /** A picture from the phone; null where there is none to add. */
     onPicture: (() -> Unit)?,
     modifier: Modifier = Modifier,
+    /** The list the cursor is in, when it has something to arrange, and Manage list, that opens it. */
+    listHere: () -> NoteList? = { null },
+    onManageList: ((NoteList) -> Unit)? = null,
     /** The text of a photo, where a note can have it; null where it can't. */
     onPhotoText: (() -> Unit)? = null,
     readingPhoto: Boolean = false,
@@ -119,6 +123,11 @@ internal fun FormatBar(
             Choice("To-do list", AppIcons.Checkbox, "- [ ]", line == LineKind.Todo, run = run(FormatCommand.Line(LineKind.Todo))),
             Choice("Bulleted list", AppIcons.Bullets, "-", line == LineKind.Bullet, run = run(FormatCommand.Line(LineKind.Bullet))),
             Choice("Numbered list", AppIcons.Numbers, "1.", line == LineKind.Number, run = run(FormatCommand.Line(LineKind.Number))),
+        ) + listOfNotNull(
+            // its items to tick and move, all unticked, the ticked at the bottom
+            onManageList?.let { manage ->
+                listHere()?.let { list -> Choice("Manage list", AppIcons.ListCheck, divided = true) { open = null; manage(list) } }
+            },
         )
         // the note's tasks, blocks of their own: a new one on Add first, one there is already, lines made tasks
         FormatList.Tasks -> listOfNotNull(

@@ -6,6 +6,7 @@ import androidx.compose.foundation.gestures.rememberTransformableState
 import androidx.compose.foundation.gestures.transformable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
@@ -53,31 +54,44 @@ val LocalPictureFiles = staticCompositionLocalOf<PictureFiles?> { null }
 internal fun pictureName(path: String) = path.removePrefix("$IMAGE_DIR/")
 
 /**
- * A picture of a note, as wide as the page, in the room its size keeps (known from [picture], or 4:3 until it is) so
- * nothing moves when it comes; its [caption] under it. Coil reads it off the main thread at the size it is shown. A tap
- * opens it whole. One not on this phone yet (on its way from Pallino Cloud) is its room until it arrives, then read.
+ * A picture of a note, as wide as the page or [width] percent of it, in the room its size keeps (known from [picture],
+ * or 4:3 until it is) so nothing moves when it comes; its [caption] under it. Coil reads it off the main thread at the
+ * size it is shown. A tap opens it whole, or does [onTap] where it is written in, with [over] drawn on it. One not on
+ * this phone yet (on its way from Pallino Cloud) is its room until it arrives, then read.
  */
 @Composable
-internal fun NotePicture(path: String, caption: String, picture: Picture?, color: Color) {
+internal fun NotePicture(
+    path: String, caption: String, picture: Picture?, color: Color, width: Int = 100, onTap: (() -> Unit)? = null,
+    over: (@Composable BoxScope.(open: () -> Unit) -> Unit)? = null,
+) {
     val files = LocalPictureFiles.current
     val file = remember(files, path) { files?.full?.invoke(pictureName(path)) }
     var open by remember { mutableStateOf(false) }
     val here = picture?.here != false
     val ratio = picture?.takeIf { it.width > 0 && it.height > 0 }?.let { it.width.toFloat() / it.height }?.coerceIn(0.3f, 4f) ?: (4f / 3f)
-    Column(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(
+        Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
         // read again once it has arrived: what Coil found missing isn't asked again on its own
-        key(here) {
-            AsyncImage(
-                model = file.takeIf { here },
-                contentDescription = caption.ifBlank { "Picture" } + if (here) "" else ", on its way",
-                contentScale = ContentScale.Fit,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .aspectRatio(ratio)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(color.copy(alpha = 0.06f))
-                    .clickable(enabled = here, role = Role.Image, onClickLabel = "Open the picture") { open = true },
-            )
+        Box(Modifier.fillMaxWidth(width / 100f)) {
+            key(here) {
+                AsyncImage(
+                    model = file.takeIf { here },
+                    contentDescription = caption.ifBlank { "Picture" } + if (here) "" else ", on its way",
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .aspectRatio(ratio)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(color.copy(alpha = 0.06f))
+                        .clickable(
+                            enabled = here || onTap != null, role = Role.Image,
+                            onClickLabel = if (onTap == null) "Open the picture" else "Select the picture",
+                        ) { if (onTap == null) open = true else onTap() },
+                )
+            }
+            over?.invoke(this) { open = here }
         }
         if (caption.isNotBlank()) {
             Text(caption, color = color.copy(alpha = 0.8f), fontSize = 14.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())

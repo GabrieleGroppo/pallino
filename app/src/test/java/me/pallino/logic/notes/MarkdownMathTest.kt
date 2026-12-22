@@ -94,6 +94,9 @@ class MarkdownMathTest {
     @Test
     fun anEmptyFormulaStaysText() {
         assertEquals(listOf(BlockKind.Paragraph, BlockKind.Paragraph), kinds("\$\$\n\$\$"))
+        // its two "$$" are one block all the same: the second doesn't open another one, up to a formula further down
+        val note = "\$\$\n\n\$\$\n- [ ] milk\n\$\$\nx\n\$\$"
+        assertEquals(listOf(BlockKind.Paragraph, BlockKind.Paragraph, BlockKind.Todo, BlockKind.Math), kinds(note))
     }
 
     @Test

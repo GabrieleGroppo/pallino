@@ -153,7 +153,10 @@ import me.pallino.data.NoteType
 import me.pallino.logic.NoteStats
 import me.pallino.logic.TaskParse
 import me.pallino.logic.buildNote
-import me.pallino.ui.notes.noteTextTyped
+import me.pallino.ui.notes.EmbedActions
+import me.pallino.ui.notes.NoteTyping
+import me.pallino.ui.notes.rememberCopier
+import me.pallino.ui.notes.slashActions
 import me.pallino.ui.notes.NEW_NOTE_START
 import me.pallino.ui.notes.noteTextEmpty
 import me.pallino.ui.notes.MarkdownInk
@@ -183,7 +186,7 @@ import me.pallino.ui.notes.Group
 import me.pallino.ui.notes.NoteWritingField
 import me.pallino.logic.notes.FormatCommand
 import me.pallino.logic.notes.formatState
-import me.pallino.logic.notes.formatText
+import me.pallino.logic.notes.formatNote
 
 // compiled once, not at every call
 private val LINE_MARKS = Regex("^[\\s>#*-]*(\\[[ xX]]\\s*)?")
@@ -243,6 +246,15 @@ class CaptureState {
             taskText = v
             if (v.text.isBlank()) asWritten = null
         }
+    }
+
+    /** What a key means in the note's text: a list that goes on, a "$" that closes, marks around what is selected. */
+    private val typing = NoteTyping()
+
+    /** The note's text is [v] by a key, the keyboard's words or a paste. */
+    fun typeNote(v: TextFieldValue) {
+        val made = typing.typed(noteText, v)
+        if (made.step) body = made.value else type(made.value, note = true)
     }
 
     /** Undo ([back]) or Redo in the task, or in the note's text ([note]). */
@@ -408,10 +420,12 @@ fun CaptureScreen(
     /** What the formatting bar asks for, where the cursor is in the note's text, which keeps the focus. */
     fun format(command: FormatCommand) {
         val b = state.body
-        val done = formatText(b.text, b.selection.min, b.selection.max, command)
+        val done = formatNote(b.text, b.selection.min, b.selection.max, command)
         state.body = TextFieldValue(done.text, TextRange(done.start, done.end))
-        runCatching { bodyFocus.requestFocus() }
+        // or left in the cell of a table where it is
+        if (!bodyFocused) runCatching { bodyFocus.requestFocus() }
     }
+    val copy = rememberCopier()
     // a picture from the system's picker, on its own line where the cursor is, as on a note's page
     val pickPicture = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         val keep = addPicture
@@ -950,7 +964,15 @@ fun CaptureScreen(
                             if (!state.preview) {
                                 NoteWritingField(
                                     value = state.body,
-                                    onValueChange = { state.type(noteTextTyped(state.body, it), note = true) },
+                                    onValueChange = { state.typeNote(it) },
+                                    onStep = { state.body = it },
+                                    embeds = remember(h, copy, ui.pictures) { EmbedActions(h, copy, ui.pictures) },
+                                    slash = remember(clock, addPicture != null) {
+                                        slashActions(clock, { pickPicture.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }.takeIf { addPicture != null })
+                                    },
+                                    onUndo = { state.undo(note = true, back = true) },
+                                    onRedo = { state.undo(note = true, back = false) },
+                                    onCommand = ::format,
                                     textStyle = NoteText.body.copy(color = h.fg),
                                     cursor = h.fg,
                                     placeholder = "Write freely. Markdown works here.",

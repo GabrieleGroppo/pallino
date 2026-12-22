@@ -57,10 +57,7 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.layout.Layout
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
-import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
@@ -68,8 +65,6 @@ import androidx.compose.ui.unit.sp
 import me.pallino.logic.notes.Block
 import me.pallino.logic.notes.BlockKind
 import me.pallino.logic.notes.Callout
-import me.pallino.logic.notes.ColumnAlign
-import me.pallino.logic.notes.MarkdownTable
 import me.pallino.logic.notes.References
 import me.pallino.logic.notes.noteReferences
 import me.pallino.logic.notes.inlineSegments
@@ -239,7 +234,7 @@ fun NotePreview(
 private fun PreviewBlock(shown: Shown, h: Header, md: (String) -> AnnotatedString, pictures: Map<String, Picture>, onToggle: (Int) -> Unit) {
     val b = shown.block
     when (b.kind) {
-        BlockKind.Image -> NotePicture(b.marker, b.text, pictures[pictureName(b.marker)], h.fg)
+        BlockKind.Image -> NotePicture(b.marker, b.text, pictures[pictureName(b.marker)], h.fg, b.width)
         BlockKind.Code -> if (b.isDiagram) DiagramBlock(b.text, h) else {
             val copy = rememberCopier()
             CodeBlock(b.text, h, onCopy = { copy(b.text) })
@@ -335,90 +330,6 @@ private fun QuoteBlock(b: Block, h: Header, md: (String) -> AnnotatedString) {
 internal fun quoteLines(text: String): String = text.lines().joinToString("\n") { it.replace(quoteItemRe, "$1• ") }
 
 private val quoteItemRe = Regex("^(\\s*)[-*+] (?!\\[)")
-
-/**
- * A table: the header in bold on a band of its own, a thin line between the rows, each column as wide as its widest
- * cell (a long one wraps at a third of the screen, about), lined up as the line of dashes says. A narrow table takes
- * the width of the page, its columns sharing what is left; a wide one scrolls sideways.
- */
-@Composable
-internal fun TableBlock(table: MarkdownTable, h: Header, md: (String) -> AnnotatedString) {
-    val rows = listOf(table.header) + table.rows
-    val texts = remember(table, md) { rows.map { cells -> cells.map(md) } }
-    val columns = table.header.size
-    val lines = rows.size - 1
-    val scroll = rememberScrollState()
-    Box(
-        Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(h.fill)
-            // the side with more of the table fades out
-            .fadeScrollEdges(scroll)
-            .horizontalScroll(scroll),
-        // the page's width reaches the table, which shares out what its columns leave
-        propagateMinConstraints = true,
-    ) {
-        Layout(
-            content = {
-                // the header's band, then the lines between the rows (the one under the header a little stronger)
-                Box(Modifier.background(h.fg.copy(alpha = 0.10f)))
-                repeat(lines) { Box(Modifier.background(h.fg.copy(alpha = if (it == 0) 0.22f else 0.12f))) }
-                rows.forEachIndexed { r, cells ->
-                    cells.forEachIndexed { c, _ ->
-                        NoteLine(
-                            texts[r][c],
-                            h.fg, fontSize = 15.sp, lineHeight = 21.sp,
-                            fontWeight = if (r == 0) FontWeight.Bold else null,
-                            textAlign = when (table.aligns[c]) {
-                                ColumnAlign.Start -> TextAlign.Start
-                                ColumnAlign.Center -> TextAlign.Center
-                                ColumnAlign.End -> TextAlign.End
-                            },
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                        )
-                    }
-                }
-            },
-        ) { measurables, constraints ->
-            val cellMax = 240.dp.roundToPx()
-            val cells = measurables.drop(1 + lines).map { it.measure(Constraints(maxWidth = cellMax)) }
-            val natural = IntArray(columns) { c -> rows.indices.maxOf { r -> cells[r * columns + c].width } }
-            // narrower than the page: the room left goes to the columns, evenly
-            val extra = (constraints.minWidth - natural.sum()).coerceAtLeast(0)
-            val widths = IntArray(columns) { c -> natural[c] + extra / columns + if (c == columns - 1) extra % columns else 0 }
-            val heights = IntArray(rows.size) { r -> (0 until columns).maxOf { c -> cells[r * columns + c].height } }
-            val line = 1.dp.roundToPx()
-            val width = widths.sum()
-            val band = measurables[0].measure(Constraints.fixed(width, heights[0]))
-            val rules = (1..lines).map { measurables[it].measure(Constraints.fixed(width, line)) }
-            layout(width, heights.sum() + line * lines) {
-                // drawn in the order placed: the band under the header's cells
-                band.place(0, 0)
-                var y = 0
-                rows.indices.forEach { r ->
-                    var x = 0
-                    (0 until columns).forEach { c ->
-                        val cell = cells[r * columns + c]
-                        // a cell narrower than its column goes where the column lines up
-                        val dx = when (table.aligns[c]) {
-                            ColumnAlign.Start -> 0
-                            ColumnAlign.Center -> (widths[c] - cell.width) / 2
-                            ColumnAlign.End -> widths[c] - cell.width
-                        }
-                        cell.place(x + dx, y)
-                        x += widths[c]
-                    }
-                    y += heights[r]
-                    if (r < lines) {
-                        rules[r].place(0, y)
-                        y += line
-                    }
-                }
-            }
-        }
-    }
-}
 
 /**
  * A formula on lines of its own, in the middle of the page; a long one scrolls sideways, as a table does. One that

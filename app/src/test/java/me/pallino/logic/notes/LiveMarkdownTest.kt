@@ -78,53 +78,216 @@ class LiveMarkdownTest {
     }
 
     private val all: (LiveMarkdown.Embed) -> Int = { if (it.block) 2 else 1 }
+    private val k = LiveMarkdown.KEPT
+    private val sea = "img/" + "0a".repeat(32) + ".webp"
 
     @Test
     fun blocksAndFormulasAreDrawnWholeOnTheRoomKept() {
-        val text = "Area \$x^2\$ here.\n```kotlin\nval a = 1\n```\n| a | b |\n| - | - |\n| 1 | 2 |\n$$\n\\int f\n$$\nEnd"
+        val text = "Area \$x^2\$ here.\n| a | b |\n| - | - |\n| 1 | 2 |\n$$\n\\int f\n$$\n![Sea]($sea)\nEnd"
         val live = LiveMarkdown.of(text, room = all)
-        val k = LiveMarkdown.KEPT
         assertEquals("Area $k here.\n$k\n$k\n$k\n$k\n$k\n$k\nEnd", live.shown)
-        assertEquals(
-            listOf(EmbedKind.Formula, EmbedKind.Code, EmbedKind.Table, EmbedKind.Math),
-            live.embeds.map { it.kind },
-        )
-        assertEquals(listOf("x^2", "val a = 1", "| a | b |\n| - | - |\n| 1 | 2 |", "\\int f"), live.embeds.map { it.source })
+        assertEquals(listOf(EmbedKind.Formula, EmbedKind.Table, EmbedKind.Math, EmbedKind.Picture), live.embeds.map { it.kind })
+        assertEquals(listOf("x^2", "| a | b |\n| - | - |\n| 1 | 2 |", "\\int f", "![Sea]($sea)"), live.embeds.map { it.source })
+        assertEquals(sea, live.embeds.last().info)
         assertTrue(live.embeds.all { it.drawn })
         // no place inside: before it or after it
-        val code = live.embeds[1]
-        assertEquals(code.end, live.toWritten(live.shownRange(code).first + 1))
-        assertEquals(code.start, live.toWritten(live.shownRange(code).first))
+        val formula = live.embeds[2]
+        assertEquals(formula.end, live.toWritten(live.shownRange(formula).first + 1))
+        assertEquals(formula.start, live.toWritten(live.shownRange(formula).first))
+    }
+
+    @Test
+    fun codeIsLinesOfTextWithItsFencesOutOfSightAwayFromTheCursor() {
+        val text = "```kotlin\nval a = **b**\n```\nend"
+        val away = LiveMarkdown.of(text, revealed = 3..3, room = all)
+        // the same text either way: nothing moves as the cursor comes and goes
+        assertEquals(text, away.shown)
+        assertEquals(listOf(Kind.Fence, Kind.Code, Kind.Fence), away.lines.map { it.kind })
+        assertEquals(listOf("```kotlin", "```"), looks(away, Look.Hidden))
+        assertEquals(EmbedKind.Code to "val a = **b**", away.embeds.single().let { it.kind to it.source })
+        assertTrue(away.embeds.none { it.drawn })
+        // in its words the fences stay out of sight, on a fence that one is there to be written
+        assertEquals(listOf("```kotlin", "```"), looks(LiveMarkdown.of(text, revealed = 1..1, room = all), Look.Hidden))
+        val on = LiveMarkdown.of(text, revealed = 0..0, room = all)
+        assertEquals(listOf("```"), looks(on, Look.Hidden))
+        assertEquals(listOf("```kotlin"), looks(on, Look.Mark))
+        // not closed yet: as it is written
+        val open = LiveMarkdown.of("```\nopen", room = all)
+        assertEquals(emptyList<String>(), looks(open, Look.Hidden))
+        assertEquals("```\nopen", open.shown)
     }
 
     @Test
     fun whatTheCursorIsOnOrHasNoRoomStaysAsWritten() {
-        val text = "a \$x\$ b\n```mermaid\ngraph TD\n```\n```\nopen"
-        // the selection takes in the formula; the open code block is being written
-        val live = LiveMarkdown.of(text, revealed = 0..0, room = all, touching = 3..5)
-        assertEquals(listOf(EmbedKind.Formula, EmbedKind.Diagram), live.embeds.map { it.kind })
-        assertEquals(listOf(false, true), live.embeds.map { it.drawn })
+        val text = "a \$x\$ b\n```mermaid\ngraph TD\n```\n$$\ny\n$$"
+        val live = LiveMarkdown.of(text, revealed = 0..0, room = all)
+        assertEquals(listOf(EmbedKind.Formula, EmbedKind.Diagram, EmbedKind.Math), live.embeds.map { it.kind })
+        assertEquals(listOf(false, true, true), live.embeds.map { it.drawn })
         assertTrue(live.shown.startsWith("a \$x\$ b\n"))
-        // on its line, right after it or further: drawn, whole
-        assertTrue(LiveMarkdown.of(text, revealed = 0..0, room = all, touching = 5..5).embeds[0].drawn)
-        assertTrue(LiveMarkdown.of(text, revealed = 0..0, room = all, touching = 7..7).embeds[0].drawn)
-        assertTrue(live.shown.endsWith("```\nopen"))
+        assertEquals(listOf("$", "$"), looks(live, Look.Mark))
+        // the cursor in a diagram or a formula: its source only, on the box code has
+        val diagram = LiveMarkdown.of(text, revealed = 2..2, room = all)
+        assertEquals(listOf(true, false, true), diagram.embeds.map { it.drawn })
+        assertEquals(listOf(Kind.Fence, Kind.Code, Kind.Fence), diagram.lines.map { it.kind })
+        val formula = LiveMarkdown.of(text, revealed = 5..5, room = all)
+        assertEquals(listOf(true, true, false), formula.embeds.map { it.drawn })
+        assertEquals(listOf(4, 5, 6), formula.lines.filter { it.kind == Kind.Code || it.kind == Kind.Fence }.map { it.index })
         // no room: as written
         assertTrue(LiveMarkdown.of(text, room = { 0 }).embeds.none { it.drawn })
     }
 
     @Test
-    fun aKeyTakingAwayACharacterKeepsWhatIsDrawnWhole() {
-        val text = "a \$x\$ b\n```\ncode\n```\nnext"
+    fun aFormulaWithNothingInItYetIsABoxToWriteIn() {
+        val live = LiveMarkdown.of("$$\n\n$$\nend", revealed = 3..3, room = all)
+        assertEquals("$$\n\n$$\nend", live.shown)
+        assertEquals(listOf(Kind.Fence, Kind.Code, Kind.Fence), live.lines.map { it.kind })
+    }
+
+    @Test
+    fun aTableStaysDrawnWithTheCursorInItButOneWrittenByHand() {
+        val text = "| a | b |\n| - | - |\n| 1 | 2 |\nend"
+        assertTrue(LiveMarkdown.of(text, revealed = 2..2, room = all).embeds.single().drawn)
+        val byHand = LiveMarkdown.of(text, revealed = 2..2, room = all, tableWritten = true)
+        assertTrue(!byHand.embeds.single().drawn)
+        assertEquals(text, byHand.shown)
+        // left, it is drawn
+        assertTrue(LiveMarkdown.of(text, revealed = 3..3, room = all, tableWritten = true).embeds.single().drawn)
+    }
+
+    @Test
+    fun aPictureStaysDrawnWithTheCursorOnIt() {
+        val text = "a\n![Sea]($sea) <!-- pallino: width=50% -->\nb"
+        val live = LiveMarkdown.of(text, revealed = 1..1, room = all)
+        assertTrue(live.embeds.single().drawn)
+        assertEquals("a\n$k\n$k\nb", live.shown)
+        // one among words stays as it is written
+        assertEquals("a ![x]($sea) b", shown("a ![x]($sea) b"))
+    }
+
+    @Test
+    fun aCalloutIsABoxWithItsIconInThePlaceOfItsMarks() {
+        val text = "> [!TIP] Buy **milk**\n> - one\n> two\nend"
+        val live = LiveMarkdown.of(text, revealed = 3..3)
+        assertEquals("$k$k${k}Buy milk\n• one\ntwo\nend", live.shown)
+        val box = live.callouts.single()
+        assertEquals("TIP" to "Buy **milk**", box.box.kind to box.box.title)
+        assertEquals("> [!TIP] Buy **milk**\n> - one\n> two", text.substring(box.start, box.end))
+        assertTrue(!box.written && !box.folded)
+        assertTrue(live.lines.none { it.kind == Kind.Quote })
+        // the cursor in it: its marks, faint, on all its lines
+        val written = LiveMarkdown.of(text, revealed = 1..1)
+        assertEquals("> [!TIP] Buy **milk**\n> - one\n> two\nend".replace("**milk**", "milk").replace("- one", "• one"), written.shown)
+        assertTrue(written.callouts.single().written)
+        assertEquals(listOf("> [!TIP] ", "> ", "> "), looks(written, Look.Mark))
+    }
+
+    @Test
+    fun aCalloutWithoutATitleSaysItsKind() {
+        val live = LiveMarkdown.of("> [!WARNING]\n> Hot\n\nend", revealed = 3..3)
+        assertEquals("$k$k${k}Warning\nHot\n\nend", live.shown)
+        // the cursor in the head stays by its marks: nothing is written in the name
+        assertEquals("> [!WARNING]\n> Hot\n\nend", shown("> [!WARNING]\n> Hot\n\nend", 0..0))
+    }
+
+    @Test
+    fun aClosedCalloutShowsItsTitleOnly() {
+        val text = "> [!NOTE]- More\n> hidden\n> lines\nend"
+        val live = LiveMarkdown.of(text, revealed = 3..3)
+        assertEquals("$k$k${k}More\nend", live.shown)
+        assertTrue(live.callouts.single().folded)
+        // opened by a tap, or with the cursor in what it keeps out of sight
+        assertEquals("$k$k${k}More\nhidden\nlines\nend", LiveMarkdown.of(text, revealed = 3..3, folded = { _, _ -> false }).shown)
+        assertEquals("> [!NOTE]- More\n> hidden\n> lines\nend", shown(text, 1..1))
+        assertEquals("> [!NOTE]- More\nend", shown(text, 0..0))
+        // one that doesn't fold never closes
+        assertEquals("$k$k${k}T\nx\nend", LiveMarkdown.of("> [!TIP] T\n> x\nend", revealed = 2..2, folded = { _, _ -> true }).shown)
+    }
+
+    @Test
+    fun anItemUnderAnotherHasAHollowBullet() {
+        val e = "\u2002"
+        assertEquals("• a\n$e$e◦ b\n$e$e$e$e• c\n$e$e◦ d\n• e", shown("- a\n  - b\n    - c\n  - d\n- e"))
+        assertEquals("• a\nwords\n$e$e• b", shown("- a\nwords\n  - b"))
+    }
+
+    @Test
+    fun aKeyTakingAwayACharacterGoesIntoWhatIsDrawnWhole() {
+        val text = "a\n$$\nx^2\n$$\nnext"
         val live = LiveMarkdown.of(text, room = all)
-        // Backspace after the formula takes all of it
-        val f = live.embeds[0]
-        assertEquals("a  b\n```\ncode\n```\nnext" to 2, live.keptWhole(text, text.removeRange(f.end - 1, f.end), f.end - 1))
-        // Backspace at the start of the line after a block leaves the line break
-        val code = live.embeds[1]
-        assertEquals(text to code.end + 1, live.keptWhole(text, text.removeRange(code.end, code.end + 1), code.end))
+        val f = live.embeds.single()
+        // Backspace at the start of the line under a formula: into its text, at its end
+        val inside = text.indexOf("x^2") + 3
+        assertEquals(FormattedText(text, inside), live.keptWhole(text, text.removeRange(f.end, f.end + 1), f.end))
+        // Delete at the end of the line over it: into it, at its start
+        assertEquals(FormattedText(text, f.start), live.keptWhole(text, text.removeRange(f.start - 1, f.start), f.start - 1))
         // elsewhere, nothing to do
         assertEquals(null, live.keptWhole(text, text.dropLast(1), text.length - 1))
+    }
+
+    @Test
+    fun aKeyBesideATableGoesIntoItsLastOrFirstCell() {
+        val text = "a\n| City | Days |\n| --- | --- |\n| Rome | 3 |\nnext"
+        val live = LiveMarkdown.of(text, room = all)
+        val t = live.embeds.single()
+        assertEquals(FormattedText(text, text.indexOf("3 |") + 1), live.keptWhole(text, text.removeRange(t.end, t.end + 1), t.end))
+        assertEquals(FormattedText(text, text.indexOf("City")), live.keptWhole(text, text.removeRange(t.start - 1, t.start), t.start - 1))
+    }
+
+    @Test
+    fun aKeyBesideAPictureSelectsItFirst() {
+        val text = "a\n![]($sea)\nnext"
+        val live = LiveMarkdown.of(text, room = all)
+        val p = live.embeds.single()
+        val whole = FormattedText(text, p.start, p.end)
+        assertEquals(whole, live.keptWhole(text, text.removeRange(p.end, p.end + 1), p.end))
+        assertEquals(whole, live.keptWhole(text, text.removeRange(p.start - 1, p.start), p.start - 1))
+    }
+
+    @Test
+    fun aSelectedPictureGoesWithItsLineAndWordsNeverTakeItsPlace() {
+        val text = "a\n![]($sea)\nnext"
+        val live = LiveMarkdown.of(text, room = all)
+        val p = live.embeds.single()
+        assertEquals(p, live.pictureSelected(p.start, p.end))
+        assertEquals(null, live.pictureSelected(p.start, p.end - 1))
+        fun typed(words: String, of: String = text) = LiveMarkdown.of(of, room = all).let { l ->
+            val e = l.embeds.single()
+            l.overPicture(e, of.replaceRange(e.start, e.end, words))
+        }
+        assertEquals(FormattedText("a\nnext", 2), typed(""))
+        assertEquals(FormattedText("a\n![]($sea)\n\nnext", p.end + 1), typed("\n"))
+        assertEquals(FormattedText("a\n![]($sea)\nx\nnext", p.end + 2), typed("x"))
+        // an empty line under it is the one to write on
+        val spaced = "![]($sea)\n\nnext"
+        assertEquals(FormattedText(spaced, spaced.indexOf("\nnext")), typed("\n", spaced))
+        assertEquals(FormattedText("", 0), typed("", "![]($sea)"))
+    }
+
+    @Test
+    fun placesMapInOrderWhateverTheCursorIsOn() {
+        val pieces = listOf(
+            "# T", "a **b** `c` \$x\$", "- one", "  - [ ] two", "> quote", "> [!TIP]- T", "> - in", "> last", "```kt", "x", "```", "$$", "y", "$$",
+            "| a | b |", "| - | - |", "| 1 | 2 |", "![p]($sea)", "", "[[ts:a1|Call]]", "<!-- pallino: done-last -->", "---",
+        )
+        repeat(300) { seed ->
+            val random = SeededRandom(seed + 1L)
+            val ls = List(1 + random(12)) { pieces[random(pieces.size)] }
+            val text = ls.joinToString("\n")
+            val line = random(ls.size + 1) - 1
+            val live = LiveMarkdown.of(text, revealed = if (line < 0) null else line..line, room = all, tableWritten = random(2) == 0)
+            var before = 0
+            for (o in 0..text.length) {
+                val s = live.toShown(o)
+                assertTrue("$seed: $o of ${text.replace("\n", "⏎")}", s in before..live.shown.length)
+                before = s
+            }
+            before = 0
+            for (t in 0..live.shown.length) {
+                val o = live.toWritten(t)
+                assertTrue("$seed: $t of ${live.shown}", o in before..text.length)
+                before = o
+            }
+        }
     }
 
     @Test

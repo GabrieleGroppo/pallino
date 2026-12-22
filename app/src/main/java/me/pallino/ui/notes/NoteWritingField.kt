@@ -1,10 +1,7 @@
 package me.pallino.ui.notes
 
 import android.annotation.SuppressLint
-import me.pallino.logic.notes.caretOffTaskLines
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.platform.AndroidClipboard
-import androidx.compose.ui.platform.LocalClipboard
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -21,17 +18,21 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
-import kotlinx.coroutines.flow.filterNotNull
-import kotlinx.coroutines.flow.first
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
@@ -39,16 +40,29 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEvent
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isAltPressed
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isMetaPressed
+import androidx.compose.ui.input.key.isShiftPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.platform.AndroidClipboard
+import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -62,14 +76,30 @@ import androidx.compose.ui.text.input.OffsetMapping
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.TransformedText
 import androidx.compose.ui.text.input.VisualTransformation
-import androidx.compose.ui.unit.dp
-import me.pallino.logic.notes.LiveMarkdown
-import me.pallino.logic.notes.inPlainBlock
-import me.pallino.logic.notes.noteLists
-import kotlinx.coroutines.flow.debounce
-import kotlinx.coroutines.flow.collectLatest
 import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.runtime.derivedStateOf
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
+import me.pallino.logic.notes.CalloutBox
+import me.pallino.logic.notes.FormatCommand
+import me.pallino.logic.notes.FormatMark
+import me.pallino.logic.notes.FormattedText
+import me.pallino.logic.notes.LiveMarkdown
+import me.pallino.logic.notes.LiveMarkdown.EmbedKind
+import me.pallino.logic.notes.SlashBlock
+import me.pallino.logic.notes.SlashChoice
+import me.pallino.logic.notes.WrittenTable
+import me.pallino.logic.notes.caretOffTaskLines
+import me.pallino.logic.notes.inPlainBlock
+import me.pallino.logic.notes.pictureLineAt
+import me.pallino.logic.notes.placeAfter
+import me.pallino.logic.notes.resizePicture
+import me.pallino.logic.notes.slashChoices
+import me.pallino.logic.notes.slashChosen
+import me.pallino.logic.notes.tableWritten
+import me.pallino.logic.notes.textChanges
 import me.pallino.logic.notes.tickedTodo
 import me.pallino.ui.WritingGutter
 import me.pallino.ui.reachIntoMargin
@@ -82,6 +112,10 @@ import me.pallino.ui.reachIntoMargin
  * room change; scrolling by hand is left alone, and so is the finger choosing where to write (words selected, the
  * cursor moved with a tap or its handle), so that both handles of a selection stay where the finger left them. What the bar over the keyboard writes goes through
  * [onValueChange] too, so the field doesn't know about it: the page puts its bar where it fits.
+ *
+ * Rendered ([markdown]), it is the web's Live view (live.ts): a table is written in its cells, a picture is one thing
+ * that is selected and resized, code is lines of its own, a diagram or a formula is its text while the cursor is in it,
+ * a callout its box, and "/" lists the blocks a line can become ([slash]). The text stays the one Markdown throughout.
  */
 @Composable
 internal fun NoteWritingField(
@@ -110,15 +144,18 @@ internal fun NoteWritingField(
     /** Where the page starts while nothing is written yet: the line of this place of the text, at the top. */
     startAt: Int? = null,
     /**
-     * With [markdown], code, diagrams, formulas and tables drawn whole, opened by a tap in an editor of their own:
-     * what that does. Null: they stay as they are written.
+     * With [markdown], diagrams, formulas, tables, pictures and tasks drawn whole, and what they need of the page.
+     * Null: they stay as they are written.
      */
     embeds: EmbedActions? = null,
-    /**
-     * With [markdown], a button beside each list (the to-dos ticked out of all, or a handle) that opens it in a panel of
-     * its own: what that does. Null: no buttons.
-     */
-    lists: ListActions? = null,
+    /** The text after something done to it that is one step to undo (a table's row, a choice of "/", a picture's size). */
+    onStep: (TextFieldValue) -> Unit = onValueChange,
+    /** What "/" lists after the blocks. Null: a "/" is only that. */
+    slash: List<SlashAction>? = null,
+    /** Undo and Redo, and a command of the bar, asked by a keyboard with keys. Null: as the system does them. */
+    onUndo: (() -> Unit)? = null,
+    onRedo: (() -> Unit)? = null,
+    onCommand: ((FormatCommand) -> Unit)? = null,
 ) {
     val scroll = rememberScrollState()
     var focused by remember { mutableStateOf(false) }
@@ -130,10 +167,12 @@ internal fun NoteWritingField(
     val guard = with(LocalDensity.current) { 24.dp.toPx() }
     val latest by rememberUpdatedState(value)
     val floating by rememberUpdatedState(floatingTop)
-    // the text rendered, the lines with the cursor as they are written
-    val revealed = if (markdown != null && focused) remember(value.text, value.selection) {
-        LiveMarkdown.lineOf(value.text, value.selection.min)..LiveMarkdown.lineOf(value.text, value.selection.max)
-    } else null
+    // the keyboard is in the text, or in a cell of a table of it
+    var inCell by remember { mutableStateOf(false) }
+    val writing = focused || inCell
+    // the text rendered, the line with the cursor as it is written
+    val shownLine = remember { ShownLine() }
+    val revealed = if (markdown == null) null else remember(value.text, value.selection, writing) { shownLine.of(value.text, value.selection, writing) }
     val density = LocalDensity.current
     val measurer = rememberTextMeasurer()
     // the parts drawn whole: their formulas measured a few at a time, the room kept for each
@@ -141,37 +180,50 @@ internal fun NoteWritingField(
     val lineHeight = with(density) { textStyle.lineHeight.toPx() }
     val sizes = if (book != null) remember(book, density, lineHeight) { EmbedSizes(book, density, lineHeight) } else null
     val version = sizes?.version ?: 0
-    // the selection: a formula in a line it takes in is written out, the others stay drawn
-    val touching = if (revealed != null) value.selection.min..value.selection.max else null
-    val lastLive = remember { arrayOfNulls<LiveMarkdown>(1) }
     // the text rendered and its layout, the last time they went together: where the parts drawn whole are
     val lastDrawn = remember { arrayOfNulls<Pair<LiveMarkdown, TextLayoutResult>>(1) }
-    // the formula touched, by the rendering of this same text: read again only when it changes, not at each move
-    val touched = remember(value.text, touching) {
-        lastLive[0]?.takeIf { it.text == value.text && touching != null }?.embeds
-            ?.firstOrNull { it.kind == LiveMarkdown.EmbedKind.Formula && touching!!.first < it.end && touching.last > it.start }?.start ?: -1
-    }
-    val live = if (markdown != null) remember(value.text, revealed, version, touched) {
-        LiveMarkdown.of(value.text, revealed, sizes?.let { it::room }, touching).also { lastLive[0] = it }
+    // a table being written by hand, "|" after "|", stays its Markdown until the cursor leaves it; [asText] when that
+    // was asked for a table already there
+    val byHand = remember { booleanArrayOf(false) }
+    var asText by remember { mutableIntStateOf(0) }
+    val folds = remember { CalloutFolds() }.also { it.moved(value.text) }
+    val live = if (markdown != null) remember(value.text, revealed, version, asText, folds.version) {
+        LiveMarkdown.of(value.text, revealed, sizes?.let { it::room }, byHand[0], folds::folded).also { l ->
+            if (l.embeds.none { it.kind == EmbedKind.Table && value.selection.min in it.start..it.end }) byHand[0] = false
+        }
     } else null
     val liveNow by rememberUpdatedState(live)
     // the tasks drawn in the text: a tap on one's box ticks it, on the rest opens it
     val tasksNow by rememberUpdatedState(LocalNoteTasks.current)
-    // the lists of the text, and their buttons where the text is laid out
-    val written = if (live != null && lists != null) remember(value.text) { noteLists(value.text) } else emptyList()
-    // the buttons drawn last stay while a key typed has not been laid out yet: they don't blink at each key
-    val lastButtons = remember { arrayOf<List<ListButton>>(emptyList()) }
-    val buttons = if (live != null && lists != null) remember(live, layout, written, measurer, density) {
-        (layout?.let { listButtons(live, it, written, measurer, density) } ?: lastButtons[0]).also { lastButtons[0] = it }
-    } else emptyList()
-    val buttonsNow by rememberUpdatedState(buttons)
-    val listsNow by rememberUpdatedState(lists)
+    // the cell with the cursor: the table it is in, its place, and where what is selected ends
+    val cell = if (live == null || embeds == null || !writing) null else remember(live, value.selection) {
+        live.embeds.firstOrNull { it.drawn && it.kind == EmbedKind.Table && value.selection.min >= it.start && value.selection.max <= it.end }?.let { e ->
+            WrittenTable(value.text, e.start, e.end).selected(value.selection.min, value.selection.max)?.let { (at, to) -> Triple(e, at, to) }
+        }
+    }
+    val cellFocus = remember { FocusRequester() }
+    // where that cell is in the text, to keep it in sight
+    val cellAt = remember { arrayOfNulls<Pair<Float, Float>>(1) }
+    if (cell == null) cellAt[0] = null
+    val cellNow by rememberUpdatedState(cell)
+    // the page knows of the text and its cells as one: the keyboard goes from one to the other in between
+    val told by rememberUpdatedState(onFocusChanged)
+    LaunchedEffect(writing) { told(writing) }
+    DisposableEffect(Unit) { onDispose { told(false) } }
+    // the cursor taken out of a table by something else than its cell (an undo, a block of the bar): the text's again
+    val wasInCell = remember { booleanArrayOf(false) }
+    val left = wasInCell[0] && cell == null && inCell
+    SideEffect { wasInCell[0] = cell != null }
+    LaunchedEffect(left) { if (left) runCatching { focusRequester.requestFocus() } }
+    // the keyboard given to the text with the cursor in a table (the bar gives it back there): it is its cell's
+    LaunchedEffect(focused, cell == null) { if (focused && cell != null) runCatching { cellFocus.requestFocus() } }
+    val picture = if (writing) live?.pictureSelected(value.selection.min, value.selection.max) else null
     // a formula's room: the figure space kept for it, as wide as the formula
     val keptWidth = remember(textStyle, measurer) { measurer.measure(LiveMarkdown.KEPT.toString(), textStyle).size.width.toFloat().coerceAtLeast(1f) }
     // in code and formulas, a keyboard that corrects nothing
     var plain by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
-        snapshotFlow { if (focused) latest.text to latest.selection.start else null }
+        snapshotFlow { if (focused || inCell) latest.text to latest.selection.start else null }
             .debounce(PLAIN_PAUSE_MS)
             .collect { at -> plain = at != null && inPlainBlock(at.first, at.second) }
     }
@@ -190,7 +242,7 @@ internal fun NoteWritingField(
         var written: String? = null
         snapshotFlow {
             Comfort(
-                focused, layout, latest.selection.end, scroll.viewportSize, (roomBottom - floating()).coerceAtLeast(0f),
+                focused || inCell, layout, latest.selection.end, scroll.viewportSize, (roomBottom - floating()).coerceAtLeast(0f),
                 latest.text, selecting = !latest.selection.collapsed,
             )
         }
@@ -215,9 +267,12 @@ internal fun NoteWritingField(
                     // words selected in the meantime (the frames waited below) are left alone too
                     if (!latest.selection.collapsed) return
                     val at = liveNow?.toShown(latest.selection.end) ?: latest.selection.end
+                    // in a table, its cell, once it is laid out
+                    if (cellNow != null) withFrameNanos { }
                     val line = laid.getCursorRect(at.coerceIn(0, laid.layoutInput.text.length))
+                    val (from, to) = cellAt[0] ?: (line.top to line.bottom)
                     val covered = (roomBottom - floating()).coerceAtLeast(0f)
-                    comfortableScroll(top + line.top, top + line.bottom, scroll.value, scroll.viewportSize, covered, guard, jump)
+                    comfortableScroll(top + from, top + to, scroll.value, scroll.viewportSize, covered, guard, jump)
                         ?.let { scroll.scrollTo(it.coerceIn(0, scroll.maxValue)) }
                 }
                 settle(jump)
@@ -236,29 +291,129 @@ internal fun NoteWritingField(
         val laid = snapshotFlow { layout }.filterNotNull().first()
         // the room the page has is known a frame after the text is laid out
         withFrameNanos { }
-        if (focused) return@LaunchedEffect
+        if (writing) return@LaunchedEffect
         val shown = (liveNow?.toShown(at) ?: at).coerceIn(0, laid.layoutInput.text.length)
         val line = laid.getLineForOffset(shown)
         val y = top + laid.getLineTop(line) - (laid.getLineBottom(line) - laid.getLineTop(line))
         scroll.scrollTo(y.toInt().coerceIn(0, scroll.maxValue))
     }
+    val rects = remember { HashMap<Int, Rect>() }
     val change by rememberUpdatedState(onValueChange)
+    val step by rememberUpdatedState(onStep)
     /**
-     * [v] with its cursor off the tasks drawn whole, which have nothing written in them: on a line where words go (the
-     * text gets an empty one after a task that ends it). As it is when tasks aren't drawn whole, or words are selected.
+     * [v] with its cursor where words go: off the tasks drawn whole, on a line of its own (the text gets an empty one
+     * after a task that ends it), and on a picture, all of it selected. As it is when they aren't drawn whole.
      */
-    fun offTasks(v: TextFieldValue): TextFieldValue {
+    fun settled(v: TextFieldValue): TextFieldValue {
         if (markdown == null || embeds == null || !v.selection.collapsed) return v
+        pictureLineAt(v.text, v.selection.start)?.let { return v.copy(selection = TextRange(it.first, it.last + 1)) }
         val (text, at) = caretOffTaskLines(v.text, v.selection.start) ?: return v
         return v.copy(text = text, selection = TextRange(at))
     }
-    // the cursor put on a task by the page (a task just made there, the note opened where it was left): off it too
+    // the cursor put there by the page (a task just made, the note opened where it was left): off it too
     if (focused) LaunchedEffect(value.text, value.selection) {
-        val off = offTasks(value)
+        val off = settled(value)
         if (off != value) change(off)
     }
+    /** [t] as the text's value, the keyboard in the text when its cursor is out of the tables. */
+    fun goTo(t: FormattedText, asStep: Boolean) {
+        val v = settled(TextFieldValue(t.text, TextRange(t.start, t.end)))
+        // before the cell goes, so that the keyboard stays up
+        if (inCell && tableWritten(v.text, v.selection.min, v.selection.max) == null) runCatching { focusRequester.requestFocus() }
+        // a table put in, or changed by its handles, is drawn
+        if (asStep) byHand[0] = false
+        if (asStep && v.text != latest.text) step(v) else change(v)
+        // a tap on a cell or a picture starts the writing
+        if (!focused && !inCell) runCatching { focusRequester.requestFocus() }
+    }
+    fun writeAt(from: Int, to: Int = from) {
+        goTo(FormattedText(latest.text, from, to), asStep = false)
+    }
+    // "/" just typed, and where: the list shows while the cursor is after it and what follows says a block
+    var slashStart by remember { mutableStateOf<Int?>(null) }
+    val slashNow = if (slash != null && focused && slashStart != null && value.selection.collapsed) remember(value.text, value.selection, live, slashStart) {
+        slashIn(value.text, value.selection.start, live)?.takeIf { it.start == slashStart }
+    } else null
+    if (slashStart != null && focused && slashNow == null) SideEffect { slashStart = null }
+    val choices = if (slashNow == null) emptyList() else remember(slashNow.query, slash) { slashChoices(SlashBlock.entries + slash.orEmpty(), slashNow.query) }
+    // the line it is by: the one before, until the text just typed is laid out
+    val slashLine = remember { arrayOfNulls<Rect>(1) }
+    var lit by remember(slashNow?.query) { mutableIntStateOf(0) }
+    BackHandler(enabled = choices.isNotEmpty()) { slashStart = null }
+    fun choose(c: SlashChoice) {
+        val at = slashNow ?: return
+        slashStart = null
+        val cursor = latest.selection.start
+        when (c) {
+            is SlashBlock -> goTo(slashChosen(latest.text, at.start, cursor, c.command), asStep = true)
+            is SlashAction -> {
+                val words = c.insert()
+                goTo(FormattedText(latest.text.replaceRange(at.start, cursor, words), at.start + words.length), asStep = true)
+                c.act()
+            }
+        }
+    }
+    /** What a key of the text's keyboard made of it, [v]. */
+    fun typed(v: TextFieldValue) {
+        val old = latest
+        // the keyboard goes to a cell, and the text lets go of what is selected there: the cell's now
+        if (cellNow != null && v.text == old.text && v.selection == TextRange(old.selection.max)) return
+        val l = liveNow?.takeIf { it.text == old.text }
+        val put = v.text.length - old.text.length
+        val at = v.selection.start
+        // Enter takes the block lit in the list of "/"
+        if (choices.isNotEmpty() && put == 1 && at > 0 && v.text[at - 1] == '\n' && v.text.removeRange(at - 1, at) == old.text) return choose(choices[lit.coerceIn(choices.indices)])
+        // with a picture selected, it goes, or what is typed goes under it
+        if (v.text != old.text && l != null) l.pictureSelected(old.selection.min, old.selection.max)?.let { e -> return goTo(l.overPicture(e, v.text), asStep = true) }
+        if (put >= 1 && at > 0 && v.selection.collapsed && v.text[at - 1] == '/') slashStart = at - 1
+        // Enter on a closed callout goes on under it, not in what is out of sight
+        if (put == 1 && v.selection.collapsed && at > 0 && v.text[at - 1] == '\n') l?.callouts?.firstOrNull { it.folded && old.selection.start in it.start..it.end }?.let { c ->
+            return goTo(FormattedText(old.text.replaceRange(c.end, c.end, "\n"), c.end + 1), asStep = true)
+        }
+        // a key that would break a part drawn whole goes into it, or leaves it be
+        val kept = l?.keptWhole(old.text, v.text, at)
+        // a table made by a key is written by hand; one that comes whole, pasted, is drawn
+        if (kept == null && v.text != old.text) byHand[0] = put < 2 || '\n' !in v.text.substring((at - put).coerceIn(0, at), at)
+        change(if (kept == null) settled(v) else TextFieldValue(kept.text, TextRange(kept.start, kept.end)))
+    }
+    /** A key of a keyboard with keys: whether it was one of the text's own. */
+    fun key(e: KeyEvent): Boolean {
+        if (e.type != KeyEventType.KeyDown) return false
+        if (choices.isNotEmpty()) when (e.key) {
+            Key.DirectionDown -> return true.also { lit = (lit + 1) % choices.size }
+            Key.DirectionUp -> return true.also { lit = (lit + choices.size - 1) % choices.size }
+            Key.Enter, Key.NumPadEnter, Key.Tab -> return true.also { choose(choices[lit.coerceIn(choices.indices)]) }
+            Key.Escape -> return true.also { slashStart = null }
+        }
+        if ((e.isCtrlPressed || e.isMetaPressed) && !e.isAltPressed) {
+            val mark = when (e.key) {
+                Key.B -> FormatMark.Bold
+                Key.I -> FormatMark.Italic
+                Key.U -> FormatMark.Underline
+                else -> null
+            }
+            when {
+                e.key == Key.Z && !e.isShiftPressed && onUndo != null -> onUndo()
+                (e.key == Key.Z || e.key == Key.Y) && onRedo != null -> onRedo()
+                mark != null && onCommand != null -> onCommand(FormatCommand.Mark(mark))
+                else -> return false
+            }
+            return true
+        }
+        // a selected picture is gone past in one step
+        val p = liveNow?.pictureSelected(latest.selection.min, latest.selection.max) ?: return false
+        when (e.key) {
+            Key.DirectionLeft, Key.DirectionUp -> if (p.start > 0) writeAt(p.start - 1)
+            Key.DirectionRight, Key.DirectionDown -> if (p.end < latest.text.length) writeAt(p.end + 1)
+            else -> return false
+        }
+        return true
+    }
     fun writeAtTheEnd() {
-        change(latest.copy(selection = TextRange(latest.text.length)))
+        val end = latest.text.length
+        // under a table or a picture that ends the text, a line to write on
+        val last = liveNow?.embeds?.lastOrNull()?.takeIf { it.drawn && it.end == end && (it.kind == EmbedKind.Table || it.kind == EmbedKind.Picture) }
+        if (last != null) goTo(FormattedText(latest.text + "\n", end + 1), asStep = true) else change(latest.copy(selection = TextRange(end)))
         runCatching { focusRequester.requestFocus() }
     }
     // a tap anywhere in the room the text leaves writes at its end: the text itself takes its own taps first
@@ -297,25 +452,22 @@ internal fun NoteWritingField(
         val clipboard = remember(system) { (system as? AndroidClipboard)?.let { TasksClipboard(it) { tasksNow } } ?: system }
         PlainKeyboard(plain) {
         CompositionLocalProvider(LocalClipboard provides clipboard) {
+        Box(Modifier.onPlaced { top = it.positionInParent().y }) {
         BasicTextField(
             value = value,
             onTextLayout = { layout = it },
             visualTransformation = coloured,
-            onValueChange = { v ->
-                // a key that would break a part drawn whole takes it all, or leaves it be
-                val kept = liveNow?.keptWhole(latest.text, v.text, v.selection.start)
-                onValueChange(offTasks(if (kept == null) v else TextFieldValue(kept.first, TextRange(kept.second))))
-            },
+            onValueChange = ::typed,
             textStyle = textStyle,
             cursorBrush = SolidColor(cursor),
             keyboardOptions = keyboardOptions,
             // a tap in the margin puts the cursor at the start of the line (reachIntoMargin)
-            modifier = Modifier.reachIntoMargin().fillMaxWidth().onPlaced { top = it.positionInParent().y }
+            modifier = Modifier.reachIntoMargin().fillMaxWidth()
                 .focusRequester(focusRequester)
                 .onFocusChanged {
                     focused = it.isFocused
-                    onFocusChanged(it.isFocused)
                 }
+                .onPreviewKeyEvent(::key)
                 .semantics { contentDescription = description },
             decorationBox = { inner ->
                 Box(Modifier.padding(start = WritingGutter)) {
@@ -336,31 +488,14 @@ internal fun NoteWritingField(
                                     }
                                 }
                             }
-                            // a tap on a to-do's box ticks it, and leaves the cursor where it is; one on a part drawn
-                            // whole opens it (or copies the code, on its corner), where a scroll starting there is left
-                            // to the page
+                            // a tap on a to-do's box ticks it, and leaves the cursor where it is; one on a task opens it, and
+                            // one on a diagram or a formula writes in it; a scroll starting there is left to the page
                             .pointerInput(markdown != null, sizes) {
                                 if (markdown == null) return@pointerInput
                                 awaitEachGesture {
                                     val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
                                     val l = layout ?: return@awaitEachGesture
                                     val shown = liveNow ?: return@awaitEachGesture
-                                    // a list's button opens its panel
-                                    val listActions = listsNow
-                                    val button = if (listActions != null) listButtonAt(buttonsNow, down.position, this) else null
-                                    if (listActions != null && button != null) {
-                                        down.consume()
-                                        while (true) {
-                                            val event = awaitPointerEvent(PointerEventPass.Initial)
-                                            val c = event.changes.firstOrNull { it.id == down.id } ?: return@awaitEachGesture
-                                            if (!c.pressed) {
-                                                c.consume()
-                                                listActions.open(button.list)
-                                                return@awaitEachGesture
-                                            }
-                                            if ((c.position - down.position).getDistance() > viewConfiguration.touchSlop) return@awaitEachGesture
-                                        }
-                                    }
                                     val todo = todoAt(shown, l, down.position, this)
                                     if (todo != null) {
                                         down.consume()
@@ -370,8 +505,7 @@ internal fun NoteWritingField(
                                         return@awaitEachGesture
                                     }
                                     val s = sizes ?: return@awaitEachGesture
-                                    val actions = embeds ?: return@awaitEachGesture
-                                    val (embed, copy) = embedAt(shown, l, down.position, s, this) ?: return@awaitEachGesture
+                                    val embed = embedAt(shown, l, down.position, s, this) ?: return@awaitEachGesture
                                     down.consume()
                                     while (true) {
                                         val event = awaitPointerEvent(PointerEventPass.Initial)
@@ -386,7 +520,7 @@ internal fun NoteWritingField(
                                                     box && tasks.doneOf(embed.info) != null -> tasks.toggle(embed.info)
                                                     else -> tasks.open(embed.info)
                                                 }
-                                            } else if (copy) actions.copy(embed.source) else actions.open(embed)
+                                            } else writeAt(shown.insideOf(embed))
                                             return@awaitEachGesture
                                         }
                                         if ((c.position - down.position).getDistance() > viewConfiguration.touchSlop) return@awaitEachGesture
@@ -403,17 +537,109 @@ internal fun NoteWritingField(
                             else lastDrawn[0] ?: (live to l)
                             EmbedLayer(drawn.first, drawn.second, window.first, window.second, sizes, book, embeds.h)
                         }
-                        if (lists != null && buttons.isNotEmpty()) ListButtonLayer(buttons, lists.h, lists.open)
                     }
                 }
             },
         )
+        val l = layout
+        if (live != null && embeds != null && sizes != null && l != null) {
+            LiveLayer(
+                live, l, window.first, window.second, sizes, embeds, cell, picture, cellFocus,
+                LiveHost(
+                    TableHost(
+                        typed = { goTo(it, asStep = false) },
+                        // a cell that loses the keyboard says so of the text it was in, that may be another by now
+                        select = { if (it.text == latest.text) goTo(it, asStep = false) },
+                        change = { goTo(it, asStep = true) },
+                        asText = { at ->
+                            byHand[0] = true
+                            asText++
+                            runCatching { focusRequester.requestFocus() }
+                            change(latest.copy(selection = TextRange(at)))
+                        },
+                        undo = { onUndo?.invoke() }, redo = { onRedo?.invoke() },
+                        onFocus = { inCell = it },
+                        onCell = { from, to -> cellAt[0] = from to to },
+                    ),
+                    select = { writeAt(it.start, it.end) },
+                    resize = { e, width ->
+                        val line = resizePicture(e.source, width)
+                        goTo(FormattedText(latest.text.replaceRange(e.start, e.end, line), e.start, e.start + line.length), asStep = true)
+                    },
+                    copy = embeds.copy, fold = folds::set,
+                ),
+                rects,
+            )
+        }
+        // the list of "/", by the line with the cursor: under it, or over it when there is more room there
+        if (choices.isEmpty()) slashLine[0] = null
+        else if (l != null && live != null && l.layoutInput.text.text == live.shown) {
+            slashLine[0] = l.getCursorRect(live.toShown(value.selection.start).coerceIn(0, l.layoutInput.text.length))
+        }
+        slashLine[0]?.let { line ->
+            val seen = scroll.value - top
+            val below = scroll.viewportSize - (roomBottom - floatingTop()).coerceAtLeast(0f) - (line.bottom - seen)
+            val above = line.top - seen
+            val enough = with(density) { 220.dp.toPx() }
+            val under = below >= enough || below >= above
+            val room = with(density) { ((if (under) below else above).toDp() - 12.dp).coerceIn(96.dp, 320.dp) }
+            SlashMenu(choices, lit.coerceIn(choices.indices), line, under, room, onDismiss = { slashStart = null }, onChoose = ::choose)
+        }
+        }
         }
         }
         // room under the text, enough for its last line to go up where writing is comfortable (comfortableScroll)
         val under = with(LocalDensity.current) { (scroll.viewportSize * 0.45f).toDp() }
         Spacer(Modifier.fillMaxWidth().height(maxOf(TAP_ROOM, under)))
     }
+}
+
+/**
+ * The line shown as it is written, with its marks, while a text is: the one with the cursor, or where words are selected
+ * within one paragraph. A selection of more leaves the lines as they are, so that nothing moves under the finger, and a
+ * picture stays drawn.
+ */
+private class ShownLine {
+    private var text: String? = null
+    private var line: Int? = null
+
+    fun of(text: String, selection: TextRange, writing: Boolean): IntRange? {
+        if (!writing) line = null
+        else if (selection.collapsed || text != this.text) line = LiveMarkdown.lineOf(text, selection.end)
+        else {
+            val start = text.lastIndexOf('\n', selection.min - 1) + 1
+            val end = text.indexOf('\n', selection.min).let { if (it < 0) text.length else it }
+            if (selection.max <= end + 1 && pictureLineAt(text, start) == null) line = LiveMarkdown.lineOf(text, selection.min)
+        }
+        this.text = text
+        return line?.let { it..it }
+    }
+}
+
+/** Which callouts were closed or opened by a tap while their note is written, each by where it starts in the text. */
+@Stable
+private class CalloutFolds {
+    private var closed = HashMap<Int, Boolean>()
+    private var text = ""
+    var version by mutableIntStateOf(0)
+        private set
+
+    /** The text is [now]: the callouts tapped are where they are in it. */
+    fun moved(now: String) {
+        if (closed.isNotEmpty() && now != text) {
+            val changes = textChanges(text, now)
+            closed = closed.entries.associateTo(HashMap()) { (at, folded) -> placeAfter(changes, at + 1) - 1 to folded }
+        }
+        text = now
+    }
+
+    fun set(at: Int, folded: Boolean) {
+        closed[at] = folded
+        version++
+    }
+
+    /** Whether [c], which starts at [at], is closed: as it is written, unless a tap said otherwise. */
+    fun folded(c: CalloutBox, at: Int): Boolean = closed[at] ?: (c.fold == '-')
 }
 
 /** A stretch of a text shown in [colour], on [background] with round corners. */

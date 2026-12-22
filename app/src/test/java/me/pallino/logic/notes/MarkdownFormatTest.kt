@@ -150,4 +150,30 @@ class MarkdownFormatTest {
         assertEquals(FormatState(LineKind.H2, setOf(FormatMark.Bold)), formatState("one\n## a **bold** b", 12, 12))
         assertEquals(FormatState(LineKind.Text), formatState("one\n## a", 2, 2))
     }
+
+    /** [marked] with the words selected in marks, still selected. */
+    private fun wrap(marked: String, open: String, close: String = open): String {
+        val (t, a, b) = read(marked)
+        val w = wrapSelection(t, a, b, open, close) ?: return t
+        return shown(t, FormatEdit(a, b, w.replacement, a + w.start, a + w.end))
+    }
+
+    @Test fun marksTypedOverWordsGoAroundThem() {
+        assertEquals("a *‹word›* here", wrap("a ‹word› here", "*"))
+        assertEquals("a **‹word›** here", wrap("a *‹word›* here", "*"))
+        assertEquals("==‹two words›==", wrap("‹two words›", "=="))
+        assertEquals("see [‹docs›]", wrap("see ‹docs›", "[", "]"))
+    }
+
+    @Test fun marksTypedOverWordsLeaveTheSpacesAtTheirEndsOut() {
+        assertEquals("a **‹word›** here", wrap("a ‹word ›here", "**"))
+        assertEquals("a _‹word›_ here", wrap("a‹ word› here", "_"))
+        assertEquals("a   b", wrap("a‹   ›b", "*"))
+    }
+
+    @Test fun marksTypedOverLinesGoAfterWhatStartsEachOne() {
+        assertEquals("- **‹milk**\n- [ ] **eggs**\n> **said**\n## **Title›**", wrap("‹- milk\n- [ ] eggs\n> said\n## Title›", "**"))
+        assertEquals("one `‹two`\n\n`three›` four", wrap("one ‹two\n\nthree› four", "`"))
+        assertEquals("> [!TIP]- **‹Title**\n> **Words›**", wrap("‹> [!TIP]- Title\n> Words›", "**"))
+    }
 }

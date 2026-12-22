@@ -87,6 +87,13 @@ private fun styled(live: LiveMarkdown, ink: MarkdownInk, formulaScale: ((LiveMar
             Kind.Rule, Kind.Quote, Kind.Todo -> {}
         }
     }
+    // a callout's words in the colours of its box, its title bold: before the styles written in them
+    live.callouts.forEach { c ->
+        val tone = calloutLook(c.box.kind).first
+        add(SpanStyle(color = tone.text), c.start, c.end)
+        val head = live.text.indexOf('\n', c.start).let { if (it < 0 || it > c.end) c.end else it }
+        add(SpanStyle(color = tone.accent, fontWeight = FontWeight.Bold), c.start, head)
+    }
     live.spans.forEach { span -> add(lookOf(span.look, ink), span.start, span.end) }
     // a formula drawn whole: the character kept for it as wide as the formula
     if (formulaScale != null) live.embeds.forEach { e ->
@@ -109,7 +116,8 @@ private fun lookOf(look: Look, ink: MarkdownInk): SpanStyle = when (look) {
     Look.Quote -> SpanStyle(color = ink.text.copy(alpha = 0.85f))
     Look.Done -> SpanStyle(color = ink.text.copy(alpha = 0.6f), textDecoration = TextDecoration.LineThrough)
     Look.Faint -> SpanStyle(color = ink.text.copy(alpha = 0.55f))
-    Look.Mark -> SpanStyle(color = ink.text.copy(alpha = 0.38f))
+    Look.Mark -> SpanStyle(color = ink.text.copy(alpha = 0.38f), fontWeight = FontWeight.Normal)
+    Look.Hidden -> SpanStyle(color = Color.Transparent)
 }
 
 /** Whether [layout] is of [live]'s text, and so can be measured for it. */
@@ -123,8 +131,8 @@ private fun span(layout: TextLayoutResult, live: LiveMarkdown, line: LiveMarkdow
 }
 
 /**
- * What [live] draws besides its text, under it: a code block's background, a rule's line across, a quote's bars, a
- * to-do's box. Not on the revealed lines, which show their marks.
+ * What [live] draws besides its text, under it: a code block's background, a callout's box, a rule's line across, a
+ * quote's bars, a to-do's box. Not on the revealed lines, which show their marks.
  */
 internal fun DrawScope.drawLiveMarkdown(live: LiveMarkdown, layout: TextLayoutResult, ink: MarkdownInk) {
     if (!layout.isOf(live)) return
@@ -146,6 +154,15 @@ internal fun DrawScope.drawLiveMarkdown(live: LiveMarkdown, layout: TextLayoutRe
         blockEnd = line.index
     }
     drawBlock()
+    // a callout on a box in its kind's colour, its edge on the left
+    live.callouts.forEach { c ->
+        val tone = calloutLook(c.box.kind).first
+        val top = layout.getLineTop(layout.getLineForOffset(live.toShown(c.start)))
+        val bottom = layout.getLineBottom(layout.getLineForOffset(live.toShown(c.end)))
+        val box = Rect(-pad, top, size.width + pad, bottom)
+        drawRoundRect(tone.bg, box.topLeft, box.size, corner)
+        drawRoundRect(tone.accent, box.topLeft, Size(3.dp.toPx(), box.height), CornerRadius(1.5.dp.toPx()))
+    }
     live.lines.forEach { line ->
         if (line.revealed) return@forEach
         when (line.kind) {

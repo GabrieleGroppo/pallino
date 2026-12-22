@@ -42,7 +42,7 @@ data class FormatState(val line: LineKind = LineKind.Text, val marks: Set<Format
 data class FormatEdit(val from: Int, val to: Int, val insert: String, val start: Int, val end: Int)
 
 /** A text after a command, and what is selected in it. */
-data class FormattedText(val text: String, val start: Int, val end: Int)
+data class FormattedText(val text: String, val start: Int, val end: Int = start)
 
 // ---- the whole text ----
 
@@ -96,7 +96,7 @@ private fun String.cut(a: Int, b: Int): String {
 }
 
 /** A letter or a figure: what words are made of. */
-private fun isWord(c: Char): Boolean = c.isLetter() || c.category.code.startsWith("N")
+internal fun isWord(c: Char): Boolean = c.isLetter() || c.category.code.startsWith("N")
 
 // ---- marks around words ----
 
@@ -172,7 +172,7 @@ fun marksAt(line: String, from: Int, to: Int): Set<FormatMark> = FormatMark.entr
 }.toSet()
 
 /** What starts a line and isn't its words: a heading's "#", a quote's ">", a list's dot or number, a to-do's box. */
-private val LINE_MARK = Regex("^[ \\t]*(?:#{1,6}[ \\t]+|(?:>[ \\t]?)+|[-*+][ \\t]+\\[[ xX]][ \\t]+|[-*+][ \\t]+|\\d+[.)][ \\t]+)")
+private val LINE_MARK = Regex("^[ \\t]*(?:>[ \\t]?\\[![\\p{L}][\\p{L}\\p{N}_-]*][+-]?[ \\t]*|#{1,6}[ \\t]+|(?:>[ \\t]?)+|[-*+][ \\t]+\\[[ xX]][ \\t]+|[-*+][ \\t]+|\\d+[.)][ \\t]+)")
 
 /**
  * Where the marks go for the selection [from]..[to] of [text]: one piece for each line it covers, around its words. A
@@ -195,6 +195,33 @@ internal fun wrapPieces(text: String, from: Int, to: Int): List<Pair<Int, Int>> 
         start0 = nl + 1
     }
     return pieces
+}
+
+/**
+ * A mark typed over selected words goes around them instead of in their place, and they stay selected: "*" makes
+ * *words*, again **words**, "=" ==words==, "[" [words]. What each puts before and after.
+ */
+val WRAP_MARKS: Map<String, Pair<String, String>> = mapOf(
+    "*" to ("*" to "*"), "_" to ("_" to "_"), "=" to ("==" to "=="), "~" to ("~~" to "~~"), "`" to ("`" to "`"),
+    "$" to ("$" to "$"), "[" to ("[" to "]"), "(" to ("(" to ")"),
+)
+
+/** The words selected with marks around, and where they are, from the first to the last, counted from the selection's start. */
+data class Wrapped(val replacement: String, val start: Int, val end: Int)
+
+/** [text] from [from] to [to] with [open] and [close] around the words of each line; null when there are no words. */
+fun wrapSelection(text: String, from: Int, to: Int, open: String, close: String): Wrapped? {
+    val pieces = wrapPieces(text, from, to)
+    if (pieces.isEmpty()) return null
+    val out = StringBuilder()
+    var at = from
+    pieces.forEach { (a, b) ->
+        out.append(text, at, a).append(open).append(text, a, b).append(close)
+        at = b
+    }
+    out.append(text, at, to)
+    val end = pieces.last().second - from + open.length + (pieces.size - 1) * (open.length + close.length)
+    return Wrapped(out.toString(), pieces.first().first - from + open.length, end)
 }
 
 /**

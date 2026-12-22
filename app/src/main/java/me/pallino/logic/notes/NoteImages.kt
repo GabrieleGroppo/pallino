@@ -14,11 +14,37 @@ const val IMAGE_DIR = "img"
 /** "img/<hash>.<ext>": a picture of the app's own. Group 1 is the file's name, 2 its hash. */
 private val localImageRe = Regex("""\bimg/(([0-9a-f]{64})\.(?:webp|png|jpe?g|gif))""")
 
-/** "![words](img/…)" alone on a line: group 1 the words (escaped), 2 the path. */
-internal val imageLineRe = Regex("""^ {0,3}!\[((?:\\.|[^\]\\\n])*)]\((img/[0-9a-f]{64}\.(?:webp|png|jpe?g|gif))\)[ \t]*$""")
+/**
+ * "![words](img/…)" alone on a line: group 1 the words (escaped), 2 the path, 3 how wide it is shown, in percent of the
+ * text, when it isn't all of it. The width is of this place, not of the file, in a comment other Markdown readers skip.
+ */
+internal val imageLineRe =
+    Regex("""^ {0,3}!\[((?:\\.|[^\]\\\n])*)]\((img/[0-9a-f]{64}\.(?:webp|png|jpe?g|gif))\)(?: <!-- pallino: width=(\d{1,3})% -->)?[ \t]*$""")
 
 /** "![words](img/…)" anywhere, for what reads a note's text without its pictures. */
-private val imageRefRe = Regex("""!\[((?:\\.|[^\]\\\n])*)]\(img/[0-9a-f]{64}\.(?:webp|png|jpe?g|gif)\)""")
+private val imageRefRe = Regex("""!\[((?:\\.|[^\]\\\n])*)]\(img/[0-9a-f]{64}\.(?:webp|png|jpe?g|gif)\)(?: <!-- pallino: width=\d{1,3}% -->)?""")
+
+/** Where the line of [text] with place [at] is, when it is a picture's and not in code or a formula; else null. */
+fun pictureLineAt(text: String, at: Int): IntRange? {
+    val start = text.lastIndexOf('\n', at - 1) + 1
+    if (!text.startsWith("![", start) && !text.startsWith(" ", start)) return null
+    val end = text.indexOf('\n', at).let { if (it < 0) text.length else it }
+    return if (imageLineRe.matches(text.substring(start, end)) && !inPlainBlock(text, at)) start until end else null
+}
+
+/** The least a picture can be, in percent of the text's width. */
+const val MIN_PICTURE_WIDTH = 20
+
+/** [value] as a picture's width, in percent of the text's. */
+fun pictureWidth(value: Int): Int = value.coerceIn(MIN_PICTURE_WIDTH, 100)
+
+/** The picture's line [line] with the picture as wide as [width] percent of the text; another line stays as it is. */
+fun resizePicture(line: String, width: Int): String {
+    if (!imageLineRe.matches(line)) return line
+    val size = pictureWidth(width)
+    return line.substring(0, line.lastIndexOf(')') + 1) +
+        (if (size == 100) "" else " <!-- pallino: width=$size% -->") + line.substring(line.trimEnd().length)
+}
 
 /** The names of the pictures [text] shows ("<hash>.webp"), each once, in order. */
 fun imageFiles(text: String): List<String> =

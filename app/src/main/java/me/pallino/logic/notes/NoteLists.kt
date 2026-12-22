@@ -21,6 +21,9 @@ data class NoteList(
 
     /** Its lines, as they are written. */
     val lines: List<String> get() = items.flatMap { it.lines }
+
+    /** Whether there is something to do in its panel ("Manage list"): two items to move, or a box to tick. */
+    val hasTools: Boolean get() = items.size >= 2 || todos > 0
 }
 
 /**
@@ -91,6 +94,15 @@ private fun markKind(line: String): Char = itemRe.matchEntire(line)!!.groupValue
 internal fun isItemLine(line: String) = isItem(line)
 
 private fun isItem(line: String) = itemRe.matches(line) && !ruleLineRe.matches(line)
+
+private val quoteStartRe = Regex("^(?: {0,3}>[ \\t]?)+")
+
+/** Where the item of [line] starts, after its quote's ">", when it has no words yet: Enter there leaves the list. Null for another line. */
+fun emptyItemStart(line: String): Int? {
+    val start = quoteStartRe.find(line)?.value?.length ?: 0
+    val item = line.substring(start)
+    return start.takeIf { isItem(item) && itemRe.matchEntire(item)!!.groupValues[5].isBlank() }
+}
 
 /** The lists written in [text], in the order they come. */
 fun noteLists(text: String): List<NoteList> {
