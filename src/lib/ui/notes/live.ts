@@ -94,7 +94,10 @@ const selecting = ViewPlugin.fromClass(class {
 	private moved = (e: MouseEvent) => {
 		if (!(e.buttons & 1)) this.finish();
 	};
-	/** The marks follow the cursor whenever the editor has the focus, whatever was missed. */
+	/**
+	 * The marks follow the cursor whenever the editor has the focus, whatever was missed. Never as a key goes down: a line
+	 * drawn again while Firefox writes in it loses the space typed at its end.
+	 */
 	wake() {
 		if (!this.gone && this.view.hasFocus && !this.view.state.field(focusField, false)) this.view.dispatch({ effects: focusEffect.of(true) });
 	}
@@ -114,9 +117,6 @@ const selecting = ViewPlugin.fromClass(class {
 	}
 }, {
 	eventHandlers: {
-		keydown() {
-			this.wake();
-		},
 		mousedown(e, view) {
 			if (e.button === 0 && writable(view.state) && view.contentDOM.contains(e.target as Node)) this.start();
 		}
