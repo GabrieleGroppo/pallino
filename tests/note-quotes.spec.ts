@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { lockNote, markdownMode, noteText, openNewNote, setNote } from './helpers';
+import { lockNote, markdownMode, noteText, openNewNote, pasteIn, setNote } from './helpers';
 
 /* A quote: its paragraph beside one line, however many rows it takes; the styles of words in it, and no blocks. */
 
@@ -110,11 +110,6 @@ test.describe('A quote', () => {
 			await type(page, ...keys);
 			expect(await noteText(page), before + ' ' + keys.join(' ')).toBe(after);
 		}
-		const paste = (text: string) => page.evaluate((text) => {
-			const data = new DataTransfer();
-			data.setData('text/plain', text);
-			document.activeElement!.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
-		}, text);
 		for (const [before, text, after] of [
 			['> one ¦', 'two\nthree\n\nfour', '> one two\n> three\n> \n> four'],
 			// blocks go under it, with a line for the cursor
@@ -122,7 +117,7 @@ test.describe('A quote', () => {
 			['> one¦', '| a | b |\n| --- | --- |\n| 1 | 2 |', '> one\n\n| a | b |\n| --- | --- |\n| 1 | 2 |\n']
 		]) {
 			await setNote(page, before);
-			await paste(text);
+			await pasteIn(page, { 'text/plain': text });
 			expect(await noteText(page), before + ' < ' + text).toBe(after);
 			await page.keyboard.press('Control+z');
 			expect(await noteText(page)).toBe(before.replace('¦', ''));

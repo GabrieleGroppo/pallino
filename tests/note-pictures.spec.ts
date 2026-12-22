@@ -1,25 +1,24 @@
 import { readFileSync } from 'node:fs';
 import { strFromU8, unzipSync } from 'fflate';
 import { expect, test, type Page } from '@playwright/test';
-import { lockNote, noteText, openNewNote, setNote } from './helpers';
+import { lockNote, noteText, openNewNote, pasteIn, setNote } from './helpers';
 
 /* The captions of a note's pictures, their place under the items of a list, and the files they are saved in. */
 
 /** Pastes in the note a picture [w] × [h] of one [colour], as a program that copies pictures gives it. */
 async function pastePicture(page: Page, colour = '#c03', w = 300, h = 120) {
 	const before = await page.locator('.cm-live-picture').count();
-	await page.locator('.cm-content').evaluate(
-		async (el, [colour, w, h]) => {
+	const png = await page.evaluate(
+		async ([colour, w, h]) => {
 			const canvas = new OffscreenCanvas(w as number, h as number);
 			const ctx = canvas.getContext('2d')!;
 			ctx.fillStyle = colour as string;
 			ctx.fillRect(0, 0, w as number, h as number);
-			const clipboardData = new DataTransfer();
-			clipboardData.items.add(new File([await canvas.convertToBlob({ type: 'image/png' })], 'p.png', { type: 'image/png' }));
-			el.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }));
+			return [...new Uint8Array(await (await canvas.convertToBlob({ type: 'image/png' })).arrayBuffer())];
 		},
 		[colour, w, h] as const
 	);
+	await pasteIn(page, {}, png);
 	await expect(page.locator('.cm-live-picture img')).toHaveCount(before + 1);
 }
 
