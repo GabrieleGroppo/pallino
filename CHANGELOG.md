@@ -29,7 +29,7 @@
 - In Notes, *All projects* di uno spazio mostra *Loose* e i progetti come cartelle, con il numero di note e i primi titoli. Dal menu ⋯ scegli **Show all notes** o **Show as folders**.
 - I blocchi di codice di una nota hanno i colori del loro linguaggio (`kotlin`, `python`, `sql`, `js`…): mentre scrivi, a nota bloccata, in Markdown, nei callout e in stampa.
 - Il codice incollato in un blocco mantiene l’indentazione. Copiato da VS Code, diventa da solo un blocco di codice nel suo linguaggio; **Ctrl Shift V** lo incolla come testo.
-- Nel codice **Tab** aggiunge un rientro come quelli già nel blocco, o una tabulazione se è il primo (spazi in Python e YAML). **Invio** mantiene il rientro della riga, anche nei callout e nelle citazioni.
+- Nel codice **Tab** aggiunge un rientro come quelli già nel blocco, o una tabulazione se è il primo (spazi in Python e YAML). **Invio** mantiene il rientro della riga, anche nei callout.
 - La didascalia di un’immagine si scrive sotto l’immagine, con *Add a caption*, ed è Markdown standard: `![didascalia](img/…)`.
 - Un’immagine può stare sotto una voce di un elenco: aggiunta mentre scrivi la voce ci va da sola, **Tab** e **Shift Tab** la spostano.
 - Elenchi con le lettere: `a.` o `a)` all’inizio di una riga, *Lettered list* nella barra o in **/**. **Invio** continua con la lettera dopo, e le lettere si aggiornano come i numeri.
