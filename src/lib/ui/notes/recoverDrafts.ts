@@ -1,11 +1,12 @@
 import type { AppContainer } from '$lib/app/AppContainer';
 import { first } from '$lib/data/Flow';
 import type { NoteId } from '$lib/data/ids';
+import { mergeText } from '$lib/logic/notes/mergeText';
 import { DRAFTS_KEY, draftFate, dropDraft, localDrafts, readDrafts } from './draftJournal';
 
 /**
- * Writes into their notes the drafts a page wrote down and never saved (draftJournal.ts), when the note is still as
- * the draft found it, and lets every one of them go. At start, and in an open tab when another writes one down (it may
+ * Writes into their notes the drafts a page wrote down and never saved (draftJournal.ts), joined with what the note has
+ * become since, and lets every one of them go. At start, and in an open tab when another writes one down (it may
  * be closing, and its save may never land): a moment later, so that a save on its way lands first.
  */
 export function recoverNoteDrafts(app: AppContainer): () => void {
@@ -16,9 +17,14 @@ export function recoverNoteDrafts(app: AppContainer): () => void {
 		for (const [id, draft] of Object.entries(readDrafts(storage))) {
 			try {
 				const note = await first(app.notes.observeNote(id as NoteId));
-				if (draftFate(draft, note) === 'write' && note) {
-					await app.notes.update({ ...note, title: draft.title, body: draft.body }, note);
-					await app.notes.commit(note.id);
+				const fate = draftFate(draft, note);
+				if (note && (fate === 'write' || fate === 'join')) {
+					const body = fate === 'write' ? draft.body : mergeText(draft.base!, draft.body, note.body);
+					const title = fate === 'write' || (draft.title !== draft.baseTitle && note.title === draft.baseTitle) ? draft.title : note.title;
+					if (body !== note.body || title !== note.title) {
+						await app.notes.update({ ...note, title, body }, note);
+						await app.notes.commit(note.id);
+					}
 				}
 				dropDraft(storage, id, draft);
 			} catch (e) {

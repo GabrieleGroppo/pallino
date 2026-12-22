@@ -10,6 +10,7 @@ import { WRAP_MARKS, wrapSelection } from '$lib/logic/notes/wrapMarks';
 import { dollarTyped, emptyDollars, priceDollar } from '$lib/logic/notes/dollars';
 import { emptyItemStart, isDoneLastLine } from '$lib/logic/notes/noteLists';
 import { fencedLines, fencesIn } from '$lib/logic/notes/markdownBlocks';
+import { textChanges } from '$lib/logic/notes/mergeText';
 import { numberedItem, numberedList, renumbered, type NumberedItem } from '$lib/logic/notes/numberedLists';
 import { editableList, isPictureSelection, live as liveLook, liveHandlers, type LiveHandlers } from './live';
 import { moveHandle } from './moveHandle';
@@ -722,9 +723,9 @@ const near = view.posAtCoords({ x: Math.min(Math.max(x, box.left + 1), box.right
 		},
 		setText(next) {
 			// only what differs is changed: the cursor, the selection and the scroll stay where the rest of the text is
-			const change = difference(view.state.doc.toString(), next);
-			if (!change) return;
-			view.dispatch({ changes: change, annotations: [fromElsewhere.of(true), Transaction.addToHistory.of(false)] });
+			const changes = textChanges(view.state.doc.toString(), next);
+			if (changes.length === 0) return;
+			view.dispatch({ changes, annotations: [fromElsewhere.of(true), Transaction.addToHistory.of(false)] });
 		}
 	};
 }

@@ -6,8 +6,9 @@
  *
  * Next time Pallino starts (or at once in another open tab), a draft is written into its note if the note is still as
  * the draft found it: the save never landed. If the note already has the draft, it landed. If it has changed in
- * another way since (another tab, the sync), the draft is older than what is there and is let go: what is in the
- * database is never overwritten with something older.
+ * another way since (another tab, the sync), what the draft changed is joined to what is there (mergeText.ts): neither
+ * is lost. A draft without the text it started from (too long for the storage) is then older than what is there and is
+ * let go: what is in the database is never overwritten with something older.
  *
  * No imports: the end-to-end tests read it too.
  */
@@ -22,6 +23,8 @@ export interface NoteDraft {
 	/** The note as it was saved before: its title, and its text's hash ([textHash]). */
 	baseTitle: string;
 	baseBody: string;
+	/** Its text before, when there was room for it: what the draft changed can be told from it. */
+	base?: string;
 	/** The sole write still in flight when the page closed, if any. */
 	pending?: { title: string; hash: string };
 	/** When it was written down (epoch ms). */
@@ -29,7 +32,7 @@ export interface NoteDraft {
 }
 
 /** What to do with a draft, given the note as it is now. */
-export type DraftFate = 'write' | 'saved' | 'older' | 'gone';
+export type DraftFate = 'write' | 'saved' | 'join' | 'older' | 'gone';
 
 /** A short hash of [text] with its length (cyrb53): enough to tell whether a note's text is still the one it was. */
 export function textHash(text: string): string {
@@ -52,7 +55,7 @@ export function draftFate(draft: NoteDraft, note: { title: string; body: string 
 	const hash = textHash(note.body);
 	if (hash === draft.baseBody && note.title === draft.baseTitle) return 'write';
 	if (hash === draft.pending?.hash && note.title === draft.pending.title) return 'write';
-	return 'older';
+	return draft.base != null ? 'join' : 'older';
 }
 
 /** The drafts written down, by note id; none when the storage can't be read. */
@@ -66,7 +69,7 @@ export function readDrafts(storage: Storage | null): Record<string, NoteDraft> {
 		for (const [id, v] of Object.entries(parsed as Record<string, unknown>)) {
 			const d = v as Partial<NoteDraft> | null;
 			if (d && typeof d.title === 'string' && typeof d.body === 'string' && typeof d.baseTitle === 'string' && typeof d.baseBody === 'string') {
-				out[id] = { title: d.title, body: d.body, baseTitle: d.baseTitle, baseBody: d.baseBody, pending: d.pending, at: typeof d.at === 'number' ? d.at : 0 };
+				out[id] = { title: d.title, body: d.body, baseTitle: d.baseTitle, baseBody: d.baseBody, base: typeof d.base === 'string' ? d.base : undefined, pending: d.pending, at: typeof d.at === 'number' ? d.at : 0 };
 			}
 		}
 		return out;
@@ -88,7 +91,9 @@ function writeDrafts(storage: Storage | null, drafts: Record<string, NoteDraft>)
 
 /** Writes down [draft] for note [id], in place of an earlier one. */
 export function keepDraft(storage: Storage | null, id: string, draft: NoteDraft): boolean {
-	return writeDrafts(storage, { ...readDrafts(storage), [id]: draft });
+	const others = readDrafts(storage);
+	// the text it started from is given up before the one written
+	return writeDrafts(storage, { ...others, [id]: draft }) || (draft.base != null && writeDrafts(storage, { ...others, [id]: { ...draft, base: undefined } }));
 }
 
 /** Lets go of note [id]'s draft; only if it is still [only] when given (a newer one written meanwhile stays). */

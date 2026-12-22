@@ -1,6 +1,6 @@
 /// <reference lib="webworker" />
 import sqlite3InitModule, { type Database, type PreparedStatement, type Sqlite3Static } from '@sqlite.org/sqlite-wasm';
-import type { ChangeHint, OpenResult, Request, SqlValue, Statement, TxResult, WorkerMessage } from './protocol';
+import { NothingToChange, type ChangeHint, type OpenResult, type Request, type SqlValue, type Statement, type TxResult, type WorkerMessage } from './protocol';
 import { prepare } from './schema';
 import { SqliteSyncStore } from '$lib/data/sync/local/SqliteSyncStore';
 import { SCHEMA_VERSION } from './schema.generated';
@@ -153,6 +153,9 @@ function transaction(list: Statement[], hints?: ChangeHint[]): TxResult {
 	}
 	try {
 		runTransaction(list, tables, (n) => (changes += n));
+	} catch (e) {
+		if (e instanceof NothingToChange) return { changes: 0 };
+		throw e;
 	} finally {
 		if (bulk) prepareSearch(0);
 	}
@@ -175,7 +178,9 @@ function runTransaction(list: Statement[], tables: Set<string>, changed: (n: num
 					s.reset(true);
 				}
 			} else db.exec(st.sql);
-			changed(db.changes());
+			const n = db.changes() as number;
+			if (st.must && n === 0) throw new NothingToChange();
+			changed(n);
 		}
 	});
 }

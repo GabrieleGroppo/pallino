@@ -64,7 +64,7 @@ export class SqliteTaskRepository implements TaskRepository {
 		for (const [noteId, body] of rows as [string, string][]) {
 			const next = change(body);
 			if (next === body) continue;
-			statements.push({ sql: 'UPDATE note_bodies SET body = ? WHERE note_id = ?', bind: [next, noteId] });
+			statements.push({ sql: 'UPDATE note_bodies SET body = ? WHERE note_id = ? AND body = ?', bind: [next, noteId, body] });
 			notes.push(noteId);
 		}
 		return { statements, notes };

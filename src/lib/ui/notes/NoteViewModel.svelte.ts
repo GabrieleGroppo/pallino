@@ -9,6 +9,7 @@ import { first } from '$lib/data/Flow';
 import { TASK_REF_OPEN } from '$lib/logic/notes/noteTaskRefs';
 import { createdLabel, editedLabel } from '$lib/logic/dates';
 import { hasAutoTitle, autoTitle, followedH1, leadingH1Title } from '$lib/logic/notes/NoteLanguage';
+import { mergeText } from '$lib/logic/notes/mergeText';
 import { dropDraft, keepDraft, localDrafts, textHash } from './draftJournal';
 
 export interface NoteUiState {
@@ -91,7 +92,12 @@ export class NoteViewModel {
 		this.stops.push(
 			// this note alone, with its text, and its own tasks: never every note's text, nor every task
 			app.notes.observeNote(id).subscribe((v) =>
-				got(0, () => (this.note = v))
+				got(0, () => {
+					const before = this.note;
+					this.note = v;
+					// while a save is underway it is the save that joins the two (SqliteNoteRepository.change)
+					if (before && v && !this.saving) this.rebase(before.body, v.body);
+				})
 			),
 			app.spaces.observeSpaces().subscribe((v) => got(1, () => (this.spaces = v))),
 			app.projects.observeProjects().subscribe((v) => got(2, () => (this.projects = v))),
@@ -141,7 +147,7 @@ export class NoteViewModel {
 		// A tab can close after the first save lands but before the last keys reach SQLite.
 		const pending = this.saving && this.written(n, this.saving);
 		keepDraft(localDrafts(), this.id, {
-			...this.written(n, d), baseTitle: n.title, baseBody: textHash(n.body), at: Date.now(),
+			...this.written(n, d), baseTitle: n.title, baseBody: textHash(n.body), base: n.body, at: Date.now(),
 			pending: pending ? { title: pending.title, hash: textHash(pending.body) } : undefined
 		});
 	}
@@ -165,6 +171,14 @@ export class NoteViewModel {
 		const stable = n.title.trim();
 		if (stable !== '' && stable !== 'New note') return { title: stable, body };
 		return { title: autoTitle(body), body };
+	}
+
+	/**
+	 * The text being written started from [base]; the note's is now [text], changed elsewhere meanwhile (another tab, the
+	 * sync): the two are joined, and what is written goes on from there. The editor takes in only what differs.
+	 */
+	private rebase(base: string, text: string) {
+		if (this.draft.body != null) this.draft.body = mergeText(base, this.draft.body, text);
 	}
 
 	setBody(body: string) {
@@ -238,6 +252,8 @@ export class NoteViewModel {
 			const saved = await this.app.notes.update({ ...n, ...written }, n);
 			if (saved) {
 				if (this.note) this.note = { ...this.note, title: saved.title, body: saved.body };
+				// changed elsewhere in the meantime, it was saved joined with that: the keys typed since go on from there
+				this.rebase(written.body, saved.body);
 				this.saveFailed = false;
 				dropDraft(localDrafts(), this.id, written);
 				return true;
@@ -246,6 +262,7 @@ export class NoteViewModel {
 			// A refused write has the same recovery path as a missing acknowledgement.
 		}
 		this.draft = { ...d, ...this.draft };
+		if (this.note) this.rebase(n.body, this.note.body);
 		this.saveFailed = true;
 		this.journal();
 		return false;

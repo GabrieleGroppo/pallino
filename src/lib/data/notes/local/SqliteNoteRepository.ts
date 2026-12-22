@@ -33,6 +33,23 @@ const bodyOf = (id: string) => `coalesce((SELECT body FROM note_bodies WHERE not
 /** The text a search reads for a note: its title, text and #tags, as Search.kt joins them. */
 const HAY = `m.title || ' ' || ${bodyOf('m.id')} || ' ' || coalesce((SELECT group_concat('#' || tag, ' ') FROM note_tags WHERE note_id = m.id), '')`;
 
+/** The change from [old] to [note], made to the note as it is [now]. */
+async function joined(old: Note, note: Note, now: Note): Promise<Note> {
+	const { mergeText } = await import('$lib/logic/notes/mergeText');
+	const pick = <K extends keyof Note>(key: K): Note[K] => (note[key] === old[key] ? now[key] : note[key]);
+	return {
+		...now,
+		body: mergeText(old.body, note.body, now.body),
+		title: pick('title'),
+		pinned: pick('pinned'),
+		archived: pick('archived'),
+		type: pick('type'),
+		// a project is of its space: the two go together
+		...(note.space === old.space && note.projectId === old.projectId ? {} : { space: note.space, projectId: note.projectId }),
+		tags: note.tags.join('\n') === old.tags.join('\n') ? now.tags : [...new Set([...now.tags.filter((t) => note.tags.includes(t) || !old.tags.includes(t)), ...note.tags])]
+	};
+}
+
 /**
  * The notes, in Room's tables, with the web's "edited at" beside them. The worker adds three functions for the
  * queries that read every text (db.worker.ts): pallino_has (a word in a text, in any case), pallino_content (a
@@ -181,24 +198,42 @@ export class SqliteNoteRepository implements NoteRepository {
 
 	async update(note: Note, before?: Note): Promise<Note | null> {
 		const old = before ?? (await this.find(note.id));
-		if (!old) return null;
-		// A leading "# H1" gives the title, unless the note was renamed away from it; otherwise once a note has a
-		// non-placeholder title it stays stable.
-		const h1 = followedH1(old.title, old.body, note.body);
-		let title = note.title.trim();
-		if (h1 != null && note.title === old.title) title = h1;
-		else if (title === '' || (title === 'New note' && note.title === old.title && note.body !== old.body)) title = autoTitle(note.body);
-		const n = title === note.title ? note : { ...note, title };
-		const edited = n.body !== old.body || n.title !== old.title ? this.store.clock.nowMs() : undefined;
-		await this.store.write(updateNote(n, edited), noteHints([n.id]));
-		return n;
+		return old && this.change(note, old, true);
+	}
+
+	/**
+	 * What [note] changes of [old] is written, if the note is still [old]. If it isn't (another tab, the sync, a task
+	 * renamed in its text), the same change is made to the note as it is now: its text joined with the one there, the rest
+	 * of it only where [note] changed it. Nobody's change is lost.
+	 */
+	private async change(note: Note, old: Note, titled: boolean): Promise<Note | null> {
+		for (let round = 0; ; round++) {
+			let n = note;
+			if (titled) {
+				// A leading "# H1" gives the title, unless the note was renamed away from it; otherwise once a note has a
+				// non-placeholder title it stays stable.
+				const h1 = followedH1(old.title, old.body, note.body);
+				let title = note.title.trim();
+				if (h1 != null && note.title === old.title) title = h1;
+				else if (title === '' || (title === 'New note' && note.title === old.title && note.body !== old.body)) title = autoTitle(note.body);
+				if (title !== note.title) n = { ...note, title };
+			}
+			const edited = titled && (n.body !== old.body || n.title !== old.title) ? this.store.clock.nowMs() : undefined;
+			// joined that many times it is written anyway: it was read a moment ago
+			const { changes } = await this.store.write(updateNote(n, edited, round < 5 ? old : undefined), noteHints([n.id]));
+			if (changes > 0) return n;
+			const now = await this.find(note.id);
+			if (!now) return null;
+			note = await joined(old, note, now);
+			old = now;
+		}
 	}
 
 	async commit(id: NoteId): Promise<void> {
 		const n = await this.find(id);
 		if (!n) return;
 		const settled = await this.settled(n);
-		if (JSON.stringify(settled) !== JSON.stringify(n)) await this.store.write(updateNote(settled), noteHints([id]));
+		if (JSON.stringify(settled) !== JSON.stringify(n)) await this.change(settled, n, false);
 	}
 
 	async setPinned(id: NoteId, pinned: boolean): Promise<void> {
@@ -206,8 +241,7 @@ export class SqliteNoteRepository implements NoteRepository {
 	}
 
 	async archive(id: NoteId, archived: boolean): Promise<void> {
-		const n = await this.find(id);
-		if (n && n.type !== 'template' && n.archived !== archived) await this.store.write(updateNote({ ...n, archived }), noteHints([id]));
+		await this.store.write([{ sql: "UPDATE notes SET archived = ? WHERE id = ? AND type != 'template'", bind: [archived ? 1 : 0, id] }], noteHints([id]));
 	}
 
 	async delete(id: NoteId): Promise<number | null> {
@@ -242,7 +276,7 @@ export class SqliteNoteRepository implements NoteRepository {
 			const tasks = await this.store.tasks.current();
 			if (tasks.some((t) => t.id === ref.id)) return void (await this.tasks?.toggle(ref.id));
 			const body = withRefUnlinked(note.body, ref.id, true);
-			await this.store.write(updateNote({ ...note, body }, this.store.clock.nowMs()), noteHints([note.id]));
+			await this.change({ ...note, body }, note, true);
 			return;
 		}
 		// from the text the page shows, written at once; if the saved text has changed meanwhile, from that one

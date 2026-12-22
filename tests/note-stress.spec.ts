@@ -215,6 +215,38 @@ test('written in two tabs one after the other, both have all of it, the cursor w
 	expect([...errors, ...otherErrors]).toEqual([]);
 });
 
+test('written in two tabs in the same moment, no key of either is lost', async ({ page, context }) => {
+	const errors = watchErrors(page);
+	await open(page, 'First line\n\nIn the middle\n\nLast line');
+	await page.waitForTimeout(1200);
+	const other = await context.newPage();
+	const otherErrors = watchErrors(other);
+	await other.goto(page.url());
+	await expect(other.locator('.cm-line').first()).toHaveText('First line');
+	await other.locator('.cm-line').last().click();
+	await other.keyboard.press('End');
+	await page.locator('.cm-line').first().click();
+	await page.keyboard.press('End');
+	// each key goes in while the other tab's are on their way: neither waits for the other's save
+	const here = ' written here, a word after the other, with no rest at all between them';
+	const there = ' and written there, in the same seconds, in another place of the same note';
+	for (let i = 0; i < 74; i++) {
+		if (here[i]) await page.keyboard.type(here[i]);
+		if (there[i]) await other.keyboard.type(there[i]);
+		if (i % 9 === 0) await page.waitForTimeout(120);
+	}
+	const both = `First line${here}\n\nIn the middle\n\nLast line${there}`;
+	await expect.poll(() => text(page), { timeout: 8000 }).toBe(both);
+	await expect.poll(() => text(other), { timeout: 8000 }).toBe(both);
+	// the cursor of each is where it was writing
+	expect((await read(page)).head).toBe(`First line${here}`.length);
+	expect((await read(other)).head).toBe(both.length);
+	await page.reload();
+	await expect(page.locator('.cm-line').first()).toHaveText(`First line${here}`);
+	expect(await text(page)).toBe(both);
+	expect([...errors, ...otherErrors]).toEqual([]);
+});
+
 test('a keyboard that composes (an accent, Japanese) writes what it composed, in formulas, lists and after "/"', async ({ page, browserName }) => {
 	test.skip(browserName !== 'chromium', 'composing is asked of Chromium');
 	const errors = watchErrors(page);
