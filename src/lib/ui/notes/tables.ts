@@ -920,6 +920,8 @@ class Cells {
 		const { r, c } = this.placeOf(cell);
 		const mod = mac ? e.metaKey : e.ctrlKey;
 		if (e.key === 'Control' || e.key === 'Meta' || e.key === 'Shift') return;
+		// "selectionchange" comes a moment later: a quick key would act on the selection of before
+		this.selected();
 		const again = this.asked;
 		this.asked = false;
 		if (mod && !e.altKey) {

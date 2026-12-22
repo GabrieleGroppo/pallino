@@ -153,7 +153,7 @@ for (const seed of [1, 2, 3, 4, 5, 6]) {
 				await page.keyboard.press(what);
 			}
 			if (errors.length > 0) break;
-			// Esc out of the text, a table's panel: back to writing
+			// Esc out of the text: back to writing
 			if (!(await page.evaluate(() => !!document.activeElement?.closest('.cm-content')))) {
 				if (await page.locator('dialog[open]').count()) await page.keyboard.press('Escape');
 				await page.locator('.cm-content').focus();
@@ -209,7 +209,7 @@ for (const seed of (process.env.MOUSE_SEEDS ?? '11,12,13,14,15,16').split(',').m
 			const view = (el as any).cmTile.root.view;
 			view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: words }, selection: { anchor: words.length }, userEvent: 'input.paste' });
 		}, MOUSE_NOTE);
-		// a table's or a list's panel, loaded the first time, may come over what is about to be clicked
+		// a list's panel, loaded the first time, may come over what is about to be clicked
 		await page.addLocatorHandler(page.locator('dialog[open]').first(), () => page.keyboard.press('Escape'));
 		expect(await text(page)).toBe(MOUSE_NOTE);
 		const pick = chance(seed);
@@ -266,7 +266,7 @@ for (const seed of (process.env.MOUSE_SEEDS ?? '11,12,13,14,15,16').split(',').m
 				done.push(key);
 				await page.keyboard.press(key);
 			}
-			// a table's or a list's panel, the text's menu: closed again
+			// a list's panel, the text's menu: closed again
 			for (let k = 0; k < 3 && (await page.locator('dialog[open], [role=menu]').count()); k++) {
 				await page.keyboard.press('Escape');
 				// closed by then: another Esc would be the note's, and leave it

@@ -5,8 +5,8 @@ fatto, le misure delle soglie, e dove il codice si discosta dal piano, con il pe
 
 ## Fatto
 
-- **Fase 0** per intero: SvelteKit SPA (`adapter-static`, `ssr = false`) con service worker (`@vite-pwa/sveltekit`,
-  `injectManifest`); SQLite WASM in `opfs-sahpool` in un worker; dataset di §2 (`scripts/gen-dataset.mjs`); lista
+- **Fase 0** per intero: SvelteKit SPA (`adapter-static`, `ssr = false`) con service worker (`src/service-worker`, costruito
+  da SvelteKit con Workbox; prima `@vite-pwa/sveltekit`); SQLite WASM in `opfs-sahpool` in un worker; dataset di §2 (`scripts/gen-dataset.mjs`); lista
   Tasks virtualizzata (TanStack Virtual) con filtri; nota da 150 KB in CodeMirror; aggiornamento dalla scrittura alla
   lista con le tabelle cambiate (e le righe, quando la scrittura le dice: si rilegge la sola task o nota); scheda
   leader con Web Locks e `BroadcastChannel`; Playwright con le soglie.
@@ -84,6 +84,18 @@ fatto, le misure delle soglie, e dove il codice si discosta dal piano, con il pe
 - **`/` e `$` nell'editor** (22 dicembre): `logic/notes/slash.ts` ha i blocchi e il filtro, `ui/notes/slashMenu.ts` l'elenco
   (`@codemirror/autocomplete`), con ciò che aggiunge la pagina (`NoteWriting.slash`). `logic/notes/dollars.ts` decide se
   `$` si chiude, passa sopra a quello che c'è o apre un blocco. In codice e formule `/` resta un carattere.
+- **Le tabelle si scrivono nelle celle** (22 dicembre): `logic/notes/tableEdit.ts` cambia il Markdown (una cella, una riga,
+  una colonna: si riscrivono solo le righe toccate, il resto resta com'era scritto), `ui/notes/tables.ts` la disegna e
+  la fa scrivere. La tabella resta un widget di CodeMirror; la cella in cui sta il cursore è una `<textarea>` sopra una
+  copia nascosta delle sue parole, che le dà la misura. Il cursore vero è sempre quello del testo: la cella lo segue
+  (`settle`), così Ctrl Z, le due schede e la barra di formattazione passano dalla stessa strada del resto della nota.
+  Il DOM si aggiorna riga per riga: una modifica altrove non toglie la tastiera alla cella. `inCells` tiene disegnata la
+  tabella in cui si scrive (anche tornando con Ctrl Z); *Write as Markdown* la apre come testo. Una tabella con il
+  cursore portato lì dal Markdown resta Markdown.
+- **Due scritture insieme** (22 dicembre): una nota si salva solo se nel database è ancora quella letta
+  (`updateNote(n, at, old)`, `must`); altrimenti i due testi si uniscono (`logic/notes/mergeText.ts`: per righe, poi per
+  parole) e si riprova. Vale per due schede, per la sincronizzazione e per la bozza ripresa dal browser. Non si scrive
+  mai sopra un testo che non si è letto, per quante volte cambi nel frattempo.
 - **Tidy Markdown** (22 dicembre): `data/ai/TidyNote.ts` manda il testo della nota al servizio scelto in Profile;
   `logic/notes/tidyMarkdown.ts` accetta la risposta solo se parole, formule e codice sono gli stessi.
 - **Immagini delle note** (23 novembre): una riga `![parole](img/<sha256>.webp)` è un'immagine larga quanto la pagina,
@@ -656,9 +668,8 @@ computer. Fatto:
   testo**, come in Obsidian: col cursore dentro il blocco è scritto, coi recinti e i `$$` deboli (di una formula `$$`
   si vede il sorgente sul suo sfondo, e il disegno ne prende il posto quando il cursore ne esce); un clic mette il
   cursore dove si è cliccato, le frecce e `Backspace`
-  accanto ci entrano. Una formula nella riga è disegnata, scritta coi `$` deboli sulla riga del cursore. Solo una
-  **tabella** si apre in `EmbedPanel.svelte`, che scende dall'alto (righe e colonne aggiunte e tolte, allineamento,
-  *Delete* con Undo); il cursore le passa sopra, e uno appena chiuso resta scritto finché il cursore non lo lascia. I
+  accanto ci entrano. Una formula nella riga è disegnata, scritta coi `$` deboli sulla riga del cursore. Una
+  **tabella** si scrive nelle sue celle (dal 22 dicembre, sotto; prima in un editor a parte, `EmbedPanel.svelte`). I
   blocchi disegnati non hanno margini CSS, solo `padding`: CodeMirror misura un widget dal bordo, e un margine
   spostava i clic sulla riga sotto. Il
   **lucchetto** in alto (`Lock: read only` / `Unlock to write`) mostra l'anteprima, dove i to-do si spuntano ancora;

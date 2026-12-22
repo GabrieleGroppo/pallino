@@ -1091,7 +1091,7 @@
 	});
 
 	// ---- a note: written as on its page (since the phone's 0.20), with the same editor, bar and mechanics (NoteWriting):
-	// "@", pictures, a table's and a list's panels. A note not saved yet has no tasks of its own: no Tasks in its bar ----
+	// "@", pictures, a list's panel. A note not saved yet has no tasks of its own: no Tasks in its bar ----
 	let noteEditor = $state<NoteEditorHandle>();
 	let noteBar = $state<{ pickPictures(): void }>();
 	let noteError = $state('');

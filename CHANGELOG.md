@@ -5,6 +5,7 @@
 ### Added
 
 - In una nota **/** apre l’elenco dei blocchi: titoli, elenchi, formula, codice, tabella, callout, citazione, linea, immagine, data e task. Si filtra scrivendo, anche in italiano (`/tabella`), e si sceglie con le frecce e **Invio**, **Tab** o un clic.
+- Le tabelle si scrivono direttamente nelle celle. **Tab** e **Invio** passano alla cella accanto o sotto e aggiungono una riga alla fine; le frecce entrano ed escono dalla tabella. Le maniglie spostano righe e colonne trascinandole, e aprono un menu per aggiungerle, allinearle o eliminarle (anche con il tasto destro). Le celle copiate da un foglio di calcolo si incollano al loro posto.
 - Nell’editor delle note **$** si chiude da solo; scritto due volte su una riga vuota apre il blocco di una formula.
 - **Tidy Markdown**, nel menu di una nota con l’AI nel cloud, fa riordinare all’AI rientri, elenchi e spazi. Se la risposta cambia parole, formule o codice, viene scartata e la nota resta com’è. **Ctrl Z** o *Undo* la riportano come prima.
 - Un clic nel margine di una nota sbloccata mette il cursore su quella riga, invece di uscire dal testo.
@@ -60,8 +61,14 @@
 - Con il lucchetto chiuso la nota resta nello stesso editor, solo in lettura: le due modalità sono identiche e il lucchetto non sposta la pagina. **Ctrl+F** cerca in tutta la nota, anche nelle parti fuori schermo, e un clic su un link lo apre.
 - Le note hanno un testo un po’ più piccolo, titoli più distinti e più spazio tra i blocchi. Le righe vuote sono basse e il secondo livello di un elenco ha un cerchio vuoto.
 
+### Security
+
+- Aggiornate le librerie con cui l’app è fatta e costruita: nessuna ha vulnerabilità note (erano 14, 4 critiche).
+
 ### Fixed
 
+- Se scrivi la stessa nota in due schede, o mentre arriva una modifica dalla sincronizzazione, restano le parole di entrambe. Prima l’ultima a salvare cancellava l’altra.
+- Nelle note **Ctrl Z** torna indietro di almeno mille passi, invece di cento.
 - Il testo di una nota non scende più di una riga alla prima modifica, quando sopra compare *Edited just now*.
 - Un blocco formula appena aperto e ancora vuoto è un blocco solo, dal primo `$$` al secondo: prima lo sfondo partiva dal `$$` di chiusura.
 - Dopo aver trascinato del testo in una nota, in Live i segni Markdown del paragrafo dove scrivi tornano a comparire: prima l’editor restava fermo fino al clic successivo.

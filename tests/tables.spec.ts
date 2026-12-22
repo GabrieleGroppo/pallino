@@ -100,6 +100,14 @@ test('words are selected with the mouse in a cell, from the first press', async 
 	expect(await text(page)).toContain('| *Milan and Turin* | 1 |');
 	await page.keyboard.press('Control+b');
 	expect(await text(page)).toContain('| ***Milan and Turin*** | 1 |');
+	// a key that comes before the browser has said what is selected
+	await page.keyboard.press('Control+z');
+	await page.keyboard.press('Control+z');
+	await field(page).evaluate((el: HTMLTextAreaElement) => {
+		el.setSelectionRange(0, 5);
+		el.dispatchEvent(new KeyboardEvent('keydown', { key: 'b', code: 'KeyB', keyCode: 66, ctrlKey: true, bubbles: true, cancelable: true }));
+	});
+	expect(await text(page)).toContain('| **Milan** and Turin | 1 |');
 	await cell(page, 1, 0).dblclick();
 	await page.keyboard.type('Naples');
 	expect(await text(page)).toContain('| Naples | 3 |');
