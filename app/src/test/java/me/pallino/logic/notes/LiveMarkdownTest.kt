@@ -296,4 +296,38 @@ class LiveMarkdownTest {
         assertEquals(1, LiveMarkdown.lineOf("ab\ncd", 3))
         assertEquals(1, LiveMarkdown.lineOf("ab\ncd", 99))
     }
+
+    /** All that is read of a text, to compare two readings of it. */
+    private fun all(l: LiveMarkdown) = listOf(l.shown, l.spans, l.lines, l.embeds, l.callouts, (0..l.text.length).map { l.toShown(it) }, (0..l.shown.length).map { l.toWritten(it) })
+
+    /** [text] read with nothing kept of the one before. */
+    private fun anew(text: String, revealed: IntRange?) = LiveMarkdown.of("").let { LiveMarkdown.of(text, revealed) }
+
+    @Test
+    fun aKeyThatChangesOneLineReadsTheOthersAsTheyAre() {
+        val pick = SeededRandom(7)
+        val pieces = listOf("a", " ", "**", "*", "`", "$", "[a]", "[a]: https://a.b", "](", "\n", "\n\n", "- ", "> ", "#t ", "|", "$$", "```", "<!--", "-->", "**[a](https://b.c)**")
+        var text = "one **two** [a] and `c`\n- *x* \$y\$\n> ==z== [a]\n\n[a]: https://a.b"
+        repeat(400) { n ->
+            val from = pick(text.length + 1)
+            val to = minOf(text.length, from + if (pick(3) == 0) pick(6) else 0)
+            text = text.replaceRange(from, to, if (to > from) "" else pieces[pick(pieces.size)])
+            val line = LiveMarkdown.lineOf(text, from).let { it..it }.takeIf { pick(4) > 0 }
+            val kept = all(LiveMarkdown.of(text, line))
+            assertEquals("key $n of $text", all(anew(text, line)), kept)
+            LiveMarkdown.of(text, line)
+        }
+    }
+
+    @Test
+    fun aKeyInALongNoteCostsFarLessThanReadingItAll() {
+        val text = heavyProse(150)
+        val at = text.length / 2
+        LiveMarkdown.of(text)
+        fun ms(f: () -> Unit) = System.nanoTime().let { t -> f(); (System.nanoTime() - t) / 1e6 }
+        // the best of a few: a pause of the machine only adds time
+        val whole = (1..5).minOf { LiveMarkdown.of(""); ms { LiveMarkdown.of(text + "\n".repeat(it)) } }
+        val key = (1..9).minOf { ms { LiveMarkdown.of(text.replaceRange(at, at, "a".repeat(it))) } }
+        assertTrue("a key took $key ms, the whole note $whole ms", key * 2 < whole)
+    }
 }

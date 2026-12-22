@@ -49,6 +49,7 @@ Tests, docs, refactors and CI get no line.
 - Numbered lists are renumbered as items are added, removed or pasted.
 - Enter on an empty item leaves the list on the same line.
 - An empty formula block is one block, from its first `$$` to its last.
+- Writing in a long note is quicker: a key no longer reads the styles of all its lines again.
 - Undo in a note goes back a thousand steps instead of two hundred.
 
 ## [0.30.0] - 2026-12-21

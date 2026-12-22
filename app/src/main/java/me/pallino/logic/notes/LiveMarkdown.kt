@@ -232,6 +232,15 @@ class LiveMarkdown private constructor(
             return n
         }
 
+        /** What the lines of a text hold, by their words, with the [refs] they were read with. */
+        private class Pieces(val refs: References, val of: Map<String, List<Piece>>)
+
+        /**
+         * The last text's: a key changes a line and leaves the others as they were, and reading them all again is most of
+         * the work in a long note.
+         */
+        @Volatile private var lastPieces = Pieces(References.None, emptyMap())
+
         /** The last index of the sorted [a] whose value is [x] or less, or -1. */
         private fun lastAtMost(a: IntArray, x: Int): Int {
             var lo = 0
@@ -263,6 +272,10 @@ class LiveMarkdown private constructor(
         private val indents = ArrayList<Int>()
         private val md = MarkdownText.of(text)
         private val refs = md.references
+
+        /** The constructs of each piece of a line, the ones of the text read before taken as they are. */
+        private val pieces = HashMap<String, List<Piece>>()
+        private val before = lastPieces.takeIf { it.refs == refs }?.of.orEmpty()
 
         /** Whether the line being read is revealed. */
         private var open = false
@@ -346,6 +359,7 @@ class LiveMarkdown private constructor(
             shown.append(text, last, text.length)
             // in the order they are written: the code blocks and formulas were found first
             embeds.sortBy { it.start }
+            lastPieces = Pieces(refs, pieces)
             return LiveMarkdown(text, shown.toString(), spans, lines, embeds, kept, hidden, callouts)
         }
 
@@ -558,7 +572,7 @@ class LiveMarkdown private constructor(
 
         /** The inline Markdown of [s], at [at] of the text: styles inside styles and in a link's words. */
         private fun styles(s: String, at: Int) {
-            inlinePieces(s, refs).forEach { p ->
+            pieces.getOrPut(s) { before[s] ?: inlinePieces(s, refs) }.forEach { p ->
                 val a = at + p.range.first
                 val b = at + p.range.last + 1
                 val v = p.value
