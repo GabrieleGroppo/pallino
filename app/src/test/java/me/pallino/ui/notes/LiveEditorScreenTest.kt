@@ -1,5 +1,7 @@
 package me.pallino.ui.notes
 
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.doubleClick
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsOn
@@ -156,6 +158,13 @@ class LiveEditorScreenTest {
         assertEquals("Before\n![Sea]($sea) <!-- pallino: width=50% -->\nAfter", page.text)
         page.undo()
         assertEquals("Before\n![Sea]($sea)\nAfter", page.text)
+        // two taps on the grip: as wide as the page again
+        rule.onNodeWithContentDescription("Width of the picture").performSemanticsAction(SemanticsActions.SetProgress) { it(50f) }
+        rule.waitForIdle()
+        assertTrue("width=50%" in page.text)
+        rule.onNodeWithContentDescription("Width of the picture").performTouchInput { doubleClick() }
+        rule.waitForIdle()
+        assertFalse(page.text, "width=" in page.text)
     }
 
     @Test fun marksShowInTheParagraphWrittenOrSelected() {

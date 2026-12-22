@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.padding
@@ -40,7 +41,7 @@ import kotlin.math.roundToInt
 /**
  * A picture where the note is written, its line [source]: a tap selects it ([selected]), as one thing with the text
  * around it. Then it has a frame, a grip in its corner that makes it wider or narrower ([onResize], in percent of the
- * page) and a button that opens it whole.
+ * page; tapped twice, as wide as the page again) and a button that opens it whole.
  */
 @Composable
 internal fun LivePicture(source: String, picture: Picture?, h: Header, selected: Boolean, onSelect: () -> Unit, onResize: (Int) -> Unit) {
@@ -64,6 +65,7 @@ internal fun LivePicture(source: String, picture: Picture?, h: Header, selected:
             Box(
                 Modifier
                     .align(Alignment.BottomEnd).padding(8.dp).size(36.dp).background(h.strong, CircleShape)
+                    .pointerInput(source) { detectTapGestures(onDoubleTap = { if (width != 100) resize(100) }) }
                     .pointerInput(source, page) {
                         var at = 0f
                         detectHorizontalDragGestures(

@@ -91,7 +91,7 @@ cosa manca è in [BACKLOG.md](BACKLOG.md) e [BETA.md](BETA.md).
     righe del testo, con la lingua e *Copy code* in alto.
   - Nei **callout** si scrivono titolo, tipo e corpo dove sono; mentre ci si scrive si vedono i `>`. Invio continua il
     riquadro, due Invio ne escono; la freccia lo apre e lo chiude senza cambiare il testo.
-  - Una **foto** si seleziona con un tocco: l'occhio la apre, la maniglia ne cambia la larghezza (scritta accanto alla foto,
+  - Una **foto** si seleziona con un tocco: l'occhio la apre, la maniglia ne cambia la larghezza (due tocchi: di nuovo intera; è scritta accanto alla foto,
     le altre app non la vedono).
   - I segni Markdown si vedono nel paragrafo dove si scrive o si selezionano parole. Un segno (`*`, `` ` ``, `=`, `(`…) scritto
     su parole selezionate le racchiude. Gli elenchi numerati si rinumerano quando si aggiunge, toglie o incolla una voce.

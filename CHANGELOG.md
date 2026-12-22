@@ -26,7 +26,8 @@ Tests, docs, refactors and CI get no line.
   of a row and a column add, move, align and delete them. Cells copied from a spreadsheet are pasted in place.
 - `$` closes itself in a note, and typed twice on an empty line it opens a formula's block. A mark typed over selected words
   goes around them.
-- Pictures in Live can be selected and resized with their handle; their width is kept in the note.
+- Pictures in Live can be selected and resized with their handle; their width is kept in the note, and two taps on the
+  handle make them as wide as the page again.
 - Tidy Markdown, in the menu of a note open for writing, puts its Markdown in order with AI in the cloud (Google or Mistral,
   with your key). The words stay the same: an answer that changes them is refused. Undo takes it back in one step.
 - With a keyboard, Ctrl Z, Y, B, I and U work while writing a note, Tab and Shift Tab move lines further in or out, and the
