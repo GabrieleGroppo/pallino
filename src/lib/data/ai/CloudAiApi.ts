@@ -19,6 +19,8 @@ export interface CloudAiApi {
 	checkKey(key: string, signal?: AbortSignal): Promise<CloudReply>;
 	/** Asks for JSON in [system]'s format about [input], in at most [maxTokens]: one task, so with little thinking. */
 	askJson(key: string, system: string, input: string, maxTokens: number, signal?: AbortSignal): Promise<CloudReply>;
+	/** As [askJson], about a whole note, where the service has a model of its own for it. */
+	askNote?(key: string, system: string, input: string, maxTokens: number, signal?: AbortSignal): Promise<CloudReply>;
 }
 
 /**

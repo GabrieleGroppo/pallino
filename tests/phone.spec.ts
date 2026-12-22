@@ -88,10 +88,11 @@ test.describe('On a phone', () => {
 		expect((await bar.boundingBox())!.y).toBe(0);
 		await page.goto('/profile');
 		await expect(page.getByRole('radiogroup', { name: 'Path bar position' })).toHaveCount(0);
+		// the bar of the other view takes this one's place as the page changes width
 		await page.setViewportSize({ width: 1300, height: 900 });
-		expect((await bar.boundingBox())!.y).toBe(0);
+		await expect.poll(async () => (await bar.boundingBox())?.y).toBe(0);
 		await page.setViewportSize({ width: 412, height: 892 });
-		expect((await bar.boundingBox())!.y).toBe(0);
+		await expect.poll(async () => (await bar.boundingBox())?.y).toBe(0);
 	});
 
 	test('the path opens the folders: a tap goes there, and what is typed finds them', async ({ page }) => {

@@ -67,25 +67,56 @@ const writable = (state: EditorState) => state.facet(EditorView.editable);
 // Keep the layout fixed from mouse down to mouse up, including a drag released outside the editor.
 // Revealing Markdown in the middle of a selection moved the words under the pointer.
 const pointerEffect = StateEffect.define<boolean>();
+// words dragged elsewhere end with a drop or "dragend", and no "mouseup"
+const ENDS = ['mouseup', 'dragend', 'drop', 'blur', 'keydown'] as const;
 const selecting = ViewPlugin.fromClass(class {
-	constructor(readonly view: EditorView) {}
+	private down = false;
+	private gone = false;
+	constructor(readonly view: EditorView) {
+		// Live chosen while writing: the focus was there before it was looked at
+		queueMicrotask(() => this.wake());
+	}
 	start() {
+		this.stop();
+		this.down = true;
 		const win = this.view.dom.ownerDocument.defaultView!;
-		win.addEventListener('mouseup', this.finish);
-		win.addEventListener('blur', this.finish);
+		for (const type of ENDS) win.addEventListener(type, this.finish, true);
+		win.addEventListener('mousemove', this.moved, true);
 		this.view.dispatch({ effects: pointerEffect.of(true) });
 	}
-	finish = () => {
-		this.destroy();
+	finish = (e?: Event) => {
+		// the window's own blur: that of what had the focus until this press comes here too, as the drag begins
+		if (!this.down || (e?.type === 'blur' && e.target !== this.view.dom.ownerDocument.defaultView)) return;
+		this.stop();
 		this.view.dispatch({ effects: pointerEffect.of(false) });
 	};
+	// the button let go where nothing said so
+	private moved = (e: MouseEvent) => {
+		if (!(e.buttons & 1)) this.finish();
+	};
+	/** The marks follow the cursor whenever the editor has the focus, whatever was missed. */
+	wake() {
+		if (!this.gone && this.view.hasFocus && !this.view.state.field(focusField, false)) this.view.dispatch({ effects: focusEffect.of(true) });
+	}
+	// a focus lost and found again at once (a double click beside the text) may be told as lost only
+	update(u: ViewUpdate) {
+		if (u.view.hasFocus && !u.state.field(focusField, false)) queueMicrotask(() => this.wake());
+	}
+	private stop() {
+		this.down = false;
+		const win = this.view.dom.ownerDocument.defaultView;
+		for (const type of ENDS) win?.removeEventListener(type, this.finish, true);
+		win?.removeEventListener('mousemove', this.moved, true);
+	}
 	destroy() {
-		const win = this.view.dom.ownerDocument.defaultView!;
-		win.removeEventListener('mouseup', this.finish);
-		win.removeEventListener('blur', this.finish);
+		this.gone = true;
+		this.stop();
 	}
 }, {
 	eventHandlers: {
+		keydown() {
+			this.wake();
+		},
 		mousedown(e, view) {
 			if (e.button === 0 && writable(view.state) && view.contentDOM.contains(e.target as Node)) this.start();
 		}
@@ -102,6 +133,12 @@ const reveal = StateField.define<{ held: boolean; line: number | null }>({
 		let line = previous.line;
 		if (!writable(state) || !state.field(focusField)) line = null;
 		else if (tr.docChanged || (!held && sel.empty)) line = state.doc.lineAt(sel.head).number - 1;
+		else if (!held) {
+			// words selected in one paragraph show its marks; a selection of more leaves the lines as they are, and a
+			// picture stays drawn
+			const first = state.doc.lineAt(sel.from);
+			if (sel.to <= Math.min(first.to + 1, state.doc.length) && !imageLineRe.test(first.text)) line = first.number - 1;
+		}
 		return held === previous.held && line === previous.line ? previous : { held, line };
 	}
 });
@@ -196,10 +233,8 @@ function drawn(state: EditorState, before: DecorationSet | null, tr: Transaction
 		const start = doc.line(b.from + 1).from;
 		const end = doc.line(b.to + 1).to;
 		const here = active != null && active <= b.to && active >= b.from;
-		if (here && b.kind !== 'table') {
-			if (b.kind === 'math') out.push(Decoration.widget({ widget: new MathPreview(embedOf(state, b).source), block: true, side: 1 }).range(end));
-			continue;
-		}
+		// written as it is, on its background; drawn in its place once the cursor leaves it
+		if (here && b.kind !== 'table') continue;
 		if (here) {
 			let was = false;
 			before?.between(start, end, (f, t) => {
@@ -208,6 +243,8 @@ function drawn(state: EditorState, before: DecorationSet | null, tr: Transaction
 			if (!was || (tr?.docChanged && changedIn(tr, start, end))) continue;
 		}
 		const e = embedOf(state, b);
+		// a formula with nothing in it yet has nothing to draw
+		if (b.kind === 'math' && e.source.trim() === '') continue;
 		const d = Decoration.replace({ widget: new EmbedWidget(e.kind, e.source, e.info), block: true }).range(start, end);
 		out.push(d);
 		if (b.kind === 'table') tables.push(d);
@@ -1063,44 +1100,6 @@ function clickInto(view: EditorView, box: HTMLElement) {
 	view.focus();
 }
 
-/** A formula of its own lines, drawn under them while they are written; the last one drawn stays while it can't be. */
-class MathPreview extends WidgetType {
-	constructor(readonly latex: string) {
-		super();
-	}
-	eq(o: MathPreview) {
-		return o.latex === this.latex;
-	}
-	get estimatedHeight() {
-		return 56;
-	}
-	toDOM(view: EditorView) {
-		const box = document.createElement('div');
-		box.className = 'cm-live-math-preview';
-		box.setAttribute('aria-hidden', 'true');
-		this.fill(box, view);
-		return box;
-	}
-	updateDOM(box: HTMLElement, view: EditorView) {
-		this.fill(box, view);
-		return true;
-	}
-	private fill(box: HTMLElement, view: EditorView) {
-		const latex = this.latex.trim();
-		if (latex === '') {
-			box.replaceChildren();
-			return;
-		}
-		drawFormula(latex, true, (f) => {
-			box.replaceChildren(f);
-			view.requestMeasure();
-		});
-	}
-	ignoreEvent() {
-		return true;
-	}
-}
-
 /** Copy on a code block: its code whole, a tick for a moment. */
 async function copyFrom(button: HTMLElement, text: string) {
 	try {
@@ -1920,8 +1919,6 @@ const theme = EditorView.baseTheme({
 	'.cm-live-embed': { position: 'relative', padding: '6px 0', cursor: 'text' },
 	'.cm-live-embed.cm-live-table': { cursor: 'pointer' },
 	'.cm-live-table:hover .cm-live-table-wrap': { boxShadow: '0 0 0 2px color-mix(in srgb, currentColor 22%, transparent)', borderRadius: '8px' },
-	'.cm-live-math-preview': { textAlign: 'center', padding: '4px 0 8px', overflowX: 'auto', overflowY: 'hidden' },
-	'.cm-live-math-preview .katex-display': { margin: '0' },
 	// Block formulas sit outside .cm-line, where CodeMirror normally hides the browser's second highlight.
 	'&:has(.cm-selectionBackground) .katex ::selection': { backgroundColor: 'transparent', color: 'inherit' },
 	'.cm-live-embed pre': {

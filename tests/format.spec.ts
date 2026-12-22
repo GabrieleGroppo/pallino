@@ -130,7 +130,7 @@ test.describe('The bar before its editor', () => {
 		await markdownMode(page);
 		await page.waitForTimeout(400);
 		await page.route('**/_app/immutable/chunks/*.js', async (route) => {
-			await new Promise((go) => setTimeout(go, 1500));
+			await new Promise((go) => setTimeout(go, 3000));
 			await route.continue();
 		});
 		await page.reload();

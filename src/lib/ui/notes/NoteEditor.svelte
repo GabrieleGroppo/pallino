@@ -5,6 +5,7 @@
 	import type { CursorListener, EditorPlace, FormatCommand, FormatState, NoteEditorHandle } from './codemirror';
 	import { textStyles } from './formatChoices';
 	import type { LiveHandlers } from './live';
+	import type { SlashAction } from './slashMenu';
 
 	/** The Markdown editor of a note; CodeMirror comes in its own chunk, the first time a note is edited. */
 	let {
@@ -17,6 +18,7 @@
 		onformat = undefined,
 		onpictures = undefined,
 		live = null,
+		slash = undefined,
 		autofocus = true,
 		editable = true
 	}: {
@@ -33,6 +35,8 @@
 		onpictures?: (files: File[]) => void;
 		/** Live: the note drawn as it is written, with what it asks the page for; null, its Markdown as it is written. */
 		live?: LiveHandlers | null;
+		/** What "/" offers after the blocks (slashMenu.ts). */
+		slash?: () => SlashAction[];
 		/** The cursor in the text as it opens, ready to write. */
 		autofocus?: boolean;
 		/** False: locked, the note only read, in this same editor (live.ts draws no line's marks). */
@@ -99,7 +103,8 @@
 			onpictures ? (files) => onpictures?.(files) : undefined,
 			live,
 			editable,
-			{ open: openFormatMenu, isOpen: () => menu != null }
+			{ open: openFormatMenu, isOpen: () => menu != null },
+			() => slash?.() ?? []
 		);
 		shownLive = live;
 		shownEditable = editable;
@@ -141,6 +146,11 @@
 	/** Unlocked: the cursor in the text, where it was if in sight, else at the first line in sight. */
 	export function focusInSight() {
 		editor?.focusInSight();
+	}
+
+	/** A click beside the text: the cursor on that line. */
+	export function focusBeside(x: number, y: number) {
+		editor?.focusBeside(x, y);
 	}
 
 	/** What the bar asks for, done where the cursor is. */

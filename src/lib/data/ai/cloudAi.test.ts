@@ -112,6 +112,27 @@ describe('Mistral', () => {
 		await expect(tidyOn('Mistral', { Mistral: 'k' }).run()).rejects.toThrow('Stopped');
 	});
 
+	it('is asked about a note with Mistral 5 Nano, and with GLM 5.3 Flash where Nano gives nothing', async () => {
+		const ask = () => cloudAiApis.Mistral.askNote!('k', 'JSON', 'a note', 1000);
+		const models = (requests: { body: string | null }[]) => requests.map((r) => JSON.parse(r.body!).model);
+		let requests = answering(() => new Response(mistralChoice('{"markdown":"x"}')));
+		expect(await ask()).toEqual({ kind: 'ok', text: '{"markdown":"x"}' });
+		expect(models(requests)).toEqual(['mistral-5-nano']);
+		const { messages, ...rest } = JSON.parse(requests[0].body!);
+		expect(rest).toEqual({ model: 'mistral-5-nano', max_tokens: 9192, temperature: 0, response_format: { type: 'json_object' } });
+		expect(messages).toHaveLength(2);
+		for (const first of [new Response('{}', { status: 404 }), new Response(mistralChoice('{"mark', 'length'))]) {
+			let n = 0;
+			requests = answering(() => (n++ ? new Response(mistralChoice('{"markdown":"y"}')) : first));
+			expect(await ask()).toEqual({ kind: 'ok', text: '{"markdown":"y"}' });
+			expect(models(requests)).toEqual(['mistral-5-nano', 'zai-glm-5-3-flash']);
+			expect(JSON.parse(requests[1].body!).reasoning_effort).toBe('low');
+		}
+		requests = answering(() => new Response('{}', { status: 401 }));
+		expect(await ask()).toEqual({ kind: 'keyRejected' });
+		expect(requests).toHaveLength(1);
+	});
+
 	it('is asked for its model, and nothing else, to check a key', async () => {
 		const requests = answering(() => new Response('{"id":"mistral-small-2603","object":"model"}'));
 		expect((await cloudAiApis.Mistral.checkKey('mistralKey0042')).kind).toBe('ok');

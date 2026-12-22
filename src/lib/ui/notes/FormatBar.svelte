@@ -26,6 +26,11 @@
 	} = $props();
 	let picker = $state<HTMLInputElement>();
 
+	/** Asks for pictures, as its button does. */
+	export function pickPictures() {
+		if (!busy) picker?.click();
+	}
+
 	interface Choice {
 		label: string;
 		icon: string;

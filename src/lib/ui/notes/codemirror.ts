@@ -2,16 +2,18 @@ import { defaultKeymap, history, historyKeymap, indentLess, indentMore, indentWi
 import { markdown, markdownKeymap, markdownLanguage } from '@codemirror/lang-markdown';
 import { HighlightStyle, syntaxHighlighting } from '@codemirror/language';
 import { closeSearchPanel, openSearchPanel, search, searchKeymap } from '@codemirror/search';
-import { Annotation, Compartment, EditorSelection, EditorState, Prec, Transaction, type Extension } from '@codemirror/state';
+import { Annotation, Compartment, EditorSelection, EditorState, Prec, StateEffect, StateField, Transaction, type Extension, type TransactionSpec } from '@codemirror/state';
 import { EditorView, drawSelection, keymap, placeholder } from '@codemirror/view';
 import { tags } from '@lezer/highlight';
 import { blockEdit, insertBlock, lineKind, linkEdit, marksAt, toggleLines, toggleMark, type Block, type LineKind, type Mark, type TextEdit } from '$lib/logic/notes/format';
 import { WRAP_MARKS, wrapSelection } from '$lib/logic/notes/wrapMarks';
+import { dollarTyped, emptyDollars, priceDollar } from '$lib/logic/notes/dollars';
 import { emptyItemStart, isDoneLastLine } from '$lib/logic/notes/noteLists';
-import { fencedLines } from '$lib/logic/notes/markdownBlocks';
+import { fencedLines, fencesIn } from '$lib/logic/notes/markdownBlocks';
 import { numberedItem, numberedList, renumbered, type NumberedItem } from '$lib/logic/notes/numberedLists';
 import { editableList, isPictureSelection, live as liveLook, liveHandlers, type LiveHandlers } from './live';
 import { moveHandle } from './moveHandle';
+import { slashMenu, type SlashAction } from './slashMenu';
 
 /*
  * The note editor: CodeMirror 6 draws only the lines in view, so a note of 150 KB types like a short one
@@ -113,6 +115,80 @@ const wrapOnType = EditorView.inputHandler.of((view, _from, _to, text) => {
 	return true;
 });
 
+/** Where "$"s put here to close one are, while the cursor is on their line: not written by hand, they can go. */
+const dollarPut = StateEffect.define<number>({ map: (at, changes) => changes.mapPos(at, 1) });
+const dollarsPut = StateField.define<readonly number[]>({
+	create: () => [],
+	update(put, tr) {
+		let next = put;
+		if (tr.docChanged && put.length > 0) next = put.filter((at) => tr.changes.touchesRange(at, at + 1) !== 'cover').map((at) => tr.changes.mapPos(at, 1));
+		for (const e of tr.effects) if (e.is(dollarPut)) next = [...next, e.value];
+		if (next.length > 0 && (tr.docChanged || tr.selection)) {
+			const line = tr.state.doc.lineAt(tr.state.selection.main.head);
+			const here = next.filter((at) => at >= line.from && at < line.to && tr.state.sliceDoc(at, at + 1) === '$');
+			if (here.length < next.length) next = here;
+		}
+		return next;
+	}
+});
+
+/** The "$" after the cursor when it closes an amount and nobody wrote it ("costs $5|$"): where it is, else null. */
+function dollarOfPrice(state: EditorState): number | null {
+	const { main, ranges } = state.selection;
+	if (state.readOnly || ranges.length !== 1 || !main.empty || !state.field(dollarsPut).includes(main.head)) return null;
+	const line = state.doc.lineAt(main.head);
+	return priceDollar(line.text, main.head - line.from) ? main.head : null;
+}
+
+/** "$" closes itself (dollars.ts): "$|$", then "$$|$$" or a formula's block; typed at its end, it goes over it. */
+const dollarOnType = EditorView.inputHandler.of((view, from, to, text) => {
+	const { state } = view;
+	if (text === ' ' && from === to && !view.composing) {
+		const at = dollarOfPrice(state);
+		if (at == null || at !== from) return false;
+		view.dispatch({ changes: { from: at, to: at + 1, insert: ' ' }, selection: { anchor: at + 1 }, scrollIntoView: true, userEvent: 'input.type' });
+		return true;
+	}
+	if (text !== '$' || from !== to || state.readOnly || view.composing || state.selection.ranges.length !== 1 || !state.selection.main.empty) return false;
+	const line = state.doc.lineAt(from);
+	if (line.length > 4000) return false;
+	const does = dollarTyped(line.text, from - line.from);
+	// in a block opened above; a "$$" of this line, being written, opens nothing yet
+	const at = line.number - 1;
+	if (!does || fencesIn(state.doc.toString().split('\n'), true).some((f) => f.open < at && at <= f.close)) return false;
+	if (does === 'block') {
+		// "$|$" alone on its line; what is under it is kept off the formula by an empty line, as the bar's
+		view.dispatch(state.update({ changes: { from: line.from, to: line.to } }, { ...blockSpec(state.update({ changes: { from: line.from, to: line.to } }).state, { block: 'formula' }), sequential: true }));
+		return true;
+	}
+	view.dispatch({
+		changes: does === 'pair' ? { from, insert: '$$' } : undefined,
+		selection: { anchor: from + 1 },
+		effects: does === 'pair' ? dollarPut.of(from + 1) : [],
+		scrollIntoView: true,
+		userEvent: 'input.type'
+	});
+	return true;
+});
+
+/** Enter after an amount: the "$" put for it goes, and Enter does what it does. */
+function leavePrice(view: EditorView): boolean {
+	const at = dollarOfPrice(view.state);
+	if (at != null) view.dispatch({ changes: { from: at, to: at + 1 }, userEvent: 'delete' });
+	return false;
+}
+
+/** Backspace in "$|$" takes both. */
+function deleteDollars(view: EditorView): boolean {
+	const { state } = view;
+	const { main, ranges } = state.selection;
+	if (state.readOnly || ranges.length !== 1 || !main.empty) return false;
+	const line = state.doc.lineAt(main.head);
+	if (line.length > 4000 || !emptyDollars(line.text, main.head - line.from)) return false;
+	view.dispatch({ changes: { from: main.head - 1, to: main.head + 1 }, scrollIntoView: true, userEvent: 'delete.backward' });
+	return true;
+}
+
 /** The pictures among what is pasted or dropped. */
 function picturesOf(data: DataTransfer | null): File[] {
 	return [...(data?.files ?? [])].filter((f) => f.type.startsWith('image/'));
@@ -180,7 +256,12 @@ function format(view: EditorView, command: FormatCommand): boolean {
 		}
 		if (command.do !== 'link') return { indent: indentMore, outdent: indentLess, undo, redo }[command.do](view);
 	}
-	const { state } = view;
+	view.dispatch(blockSpec(view.state, command));
+	return true;
+}
+
+/** What [command] (a mark, a line, a block, or a link) changes in [state], where its selection is. */
+function blockSpec(state: EditorState, command: FormatCommand): TransactionSpec {
 	const { from, to } = state.selection.main;
 	const first = state.doc.lineAt(from);
 	// a selection that ends at the start of a line doesn't take that line
@@ -196,7 +277,7 @@ function format(view: EditorView, command: FormatCommand): boolean {
 		const after = last.number < state.doc.lines ? state.doc.line(last.number + 1).text : null;
 		edit = 'block' in command ? blockEdit(text, before, after, command.block) : insertBlock(text, before, after, command.insert);
 	} else edit = linkEdit(text, a, b);
-	view.dispatch({
+	return {
 		changes: { from: first.from + edit.from, to: first.from + edit.to, insert: edit.insert },
 		selection: state.selection.main.anchor > state.selection.main.head
 			? EditorSelection.range(first.from + edit.end, first.from + edit.start)
@@ -204,9 +285,29 @@ function format(view: EditorView, command: FormatCommand): boolean {
 		scrollIntoView: true,
 		userEvent: 'input',
 		annotations: isolateHistory.of('full')
-	});
-	return true;
+	};
 }
+
+/** A choice of "/" (slashMenu.ts): [from]..[to], the "/" and its words, goes, and the line becomes the block, in one step. */
+const slashOnType = (actions: () => SlashAction[]) => slashMenu((view, choice, from, to) => {
+	const { state } = view;
+	const cut: TransactionSpec = { changes: { from, to }, selection: { anchor: from }, userEvent: 'input', annotations: isolateHistory.of('full') };
+	if ('act' in choice) {
+		view.dispatch(cut);
+		choice.act();
+		return;
+	}
+	if ('insert' in choice) {
+		const words = choice.insert();
+		view.dispatch({ ...cut, changes: { from, to, insert: words }, selection: { anchor: from + words.length }, scrollIntoView: true });
+		return;
+	}
+	const { command } = choice;
+	const without = state.update(cut).state;
+	// what the line is already it stays: here a heading isn't taken off, as the bar's button does
+	const same = 'line' in command && lineKind(without.doc.lineAt(from).text) === command.line;
+	view.dispatch(same ? cut : state.update(cut, { ...blockSpec(without, command), sequential: true }));
+}, actions);
 
 // CodeMirror can turn a second empty item into a loose list. Exit it in one step instead,
 // including a checkbox with no trailing space and a bullet directly under a paragraph.
@@ -353,6 +454,8 @@ export interface NoteEditorHandle {
 	 * in sight; nothing scrolls.
 	 */
 	focusInSight(): void;
+	/** A click beside the text, at [x], [y] of the window: the cursor on that line, at the end the click is by. */
+	focusBeside(x: number, y: number): void;
 }
 
 /** Where the editor is: the cursor's line (from 0) and column, the first and last lines in sight. */
@@ -391,7 +494,9 @@ export function createEditor(
 	formatMenu?: {
 		open(point: { x: number; y: number }, state: FormatState): void;
 		isOpen(): boolean;
-	}
+	},
+	/** What the page adds to the blocks "/" offers. */
+	slashActions: () => SlashAction[] = () => []
 ): NoteEditorHandle {
 	/** What scrolls the text: the title is in it, over the text. */
 	const scroller = parent.closest<HTMLElement>('[data-scroller]');
@@ -425,6 +530,9 @@ export function createEditor(
 				EditorView.scrollMargins.of(() => ({ bottom: 96 })),
 				look.of(lookOf(live)),
 				wrapOnType,
+				dollarsPut,
+				dollarOnType,
+				slashOnType(slashActions),
 				Prec.highest(EditorView.domEventHandlers({
 					contextmenu(e, view) {
 						if (e.shiftKey || e.pointerType === 'touch') return false;
@@ -460,7 +568,7 @@ export function createEditor(
 						return true;
 					}
 				})),
-				Prec.highest(keymap.of([{ key: 'Enter', run: exitEmptyList }])),
+				Prec.highest(keymap.of([{ key: 'Enter', run: leavePrice }, { key: 'Enter', run: exitEmptyList }, { key: 'Backspace', run: deleteDollars }])),
 				keymap.of([...searchKeymap, ...formatKeys, ...markdownKeymap, ...defaultKeymap, ...historyKeymap, indentWithTab]),
 				placeholder(hint),
 				theme,
@@ -511,6 +619,16 @@ export function createEditor(
 			onFormat(formatState(view));
 		});
 	}
+	/*
+	 * A page scrolled to its very end is kept there by CodeMirror as the text grows, for logs and the like: under a last
+	 * line with room below, each new line would push the ones being read out of the top. It stops a hair before.
+	 */
+	function offTheEnd() {
+		const box = scrollBox();
+		const end = Math.max(0, box.scrollHeight - box.clientHeight - 5);
+		if (box.scrollTop > end) box.scrollTop = end;
+	}
+	scrollBox().addEventListener('scroll', offTheEnd, { passive: true });
 	scrollBox().addEventListener('scroll', tellPlace, { passive: true });
 	// a keyboard that comes up takes half of the page: the line being written stays in sight
 	let height = 0;
@@ -528,6 +646,7 @@ export function createEditor(
 		destroy: () => {
 			if (telling) cancelAnimationFrame(telling);
 			if (tellingFormat) cancelAnimationFrame(tellingFormat);
+			scrollBox().removeEventListener('scroll', offTheEnd);
 			scrollBox().removeEventListener('scroll', tellPlace);
 			resized.disconnect();
 			view.destroy();
@@ -582,6 +701,16 @@ export function createEditor(
 			const head = view.state.doc.lineAt(view.state.selection.main.head).number - 1;
 			if (head < top || head > bottom) view.dispatch({ selection: { anchor: view.state.doc.line(top + 1).from } });
 			view.focus();
+		},
+		focusBeside(x, y) {
+			if (view.state.readOnly) return;
+			const box = view.contentDOM.getBoundingClientRect();
+const near = view.posAtCoords({ x: Math.min(Math.max(x, box.left + 1), box.right - 1), y: Math.max(y, view.documentTop + 1) }, false);
+			// of the line at that height: left of it, the nearest place may be the end of the one above
+			const line = view.lineBlockAtHeight(y - view.documentTop);
+			const at = Math.min(Math.max(near, line.from), line.to);
+			view.focus();
+			view.dispatch({ selection: { anchor: at }, userEvent: 'select.pointer' });
 		},
 		replace(from, to, insert) {
 			if (view.state.readOnly) return;
