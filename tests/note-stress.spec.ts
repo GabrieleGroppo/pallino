@@ -425,3 +425,27 @@ test('the first change to a note moves nothing, "Edited just now" over it includ
 	await expect(page.getByText('Edited just now')).toBeVisible();
 	expect(Math.abs((await line.boundingBox())!.y - y)).toBeLessThan(1);
 });
+
+test('what is typed as soon as the text has the cursor again is all written, a space at the end of a line too', async ({ page }) => {
+	const errors = watchErrors(page);
+	const note = 'One **bold** a.\n\nLeft.';
+	await open(page, note);
+	for (const at of [15, note.length])
+		for (let k = 0; k < 14; k++) {
+			await page.evaluate((at) => {
+				const view = (document.querySelector('.cm-content') as any).cmTile.root.view;
+				view.dispatch({ selection: { anchor: at } });
+				view.contentDOM.blur();
+			}, at);
+			await page.waitForTimeout(k % 2 ? 40 : 0);
+			await page.keyboard.press('e');
+			if (k % 3 === 1) await page.waitForTimeout(8);
+			await page.keyboard.type(' xy');
+			await expect.poll(() => text(page), { message: `at ${at}, ${k}`, timeout: 2000 }).toBe(`${note.slice(0, at)} xy${note.slice(at)}`);
+			await page.evaluate((note) => {
+				const view = (document.querySelector('.cm-content') as any).cmTile.root.view;
+				view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: note } });
+			}, note);
+		}
+	expect(errors).toEqual([]);
+});
