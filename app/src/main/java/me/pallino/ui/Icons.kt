@@ -196,6 +196,8 @@ object AppIcons {
     val Merge = stroke("M6 3v3a6 6 0 0 0 6 6 6 6 0 0 0 6-6V3M12 12v9M8.5 17.5L12 21l3.5-3.5")
     val Link = stroke("M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1")
     /** A picture: a frame, a hill and the sun. */
+    val Expand = stroke("M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5")
+    val FullWidth = stroke("M3 12h18M7 8l-4 4 4 4M17 8l4 4-4 4")
     val Picture = stroke("M5 4h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zM4 16l5-5 4 4 2-2 5 5M15.5 8.5h.01")
     /**
      * A tomato, the pomodoro on Focus: red with green leaves, shown with `tint = Color.Unspecified`; tinted, it is

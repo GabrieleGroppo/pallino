@@ -18,6 +18,28 @@ Tests, docs, refactors and CI get no line.
 
 ## [Unreleased]
 
+### Added
+
+- Pictures in a note can be made narrower, as on the web: tap one while you write and drag a handle on its side, or use
+  the bar that takes the place of the formatting one, with its width, its caption, the whole screen and Delete (with
+  Undo). The width is the same on the web, in the preview and in print. On Add too, before the note is saved.
+- `/` in a note opens the blocks: headings, lists, to-do, quote, callout, table, code, formula, line, a picture, today's
+  date. Write some of the name to find one.
+- Numbered lists keep their numbers in order as items are added, moved and taken away.
+
+### Changed
+
+- A note has the whole screen when nothing is being written: its project is at the top, by the back arrow, and Extract
+  tasks, Merge and its tasks are in the ⋯ menu.
+- The formatting bar has the web's order; Table and what is less used are under its last button.
+- Callouts have their colours while you write too.
+- Attach a task proposes the tasks of the note's space and project only.
+
+### Fixed
+
+- All that is between two `$$` is a formula, also while it is still empty: its closing `$$` no longer opens another one
+  over the text below. It is on a background while you write it, and drawn in its place when you leave it.
+
 ## [0.30.0] - 2026-12-21
 
 ### Breaking

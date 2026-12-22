@@ -65,6 +65,10 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import me.pallino.logic.notes.LiveMarkdown
 import me.pallino.logic.notes.inPlainBlock
+import me.pallino.logic.notes.pictureLineAt
+import me.pallino.logic.notes.withoutPicture
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.unit.Constraints
 import me.pallino.logic.notes.noteLists
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.collectLatest
@@ -139,7 +143,23 @@ internal fun NoteWritingField(
     // the parts drawn whole: their formulas measured a few at a time, the room kept for each
     val book = if (embeds != null && markdown != null) rememberFormulaBook(markdown.text, textStyle.fontSize) else null
     val lineHeight = with(density) { textStyle.lineHeight.toPx() }
-    val sizes = if (book != null) remember(book, density, lineHeight) { EmbedSizes(book, density, lineHeight) } else null
+    // the page's width until the text is laid out: the window's, without its margins
+    val screenWidth = LocalWindowInfo.current.containerSize.width
+    val captionStyle = CaptionStyle
+    val sizes = if (book != null) remember(book, density, lineHeight) {
+        EmbedSizes(book, density, lineHeight, page = screenWidth - with(density) { 40.dp.toPx() }) { words, page ->
+            measurer.measure(words, captionStyle, constraints = Constraints(maxWidth = page.toInt().coerceAtLeast(1))).size.height.toFloat()
+        }
+    } else null
+    if (sizes != null && embeds != null) {
+        val page = layout?.layoutInput?.constraints?.takeIf { it.hasBoundedWidth }?.maxWidth ?: 0
+        LaunchedEffect(sizes, page, embeds.sizes) { sizes.know(page.toFloat(), embeds.sizes) }
+    }
+    val room: ((LiveMarkdown.Embed) -> Int)? = if (sizes != null && embeds != null) ({ e -> if (e.kind in embeds.only) sizes.room(e) else 0 }) else null
+    val embedsNow by rememberUpdatedState(embeds)
+    // the picture selected isn't there any more: taken away, or the text over it changed
+    val picked = embeds?.selection?.at
+    if (picked != null) LaunchedEffect(picked, value.text) { if (pictureLineAt(value.text, picked)?.start != picked) embeds.selection.at = null }
     val version = sizes?.version ?: 0
     // the selection: a formula in a line it takes in is written out, the others stay drawn
     val touching = if (revealed != null) value.selection.min..value.selection.max else null
@@ -152,7 +172,7 @@ internal fun NoteWritingField(
             ?.firstOrNull { it.kind == LiveMarkdown.EmbedKind.Formula && touching!!.first < it.end && touching.last > it.start }?.start ?: -1
     }
     val live = if (markdown != null) remember(value.text, revealed, version, touched) {
-        LiveMarkdown.of(value.text, revealed, sizes?.let { it::room }, touching).also { lastLive[0] = it }
+        LiveMarkdown.of(value.text, revealed, room, touching).also { lastLive[0] = it }
     } else null
     val liveNow by rememberUpdatedState(live)
     // the tasks drawn in the text: a tap on one's box ticks it, on the rest opens it
@@ -209,7 +229,8 @@ internal fun NoteWritingField(
                 // words being selected, or the cursor moved by the finger (a tap, its handle dragged): the page stays
                 // still under it, as in any editor, so that both handles stay where the finger left them; what is
                 // written next brings the line up
-                if (c.selecting || !(jump || wrote)) return@collect
+                // a picture made narrower is what is being looked at, not the cursor
+                if (c.selecting || !(jump || wrote) || embedsNow?.selection?.at != null) return@collect
                 suspend fun settle(jump: Boolean) {
                     val laid = layout ?: return
                     // words selected in the meantime (the frames waited below) are left alone too
@@ -244,7 +265,7 @@ internal fun NoteWritingField(
     }
     val change by rememberUpdatedState(onValueChange)
     /**
-     * [v] with its cursor off the tasks drawn whole, which have nothing written in them: on a line where words go (the
+     * [v] with its cursor off the tasks and the pictures drawn whole, which have nothing written in them: on a line where words go (the
      * text gets an empty one after a task that ends it). As it is when tasks aren't drawn whole, or words are selected.
      */
     fun offTasks(v: TextFieldValue): TextFieldValue {
@@ -258,6 +279,7 @@ internal fun NoteWritingField(
         if (off != value) change(off)
     }
     fun writeAtTheEnd() {
+        embeds?.selection?.at = null
         change(latest.copy(selection = TextRange(latest.text.length)))
         runCatching { focusRequester.requestFocus() }
     }
@@ -303,7 +325,20 @@ internal fun NoteWritingField(
             visualTransformation = coloured,
             onValueChange = { v ->
                 // a key that would break a part drawn whole takes it all, or leaves it be
-                val kept = liveNow?.keptWhole(latest.text, v.text, v.selection.start)
+                val shown = liveNow
+                val kept = shown?.keptWhole(latest.text, v.text, v.selection.start)
+                val pictures = embeds?.selection
+                if (pictures != null && (v.text != latest.text || v.selection != latest.selection)) {
+                    val selected = pictures.at
+                    // Backspace by a picture selects it, and once more takes it away, as on the web
+                    if (selected != null && v.text.length == latest.text.length - 1) {
+                        val text = withoutPicture(latest.text, selected)
+                        pictures.at = null
+                        onValueChange(offTasks(TextFieldValue(text, TextRange(selected.coerceAtMost(text.length)))))
+                        return@BasicTextField
+                    }
+                    pictures.at = shown?.takeIf { kept != null && kept.first == latest.text }?.pictureBy(v.selection.start)?.start
+                }
                 onValueChange(offTasks(if (kept == null) v else TextFieldValue(kept.first, TextRange(kept.second))))
             },
             textStyle = textStyle,
@@ -345,6 +380,19 @@ internal fun NoteWritingField(
                                     val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
                                     val l = layout ?: return@awaitEachGesture
                                     val shown = liveNow ?: return@awaitEachGesture
+                                    // the handles of the picture selected: dragged, it is made narrower or wider
+                                    val chosen = embedsNow?.selection?.at?.let { at ->
+                                        shown.embeds.firstOrNull { it.drawn && it.kind == LiveMarkdown.EmbedKind.Picture && it.start == at }
+                                    }
+                                    if (chosen != null && sizes != null) embedRect(shown, l, chosen, sizes)?.let { block ->
+                                        val side = pictureHandleAt(sizes.pictureRect(chosen, block), down.position, this)
+                                        if (side != 0) {
+                                            down.consume()
+                                            val width = dragPictureWidth(down, side, block.width, chosen.width) { sizes.resize(chosen, it) }
+                                            if (width != null && width != chosen.width) embedsNow?.resize?.invoke(chosen.start, width)
+                                            return@awaitEachGesture
+                                        }
+                                    }
                                     // a list's button opens its panel
                                     val listActions = listsNow
                                     val button = if (listActions != null) listButtonAt(buttonsNow, down.position, this) else null
@@ -371,13 +419,26 @@ internal fun NoteWritingField(
                                     }
                                     val s = sizes ?: return@awaitEachGesture
                                     val actions = embeds ?: return@awaitEachGesture
-                                    val (embed, copy) = embedAt(shown, l, down.position, s, this) ?: return@awaitEachGesture
+                                    val found = embedAt(shown, l, down.position, s, this)
+                                    if (found?.first?.kind != LiveMarkdown.EmbedKind.Picture && actions.selection.at != null) {
+                                        // a tap anywhere else leaves the picture; a scroll doesn't
+                                        if (found == null) {
+                                            if (waitForUpOrCancellation(PointerEventPass.Initial) != null) actions.selection.at = null
+                                            return@awaitEachGesture
+                                        }
+                                    }
+                                    val (embed, copy) = found ?: return@awaitEachGesture
                                     down.consume()
                                     while (true) {
                                         val event = awaitPointerEvent(PointerEventPass.Initial)
                                         val c = event.changes.firstOrNull { it.id == down.id } ?: return@awaitEachGesture
                                         if (!c.pressed) {
                                             c.consume()
+                                            if (embed.kind == LiveMarkdown.EmbedKind.Picture) {
+                                                embedsNow?.selection?.at = embed.start
+                                                return@awaitEachGesture
+                                            }
+                                            embedsNow?.selection?.at = null
                                             if (embed.kind == LiveMarkdown.EmbedKind.Task) {
                                                 val box = embedRect(shown, l, embed, s)?.let { r -> down.position.x < r.left + TaskBoxReach.toPx() } == true
                                                 val tasks = tasksNow
@@ -401,7 +462,7 @@ internal fun NoteWritingField(
                             // layout put them, rather than going for a frame and coming back (a blink at each key)
                             val drawn = if (l.layoutInput.text.text == live.shown) (live to l).also { lastDrawn[0] = it }
                             else lastDrawn[0] ?: (live to l)
-                            EmbedLayer(drawn.first, drawn.second, window.first, window.second, sizes, book, embeds.h)
+                            EmbedLayer(drawn.first, drawn.second, window.first, window.second, sizes, book, embeds)
                         }
                         if (lists != null && buttons.isNotEmpty()) ListButtonLayer(buttons, lists.h, lists.open)
                     }

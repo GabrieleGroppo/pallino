@@ -20,6 +20,14 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.compose.runtime.rememberCoroutineScope
+import me.pallino.logic.notes.LiveMarkdown
+import me.pallino.logic.notes.withPictureWidth
+import me.pallino.logic.notes.withoutPicture
+import me.pallino.ui.notes.EmbedActions
+import me.pallino.ui.notes.PictureBar
+import me.pallino.ui.notes.PictureSelection
+import me.pallino.ui.notes.SlashAction
+import me.pallino.ui.notes.SlashMenu
 import me.pallino.logic.notes.insertPhotoText
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.DisposableEffect
@@ -411,6 +419,14 @@ fun CaptureScreen(
         val done = formatText(b.text, b.selection.min, b.selection.max, command)
         state.body = TextFieldValue(done.text, TextRange(done.start, done.end))
         runCatching { bodyFocus.requestFocus() }
+    }
+    // the picture selected in the note's text, and what its bar does to it
+    val pictures = remember { PictureSelection() }
+    fun resizePictureAt(at: Int, width: Int) {
+        val b = state.body
+        val text = withPictureWidth(b.text, at, width)
+        fun moved(i: Int) = if (i > at) (i + text.length - b.text.length).coerceIn(0, text.length) else i
+        state.body = TextFieldValue(text, TextRange(moved(b.selection.start), moved(b.selection.end)))
     }
     // a picture from the system's picker, on its own line where the cursor is, as on a note's page
     val pickPicture = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
@@ -964,7 +980,17 @@ fun CaptureScreen(
                                         if (focused && state.body.text.isEmpty()) state.type(TextFieldValue(NEW_NOTE_START, TextRange(NEW_NOTE_START.length)), note = true)
                                     },
                                     markdown = MarkdownInk(h.fg, h.bg),
+                                    // the pictures alone are drawn whole here: made as wide as they will be before saving
+                                    embeds = remember(h) { EmbedActions(h, pictures, ::resizePictureAt, only = setOf(LiveMarkdown.EmbedKind.Picture)) },
                                 )
+                                if (bodyFocused) SlashMenu(
+                                    state.body,
+                                    listOfNotNull(
+                                        SlashAction("Picture", AppIcons.Picture, "image photo immagine foto") {
+                                            pickPicture.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                                        }.takeIf { addPicture != null },
+                                    ),
+                                ) { state.body = it }
                                 if (bodyFocused) NoteShortcuts(state.body, ui.notes, ui.spaces) { state.body = it }
                                 LaunchedEffect(focusBody) {
                                     if (focusBody) {
@@ -1197,7 +1223,10 @@ fun CaptureScreen(
                         // the formatting bar of a note's page, with Undo and Redo
                         AddMode.Note -> {
                             val formatting = remember(state.body.text, state.body.selection) { formatState(state.body.text, state.body.selection.min, state.body.selection.max) }
-                            FormatBar(
+                            if (pictures.at != null) PictureBar(state.body.text, pictures, h, ::resizePictureAt, onDelete = { at ->
+                                val text = withoutPicture(state.body.text, at)
+                                state.body = TextFieldValue(text, TextRange(at.coerceAtMost(text.length)))
+                            }) else FormatBar(
                                 formatting, h, ::format,
                                 canUndo = state.bodyHistory.canUndo,
                                 canRedo = state.bodyHistory.canRedo,

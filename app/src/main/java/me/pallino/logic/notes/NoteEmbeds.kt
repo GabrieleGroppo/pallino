@@ -15,6 +15,8 @@ import me.pallino.logic.notes.LiveMarkdown.EmbedKind
  */
 fun Embed.rewritten(text: String, source: String, info: String = this.info): String {
     if (embed(text) != this) return text
+    // a picture's words, on its line
+    if (kind == EmbedKind.Picture) return text.replaceRange(innerStart, innerEnd, escapeCaption(source.replace('\n', ' ').trim()))
     val inner = when (kind) {
         EmbedKind.Formula -> source.replace('\n', ' ')
         else -> source.trimEnd('\n')
