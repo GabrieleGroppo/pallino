@@ -43,35 +43,62 @@ confine HTTP. Il lato app è nel `docs/BACKLOG.md` di pallino.
    ([proposals/shared-spaces.md](proposals/shared-spaces.md), codice nel commit `a3bc9b7`), un ruolo di sola
    lettura e il trasferimento della proprietà degli space.
 
-9. **Server MCP sulle chiavi API.** Le chiavi e le route `/v1/agent/…` ci sono (API.md, «Chiavi API»). Manca il
-   server MCP che le espone come tool: `POST /mcp` in questo server (Streamable HTTP senza stato, nessuna
-   dipendenza nuova) o un processo a parte che chiama le route con la chiave. Da decidere anche:
-   - la gestione delle chiavi nell'app e nel web (elenco, permessi per space, revoca);
-   - se una chiave debba poter leggere le versioni delle note e le immagini;
+9. **Server MCP sulle chiavi API: c'è, fuori da questo repository.** `gorlix/pallino-mcp` (MIT, npm `@pallino.me/mcp`,
+   0.2.1) espone le route `/v1/agent/…` come 16 strumenti, via stdio o Streamable HTTP con OAuth. Provato il 22 dicembre
+   2026 contro un server locale con la web app aperta: una nota creata compare in 0,4 s, una modifica in 0,2-0,4 s, e chi
+   scrive intanto non perde parole. Che cosa manca lì è in `docs/WEB.md` di pallino-web («Prossimi passi»). Qui restano:
+   - **cambiare un pezzo di una nota**: `POST /v1/agent/notes/{note}/edits` con
+     `{"edits": [{"old", "new"}], "revision"}`, ogni `old` presente una volta sola, tutte o nessuna; `409` se il testo è
+     cambiato. Senza, l'AI rimanda la nota intera per una cella di tabella, e ogni volta ne nasce una versione intera;
+   - se una chiave debba poter leggere le versioni delle note, e leggere e aggiungere le immagini (servono per «creami
+     una nota da queste slide»);
    - se completare una ricorrente debba mostrarla fatta fino alla data successiva, con un risveglio lato server,
      invece di riportarla subito alla prossima occorrenza come fa l'app: chiederebbe al server il fuso dell'utente;
    - se tenere traccia, nelle versioni o in `updated_by`, di quale chiave ha scritto.
 
+10. **Link pubblico a una nota, in sola lettura** (chiesto il 22 dicembre 2026). Chi ha il link vede la nota come
+    pagina, senza account; il link si accende, si spegne e può scadere. Proposta, da confermare:
+    - **Tabella `note_links`**: nota, chi l'ha creato, impronta SHA-256 del segreto, `enabled`, `expires_at` o null,
+      `created_at`. Al massimo un link per nota. Sparisce con la nota.
+    - **Con la sessione**: `GET`, `PUT` (`{"enabled", "expires_at"}`) e `DELETE` su `/v1/notes/{note}/link`;
+      `POST …/link/renew` dà un segreto nuovo, e quello di prima smette di valere. Può farlo chi può modificare la nota;
+      tutti i membri dello space vedono che il link c'è. Le chiavi API no.
+    - **Senza account**: `GET /v1/public/note` e `GET /v1/public/note/images/{sha256}`, con il segreto in un header.
+      Rispondono titolo, testo, ora della modifica e le sole immagini che il testo mostra; mai lo space, i membri,
+      l'autore, i tag o le versioni. Link spento, scaduto, sbagliato o nota eliminata: sempre lo stesso `404`. Limite di
+      richieste per IP, `Cache-Control: no-store`.
+    - **La pagina** è `PUBLIC_URL/s#<segreto>`, disegnata da pallino-web con gli stessi moduli dell'app: un secondo
+      interprete Markdown in Go darebbe pagine diverse, e un HTML fatto dal server sarebbe un posto in più dove far
+      entrare script. Il segreto sta dopo il `#`, come per gli inviti, quindi non finisce nei log. `X-Robots-Tag: noindex`
+      e `Referrer-Policy: no-referrer`.
+    - **Che cosa vede chi apre**: la nota com'è in quel momento, non una copia. Le task (`[[ts:…]]`) sono to-do con il
+      titolo scritto nella nota.
+    - `/v1/capabilities` lo annuncia (`note_links`): un client lo offre solo se c'è. Prima il server, poi la web app.
+    - **Da decidere**: se il segreto si possa rileggere dopo averlo creato. Con la sola impronta no, e per ricopiare il
+      link serve rinnovarlo; tenerlo leggibile è più comodo, ma chi legge il database legge anche le note. Proposta: solo
+      l'impronta, e chi crea il link se lo tiene sul suo dispositivo.
+    - Dopo: password sul link, link a un progetto intero, commenti.
+
 ## Account
 
-10. **Recupero dell'account** (dopo l'email).
-11. **Passkey / WebAuthn.**
+11. **Recupero dell'account** (dopo l'email).
+12. **Passkey / WebAuthn.**
     - Registrazione della passkey dopo un'autenticazione recente; accesso con user verification obbligatoria.
     - Challenge persistenti, a scadenza e monouso; credenziali pubbliche, revoca, gestione di più dispositivi.
     - Valutare e approvare la libreria al momento dell'implementazione.
     - Per Android: dominio HTTPS, RP ID, origin delle firme effettive e Digital Asset Links.
     - Le tabelle dedicate verranno introdotte solo allora.
-12. **App Android**: login con username (l'API lo supporta) e più account o server sullo stesso telefono.
+13. **App Android**: login con username (l'API lo supporta) e più account o server sullo stesso telefono.
 
 ## Operatività e pulizia
 
-13. **Pulizia del codice.** Quando le vecchie sessioni saranno scadute (24 ore dalle ultime emesse prima di `002`),
+14. **Pulizia del codice.** Quando le vecchie sessioni saranno scadute (24 ore dalle ultime emesse prima di `002`),
     rimuovere il percorso legacy `user_sessions` insieme a `CreateUser`, `UpdateProfile` e `CreateSession`.
-14. **Modello dati.** Calcolare le scadenze dei token con l'orologio del database; un limite configurabile di space
+15. **Modello dati.** Calcolare le scadenze dei token con l'orologio del database; un limite configurabile di space
     per account con registrazione aperta.
-15. **Compose con Podman.**
+16. **Compose con Podman.**
     - `podman-compose up --wait` resta in attesa del container `migrate`, che termina subito.
     - `up --build` non ricrea i container già avviati.
     - Documentare o adattare il `compose.yaml`.
-16. **Scala e operatività.** Misurare la contesa del lock transazionale comune prima di introdurre lock per
+17. **Scala e operatività.** Misurare la contesa del lock transazionale comune prima di introdurre lock per
     space/sessione, metriche dedicate o un broker.
