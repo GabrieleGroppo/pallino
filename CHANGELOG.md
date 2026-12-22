@@ -19,6 +19,26 @@ Tests, docs, refactors and CI get no line.
 
 ## [Unreleased]
 
+### Added
+
+- The release stack serves pallino-web `b07e168`. In a note **/** opens the list of blocks (headings, lists, formula,
+  code, table, callout, picture, date, task…), filtered by what is typed, and **$** closes itself: twice on an empty
+  line it opens a formula's block.
+- **Tidy Markdown**, in a note's menu when AI runs in the cloud, puts its indents, lists and spaces in order with the
+  user's own key: Gemini, or on Mistral *Mistral 5 Nano* (*GLM 5.3 Flash* where it isn't available). The note's text
+  goes from the browser to that service, never through this server. An answer that changes words, formulas or code is
+  refused.
+- On the web a note scrolls past its last line, and a click beside the text puts the cursor on that line.
+
+### Changed
+
+- A formula's block on the web shows its source while it is written and its drawing once the cursor leaves it.
+
+### Fixed
+
+- The web editor no longer stops showing the Markdown marks of the paragraph being written.
+- In a note scrolled to its end new lines no longer push the text up, and the first change no longer moves it down.
+
 ## [0.20.0] - 2026-12-21
 
 ### Added
