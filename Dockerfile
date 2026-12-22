@@ -1,4 +1,4 @@
-FROM golang:1.27.3-alpine AS build
+FROM golang:1.27.5-alpine AS build
 # CI's run number, which the version carries as build metadata ("0.1.0+build.42"); empty in a local build.
 ARG BUILD=""
 WORKDIR /src
