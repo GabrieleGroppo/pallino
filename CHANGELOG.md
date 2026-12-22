@@ -4,6 +4,12 @@
 
 ### Added
 
+- In una nota **/** apre l’elenco dei blocchi: titoli, elenchi, formula, codice, tabella, callout, citazione, linea, immagine, data e task. Si filtra scrivendo, anche in italiano (`/tabella`), e si sceglie con le frecce e **Invio**, **Tab** o un clic.
+- Nell’editor delle note **$** si chiude da solo; scritto due volte su una riga vuota apre il blocco di una formula.
+- **Tidy Markdown**, nel menu di una nota con l’AI nel cloud, fa riordinare all’AI rientri, elenchi e spazi. Se la risposta cambia parole, formule o codice, viene scartata e la nota resta com’è. **Ctrl Z** o *Undo* la riportano come prima.
+- Un clic nel margine di una nota sbloccata mette il cursore su quella riga, invece di uscire dal testo.
+- In Live i segni Markdown compaiono anche nel paragrafo in cui selezioni del testo.
+- Sotto l’ultima riga di una nota c’è spazio per scorrere oltre la fine, così non si scrive in fondo allo schermo.
 - **Home** (`G H`, e la prima voce della barra in basso sul telefono) raccoglie le task di oggi e le note recenti; sul computer anche le cartelle *Tasks*, *Notes* e *Spaces*.
 - **Choose what to show** sceglie le parti di Home: *Overdue*, *Today*, *Coming up*, *Recent notes* e *Notes to finish*, e sul computer *Folders*. Telefono e computer hanno ciascuno la propria scelta; sul computer, finché non scegli, Home resta com’era.
 - Sul telefono, come nell’app Android, il percorso in alto apre **Go to folder**: i posti di Pallino e le tue cartelle, filtrati da ciò che scrivi. Lo apre anche una trascinata verso il basso dalla cima di una pagina; si spegne da Profile, *Pull down for the path*.
@@ -23,6 +29,7 @@
 
 ### Changed
 
+- In Live, mentre scrivi un blocco formula vedi solo il suo sorgente; la formula compare al suo posto quando ne esci, senza più l’anteprima sotto.
 - La barra laterale, il selettore degli spazi e il menu laterale del telefono lasciano il posto alla barra del percorso e alle cartelle. **S** apre *Spaces*, dove ogni spazio si apre, si modifica e si elimina.
 - *Spaces* è un elenco da riordinare: trascina la maniglia a destra di uno spazio, o usa **↑** e **↓** su di lei. La scheda di uno spazio non ha più le frecce su e giù.
 - La ricerca a finestra è stata sostituita da quella nella barra in alto.
@@ -55,6 +62,9 @@
 
 ### Fixed
 
+- Il testo di una nota non scende più di una riga alla prima modifica, quando sopra compare *Edited just now*.
+- Un blocco formula appena aperto e ancora vuoto è un blocco solo, dal primo `$$` al secondo: prima lo sfondo partiva dal `$$` di chiusura.
+- Dopo aver trascinato del testo in una nota, in Live i segni Markdown del paragrafo dove scrivi tornano a comparire: prima l’editor restava fermo fino al clic successivo.
 - I blocchi di codice conservano font, righe e spaziatura quando il cursore entra o esce dal blocco.
 - Con **Invio** su una voce vuota esci dalla lista e puoi scrivere sulla stessa riga.
 - Le immagini restano nella nota. In Live un clic le seleziona con un contorno preciso sull’immagine e nasconde il cursore di testo.

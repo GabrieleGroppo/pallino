@@ -150,6 +150,42 @@
 		if (f) download(f.name, f.text, format === 'md' ? 'text/markdown' : 'text/plain');
 	}
 
+	// ---- Tidy Markdown: AI lays out the note's text, its words the same; there with AI in the cloud (Profile → AI) ----
+	let aiCloud = $state(false);
+	onDestroy(app.settings.observeSettings().subscribe((x) => (aiCloud = x.aiMode === 'Cloud')));
+	let tidying = $state.raw<AbortController | null>(null);
+	onDestroy(() => tidying?.abort());
+
+	async function tidyMarkdown() {
+		menuOpen = false;
+		if (tidying) return;
+		const stop = (tidying = new AbortController());
+		const text = textHere().text;
+		toast('Tidying the Markdown…', () => stop.abort(), 'Cancel');
+		try {
+			const { tidyNote } = await import('$lib/data/ai/TidyNote');
+			const result = await tidyNote(app.aiKey, app.settings, text, stop.signal);
+			if (stop.signal.aborted) return;
+			if (result.kind === 'problem') toast(result.message, result.profile ? () => void goto('/profile#tidy') : undefined, 'Profile');
+			else if (result.text === text) toast('Already tidy');
+			// what was written meanwhile isn't the AI's to put back
+			else if (!editing || textHere().text !== text) toast('The note changed meanwhile: tidy it again');
+			else {
+				writeText(result.text);
+				toast('Markdown tidied', () => {
+					if (textHere().text === result.text) writeText(text);
+				});
+			}
+		} catch (e) {
+			if (!stop.signal.aborted) {
+				console.error(e);
+				toast("Couldn't tidy the note. It stays as it was.");
+			}
+		} finally {
+			if (tidying === stop) tidying = null;
+		}
+	}
+
 	/** The note as a page of its own, to the browser's print: "Save as PDF" in Chrome. */
 	async function exportPdf() {
 		menuOpen = false;
@@ -206,7 +242,9 @@
 		current(): { text: string; from: number; to: number } | null;
 		search(): void;
 		focusInSight(): void;
+		focusBeside(x: number, y: number): void;
 	}>();
+	let formatBar = $state<{ pickPictures(): void }>();
 	// ---- tasks in the note (0.25): a task's block is the task itself, ticked and opened from the note ----
 	const lookup = new NoteTaskLookup(app);
 	onDestroy(() => lookup.destroy());
@@ -248,6 +286,21 @@
 		});
 	}
 	provideNoteTasks(noteTasks);
+
+	/**
+	 * A click in the room beside the text puts the cursor on that line: out of the text, the words typed next would be
+	 * the app's shortcuts ("s" goes to Spaces). A drag that ended there is a selection, and stays.
+	 */
+	let pressed = { x: 0, y: 0 };
+	function besideText(e: MouseEvent) {
+		// where the click came through: a box just ticked is drawn again, and its old one is in no page by now
+		const within = e.composedPath().some((el) => el instanceof Element && el.matches('.cm-editor, input, button, a'));
+		if (!editing || e.button !== 0 || e.defaultPrevented || within || Math.hypot(e.clientX - pressed.x, e.clientY - pressed.y) > 4) return;
+		// the scroll bar is the scroller's too
+		const scroller = e.currentTarget as HTMLElement;
+		if (e.clientX > scroller.getBoundingClientRect().left + scroller.clientWidth) return;
+		editor?.focusBeside(e.clientX, e.clientY);
+	}
 
 	/** The text as it is, and where the cursor is: the editor's when it is open, else the note's end. */
 	function textHere(): { text: string; from: number; to: number } {
@@ -453,7 +506,8 @@
 <svelte:window onkeydown={onKeydown} onpagehide={() => keeping && keepNow()} />
 
 {#snippet edited()}
-	{#if s.edited}<span class="edited">{s.edited}</span>{/if}
+	<!-- its room is there before its words: they come at the first change, and would move the text being written -->
+	<span class="edited">{s.edited}</span>
 {/snippet}
 
 {#snippet commands()}
@@ -506,6 +560,11 @@
 							renaming = true;
 						}}><Icon name="edit" size={18} />Rename</button
 					>
+					{#if aiCloud && editing}
+						<button role="menuitem" disabled={tidying != null} title="AI in the cloud puts the Markdown in order: the words stay the same" onclick={tidyMarkdown}
+							><Icon name="sparkle" size={18} />{tidying ? 'Tidying…' : 'Tidy Markdown'}</button
+						>
+					{/if}
 					{#if s.linkedTasks > 0}
 						<button role="menuitem" onclick={() => goto(`/tasks?note=${id}`)}><Icon name="tasks" size={18} />{s.linkedTasks} {s.linkedTasks === 1 ? 'task' : 'tasks'}</button>
 					{/if}
@@ -596,7 +655,8 @@
 			style:--pad-right={around ? `${around.right}px` : null}
 		>
 			<!-- locked, the note's view to read (.preview), the same editor -->
-			<div class="write" class:preview={!editing} data-scroller>
+			<!-- svelte-ignore a11y_no_static_element_interactions, a11y_click_events_have_key_events (the text itself has the keyboard) -->
+			<div class="write" class:preview={!editing} data-scroller onpointerdown={(e) => (pressed = { x: e.clientX, y: e.clientY })} onclick={besideText}>
 				<div class="meta">
 					{#if !s.leadingH1}
 						{#if editing}
@@ -645,6 +705,10 @@
 						onpictures={w.addPictures}
 						live={writing === 'live' || !editing ? w.live : null}
 						editable={editing}
+						slash={() => w.slash(() => formatBar?.pickPictures(), s.note?.type === 'template' ? [] : [
+							{ label: 'New task', icon: 'plus', names: 'nuova task attività', act: () => onTasks('new') },
+							{ label: 'Attach task', icon: 'link', names: 'allega collega task attività', act: () => onTasks('attach') }
+						])}
 						{autofocus}
 					/>
 				</div>
@@ -659,7 +723,7 @@
 			<div class="foot editing" style:--shift={around ? `${(around.left - around.right) / 2}px` : null}>
 				{#if w.shortcuts}<div class="shortcuts"><NoteShortcuts writing={w} /></div>{/if}
 				<div class="format">
-					<FormatBar state={w.formatting} busy={w.adding} oncommand={(c) => editor?.format(c)} onpictures={w.addPictures} ontasks={s.note.type === 'template' ? undefined : onTasks} />
+					<FormatBar bind:this={formatBar} state={w.formatting} busy={w.adding} oncommand={(c) => editor?.format(c)} onpictures={w.addPictures} ontasks={s.note.type === 'template' ? undefined : onTasks} />
 				</div>
 			</div>
 		{/if}
@@ -773,7 +837,9 @@
 		padding: 0 28px;
 		--pad-x: 28px;
 		--float: var(--neutral-container);
-		--foot: 112px;
+		/* room under the last line for it to come up to the top: one doesn't write at the foot of the screen, and the
+		   last headings of the timeline get there too (56px of the app's bar, 100px of a heading and its first line) */
+		--foot: max(112px, calc(100dvh - 156px));
 		display: flex;
 		flex-direction: column;
 		max-width: var(--pane-max, 900px);
@@ -997,6 +1063,7 @@
 	.edited {
 		font-size: 13px;
 		line-height: 1.3;
+		min-height: 1.3em;
 		margin-top: -10px;
 		color: var(--faint);
 	}
@@ -1018,7 +1085,7 @@
 		.pane {
 			padding: 0 20px;
 			--pad-x: 20px;
-			--foot: calc(88px + var(--safe-bottom));
+			--foot: max(calc(88px + var(--safe-bottom)), 50dvh);
 			border-radius: 0;
 			max-width: none;
 			box-shadow: none;

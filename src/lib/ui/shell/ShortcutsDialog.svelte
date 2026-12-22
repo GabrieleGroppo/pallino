@@ -52,7 +52,8 @@
 				['Ctrl P', 'Export the note as PDF (print)'],
 				['Ctrl B / I / U', 'Bold, italic, underlined'],
 				['Select, then * _ = ~ ` $ [ (', 'Put the mark around the words (twice * for bold)'],
-				['$$', 'A new formula, in its editor (Live)'],
+				['/', 'Blocks to insert: headings, lists, tables, formulas…'],
+				['$  /  $$', 'A formula in the line, or in a block of its own; it closes itself'],
 				['Esc', 'Out of the text, then out of the quick view']
 			]
 		]

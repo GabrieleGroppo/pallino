@@ -106,8 +106,8 @@ function mathFenceAt(lines: string[], i: number, openEnded: boolean): Fence | nu
 		break;
 	}
 	if (close < 0) return openEnded ? { open: i, close: lines.length, info: '', indent: 0, math: true } : null;
-	for (let k = i + 1; k < close; k++) if (lines[k].trim() !== '') return { open: i, close, info: '', indent: 0, math: true };
-	return null;
+	// all that is between two "$$" is a formula, nothing yet too: its closing "$$" would open another one otherwise
+	return { open: i, close, info: '', indent: 0, math: true };
 }
 
 /**
@@ -427,7 +427,9 @@ export function parseBlocks(body: string): Block[] {
 				fence.open === fence.close
 					? mathLineRe.exec(raw[fence.open])![1].trim()
 					: raw.slice(fence.open + 1, fence.close).map((l) => outdent(l, fence.indent)).join('\n');
-			out.push({ kind: fence.math ? 'Math' : 'Code', text, line: fence.open, marker: fence.info });
+			// a formula with nothing in it has nothing to draw: its "$$" as they are written
+			if (fence.math && text.trim() === '') for (const n of [fence.open, fence.close]) out.push({ kind: 'Paragraph', text: raw[n], line: n });
+			else out.push({ kind: fence.math ? 'Math' : 'Code', text, line: fence.open, marker: fence.info });
 			i = fence.close + 1;
 			continue;
 		}

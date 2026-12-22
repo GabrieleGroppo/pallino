@@ -1093,6 +1093,7 @@
 	// ---- a note: written as on its page (since the phone's 0.20), with the same editor, bar and mechanics (NoteWriting):
 	// "@", pictures, a table's and a list's panels. A note not saved yet has no tasks of its own: no Tasks in its bar ----
 	let noteEditor = $state<NoteEditorHandle>();
+	let noteBar = $state<{ pickPictures(): void }>();
 	let noteError = $state('');
 	$effect(() => {
 		if (!open) noteError = '';
@@ -1261,6 +1262,7 @@
 						onformat={(f) => (writing.formatting = f)}
 						onpictures={writing.addPictures}
 						live={writing.live}
+						slash={() => writing.slash(() => noteBar?.pickPictures())}
 					/>
 				</div>
 			{/if}
@@ -1357,7 +1359,7 @@
 					<button type="button" class="tool" aria-label="Undo" title="Undo" disabled={!canUndo} onmousedown={(e) => e.preventDefault()} onclick={undo}><Icon name="undo" size={18} /></button>
 					<button type="button" class="tool" aria-label="Redo" title="Redo" disabled={!canRedo} onmousedown={(e) => e.preventDefault()} onclick={redo}><Icon name="redo" size={18} /></button>
 				{:else if current === 'note'}
-					<div class="format">{#await formatBar() then { default: FormatBar }}<FormatBar state={writing.formatting} busy={writing.adding} oncommand={(c) => noteEditor?.format(c)} onpictures={writing.addPictures} />{/await}</div>
+					<div class="format">{#await formatBar() then { default: FormatBar }}<FormatBar bind:this={noteBar} state={writing.formatting} busy={writing.adding} oncommand={(c) => noteEditor?.format(c)} onpictures={writing.addPictures} />{/await}</div>
 				{/if}
 			</div>
 			{#if current === 'task' && aiCloud}
@@ -1660,7 +1662,8 @@
 		scrollbar-width: thin;
 	}
 	.note-text :global(.cm-content) {
-		padding-bottom: 24px;
+		/* the last line can come up to the middle of the field */
+		padding-bottom: 120px;
 		min-height: 200px;
 	}
 	/* above the bar: what can follow what is typed; the one Tab takes is filled */
