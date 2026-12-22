@@ -239,7 +239,7 @@ fun NotePreview(
 private fun PreviewBlock(shown: Shown, h: Header, md: (String) -> AnnotatedString, pictures: Map<String, Picture>, onToggle: (Int) -> Unit) {
     val b = shown.block
     when (b.kind) {
-        BlockKind.Image -> NotePicture(b.marker, b.text, pictures[pictureName(b.marker)], h.fg)
+        BlockKind.Image -> NotePicture(b.marker, b.text, pictures[pictureName(b.marker)], h.fg, b.width)
         BlockKind.Code -> if (b.isDiagram) DiagramBlock(b.text, h) else {
             val copy = rememberCopier()
             CodeBlock(b.text, h, onCopy = { copy(b.text) })

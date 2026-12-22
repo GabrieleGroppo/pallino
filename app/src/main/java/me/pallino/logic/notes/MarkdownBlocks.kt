@@ -29,6 +29,8 @@ data class Block(
     val callout: Callout? = null,
     /** A task ([TaskRef], kind Task): its id; [text] the title its line keeps. Whether it is done is the task's. */
     val task: String? = null,
+    /** How wide a picture is shown, in percent of the page. */
+    val width: Int = 100,
 )
 
 /**
@@ -36,6 +38,9 @@ data class Block(
  * the kind's name), and whether a tap folds it: '+' open at first, '-' closed, null not foldable.
  */
 data class Callout(val kind: String, val title: String = "", val fold: Char? = null)
+
+/** A callout's kind as a title: "WARNING" is "Warning". */
+internal fun calloutName(kind: String): String = kind.lowercase().replaceFirstChar { it.uppercase() }.replace('-', ' ')
 
 internal val todoLineRe = Regex("^\\s*[-*+] \\[( |x|X)]\\s?(.*)$")
 internal val headingLineRe = Regex("^ {0,3}(#{1,6})\\s+(.*)$")
@@ -76,7 +81,8 @@ private val mathLineRe = Regex("""^[ \t]*\$\$([^$\\]*(?:\\.[^$\\]*)*)\$\$[ \t]*$
 
 /**
  * The formula starting at line [i] of [lines], or null. Like a code block's fence, a "$$" that isn't closed opens
- * nothing unless [openEnded]; and one with nothing to show yet, right on another "$$", stays as it is written.
+ * nothing unless [openEnded]. All that is between two "$$" is a formula, nothing yet too: its closing "$$" would open
+ * another one otherwise, down to the next.
  */
 private fun mathFenceAt(lines: List<String>, i: Int, openEnded: Boolean): Fence? {
     val line = lines[i]
@@ -86,7 +92,6 @@ private fun mathFenceAt(lines: List<String>, i: Int, openEnded: Boolean): Fence?
     val close = (i + 1 until lines.size).firstOrNull { mathFenceRe.matches(lines[it]) }
     return when {
         close == null -> if (openEnded) Fence(i, lines.size, "", 0, math = true) else null
-        (i + 1 until close).all { lines[it].isBlank() } -> null
         else -> Fence(i, close, "", 0, math = true)
     }
 }
@@ -276,7 +281,7 @@ private fun nested(blocks: List<Block>, lines: List<String>): List<Block> {
 const val MAX_LEVEL = 3
 
 /** "[!NOTE]" on a quote's first line, then "+" or "-" to fold it and a title: GitHub's alerts, Obsidian's callouts. */
-private val calloutRe = Regex("""^\[!([\p{L}][\p{L}\p{N}_-]*)]([+-]?)[ \t]*(.*)$""")
+internal val calloutRe = Regex("""^\[!([\p{L}][\p{L}\p{N}_-]*)]([+-]?)[ \t]*(.*)$""")
 
 /**
  * [blocks] with the lines of a quote, one after the other at the same depth, in one block. A line of text right under
@@ -329,7 +334,9 @@ internal fun blocksOf(t: MarkdownText, perLine: Boolean): List<Block> {
             // a one-line formula, as fenceAt found it; should the two patterns ever disagree, its line as written
             val text = if (fence.open == fence.close) mathLineRe.matchEntire(raw[fence.open])?.groupValues?.get(1)?.trim() ?: raw[fence.open].trim()
             else (fence.open + 1 until fence.close).joinToString("\n") { outdent(raw[it], fence.indent) }
-            out += Block(if (fence.math) BlockKind.Math else BlockKind.Code, text, fence.open, marker = fence.info)
+            // a formula with nothing in it has nothing to draw: its "$$" as they are written
+            if (fence.math && text.isBlank()) listOf(fence.open, fence.close).forEach { out += Block(BlockKind.Paragraph, raw[it], it) }
+            else out += Block(if (fence.math) BlockKind.Math else BlockKind.Code, text, fence.open, marker = fence.info)
             i = fence.close + 1
             continue
         }
@@ -345,7 +352,10 @@ internal fun blocksOf(t: MarkdownText, perLine: Boolean): List<Block> {
             i = end + 1
             continue
         }
-        lineBlock(lines[i], i)?.let { out += it }
+        // a picture's width is in a comment, gone from [lines]
+        lineBlock(lines[i], i)?.let { b ->
+            out += if (b.kind == BlockKind.Image) b.copy(width = imageLineRe.matchEntire(raw[i])?.let(::widthIn) ?: 100) else b
+        }
         i++
     }
     if (perLine) return out.map { if (it.kind == BlockKind.Quote) it.copy(level = 0) else it }
