@@ -54,6 +54,25 @@ describe('a draft written down as the page went', () => {
 		expect(draftFate(draft(), { title: 'Renamed', body: BEFORE.body })).toBe('older');
 	});
 
+	it('is joined with something newer when it says what it started from', () => {
+		expect(draftFate(draft({ base: BEFORE.body }), { title: 'Passport', body: 'Renew it. Written on the phone.' })).toBe('join');
+		expect(draftFate(draft({ base: BEFORE.body }), BEFORE)).toBe('write');
+		const store = memoryStorage();
+		keepDraft(store, 'n', draft({ base: BEFORE.body }));
+		expect(readDrafts(store).n.base).toBe(BEFORE.body);
+	});
+
+	it('gives up what it started from, never what is written, when there is no room for both', () => {
+		const store = memoryStorage();
+		const small = { ...store, getItem: store.getItem, removeItem: store.removeItem, setItem: (k: string, v: string) => {
+			if (v.length > 1500) throw new DOMException('full', 'QuotaExceededError');
+			store.setItem(k, v);
+		} } as Storage;
+		expect(keepDraft(small, 'n', draft({ base: 'x'.repeat(1400), body: 'y'.repeat(1000) }))).toBe(true);
+		expect(readDrafts(small).n.body).toBe('y'.repeat(1000));
+		expect(readDrafts(small).n.base).toBeUndefined();
+	});
+
 	it('has nowhere to go once its note is deleted', () => {
 		expect(draftFate(draft(), null)).toBe('gone');
 	});

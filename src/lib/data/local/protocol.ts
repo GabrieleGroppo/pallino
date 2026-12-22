@@ -9,7 +9,15 @@ export type SqlValue = string | number | null | Uint8Array;
 export interface Statement {
 	sql: string;
 	bind?: SqlValue[];
+	/**
+	 * It must find a row to change, or nothing of its transaction is written (its result: no changes). For a write made
+	 * from what was read before: if that has changed meanwhile, whoever writes reads it again.
+	 */
+	must?: boolean;
 }
+
+/** A transaction left as it was: a statement that must change a row found none. */
+export class NothingToChange extends Error {}
 
 /** Which rows a write is about, when it knows: the observers can reload those alone. */
 export interface ChangeHint {

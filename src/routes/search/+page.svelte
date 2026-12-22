@@ -5,7 +5,7 @@
 
 	// a page of a phone's: a computer searches in the bar at the top of every page
 	$effect(() => {
-		if (!phone.current) void goto('/home', { replaceState: true });
+		if (!phone.current) void goto('/home', { replace: true });
 	});
 </script>
 

@@ -203,8 +203,12 @@ const titleCache = new Map<string, string>();
  * While a note starts with an H1, its title always matches that heading.
  */
 export function leadingH1Title(body: string): string | null {
-	const firstLine = body.split('\n').find((l) => l.trim() !== '');
-	if (!firstLine || !/^ {0,3}#\s+\S/.test(firstLine)) return null;
+	// asked at every key: the rest of the note isn't looked at
+	const at = body.search(/\S/);
+	if (at < 0) return null;
+	const end = body.indexOf('\n', at);
+	const firstLine = body.slice(body.lastIndexOf('\n', at) + 1, end < 0 ? undefined : end);
+	if (!/^ {0,3}#\s+\S/.test(firstLine)) return null;
 	const blocks = parseBlocks(stripProjects(stripTags(firstLine)));
 	const first = blocks[0];
 	if (first?.kind !== 'H1') return null;

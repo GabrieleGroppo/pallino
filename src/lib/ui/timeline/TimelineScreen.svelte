@@ -95,10 +95,10 @@
 
 	/** Shows [id] beside the day, or nothing: kept in the address, as Tasks keeps its own. */
 	function select(id: TaskId | null) {
-		const u = new URL(page.url);
+		const u = new URL(page.url.href);
 		if (id) u.searchParams.set('task', id);
 		else u.searchParams.delete('task');
-		void goto(u.pathname + u.search, { replaceState: true, keepFocus: true, noScroll: true });
+		void goto(u.pathname + u.search, { replace: true, reset: false });
 	}
 
 	/** A task's words clicked: shown beside the day, or in front of it (clicked again, no longer); with a key held, its link to Tasks. */

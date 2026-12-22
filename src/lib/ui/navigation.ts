@@ -72,7 +72,16 @@ export function rememberPlace(section: Section, space: SpaceId | null) {
 	}
 }
 
-export function scopeFrom(url: Pick<URL, 'searchParams'>): Scope {
+/** What is read of an address: the page's own, which can't be written, or one being made. */
+interface Address {
+	searchParams: Pick<URLSearchParams, 'get' | 'has'>;
+}
+
+interface PageAddress extends Address {
+	pathname: string;
+}
+
+export function scopeFrom(url: Address): Scope {
 	const space = (url.searchParams.get('space') as SpaceId | null) || null;
 	const project = (url.searchParams.get('project') as ProjectId | null) || null;
 	// of all spaces together, "no project" is a filter of Notes: an inbox is a space's
@@ -91,7 +100,7 @@ export function sectionHref(section: Section, scope: Scope = ALL, extra: Record<
 }
 
 /** What of [url]'s page stays when the space or the project changes: the days of Tasks; the archive, the templates of Notes. */
-export function keptView(url: URL): Record<string, string | null> {
+export function keptView(url: PageAddress): Record<string, string | null> {
 	const p = url.searchParams;
 	const section = sectionOf(url.pathname);
 	if (section === 'tasks') return { when: p.get('when') };

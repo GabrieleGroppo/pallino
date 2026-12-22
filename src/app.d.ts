@@ -1,5 +1,4 @@
 // See https://svelte.dev/docs/kit/types#app.d.ts
-/// <reference types="vite-plugin-pwa/client" />
 declare global {
 	namespace App {
 		// interface Error {}
@@ -10,6 +9,12 @@ declare global {
 		}
 		// interface Platform {}
 	}
+}
+
+declare module 'virtual:static-revisions' {
+	/** The files of static/ (vite.config.ts), each with a hash of what it holds. */
+	const revisions: Record<string, string>;
+	export default revisions;
 }
 
 export {};
