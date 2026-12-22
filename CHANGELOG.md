@@ -19,6 +19,8 @@ Tests, docs, refactors and CI get no line.
 
 ## [Unreleased]
 
+## [0.22.0] - 2026-12-22
+
 ### Added
 
 - The release stack serves pallino-web `d8620af`. Code blocks in a note have the colours of their language, while it is
