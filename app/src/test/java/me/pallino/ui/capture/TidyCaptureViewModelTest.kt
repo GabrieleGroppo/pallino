@@ -107,6 +107,19 @@ class TidyCaptureViewModelTest {
         assertEquals(written, model.draft.text.text)
     }
 
+    @Test fun aNotesTaskIsTidiedInTheNotesSpaceAndProject() = runTest {
+        val work = Space("Work", 1, id = SpaceId("work"))
+        val thesis = Project(ProjectId("p"), work.id, "Thesis")
+        val ai = Ai(AiTidy.Success(tidy.copy(space = "Work", project = "Thesis")))
+        val (model, _) = model(ai, FakeSpaceRepository(listOf(Space("Home", 0, id = space), work)), FakeProjectRepository(listOf(thesis)))
+        model.draft.forNote = NoteTarget(NoteId("n"), 0)
+        model.write(written).onAction(CaptureAction.Tidy(written, rules))
+        runCurrent()
+        assertEquals("Ritira il pane domani alle 7", model.draft.text.text)
+        assertEquals(null, model.draft.projectId)
+        assertEquals(space, model.uiState.value.space?.id)
+    }
+
     @Test fun asWrittenPutsItBackAndTidyAgainNeedsNoAi() = runTest {
         val ai = Ai(AiTidy.Success(tidy.copy(time = LocalTime.of(19, 0))))
         val (model, messages) = model(ai)

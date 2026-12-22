@@ -79,6 +79,8 @@ cosa manca è in [BACKLOG.md](BACKLOG.md) e [BETA.md](BETA.md).
     codice, formula, linea) e poi *Picture*, *Date* (quella di oggi), *New task* e *Attach task*; scrivendo si filtra,
     anche in italiano (`/tabella`). Si sceglie con un tocco o con Invio (con una tastiera, anche frecce, Tab ed Esc). Sta
     sotto la riga, o sopra dove c'è più posto. In codice, formule, celle e parole (`e/o`) è solo una barra.
+    *New task* apre Add fermo nello spazio e nel progetto della nota (niente note, spazi o `&progetto`), e *Attach task*
+    propone solo le task aperte di lì.
   - Le **tabelle** si scrivono nelle celle: un tocco mette il cursore nella cella, Invio (*Next* della tastiera) va in quella
     sotto e in fondo aggiunge una riga; su un'ultima riga vuota esce. Con una tastiera, Tab e le frecce passano da una cella
     all'altra e fuori. Le maniglie della riga e della colonna aprono il menu per aggiungerle, spostarle, allinearle,

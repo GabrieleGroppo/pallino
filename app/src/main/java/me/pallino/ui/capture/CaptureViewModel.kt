@@ -226,7 +226,7 @@ class CaptureViewModel(
                     tidying.value = Tidying()
                     val saved = saving.withLock { save(withProject(action.task, action.projectToken)) }
                     action.forNote?.let { notes.addTaskBlock(it.note, it.at, saved.id) }
-                    if (!action.tidied && action.written != null) tidyOnSave(saved, action.written)
+                    if (!action.tidied && action.written != null) tidyOnSave(saved, action.written, held = action.forNote != null)
                 }
                 is CaptureAction.NoteWritten -> saving.withLock { notes.add(action.note) }
                 is CaptureAction.TasksHeard -> s.space?.let { space ->
@@ -286,8 +286,10 @@ class CaptureViewModel(
         val was = CaptureState.AsWritten(draft.text, s.space?.id, draft.projectId)
         draft.text = draft.text.withText(done.textOnAdd(now = use.now(), dayParts = s.preferences.dayParts))
         draft.asWritten = was
-        val moved = done.movesProject(aiWins = true)
-        val space = done.aiSpace?.takeIf { TaskField.Space in done.disagreements }
+        // a task for a note stays in the note's space and project
+        val held = draft.forNote != null
+        val moved = !held && done.movesProject(aiWins = true)
+        val space = done.aiSpace?.takeIf { !held && TaskField.Space in done.disagreements }
         if (moved) draft.projectId = done.aiProject
         if (space != null) viewModelScope.launch { settings.setCurrentSpace(space) }
         val where = listOfNotNull(done.ai.space.takeIf { space != null }, done.ai.project.takeIf { moved && done.aiProject != null })
@@ -306,9 +308,10 @@ class CaptureViewModel(
     /**
      * Profile → Tidy as tasks are saved: [saved] tidied in the background, once the AI has read [written]; a toast
      * says what it became, with Undo. A task changed meanwhile is left as it is: the change is the user's. Only the
-     * problems the user can do something about are told (a key, a model); the others leave the task as written.
+     * problems the user can do something about are told (a key, a model); the others leave the task as written. [held]:
+     * a note's task, which stays in the note's space and project.
      */
-    private fun tidyOnSave(saved: Task, written: String) {
+    private fun tidyOnSave(saved: Task, written: String, held: Boolean = false) {
         val use = tidy ?: return
         (background ?: viewModelScope).launch {
             if (!use.onSave()) return@launch
@@ -319,7 +322,7 @@ class CaptureViewModel(
                     return@launch
                 }
             }
-            val tidied = done.applyTo(saved, use.aiWins())
+            val tidied = done.applyTo(saved, use.aiWins()).let { if (held) it.copy(space = saved.space, projectId = saved.projectId) else it }
             if (tidied == saved || tasks.getTask(saved.id) != saved) return@launch
             tasks.update(tidied)
             // as it was kept (a repeat moved to another day starts again from it), for Undo to know it untouched

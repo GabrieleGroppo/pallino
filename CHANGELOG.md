@@ -43,6 +43,8 @@ Tests, docs, refactors and CI get no line.
 - In Live the Markdown marks also show in the paragraph where you select words.
 - A note takes its name from the heading it starts with, until you rename it. Without one it keeps the name it had while its
   text changes.
+- New task and Attach task in a note stay in its space and project: Add can't move the task elsewhere, and only the open
+  tasks from there are offered.
 
 ### Fixed
 

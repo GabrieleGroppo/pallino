@@ -1,5 +1,6 @@
 package me.pallino.ui.notes
 
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -52,7 +53,13 @@ internal class NotePage(private val rule: ComposeContentTestRule, body: String, 
     val toaster = Toaster()
 
     init {
-        rule.setContent { NoteDetailScreen(data, note.id, toaster, onBack = {}, onNewTask = { _, at -> newTaskAt = at }) }
+        // the app gives its tasks to the notes, as App does
+        val tasks = NoteTasks(data.store.tasks.associateBy { it.id.value }, toggle = {}, open = {})
+        rule.setContent {
+            CompositionLocalProvider(LocalNoteTasks provides tasks) {
+                NoteDetailScreen(data, note.id, toaster, onBack = {}, onNewTask = { _, at -> newTaskAt = at })
+            }
+        }
         rule.startWriting()
         rule.waitForIdle()
         if (focus) editor.requestFocus()

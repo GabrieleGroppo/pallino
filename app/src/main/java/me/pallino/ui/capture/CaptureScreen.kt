@@ -458,7 +458,11 @@ fun CaptureScreen(
     val chosenProject = projectsHere.firstOrNull { it.id == state.projectId }
     val stats = remember(body) { NoteStats(body) }
 
+    // a task for a note is written in the note's space and project, and stays a task
+    val held = state.forNote != null
+
     fun go(d: Int) {
+        if (held) return
         onAction(CaptureAction.SpaceStepped(d))
         haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
     }
@@ -472,7 +476,7 @@ fun CaptureScreen(
 
     fun setMode(mode: AddMode) {
         val now = if (state.isNote) AddMode.Note else AddMode.Task
-        if (mode == now) return
+        if (mode == now || held) return
         clearFocus()
         // what is written goes on in the new mode, when that one is still empty
         val t = state.text.text.trim()
@@ -572,7 +576,8 @@ fun CaptureScreen(
     val canAdd = if (isNote) !noteTextEmpty(body) else text.isNotBlank()
 
     // the task as the rules read it: an &project written in the task wins over the tile's
-    fun rulesTask() = parse.toTask(idx).let { t -> if (parse.projectToken == null && chosenProject != null) t.copy(projectId = chosenProject.id) else t }
+    val projectToken = parse.projectToken.takeIf { !held }
+    fun rulesTask() = parse.toTask(idx).let { t -> if (projectToken == null && chosenProject != null) t.copy(projectId = chosenProject.id) else t }
 
     // Tidy: the wait for the AI, whose reading then becomes the task on Add (its words, space and project), to be
     // changed as any other; tapped again, the task goes back as it was written
@@ -583,7 +588,7 @@ fun CaptureScreen(
         if (text.isBlank() || tidying) return
         // Pallino thinks over the bar, and the chips say what the AI read: they wait for the keyboard to be down
         clearFocus()
-        onAction(CaptureAction.Tidy(text, rulesTask(), parse.projectToken))
+        onAction(CaptureAction.Tidy(text, rulesTask(), projectToken))
     }
 
     fun add() {
@@ -597,7 +602,7 @@ fun CaptureScreen(
             // what was written before as its source, to be seen on its page
             val before = state.asWritten?.text?.text
             val task = rulesTask().let { t -> if (before != null && before != text) t.copy(source = before) else t }
-            onAction(CaptureAction.TaskWritten(task, parse.projectToken, written = text, tidied = before != null, forNote = state.forNote))
+            onAction(CaptureAction.TaskWritten(task, projectToken, written = text, tidied = before != null, forNote = state.forNote))
         }
         // the project stays for the next one, as the web app's Add keeps it; a task for a note is the note's only
         val keep = state.projectId.takeIf { state.forNote == null }
@@ -638,10 +643,10 @@ fun CaptureScreen(
     }
 
     // ---------- project: &word in the text, or (notes) picked from the tile ----------
-    val typedProject = parse.projectToken?.let { tok -> projectsHere.firstOrNull { projectKey(it.name) == projectKey(tok) } }
+    val typedProject = projectToken?.let { tok -> projectsHere.firstOrNull { projectKey(it.name) == projectKey(tok) } }
     val projectNow = typedProject ?: chosenProject
     // an &word that isn't a project yet becomes one when the task or note is saved
-    val projectLabel = projectNow?.name ?: parse.projectToken?.let { "New: " + projectNameFrom(it) }
+    val projectLabel = projectNow?.name ?: projectToken?.let { "New: " + projectNameFrom(it) }
     fun pickProject(p: Project?) {
         if (isNote) state.projectId = p?.id else {
             setText(parse.withProject(p?.let { projectSlug(it.name) }))
@@ -672,7 +677,7 @@ fun CaptureScreen(
         barPanel = null
         prefixFor = null
     }
-    val typingProject = activeField?.let { projectTokenAtCursor(it.text, it.selection.end) }
+    val typingProject = activeField?.takeIf { !held }?.let { projectTokenAtCursor(it.text, it.selection.end) }
     val projectSuggestions = typingProject?.let { part -> projectsHere.filter { projectKey(it.name).startsWith(projectKey(part)) } }.orEmpty()
     // "@…" being typed in a task: you and the space's people it could be
     val typingPerson = if (isNote || typingProject != null) null else activeField?.let { personTokenAtCursor(it.text, it.selection.end) }
@@ -825,9 +830,9 @@ fun CaptureScreen(
 
     // ---------- the buttons of the bar: Project, and the shortcuts next to it (tomorrow 5pm, !!!, #tag…). A note's
     // Preview floats over the writing, next to the send button, as on its page ----------
-    // Project only when the space has projects, or one is being written
-    val projectPill = if (projectsHere.isEmpty() && projectLabel == null) null else
-        Tile("Project", ProjectIcons.of(projectNow), projectLabel != null, sub = projectLabel ?: "None", menu = projectMenu, onClick = {})
+    // Project only when the space has projects, or one is being written; a note's, only said
+    val projectPill = if (projectLabel == null && (held || projectsHere.isEmpty())) null else
+        Tile("Project", ProjectIcons.of(projectNow), projectLabel != null, sub = projectLabel ?: "None", menu = projectMenu.takeIf { !held }, onClick = {})
     // one for each shortcut that is typed (tomorrow, !!!, #tag…), in the order set in Profile
     val today = LocalToday.current
     val clock = LocalClock.current
@@ -861,6 +866,7 @@ fun CaptureScreen(
 
     val suggest: Pair<String, () -> Unit>? = when {
         listening -> null
+        held -> null
         !isNote && (text.contains('\n') || text.length > 120) -> "Looks like a note · switch" to { setMode(AddMode.Note) }
         isNote && parse.dateSet && !body.contains('\n') && body.length < 90 -> "Looks like a task · switch" to { setMode(AddMode.Task) }
         else -> null
@@ -918,7 +924,7 @@ fun CaptureScreen(
                 // space name gives way
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.weight(1f).padding(end = 8.dp)) {
-                        SpacePill(cur.name, ui.spaces.indexOfFirst { it.id == idx }, h, ui.spaces, keepKeyboard = showKb) { s ->
+                        SpacePill(cur.name, ui.spaces.indexOfFirst { it.id == idx }, h, ui.spaces, enabled = !held, keepKeyboard = showKb) { s ->
                             onAction(CaptureAction.SpacePicked(s.id))
                             haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
                         }
@@ -930,7 +936,7 @@ fun CaptureScreen(
                             .background(h.fill),
                     ) {
                         Segment("Task", AppIcons.TaskCircle, !isNote, h) { setMode(AddMode.Task) }
-                        Segment("Note", AppIcons.NoteDoc, isNote, h) { setMode(AddMode.Note) }
+                        if (!held) Segment("Note", AppIcons.NoteDoc, isNote, h) { setMode(AddMode.Note) }
                     }
                 }
 
@@ -1070,7 +1076,7 @@ fun CaptureScreen(
             // no All spaces among the dots (what is written needs a space); the writing area keeps their width free, so the
             // handles of a list's items aren't under them. They are at the middle of the screen; with the keyboard up,
             // above Preview and the send button
-            SpaceDots(
+            if (!held) SpaceDots(
                 count = ui.spaces.size, current = ui.spaces.indexOfFirst { it.id == idx }, color = h.accent, names = ui.spaces.map { it.name },
                 onPick = { i -> onAction(CaptureAction.SpacePicked(ui.spaces[i].id)); haptic.performHapticFeedback(HapticFeedbackType.SegmentTick) },
                 modifier = Modifier.align(Alignment.CenterEnd).spaceDotsPlace(bottom = BottomActionsHeight),
@@ -1375,7 +1381,7 @@ internal fun SpacePill(
             ) { (_, shown) ->
                 Text(shown, color = h.title, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            Icon(AppIcons.ChevronDown, null, tint = h.title.copy(alpha = 0.8f), modifier = Modifier.size(14.dp))
+            if (enabled) Icon(AppIcons.ChevronDown, null, tint = h.title.copy(alpha = 0.8f), modifier = Modifier.size(14.dp))
         }
         DropdownMenu(
             expanded = open,

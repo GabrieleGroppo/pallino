@@ -1497,14 +1497,14 @@ fun NoteDetailScreen(
             onDismiss = { taskShown = null },
         )
         if (attaching != null) {
-            // the open tasks, the note's space's first and the soonest first, but those in the note already
+            // the open tasks of the note's space and project, the soonest first, but those in the note already
             val inNote = remember(body.text) { taskRefs(body.text).map { it.id }.toSet() }
-            val candidates = remember(appTasks, inNote) {
-                appTasks?.tasks?.values.orEmpty().filter { !it.done && it.id !in inNote }
-                    .sortedWith(compareBy<Task>({ it.space != note.space }, { it.day == null }, { it.day }, { it.title.lowercase() }))
+            val candidates = remember(appTasks, inNote, note.space, note.projectId) {
+                appTasks?.tasks?.values.orEmpty().filter { !it.done && it.id !in inNote && it.space == note.space && it.projectId == note.projectId }
+                    .sortedWith(compareBy<Task>({ it.day == null }, { it.day }, { it.title.lowercase() }))
             }
             TaskPicker(
-                title = "Attach task", subtitle = "Open tasks, ${c.name}'s first: the one picked goes where the cursor is",
+                title = "Attach task", subtitle = "Open tasks of ${state.projects.firstOrNull { it.id == note.projectId }?.let { "${c.name} › ${it.name}" } ?: "${c.name}, out of its projects"}: the one picked goes where the cursor is",
                 tasks = candidates, current = null, space = c, onPick = ::attachTask, onDismiss = { attaching = null }, searchable = true,
             )
         }
