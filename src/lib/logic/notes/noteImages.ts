@@ -12,8 +12,13 @@ const IMAGE_RE = /\bimg\/(([0-9a-f]{64})\.(?:webp|png|jpe?g|gif))/g;
 
 // Width belongs to this occurrence, not to the file. Other Markdown readers can ignore the comment.
 export const MIN_PICTURE_WIDTH = 20;
-/** Group 1 the words (escaped), 2 the path, 3 the optional width in percent. */
-export const imageLineRe = /^ {0,3}!\[((?:\\.|[^\]\\\n])*)\]\((img\/[0-9a-f]{64}\.(?:webp|png|jpe?g|gif))\)(?: <!-- pallino: width=(\d{1,3})% -->)?[ \t]*$/;
+/** How far in a picture can be: under an item at the deepest level a list has (markdownBlocks.ts, MAX_LEVEL). */
+export const MAX_PICTURE_LEVEL = 4;
+/**
+ * Group 1 the words (escaped), 2 the path, 3 the optional width in percent. Any indent: under an item of a list it says
+ * which one the picture is of (pictureIndent.ts).
+ */
+export const imageLineRe = /^[ \t]*!\[((?:\\.|[^\]\\\n])*)\]\((img\/[0-9a-f]{64}\.(?:webp|png|jpe?g|gif))\)(?: <!-- pallino: width=(\d{1,3})% -->)?[ \t]*$/;
 
 export function pictureWidth(value: number): number {
 	return Number.isFinite(value) ? Math.max(MIN_PICTURE_WIDTH, Math.min(100, Math.round(value))) : 100;
@@ -27,6 +32,14 @@ export function resizePicture(line: string, width: number): string {
 	const end = line.lastIndexOf(')') + 1;
 	const trailing = line.slice(line.trimEnd().length);
 	return line.slice(0, end) + (size === 100 ? '' : ' <!-- pallino: width=' + size + '% -->') + trailing;
+}
+
+/** [line] (a picture's) with [caption] under it: its indent, path and width as they were. One line, as Markdown has it. */
+export function captionPicture(line: string, caption: string): string {
+	const match = imageLineRe.exec(line);
+	if (!match) return line;
+	const from = line.indexOf('![') + 2;
+	return line.slice(0, from) + escapeCaption(caption) + line.slice(from + match[1].length);
 }
 
 /** "![words](img/…)" anywhere, for what reads a note's text without its pictures. */
@@ -53,6 +66,11 @@ export function unescapeCaption(words: string): string {
 	return words.replace(/\\([\\[\]])/g, '$1');
 }
 
+/** A caption as it is written in the text: on one line, its brackets escaped. */
+export function escapeCaption(caption: string): string {
+	return caption.replace(/\s*\n\s*/g, ' ').replace(/[\\[\]]/g, '\\$&');
+}
+
 /** [text] with each picture as its words, or nothing: what reads a note without its pictures (a hash isn't words). */
 export function withoutImages(text: string): string {
 	return text.includes('img/') ? text.replace(imageRefRe, (_m, words: string) => unescapeCaption(words)) : text;
@@ -66,7 +84,7 @@ export function pictureType(file: string): string {
 
 /** The line that shows the picture [file] (its name in img/), with [caption] under it. */
 export function imageLine(file: string, caption = ''): string {
-	return `![${caption.replace(/[\\[\]]/g, '\\$&')}](${IMAGE_DIR}/${file})`;
+	return `![${escapeCaption(caption)}](${IMAGE_DIR}/${file})`;
 }
 
 /** The hashes of the pictures a text shows, each once. */

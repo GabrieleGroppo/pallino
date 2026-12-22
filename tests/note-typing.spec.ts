@@ -19,7 +19,7 @@ test.describe('"/" in a note', () => {
 	test('lists the blocks, filters them, and makes the line the one chosen, in one step', async ({ page }) => {
 		await open(page);
 		await page.keyboard.type('/');
-		await expect(menu(page).getByRole('option')).toHaveCount(17);
+		await expect(menu(page).getByRole('option')).toHaveCount(18);
 		await page.keyboard.type('h2');
 		await expect(menu(page).getByRole('option')).toHaveText([/Heading 2/]);
 		await page.keyboard.press('Enter');
@@ -63,6 +63,8 @@ test.describe('"/" in a note', () => {
 	});
 
 	test('asks the page for a picture, a date and a task', async ({ page }) => {
+		// listened for from the start: a picker opened as the listening begins can be missed by the browser
+		const chooser = page.waitForEvent('filechooser');
 		await open(page);
 		await page.keyboard.type('/date');
 		await expect(menu(page)).toBeVisible();
@@ -70,7 +72,6 @@ test.describe('"/" in a note', () => {
 		await expect.poll(async () => (await lines(page))[0]).toMatch(/^\d{4}-\d\d-\d\d$/);
 		await page.keyboard.type(' /pict');
 		await expect(menu(page)).toBeVisible();
-		const chooser = page.waitForEvent('filechooser');
 		await page.keyboard.press('Enter');
 		await chooser;
 		await page.keyboard.type('/new task');

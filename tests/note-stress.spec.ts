@@ -74,7 +74,7 @@ for (const way of ['Live', 'Markdown'] as const) {
 		const errors = watchErrors(page);
 		await open(page);
 		if (way === 'Markdown') await mode(page, 'Markdown');
-		for (const word of ['Some', 'bold', 'marked', 'code', 'second', 'one', 'under', 'three', 'to do', 'done', 'words', 'more', 'let b', 'quote', 'first', 'Part', 'two', 'last', 'underlined', 'struck']) {
+		for (const word of ['Some', 'bold', 'marked', 'code', 'second', 'one', 'under', 'three', 'to do', 'done', 'words', 'more', 'let', 'quote', 'first', 'Part', 'two', 'last', 'underlined', 'struck']) {
 			await page.locator('.write').evaluate((el) => (el.scrollTop = 0));
 			// away from it, its line drawn
 			await page.keyboard.press('Control+Home');
@@ -303,6 +303,8 @@ test.describe('On a phone', () => {
 		await page.keyboard.type('/head');
 		const list = page.locator('.cm-slash');
 		await expect(list).toBeVisible();
+		// for its first frame it is far over the screen: the editor measures it, then puts it in its place
+		await expect.poll(async () => (await list.boundingBox())!.y).toBeGreaterThanOrEqual(0);
 		const box = (await list.boundingBox())!;
 		expect(box.x).toBeGreaterThanOrEqual(0);
 		expect(box.x + box.width).toBeLessThanOrEqual(412);

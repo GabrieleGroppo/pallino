@@ -1,6 +1,6 @@
 import type { AttachmentRepository } from '$lib/data/attachments/AttachmentRepository';
-import { IMAGE_DIR, imageFiles } from '$lib/logic/notes/noteImages';
-import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
+import { imageFiles } from '$lib/logic/notes/noteImages';
+import { strFromU8, unzipSync } from 'fflate';
 import { newSpaceId, type SpaceId } from '$lib/data/ids';
 import type { LocalStore } from '$lib/data/local/LocalStore';
 import { insertNote, insertTask } from '$lib/data/local/codecs';
@@ -10,6 +10,7 @@ import type { ProjectRepository } from '$lib/data/projects/ProjectRepository';
 import { spaceStatements } from '$lib/data/spaces/local/SqliteSpaceRepository';
 import { readBackup, writeBackup } from '../Backup';
 import { planImport } from '../ImportBackup';
+import { zipNotes, type ReadPicture } from '../NoteBundle';
 import { isNoteFile, noteExport, noteFileName, parseNoteMarkdown, titleFromFileName, type NoteFormat } from '../NoteFiles';
 import type { ImportSummary, TransferRepository } from '../TransferRepository';
 import { trashedJson } from '$lib/data/trash/Trash';
@@ -130,21 +131,28 @@ export class SqliteTransferRepository implements TransferRepository {
 		return { tasks: c.tasks.length, notes: c.notes.length, spaces: spaces.length };
 	}
 
-	async exportNotes(format: NoteFormat): Promise<Uint8Array> {
+	async exportNotes(format: NoteFormat, elsewhere?: (space: SpaceId, file: string) => Promise<Uint8Array | null>): Promise<{ bytes: Uint8Array; missing: number }> {
 		const [notes, tasks, projects] = await Promise.all([this.store.readNotes(), this.store.tasks.current(), this.store.projects.current()]);
-		const files: Record<string, Uint8Array> = {};
+		const texts = new Map<string, string>();
+		/** The pictures shown, and the spaces of the notes that show each: on the account it can be in one of them only. */
+		const pictures = new Map<string, Set<SpaceId>>();
 		for (const n of notes) {
 			let name = noteFileName(n, format);
-			if (files[name]) name = name.slice(0, -(format.length + 1)) + `-${n.id.slice(0, 8)}.${format}`;
+			if (texts.has(name)) name = name.slice(0, -(format.length + 1)) + `-${n.id.slice(0, 8)}.${format}`;
 			const project = projects.find((p) => p.id === n.projectId)?.name ?? null;
-			files[name] = strToU8(noteExport(n, tasks, project, format));
+			texts.set(name, noteExport(n, tasks, project, format));
+			for (const file of imageFiles(n.body)) pictures.set(file, (pictures.get(file) ?? new Set()).add(n.space));
 		}
-		// their pictures, next to them, as the phone's zip has them: those this browser has
-		for (const file of new Set(notes.flatMap((n) => imageFiles(n.body)))) {
-			const bytes = await this.attachments.bytes(file);
-			if (bytes) files[`${IMAGE_DIR}/${file}`] = bytes;
-		}
-		return zipSync(files, { level: 6 });
+		const read: ReadPicture = async (file) => {
+			const here = await this.attachments.bytes(file);
+			if (here || !elsewhere) return here;
+			for (const space of pictures.get(file) ?? []) {
+				const there = await elsewhere(space, file);
+				if (there) return there;
+			}
+			return null;
+		};
+		return zipNotes(texts, [...pictures.keys()], read);
 	}
 
 	async importNotes(files: { name: string; bytes: Uint8Array }[], space: SpaceId): Promise<number> {

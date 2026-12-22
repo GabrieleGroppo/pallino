@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { blockEmbed, keepsBlocks, liveBlocks, liveLine, tableOf } from './liveMarkdown';
+import { blockLines, blockEmbed, keepsBlocks, liveBlocks, liveLine, tableOf } from './liveMarkdown';
 import { noteReferences } from './markdownBlocks';
 
 /** The parts of [l] its marks are: what Live puts out of sight. */
@@ -41,6 +41,11 @@ describe('Live: a line as it looks (LiveMarkdownTest)', () => {
 		expect(liveLine('  - [ ] open').todo).toEqual({ at: 2, done: false });
 		expect(liveLine('- item').bullet).toBe(0);
 		expect(liveLine('> > deep').quotes).toEqual([0, 2]);
+		// in a quote they are words, with their styles; in a callout they are what they are
+		for (const words of ['- item', '# title', '- [ ] to do']) expect(liveLine(`> ${words}`)).toMatchObject({ look: 'quote', bullet: null, todo: null, marks: [] });
+		expect(liveLine('> a **b**').spans.map((s) => s.look)).toContain('bold');
+		expect(liveLine('> - item', undefined, 0, true).bullet).toBe(2);
+		expect(liveLine('> > - item', undefined, 0, true).bullet).toBeNull();
 	});
 
 	it('finds a formula in a line, and leaves a price alone', () => {
@@ -74,6 +79,13 @@ describe('Live: the parts drawn whole', () => {
 
 	it('reads a table and how its columns line up', () => {
 		expect(tableOf('| a | b |\n| :-: | --: |\n| x | y |')).toEqual({ header: ['a', 'b'], aligns: ['Center', 'End'], rows: [['x', 'y']] });
+	});
+});
+
+describe('the lines of blocks', () => {
+	it('are those of code, tables, formulas, pictures and rules', () => {
+		const lines = ['words', '```', 'x', '```', '- item', '| a | b |', '| --- | --- |', '', '$$', 'x', '$$', '---', `![](img/${'a'.repeat(64)}.webp)`, '> quote'];
+		expect([...blockLines(lines)].sort((a, b) => a - b)).toEqual([1, 2, 3, 5, 6, 8, 9, 10, 11, 12]);
 	});
 });
 

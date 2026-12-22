@@ -8,6 +8,8 @@
 	import NoteDiagram from './NoteDiagram.svelte';
 	import NotePicture from './NotePicture.svelte';
 	import { formula } from './math';
+	import { buildCode } from './codeColors';
+	import { onLanguage } from './codeLanguages';
 	import NoteTaskBlock from './NoteTaskBlock.svelte';
 	import { noteTasksHere } from './noteTasks.svelte';
 
@@ -30,6 +32,20 @@
 	const align = (a: string | undefined) => (a === 'Center' ? 'center' : a === 'End' ? 'right' : 'left');
 	const look = $derived(b.callout ? calloutLook(b.callout.kind) : null);
 
+	/* the code in the colours of its language, once it is read */
+	function coloured(at: HTMLElement, code: { source: string; info: string }) {
+		const draw = () => buildCode(at, code.source, code.info);
+		draw();
+		const off = onLanguage(draw);
+		return {
+			update(next: typeof code) {
+				code = next;
+				draw();
+			},
+			destroy: () => void off()
+		};
+	}
+
 	/* Copy takes a code block whole, as on the phone (NotePreview.CodeBlock); a selection still takes a part of it */
 	let copied = $state(false);
 	let copiedTimer: ReturnType<typeof setTimeout> | undefined;
@@ -46,7 +62,7 @@
 </script>
 
 {#snippet code()}<div class="code-wrap">
-		<pre class="code" data-lang={b.marker || undefined}><code>{b.raw}</code></pre>
+		<pre class="code" data-lang={b.marker || undefined}><code use:coloured={{ source: b.raw ?? '', info: b.marker }}></code></pre>
 		<button type="button" class="copy" class:done={copied} aria-label={copied ? 'Copied' : 'Copy code'} title={copied ? 'Copied' : 'Copy the code'} onclick={copyCode}
 			><Icon name={copied ? 'check' : 'copy'} size={16} /></button
 		>
@@ -121,7 +137,7 @@
 		</table>
 	</div>
 {:else if b.kind === 'Image'}
-	<NotePicture path={b.marker} caption={b.segs.map((x) => x.text).join('')} width={b.imageWidth} />
+	<div style:margin-left={b.level > 0 ? `${b.level * 28}px` : undefined}><NotePicture path={b.marker} caption={b.segs.map((x) => x.text).join('')} width={b.imageWidth} /></div>
 {:else if b.kind === 'Footnote'}
 	<div class="footnote"><sup>{b.level || b.marker}</sup> <Inline segs={b.segs} /></div>
 {:else}
@@ -304,6 +320,8 @@
 		padding-right: 44px;
 	}
 	pre {
+		/* as in the editor */
+		tab-size: 4;
 		margin: 0;
 		padding: 12px 14px;
 		border-radius: 12px;

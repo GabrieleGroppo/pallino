@@ -19,6 +19,7 @@ Answer with JSON only: {"version":1,"markdown":"the whole note"}.
 Change only the layout:
 - Fix indentation and spacing: list items of the same rank (a, b, c; 1, 2, 3) have the same indent, two spaces a level; words that go on with an item are joined to its line.
 - Use "- " for bullets, "1. " for numbers, "- [ ] " and "- [x] " for to-dos, one space after "#".
+- A list with letters ("a. ", "b) ") keeps them as they are.
 - One empty line between blocks, none between the items of a list, no spaces at the end of a line.
 - Make headings, lists, tables or bold out of text only where it is plainly meant as such.
 - Close marks left open; a formula alone on its line may be a block between lines of "$$".

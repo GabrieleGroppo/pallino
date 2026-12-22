@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { inlinePlainText, inlineSegments } from '$lib/logic/notes/markdownInline';
-	import { allUnticked, allWordsOf, doneLastOrder, isDone, isDoneLast, isTodo, listMove, numberOf, reordered, ticked, type NoteList, type NoteListItem } from '$lib/logic/notes/noteLists';
+	import { allUnticked, allWordsOf, doneLastOrder, isDone, isDoneLast, isTodo, listMove, counterOf, reordered, ticked, type NoteList, type NoteListItem } from '$lib/logic/notes/noteLists';
 	import Icon from '$lib/ui/components/Icon.svelte';
 	import Inline from './Inline.svelte';
 	import { tick } from 'svelte';
@@ -165,7 +165,7 @@
 		<div class="body" role="list">
 			{#each rows as r (r.id)}
 				{@const words = allWordsOf(r.item)}
-				{@const n = numberOf(r.item)}
+				{@const counter = counterOf(r.item)}
 				{@const said = inlinePlainText(words).trim()}
 				<div
 					class="row"
@@ -180,7 +180,7 @@
 							><span class="box" class:done={isDone(r.item)}>{#if isDone(r.item)}<Icon name="check" size={14} strokeWidth={3} />{/if}</span></button
 						>
 					{:else}
-						<span class="mark" aria-hidden="true">{n != null ? `${n}.` : DOTS[r.item.depth % DOTS.length]}</span>
+						<span class="mark" aria-hidden="true">{counter ?? DOTS[r.item.depth % DOTS.length]}</span>
 					{/if}
 					<span class="words" class:done={isDone(r.item)}><Inline segs={inlineSegments(words)} /></span>
 					<button

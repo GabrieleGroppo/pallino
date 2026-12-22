@@ -7,6 +7,8 @@ import { PRINT_LOOK } from '$lib/logic/notes/diagramTheme';
 import { drawBlock, parseNote, referencesOf, type DrawnBlock } from '$lib/logic/notes/preview';
 import { PATHS } from '$lib/ui/components/Icon.svelte';
 import { build as buildInline } from './Inline.svelte';
+import { buildCode } from './codeColors';
+import { languageReady } from './codeLanguages';
 import { drawDiagram, type DrawnDiagram } from './diagrams';
 import { drawFormula, formulasReady } from './math';
 
@@ -50,11 +52,15 @@ h2, h3, h4 { break-after: avoid; page-break-after: avoid; }
 .done .box { background: currentColor; }
 .done > span:last-child { text-decoration: line-through; color: #4a4a55; }
 blockquote { margin: 0; padding: 1px 0 1px 12px; border-left: 3px solid #b9b9c4; color: #33333c; }
+blockquote.joined { margin-top: -5pt; padding-top: 5pt; }
 .callout { margin: 2pt 0; border-radius: 10px; background: var(--c-bg); box-shadow: inset 4px 0 0 var(--c-accent); padding: 8px 12px 8px 15px;
   display: flex; flex-direction: column; gap: 3px; break-inside: avoid; }
 .callout-head { display: flex; align-items: center; gap: 7px; color: var(--c-accent); font-weight: 700; font-size: 0.92em; }
 .callout-head svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
 pre { margin: 2pt 0; padding: 9px 12px; border-radius: 8px; background: #f1f1f5; white-space: pre-wrap; font-size: 9pt; line-height: 1.45; break-inside: avoid; }
+.callout > * { max-width: 100%; }
+.callout h2, .callout h3, .callout h4 { padding-top: 2pt; }
+.callout pre { background: #0000000d; }
 code, .code, .math { font-family: ui-monospace, 'JetBrains Mono', 'DejaVu Sans Mono', monospace; font-variant-ligatures: none; }
 .formula { text-align: center; overflow: hidden; }
 .formula .katex-display { margin: 2pt 0; }
@@ -110,8 +116,11 @@ function indent(e: HTMLElement, level: number, step = 22): HTMLElement {
 /** The note's diagrams by their text, drawn for a print before its page is made; one that can't be is its code. */
 type Diagrams = Map<string, DrawnDiagram>;
 
+/** A block, and a callout's own: its lists, its code, its tables. */
+type PrintedBlock = DrawnBlock & { inside?: PrintedBlock[] };
+
 /** One block of the note as nodes, as MarkdownBlock.svelte draws it in the preview. */
-function blockNode(b: DrawnBlock, diagrams: Diagrams): HTMLElement | null {
+function blockNode(b: PrintedBlock, diagrams: Diagrams): HTMLElement | null {
 	switch (b.kind) {
 		case 'H1':
 			return inline('h2', b.segs);
@@ -137,18 +146,20 @@ function blockNode(b: DrawnBlock, diagrams: Diagrams): HTMLElement | null {
 			return row;
 		}
 		case 'Quote': {
-			const lines = (b.lines ?? []).map((l) => inline('p', l));
 			if (b.callout) {
 				const look = calloutLook(b.callout.kind);
 				const box = indent(el('div', `callout tone-${look.tone}`), b.level);
 				const head = el('div', 'callout-head');
 				head.append(icon(look.icon), inline('span', b.title ?? []));
-				box.append(head, ...lines);
+				box.append(head, ...(b.inside ?? []).map((x) => blockNode(x, diagrams)).filter((x) => x != null));
 				return box;
 			}
-			const q = indent(el('blockquote'), b.level, 14);
-			q.append(...lines);
-			return q;
+			// a line for each quote it is in, that goes on from the one above when nothing is between them
+			const outer = el('blockquote', b.joined ? 'joined' : '');
+			let q = outer;
+			for (let i = 0; i < b.level; i++) q = q.appendChild(el('blockquote'));
+			q.append(...(b.lines ?? []).map((l) => inline('p', l)));
+			return outer;
 		}
 		case 'Code': {
 			const diagram = isDiagram(b) ? diagrams.get(b.raw ?? '') : undefined;
@@ -162,7 +173,10 @@ function blockNode(b: DrawnBlock, diagrams: Diagrams): HTMLElement | null {
 				return fig;
 			}
 			const pre = el('pre');
-			pre.append(el('code', '', b.raw ?? ''));
+			const code = el('code');
+			// in the colours of its language, read already ([noteNodes])
+			buildCode(code, b.raw ?? '', b.marker);
+			pre.append(code);
 			return pre;
 		}
 		case 'Math': {
@@ -178,7 +192,7 @@ function blockNode(b: DrawnBlock, diagrams: Diagrams): HTMLElement | null {
 			return el('hr', 'rule');
 		case 'Image': {
 			// a picture this page has shown is printed; one it hasn't (on its way, or never opened here) is its caption
-			const fig = el('figure', 'picture');
+			const fig = indent(el('figure', 'picture'), b.level);
 			const url = shownPicture(pictureName(b.marker));
 			const caption = b.segs.map((s) => s.text).join('');
 			if (url) {
@@ -235,10 +249,15 @@ const hasMath = (b: DrawnBlock) =>
 async function noteNodes(note: PrintableNote): Promise<HTMLElement> {
 	const parsed = parseNote(note.body);
 	const refs = referencesOf(parsed);
-	const blocks = parsed.blocks.map((b) => drawBlock(b, refs));
-	if (blocks.some(hasMath)) await formulasReady().catch(() => undefined);
+	const blocks = parsed.blocks.map((b): PrintedBlock => {
+		const drawn = drawBlock(b, refs);
+		return b.callout && b.text !== '' ? { ...drawn, inside: parseNote(b.text).blocks.map((x) => drawBlock(x, refs)) } : drawn;
+	});
+	const all = blocks.flatMap((b) => [b, ...(b.inside ?? [])]);
+	if (all.some(hasMath)) await formulasReady().catch(() => undefined);
+	await Promise.all([...new Set(all.filter((b) => b.kind === 'Code').map((b) => b.marker))].map(languageReady));
 	const diagrams: Diagrams = new Map();
-	for (const source of diagramSources(blocks)) {
+	for (const source of diagramSources(all)) {
 		const d = await drawDiagram(source, PRINT_LOOK);
 		if (d?.kind === 'drawn') diagrams.set(source, d);
 	}

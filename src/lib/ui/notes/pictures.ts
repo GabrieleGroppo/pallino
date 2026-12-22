@@ -61,19 +61,31 @@ function loadPicture(app: AppContainer, space: string | null, file: string): Pro
 }
 
 async function fetchPicture(app: AppContainer, space: string | null, file: string): Promise<PictureState> {
+	const picture = await readPicture(app, space, file);
+	return picture instanceof Blob ? shown(file, picture) : { kind: picture };
+}
+
+/** Picture [file] from this browser, or from the account's [space] and kept; 'waiting' when it can come later. */
+async function readPicture(app: AppContainer, space: string | null, file: string): Promise<Blob | 'waiting' | 'none'> {
 	const here = await cachedPicture(file);
-	if (here) return shown(file, here);
+	if (here) return here;
 	const account = await first(app.cloud.observeAccount());
-	if (account.kind !== 'signedIn' || !space) return { kind: 'none' };
+	if (account.kind !== 'signedIn' || !space) return 'none';
 	const r = await app.cloud.picture(space, file);
-	if (!r.ok) return r.error.kind === 'unreachable' || r.error.kind === 'tooManyAttempts' ? { kind: 'waiting' } : { kind: 'none' };
-	if (!r.value) return { kind: 'waiting' };
+	if (!r.ok) return r.error.kind === 'unreachable' || r.error.kind === 'tooManyAttempts' ? 'waiting' : 'none';
+	if (!r.value) return 'waiting';
 	const bytes = await r.value.arrayBuffer();
-	if ((await sha256Hex(bytes)) !== imageHash(file)) return { kind: 'none' };
+	if ((await sha256Hex(bytes)) !== imageHash(file)) return 'none';
 	const type = pictureType(file);
 	const picture = new Blob([bytes], { type });
 	await keepPicture(file, picture, type);
-	return shown(file, picture);
+	return picture;
+}
+
+/** The bytes of picture [file] of a note of [space], for an export; null when it can't be had. */
+export async function pictureBytes(app: AppContainer, space: string | null, file: string): Promise<Uint8Array | null> {
+	const picture = await readPicture(app, space, file);
+	return picture instanceof Blob ? new Uint8Array(await picture.arrayBuffer()) : null;
 }
 
 function shown(file: string, picture: Blob): PictureState {

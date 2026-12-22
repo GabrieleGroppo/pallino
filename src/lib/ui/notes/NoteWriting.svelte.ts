@@ -121,7 +121,7 @@ export class NoteWriting {
 			for (const f of files) {
 				const picture = await this.o.app.attachments.addImage(f).catch(() => null);
 				if (!picture) unread++;
-				else if (this.o.editor() === target && (this.o.canInsert?.() ?? true)) target.format({ insert: imageLine(picture.file) });
+				else if (this.o.editor() === target && (this.o.canInsert?.() ?? true)) target.format({ insert: imageLine(picture.file), picture: true });
 			}
 		} finally {
 			this.adding = false;

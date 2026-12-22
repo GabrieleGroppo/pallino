@@ -1,4 +1,6 @@
 import { DIAGRAM_LANGUAGE } from './diagrams';
+import { imageLineRe } from './noteImages';
+import { taskRefOf } from './noteTaskRefs';
 import {
 	bulletLineRe,
 	fencesIn,
@@ -51,6 +53,8 @@ export interface LineFormula {
 /** What a line of a note holds, in places of the line. */
 export interface LiveLine {
 	look: LineLook | null;
+	/** How deep a heading in a callout is (its line looks as the quote's), 1 to 6. */
+	heading?: number;
 	/** Marks out of sight, or faint on a line with the cursor. */
 	marks: [number, number][];
 	spans: Span[];
@@ -58,15 +62,18 @@ export interface LiveLine {
 	bullet: number | null;
 	/** A to-do's "- [ ]" (five characters from [at]), drawn as its box. */
 	todo: { at: number; done: boolean } | null;
-	/** Each ">" of a quote, drawn as its bar. */
+	/** Each ">" of a quote, drawn as its line. */
 	quotes: number[];
 	formulas: LineFormula[];
 }
 
 const commentRe = /<!--.*?(?:-->|$)/gu;
 
-/** Line [l] as it looks, with the links its note defines ([refs]). */
-export function liveLine(l: string, refs: References = NO_REFERENCES, titleAt = 0): LiveLine {
+/**
+ * Line [l] as it looks, with the links its note defines ([refs]). A quote has the styles of its words in it, and no
+ * blocks: a "# " or a "- " there is of its words. A [callout] has headings, lists and to-dos.
+ */
+export function liveLine(l: string, refs: References = NO_REFERENCES, titleAt = 0, callout = false): LiveLine {
 	const out: LiveLine = { look: null, marks: [], spans: [], bullet: null, todo: null, quotes: [], formulas: [] };
 	if (l.trim() === '') return out;
 	const style = (from: number, to: number, look: Look, href?: string | null) => {
@@ -104,7 +111,8 @@ export function liveLine(l: string, refs: References = NO_REFERENCES, titleAt = 
 		const rest = start + marks.length;
 		if (rest < l.length) {
 			style(rest, l.length, 'quote');
-			content(out, l.slice(rest), rest, refs, style, hide);
+			if (callout && out.quotes.length === 1) content(out, l.slice(rest), rest, refs, style, hide);
+			else inline(l.slice(rest), rest, refs, out, style, hide);
 		}
 		return out;
 	}
@@ -121,6 +129,7 @@ function content(out: LiveLine, s: string, at: number, refs: References, style: 
 	if (heading) {
 		const depth = heading[1].length;
 		if (out.look !== 'quote') out.look = depth === 1 ? 'h1' : depth === 2 ? 'h2' : depth === 3 ? 'h3' : 'h4';
+		else out.heading = depth;
 		const words = heading[2];
 		const first = s.length - words.length;
 		hide(at, at + first);
@@ -359,4 +368,14 @@ export function blockEmbed(text: string, block: LiveBlock, lineStart: (line: num
 /** The table [source] (a table's lines) reads as, or null. */
 export function tableOf(source: string): MarkdownTable | null {
 	return tableAt(source.split('\n'), 0)?.[0] ?? null;
+}
+
+/** The lines (from 0) that are of a block, not words: code, formulas, tables, pictures, rules and tasks. */
+export function blockLines(lines: string[]): Set<number> {
+	const out = new Set<number>();
+	for (const b of liveBlocks(lines)) for (let n = b.from; n <= b.to; n++) out.add(n);
+	lines.forEach((l, n) => {
+		if (l.length < 2000 && (imageLineRe.test(l) || ruleLineRe.test(l) || taskRefOf(l))) out.add(n);
+	});
+	return out;
 }

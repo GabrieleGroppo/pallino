@@ -1,22 +1,31 @@
-import { defaultKeymap, history, historyKeymap, indentLess, indentMore, indentWithTab, isolateHistory, redo, undo } from '@codemirror/commands';
+import { defaultKeymap, history, historyKeymap, isolateHistory, redo, undo } from '@codemirror/commands';
 import { markdown, markdownKeymap, markdownLanguage } from '@codemirror/lang-markdown';
 import { HighlightStyle, syntaxHighlighting } from '@codemirror/language';
 import { closeSearchPanel, openSearchPanel, search, searchKeymap } from '@codemirror/search';
 import { Annotation, Compartment, EditorSelection, EditorState, Prec, StateEffect, StateField, Transaction, type Extension, type TransactionSpec } from '@codemirror/state';
 import { EditorView, drawSelection, keymap, placeholder } from '@codemirror/view';
 import { tags } from '@lezer/highlight';
-import { blockEdit, insertBlock, lineKind, linkEdit, marksAt, toggleLines, toggleMark, type Block, type LineKind, type Mark, type TextEdit } from '$lib/logic/notes/format';
+import { blockEdit, calloutHeadRe, inCallout, insertBlock, lineKind, linkEdit, marksAt, outOfQuote, quoteDepth, toggleLines, toggleMark, type Block, type LineKind, type MakeBlock, type Mark, type TextEdit } from '$lib/logic/notes/format';
 import { WRAP_MARKS, wrapSelection } from '$lib/logic/notes/wrapMarks';
 import { dollarTyped, emptyDollars, priceDollar } from '$lib/logic/notes/dollars';
 import { emptyItemStart, isDoneLastLine } from '$lib/logic/notes/noteLists';
+import { pastedBlock, pastedInCode } from '$lib/logic/notes/pasteCode';
+import { calloutMarks, calloutOf, calloutsOn } from '$lib/logic/notes/calloutOff';
 import { fencedLines, fencesIn } from '$lib/logic/notes/markdownBlocks';
+import { blockLines } from '$lib/logic/notes/liveMarkdown';
+import { isLettered, letterLineRe } from '$lib/logic/notes/letteredLists';
+import { nextItem, pictureInList } from '$lib/logic/notes/pictureIndent';
 import { textChanges } from '$lib/logic/notes/mergeText';
 import { numberedItem, numberedList, renumbered, type NumberedItem } from '$lib/logic/notes/numberedLists';
-import { editableList, isPictureSelection, live as liveLook, liveHandlers, type LiveHandlers } from './live';
+import { editableList, indentPicture, isPictureSelection, live as liveLook, liveHandlers, type LiveHandlers } from './live';
 import { moveHandle } from './moveHandle';
 import { cellInSight, inCells, inTable, tableMenus, underLast, underTable, writeInCell } from './tables';
 import type { ContextMenuState } from '$lib/ui/components/ContextMenu.svelte';
 import { slashMenu, type SlashAction } from './slashMenu';
+import { codeInMarkdown } from './codeLook';
+import { blockMenu, deletePicked } from './blockPick';
+import { blockInCallout, fenceAround, indentLines, lineInCode, lineInQuote, quoteAt, quoteMarks, quotesRe } from './indent';
+import { steadyScroll } from './steady';
 import { textOf } from './docText';
 
 /*
@@ -193,6 +202,35 @@ function deleteDollars(view: EditorView): boolean {
 	return true;
 }
 
+/** Code pasted in a code block keeps its lines' indent to each other, wherever the cursor is (pasteCode.ts). */
+const indentPasted = EditorView.clipboardInputFilter.of((text, state) => {
+	if (!/[\r\n]/.test(text)) return text;
+	const fence = fenceAround(state);
+	if (fence) return fence.code ? pastedInCode(text, fence.lead) : text;
+	// words pasted in a quote are of the quote, all their lines
+	const quote = quoteAt(state);
+	return quote ? text.replace(/\r?\n(?! {0,3}>)/g, `\n${quoteMarks(quote.marks)}`) : text;
+});
+
+/** [text] as it goes under a quote, that holds words only, when there are blocks in it. */
+function blocksPasted(state: EditorState, text: string): string | null {
+	const lines = text.replace(/\r\n?/g, '\n').replace(/^\s*\n|\s+$/g, '').split('\n');
+	return (blockLines(lines).size > 0 || lines.some((l) => calloutHeadRe.test(l))) && quoteAt(state) ? lines.join('\n') : null;
+}
+
+/** Several lines copied from an editor become a code block in their language; as text only, with Ctrl Shift V. */
+function pasteBlock(view: EditorView, data: DataTransfer | null): boolean {
+	const { state } = view;
+	const { main, ranges } = state.selection;
+	if (!data || state.readOnly || ranges.length !== 1 || !main.empty || inTable(state)) return false;
+	const under = blocksPasted(state, data.getData('text/plain'));
+	const block = under ?? pastedBlock(data.getData('text/plain'), { editor: data.getData('vscode-editor-data'), html: data.getData('text/html') });
+	// in the middle of the words of a line it is words too
+	if (!block || (!under && (main.head !== state.doc.lineAt(main.head).to || fenceAround(state)))) return false;
+	view.dispatch({ ...blockSpec(state, { insert: block }), userEvent: 'input.paste' });
+	return true;
+}
+
 /** The pictures among what is pasted or dropped. */
 function picturesOf(data: DataTransfer | null): File[] {
 	return [...(data?.files ?? [])].filter((f) => f.type.startsWith('image/'));
@@ -203,8 +241,8 @@ export type FormatCommand =
 	| { mark: Mark }
 	| { line: LineKind }
 	| { block: Block }
-	/** A line of its own (a picture's). */
-	| { insert: string }
+	/** Lines of their own; a [picture]'s goes under the item of a list the cursor is in. */
+	| { insert: string; picture?: boolean }
 	| { do: 'link' | 'list' | 'indent' | 'outdent' | 'undo' | 'redo' };
 
 /** Where the cursor is, for the bar: what its line is, and the marks it is in. */
@@ -212,6 +250,58 @@ export interface FormatState {
 	line: LineKind;
 	marks: Mark[];
 	listTools?: boolean;
+	/** In a callout, that can be taken off. */
+	callout?: boolean;
+}
+
+/** Whether line [n] (from 1) is an item of a list with letters, in a quote or a callout too. */
+function letteredAt(state: EditorState, n: number): boolean {
+	const words = (i: number) => state.doc.line(i + 1).text.replace(quotesRe, '');
+	return letterLineRe.test(words(n - 1)) && isLettered(words, n - 1);
+}
+
+/** The lines the selection is on, from 1: one that ends at the start of a line doesn't take that line. */
+function linesOver(state: EditorState) {
+	const { from, to } = state.selection.main;
+	return { first: state.doc.lineAt(from), last: state.doc.lineAt(to > from && to === state.doc.lineAt(to).from ? to - 1 : to) };
+}
+
+/** The callouts the selection is on: their lines, from 0. The whole note is read to leave out one written as code. */
+function calloutsOver(state: EditorState) {
+	const near = calloutsNear(state);
+	if (near.length === 0) return near;
+	const code = fencedLines(state.doc.toString(), true);
+	return near.filter((box) => !code.has(box.from));
+}
+
+/** The same, read only where the selection is: at each key. */
+function calloutsNear(state: EditorState) {
+	const { doc } = state;
+	const { first, last } = linesOver(state);
+	return calloutsOn((n) => doc.line(n + 1).text, doc.lines, first.number - 1, last.number - 1);
+}
+
+/**
+ * The callouts [command] takes off: "Callout" and "Quote" those the selection is on, "Text" too unless it has something
+ * else to take off first (a heading, an item). The ">" and the "[!NOTE]" go together. Null when there is none to take off.
+ */
+function calloutsOff(state: EditorState, command: FormatCommand): TransactionSpec | null {
+	const text = 'line' in command && command.line === 'text';
+	if (!text && !('line' in command && command.line === 'quote') && !('block' in command && command.block === 'callout')) return null;
+	const boxes = calloutsOver(state);
+	if (boxes.length === 0) return null;
+	const { doc } = state;
+	const { first, last } = linesOver(state);
+	if (text && !boxes.some((b) => b.from >= first.number - 1)) {
+		for (let n = first.number; n <= last.number; n++) if (quoteDepth(doc.line(n).text) > 1 || !['quote', 'text'].includes(lineKind(doc.line(n).text, letteredAt(state, n), true))) return null;
+	}
+	return {
+		changes: boxes.flatMap((box) => {
+			const start = doc.line(box.from + 1).from;
+			return calloutMarks(doc.sliceString(start, doc.line(box.to + 1).to)).map(({ from, to }) => ({ from: start + from, to: start + to }));
+		}),
+		scrollIntoView: true, userEvent: 'input', annotations: isolateHistory.of('full')
+	};
 }
 
 function formatState(view: EditorView): FormatState {
@@ -220,7 +310,9 @@ function formatState(view: EditorView): FormatState {
 	const line = doc.lineAt(from);
 	// Avoid parsing a whole pasted blob on every keystroke.
 	const marks = line.length > 4000 ? [] : marksAt(line.text, from - line.from, Math.min(to, line.to) - line.from);
-	return { line: lineKind(line.length > 4000 ? line.text.slice(0, 40) : line.text), marks, listTools: !!editableList(view) };
+	const callouts = calloutsNear(view.state);
+	const inside = callouts.length > 0 && callouts[0].from < line.number;
+	return { line: lineKind(line.length > 4000 ? line.text.slice(0, 40) : line.text, letteredAt(view.state, line.number), inside), marks, listTools: !!editableList(view), callout: callouts.length > 0 };
 }
 
 /** Keep the selection (including its direction) or select the word directly under the pointer. */
@@ -250,6 +342,7 @@ function formatTarget(view: EditorView, mouse?: MouseEvent) {
 /** [command] done in [view], in one step that Ctrl Z takes back. Only the lines selected are read, however long the note. */
 function format(view: EditorView, command: FormatCommand): boolean {
 	if (view.state.readOnly) return false;
+	if ('do' in command && (command.do === 'indent' || command.do === 'outdent') && indentPicture(view, command.do === 'indent')) return true;
 	if (isPictureSelection(view.state) && !('insert' in command) && !('do' in command && (command.do === 'undo' || command.do === 'redo'))) return true;
 	if ('do' in command) {
 		if (command.do === 'list') {
@@ -259,9 +352,13 @@ function format(view: EditorView, command: FormatCommand): boolean {
 			return true;
 		}
 		if ((command.do === 'indent' || command.do === 'outdent') && inTable(view.state)) return true;
-		if (command.do !== 'link') return { indent: indentMore, outdent: indentLess, undo, redo }[command.do](view);
+		if (command.do !== 'link') return { indent: () => indentLines(view, true), outdent: () => indentLines(view, false), undo, redo }[command.do](view);
 	}
-	if ('do' in command || 'mark' in command) view.dispatch(blockSpec(view.state, command));
+	const off = calloutsOff(view.state, command);
+	// "Text" is text too, in the same step: no heading, no item
+	if (off && 'line' in command && command.line === 'text') view.dispatch(view.state.update(off, { ...blockSpec(view.state.update(off).state, command), sequential: true }));
+	else if (off) view.dispatch(off);
+	else if ('do' in command || 'mark' in command) view.dispatch(blockSpec(view.state, command));
 	else {
 		// in a table's cell a line is no heading or list, and a block goes under the table
 		const under = underTable(view.state);
@@ -274,19 +371,30 @@ function format(view: EditorView, command: FormatCommand): boolean {
 /** What [command] (a mark, a line, a block, or a link) changes in [state], where its selection is. */
 function blockSpec(state: EditorState, command: FormatCommand): TransactionSpec {
 	const { from, to } = state.selection.main;
-	const first = state.doc.lineAt(from);
-	// a selection that ends at the start of a line doesn't take that line
-	const last = state.doc.lineAt(to > from && to === state.doc.lineAt(to).from ? to - 1 : to);
+	const { first, last } = linesOver(state);
 	const text = state.doc.sliceString(first.from, last.to);
 	const a = from - first.from;
 	const b = Math.min(to, last.to) - first.from;
+	/** Whether line [n] (from 1) is in a callout. */
+	const callouts = 'mark' in command || 'do' in command ? [] : calloutsOver(state);
+	const inBox = (n: number) => callouts.some((box) => box.from < n && n <= box.to + 1);
 	let edit: TextEdit;
 	if ('mark' in command) edit = toggleMark(text, a, b, command.mark);
-	else if ('line' in command) edit = toggleLines(text, a, b, command.line);
+	else if ('line' in command) {
+		const blocks = command.line === 'quote' ? blockLines(state.doc.toString().split('\n')) : null;
+		edit = toggleLines(text, a, b, command.line, (i) => letteredAt(state, first.number + i), (i) => inBox(first.number + i), (i) => blocks?.has(first.number - 1 + i) ?? false);
+	}
 	else if ('block' in command || 'insert' in command) {
 		const before = first.number > 1 ? state.doc.line(first.number - 1).text : null;
 		const after = last.number < state.doc.lines ? state.doc.line(last.number + 1).text : null;
-		edit = 'block' in command ? blockEdit(text, before, after, command.block) : insertBlock(text, before, after, command.insert);
+		const quoted = (line: string) => line.length < 4000 && /^[ \t]{0,3}>/.test(line);
+		const own: MakeBlock = (text, before, after) => ('block' in command ? blockEdit(text, before, after, command.block)
+			: (command.picture && !quoted(first.text) && pictureInList(text, before, command.insert, first.number === last.number && letteredAt(state, first.number))) || insertBlock(text, before, after, command.insert));
+		// a quote holds no blocks: it goes under it
+		const make: MakeBlock = (text, before, after) => (quoted(text.split('\n', 1)[0]) ? outOfQuote(text, before, after, own) : own(text, before, after));
+		// in a callout the block is in it too, but for a callout: one isn't drawn in another
+		const inside = inBox(first.number) && !('block' in command && command.block === 'callout');
+		edit = inside ? inCallout(text, before, after, calloutHeadRe.test(first.text), make) : make(text, before, after);
 	} else edit = linkEdit(text, a, b);
 	return {
 		changes: { from: first.from + edit.from, to: first.from + edit.to, insert: edit.insert },
@@ -318,7 +426,7 @@ const slashOnType = (actions: () => SlashAction[]) => slashMenu((view, choice, f
 	const { command } = choice;
 	const without = state.update(cut).state;
 	// what the line is already it stays: here a heading isn't taken off, as the bar's button does
-	const same = 'line' in command && lineKind(without.doc.lineAt(from).text) === command.line;
+	const same = 'line' in command && lineKind(without.doc.lineAt(from).text, letteredAt(without, without.doc.lineAt(from).number), calloutsNear(without).length > 0) === command.line;
 	view.dispatch(same ? cut : state.update(cut, { ...blockSpec(without, command), sequential: true }));
 }, actions);
 
@@ -329,7 +437,7 @@ function exitEmptyList(view: EditorView) {
 	const { main } = state.selection;
 	if (state.readOnly || !main.empty || state.selection.ranges.length !== 1) return false;
 	const line = state.doc.lineAt(main.head);
-	const start = emptyItemStart(line.text);
+	const start = emptyItemStart(line.text, letteredAt(state, line.number));
 	if (start == null || fencedLines(state.doc.toString(), true).has(line.number - 1)) return false;
 	let from = line.from + start;
 	// If this was the only item, remove the hidden checked-to-bottom setting with it.
@@ -347,14 +455,52 @@ function exitEmptyList(view: EditorView) {
 	return true;
 }
 
+/** The item with a letter the cursor is in, over its words: its line, and where the letter and the words start. */
+function letterItem(state: EditorState) {
+	const { main, ranges } = state.selection;
+	if (state.readOnly || !main.empty || ranges.length !== 1) return null;
+	const line = state.doc.lineAt(main.head);
+	const quotes = quotesRe.exec(line.text)![0].length;
+	const m = letterLineRe.exec(line.text.slice(quotes));
+	if (!m || m[4] == null || !letteredAt(state, line.number) || fenceAround(state) || quoteAt(state)) return null;
+	const mark = quotes + m[1].length;
+	return { line, quotes, mark, words: mark + m[2].length + 1 + m[4].length, at: main.head - line.from };
+}
+
+/** Enter in an item with a letter: the next one, as the bullets and the numbers have from Markdown's own keys. */
+function continueLetters(view: EditorView): boolean {
+	const item = letterItem(view.state);
+	if (!item || item.at < item.words) return false;
+	const { line, quotes } = item;
+	const insert = `\n${line.text.slice(0, quotes)}${nextItem(line.text.slice(quotes))}`;
+	const { head } = view.state.selection.main;
+	view.dispatch({ changes: { from: head, insert }, selection: { anchor: head + insert.length }, scrollIntoView: true, userEvent: 'input' });
+	return true;
+}
+
+/** Backspace just before its words: they are a line of words, no more an item. */
+function deleteLetter(view: EditorView): boolean {
+	const item = letterItem(view.state);
+	if (!item || item.at !== item.words) return false;
+	view.dispatch({ changes: { from: item.line.from + item.mark, to: item.line.from + item.words }, scrollIntoView: true, userEvent: 'delete.backward' });
+	return true;
+}
+
 const formatKeys = [
 	{ key: 'Mod-b', run: (view: EditorView) => format(view, { mark: 'bold' }), preventDefault: true },
 	{ key: 'Mod-i', run: (view: EditorView) => format(view, { mark: 'italic' }), preventDefault: true },
 	{ key: 'Mod-u', run: (view: EditorView) => format(view, { mark: 'underline' }), preventDefault: true }
 ];
 
+/** Moving a line up from the first one, or down from the last, does nothing: the browser would scroll the page away. */
+const atTheEdge = ['Alt-ArrowUp', 'Alt-ArrowDown'].map((key) => ({ key, run: (view: EditorView) => !view.state.readOnly }));
+
 /** How the text looks: Live, or its Markdown as it is written, highlighted. */
 const look = new Compartment();
+
+/** How near its end, in pixels, CodeMirror takes a page to be at it; and the most room put under one (offTheEnd). */
+const END = 4;
+const MAX_ROOM = 40;
 
 /** The one change that makes [current] into [next]: what differs between their common start and end; null if none. */
 function difference(current: string, next: string): { from: number; to: number; insert: string } | null {
@@ -398,6 +544,15 @@ function listStart(tr: Transaction, firstFrom: number, item: NumberedItem): numb
 	return items ? numberedItem(old.line(items[0] + 1).text)!.number : item.number;
 }
 
+/** Whether [items], lines that start with a letter, are a list: from "a" now, or before [tr], which took the "a" away. */
+function countsLetters(tr: Transaction, text: (i: number) => string, items: number[]): boolean {
+	if (items.some((i) => numberedItem(text(i))!.number === 1)) return true;
+	const old = tr.startState.doc;
+	const line = (i: number) => old.line(i + 1).text;
+	const at = old.lineAt(tr.changes.invertedDesc.mapPos(tr.newDoc.line(items[0] + 1).from, 1)).number - 1;
+	return numberedList(line, old.lines, at)?.some((i) => numberedItem(line(i))!.letters && numberedItem(line(i))!.number === 1) ?? false;
+}
+
 /**
  * An item put in, taken out or moved, or a number written: the numbered list around it counts on from its first
  * (numberedLists.ts), in the same step for Ctrl Z. Words typed in an item change nothing, and nor does a change from
@@ -428,7 +583,12 @@ const renumberLists = EditorState.transactionFilter.of((tr) => {
 		fenced ??= fencedLines(doc.toString(), true);
 		if (fenced.has(items[0])) continue;
 		const first = doc.line(items[0] + 1);
-		for (const c of renumbered(text, items, listStart(tr, first.from, numberedItem(first.text)!))) {
+		// in a quote a number is of its words, and in a callout's code of the code
+		if (/^[ \t]*>/.test(first.text) && (!calloutOf(text, doc.lines, items[0]) || blockInCallout(doc, items[0] + 1))) continue;
+		const item = numberedItem(first.text)!;
+		// letters always count from "a"
+		if (item.letters && !countsLetters(tr, text, items)) continue;
+		for (const c of renumbered(text, items, item.letters ? 1 : listStart(tr, first.from, item))) {
 			const at = doc.line(c.line + 1).from;
 			changes.push({ from: at + c.from, to: at + c.to, insert: c.insert });
 		}
@@ -520,7 +680,10 @@ export function createEditor(
 	const from = start ? lineAt(start.line) : null;
 	const cursor = from ? Math.min(from.from + start!.column, from.to) : 0;
 	const scroll = start && start.top > 0 ? EditorView.scrollIntoView(lineAt(start.top).from, { y: 'start' }) : undefined;
-	const lookOf = (handlers: LiveHandlers | null): Extension => handlers ? liveLook(handlers, formatMenu?.isOpen) : syntaxHighlighting(highlight);
+	// the font of code is asked for with the note: coming with the first block scrolled to, it changed the letters, and
+	// where the lines break, under the eyes
+	if (/`|~~~|\$\$/.test(text)) void document.fonts?.load(`1em ${getComputedStyle(parent).getPropertyValue('--code-font') || 'monospace'}`).catch(() => {});
+	const lookOf = (handlers: LiveHandlers | null): Extension => handlers ? liveLook(handlers, formatMenu?.isOpen) : [syntaxHighlighting(highlight), codeInMarkdown];
 	function showMenu(view: EditorView, mouse?: MouseEvent) {
 		if (!formatMenu) return false;
 		const point = formatTarget(view, mouse);
@@ -528,6 +691,22 @@ export function createEditor(
 		formatMenu.open(point, formatState(view));
 		return true;
 	}
+	/** The menu of the block selected by its handle: what can be done to it whole. */
+	function showBlockMenu(view: EditorView, at: { x: number; y: number }) {
+		const callout = calloutsOver(view.state).length > 0;
+		const alone = isPictureSelection(view.state) || underTable(view.state) != null;
+		formatMenu?.show({
+			...at,
+			label: 'Block',
+			items: [
+				...(callout || !alone ? [{ label: callout ? 'Remove callout' : 'Callout', icon: 'info', onclick: () => void (format(view, { block: 'callout' }), view.focus()) }, { kind: 'rule' as const }] : []),
+				{ label: 'Copy', icon: 'copy', hint: 'Ctrl C', onclick: () => void (view.focus(), document.execCommand('copy')) },
+				{ label: 'Delete', icon: 'trash', hint: 'Del', danger: true, onclick: () => void (deletePicked(view), view.focus()) }
+			]
+		});
+	}
+	/** Set once the editor is there (see offTheEnd). */
+	let leaveEnd = () => {};
 	const view: EditorView = new EditorView({
 		parent,
 		scrollTo: scroll,
@@ -544,8 +723,14 @@ export function createEditor(
 				EditorView.lineWrapping,
 				// the line being written stays over what floats at the bottom of the note (NotePane, .foot)
 				EditorView.scrollMargins.of(() => ({ bottom: 96 })),
+				steadyScroll,
+				EditorView.updateListener.of((u) => {
+					if (u.docChanged) leaveEnd();
+				}),
+				// before Live's, which puts the ">" of a callout on the lines
+				indentPasted,
 				look.of(lookOf(live)),
-				...(formatMenu ? [tableMenus.of(formatMenu)] : []),
+				...(formatMenu ? [tableMenus.of(formatMenu), blockMenu.of(showBlockMenu)] : []),
 				wrapOnType,
 				dollarsPut,
 				dollarOnType,
@@ -568,6 +753,10 @@ export function createEditor(
 					paste(e, view) {
 						const files = picturesOf(e.clipboardData);
 						if (!view.state.facet(EditorView.editable)) return false;
+						if (pasteBlock(view, e.clipboardData)) {
+							e.preventDefault();
+							return true;
+						}
 						// words copied with a picture of them (from a spreadsheet, a page) are words
 						if (!onPictures || files.length === 0 || e.clipboardData?.getData('text/plain')) return false;
 						e.preventDefault();
@@ -585,8 +774,8 @@ export function createEditor(
 						return true;
 					}
 				})),
-				Prec.highest(keymap.of([{ key: 'Enter', run: leavePrice }, { key: 'Enter', run: exitEmptyList }, { key: 'Backspace', run: deleteDollars }])),
-				keymap.of([...searchKeymap, ...formatKeys, ...markdownKeymap, ...defaultKeymap, ...historyKeymap, indentWithTab]),
+				Prec.highest(keymap.of([{ key: 'Enter', run: lineInCode }, { key: 'Enter', run: leavePrice }, { key: 'Enter', run: lineInQuote, shift: (v) => lineInQuote(v, false) }, { key: 'Enter', run: exitEmptyList }, { key: 'Enter', run: continueLetters }, { key: 'Backspace', run: deleteDollars }, { key: 'Backspace', run: deleteLetter }])),
+				keymap.of([...searchKeymap, ...formatKeys, ...markdownKeymap, ...defaultKeymap, ...atTheEdge, ...historyKeymap, { key: 'Tab', run: (v) => indentLines(v, true), shift: (v) => indentLines(v, false) }]),
 				placeholder(hint),
 				theme,
 				EditorView.contentAttributes.of({ 'aria-label': 'Note text', spellcheck: 'true' }),
@@ -637,15 +826,45 @@ export function createEditor(
 		});
 	}
 	/*
-	 * A page scrolled to its very end is kept there by CodeMirror as the text grows, for logs and the like: under a last
-	 * line with room below, each new line would push the ones being read out of the top. It stops a hair before.
+	 * A page at its very end is kept there by CodeMirror as the text grows, for logs and the like: under a last line with
+	 * room below, each new line would push the ones being read out of the top. A few pixels more under it, and it isn't at
+	 * its end: they are put there as something is about to change, so nothing moves, and taken away once the end is far.
+	 * Never while the page is only scrolled: pulled back at each turn of the wheel, the end of a note trembled.
 	 */
+	const padding = parseFloat(getComputedStyle(scrollBox()).paddingBottom) || 0;
+	let room = 0;
+	let atEnd = false;
+	const fromEnd = () => {
+		const box = scrollBox();
+		return box.scrollHeight - box.clientHeight - box.scrollTop;
+	};
+	function setRoom(px: number) {
+		room = px;
+		scrollBox().style.paddingBottom = px > 0 ? `${padding + px}px` : '';
+	}
 	function offTheEnd() {
 		const box = scrollBox();
-		const end = Math.max(0, box.scrollHeight - box.clientHeight - 5);
-		if (box.scrollTop > end) box.scrollTop = end;
+		const before = fromEnd();
+		if (box.scrollTop <= 0 || before > END) return;
+		if (room < MAX_ROOM) setRoom(room + END + 1);
+		if (fromEnd() <= END) box.scrollTop -= END + 1 - before;
+		// CodeMirror hears at once where the page is
+		box.dispatchEvent(new Event('scroll'));
 	}
-	scrollBox().addEventListener('scroll', offTheEnd, { passive: true });
+	const onScroll = () => {
+		const left = fromEnd();
+		atEnd = scrollBox().scrollTop > 0 && left <= END;
+		if (room > 0 && left > room + 40) setRoom(0);
+	};
+	// before CodeMirror's own, which measures the page
+	scrollBox().addEventListener('scroll', onScroll, { capture: true, passive: true });
+	const CHANGES = ['keydown', 'beforeinput', 'paste', 'drop', 'pointerdown'];
+	for (const type of CHANGES) scrollBox().addEventListener(type, offTheEnd, { capture: true, passive: true });
+	leaveEnd = () => {
+		// a change nobody announced, made by the program: the page is moved by as little as makes CodeMirror look again
+		if (atEnd) scrollBox().scrollTop -= 2;
+		atEnd = false;
+	};
 	scrollBox().addEventListener('scroll', tellPlace, { passive: true });
 	// a keyboard that comes up takes half of the page: the line being written stays in sight
 	let height = 0;
@@ -664,14 +883,17 @@ export function createEditor(
 		destroy: () => {
 			if (telling) cancelAnimationFrame(telling);
 			if (tellingFormat) cancelAnimationFrame(tellingFormat);
-			scrollBox().removeEventListener('scroll', offTheEnd);
 			scrollBox().removeEventListener('scroll', tellPlace);
+			scrollBox().removeEventListener('scroll', onScroll, { capture: true });
+			for (const type of CHANGES) scrollBox().removeEventListener(type, offTheEnd, { capture: true });
+			setRoom(0);
 			resized.disconnect();
 			view.destroy();
 		},
 		focus: () => view.focus(),
 		place,
 		format(command) {
+			offTheEnd();
 			format(view, command);
 			view.focus();
 		},
@@ -689,6 +911,7 @@ export function createEditor(
 		edit(next, cursor, focus = true) {
 			const change = difference(view.state.doc.toString(), next);
 			if (change) {
+				offTheEnd();
 				const sel = view.state.selection.main;
 				const moved = (i: number) => (i >= change.to ? i + change.insert.length - (change.to - change.from) : Math.min(i, change.from + change.insert.length));
 				view.dispatch({
@@ -736,6 +959,7 @@ const near = view.posAtCoords({ x: Math.min(Math.max(x, box.left + 1), box.right
 			const length = view.state.doc.length;
 			const f = Math.max(0, Math.min(from, length));
 			const t = Math.max(f, Math.min(to, length));
+			offTheEnd();
 			if (inTable(view.state)) {
 				view.dispatch({ selection: { anchor: f, head: t } });
 				if (writeInCell(view, insert)) return;
@@ -747,6 +971,7 @@ const near = view.posAtCoords({ x: Math.min(Math.max(x, box.left + 1), box.right
 			// only what differs is changed: the cursor, the selection and the scroll stay where the rest of the text is
 			const changes = textChanges(view.state.doc.toString(), next);
 			if (changes.length === 0) return;
+			offTheEnd();
 			view.dispatch({ changes, annotations: [fromElsewhere.of(true), Transaction.addToHistory.of(false)] });
 		}
 	};
