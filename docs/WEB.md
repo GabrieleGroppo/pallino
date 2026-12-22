@@ -91,7 +91,9 @@ fatto, le misure delle soglie, e dove il codice si discosta dal piano, con il pe
   (`settle`), così Ctrl Z, le due schede e la barra di formattazione passano dalla stessa strada del resto della nota.
   Il DOM si aggiorna riga per riga: una modifica altrove non toglie la tastiera alla cella. `inCells` tiene disegnata la
   tabella in cui si scrive (anche tornando con Ctrl Z); *Write as Markdown* la apre come testo. Una tabella con il
-  cursore portato lì dal Markdown resta Markdown.
+  cursore portato lì dal Markdown resta Markdown. Gli spazi in fondo a una cella stanno solo nel suo campo: finché ci si
+  scrive, un aggiornamento dell'editor che non sposta il cursore non glielo tocca (Firefox ne ha uno a ogni tasto, e lo
+  spazio appena scritto si perdeva).
 - **Un tasto non rilegge la nota** (22 dicembre): quando un tasto lascia ogni riga al suo posto (`lineChanges`,
   `ui/notes/live.ts`) e la riga non ha di che aprire o chiudere un blocco (`keepsBlocks`, provata contro la rilettura
   intera), i blocchi restano quelli e si ridisegna solo quello in cui si scrive. Il testo intero si compone una volta
