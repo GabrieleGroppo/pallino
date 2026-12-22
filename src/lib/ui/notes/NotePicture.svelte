@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onDestroy } from 'svelte';
+	import { onDestroy, tick } from 'svelte';
 	import { MIN_PICTURE_WIDTH, pictureName, pictureWidth } from '$lib/logic/notes/noteImages';
 	import Icon from '$lib/ui/components/Icon.svelte';
 	import { notePictures, type PictureState } from './pictures';
@@ -7,13 +7,18 @@
 	/**
 	 * A picture of a note, as wide as the page, in the room its size keeps (known from the account, or 4:3 until it is)
 	 * so that nothing moves when it comes; its caption under it (NotePictures.kt). One not in this browser yet is its
-	 * room until it arrives from Pallino Cloud, asked again every half minute while the note is open.
+	 * room until it arrives from Pallino Cloud, asked again every half minute while the note is open. While the note is
+	 * written its caption is a field, saved as it is typed.
 	 */
-	let { path, caption, width = 100, resize }: {
+	let { path, caption, width = 100, resize, recaption, leaveCaption }: {
 		path: string;
 		caption: string;
 		width?: number;
 		resize?: (width: number) => void;
+		/** The caption as it is now. */
+		recaption?: (caption: string) => void;
+		/** Out of the caption, with the keyboard: to the picture, or [under] it. */
+		leaveCaption?: (under: boolean) => void;
 	} = $props();
 
 	let frame: HTMLDivElement;
@@ -24,6 +29,51 @@
 	export function setWidth(value: number) {
 		drag = null;
 		percent = value;
+	}
+
+	let words = $derived(caption);
+	let writing = $state(false);
+	let field = $state<HTMLTextAreaElement>();
+	/** The caption as it was when it was opened, for Escape. */
+	let before = '';
+
+	export function setCaption(value: string) {
+		words = value;
+	}
+
+	async function writeCaption() {
+		before = words;
+		writing = true;
+		await tick();
+		field?.focus();
+		field?.select();
+	}
+
+	function typed(value: string) {
+		// one line in the text, whatever is pasted
+		words = value.replace(/\s*\n\s*/g, ' ');
+		recaption?.(words);
+	}
+
+	function captionKey(e: KeyboardEvent) {
+		// the page's own keys, and the editor's, aren't for here
+		e.stopPropagation();
+		if (e.isComposing || (e.key !== 'Enter' && e.key !== 'Escape')) return;
+		e.preventDefault();
+		if (e.key === 'Escape' && words !== before) typed(before);
+		writing = false;
+		leaveCaption?.(e.key === 'Enter');
+	}
+
+	/* as tall as its words, where the browser doesn't do it alone (field-sizing) */
+	function fitted(at: HTMLTextAreaElement, _words: string) {
+		const fit = () => {
+			at.style.height = 'auto';
+			at.style.height = `${at.scrollHeight}px`;
+		};
+		if (CSS.supports('field-sizing', 'content')) return {};
+		fit();
+		return { update: fit };
 	}
 
 	function start(e: PointerEvent) {
@@ -102,7 +152,7 @@
 		gone = true;
 		if (retry) clearTimeout(retry);
 	});
-	const label = $derived(caption.trim() || 'Picture');
+	const label = $derived(words.trim() || 'Picture');
 </script>
 
 <figure class="picture">
@@ -123,6 +173,9 @@
 						<span>{percent}%</span>
 					</div>
 				{/if}
+				{#if recaption && !writing && !words.trim()}
+					<button type="button" class="add" onclick={writeCaption}>Add a caption</button>
+				{/if}
 			{:else}
 				<div class="room" style:aspect-ratio={ratio} role="img" aria-label={shown.kind === 'waiting' ? `${label}, on its way` : `${label}, not on this computer`}>
 					<Icon name="fill" size={28} />
@@ -131,7 +184,15 @@
 			{/if}
 		</div>
 	</div>
-	{#if caption.trim()}<figcaption>{caption}</figcaption>{/if}
+	{#if writing}
+		<textarea
+			class="caption" rows="1" aria-label="Caption" placeholder="Write a caption…" spellcheck="true"
+			bind:this={field} use:fitted={words} value={words}
+			oninput={(e) => typed(e.currentTarget.value)} onkeydown={captionKey} onblur={() => (writing = false)}
+		></textarea>
+	{:else if words.trim()}
+		<figcaption>{#if recaption}<button type="button" class="caption" title="Edit the caption" onclick={writeCaption}>{words}</button>{:else}{words}{/if}</figcaption>
+	{/if}
 </figure>
 
 <style>
@@ -148,7 +209,7 @@
 		margin-inline: auto;
 	}
 	:global(.cm-live-picture.selected) .media,
-	.media:focus-within,
+	.media:has(.grip:focus),
 	.media.dragging {
 		border-radius: 12px;
 		outline: 2px solid var(--main);
@@ -222,9 +283,68 @@
 		font-size: 14px;
 		opacity: 0.8;
 	}
-	figcaption {
+	figcaption,
+	.caption {
 		font-size: 0.8em;
 		text-align: center;
 		opacity: 0.85;
+	}
+	.caption {
+		display: block;
+		width: 100%;
+		margin: 0;
+		padding: 0;
+		border: 0;
+		border-radius: 6px;
+		background: none;
+		color: inherit;
+		font-family: inherit;
+		line-height: inherit;
+		white-space: pre-wrap;
+		overflow-wrap: anywhere;
+	}
+	figcaption .caption {
+		font-size: inherit;
+		opacity: 1;
+		cursor: text;
+	}
+	figcaption .caption:hover {
+		background: color-mix(in srgb, currentColor 7%, transparent);
+	}
+	textarea.caption {
+		resize: none;
+		overflow: hidden;
+		field-sizing: content;
+		outline: none;
+		opacity: 1;
+		user-select: text;
+	}
+	textarea.caption::placeholder {
+		color: inherit;
+		opacity: 0.55;
+	}
+	/* over the picture, so that nothing moves when it comes */
+	.add {
+		position: absolute;
+		bottom: 10px;
+		left: 50%;
+		transform: translateX(-50%);
+		max-width: calc(100% - 20px);
+		background: #161616d9;
+		color: white;
+		border: 0;
+		padding: 5px 12px;
+		border-radius: 8px;
+		font: 500 13px/1.4 var(--ui-font);
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		cursor: pointer;
+		transition: opacity 120ms ease;
+	}
+	:global(.cm-live-picture:not(.selected)) .media:not(:hover, :focus-within) .add,
+	.dragging .add {
+		opacity: 0;
+		pointer-events: none;
 	}
 </style>

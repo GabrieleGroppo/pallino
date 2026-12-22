@@ -70,7 +70,7 @@
 				{ label: 'Link', icon: 'link', onclick: () => format({ do: 'link' }) },
 				{ kind: 'rule' },
 				{ label: 'Quote', icon: 'quote', checked: state.line === 'quote', onclick: () => format({ line: 'quote' }) },
-				{ label: 'Callout', icon: 'info', onclick: () => format({ block: 'callout' }) },
+				{ label: state.callout ? 'Remove callout' : 'Callout', icon: 'info', onclick: () => format({ block: 'callout' }) },
 				...(state.listTools ? [{ label: 'Manage list', icon: 'listCheck', onclick: () => format({ do: 'list' }) }] : []),
 				{ kind: 'rule' },
 				{ label: 'Copy', icon: 'copy', hint: 'Ctrl C', onclick: copySelection }

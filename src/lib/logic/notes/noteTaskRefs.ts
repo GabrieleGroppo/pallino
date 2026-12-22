@@ -1,6 +1,7 @@
 import type { TaskId } from '$lib/data/ids';
 import { headingLineRe, quoteLineRe, ruleLineRe, structuredLines } from './markdownBlocks';
 import { imageLineRe } from './noteImages';
+import { letteredLines } from './letteredLists';
 
 /*
  * A task in a note (logic/notes/NoteTaskRefs.kt): a block of its own, never part of a list, written as a line that
@@ -129,12 +130,13 @@ const anyItemRe = /^([ \t]*)(?:[-*+]|\d{1,9}[.)])(?:[ \t]+\[([ xX])\])?[ \t]+(.*
 export function taskLinesIn(body: string, fromLine: number, toLine: number): TaskLine[] {
 	const lines = body.split('\n');
 	const skip = structuredLines(body);
+	const letters = letteredLines(lines);
 	const out: TaskLine[] = [];
 	for (let i = Math.max(0, fromLine); i <= Math.min(toLine, lines.length - 1); i++) {
 		const l = lines[i];
 		if (skip.has(i) || l.trim() === '' || taskRefOf(l) != null) continue;
 		if (headingLineRe.test(l) || ruleLineRe.test(l) || quoteLineRe.test(l) || imageLineRe.test(l)) continue;
-		const item = anyItemRe.exec(l);
+		const item = anyItemRe.exec(letters.has(i) ? l.replace(/[a-z]+(?=[.)])/, '1') : l);
 		if (item) {
 			const words = item[3].trim();
 			if (words !== '') out.push({ line: i, indent: item[1], words, done: (item[2] ?? '').trim() !== '' });

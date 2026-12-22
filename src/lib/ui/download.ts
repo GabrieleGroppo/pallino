@@ -10,3 +10,8 @@ export function download(name: string, data: string | Uint8Array, type = 'applic
 	a.remove();
 	setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
+
+/** What is said of the pictures ([missing]) a saved file goes without. */
+export function withoutPictures(missing: number): string {
+	return missing === 1 ? 'without a picture that couldn’t be downloaded' : `without ${missing} pictures that couldn’t be downloaded`;
+}

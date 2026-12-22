@@ -2,6 +2,7 @@ import { forgetPlaces } from '$lib/ui/notes/notePlace';
 import { forgetModes } from '$lib/ui/notes/noteModes';
 import type { AppContainer } from '$lib/app/AppContainer';
 import { DEFAULT_SETTINGS, type AppSettings } from '$lib/data/settings/AppSettings';
+import { pictureBytes } from '$lib/ui/notes/pictures';
 import type { ImportSummary } from '$lib/data/transfer/TransferRepository';
 import type { Space } from '$lib/data/spaces/Space';
 import { isoDate } from '$lib/logic/time';
@@ -78,8 +79,9 @@ export class ProfileViewModel {
 		return this.app.transfer.importBackup(demo);
 	}
 
-	async exportNotes(format: NoteFormat): Promise<{ name: string; bytes: Uint8Array }> {
-		return { name: `pallino-notes-${format}-${isoDate(this.app.clock.today())}.zip`, bytes: await this.app.transfer.exportNotes(format) };
+	async exportNotes(format: NoteFormat): Promise<{ name: string; bytes: Uint8Array; missing: number }> {
+		const saved = await this.app.transfer.exportNotes(format, (space, file) => pictureBytes(this.app, space, file));
+		return { name: `pallino-notes-${format}-${isoDate(this.app.clock.today())}.zip`, ...saved };
 	}
 
 	async databaseFile(): Promise<Uint8Array> {

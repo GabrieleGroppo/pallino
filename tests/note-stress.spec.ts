@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { start } from './helpers';
+import { pasteIn, start } from './helpers';
 
 /*
  * How writing feels, asked of the editor many times over: a click goes where it is, the arrows go through everything and
@@ -74,7 +74,7 @@ for (const way of ['Live', 'Markdown'] as const) {
 		const errors = watchErrors(page);
 		await open(page);
 		if (way === 'Markdown') await mode(page, 'Markdown');
-		for (const word of ['Some', 'bold', 'marked', 'code', 'second', 'one', 'under', 'three', 'to do', 'done', 'words', 'more', 'let b', 'quote', 'first', 'Part', 'two', 'last', 'underlined', 'struck']) {
+		for (const word of ['Some', 'bold', 'marked', 'code', 'second', 'one', 'under', 'three', 'to do', 'done', 'words', 'more', 'let', 'quote', 'first', 'Part', 'two', 'last', 'underlined', 'struck']) {
 			await page.locator('.write').evaluate((el) => (el.scrollTop = 0));
 			// away from it, its line drawn
 			await page.keyboard.press('Control+Home');
@@ -303,6 +303,8 @@ test.describe('On a phone', () => {
 		await page.keyboard.type('/head');
 		const list = page.locator('.cm-slash');
 		await expect(list).toBeVisible();
+		// for its first frame it is far over the screen: the editor measures it, then puts it in its place
+		await expect.poll(async () => (await list.boundingBox())!.y).toBeGreaterThanOrEqual(0);
 		const box = (await list.boundingBox())!;
 		expect(box.x).toBeGreaterThanOrEqual(0);
 		expect(box.x + box.width).toBeLessThanOrEqual(412);
@@ -436,11 +438,7 @@ for (const lines of [1, 60])
 			await page.keyboard.type(`more ${k}`);
 			await still(`line ${k}`);
 		}
-		await page.locator('.cm-content').evaluate((el) => {
-			const data = new DataTransfer();
-			data.setData('text/plain', '\none\ntwo\nthree\nfour');
-			el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
-		});
+		await pasteIn(page, { 'text/plain': '\none\ntwo\nthree\nfour' });
 		await still('pasted');
 		expect(errors).toEqual([]);
 	});

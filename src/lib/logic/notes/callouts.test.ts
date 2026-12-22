@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { calloutLook, calloutTitle, quoteLine } from './callouts';
-import { parseBlocks } from './markdownBlocks';
+import { calloutLook, calloutTitle } from './callouts';
+import { noteReferences, parseBlocks } from './markdownBlocks';
+import { drawBlock } from './preview';
 
 describe('callouts', () => {
 	it('keeps text typed after leaving a callout outside it in preview and print', () => {
@@ -30,10 +31,12 @@ describe('callouts', () => {
 		expect(calloutTitle(custom.callout!)).toBe('To do');
 	});
 
-	it('show the items of a quote with their dot, not a to-do', () => {
-		expect(quoteLine('- milk')).toBe('• milk');
-		expect(quoteLine('  * eggs')).toBe('  • eggs');
-		expect(quoteLine('- [ ] a to-do')).toBe('- [ ] a to-do');
-		expect(quoteLine('-5 degrees')).toBe('-5 degrees');
+	it('keep what is quoted in them, and what comes after it', () => {
+		const [tip, end] = parseBlocks('> [!TIP] T\n> a\n> > b\n> > > c\n> ```\n> d\n> ```\n\nEnd');
+		expect(tip).toMatchObject({ kind: 'Quote', callout: { kind: 'TIP' }, text: 'a\n> b\n> > c\n```\nd\n```' });
+		expect(end).toMatchObject({ kind: 'Paragraph', text: 'End' });
+		// a card shows its words
+		expect(drawBlock(tip, noteReferences(tip.text)).lines!.slice(0, 3).map((l) => l.map((x) => x.text).join(''))).toEqual(['a', 'b', 'c']);
+		expect(parseBlocks('> a\n> > b\n> c\n\n> d').map((b) => [b.text, b.level, !!b.joined])).toEqual([['a', 0, false], ['b', 1, true], ['c', 0, true], ['d', 0, false]]);
 	});
 });

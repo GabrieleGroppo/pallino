@@ -57,13 +57,14 @@
 			{ label: 'To-do list', icon: 'checkbox', hint: '- [ ]', command: { line: 'todo' }, on: now.line === 'todo' },
 			{ label: 'Bulleted list', icon: 'lists', hint: '-', command: { line: 'bullet' }, on: now.line === 'bullet' },
 			{ label: 'Numbered list', icon: 'numbers', hint: '1.', command: { line: 'number' }, on: now.line === 'number' },
+			{ label: 'Lettered list', icon: 'letters', hint: 'a.', command: { line: 'letter' }, on: now.line === 'letter' },
 			{ label: 'Further in', icon: 'indent', hint: 'Tab', command: { do: 'indent' } },
 			{ label: 'Further out', icon: 'outdent', hint: 'Shift Tab', command: { do: 'outdent' } },
 			...(now.listTools ? [{ label: 'Manage list', icon: 'listCheck', divider: true, command: { do: 'list' as const } }] : [])
 		],
 		marks: [styleChoice('highlight'), styleChoice('underline'), styleChoice('strike'), styleChoice('code')],
 		more: [
-			{ label: 'Callout', icon: 'info', hint: '> [!NOTE]', command: { block: 'callout' } },
+			{ label: now.callout ? 'Remove callout' : 'Callout', icon: 'info', hint: '> [!NOTE]', command: { block: 'callout' }, on: now.callout },
 			{ label: 'Quote', icon: 'quote', hint: '>', command: { line: 'quote' }, on: now.line === 'quote' },
 			{ label: 'Line', icon: 'rule', hint: '---', command: { block: 'rule' } },
 			{ label: 'Table', icon: 'table', command: { block: 'table' } },
@@ -80,7 +81,7 @@
 	});
 	const lit = $derived({
 		heading: now.line === 'h1' || now.line === 'h2' || now.line === 'h3',
-		lists: now.line === 'todo' || now.line === 'bullet' || now.line === 'number',
+		lists: now.line === 'todo' || now.line === 'bullet' || now.line === 'number' || now.line === 'letter',
 		marks: mark('highlight') || mark('underline') || mark('strike') || mark('code'),
 		more: false
 	});

@@ -27,9 +27,18 @@
 - Nell’editor delle note il tasto destro su testo selezionato o su una parola apre il menu di formattazione (evidenziazione, stili, link, citazione, callout, copia).
 - In Live puoi ridimensionare ogni immagine con la maniglia destra o le frecce. Un doppio clic ripristina la larghezza piena.
 - In Notes, *All projects* di uno spazio mostra *Loose* e i progetti come cartelle, con il numero di note e i primi titoli. Dal menu ⋯ scegli **Show all notes** o **Show as folders**.
+- I blocchi di codice di una nota hanno i colori del loro linguaggio (`kotlin`, `python`, `sql`, `js`…): mentre scrivi, a nota bloccata, in Markdown, nei callout e in stampa.
+- Il codice incollato in un blocco mantiene l’indentazione. Copiato da VS Code, diventa da solo un blocco di codice nel suo linguaggio; **Ctrl Shift V** lo incolla come testo.
+- Nel codice **Tab** aggiunge un rientro come quelli già nel blocco, o una tabulazione se è il primo (spazi in Python e YAML). **Invio** mantiene il rientro della riga, anche nei callout.
+- La didascalia di un’immagine si scrive sotto l’immagine, con *Add a caption*, ed è Markdown standard: `![didascalia](img/…)`.
+- Un’immagine può stare sotto una voce di un elenco: aggiunta mentre scrivi la voce ci va da sola, **Tab** e **Shift Tab** la spostano.
+- Elenchi con le lettere: `a.` o `a)` all’inizio di una riga, *Lettered list* nella barra o in **/**. **Invio** continua con la lettera dopo, e le lettere si aggiornano come i numeri.
+- Una nota con immagini si salva in uno zip con le sue immagini nella cartella `img`, collegate dal Markdown; le immagini che questo computer non ha vengono scaricate da Pallino Cloud. Vale anche per l’export di tutte le note.
+- Un clic sulla maniglia di un blocco lo seleziona, con il contorno come un’immagine, e apre il suo menu: *Callout* o *Remove callout*, *Copy*, *Delete*. **Esc** lascia il blocco, **Invio** scrive alla sua fine.
 
 ### Changed
 
+- Una citazione (`>`) contiene solo testo formattato: grassetto, corsivo, codice in linea, link e formule nella riga. Titoli, elenchi, tabelle e blocchi di codice o di formule vanno fuori: dalla barra, da **/** e incollandoli finiscono sotto la citazione, oppure la riga smette di essere una citazione. I callout li contengono ancora.
 - In Live, mentre scrivi un blocco formula vedi solo il suo sorgente; la formula compare al suo posto quando ne esci, senza più l’anteprima sotto.
 - La barra laterale, il selettore degli spazi e il menu laterale del telefono lasciano il posto alla barra del percorso e alle cartelle. **S** apre *Spaces*, dove ogni spazio si apre, si modifica e si elimina.
 - *Spaces* è un elenco da riordinare: trascina la maniglia a destra di uno spazio, o usa **↑** e **↓** su di lei. La scheda di uno spazio non ha più le frecce su e giù.
@@ -67,6 +76,16 @@
 
 ### Fixed
 
+- Una citazione lunga ha una sola linea accanto a tutte le sue righe, e il testo che va a capo resta al suo interno. Anche fra una riga e l’altra la linea non si interrompe più.
+- Nel PDF di una nota una citazione dentro un callout non lo interrompe più, e quello che la segue resta nel callout; la linea di una citazione continua accanto a quella che contiene.
+- **Alt ↓** sull’ultima riga di una nota, e **Alt ↑** sulla prima, non fanno più scorrere via la pagina.
+- In un callout i numeri e le lettere scritti in un blocco di codice o in una formula restano come sono, senza più essere rinumerati.
+- In una citazione **Shift Invio** e il testo incollato su più righe continuano la citazione, invece di uscirne.
+- Togliere un callout toglie anche `[!NOTE]`: un titolo scritto da te resta come riga di testo. Vale per *Remove callout*, *Quote* e *Text*, dal testo selezionato o con il cursore nel callout. Un titolo o un elenco chiesti in un callout non toccano più la sua prima riga.
+- Scorrendo una nota con blocchi di codice, soprattutto in fondo alla pagina, il testo non trema e non salta più.
+- Nei callout funzionano anche codice, elenchi rientrati, tabelle e formule, e **/** e la barra mettono i blocchi dentro il callout invece che sotto.
+- In un callout o in una citazione **Tab** e **Shift Tab** spostano il testo e non più il `>`; mentre scrivi, tutti i `>` stanno sul bordo sinistro, anche accanto al codice.
+- A nota bloccata il testo resta fermo quando scorrendo compaiono callout e immagini.
 - Se scrivi la stessa nota in due schede, o mentre arriva una modifica dalla sincronizzazione, restano le parole di entrambe. Prima l’ultima a salvare cancellava l’altra.
 - Scrivere in una nota lunga è fluido come in una breve: un tasto non fa più rileggere tutta la nota.
 - Nelle note **Ctrl Z** torna indietro di almeno mille passi, invece di cento.

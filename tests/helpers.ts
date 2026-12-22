@@ -101,3 +101,62 @@ export async function markdownMode(page: Page) {
 export async function showTasksAs(page: Page, view: 'List' | 'Board' | 'Calendar' | 'Timeline') {
 	await page.getByRole('group', { name: 'Task view' }).getByRole('button', { name: view }).click();
 }
+
+/** A new start with one note, "Field notes", with [body] under its title, open to be written in. */
+export async function openNewNote(page: Page, body: string) {
+	await start(page, false);
+	const add = page.getByRole('dialog', { name: 'Add' });
+	await expect(async () => {
+		if (!(await add.isVisible())) await page.keyboard.press('n');
+		await expect(add).toBeVisible({ timeout: 1_000 });
+	}).toPass();
+	await add.getByRole('radio', { name: 'Note' }).click();
+	await add.getByRole('textbox', { name: 'Note text' }).fill('Field notes\n\n' + body);
+	await add.getByRole('button', { name: 'Save' }).click();
+	await expect(page.getByRole('article', { name: 'Field notes' })).toBeVisible();
+	await unlockNote(page);
+}
+
+interface EditorView {
+	state: { doc: { toString(): string; length: number } };
+	focus(): void;
+	dispatch(spec: object): void;
+}
+type EditorDom = HTMLElement & { cmTile: { root: { view: EditorView } } };
+
+/** The open note's text as it is written, pictures' hashes as "#" and a letter: "a" for the first. */
+export async function noteText(page: Page): Promise<string> {
+	const text = await page.locator('.cm-content').evaluate((el) => (el as EditorDom).cmTile.root.view.state.doc.toString());
+	const seen: string[] = [];
+	return text.replace(/[0-9a-f]{64}/g, (h) => {
+		if (!seen.includes(h)) seen.push(h);
+		return '#' + String.fromCharCode(97 + seen.indexOf(h));
+	});
+}
+
+/** The open note's text is [text], with the cursor where it has "¦" (its end without one), as if it had been written. */
+export async function setNote(page: Page, text: string) {
+	const at = text.indexOf('¦');
+	const doc = at < 0 ? text : text.slice(0, at) + text.slice(at + 1);
+	await page.locator('.cm-content').evaluate(
+		(el, [doc, at]) => {
+			const { view } = (el as EditorDom).cmTile.root;
+			view.focus();
+			view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: doc }, selection: { anchor: at } });
+		},
+		[doc, at < 0 ? doc.length : at] as const
+	);
+}
+
+/** Pastes in the note's editor what another program copied: the text by its type ("text/plain"), or a PNG picture. */
+export async function pasteIn(page: Page, copied: Record<string, string>, png?: number[]) {
+	await page.locator('.cm-content').evaluate((el, [copied, png]) => {
+		const clipboardData = new DataTransfer();
+		for (const [type, text] of Object.entries(copied)) clipboardData.setData(type, text);
+		if (png) clipboardData.items.add(new File([new Uint8Array(png)], 'p.png', { type: 'image/png' }));
+		const paste = new ClipboardEvent('paste', { bubbles: true, cancelable: true });
+		// given to the event as it is made, Firefox leaves it out
+		Object.defineProperty(paste, 'clipboardData', { value: clipboardData });
+		el.dispatchEvent(paste);
+	}, [copied, png] as const);
+}

@@ -105,6 +105,37 @@ fatto, le misure delle soglie, e dove il codice si discosta dal piano, con il pe
   mai sopra un testo che non si è letto, per quante volte cambi nel frattempo.
 - **Tidy Markdown** (22 dicembre): `data/ai/TidyNote.ts` manda il testo della nota al servizio scelto in Profile;
   `logic/notes/tidyMarkdown.ts` accetta la risposta solo se parole, formule e codice sono gli stessi.
+- **Il codice con i suoi colori** (22 dicembre): `ui/notes/codeLanguages.ts` dice i linguaggi, `codeLook.ts` li colora
+  (i parser di Lezer, letti quando serve la prima volta), con le stesse tinte nell'editor, in ciò che è disegnato intero
+  e in stampa. In un blocco si colora solo la parte in vista. `logic/notes/pasteCode.ts` tiene i rientri di ciò che si
+  incolla in un blocco, e fa un blocco di ciò che arriva da VS Code.
+- **I rientri** (22 dicembre): `ui/notes/indent.ts` ha Tab, Shift Tab e Invio dentro il codice. In una citazione o in un
+  callout si sposta ciò che segue il `>` (i comandi di CodeMirror mettevano gli spazi prima, e il `>` si staccava dal
+  bordo); un passo è come quelli già nel blocco, o una tabulazione se è il primo (spazi in Python, YAML e Haskell).
+  Ogni riga di codice in un callout ha il suo `>` nel testo, come vuole il Markdown standard: senza, Obsidian e
+  GitHub chiuderebbero il callout alla prima riga.
+- **Un blocco selezionato** (22 dicembre): un clic sulla maniglia, senza trascinare, seleziona il testo del blocco
+  (`ui/notes/blockPick.ts`), che resta disegnato com'è, con il contorno delle immagini, e apre il suo menu. Il contorno
+  è sopra il testo e non cambia le righe. `logic/notes/calloutOff.ts` dice quali callout tocca una selezione e cosa se ne
+  va quando si tolgono: i `>` e `[!NOTE]`, non le parole.
+- **Le citazioni** (22 dicembre): una citazione (`>` senza `[!…]`) contiene parole con i loro stili, e nessun blocco, come
+  già nella stampa (`parseBlocks`): `# `, `- ` e le recinzioni lì dentro sono testo, e i numeri non si rinumerano. La sua
+  linea è lo sfondo delle righe (`decorateQuote`, `live.ts`), quindi segue quelle che vanno a capo; il `>` che si vede
+  mentre si scrive sta fra la linea e le parole, largo quanto il loro rientro, e niente si sposta. `outOfQuote`
+  (`format.ts`) mette i blocchi sotto. In un callout i blocchi restano, in una citazione dentro il callout no. Una riga
+  sotto una citazione, senza il suo `>`, in Live è fuori; in stampa ne fa parte, come nel Markdown standard.
+- **La pagina ferma mentre scorre** (22 dicembre): a scorrere è la pagina della nota, non l'editor, e lì CodeMirror tiene
+  ferme le parole solo con il fuoco o dopo la rotella sul testo; `ui/notes/steady.ts` glielo dice a ogni scorrimento.
+  Una pagina alla sua fine resterebbe attaccata al fondo mentre il testo cresce: un attimo prima di una modifica le si
+  aggiungono pochi pixel sotto (`offTheEnd`, `codemirror.ts`), mai mentre si scorre. Prima la si tirava indietro a ogni
+  giro di rotella, e il fondo di una nota tremava. Un callout è disegnato intero in un colpo solo (`flushSync`).
+- **Elenchi con le lettere** (22 dicembre): `logic/notes/letteredLists.ts`. `a.` o `a)` è una voce solo in un elenco che
+  parte da `a`: `e. g.` in mezzo a una frase resta com'è.
+- **Didascalie e immagini rientrate** (22 dicembre): la didascalia è il testo di `![…](img/…)`; una larghezza scelta resta
+  in un commento sulla stessa riga. `logic/notes/pictureIndent.ts` mette un'immagine sotto la voce in cui si scrive.
+- **Una nota si salva con le sue immagini** (22 dicembre): `data/transfer/NoteBundle.ts` fa lo zip, il `.md` con accanto
+  `img/`, collegate con riferimenti Markdown relativi, come l'export di Notion e una cartella di Obsidian. Il commento
+  della larghezza non va nell'export. Quelle che qui non ci sono si chiedono all'account; se una manca, lo si dice.
 - **Immagini delle note** (23 novembre): una riga `![parole](img/<sha256>.webp)` è un'immagine larga quanto la pagina,
   nello spazio che la sua misura tiene, con le parole sotto. Il browser tiene quelle che ha (Cache Storage); quelle che
   non ha si chiedono allo spazio della nota su Pallino Cloud, si mostrano solo se i byte sono quelli che il nome dice,
@@ -868,6 +899,8 @@ prima e dopo il lavoro sulle note senza testo; tre esecuzioni per condizione, va
 - **Timeline**: sul telefono (0.18, 0.19) è una schermata sua, con tutti gli spazi; qui, su richiesta, è una vista di
   Tasks accanto alla lista e alla board, e segue lo spazio o il progetto scelto. Sul computer, per ora, al suo posto c'è
   il **calendario** (mese e settimana), che sul telefono non c'è.
+- **Elenchi con le lettere, immagini rientrate** (22 dicembre): il testo è Markdown che il telefono legge e tiene com'è,
+  ma finché non li disegna anche lui possono comparirvi come righe di testo.
 - **Firefox**: la configurazione di Playwright lo prova in CI; in questo contenitore c'è solo Chromium, quindi le
   misure sopra sono di Chromium.
 
