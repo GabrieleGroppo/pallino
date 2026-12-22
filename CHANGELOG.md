@@ -41,6 +41,11 @@ Tests, docs, refactors and CI get no line.
 - The web editor no longer stops showing the Markdown marks of the paragraph being written.
 - In a note scrolled to its end new lines no longer push the text up, and the first change no longer moves it down.
 
+### Security
+
+- Built with Go 1.27.5, which closes seven vulnerabilities of its standard library, five of them within reach of this
+  server (`net/http` and `encoding/json`), and with `golang.org/x/crypto` 0.61.0.
+
 ## [0.20.0] - 2026-12-21
 
 ### Added
