@@ -28,7 +28,7 @@
 	const selected = $derived(s.spaces[index]);
 	$effect(() => {
 		// If a space is deleted here or on another device, return to its parent folder.
-		if (asked && s.loaded && !selected) void goto(spacesHref(), { replaceState: true });
+		if (asked && s.loaded && !selected) void goto(spacesHref(), { replace: true });
 	});
 
 	const sharedOf = (id: SpaceId) => s.shared.find((x) => x.spaceId === id) ?? null;

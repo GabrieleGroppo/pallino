@@ -164,8 +164,8 @@ fatto, le misure delle soglie, e dove il codice si discosta dal piano, con il pe
   nascosto, con una CSP sua che ammette quello script (per impronta) e nessuna rete, e ciò che ne esce si mostra come
   immagine (`<img>`), mai come HTML. L'iframe è `srcdoc`, perché pallino-cloud manda `X-Frame-Options: DENY`; lo script
   ci entra come testo e non con un indirizzo, perché in Firefox la CSP ereditata rifiuta l'indirizzo quando risponde il
-  service worker: per questo la sua impronta è anche in `svelte.config.js`. Per aggiornare Mermaid: il file, il suo
-  nome in `ui/notes/diagrams.ts`, l'impronta in `logic/notes/diagrams.ts` e in `svelte.config.js`, con l'app Android.
+  service worker: per questo la sua impronta è anche in `vite.config.ts`. Per aggiornare Mermaid: il file, il suo
+  nome in `ui/notes/diagrams.ts`, l'impronta in `logic/notes/diagrams.ts` e in `vite.config.ts`, con l'app Android.
 - **Ciò che il telefono aveva di nuovo** (25 novembre, dal `dev` Android `678e5dd` e dal branch `feature/daily-timeline`
   `db4a00a`): ogni modulo è il port di quello Kotlin, con i casi dei suoi test.
   - **Low colour di suo**: `lowColour` manca = sì, come su Android; nel Profilo l'interruttore è *High colour*. Chi usava già

@@ -25,7 +25,7 @@
 	const search = useSearch({
 		query: () => query,
 		onresults: () => (scroller.scrollTop = 0),
-		onleave: () => goto(asked ? `/search?q=${encodeURIComponent(query.trim())}` : '/search', { replaceState: true, keepFocus: true, noScroll: true })
+		onleave: () => goto(asked ? `/search?q=${encodeURIComponent(query.trim())}` : '/search', { replace: true, reset: false })
 	});
 	const { results, hits, recent, spaces, spaceChoice } = $derived(search);
 	const taskHits = $derived(hits.filter((h) => h.kind === 'task'));

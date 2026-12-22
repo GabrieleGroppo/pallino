@@ -9,7 +9,7 @@ export const DIAGRAM_LANGUAGE = 'mermaid';
 
 /**
  * What the engine is (static/diagrams, Mermaid 11.17.2, the phone's file): the app's Content Security Policy
- * (svelte.config.js) and its frame's let this script run, and no other.
+ * (vite.config.ts) and its frame's let this script run, and no other.
  */
 export const ENGINE_SHA256 = 'sha256-WB7X10vZBI0OOpE2OSfXLvIpQtdyJUayf3zCnjU5Drg=';
 

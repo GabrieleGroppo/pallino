@@ -1,7 +1,6 @@
-/// <reference types="@sveltejs/kit" />
-/// <reference no-default-lib="true"/>
-/// <reference lib="esnext" />
-/// <reference lib="webworker" />
+import { version } from '$app/env';
+import { immutable } from '$app/manifest';
+import revisions from 'virtual:static-revisions';
 import { cleanupOutdatedCaches, createHandlerBoundToURL, precacheAndRoute } from 'workbox-precaching';
 import { NavigationRoute, registerRoute } from 'workbox-routing';
 
@@ -13,7 +12,15 @@ import { NavigationRoute, registerRoute } from 'workbox-routing';
 
 declare const self: ServiceWorkerGlobalScope;
 
-precacheAndRoute(self.__WB_MANIFEST);
+/** What the app opens from: its code, styles, fonts and WebAssembly, the icons and Mermaid; not the licences' texts. */
+const KEPT = /\.(js|css|html|ico|png|svg|woff2|wasm|webmanifest)$/;
+
+precacheAndRoute([
+	// a built file's name has its content's hash: one already here is never asked for again
+	...immutable.filter((f) => KEPT.test(f.path)).map((f) => ({ url: `/${f.path}`, revision: null })),
+	...Object.entries(revisions).filter(([path]) => KEPT.test(path)).map(([path, revision]) => ({ url: `/${path}`, revision })),
+	{ url: '/index.html', revision: version }
+]);
 // the cache of an earlier version, where the Kotlin/JS core was optional and cached apart
 self.addEventListener('activate', (event) => {
 	event.waitUntil(caches.delete('pallino-optional-cores'));

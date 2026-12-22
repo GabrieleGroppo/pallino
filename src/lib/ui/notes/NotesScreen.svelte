@@ -65,20 +65,20 @@
 	const s = $derived(vm.uiState);
 
 	function setParam(key: string, value: string | null) {
-		const url = new URL(page.url);
+		const url = new URL(page.url.href);
 		if (value == null) url.searchParams.delete(key);
 		else url.searchParams.set(key, value);
-		void goto(url.pathname + url.search, { replaceState: true, keepFocus: true, noScroll: true });
+		void goto(url.pathname + url.search, { replace: true, reset: false });
 	}
 	const ANY_TAG = '\u0000';
 
 	/** The checklist filter. */
 	function setContent(content: NoteContent) {
-		const url = new URL(page.url);
+		const url = new URL(page.url.href);
 		url.searchParams.delete('open');
 		if (content === 'Any') url.searchParams.delete('content');
 		else url.searchParams.set('content', content);
-		void goto(url.pathname + url.search, { replaceState: true, keepFocus: true, noScroll: true });
+		void goto(url.pathname + url.search, { replace: true, reset: false });
 	}
 
 	// ---- the filters kept: Notes' own, the archive and the templates have none ----
@@ -86,12 +86,12 @@
 
 	/** Shows what [f] lets through, in the space and the project shown. */
 	function applyFilters(f: NoteFilters) {
-		const url = new URL(page.url);
+		const url = new URL(page.url.href);
 		const put = (key: string, value: string | null) => (value == null ? url.searchParams.delete(key) : url.searchParams.set(key, value));
 		put('tag', f.tag);
 		put('open', null);
 		put('content', f.content === 'Any' ? null : f.content);
-		void goto(url.pathname + url.search, { replaceState: true, keepFocus: true, noScroll: true });
+		void goto(url.pathname + url.search, { replace: true, reset: false });
 	}
 	// what is kept isn't the project: with nothing else chosen there is nothing to keep, and one kept isn't kept again
 	const canKeep = $derived(keeps && s.applied == null && anyBesidesProject(s.filters));
@@ -542,7 +542,7 @@
 	<div class="sheet" style={s.space ? `${spaceStyle(s.space)};--pick:var(--main);--on-pick:#fff` : undefined}>
 		<header>
 			<h2>Filters</h2>
-			<button class="reset" onclick={() => goto(sectionHref('notes', scope, keep), { replaceState: true })}>Reset</button>
+			<button class="reset" onclick={() => goto(sectionHref('notes', scope, keep), { replace: true })}>Reset</button>
 		</header>
 		{#if !scope.project}
 			<Choices
@@ -556,7 +556,7 @@
 				onpick={(v) => {
 					if (v === 'none') setParam('noProject', '1');
 					else if (v === '') setParam('noProject', null);
-					else void goto(sectionHref('notes', { space: s.projects.get(v)?.space ?? s.space?.id ?? null, project: v as never }, keep), { replaceState: true });
+					else void goto(sectionHref('notes', { space: s.projects.get(v)?.space ?? s.space?.id ?? null, project: v as never }, keep), { replace: true });
 				}}
 			/>
 		{/if}

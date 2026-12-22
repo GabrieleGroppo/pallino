@@ -1,6 +1,9 @@
-import { realpathSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { readdirSync, readFileSync, realpathSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import adapter from '@sveltejs/adapter-static';
 import { sveltekit } from '@sveltejs/kit/vite';
-import { SvelteKitPWA } from '@vite-pwa/sveltekit';
 import type { Plugin } from 'vite';
 import { defineConfig } from 'vitest/config';
 
@@ -24,9 +27,29 @@ const coreChunk: Plugin = {
 	name: 'kotlin-core-chunk',
 	apply: 'build',
 	outputOptions(output) {
-		const pattern = output.chunkFileNames;
-		if (typeof pattern !== 'string' || !pattern.endsWith('/chunks/[hash].js')) return;
-		output.chunkFileNames = (chunk) => (chunk.name === 'kotlinCore' ? pattern.replace('[hash]', '[name].[hash]') : pattern);
+		const names = output.chunkFileNames;
+		output.chunkFileNames = (chunk) => {
+			const pattern = typeof names === 'function' ? names(chunk) : (names ?? 'chunks/[hash].js');
+			return chunk.name === 'kotlinCore' && pattern.endsWith('/chunks/[hash].js') ? pattern.replace('[hash]', '[name].[hash]') : pattern;
+		};
+	}
+};
+
+/**
+ * What is in static/, each file with a hash of what it holds: the service worker (src/service-worker) downloads one
+ * again only when it has changed (Mermaid alone is 3.5 MB), and not with every version of the app.
+ */
+const staticRevisions: Plugin = {
+	name: 'static-revisions',
+	resolveId: (id) => (id === 'virtual:static-revisions' ? '\0static-revisions' : null),
+	load(id) {
+		if (id !== '\0static-revisions') return null;
+		const files = readdirSync('static', { recursive: true, withFileTypes: true }).filter((f) => f.isFile() && !f.name.startsWith('.'));
+		const revisions = files.map((f) => {
+			const path = join(f.parentPath, f.name);
+			return [path.replaceAll('\\', '/').replace(/^static\//, ''), createHash('sha256').update(readFileSync(path)).digest('hex').slice(0, 16)];
+		});
+		return `export default ${JSON.stringify(Object.fromEntries(revisions.sort()))}`;
 	}
 };
 
@@ -34,50 +57,39 @@ export default defineConfig({
 	plugins: [
 		katexWoff2Only,
 		coreChunk,
-		sveltekit(),
-		SvelteKitPWA({
-			// our own service worker (src/service-worker.ts): app cache now, push and notification clicks later
-			strategies: 'injectManifest',
-			srcDir: 'src',
-			filename: 'service-worker.ts',
-			registerType: 'prompt',
-			injectRegister: false,
-			// from the root, whatever page registers it: SvelteKit's relative paths would make it
-			// "./service-worker.js", which on /note/<id> is /note/service-worker.js (the app's HTML)
-			base: '/',
-			buildBase: '/',
-			scope: '/',
-			manifest: {
-				name: 'Pallino',
-				short_name: 'Pallino',
-				description: 'Tasks and notes, on your computer, offline.',
-				lang: 'en',
-				// the app opens where it was last (routes/+page.ts)
-				start_url: '/',
-				scope: '/',
-				display: 'standalone',
-				background_color: '#2A2A33',
-				theme_color: '#2A2A33',
-				icons: [
-					{ src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' },
-					{ src: '/icons/icon-512.png', sizes: '512x512', type: 'image/png' },
-					{ src: '/icons/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' }
-				],
-				shortcuts: [
-					{ name: 'Tasks', url: '/tasks' },
-					{ name: 'Notes', url: '/notes' },
-					{ name: 'Add', url: '/tasks?add=1' }
-				]
-			},
-			injectManifest: {
-				globPatterns: ['client/**/*.{js,css,html,ico,png,svg,woff2,wasm,webmanifest}'],
-				// SQLite's WebAssembly is about 1 MB: it is cached too, so the app opens offline
-				maximumFileSizeToCacheInBytes: 4 * 1024 * 1024
-			},
-			kit: { adapterFallback: 'index.html', spa: true },
-			devOptions: { enabled: false }
+		staticRevisions,
+		/*
+		 * A single-page app (no server rendering): the build is static files, with index.html as the fallback for every
+		 * route, so the Go server (pallino-cloud) can embed it with //go:embed and serve it next to /v1.
+		 *
+		 * CSP: what the plan asks (docs/WEB.md): only our own scripts, plus 'wasm-unsafe-eval' to compile SQLite's
+		 * WebAssembly. Styles need 'unsafe-inline' (CodeMirror and Svelte set style attributes); images may come from the
+		 * web (a picture linked in a note). In production the Go server sends the same policy as a header. The hash is
+		 * Mermaid's, which draws the notes' diagrams in a frame that inherits this policy (src/lib/ui/notes/diagrams.ts).
+		 */
+		sveltekit({
+			adapter: adapter({ fallback: 'index.html', precompress: false, strict: true }),
+			// registered by the app itself, which asks before a new version takes over (UpdatePrompt.svelte)
+			serviceWorker: { register: false },
+			csp: {
+				mode: 'hash',
+				directives: {
+					'default-src': ['self'],
+					'script-src': ['self', 'wasm-unsafe-eval', 'sha256-WB7X10vZBI0OOpE2OSfXLvIpQtdyJUayf3zCnjU5Drg='],
+					'worker-src': ['self'],
+					'style-src': ['self', 'unsafe-inline'],
+					'img-src': ['self', 'data:', 'blob:', 'https:'],
+					'font-src': ['self'],
+					'connect-src': ['self', 'https://generativelanguage.googleapis.com', 'https://api.mistral.ai'],
+					'manifest-src': ['self'],
+					'object-src': ['none'],
+					'base-uri': ['self'],
+					'form-action': ['self']
+				}
+			}
 		})
 	],
+	resolve: { alias: { $lib: fileURLToPath(new URL('src/lib', import.meta.url)) } },
 	worker: { format: 'es' },
 	optimizeDeps: { exclude: ['@sqlite.org/sqlite-wasm'] },
 	build: {
