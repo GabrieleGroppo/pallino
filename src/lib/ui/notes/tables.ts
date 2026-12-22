@@ -545,11 +545,16 @@ class Cells {
 	/** After each change: the cell the cursor is in is open, and no other. */
 	after(u: ViewUpdate) {
 		if (this.mine) this.open?.box.place();
-		else if (u.docChanged || u.selectionSet || u.viewportChanged || u.focusChanged || u.transactions.length > 0) this.settle(u.transactions.some((t) => t.scrollIntoView));
+		else if (u.docChanged || u.selectionSet || u.viewportChanged || u.focusChanged || u.transactions.length > 0) {
+			this.settle(u.transactions.some((t) => t.scrollIntoView), false, u.transactions.some((t) => t.selection != null));
+		}
 	}
 
-	/** The keyboard goes with the cursor: in the cell it is in, or back in the text. [force]: wherever it is now. */
-	settle(scroll = false, force = false) {
+	/**
+	 * The keyboard goes with the cursor: in the cell it is in, or back in the text. [force]: wherever it is now. [told]:
+	 * the editor has just been told where its cursor is; otherwise a text field being written in knows better.
+	 */
+	settle(scroll = false, force = false, told = true) {
 		const { view, open } = this;
 		if (this.ended) return;
 		const active = (view.root as Document).activeElement;
@@ -559,7 +564,7 @@ class Cells {
 		if (here && (writing || view.hasFocus || force || (open && menu))) {
 			const box = this.boxAt(here.table);
 			const cell = box?.cell(here.r, here.c);
-			if (box && cell) return this.show(box, cell, here, scroll, writing || view.hasFocus || force);
+			if (box && cell) return this.show(box, cell, here, scroll, writing || view.hasFocus || force, told);
 		}
 		if (!open) return;
 		this.close();
@@ -579,7 +584,7 @@ class Cells {
 		return doc.line(doc.lineAt(table.from).number + lineOfRow(r));
 	}
 
-	private show(box: TableBox, cell: HTMLTableCellElement, here: Here, scroll: boolean, focus: boolean) {
+	private show(box: TableBox, cell: HTMLTableCellElement, here: Here, scroll: boolean, focus: boolean, told: boolean) {
 		const words = cellWords(this.lineOf(here.r, here.table).text, here.c);
 		const old = this.open;
 		if (old?.cell !== cell) {
@@ -588,15 +593,28 @@ class Cells {
 			if (old) this.shut(old);
 		}
 		const { area, copy } = this.open!;
+		// Spaces before and after the words are in the text field only, and what is selected in it reaches the editor a
+		// moment later. An update that comes in between (Firefox has one at every key) takes nothing back from it.
+		const written = document.activeElement === area && !told;
+		const end = area.value.trimEnd().length;
+		let after = false;
 		if (area.value.trim() !== words) {
-			area.value = words;
-			copy.data = words + '\u200b';
-		}
+			// changed from elsewhere: the cursor after a space just typed stays after it
+			after = written && area.selectionStart === area.value.length && area.selectionStart > end && here.head === words.length;
+			area.value = words + (after ? area.value.slice(end) : '');
+			copy.data = area.value + '\u200b';
+		} else if (written) return this.shown(box, cell, scroll);
 		const lead = area.value.length - area.value.trimStart().length;
-		const from = lead + Math.min(here.anchor, here.head);
-		const to = lead + Math.max(here.anchor, here.head);
-		if (area.selectionStart !== from || area.selectionEnd !== to) area.setSelectionRange(from, to, here.anchor > here.head ? 'backward' : 'forward');
+		const place = (i: number) => (after ? area.value.length : lead + i);
+		const [anchor, head] = this.selection(area).map((i) => Math.min(Math.max(0, i - lead), words.length));
+		if (after || anchor !== here.anchor || head !== here.head) {
+			area.setSelectionRange(place(Math.min(here.anchor, here.head)), place(Math.max(here.anchor, here.head)), here.anchor > here.head ? 'backward' : 'forward');
+		}
 		if (focus && document.activeElement !== area) area.focus({ preventScroll: true });
+		this.shown(box, cell, scroll);
+	}
+
+	private shown(box: TableBox, cell: HTMLTableCellElement, scroll: boolean) {
 		box.aim(cell);
 		box.place();
 		if (scroll) this.inSight();

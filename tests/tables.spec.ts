@@ -39,6 +39,14 @@ async function open(page: Page, words = NOTE) {
 	await page.locator('[data-note][aria-label="Passport renewal"]').click();
 	await page.locator('.cm-content').click();
 	await put(page, words);
+	if (process.env.TABLE_RESTLESS) await restless(page);
+}
+/** The editor updated between a key and the next, as when it reads on, a save ends or, on Firefox, at every key. */
+async function restless(page: Page) {
+	await page.evaluate(() => {
+		const update = () => (document.querySelector('.cm-content') as any)?.cmTile.root.view.dispatch({});
+		for (const type of ['input', 'keyup', 'mouseup', 'selectionchange']) document.addEventListener(type, update);
+	});
 }
 const cell = (page: Page, r: number, c: number, table = 0) => page.locator('.cm-live-table').nth(table).locator('tr').nth(r).locator('th, td').nth(c);
 const field = (page: Page) => page.locator('.cm-live-table textarea');
@@ -321,6 +329,38 @@ test('"/" in a cell is a "/": no list of blocks over the table', async ({ page }
 	await at(page, 2, 0);
 });
 
+test('an update of the editor between two keys leaves the cursor of a cell, its spaces and its selection as they are', async ({ page }) => {
+	await open(page);
+	await restless(page);
+	await cell(page, 2, 0).click();
+	await page.keyboard.press('End');
+	await page.keyboard.type(' and  Turin / Asti ');
+	await expect(field(page)).toHaveValue('Milan and  Turin / Asti ');
+	expect(await text(page)).toContain('| Milan and  Turin / Asti | 1 |');
+	await page.keyboard.press('Home');
+	await page.keyboard.type(' x ');
+	expect(await text(page)).toContain('| x Milan and  Turin / Asti | 1 |');
+	// another device writes in the same cell: the space typed last is still there
+	await page.keyboard.press('Tab');
+	await page.keyboard.press('End');
+	await page.keyboard.type('0 ');
+	await page.evaluate(() => {
+		const view = (document.querySelector('.cm-content') as any).cmTile.root.view;
+		const at = view.state.doc.toString().indexOf('10 |');
+		// a transaction out of Ctrl Z, as a change from elsewhere is
+		const { addToHistory } = view.state.update({}).constructor;
+		view.dispatch({ changes: { from: at, insert: '2' }, annotations: addToHistory.of(false) });
+	});
+	await page.keyboard.type('days');
+	expect(await text(page)).toContain('| 210 days |');
+	// selected with Shift, and wrapped twice
+	await page.keyboard.press('Shift+Control+ArrowLeft');
+	await page.keyboard.type('*');
+	expect(await text(page)).toContain('| 210 *days* |');
+	await page.keyboard.press('Control+b');
+	expect(await text(page)).toContain('| 210 ***days*** |');
+});
+
 test('spaces typed at the end of a cell are no step of Ctrl Z', async ({ page }) => {
 	await open(page);
 	await cell(page, 1, 0).click();
@@ -335,19 +375,30 @@ test('spaces typed at the end of a cell are no step of Ctrl Z', async ({ page })
 	await at(page, 1, 0);
 });
 
-test('a spreadsheet’s cells are pasted over the ones they fall on, words in the cell', async ({ page, context }) => {
-	await context.grantPermissions(['clipboard-read', 'clipboard-write']).catch(() => {});
+test('a spreadsheet’s cells are pasted over the ones they fall on, words in the cell', async ({ page }) => {
 	await open(page);
-	const paste = (words: string) => field(page).evaluate((el, t) => {
-		const data = new DataTransfer();
-		data.setData('text/plain', t);
-		el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
-	}, words);
+	// copied and pasted by the keyboard: a paste made by a script carries nothing in Firefox
+	const copy = async (words: string) => {
+		await page.evaluate((t) => {
+			const from = document.createElement('textarea');
+			from.id = 'copy-from';
+			from.value = t;
+			document.body.append(from);
+			from.focus();
+			from.select();
+		}, words);
+		await page.keyboard.press('Control+c');
+		await page.evaluate(() => document.getElementById('copy-from')!.remove());
+	};
+	await copy('2\tNorth\n9\tSouth\n');
 	await cell(page, 2, 1).click();
-	await paste('2\tNorth\n9\tSouth\n');
+	await page.keyboard.press('Control+v');
 	expect(await text(page)).toBe(table('| City | Days |  |\n| --- | --- | --- |\n| Rome | 3 |  |\n| Milan | 2 | North |\n|  | 9 | South |'));
 	await at(page, 3, 2);
-	await paste('two\nlines');
+	await copy('two\nlines');
+	await cell(page, 3, 2).click();
+	await page.keyboard.press('End');
+	await page.keyboard.press('Control+v');
 	expect(await text(page)).toContain('|  | 9 | Southtwo lines |');
 	await page.keyboard.press('Control+z');
 	await page.keyboard.press('Control+z');
@@ -495,6 +546,7 @@ for (const seed of (process.env.TABLE_SEEDS ?? '1,2,3,4').split(',').map(Number)
 		test.skip(browserName !== 'chromium' && !!process.env.CI, 'long: in CI, chance is asked of Chromium alone');
 		const errors = watchErrors(page);
 		await open(page);
+		if (seed % 2 === 0) await restless(page);
 		const pick = chance(seed);
 		const done: string[] = [];
 		await cell(page, 1, 0).click();
