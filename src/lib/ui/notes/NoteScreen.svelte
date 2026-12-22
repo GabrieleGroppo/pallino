@@ -36,7 +36,7 @@
 		if (leaving) return;
 		leaving = true;
 		if (page.state.fromNotes) history.back();
-		else void goto(listHref(), { replaceState: true });
+		else void goto(listHref(), { replace: true });
 	}
 
 	// a note just made (a template used, a new template) opens ready to write

@@ -89,7 +89,7 @@ test('performance thresholds @perf', async ({ page, browserName }, info) => {
 	await page.waitForTimeout(500);
 	const before = await page.evaluate(() => performance.now());
 	measures.filterClickMs = await page.evaluate(async () => {
-		const subtitle = () => document.querySelector('.head p')?.textContent ?? '';
+		const subtitle = () => document.querySelector('.task-heading p')?.textContent ?? '';
 		const was = subtitle();
 		const button = [...document.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Next 7 days')!;
 		const t0 = performance.now();
@@ -109,19 +109,22 @@ test('performance thresholds @perf', async ({ page, browserName }, info) => {
 	measures.keyLongTaskMs = await worstSince(page, keyStart);
 
 	// 4. a note of 150 KB, locked: the editor drawn as Live, only read, the lines in sight
-	await page.goto(`/notes?today=${TODAY}`);
+	await page.goto(`/notes?today=${TODAY}&view=all`);
 	await expect(page.locator('[data-note]').first()).toBeVisible();
 	// locked, only read (a note opens written, Live, since the phone's 0.22)
 	await page.evaluate((id) => localStorage.setItem('pallino.noteModes', JSON.stringify({ [id]: [1, 'l', Date.now()] })), BIG_NOTE);
 	const previewStart = await page.evaluate(() => performance.now());
 	measures.previewFrameMs = await framesDuring(page, async () => {
-		// from its card, as a click in the app; straight to its address if the card isn't drawn
-		const clicked = await page.evaluate((id) => {
-			const a = document.querySelector(`a[href="/note/${id}"]`) as HTMLAnchorElement | null;
-			a?.click();
-			return a != null;
+		// from its card, as a click in the app; from a link of ours if the card isn't drawn (a long list)
+		await page.evaluate((id) => {
+			const card = document.querySelector(`a[href="/note/${id}"]`) as HTMLAnchorElement | null;
+			if (card) return card.click();
+			const a = document.createElement('a');
+			a.href = `/note/${id}`;
+			document.querySelector('.scroller')!.append(a);
+			a.click();
+			a.remove();
 		}, BIG_NOTE);
-		if (!clicked) await page.goto(`/note/${BIG_NOTE}`);
 		await expect(page.getByRole('article', { name: 'The big note' })).toBeVisible({ timeout: 20_000 });
 		await expect(page.locator('.preview .cm-line').first()).toBeVisible({ timeout: 20_000 });
 		await page.waitForTimeout(2500);
@@ -141,6 +144,8 @@ test('performance thresholds @perf', async ({ page, browserName }, info) => {
 		await page.waitForTimeout(500);
 	});
 	measures.typingLongTaskMs = await worstSince(page, typeStart);
+	// keys that go elsewhere take no time
+	await expect(page.locator('.cm-content')).toContainText('typing at the end of a long note');
 
 	mkdirSync('test-results', { recursive: true });
 	writeFileSync(`test-results/perf-${browserName}.json`, JSON.stringify(measures, null, 2));

@@ -92,7 +92,7 @@
 
 	function open(id: TaskId | null) {
 		if (id == null) cursorId = null;
-		void goto(hrefWith({ task: id }), { replaceState: true, keepFocus: true, noScroll: true });
+		void goto(hrefWith({ task: id }), { replace: true, reset: false });
 	}
 
 	function focusTask(id: TaskId | null) {
@@ -104,7 +104,7 @@
 	}
 
 	function setQuick(q: QuickFilter | null) {
-		void goto(hrefWith({ when: quick === q ? null : q }), { replaceState: true, keepFocus: true, noScroll: true });
+		void goto(hrefWith({ when: quick === q ? null : q }), { replace: true, reset: false });
 	}
 
 	// ---- the list, drawn only where it is seen ----
@@ -484,7 +484,7 @@
 					<div class="phone-folders" bind:offsetHeight={foldersHeight}>
 						<WorkspaceFolders section="tasks" {scope} />
 						{#if noteFilter}
-							<button class="of-note" aria-label={`From “${s.title}”: show every task`} onclick={() => goto(hrefWith({ note: null }), { replaceState: true, keepFocus: true, noScroll: true })}>
+							<button class="of-note" aria-label={`From “${s.title}”: show every task`} onclick={() => goto(hrefWith({ note: null }), { replace: true, reset: false })}>
 								<Icon name="note" size={17} /><span>{s.title}</span><Icon name="close" size={16} />
 							</button>
 						{/if}

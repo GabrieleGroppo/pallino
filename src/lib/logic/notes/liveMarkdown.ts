@@ -24,8 +24,7 @@ import { inlinePieces, NO_REFERENCES, unescape, webAddress, type References } fr
  * those are (ui/notes/live.ts), these functions say what each line holds.
  *
  * Code blocks, diagrams, formulas and tables are drawn whole: the first three are written out while the cursor is on
- * them, a table is changed in an editor of its own (EmbedPanel); the functions at the end say what the note's text
- * becomes when one is written anew or taken away (NoteEmbeds.kt).
+ * them, a table is written in its cells (tableEdit.ts).
  */
 
 export type Look = 'bold' | 'italic' | 'underline' | 'strike' | 'highlight' | 'code' | 'tag' | 'link' | 'quote' | 'done' | 'faint' | 'mark';
@@ -305,6 +304,19 @@ export function liveBlocks(lines: string[]): LiveBlock[] {
 	return out;
 }
 
+/** What a line that opens or closes a code block or a formula holds, or one that defines a link. */
+const opensRe = /`{3}|~{3}|\$\$|\]:/u;
+
+/**
+ * Whether the blocks and the links of a note are the same, on the same lines, once its line [before] is [after]: true
+ * when neither has what makes one. A table's row under its header ([row]) can change as long as it stays a row.
+ */
+export function keepsBlocks(before: string, after: string, row = false): boolean {
+	if (before === after) return true;
+	if (opensRe.test(before) || opensRe.test(after)) return false;
+	return row ? before.includes('|') && after.includes('|') : !before.includes('|') && !after.includes('|');
+}
+
 /**
  * A part of the text drawn whole: from [start] to [end] (not included) of the note's text, what it holds ([source]:
  * the code, the LaTeX, the table's lines) from [innerStart] to [innerEnd]; [info] is a code block's language.
@@ -318,9 +330,6 @@ export interface Embed {
 	source: string;
 	info: string;
 }
-
-/** Whether [e] is on lines of its own, and not a formula in a line. */
-export const isBlock = (e: Pick<Embed, 'kind'>) => e.kind !== 'formula';
 
 /**
  * The embed of [block] in [text], whose lines start at [starts] (the place of each line's first character): what it
@@ -347,75 +356,7 @@ export function blockEmbed(text: string, block: LiveBlock, lineStart: (line: num
 	return { kind: block.kind, start, end, innerStart: a, innerEnd: b, source: text.slice(a, b), info: block.info };
 }
 
-/** [e] as it is in [text] now, which may have changed since it was read: still there or not. */
-function stillIn(e: Embed, text: string): boolean {
-	return e.end <= text.length && text.slice(e.innerStart, e.innerEnd) === e.source;
-}
-
-/**
- * [text] with [e] holding [source] instead: a code block's or a formula's lines, a formula's LaTeX, a table's lines.
- * A code block or a diagram takes [info] as its language. A formula in a line stays on one: its line breaks become
- * spaces.
- */
-export function rewritten(e: Embed, text: string, source: string, info: string = e.info): string {
-	if (!stillIn(e, text)) return text;
-	const inner = e.kind === 'formula' ? source.replace(/\n/g, ' ') : source.replace(/\n+$/u, '');
-	let out: string;
-	if (e.kind === 'table') out = text.slice(0, e.start) + inner + text.slice(e.end);
-	// a block that held nothing gets its lines before the closing fence, as lines of their own
-	else if (isBlock(e) && e.innerStart === e.innerEnd && e.innerStart > e.start) {
-		out = text.slice(0, e.innerStart) + (inner === '' ? '' : inner + '\n') + text.slice(e.innerEnd);
-	} else out = text.slice(0, e.innerStart) + inner + text.slice(e.innerEnd);
-	if ((e.kind !== 'code' && e.kind !== 'diagram') || info === e.info) return out;
-	// the language, after the opening fence's marks
-	const lineEnd = out.indexOf('\n', e.start) < 0 ? out.length : out.indexOf('\n', e.start);
-	const marks = /^[ \t]*(`{3,}|~{3,})/u.exec(out.slice(e.start, lineEnd));
-	return marks ? out.slice(0, e.start) + marks[0] + info.trim() + out.slice(lineEnd) : out;
-}
-
-/** [text] without [e]: a block with its line, a formula in a line alone. */
-export function removed(e: Embed, text: string): string {
-	if (!stillIn(e, text)) return text;
-	if (!isBlock(e)) return text.slice(0, e.start) + text.slice(e.end);
-	if (e.end < text.length && text[e.end] === '\n') return text.slice(0, e.start) + text.slice(e.end + 1);
-	if (e.start > 0 && text[e.start - 1] === '\n') return text.slice(0, e.start - 1) + text.slice(e.end);
-	return text.slice(0, e.start) + text.slice(e.end);
-}
-
 /** The table [source] (a table's lines) reads as, or null. */
 export function tableOf(source: string): MarkdownTable | null {
 	return tableAt(source.split('\n'), 0)?.[0] ?? null;
-}
-
-/**
- * [t] written in Markdown, as GitHub reads it: its header, the line of dashes with how each column lines up, its rows;
- * a "|" in a cell written "\|", but in `code` or a $formula$, where it can stay; a line break a space.
- */
-export function tableMarkdown(t: MarkdownTable): string {
-	const columns = Math.max(1, t.header.length, t.aligns.length, ...t.rows.map((r) => r.length));
-	const row = (cells: string[]) => '| ' + Array.from({ length: columns }, (_, i) => cellMarkdown(cells[i] ?? '')).join(' | ') + ' |';
-	const dash = (a: ColumnAlign | undefined) => (a === 'Center' ? ':-:' : a === 'End' ? '--:' : '---');
-	const dashes = '| ' + Array.from({ length: columns }, (_, i) => dash(t.aligns[i])).join(' | ') + ' |';
-	return [row(t.header), dashes, ...t.rows.map(row)].join('\n');
-}
-
-/** A cell as a table's line holds it: tableCells reads it back as [cell]. */
-function cellMarkdown(cell: string): string {
-	const s = cell.replace(/\n/g, ' ').trim();
-	if (!s.includes('|')) return s;
-	const formulas = inlinePieces(s)
-		.filter((p) => p.kind === 'Math')
-		.map((p) => [p.start, p.end] as const);
-	let out = '';
-	let code = false;
-	for (let i = 0; i < s.length; i++) {
-		const c = s[i];
-		if (formulas.some(([a, b]) => i >= a && i < b)) out += c;
-		else if (c === '`') {
-			code = !code;
-			out += c;
-		} else if (c === '|' && !code) out += '\\|';
-		else out += c;
-	}
-	return out;
 }

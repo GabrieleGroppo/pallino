@@ -324,3 +324,67 @@ describe('templates (NoteTemplateTest.kt)', () => {
 function first_<T>(flow: { subscribe(c: (v: T) => void): () => void }): Promise<T> {
 	return first(flow);
 }
+
+describe('a note changed by two at once', () => {
+	const read = async (id: NoteId) => (await store.readNote(id))!;
+
+	it('keeps both texts, and gives back the one saved', async () => {
+		const seen = await read(NOTES[0].id);
+		await notes.update({ ...seen, body: seen.body.replace('ask Anna', 'ask Anna and Marco') });
+		const saved = await notes.update({ ...seen, body: seen.body.replace('The yearly', 'Our yearly') }, seen);
+		expect(saved!.body).toBe('Our yearly budget, line by line.\n\n- [ ] check the totals\n- [x] ask Anna and Marco');
+		expect((await read(seen.id)).body).toBe(saved!.body);
+	});
+
+	it('leaves alone what the page writing it has not touched: its pin, its project, its archive, its tags', async () => {
+		const seen = await read(NOTES[2].id);
+		await notes.setPinned(seen.id, true);
+		await notes.archive(seen.id, true);
+		await store.write(updateNote({ ...(await read(seen.id)), tags: ['cooking', 'bread'], title: 'Bread' }));
+		await notes.update({ ...seen, body: `${seen.body}\nBake it.` }, seen);
+		expect(await read(seen.id)).toMatchObject({ pinned: true, archived: true, tags: ['cooking', 'bread'], title: 'Bread', body: `${seen.body}\nBake it.` });
+	});
+
+	it('gives a title written here, and one that follows the text, to the text as it is', async () => {
+		const seen = await read(NOTES[1].id);
+		await notes.update({ ...seen, body: `${seen.body}\nSì.` });
+		await notes.update({ ...seen, title: 'Tram' }, seen);
+		expect(await read(seen.id)).toMatchObject({ title: 'Tram', body: `${seen.body}\nSì.` });
+	});
+
+	it('writes nothing at all while the note is not the one seen, and nothing for one deleted', async () => {
+		const seen = await read(NOTES[0].id);
+		await notes.setPinned(seen.id, true);
+		const refused = await store.write([...updateNote({ ...seen, title: 'Old', tags: ['x'], body: 'Old' }, 5, seen)]);
+		expect(refused.changes).toBe(0);
+		expect(await read(seen.id)).toEqual({ ...seen, pinned: true });
+		await notes.delete(seen.id);
+		expect(await notes.update({ ...seen, body: 'Again' }, seen)).toBeNull();
+		expect(await store.readNote(seen.id)).toBeNull();
+	});
+
+	it('keeps the words of many at once, each finding the note changed again and again', async () => {
+		const seen = await read(NOTES[0].id);
+		const lines = Array.from({ length: 12 }, (_, i) => `${String.fromCharCode(97 + i)}, a line`);
+		await Promise.all([
+			...lines.map((l) => notes.update({ ...seen, body: `${seen.body}\n${l}` }, seen)),
+			...lines.map(() => notes.commit(seen.id))
+		]);
+		const { body } = await read(seen.id);
+		for (const l of [...seen.body.split('\n'), ...lines]) expect(body.split('\n')).toContain(l);
+	});
+
+	it('settles its #tags and &project without taking back what is written meanwhile', async () => {
+		const added = await notes.add({ space: HOME, title: 'Trip', body: 'Plan it', pinned: false, projectId: null, type: 'note', archived: false, tags: [] });
+		await notes.update({ ...added, body: 'Plan it &Rome #travel' }, added);
+		const settling = notes.commit(added.id);
+		const seen = { ...added, body: 'Plan it &Rome #travel' };
+		await notes.update({ ...seen, body: 'Plan it &Rome #travel\nTickets' }, seen);
+		await settling;
+		const now = await read(added.id);
+		expect(now.body).toContain('Tickets');
+		expect(now.body).not.toContain('&Rome');
+		expect(now.projectId).not.toBeNull();
+		expect(now.tags).toEqual(['travel']);
+	});
+});

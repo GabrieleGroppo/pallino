@@ -368,7 +368,7 @@
 		writeText(next, Math.min(Math.max(end, 0), next.length));
 	}
 
-	// ---- the editor's mechanics, the same as Add's (NoteWriting): "@", pictures, a table's and a list's panels ----
+	// ---- the editor's mechanics, the same as Add's (NoteWriting): "@", pictures, a list's panel ----
 	// its pictures come from its space on Pallino Cloud, when this browser hasn't them
 	const w = new NoteWriting({
 		app,
@@ -687,10 +687,15 @@
 					class="text"
 					onfocusin={() => (writingNow = true)}
 					onfocusout={(e) => {
-						// the text left (not for the bar over it, nor the part's editor): what is written settles
-						if (e.relatedTarget instanceof Node && e.currentTarget.closest('.pane')?.contains(e.relatedTarget)) return;
-						writingNow = false;
-						if (!w.panel && !w.listPanel) settle();
+						// the text left (not for the bar over it, nor a list's editor): what is written settles
+						const pane = e.currentTarget.closest('.pane');
+						if (e.relatedTarget instanceof Node && pane?.contains(e.relatedTarget)) return;
+						// from a table's cell to another, or to the text, the keyboard is nowhere for a moment
+						queueMicrotask(() => {
+							if (document.hasFocus() && document.activeElement !== document.body && pane?.contains(document.activeElement)) return;
+							writingNow = false;
+							if (!w.listPanel) settle();
+						});
 					}}
 				>
 					<NoteEditor

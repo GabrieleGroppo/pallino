@@ -10,10 +10,14 @@ import { WRAP_MARKS, wrapSelection } from '$lib/logic/notes/wrapMarks';
 import { dollarTyped, emptyDollars, priceDollar } from '$lib/logic/notes/dollars';
 import { emptyItemStart, isDoneLastLine } from '$lib/logic/notes/noteLists';
 import { fencedLines, fencesIn } from '$lib/logic/notes/markdownBlocks';
+import { textChanges } from '$lib/logic/notes/mergeText';
 import { numberedItem, numberedList, renumbered, type NumberedItem } from '$lib/logic/notes/numberedLists';
 import { editableList, isPictureSelection, live as liveLook, liveHandlers, type LiveHandlers } from './live';
 import { moveHandle } from './moveHandle';
+import { cellInSight, inCells, inTable, tableMenus, underLast, underTable, writeInCell } from './tables';
+import type { ContextMenuState } from '$lib/ui/components/ContextMenu.svelte';
 import { slashMenu, type SlashAction } from './slashMenu';
+import { textOf } from './docText';
 
 /*
  * The note editor: CodeMirror 6 draws only the lines in view, so a note of 150 KB types like a short one
@@ -254,9 +258,16 @@ function format(view: EditorView, command: FormatCommand): boolean {
 			view.state.facet(liveHandlers)?.list?.(list);
 			return true;
 		}
+		if ((command.do === 'indent' || command.do === 'outdent') && inTable(view.state)) return true;
 		if (command.do !== 'link') return { indent: indentMore, outdent: indentLess, undo, redo }[command.do](view);
 	}
-	view.dispatch(blockSpec(view.state, command));
+	if ('do' in command || 'mark' in command) view.dispatch(blockSpec(view.state, command));
+	else {
+		// in a table's cell a line is no heading or list, and a block goes under the table
+		const under = underTable(view.state);
+		if (!under) view.dispatch(blockSpec(view.state, command));
+		else if (!('line' in command)) view.dispatch(view.state.update(under, { ...blockSpec(view.state.update(under).state, command), sequential: true }));
+	}
 	return true;
 }
 
@@ -282,6 +293,8 @@ function blockSpec(state: EditorState, command: FormatCommand): TransactionSpec 
 		selection: state.selection.main.anchor > state.selection.main.head
 			? EditorSelection.range(first.from + edit.end, first.from + edit.start)
 			: EditorSelection.range(first.from + edit.start, first.from + edit.end),
+		// a table put in is drawn at once, its first cell ready to be written
+		effects: ('block' in command && command.block === 'table') || inTable(state) ? inCells.of(null) : [],
 		scrollIntoView: true,
 		userEvent: 'input',
 		annotations: isolateHistory.of('full')
@@ -493,6 +506,8 @@ export function createEditor(
 	editable = true,
 	formatMenu?: {
 		open(point: { x: number; y: number }, state: FormatState): void;
+		/** Another menu, of a table's rows and columns. */
+		show(menu: ContextMenuState): void;
 		isOpen(): boolean;
 	},
 	/** What the page adds to the blocks "/" offers. */
@@ -522,13 +537,15 @@ export function createEditor(
 			extensions: [
 				lock.of(lockOf(editable)),
 				search({ top: true }),
-				history(),
+				// Ctrl Z goes back over a long time of writing: the steps are small (the default is 100)
+				history({ minDepth: 1000 }),
 				renumberLists,
 				drawSelection({ drawRangeCursor: false }),
 				EditorView.lineWrapping,
 				// the line being written stays over what floats at the bottom of the note (NotePane, .foot)
 				EditorView.scrollMargins.of(() => ({ bottom: 96 })),
 				look.of(lookOf(live)),
+				...(formatMenu ? [tableMenus.of(formatMenu)] : []),
 				wrapOnType,
 				dollarsPut,
 				dollarOnType,
@@ -574,7 +591,7 @@ export function createEditor(
 				theme,
 				EditorView.contentAttributes.of({ 'aria-label': 'Note text', spellcheck: 'true' }),
 				EditorView.updateListener.of((u) => {
-					if (u.docChanged && !u.transactions.every((t) => !t.docChanged || t.annotation(fromElsewhere))) onChange(u.state.doc.toString());
+					if (u.docChanged && !u.transactions.every((t) => !t.docChanged || t.annotation(fromElsewhere))) onChange(textOf(u.state.doc));
 					if (u.docChanged || u.selectionSet) {
 						tellPlace();
 					}
@@ -637,6 +654,7 @@ export function createEditor(
 		const shorter = now < height;
 		height = now;
 		if (shorter && view.hasFocus) view.dispatch({ effects: EditorView.scrollIntoView(view.state.selection.main, { y: 'nearest', yMargin: 24 }) });
+		else if (shorter) cellInSight(view);
 	});
 	resized.observe(scrollBox());
 	tellPlace();
@@ -666,7 +684,7 @@ export function createEditor(
 			// locked, only read: no cursor to put there
 			if (view.state.facet(EditorView.editable)) view.focus();
 		},
-		getText: () => view.state.doc.toString(),
+		getText: () => textOf(view.state.doc),
 		selection: () => ({ from: view.state.selection.main.from, to: view.state.selection.main.to }),
 		edit(next, cursor, focus = true) {
 			const change = difference(view.state.doc.toString(), next);
@@ -704,6 +722,7 @@ export function createEditor(
 		},
 		focusBeside(x, y) {
 			if (view.state.readOnly) return;
+			if (underLast(view, y)) return;
 			const box = view.contentDOM.getBoundingClientRect();
 const near = view.posAtCoords({ x: Math.min(Math.max(x, box.left + 1), box.right - 1), y: Math.max(y, view.documentTop + 1) }, false);
 			// of the line at that height: left of it, the nearest place may be the end of the one above
@@ -717,14 +736,18 @@ const near = view.posAtCoords({ x: Math.min(Math.max(x, box.left + 1), box.right
 			const length = view.state.doc.length;
 			const f = Math.max(0, Math.min(from, length));
 			const t = Math.max(f, Math.min(to, length));
+			if (inTable(view.state)) {
+				view.dispatch({ selection: { anchor: f, head: t } });
+				if (writeInCell(view, insert)) return;
+			}
 			view.dispatch({ changes: { from: f, to: t, insert }, selection: { anchor: f + insert.length }, userEvent: 'input', scrollIntoView: true });
 			view.focus();
 		},
 		setText(next) {
 			// only what differs is changed: the cursor, the selection and the scroll stay where the rest of the text is
-			const change = difference(view.state.doc.toString(), next);
-			if (!change) return;
-			view.dispatch({ changes: change, annotations: [fromElsewhere.of(true), Transaction.addToHistory.of(false)] });
+			const changes = textChanges(view.state.doc.toString(), next);
+			if (changes.length === 0) return;
+			view.dispatch({ changes, annotations: [fromElsewhere.of(true), Transaction.addToHistory.of(false)] });
 		}
 	};
 }

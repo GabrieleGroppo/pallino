@@ -23,13 +23,13 @@ const NOTE: Note = {
 function slowDatabase() {
 	const note = new StateFlow<Note | null>(NOTE);
 	const edits = new StateFlow<Map<NoteId, number>>(new Map());
-	const saves: { note: Note; done: () => void; fail: () => void }[] = [];
+	const saves: { note: Note; done: () => void; joined: (body: string) => void; fail: () => void }[] = [];
 	const app = {
 		clock: { nowMs: () => 1_000, today: () => 0, now: () => null },
 		notes: {
 			observeNote: () => note,
 			observeEdits: () => edits,
-			update: (n: Note) => new Promise<Note>((resolve, reject) => saves.push({ note: n, done: () => resolve(n), fail: () => reject(new Error('disk full')) })),
+			update: (n: Note) => new Promise<Note>((resolve, reject) => saves.push({ note: n, done: () => resolve(n), joined: (body) => resolve({ ...n, body }), fail: () => reject(new Error('disk full')) })),
 			commit: async () => {},
 			toggleTodo: async (n: Note) => void toggled.push(n.body)
 		},
@@ -144,6 +144,36 @@ describe('a note being written, with a database that takes its time', () => {
 		db.edits.value = new Map([[ID, 4]]);
 		await settle();
 		expect(vm.uiState.body).toBe('Only version');
+	});
+
+	it('joins what is being written with a change from elsewhere, before its save and during it', async () => {
+		db.note.value = { ...NOTE, body: 'Book the slot.\n\nPhotos' };
+		await settle();
+		vm.setBody('Book the slot. Now\n\nPhotos');
+		db.note.value = { ...NOTE, body: 'Book the slot.\n\nPhotos and stamps' };
+		await settle();
+		expect(vm.uiState.body).toBe('Book the slot. Now\n\nPhotos and stamps');
+
+		// the save finds yet another change, and gives back the two joined; meanwhile one goes on writing
+		const saving = vm.flush();
+		expect(db.saves[0].note.body).toBe('Book the slot. Now\n\nPhotos and stamps');
+		vm.setBody('Book the slot. Now, or later\n\nPhotos and stamps');
+		db.saves[0].joined('Book the slot. Now\n\nPhotos, passport and stamps');
+		await saving;
+		await settle();
+		expect(vm.uiState.body).toBe('Book the slot. Now, or later\n\nPhotos, passport and stamps');
+		void vm.flush();
+		expect(db.saves[1].note.body).toBe('Book the slot. Now, or later\n\nPhotos, passport and stamps');
+	});
+
+	it('joins them also when the save fails', async () => {
+		vm.setBody('Book the slot. Now');
+		const saving = vm.flush();
+		db.note.value = { ...NOTE, body: 'Book the slot.\nFrom the phone' };
+		db.saves[0].fail();
+		await saving;
+		await settle();
+		expect(vm.uiState.body).toBe('Book the slot. Now\nFrom the phone');
 	});
 
 	it('ticks a to-do on the text as it was saved a moment ago', async () => {

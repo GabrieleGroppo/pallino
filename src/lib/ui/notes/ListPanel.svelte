@@ -6,9 +6,8 @@
 	import { tick } from 'svelte';
 
 	/**
-	 * The panel of a list of a note (ui/notes/ListPanel.kt), coming down from the top of the note as a table's does
-	 * (EmbedPanel): its items in a row each, to tick and to move by their handle with the items under them (↑ and ↓ on
-	 * the handle too), and for its to-dos Uncheck all and Checked to the bottom, which keeps the ticked ones there from
+	 * The panel of a list of a note (ui/notes/ListPanel.kt), coming down from the top of the note: its items in a row
+	 * each, to tick and to move by their handle with the items under them (↑ and ↓ on the handle too), and for its to-dos Uncheck all and Checked to the bottom, which keeps the ticked ones there from
 	 * then on (the list's DONE_LAST line). Closing it (its tick, Esc, a click under it) gives the items as they are now,
 	 * and whether they keep the ticked at the bottom ([ondone]). Loaded when a list is opened.
 	 */

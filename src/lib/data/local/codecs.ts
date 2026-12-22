@@ -264,11 +264,24 @@ export function insertNote(n: Note, position?: number): Statement[] {
 	];
 }
 
-export function updateNote(n: Note, editedAt?: number): Statement[] {
+/**
+ * [n] written over what the note is. With [old], only if the note is still that one, all it says (its type aside: the
+ * phone has some of its own, read here as notes): else nothing is written, and the write has no changes.
+ */
+export function updateNote(n: Note, editedAt?: number, old?: Note): Statement[] {
+	const still = old
+		? ` AND space_id = ? AND title = ? AND pinned = ? AND project_id IS ? AND archived = ?
+		 AND coalesce((SELECT body FROM note_bodies WHERE note_id = notes.id), '') = ?
+		 AND coalesce((SELECT group_concat(tag, char(31) ORDER BY position) FROM note_tags WHERE note_id = notes.id), '') = ?`
+		: '';
 	const out: Statement[] = [
 		{
-			sql: 'UPDATE notes SET space_id = ?, title = ?, pinned = ?, project_id = ?, type = ?, archived = ? WHERE id = ?',
-			bind: [n.space, n.title, n.pinned ? 1 : 0, n.projectId, n.type, n.archived ? 1 : 0, n.id]
+			sql: `UPDATE notes SET space_id = ?, title = ?, pinned = ?, project_id = ?, type = ?, archived = ? WHERE id = ?${still}`,
+			bind: [
+				...[n.space, n.title, n.pinned ? 1 : 0, n.projectId, n.type, n.archived ? 1 : 0, n.id],
+				...(old ? [old.space, old.title, old.pinned ? 1 : 0, old.projectId, old.archived ? 1 : 0, old.body, old.tags.join('\u001f')] : [])
+			],
+			must: !!old
 		},
 		...noteChildren(n)
 	];

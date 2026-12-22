@@ -68,7 +68,7 @@ describe('diagrams', () => {
 		expect(sha256.toString('hex')).toBe('581ed7d74bd9048d0e3a91363927d72ef22942d7722546b27f7cc29e35390eb8');
 		// and the one the policy lets run
 		expect(ENGINE_SHA256).toBe(`sha256-${sha256.toString('base64')}`);
-		expect(readFileSync('svelte.config.js', 'utf8')).toContain(`'${ENGINE_SHA256}'`);
+		expect(readFileSync('vite.config.ts', 'utf8')).toContain(`'${ENGINE_SHA256}'`);
 	});
 });
 

@@ -6,26 +6,52 @@
 	 * activates it and reloads; the database's migrations run when the new version opens it.
 	 */
 	let needRefresh = $state(false);
-	let update: ((reload?: boolean) => Promise<void>) | null = null;
+	let registration: ServiceWorkerRegistration | null = null;
 
-	onMount(async () => {
+	/** A new worker waits. The first one of all isn't a new version: no worker before it has this page. */
+	function waiting() {
+		if (registration?.waiting && navigator.serviceWorker.controller) needRefresh = true;
+	}
+
+	onMount(() => {
 		if (!('serviceWorker' in navigator) || import.meta.env.DEV) return;
-		const { registerSW } = await import('virtual:pwa-register');
-		update = registerSW({
-			immediate: true,
-			onNeedRefresh() {
-				// the first worker, seen on its way to being active (Firefox, a page opened right after the first), isn't a
-				// new version: no worker before it has this page
-				if (navigator.serviceWorker.controller) needRefresh = true;
-			}
-		});
+		// the new version took this page over, asked here or in another tab: one version at a time opens the database
+		let reloading = false;
+		const had = navigator.serviceWorker.controller != null;
+		const taken = () => {
+			if (!had || reloading) return;
+			reloading = true;
+			location.reload();
+		};
+		navigator.serviceWorker.addEventListener('controllerchange', taken);
+		void navigator.serviceWorker
+			// from the root, whatever page registers it
+			.register('/service-worker.js', { scope: '/' })
+			.then((r) => {
+				registration = r;
+				waiting();
+				r.addEventListener('updatefound', () => {
+					const coming = r.installing;
+					coming?.addEventListener('statechange', () => coming.state === 'installed' && waiting());
+				});
+			})
+			// not allowed (a private window), or offline before the first visit ended: the app works, from the network
+			.catch(() => {});
+		return () => navigator.serviceWorker.removeEventListener('controllerchange', taken);
 	});
+
+	function reload() {
+		const worker = registration?.waiting;
+		if (worker) worker.postMessage({ type: 'SKIP_WAITING' });
+		// it is in charge already: another tab said so
+		else location.reload();
+	}
 </script>
 
 {#if needRefresh}
 	<div class="update" role="status">
 		<span>New version of Pallino</span>
-		<button onclick={() => update?.(true)}>Reload</button>
+		<button onclick={reload}>Reload</button>
 		<button class="later" onclick={() => (needRefresh = false)}>Later</button>
 	</div>
 {/if}
