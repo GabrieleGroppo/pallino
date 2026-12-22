@@ -23,7 +23,7 @@ Tests, docs, refactors and CI get no line.
 
 ### Added
 
-- The release stack serves pallino-web `b07e168`. In a note **/** opens the list of blocks (headings, lists, formula,
+- The release stack serves pallino-web `9aee7d9`. In a note **/** opens the list of blocks (headings, lists, formula,
   code, table, callout, picture, date, task…), filtered by what is typed, and **$** closes itself: twice on an empty
   line it opens a formula's block.
 - **Tidy Markdown**, in a note's menu when AI runs in the cloud, puts its indents, lists and spaces in order with the
