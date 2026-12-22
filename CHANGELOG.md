@@ -63,7 +63,7 @@
 
 ### Security
 
-- Aggiornate le librerie con cui l’app è fatta e costruita: nessuna ha vulnerabilità note (erano 14, 4 critiche).
+- Aggiornati i pacchetti npm con cui l’app è fatta e costruita: nessuno ha vulnerabilità note (erano 14, 4 critiche). Resta un avviso di gravità bassa nel Mermaid incluso per i diagrammi, che gira isolato dalla pagina.
 
 ### Fixed
 
