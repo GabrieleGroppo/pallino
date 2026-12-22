@@ -103,7 +103,7 @@
 			onpictures ? (files) => onpictures?.(files) : undefined,
 			live,
 			editable,
-			{ open: openFormatMenu, isOpen: () => menu != null },
+			{ open: openFormatMenu, show: (m) => (menu = m), isOpen: () => menu != null },
 			() => slash?.() ?? []
 		);
 		shownLive = live;

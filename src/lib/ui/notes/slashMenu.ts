@@ -5,6 +5,7 @@ import { PATHS } from '$lib/ui/components/Icon.svelte';
 import { fencedLines } from '$lib/logic/notes/markdownBlocks';
 import { opaqueRanges } from '$lib/logic/notes/markdownInline';
 import { SLASH_BLOCKS, slashAt, slashChoices, type SlashBlock, type SlashChoice } from '$lib/logic/notes/slash';
+import { inTable } from './tables';
 
 /** What a page adds to the blocks of "/": words put in its place (a date), or what is done once it is gone (a picture, a task). */
 export type SlashAction = SlashChoice & ({ act: () => void } | { insert: () => string });
@@ -66,7 +67,8 @@ function escape(view: EditorView): boolean {
  */
 export function slashMenu(run: (view: EditorView, choice: SlashBlock | SlashAction, from: number, to: number) => void, actions: () => SlashAction[]): Extension {
 	function source({ state, pos }: Pick<CompletionContext, 'state' | 'pos'>): CompletionResult | null {
-		if (state.readOnly) return null;
+		// a table's cell holds words, not blocks: there "/" is a "/"
+		if (state.readOnly || inTable(state)) return null;
 		const line = state.doc.lineAt(pos);
 		const at = slashAt(state.sliceDoc(line.from, pos));
 		if (!at) return null;

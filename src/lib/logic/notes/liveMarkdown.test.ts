@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { blockEmbed, liveBlocks, liveLine, removed, rewritten, tableMarkdown, tableOf } from './liveMarkdown';
+import { blockEmbed, liveBlocks, liveLine, tableOf } from './liveMarkdown';
 
 /** The parts of [l] its marks are: what Live puts out of sight. */
 const marksOf = (l: string) => liveLine(l).marks.map(([a, b]) => l.slice(a, b));
@@ -65,28 +65,13 @@ describe('Live: the parts drawn whole', () => {
 		]);
 	});
 
-	it('says what a block holds, and writes it anew with its language', () => {
+	it('says what a block holds, and its language', () => {
 		const text = 'before\n```js\nx()\n```\nafter';
 		const e = embed(text);
 		expect(e).toMatchObject({ kind: 'code', source: 'x()', info: 'js' });
-		expect(rewritten(e, text, 'y()\nz()', 'ts')).toBe('before\n```ts\ny()\nz()\n```\nafter');
-		expect(removed(e, text)).toBe('before\nafter');
 	});
 
-	it('fills an empty block before its closing fence', () => {
-		const text = '```\n```';
-		expect(rewritten(embed(text), text, 'x()')).toBe('```\nx()\n```');
-	});
-
-	it('leaves the text alone when the block changed meanwhile', () => {
-		const text = '```\nx\n```';
-		const e = embed(text);
-		expect(rewritten(e, '```\ny\n```', 'z')).toBe('```\ny\n```');
-	});
-
-	it('writes a table back, a "|" in a cell escaped but in code', () => {
-		const t = tableOf('| a | b |\n| :-: | --: |\n| x | y |')!;
-		expect(t.aligns).toEqual(['Center', 'End']);
-		expect(tableMarkdown({ ...t, rows: [...t.rows, ['p|q', '`r|s`']] })).toBe('| a | b |\n| :-: | --: |\n| x | y |\n| p\\|q | `r|s` |');
+	it('reads a table and how its columns line up', () => {
+		expect(tableOf('| a | b |\n| :-: | --: |\n| x | y |')).toEqual({ header: ['a', 'b'], aligns: ['Center', 'End'], rows: [['x', 'y']] });
 	});
 });

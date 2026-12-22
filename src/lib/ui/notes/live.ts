@@ -1,7 +1,7 @@
-import { EditorState, Facet, Prec, StateEffect, StateField, type Extension, type Range, type Text, type Transaction } from '@codemirror/state';
+import { EditorState, Facet, Prec, StateEffect, StateField, Transaction, type Extension, type Range, type Text } from '@codemirror/state';
 import { isolateHistory } from '@codemirror/commands';
 import { Decoration, EditorView, ViewPlugin, WidgetType, keymap, type DecorationSet, type ViewUpdate } from '@codemirror/view';
-import { blockEmbed, liveBlocks, liveLine, tableOf, type Embed, type LiveBlock, type LiveLine } from '$lib/logic/notes/liveMarkdown';
+import { blockEmbed, liveBlocks, liveLine, type Embed, type LiveBlock, type LiveLine } from '$lib/logic/notes/liveMarkdown';
 import { bulletLineRe, headingLineRe, noteReferences, numberedLineRe } from '$lib/logic/notes/markdownBlocks';
 import { calloutLook, calloutTitle, quoteLine } from '$lib/logic/notes/callouts';
 import { imageLineRe, pictureWidth, resizePicture, unescapeCaption } from '$lib/logic/notes/noteImages';
@@ -18,6 +18,7 @@ import { PATHS } from '$lib/ui/components/Icon.svelte';
 import { inlinePlainText, inlineSegments, NO_REFERENCES, type References } from '$lib/logic/notes/markdownInline';
 import { build as buildInline } from './Inline.svelte';
 import { drawFormula } from './math';
+import { TableWidget, enterTable, inCells, tables } from './tables';
 
 /*
  * Live (ui/notes/LiveMarkdownLook.kt, LiveEmbeds.kt): the note drawn as it is written, in CodeMirror's decorations.
@@ -25,8 +26,8 @@ import { drawFormula } from './math';
  * on the lines with the cursor, while the editor has the focus), a bullet's "•", a to-do's box to tick, a quote's bar,
  * a rule's line. Code blocks keep their editor lines and typography even while locked. Diagrams and formulas are
  * drawn whole until the cursor enters them, and a formula of its own lines is also drawn beneath its source.
- * Tables are drawn whole, the cursor going over them, and a
- * click opens one in its editor (EmbedPanel); one being written stays as it is written until the cursor leaves it.
+ * Tables are drawn whole and written in their cells (tables.ts); one written by hand stays as it is written until the
+ * cursor leaves it.
  *
  * Locked (EditorView.editable false) it is the note's only view to read: no line shows its marks, whatever the
  * selection; a click opens a link, ticks a to-do, folds a callout, and changes nothing else.
@@ -38,8 +39,6 @@ import { drawFormula } from './math';
 
 /** What Live asks the note's page for. */
 export interface LiveHandlers {
-	/** A table drawn whole, clicked: to its editor. */
-	open(embed: Embed): void;
 	/** Opens the list in its panel. */
 	list?(list: NoteList): void;
 	/** The tasks of the note's blocks ("[[ts:<id>|Title]]"), drawn as the tasks themselves; without, their lines as written. */
@@ -209,9 +208,19 @@ function changedIn(tr: Transaction, from: number, to: number): boolean {
 	return hit;
 }
 
+/** Whether [tr] pasted all that is between [from] and [to] (places after it): a table copied from elsewhere, say. */
+function pastedWhole(tr: Transaction | null, from: number, to: number): boolean {
+	if (!tr?.isUserEvent('input.paste')) return false;
+	let whole = false;
+	tr.changes.iterChangedRanges((_fa, _ta, fb, tb) => {
+		if (fb <= from && tb >= to) whole = true;
+	});
+	return whole;
+}
+
 // ---- the blocks drawn whole ----
 
-/** The blocks drawn whole, and the tables among them: only those are gone over by the cursor in one step. */
+/** The blocks drawn whole, and the tables among them: the cursor goes in those from an end of them. */
 interface Drawn {
 	deco: DecorationSet;
 	tables: DecorationSet;
@@ -219,8 +228,8 @@ interface Drawn {
 
 /**
  * The closed diagrams, formulas and tables drawn whole. A diagram or formula shows its source under the cursor.
- * A table being written (the text changed there, or it was shown as written already)
- * stays as it is written, and one drawn stays drawn, the cursor going over it.
+ * A table written by hand (the text changed there, or it was shown as written already) stays as it is written, and one
+ * drawn stays drawn, the cursor going in its cells: so does one changed in them, or by another tab.
  */
 function drawn(state: EditorState, before: DecorationSet | null, tr: Transaction | null): Drawn {
 	const { blocks } = state.field(blocksField);
@@ -235,7 +244,8 @@ function drawn(state: EditorState, before: DecorationSet | null, tr: Transaction
 		const here = active != null && active <= b.to && active >= b.from;
 		// written as it is, on its background; drawn in its place once the cursor leaves it
 		if (here && b.kind !== 'table') continue;
-		if (here) {
+		if (here && tr?.effects.some((e) => e.is(asMarkdown))) continue;
+		if (here && !tr?.effects.some((e) => e.is(inCells)) && tr?.annotation(Transaction.addToHistory) !== false && !pastedWhole(tr, start, end)) {
 			let was = false;
 			before?.between(start, end, (f, t) => {
 				if (f === start && t === end) was = true;
@@ -245,7 +255,8 @@ function drawn(state: EditorState, before: DecorationSet | null, tr: Transaction
 		const e = embedOf(state, b);
 		// a formula with nothing in it yet has nothing to draw
 		if (b.kind === 'math' && e.source.trim() === '') continue;
-		const d = Decoration.replace({ widget: new EmbedWidget(e.kind, e.source, e.info), block: true }).range(start, end);
+		const widget = e.kind === 'table' ? new TableWidget(e.source) : new EmbedWidget(e.kind, e.source, e.info);
+		const d = Decoration.replace({ widget, block: true }).range(start, end);
 		out.push(d);
 		if (b.kind === 'table') tables.push(d);
 	}
@@ -253,6 +264,8 @@ function drawn(state: EditorState, before: DecorationSet | null, tr: Transaction
 }
 
 const redraw = StateEffect.define<null>();
+/** The table the cursor is put in shown as it is written. */
+const asMarkdown = StateEffect.define<null>();
 
 const drawnField = StateField.define<Drawn>({
 	create: (state) => drawn(state, null, null),
@@ -1075,7 +1088,7 @@ function drawnBlock(state: EditorState, start: number | null, end: number | null
 	let found: DrawnBlock | null = null;
 	state.field(drawnField).deco.between(at, at, (from, to, d) => {
 		if (to > from && (start == null || from === start) && (end == null || to === end)) {
-			found = { from, to, table: (d.spec.widget as EmbedWidget | undefined)?.kind === 'table' };
+			found = { from, to, table: d.spec.widget instanceof TableWidget };
 		}
 	});
 	return found;
@@ -1083,17 +1096,13 @@ function drawnBlock(state: EditorState, start: number | null, end: number | null
 const drawnAt = (state: EditorState, start: number) => drawnBlock(state, start, null);
 const drawnEndingAt = (state: EditorState, end: number) => drawnBlock(state, null, end);
 
-/** Open a table's editor, or place the caret in the source of a diagram or formula. */
+/** Place the caret in the source of a diagram or formula. */
 function clickInto(view: EditorView, box: HTMLElement) {
 	const { state } = view;
 	const line = state.doc.lineAt(view.posAtDOM(box));
 	const b = state.field(blocksField).blocks.find((block) => block.from === line.number - 1);
 	if (!b) return;
 	const embed = embedOf(state, b);
-	if (b.kind === 'table') {
-		state.facet(liveHandlers)?.open(embed);
-		return;
-	}
 	// In an empty block, Enter from the opening fence creates the first line.
 	const anchor = embed.innerStart === embed.innerEnd && b.from !== b.to ? line.to : embed.innerEnd;
 	view.dispatch({ selection: { anchor } });
@@ -1140,7 +1149,7 @@ class CodeCopy extends WidgetType {
 
 const codeCopy = Decoration.widget({ widget: new CodeCopy(), side: -1 });
 
-/** A diagram, a formula of its own lines or a table drawn whole. */
+/** A diagram or a formula of its own lines drawn whole. */
 class EmbedWidget extends WidgetType {
 	constructor(
 		readonly kind: Embed['kind'],
@@ -1156,7 +1165,6 @@ class EmbedWidget extends WidgetType {
 
 	get estimatedHeight() {
 		const lines = this.source.split('\n').length;
-		if (this.kind === 'table') return (lines - 1) * 36 + 16;
 		if (this.kind === 'diagram') return 220;
 		if (this.kind === 'math') return 64;
 		return lines * 22 + 36;
@@ -1166,8 +1174,7 @@ class EmbedWidget extends WidgetType {
 		const box = document.createElement('div');
 		box.className = `cm-live-embed cm-live-${this.kind}`;
 		box.setAttribute('role', 'button');
-		box.setAttribute('aria-label', { code: 'Code', diagram: 'Diagram', math: 'Formula', table: 'Table', formula: 'Formula' }[this.kind] + ': edit');
-		if (this.kind === 'table' && writable(view.state)) box.title = 'Click to edit';
+		box.setAttribute('aria-label', (this.kind === 'diagram' ? 'Diagram' : 'Formula') + ': edit');
 		box.addEventListener('mousedown', (e) => {
 			// locked, a part is only read: a click selects in it, as in any text
 			if ((e.target as HTMLElement).closest('.cm-live-copy') || e.button !== 0 || !writable(view.state)) return;
@@ -1182,36 +1189,8 @@ class EmbedWidget extends WidgetType {
 				shown.replaceWith(f);
 				view.requestMeasure();
 			});
-		} else if (this.kind === 'table') this.table(box);
-		else this.diagram(box, view);
+		} else this.diagram(box, view);
 		return box;
-	}
-
-	private table(box: HTMLElement) {
-		const t = tableOf(this.source);
-		const wrap = document.createElement('div');
-		wrap.className = 'cm-live-table-wrap';
-		const table = document.createElement('table');
-		if (t) {
-			const align = (a: string | undefined) => (a === 'Center' ? 'center' : a === 'End' ? 'right' : 'left');
-			const row = (cells: string[], head: boolean) => {
-				const tr = document.createElement('tr');
-				cells.forEach((c, i) => {
-					const cell = document.createElement(head ? 'th' : 'td');
-					cell.style.textAlign = align(t.aligns[i]);
-					buildInline(cell, inlineSegments(c));
-					tr.append(cell);
-				});
-				return tr;
-			};
-			const thead = document.createElement('thead');
-			thead.append(row(t.header, true));
-			const tbody = document.createElement('tbody');
-			for (const r of t.rows) tbody.append(row(r, false));
-			table.append(thead, tbody);
-		}
-		wrap.append(table);
-		box.append(wrap);
 	}
 
 	/** The preview's own (NoteDiagram): drawn in the page's colours, its code and what went wrong when it can't be, a
@@ -1631,9 +1610,9 @@ class LiveLines {
 const livePlugin = ViewPlugin.fromClass(LiveLines, { decorations: (v) => v.decorations });
 
 /**
- * ↓ or ↑ to the line of a block drawn whole that isn't a table: the cursor goes into it, at its first or its last
- * line, and it is written out. CodeMirror alone would go over it, as over a table. A line wrapped on more than one row
- * is gone through first.
+ * ↓ or ↑ to the line of a block drawn whole: the cursor goes into it, at its first or its last line, and it is written
+ * out; into a table, in the cell it is over. CodeMirror alone would go over them. A line wrapped on more than one row is
+ * gone through first.
  */
 function enterBlock(view: EditorView, down: boolean): boolean {
 	const { state } = view;
@@ -1643,48 +1622,47 @@ function enterBlock(view: EditorView, down: boolean): boolean {
 	if (down ? line.number === state.doc.lines : line.number === 1) return false;
 	const next = state.doc.line(line.number + (down ? 1 : -1));
 	const d = down ? drawnAt(state, next.from) : drawnEndingAt(state, next.to);
-	if (!d || d.table) return false;
+	if (!d) return false;
 	const moved = view.moveVertically(sel, down);
 	if (moved.head >= line.from && moved.head <= line.to) return false;
+	if (d.table) return enterTable(view, d.from, down ? 'first' : 'last', view.coordsAtPos(sel.head)?.left);
 	view.dispatch({ selection: { anchor: down ? d.from : d.to }, scrollIntoView: true });
 	return true;
 }
 
 /**
  * Backspace just after a block drawn whole, and Delete just before it, would break its fence or take it all.
- * Tables stay intact. For a diagram or formula these keys, along with ↑ and ↓, enter its source.
+ * They go into a table's last cell or its first instead, and into the source of a diagram or a formula.
  */
+function blockBehind(view: EditorView): boolean {
+	const { state } = view;
+	const sel = state.selection.main;
+	if (!sel.empty || sel.head === 0) return false;
+	if (drawnEndingAt(state, sel.head)) return true;
+	if (sel.head !== state.doc.lineAt(sel.head).from) return false;
+	const d = drawnEndingAt(state, sel.head - 1);
+	if (!d) return false;
+	if (d.table) return enterTable(view, d.from, 'last');
+	view.dispatch({ selection: { anchor: d.to } });
+	return true;
+}
+function blockAhead(view: EditorView): boolean {
+	const { state } = view;
+	const sel = state.selection.main;
+	if (!sel.empty || sel.head === state.doc.length) return false;
+	if (drawnAt(state, sel.head)) return true;
+	if (sel.head !== state.doc.lineAt(sel.head).to) return false;
+	const d = drawnAt(state, sel.head + 1);
+	if (!d) return false;
+	if (d.table) return enterTable(view, d.from, 'first');
+	view.dispatch({ selection: { anchor: d.from } });
+	return true;
+}
 const keepBlocks = keymap.of([
 	{ key: 'ArrowDown', run: (view) => enterBlock(view, true) },
 	{ key: 'ArrowUp', run: (view) => enterBlock(view, false) },
-	{
-		key: 'Backspace',
-		run(view) {
-			const { state } = view;
-			const sel = state.selection.main;
-			if (!sel.empty || sel.head === 0) return false;
-			if (drawnEndingAt(state, sel.head)) return true;
-			if (sel.head !== state.doc.lineAt(sel.head).from) return false;
-			const d = drawnEndingAt(state, sel.head - 1);
-			if (!d) return false;
-			if (!d.table) view.dispatch({ selection: { anchor: d.to } });
-			return true;
-		}
-	},
-	{
-		key: 'Delete',
-		run(view) {
-			const { state } = view;
-			const sel = state.selection.main;
-			if (!sel.empty || sel.head === state.doc.length) return false;
-			if (drawnAt(state, sel.head)) return true;
-			if (sel.head !== state.doc.lineAt(sel.head).to) return false;
-			const d = drawnAt(state, sel.head + 1);
-			if (!d) return false;
-			if (!d.table) view.dispatch({ selection: { anchor: d.from } });
-			return true;
-		}
-	}
+	// a word, or all of the line, taken with them ends at the block too
+	...['', 'Shift-', 'Mod-', 'Alt-'].flatMap((mod) => [{ key: `${mod}Backspace`, run: blockBehind }, { key: `${mod}Delete`, run: blockAhead }])
 ]);
 
 // ---- lists in the viewport ----
@@ -1917,8 +1895,6 @@ const theme = EditorView.baseTheme({
 	'.cm-live-formula:not(.drawn), .cm-live-tex': { fontFamily: 'var(--code-font)', fontVariantLigatures: 'none', fontSize: '0.88em' },
 	// padding, never a margin: CodeMirror measures what is drawn by its box (see the top)
 	'.cm-live-embed': { position: 'relative', padding: '6px 0', cursor: 'text' },
-	'.cm-live-embed.cm-live-table': { cursor: 'pointer' },
-	'.cm-live-table:hover .cm-live-table-wrap': { boxShadow: '0 0 0 2px color-mix(in srgb, currentColor 22%, transparent)', borderRadius: '8px' },
 	// Block formulas sit outside .cm-line, where CodeMirror normally hides the browser's second highlight.
 	'&:has(.cm-selectionBackground) .katex ::selection': { backgroundColor: 'transparent', color: 'inherit' },
 	'.cm-live-embed pre': {
@@ -1952,15 +1928,6 @@ const theme = EditorView.baseTheme({
 	'.cm-live-math .katex-display': { margin: '0' },
 	'.cm-live-diagram': { textAlign: 'center' },
 	'.cm-live-diagram img': { maxWidth: '100%', height: 'auto' },
-	'.cm-live-table-wrap': { overflowX: 'auto' },
-	'.cm-live-table table': { borderCollapse: 'collapse', fontSize: '0.85em', minWidth: '100%' },
-	'.cm-live-table th': { background: 'color-mix(in srgb, currentColor 12%, transparent)', fontWeight: '700' },
-	'.cm-live-table th, .cm-live-table td': { padding: '6px 12px', borderBottom: '1px solid color-mix(in srgb, currentColor 22%, transparent)' },
-	'.cm-live-table .hl': { background: 'var(--highlight, #ffe07a)', color: '#1b1b21' },
-	'.cm-live-table .b': { fontWeight: '700' },
-	'.cm-live-table .i': { fontStyle: 'italic' },
-	'.cm-live-table .code': { fontFamily: 'var(--code-font)', fontVariantLigatures: 'none', fontSize: '0.9em' },
-	'.cm-live-table a': { color: 'inherit' }
 });
 
 /** Live, with what it asks the page for. */
@@ -1974,6 +1941,14 @@ export function live(handlers: LiveHandlers, menuOpen?: () => boolean): Extensio
 		reveal,
 		blocksField,
 		drawnField,
+		tables({
+			tables: (state) => state.field(drawnField).tables,
+			held: (state) => state.field(reveal).held,
+			asText(view, pos) {
+				view.focus();
+				view.dispatch({ selection: { anchor: pos }, effects: [focusEffect.of(true), asMarkdown.of(null)], scrollIntoView: true });
+			}
+		}),
 		hiddenField,
 		...(handlers.tasks ? [taskField, caretOffTasks, Prec.high(taskKeys), copyTasksAsTodos] : []),
 		calloutsField,

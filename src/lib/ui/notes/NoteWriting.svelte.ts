@@ -1,7 +1,6 @@
 import type { AppContainer } from '$lib/app/AppContainer';
 import { first } from '$lib/data/Flow';
 import type { NoteId } from '$lib/data/ids';
-import { removed, rewritten, type Embed } from '$lib/logic/notes/liveMarkdown';
 import { imageLine } from '$lib/logic/notes/noteImages';
 import { linesOf, withList, type NoteList, type NoteListItem } from '$lib/logic/notes/noteLists';
 import { fillTemplateDates, noteDate, noteShortcuts, type ShortcutChoice, type TemplateChoice } from '$lib/logic/notes/templates';
@@ -40,8 +39,8 @@ export interface NoteWritingOptions {
 /**
  * How a note is written, the same wherever its editor is: on its page and in Add. The "@" shortcuts (the dates and the
  * templates, ui/NoteShortcuts.kt), what the cursor is in for the bar (FormatBar), pictures chosen, pasted or dropped,
- * and the panels a table and a list open in (EmbedPanel, ListPanel, drawn by NoteWritingPanels). A page lays these out
- * as it wants; the mechanics are these alone.
+ * and the panel a list opens in (ListPanel, drawn by NoteWritingPanels). A page lays these out as it wants; the
+ * mechanics are these alone.
  */
 export class NoteWriting {
 	/** What the cursor is in, for the bar. */
@@ -50,8 +49,6 @@ export class NoteWriting {
 	shortcuts = $state.raw<{ from: number; to: number; choices: ShortcutChoice[] } | null>(null);
 	/** Pictures being saved: the bar's picture button waits. */
 	adding = $state(false);
-	/** The table open in its editor. */
-	panel = $state.raw<{ embed: Embed } | null>(null);
 	/** The list open in its panel. */
 	listPanel = $state.raw<NoteList | null>(null);
 	readonly live: LiveHandlers;
@@ -62,7 +59,6 @@ export class NoteWriting {
 	/** Called while a component starts: the pictures are its context. */
 	constructor(private readonly o: NoteWritingOptions) {
 		this.live = {
-			open: (embed) => (this.panel = { embed }),
 			list: (list) => {
 				this.listFromWriting = o.writingNow?.() ?? true;
 				this.listPanel = list;
@@ -131,19 +127,6 @@ export class NoteWriting {
 			this.adding = false;
 		}
 		if (unread > 0) this.o.toast(unread === 1 ? 'Couldn’t add that picture' : `Couldn’t add ${unread} pictures`);
-	};
-
-	/** What the table's editor wrote, in the text: one step for Ctrl Z, the cursor in the text again. */
-	fromPanel = (source: string | null, info = '') => {
-		const p = this.panel;
-		this.panel = null;
-		const editor = this.o.editor();
-		if (!p || !editor) return;
-		const text = this.o.text();
-		const next = source == null ? removed(p.embed, text) : rewritten(p.embed, text, source, info);
-		if (next === text) return editor.focus();
-		editor.edit(next);
-		if (source == null) this.o.toast('Deleted', () => this.o.editor()?.edit(text));
 	};
 
 	/** What the list's panel made of its items, in the text: one step for Ctrl Z, the cursor by the words it was by. */

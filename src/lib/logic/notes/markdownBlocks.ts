@@ -200,32 +200,59 @@ function formulaRanges(s: string): [number, number][] {
 	return s.includes('$') ? inlinePieces(s).filter((p) => p.kind === 'Math').map((p) => [p.start, p.end]) : [];
 }
 
-/** A row's cells: what is between the "|"; "\|" is a "|" in a cell, and so is one in `code` or in a $formula$. */
-export function tableCells(line: string): string[] {
-	let s = line.trim();
-	if (s.startsWith('|')) s = s.slice(1);
-	if (s.endsWith('|') && !s.endsWith('\\|')) s = s.slice(0, -1);
-	const cells: string[] = [];
-	let cell = '';
-	const formulas = formulaRanges(s);
+/** A cell where its row's line has it: from [start] to [end] between its "|", its words from [from] to [to]; as it reads. */
+export interface TableCell {
+	start: number;
+	end: number;
+	from: number;
+	to: number;
+	text: string;
+}
+
+/**
+ * The cells of row [line]: what is between the "|"; "\|" is a "|" in a cell, and so is one in `code` or in a $formula$. A
+ * "\`" is a "`" that opens no code (tableEdit.ts writes one left alone so, or the "|" after it would be code too).
+ */
+export function tableRow(line: string): TableCell[] {
+	let a = line.length - line.trimStart().length;
+	let b = Math.max(a, line.trimEnd().length);
+	if (line[a] === '|' && a < b) a++;
+	if (b > a && line[b - 1] === '|' && !(b - 1 > a && line[b - 2] === '\\')) b--;
+	const cells: TableCell[] = [];
+	const formulas = formulaRanges(line.slice(a, b));
+	let start = a;
+	let text = '';
 	let code = false;
-	for (let i = 0; i < s.length; i++) {
-		const c = s[i];
-		if (formulas.some(([a, b]) => i >= a && i < b)) cell += c;
-		else if (c === '\\' && s[i + 1] === '|') {
-			cell += '|';
+	const close = (end: number) => {
+		const within = line.slice(start, end);
+		const words = within.trim();
+		const from = words === '' ? Math.min(start + 1, end) : start + within.indexOf(words);
+		cells.push({ start, end, from, to: from + words.length, text: text.trim() });
+		text = '';
+	};
+	for (let i = a; i < b; i++) {
+		const c = line[i];
+		if (formulas.some(([x, y]) => i - a >= x && i - a < y)) text += c;
+		else if (c === '\\' && i + 1 < b && line[i + 1] === '|') {
+			text += '|';
+			i++;
+		} else if (c === '\\' && !code && i + 1 < b && line[i + 1] === '`') {
+			text += '\\`';
 			i++;
 		} else if (c === '`') {
 			code = !code;
-			cell += c;
+			text += c;
 		} else if (c === '|' && !code) {
-			cells.push(cell.trim());
-			cell = '';
-		} else cell += c;
+			close(i);
+			start = i + 1;
+		} else text += c;
 	}
-	cells.push(cell.trim());
+	close(b);
 	return cells;
 }
+
+/** What the cells of row [line] read as. */
+export const tableCells = (line: string): string[] => tableRow(line).map((c) => c.text);
 
 const rowLike = (line: string) => line.includes('|') && line.trim() !== '';
 

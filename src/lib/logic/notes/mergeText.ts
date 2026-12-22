@@ -15,7 +15,7 @@ interface Hunk {
 const MOST_CHANGES = 1500;
 
 /** What turns [a] into [b], in order (Myers' algorithm on what is between their common start and end). */
-function hunks(a: string[], b: string[]): Hunk[] {
+export function hunks(a: string[], b: string[]): Hunk[] {
 	let start = 0;
 	while (start < a.length && start < b.length && a[start] === b[start]) start++;
 	let endA = a.length;
