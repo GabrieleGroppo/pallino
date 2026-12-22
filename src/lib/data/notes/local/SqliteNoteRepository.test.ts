@@ -363,6 +363,17 @@ describe('a note changed by two at once', () => {
 		expect(await store.readNote(seen.id)).toBeNull();
 	});
 
+	it('keeps the words of many at once, each finding the note changed again and again', async () => {
+		const seen = await read(NOTES[0].id);
+		const lines = Array.from({ length: 12 }, (_, i) => `${String.fromCharCode(97 + i)}, a line`);
+		await Promise.all([
+			...lines.map((l) => notes.update({ ...seen, body: `${seen.body}\n${l}` }, seen)),
+			...lines.map(() => notes.commit(seen.id))
+		]);
+		const { body } = await read(seen.id);
+		for (const l of [...seen.body.split('\n'), ...lines]) expect(body.split('\n')).toContain(l);
+	});
+
 	it('settles its #tags and &project without taking back what is written meanwhile', async () => {
 		const added = await notes.add({ space: HOME, title: 'Trip', body: 'Plan it', pinned: false, projectId: null, type: 'note', archived: false, tags: [] });
 		await notes.update({ ...added, body: 'Plan it &Rome #travel' }, added);
