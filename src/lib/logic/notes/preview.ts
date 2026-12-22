@@ -1,5 +1,5 @@
 import { NOTE_PREVIEW_CHARS, type NoteHeader } from '$lib/data/notes/Note';
-import { calloutTitle, quoteLine } from './callouts';
+import { calloutTitle } from './callouts';
 import { closingFence, parseBlocks, type Block, type BlockKind, type ColumnAlign } from './markdownBlocks';
 import { inlineSegments, type References, type Seg } from './markdownInline';
 import { isTagLine } from './NoteLanguage';
@@ -13,6 +13,8 @@ export interface DrawnBlock {
 	done: boolean;
 	marker: string;
 	imageWidth?: number;
+	/** A quote right under another, at another depth. */
+	joined?: boolean;
 	segs: Seg[];
 	/** A quote's or callout's lines, each read; a code block's or formula's text as it is. */
 	lines?: Seg[][];
@@ -34,12 +36,14 @@ function draw(b: Block, refs: References): DrawnBlock {
 	};
 	if (b.kind === 'Code' || b.kind === 'Math') out.raw = b.text;
 	if (b.imageWidth) out.imageWidth = b.imageWidth;
+	if (b.joined) out.joined = true;
 	// a task: its id, and the title its line keeps for where the task isn't
 	if (b.kind === 'Task') {
 		out.marker = b.task ?? '';
 		out.raw = b.text;
 	}
-	if (b.kind === 'Quote') out.lines = b.text === '' ? [] : b.text.split('\n').map((l) => inlineSegments(quoteLine(l), refs));
+	// (what a callout quotes is read as the rest of it, without its ">")
+	if (b.kind === 'Quote') out.lines = b.text === '' ? [] : b.text.split('\n').map((l) => inlineSegments(b.callout ? l.replace(/^(?:> ?)+/, '') : l, refs));
 	if (b.callout) {
 		out.callout = b.callout;
 		out.title = inlineSegments(calloutTitle(b.callout), refs);

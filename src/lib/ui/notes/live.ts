@@ -1591,20 +1591,76 @@ class BoxWidget extends WidgetType {
 	}
 }
 
-class BarWidget extends WidgetType {
+/** The room of a quote's ">", where a line has others before it that show. */
+class QuoteRoomWidget extends WidgetType {
 	eq() {
 		return true;
 	}
 	toDOM() {
 		const s = document.createElement('span');
-		s.className = 'cm-live-bar';
+		s.className = 'cm-live-quote-room';
 		return s;
 	}
 	ignoreEvent() {
 		return false;
 	}
 }
-const bar = Decoration.replace({ widget: new BarWidget() });
+const quoteRoom = Decoration.replace({ widget: new QuoteRoomWidget() });
+
+/** How far in a quote's words are, from its line (3px) or from the words of the quote it is in. */
+const QUOTE = 18;
+/** Where the ">" being written starts, just past the line. */
+const QUOTE_EDGE = 4;
+/** The room beside a callout's words. */
+const CALLOUT_ROOM = 16;
+const quoteLines = new Map<string, Decoration>();
+/** A line of [depth] quotes, from [from] px: all its rows start [hang] px before its words but the ones it wraps on. */
+function quoteLine(depth: number, from: number, hang: number): Decoration {
+	const key = `${depth} ${from} ${hang}`;
+	let d = quoteLines.get(key);
+	if (!d) {
+		quoteLines.set(key, (d = Decoration.line({
+			class: 'cm-live-quoted',
+			attributes: { style: `--quote-from: ${from}px; --quote-room: ${depth * QUOTE}px; text-indent: ${-hang}px` }
+		})));
+	}
+	return d;
+}
+const quoteMarksShown = new Map<string, Decoration>();
+/** A ">" being written, with its space, [width] px wide whatever the font: its [chars] in the typewriter one. */
+function quoteMark(width: number, chars: number, faint = true): Decoration {
+	const key = `${width} ${chars} ${faint}`;
+	let d = quoteMarksShown.get(key);
+	if (!d) quoteMarksShown.set(key, (d = Decoration.mark({ class: (faint ? 'cm-live-mark ' : '') + 'cm-live-quote-mark', attributes: { style: `letter-spacing: calc(${width / chars}px - 1ch)` } })));
+	return d;
+}
+
+/**
+ * The quotes line [text] at [at] is in, by their ">" ([marks]): one line down all its rows, and its words, wrapped ones
+ * too, beside it. The ">" are out of sight, or between the line and the words when [open]; nothing moves as they come.
+ * [written]: in a callout being written, whose own ">" shows before them.
+ */
+function decorateQuote(out: Range<Decoration>[], text: string, at: number, marks: number[], open: boolean, callout: boolean, written: boolean) {
+	if (marks.length === 0) return;
+	const from = callout ? CALLOUT_ROOM + (written ? QUOTE : 0) : 0;
+	const room = marks.length * QUOTE;
+	out.push(quoteLine(marks.length, from, written ? QUOTE + room : open ? room - QUOTE_EDGE : 0).range(at));
+	const last = marks.length - 1;
+	const end = marks[last] + (text[marks[last] + 1] === ' ' ? 2 : 1);
+	// the callout's own, already drawn, and whatever is before the first one of a quote alone
+	const start = callout ? quoteMarkRe.exec(text)![0].length : 0;
+	// (faint already, as those of the callout's other lines)
+	if (written) out.push(quoteMark(QUOTE + (open ? QUOTE_EDGE : 0), start, false).range(at, at + start));
+	if (!open && !written) {
+		out.push(hidden.range(at + start, at + end));
+		return;
+	}
+	if (marks[0] > start) out.push(hidden.range(at + start, at + marks[0]));
+	marks.forEach((m, i) => {
+		const next = i === last ? end : marks[i + 1];
+		out.push((open ? quoteMark(QUOTE - (i === last ? QUOTE_EDGE : 0), next - m) : quoteRoom).range(at + m, at + next));
+	});
+}
 
 /** A formula in a line, drawn whole: a click puts the cursor at the end of its LaTeX, and its line is written out. */
 class FormulaWidget extends WidgetType {
@@ -1687,6 +1743,8 @@ function itemLine(level: number, callout: boolean): Decoration {
 interface LineContext {
 	level: number;
 	callout: boolean;
+	/** In the callout being written, whose ">" show. */
+	written: boolean;
 	/** Where its own words start: after the ">" of the callout it is in. */
 	start: number;
 	/** A heading at the top of the note ('top') or just under another ('tight'): less room above it. */
@@ -1733,11 +1791,8 @@ function decorate(out: Range<Decoration>[], l: LiveLine, text: string, at: numbe
 		const num = numberedLineRe.exec(words) ?? /^([ \t]*[a-z]+)([.)][ \t]+)(.*)$/.exec(words);
 		if (num) out.push(markOf('cm-live-num').range(at + ctx.start + indent, at + text.length - num[3].length));
 	}
-	// The callout owns the first marker. Nested quotes still draw their own bars.
-	for (const q of ctx.callout ? l.quotes.slice(1) : l.quotes) {
-		if (open) out.push(markOf('cm-live-mark').range(at + q, at + q + 1));
-		else out.push(bar.range(at + q, at + q + 1));
-	}
+	// The callout owns the first marker. Nested quotes still draw their own lines.
+	decorateQuote(out, text, at, ctx.callout ? l.quotes.slice(1) : l.quotes, open, ctx.callout, ctx.written);
 	for (const f of l.formulas) {
 		const from = at + f.from;
 		const to = at + f.to;
@@ -1938,13 +1993,17 @@ class LiveLines {
 				}
 				// a table being written in the callout: its cells one under the other
 				if (inside) out.push(lineOf('cm-live-table').range(line.from));
-				if (line.length > 4000) continue;
-				const l = liveLine(line.text, refs, box?.from === n ? box.titleAt : 0);
+				if (line.length > 4000) {
+					// only that it is a quote
+					if (!box) decorateQuote(out, line.text, line.from, liveLine(line.text.slice(0, 200)).quotes, here, false, false);
+					continue;
+				}
+				const l = liveLine(line.text, refs, box?.from === n ? box.titleAt : 0, !!box);
 				const heading = l.look === 'h1' || l.look === 'h2' || l.look === 'h3' || l.look === 'h4' ? headingRoom(doc, n) : null;
 				// in the callout being written every ">" shows: its items stay where they are written
 				const words = box && box !== active && box.from !== n ? calloutLine(line.text) : null;
 				const level = words != null ? calloutLevels(n, words) : levels(n, line.text);
-				decorate(out, l, line.text, line.from, here, { level, callout: !!box, start: words != null ? line.length - words.length : 0, heading });
+				decorate(out, l, line.text, line.from, here, { level, callout: !!box, written: !!box && box === active, start: words != null ? line.length - words.length : 0, heading });
 			}
 		}
 		return Decoration.set(out, true);
@@ -2253,15 +2312,16 @@ const theme = EditorView.baseTheme({
 		backgroundRepeat: 'no-repeat'
 	},
 	'.cm-live-bullet': { display: 'inline-block', width: '0.9em' },
-	'.cm-live-bar': {
-		display: 'inline-block',
-		width: '3px',
-		height: '1.25em',
-		verticalAlign: '-0.25em',
-		borderRadius: '2px',
-		background: 'color-mix(in srgb, currentColor 45%, transparent)',
-		margin: '0 8px 0 2px'
+	// one line for each quote, down every row, those of one line of text and those of the next
+	'.cm-line.cm-live-quoted': {
+		paddingLeft: 'calc(var(--quote-from) + var(--quote-room))',
+		backgroundImage: 'repeating-linear-gradient(to right, color-mix(in srgb, currentColor 45%, transparent) 0 3px, transparent 3px 18px)',
+		backgroundSize: 'var(--quote-room) 100%',
+		backgroundPosition: 'var(--quote-from) 0',
+		backgroundRepeat: 'no-repeat'
 	},
+	'.cm-live-quote-mark': { fontFamily: 'var(--code-font)', fontVariantLigatures: 'none', lineHeight: '1' },
+	'.cm-live-quote-room': { display: 'inline-block', width: '18px' },
 	'.cm-live-box': {
 		display: 'inline-block',
 		boxSizing: 'border-box',

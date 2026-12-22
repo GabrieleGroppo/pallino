@@ -38,6 +38,7 @@
 
 ### Changed
 
+- Una citazione (`>`) contiene solo testo formattato: grassetto, corsivo, codice in linea, link e formule nella riga. Titoli, elenchi, tabelle e blocchi di codice o di formule vanno fuori: dalla barra, da **/** e incollandoli finiscono sotto la citazione, oppure la riga smette di essere una citazione. I callout li contengono ancora.
 - In Live, mentre scrivi un blocco formula vedi solo il suo sorgente; la formula compare al suo posto quando ne esci, senza più l’anteprima sotto.
 - La barra laterale, il selettore degli spazi e il menu laterale del telefono lasciano il posto alla barra del percorso e alle cartelle. **S** apre *Spaces*, dove ogni spazio si apre, si modifica e si elimina.
 - *Spaces* è un elenco da riordinare: trascina la maniglia a destra di uno spazio, o usa **↑** e **↓** su di lei. La scheda di uno spazio non ha più le frecce su e giù.
@@ -75,6 +76,11 @@
 
 ### Fixed
 
+- Una citazione lunga ha una sola linea accanto a tutte le sue righe, e il testo che va a capo resta al suo interno. Anche fra una riga e l’altra la linea non si interrompe più.
+- Nel PDF di una nota una citazione dentro un callout non lo interrompe più, e quello che la segue resta nel callout; la linea di una citazione continua accanto a quella che contiene.
+- **Alt ↓** sull’ultima riga di una nota, e **Alt ↑** sulla prima, non fanno più scorrere via la pagina.
+- In un callout i numeri e le lettere scritti in un blocco di codice o in una formula restano come sono, senza più essere rinumerati.
+- In una citazione **Shift Invio** e il testo incollato su più righe continuano la citazione, invece di uscirne.
 - Togliere un callout toglie anche `[!NOTE]`: un titolo scritto da te resta come riga di testo. Vale per *Remove callout*, *Quote* e *Text*, dal testo selezionato o con il cursore nel callout. Un titolo o un elenco chiesti in un callout non toccano più la sua prima riga.
 - Scorrendo una nota con blocchi di codice, soprattutto in fondo alla pagina, il testo non trema e non salta più.
 - Nei callout funzionano anche codice, elenchi rientrati, tabelle e formule, e **/** e la barra mettono i blocchi dentro il callout invece che sotto.

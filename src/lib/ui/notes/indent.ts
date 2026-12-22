@@ -1,8 +1,9 @@
 import { indentUnit } from '@codemirror/language';
-import { EditorSelection, type ChangeSpec, type EditorState } from '@codemirror/state';
+import { EditorSelection, type ChangeSpec, type EditorState, type Line, type Text } from '@codemirror/state';
 import type { EditorView } from '@codemirror/view';
+import { calloutOf } from '$lib/logic/notes/calloutOff';
 import { calloutHeadRe } from '$lib/logic/notes/format';
-import { fencesIn, type Fence } from '$lib/logic/notes/markdownBlocks';
+import { fencedLines, fencesIn, type Fence } from '$lib/logic/notes/markdownBlocks';
 
 /*
  * How far in a line starts, in the blocks that are in a quote or a callout too: what is after their ">" goes in and out,
@@ -14,22 +15,65 @@ export const quotesRe = /^(?:[ \t]{0,3}>[ \t]?)*/;
 /** The first one alone. A tab just after it is the line's own: code is that far in. */
 const quoteRe = /^ {0,3}> ?/;
 
-/** The lines of the quote line [n] is in, without their ">"; just line [n] outside of one. Its first line's number. */
-function quoteAround(state: EditorState, n: number): { first: number; lines: string[] } | null {
-	const { doc } = state;
-	if (!quoteRe.test(doc.line(n).text)) return null;
-	let first = n;
-	while (first > 1 && quoteRe.test(doc.line(first - 1).text)) first--;
+/** The lines of the callout line [n] is in, without their ">", and its first line's number. A quote has no blocks in it. */
+function calloutAround(doc: Text, n: number): { first: number; lines: string[] } | null {
+	const box = calloutOf((i) => doc.line(i + 1).text, doc.lines, n - 1);
+	if (!box) return null;
 	const lines: string[] = [];
-	for (let i = first; i <= doc.lines && quoteRe.test(doc.line(i).text); i++) lines.push(doc.line(i).text.replace(quoteRe, ''));
-	return { first, lines };
+	for (let i = box.from; i <= box.to; i++) lines.push(doc.line(i + 1).text.replace(quoteRe, ''));
+	return { first: box.from + 1, lines };
+}
+
+/** Whether line [n] is of a code block or a formula of the callout it is in. */
+export function blockInCallout(doc: Text, n: number): boolean {
+	const box = calloutAround(doc, n);
+	return box != null && fencesIn(box.lines, true).some((f) => f.open <= n - box.first && n - box.first <= f.close);
+}
+
+/** The ">"s of the quote the cursor is in, past them; null in a callout, in code, and out of one. */
+export function quoteAt(state: EditorState): { line: Line; marks: string } | null {
+	const { from } = state.selection.main;
+	const line = state.doc.lineAt(from);
+	const marks = quotesRe.exec(line.text.slice(0, 200))![0];
+	if (marks === '' || from < line.from + marks.length) return null;
+	const n = line.number - 1;
+	const whole = (i: number) => state.doc.line(i + 1).text;
+	return calloutOf(whole, state.doc.lines, n) || fencedLines(state.doc.toString(), true).has(n) ? null : { line, marks };
+}
+
+/** The ">"s a new line of the quote starts with. */
+export const quoteMarks = (marks: string) => '> '.repeat(marks.split('>').length - 1);
+
+/**
+ * Enter in a quote: its paragraph goes on, a line with its ">". On its second empty line it ends there, with an empty
+ * line between it and what comes next, that would be read as its own. With Shift it always goes on.
+ */
+export function lineInQuote(view: EditorView, ends = true): boolean {
+	const { state } = view;
+	const { main, ranges } = state.selection;
+	if (state.readOnly || ranges.length !== 1) return false;
+	const quote = quoteAt(state);
+	if (!quote) return false;
+	const { line, marks } = quote;
+	const isEmpty = (text: string) => quotesRe.exec(text)![0] !== '' && text.replace(quotesRe, '').trim() === '';
+	const above = line.number > 1 ? state.doc.line(line.number - 1) : null;
+	const over = ends && main.empty && isEmpty(line.text) && above != null && isEmpty(above.text);
+	// the space the line is cut at doesn't start the next one
+	const to = main.to + /^ */.exec(state.sliceDoc(main.to, state.doc.lineAt(main.to).to))![0].length;
+	const insert = `\n${over ? '' : quoteMarks(marks)}`;
+	const from = over ? above.from : main.from;
+	view.dispatch({
+		changes: { from, to: over ? line.to : to, insert }, selection: { anchor: from + insert.length },
+		scrollIntoView: true, userEvent: 'input'
+	});
+	return true;
 }
 
 /** The code block or the formula the cursor is in: between its fences, or on them too ([fences]). Null outside of one. */
 export function fenceAround(state: EditorState, fences = false) {
 	const pos = state.selection.main.from;
 	const line = state.doc.lineAt(pos);
-	const quote = quoteAround(state, line.number);
+	const quote = calloutAround(state.doc, line.number);
 	const first = quote?.first ?? 1;
 	const at = line.number - first;
 	const fence = fencesIn(quote?.lines ?? state.doc.toString().split('\n'), true).find((f) => (fences ? f.open <= at && at <= f.close : f.open < at && at < f.close));
@@ -106,11 +150,12 @@ export function indentLines(view: EditorView, more: boolean): boolean {
 		let fence = fenceOf(whole, n);
 		if (!fence && quoteRe.test(text)) {
 			if (!quote || n >= quote.first + quote.lines.length) {
-				const around = quoteAround(state, n)!;
+				const around = calloutAround(state.doc, n) ?? { first: n, lines: [text] };
 				quote = { ...around, fences: fencesIn(around.lines, true) };
 			}
 			at = quote;
-			fence = fenceOf(quote, n);
+			// a line of a quote alone could look like the start of code
+			fence = quote.lines.length > 1 ? fenceOf(quote, n) : undefined;
 			marks = (fence ? quoteRe : quotesRe).exec(text)![0].length;
 			// its ">" back at the edge
 			const before = /^[ \t]*/.exec(text)![0].length;

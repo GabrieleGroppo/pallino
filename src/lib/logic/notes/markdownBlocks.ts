@@ -55,6 +55,8 @@ export interface Block {
 	done?: boolean;
 	marker?: string;
 	level?: number;
+	/** A quote right under another one deeper or less deep: their line goes on. */
+	joined?: boolean;
 	table?: MarkdownTable;
 	callout?: Callout;
 	imageWidth?: number;
@@ -398,7 +400,10 @@ function nested(blocks: Block[], lines: string[]): Block[] {
 
 export const calloutRe = /^\[!([\p{L}][\p{L}\p{N}_-]*)\]([+-]?)[ \t]*(.*)$/u;
 
-/** The lines of a quote, one after the other at the same depth, in one block; "[!TIP]" makes it a callout. */
+/**
+ * The lines of a quote, one after the other at the same depth, in one block; "[!TIP]" makes it a callout. What is quoted
+ * in a callout is of the callout, with the ">" it has more.
+ */
 function quotes(blocks: Block[]): Block[] {
 	const out: Block[] = [];
 	let lastLine = -2;
@@ -406,12 +411,18 @@ function quotes(blocks: Block[]): Block[] {
 	for (const b of blocks) {
 		const prev = out[out.length - 1];
 		const next = b.line === lastLine + 1 && prev?.kind === 'Quote';
+		const deeper = next && inCallout && b.kind === 'Quote' ? b.level! - prev.level! : 0;
+		if (deeper > 0) {
+			out[out.length - 1] = { ...prev, text: `${prev.text}\n${'> '.repeat(deeper)}${b.text}` };
+			lastLine = b.line;
+			continue;
+		}
 		const opensCallout = b.kind === 'Quote' && calloutRe.test(b.text.trim());
 		if (next && !opensCallout && ((b.kind === 'Quote' && prev.level === b.level) || (!inCallout && b.kind === 'Paragraph'))) {
 			out[out.length - 1] = { ...prev, text: prev.text + '\n' + b.text };
 		} else {
+			out.push(next && !inCallout && !opensCallout && b.kind === 'Quote' ? { ...b, joined: true } : b);
 			inCallout = opensCallout;
-			out.push(b);
 		}
 		lastLine = b.line;
 	}

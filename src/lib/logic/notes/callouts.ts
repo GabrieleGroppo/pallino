@@ -62,10 +62,3 @@ export function calloutTitle(c: Callout): string {
 	const k = c.kind.toLowerCase();
 	return (k.charAt(0).toUpperCase() + k.slice(1)).replaceAll('-', ' ');
 }
-
-const quoteItemRe = /^(\s*)[-*+] (?!\[)/u;
-
-/** A line of a quote as it reads: an item in it ("- milk") has its dot (quoteLines in NotePreview.kt). */
-export function quoteLine(line: string): string {
-	return line.replace(quoteItemRe, '$1• ');
-}

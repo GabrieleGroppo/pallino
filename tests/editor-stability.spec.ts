@@ -328,6 +328,24 @@ test('a checklist far down a long note keeps its offsets and checked-to-bottom o
 	await expect(page.locator('.cm-line').filter({ hasText: '- [ ] Green' })).toHaveCount(1);
 });
 
+test('a line that has nowhere to move to leaves the page where it is', async ({ page }) => {
+	await openNote(page, 'One\nTwo');
+	const top = () => page.locator('[data-scroller]').evaluate((e) => e.scrollTop);
+	for (const [line, key] of [['Two', 'Alt+ArrowDown'], ['Field notes', 'Alt+ArrowUp']] as const) {
+		// half way, so that there is room to scroll on both sides
+		await page.locator('.cm-line').filter({ hasText: line }).last().click();
+		await page.locator('[data-scroller]').evaluate((e) => (e.scrollTop = 60));
+		const before = await top();
+		expect(before).toBeGreaterThan(0);
+		await page.keyboard.press(key);
+		// the browser's own scroll goes on for a while
+		await page.waitForTimeout(400);
+		expect(await top(), key).toBe(before);
+	}
+	await markdownMode(page);
+	await expect(page.locator('.cm-line')).toHaveText(['Field notes', '', 'One', 'Two']);
+});
+
 test('pasting an item renumbers the list in one undo step', async ({ page }) => {
 	await openNote(page, '4. First\n5. Last');
 	await markdownMode(page);

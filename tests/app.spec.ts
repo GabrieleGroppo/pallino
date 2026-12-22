@@ -561,12 +561,13 @@ test.describe('Notes, as on the phone', () => {
 		await context.addInitScript(() => {
 			if (window.parent === window) return;
 			window.print = () => {
-				const top = window.parent as Window & { printed?: { title: string; text: string; formulas: number; callouts: number } };
+				const top = window.parent as Window & { printed?: { title: string; text: string; formulas: number; callouts: number; inCallout: string[] } };
 				top.printed = {
 					title: document.title,
 					text: (document.body.textContent ?? '').replace(/\s+/g, ' '),
 					formulas: document.querySelectorAll('.katex').length,
-					callouts: document.querySelectorAll('.callout').length
+					callouts: document.querySelectorAll('.callout').length,
+					inCallout: [...document.querySelectorAll('.callout > :is(blockquote, pre)')].map((e) => e.textContent ?? '')
 				};
 				setTimeout(() => window.dispatchEvent(new Event('afterprint')), 0);
 			};
@@ -575,17 +576,19 @@ test.describe('Notes, as on the phone', () => {
 		await page.keyboard.press('n');
 		const add = page.getByRole('dialog', { name: 'Add' });
 		await add.getByRole('radio', { name: 'Note' }).click();
-		await add.getByRole('textbox', { name: 'Note text' }).fill('# Printable\nText with $x^2$ and **bold**\n\n> [!TIP]- Folded\n> shown on paper');
+		await add.getByRole('textbox', { name: 'Note text' }).fill('# Printable\nText with $x^2$ and **bold**\n\n> [!TIP]- Folded\n> shown on paper\n> > quoted\n> ```\n> code\n> ```');
 		await add.getByRole('button', { name: 'Save' }).click();
 		await expect(page.getByRole('article', { name: 'Printable' })).toBeVisible();
 		await page.getByRole('button', { name: 'More', exact: true }).click();
 		await page.getByRole('menuitem', { name: /Export as PDF/ }).click();
 		await expect.poll(() => page.evaluate(() => (window as Window & { printed?: unknown }).printed)).toBeTruthy();
-		const printed = await page.evaluate(() => (window as Window & { printed?: { title: string; text: string; formulas: number; callouts: number } }).printed!);
+		const printed = await page.evaluate(() => (window as Window & { printed?: { title: string; text: string; formulas: number; callouts: number; inCallout: string[] } }).printed!);
 		expect(printed.title).toBe('Printable');
 		expect(printed.text).toContain('shown on paper');
 		expect(printed.formulas).toBe(1);
 		expect(printed.callouts).toBe(1);
+		// what is quoted in a callout doesn't end it: the code after it is code
+		expect(printed.inCallout).toEqual(['quoted', 'code']);
 		// the frame goes, and the tab has its title back
 		await expect(page.locator('iframe')).toHaveCount(0);
 		await expect(page).toHaveTitle(/Printable · Pallino/);

@@ -75,7 +75,8 @@ describe('a list with letters', () => {
 		expect(toggleLines('a. one\nb. two', 0, 0, 'letter', () => true).insert).toBe('one\ntwo');
 		expect(toggleLines('a. one\nb. two', 0, 0, 'number', () => true).insert).toBe('1. one\n2. two');
 		expect(toggleLines('e. g. this', 0, 0, 'bullet').insert).toBe('- e. g. this');
-		expect(lineKind('> a. one', true)).toBe('letter');
+		expect(lineKind('> a. one', true, true)).toBe('letter');
+		expect(lineKind('> a. one', true)).toBe('quote');
 		expect(lineKind('e. g.')).toBe('text');
 	});
 

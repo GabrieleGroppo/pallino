@@ -93,16 +93,13 @@ test.describe('Written further in', () => {
 			['```go\n\ta()¦\n```', '```go\n\ta()\n\t¦\n```'],
 			['```\n    ¦\n```', '```\n\n    ¦\n```'],
 			['```\n  a¦  b\n```', '```\n  a\n  ¦  b\n```'],
-			['> ```js\n>     a¦\n> ```', '> ```js\n>     a\n>     ¦\n> ```'],
 			['> [!TIP] T\n> ```\n>   - a¦\n> ```', '> [!TIP] T\n> ```\n>   - a\n>   ¦\n> ```'],
 			['- a\n\n  ```js\n      b¦\n  ```', '- a\n\n  ```js\n      b\n      ¦\n  ```'],
 			['```sh\n  > a¦\n```', '```sh\n  > a\n  ¦\n```'],
 			// written without the space after the ">"
 			['>[!TIP] T\n>```java\n>\tint x;¦\n>```', '>[!TIP] T\n>```java\n>\tint x;\n> \t¦\n>```'],
 			// from its fences
-			['> ```js¦', '> ```js\n> ¦'],
 			['> [!TIP] T\n> ```js¦\n> ```', '> [!TIP] T\n> ```js\n> ¦\n> ```'],
-			['> ```\n> a\n> ```¦', '> ```\n> a\n> ```\n> ¦'],
 			['```js¦\n```', '```js\n¦\n```'],
 			['```\na\n```¦', '```\na\n```\n¦'],
 			// not closed yet

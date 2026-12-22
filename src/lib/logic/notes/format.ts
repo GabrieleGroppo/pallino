@@ -185,9 +185,16 @@ function partsOf(line: string, lettered = emptyLetterRe.test(line)) {
 	return { quote: m[1], indent: m[2], mark: m[3] ?? '', words: m[4] };
 }
 
-/** What [line] is; [lettered]: it is of a list with letters (letteredLists.ts), which only the lines above it tell. */
-export function lineKind(line: string, lettered = false): LineKind {
+/** How many quotes [line] is in, one inside of the other; a callout counts as one. */
+export const quoteDepth = (line: string) => partsOf(line).quote.split('>').length - 1;
+
+/**
+ * What [line] is; [lettered]: it is of a list with letters (letteredLists.ts), which only the lines above it tell. A
+ * quote holds words and nothing else: a "- " in it is of its words. A [callout] holds headings and lists.
+ */
+export function lineKind(line: string, lettered = false, callout = false): LineKind {
 	const { quote, mark } = partsOf(line, lettered);
+	if (quote !== '' && (!callout || quoteDepth(line) > 1)) return 'quote';
 	const t = mark.trim();
 	if (t.startsWith('#')) return t.length === 1 ? 'h1' : t.length === 2 ? 'h2' : 'h3';
 	if (/\[[ xX]\]$/.test(t)) return 'todo';
@@ -202,16 +209,24 @@ const START: Partial<Record<LineKind, string>> = { h1: '# ', h2: '## ', h3: '###
 /**
  * The lines of [text] (whole ones) as [kind], or plain again when they all are it already. The empty ones between them
  * stay empty; a line alone takes it even so. The words selected stay selected. [lettered] tells which of them (from 0)
- * are of a list with letters; in a [callout] they stay in it, and its first line stays what it is.
+ * are of a list with letters. Those in a [callout] stay in it, and its first line stays what it is. A line of a quote
+ * is no heading or item: it leaves the quote to become one, and the other way round. A quote takes no [block]'s lines.
  */
-export function toggleLines(text: string, from: number, to: number, kind: LineKind, lettered: (i: number) => boolean = () => false, callout = false): TextEdit {
+export function toggleLines(text: string, from: number, to: number, kind: LineKind, lettered: (i: number) => boolean = () => false, callout: (i: number) => boolean = () => false, block: (i: number) => boolean = () => false): TextEdit {
 	const lines = text.split('\n');
 	const parts = lines.map((l, i) => partsOf(l, lettered(i)));
-	const head = (line: string) => callout && calloutHeadRe.test(line);
-	const full = lines.map((_, i) => i).filter((i) => lines[i].trim() !== '' && !head(lines[i]));
-	const each = full.length > 0 ? full : [...lines.keys()];
-	const is = (i: number) => (kind === 'quote' ? parts[i].quote !== '' : lineKind(lines[i], lettered(i)) === kind);
+	const apart = (i: number) => (callout(i) && calloutHeadRe.test(lines[i])) || (kind === 'quote' && block(i));
+	const full = lines.map((_, i) => i).filter((i) => lines[i].trim() !== '' && !apart(i));
+	const each = full.length > 0 ? full : [...lines.keys()].filter((i) => !apart(i));
+	const is = (i: number) => (kind === 'quote' ? parts[i].quote !== '' : lineKind(lines[i], lettered(i), callout(i)) === kind);
 	const off = kind !== 'text' && each.every(is);
+	/** An empty line is of a quote between two lines that are, not beside a block that stays out of it. */
+	const beside = (i: number) => {
+		let a = i, b = i;
+		while (a >= 0 && lines[a].trim() === '') a--;
+		while (b < lines.length && lines[b].trim() === '') b++;
+		return (a >= 0 && apart(a)) || (b < lines.length && apart(b));
+	};
 	let number = 0;
 	let start = from;
 	let end = to;
@@ -219,21 +234,24 @@ export function toggleLines(text: string, from: number, to: number, kind: LineKi
 	let newAt = 0;
 	const out = lines.map((line, i) => {
 		const p = parts[i];
-		const skip = head(line) || (line.trim() === '' && full.length > 0 && kind !== 'quote');
+		const skip = apart(i) || (line.trim() === '' && full.length > 0 && (kind !== 'quote' || beside(i)));
 		let quote = p.quote;
 		let indent = p.indent;
 		let mark = p.mark;
 		if (!skip) {
-			if (kind === 'quote') quote = off ? '' : quote || '> ';
-			else if (off || kind === 'text') {
+			// a callout's own ">" stays
+			if (kind !== 'quote') quote = callout(i) ? (/^[ \t]{0,3}>[ \t]?/.exec(quote)?.[0] ?? '') : '';
+			if (kind === 'quote') {
+				if (!off && quote === '') mark = indent = '';
+				quote = off ? '' : quote || '> ';
+			} else if (off || kind === 'text') {
 				mark = '';
-				if (kind === 'text' && !callout) quote = '';
 				if (!/^[-*+\da-z]/.test(p.mark)) indent = '';
 			} else if (kind === 'number') mark = `${++number}. `;
 			else if (kind === 'letter') mark = `${letterOf(++number)}. `;
 			else {
 				// a box already ticked stays so
-				mark = kind === 'todo' && lineKind(line) === 'todo' ? p.mark : (START[kind] ?? '');
+				mark = kind === 'todo' && /\[[ xX]\]/.test(p.mark) ? p.mark : (START[kind] ?? '');
 				if (kind.startsWith('h')) indent = '';
 			}
 		}
@@ -313,14 +331,15 @@ export function insertBlock(line: string, before: string | null, after: string |
 	return around(line, before, after, `${body}\n`, [body.length + 1, body.length + 1], empty, true);
 }
 
+export type MakeBlock = (line: string, before: string | null, after: string | null) => TextEdit;
+
 /**
- * [make]'s block put in a quote or a callout: [text] (whole lines), [before] and [after] are read without the ">" of the
- * quote they are in, and every line of the block has them. At a callout's first line ([head]) the block goes under it.
+ * [make]'s block put in a callout: [text] (whole lines), [before] and [after] are read without the callout's ">", and
+ * every line of the block has it. At its first line ([head]) the block goes under it.
  */
-export function inQuote(text: string, before: string | null, after: string | null, head: boolean, make: (line: string, before: string | null, after: string | null) => TextEdit): TextEdit {
-	const depth = (partsOf(text.split('\n', 1)[0]).quote.match(/>/g) ?? []).length;
-	const markRe = new RegExp(`^(?:[ \\t]{0,3}>[ \\t]?){${depth}}`, 'u');
-	const mark = '> '.repeat(depth);
+export function inCallout(text: string, before: string | null, after: string | null, head: boolean, make: MakeBlock): TextEdit {
+	const markRe = /^[ \t]{0,3}>[ \t]?/u;
+	const mark = '> ';
 	const inside = (line: string | null) => (line != null && markRe.test(line) ? line.replace(markRe, '') : null);
 	const under = inside(after);
 	if (head) {
@@ -334,6 +353,18 @@ export function inQuote(text: string, before: string | null, after: string | nul
 	const next = words.slice(0, edit.from) + edit.insert + words.slice(edit.to);
 	const at = (n: number) => n + mark.length * next.slice(0, n).split('\n').length;
 	return { from: 0, to: text.length, insert: next.replace(/^/gm, mark), start: at(edit.start), end: at(edit.end) };
+}
+
+/**
+ * [make]'s block asked for in a quote, that holds words only: it goes under line [text], out of the quote; one made of
+ * those words (code, a callout) takes them out of the quote, in its place.
+ */
+export function outOfQuote(text: string, before: string | null, after: string | null, make: MakeBlock): TextEdit {
+	const words = text.split('\n').map((l) => l.slice(partsOf(l).quote.length)).join('\n');
+	const edit = make(words, before, after);
+	if (edit.from === 0) return { ...edit, to: text.length };
+	const more = text.length - words.length;
+	return { ...edit, from: text.length, to: text.length, start: edit.start + more, end: edit.end + more };
 }
 
 /** A callout's first line, with its ">" or without: "> [!TIP] Its title". */

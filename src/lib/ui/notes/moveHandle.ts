@@ -231,7 +231,7 @@ class MoveHandle {
 }
 
 export const moveHandle = [
-	blockPick,
+	blockPick(),
 	ViewPlugin.fromClass(MoveHandle),
 	EditorView.baseTheme({
 		'.cm-moveHandle': {

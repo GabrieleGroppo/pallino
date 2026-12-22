@@ -118,6 +118,12 @@ fatto, le misure delle soglie, e dove il codice si discosta dal piano, con il pe
   (`ui/notes/blockPick.ts`), che resta disegnato com'è, con il contorno delle immagini, e apre il suo menu. Il contorno
   è sopra il testo e non cambia le righe. `logic/notes/calloutOff.ts` dice quali callout tocca una selezione e cosa se ne
   va quando si tolgono: i `>` e `[!NOTE]`, non le parole.
+- **Le citazioni** (22 dicembre): una citazione (`>` senza `[!…]`) contiene parole con i loro stili, e nessun blocco, come
+  già nella stampa (`parseBlocks`): `# `, `- ` e le recinzioni lì dentro sono testo, e i numeri non si rinumerano. La sua
+  linea è lo sfondo delle righe (`decorateQuote`, `live.ts`), quindi segue quelle che vanno a capo; il `>` che si vede
+  mentre si scrive sta fra la linea e le parole, largo quanto il loro rientro, e niente si sposta. `outOfQuote`
+  (`format.ts`) mette i blocchi sotto. In un callout i blocchi restano, in una citazione dentro il callout no. Una riga
+  sotto una citazione, senza il suo `>`, in Live è fuori; in stampa ne fa parte, come nel Markdown standard.
 - **La pagina ferma mentre scorre** (22 dicembre): a scorrere è la pagina della nota, non l'editor, e lì CodeMirror tiene
   ferme le parole solo con il fuoco o dopo la rotella sul testo; `ui/notes/steady.ts` glielo dice a ogni scorrimento.
   Una pagina alla sua fine resterebbe attaccata al fondo mentre il testo cresce: un attimo prima di una modifica le si

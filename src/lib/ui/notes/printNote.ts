@@ -52,6 +52,7 @@ h2, h3, h4 { break-after: avoid; page-break-after: avoid; }
 .done .box { background: currentColor; }
 .done > span:last-child { text-decoration: line-through; color: #4a4a55; }
 blockquote { margin: 0; padding: 1px 0 1px 12px; border-left: 3px solid #b9b9c4; color: #33333c; }
+blockquote.joined { margin-top: -5pt; padding-top: 5pt; }
 .callout { margin: 2pt 0; border-radius: 10px; background: var(--c-bg); box-shadow: inset 4px 0 0 var(--c-accent); padding: 8px 12px 8px 15px;
   display: flex; flex-direction: column; gap: 3px; break-inside: avoid; }
 .callout-head { display: flex; align-items: center; gap: 7px; color: var(--c-accent); font-weight: 700; font-size: 0.92em; }
@@ -153,9 +154,12 @@ function blockNode(b: PrintedBlock, diagrams: Diagrams): HTMLElement | null {
 				box.append(head, ...(b.inside ?? []).map((x) => blockNode(x, diagrams)).filter((x) => x != null));
 				return box;
 			}
-			const q = indent(el('blockquote'), b.level, 14);
+			// a line for each quote it is in, that goes on from the one above when nothing is between them
+			const outer = el('blockquote', b.joined ? 'joined' : '');
+			let q = outer;
+			for (let i = 0; i < b.level; i++) q = q.appendChild(el('blockquote'));
 			q.append(...(b.lines ?? []).map((l) => inline('p', l)));
-			return q;
+			return outer;
 		}
 		case 'Code': {
 			const diagram = isDiagram(b) ? diagrams.get(b.raw ?? '') : undefined;

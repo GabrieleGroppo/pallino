@@ -83,6 +83,46 @@ test.describe('The handle of a block', () => {
 		expect(await noteText(page)).toBe('> [!NOTE]\n> Words\n\n- item\n  - child\n- other');
 	});
 
+	test('is still selected when its menu closes at once, wherever the keyboard was', async ({ page }) => {
+		await openNewNote(page, 'x');
+		const table = '| A | B |\n| --- | --- |\n| 1 | 2 |';
+		const text = `Start\n\n${table}\n\nEnd`;
+		for (const from of ['the text', 'a cell', 'the title']) for (const [on, left] of [[page.locator('.cm-live-table-wrap'), 'Start\n\nEnd'], [line(page, /^Start$/), `${table}\n\nEnd`]] as const) {
+			await setNote(page, text);
+			if (from === 'a cell') await page.locator('.cm-live-table-wrap td').first().click();
+			else if (from === 'the title') await page.locator('.note-title').click();
+			else await line(page, /^End$/).click();
+			await on.hover();
+			await page.getByRole('button', { name: 'Move text', exact: true }).click();
+			await page.keyboard.press('Escape');
+			await page.keyboard.press('Delete');
+			expect(await noteText(page), from).toBe(left);
+		}
+	});
+
+	test('an item that ends with a picture goes away alone, however soon after its menu', async ({ page }) => {
+		await openNewNote(page, 'x');
+		const picture = `![](img/${'a'.repeat(64)}.webp)`;
+		for (let i = 0; i < 5; i++) {
+			await setNote(page, `Start\n\n- one\n  ${picture}\n- two\n\nEnd`);
+			await line(page, /one$/).hover();
+			await page.getByRole('button', { name: 'Move text', exact: true }).click();
+			await page.keyboard.press('Escape');
+			await page.keyboard.press('Delete');
+			expect(await noteText(page)).toBe('Start\n\n- two\n\nEnd');
+		}
+	});
+
+	test('a callout written in a formula is of the formula', async ({ page }) => {
+		await openNewNote(page, 'x');
+		await setNote(page, 'Start\n\n$$\nx\n> [!NOTE] T\n> y\n$$\n\nEnd');
+		// drawn a moment later: the handle goes, until the mouse moves again
+		await expect(page.locator('.cm-live-embed .katex-display')).toBeVisible();
+		await page.locator('.cm-live-embed').hover();
+		await page.getByRole('button', { name: 'Move text', exact: true }).click();
+		await expect(page.getByRole('menu', { name: 'Block' }).getByRole('menuitem', { name: 'Callout', exact: true })).toBeVisible();
+	});
+
 	test('never takes away more than its block, over a block of code still open', async ({ page }) => {
 		await openNewNote(page, 'x');
 		await setNote(page, 'Words\n\n```js\nconst a = 1;\n\nmore');

@@ -87,4 +87,15 @@ test.describe('A callout', () => {
 			expect(lines[end - 1]).toBe('');
 		}
 	});
+
+	test('keeps the numbers of its code and its formulas as they are written', async ({ page }) => {
+		await openNewNote(page, 'x');
+		for (const [open, close] of [['```', '```'], ['$$', '$$']]) {
+			const text = `> [!NOTE] T\n> ${open}\n> 1. one\n> 1. two¦\n> a. x\n> a. y\n> ${close}\n\nEnd`;
+			await setNote(page, text);
+			await page.keyboard.press('Enter');
+			await page.keyboard.type('1. z');
+			expect(await noteText(page)).toBe(text.replace('¦', '\n> 1. z'));
+		}
+	});
 });

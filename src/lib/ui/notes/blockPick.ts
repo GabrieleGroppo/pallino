@@ -1,5 +1,5 @@
 import { isolateHistory } from '@codemirror/commands';
-import { Facet, Prec, StateEffect, StateField, type EditorState, type Extension } from '@codemirror/state';
+import { EditorState, Facet, Prec, StateEffect, StateField, Transaction, type Extension } from '@codemirror/state';
 import { EditorView, RectangleMarker, keymap, layer } from '@codemirror/view';
 import { withoutPart, type NotePart } from '$lib/logic/notes/noteParts';
 
@@ -16,16 +16,44 @@ export const pickedBlock = StateField.define<NotePart | null>({
 	create: () => null,
 	update(value, tr) {
 		for (const e of tr.effects) if (e.is(pickEffect)) return e.value;
-		return tr.docChanged || tr.selection ? null : value;
+		if (!value || tr.docChanged) return null;
+		const { from, to } = tr.newSelection.main;
+		return from === value.from && to === value.to ? value : null;
 	}
 });
+
+/**
+ * As the keyboard comes back from the menu the browser gives the selection back in its own words: over a table or a
+ * picture, that are no text to it, it may end elsewhere, or be a cursor after them. Until a key or the mouse says
+ * something else, the block selected is still the one.
+ */
+function keptBlock(): Extension {
+	let back = false;
+	const used = () => {
+		back = false;
+	};
+	return [
+		Prec.highest(EditorView.domEventHandlers({
+			focus: () => {
+				back = true;
+			},
+			keydown: used,
+			mousedown: used,
+			beforeinput: used
+		})),
+		EditorState.transactionFilter.of((tr) =>
+			back && tr.selection && !tr.docChanged && tr.annotation(Transaction.userEvent) === 'select' && picked(tr.startState) ? { selection: tr.startState.selection } : tr
+		)
+	];
+}
 
 /** Opens the menu of the block just selected, at a place of the window. */
 export const blockMenu = Facet.define<(view: EditorView, at: { x: number; y: number }) => void>();
 
 export function pickBlock(view: EditorView, block: NotePart) {
-	view.dispatch({ selection: { anchor: block.from, head: block.to }, effects: pickEffect.of(block), scrollIntoView: false });
+	// the keyboard first: the browser is then told of the selection
 	view.focus();
+	view.dispatch({ selection: { anchor: block.from, head: block.to }, effects: pickEffect.of(block) });
 }
 
 const picked = (state: EditorState) => state.field(pickedBlock, false) ?? null;
@@ -67,8 +95,9 @@ const outline = layer({
 	}
 });
 
-export const blockPick: Extension = [
+export const blockPick = (): Extension => [
 	pickedBlock,
+	keptBlock(),
 	outline,
 	EditorView.editorAttributes.compute([pickedBlock], (state) => ({ class: picked(state) ? 'cm-block-picked' : '' })),
 	Prec.highest(keymap.of([
