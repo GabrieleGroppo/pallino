@@ -76,6 +76,7 @@ test('each block of "/", on an empty line, on words and in a list, is one step f
 	await open(page, false);
 	await page.keyboard.press('Control+a');
 	await page.keyboard.type('/');
+	await expect(page.locator('.cm-slash .cm-completionLabel').first()).toBeVisible();
 	const names = await page.locator('.cm-slash .cm-completionLabel').allTextContents();
 	await page.keyboard.press('Escape');
 	const blocks = names.filter((n) => !['Picture', 'New task', 'Attach task'].includes(n));
