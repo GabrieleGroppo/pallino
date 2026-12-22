@@ -23,7 +23,7 @@ Tests, docs, refactors and CI get no line.
 
 ### Added
 
-- The release stack serves pallino-web `9aee7d9`. In a note **/** opens the list of blocks (headings, lists, formula,
+- The release stack serves pallino-web `ef61367`. In a note **/** opens the list of blocks (headings, lists, formula,
   code, table, callout, picture, date, task…), filtered by what is typed, and **$** closes itself: twice on an empty
   line it opens a formula's block.
 - **Tidy Markdown**, in a note's menu when AI runs in the cloud, puts its indents, lists and spaces in order with the
@@ -31,6 +31,9 @@ Tests, docs, refactors and CI get no line.
   goes from the browser to that service, never through this server. An answer that changes words, formulas or code is
   refused.
 - On the web a note scrolls past its last line, and a click beside the text puts the cursor on that line.
+- **Tables** in a note on the web are written in their cells: **Tab** and **Enter** go to the next cell and add a row at
+  the end, the arrows go in and out. Handles drag rows and columns and open a menu to add, align or delete them, and
+  cells copied from a spreadsheet are pasted in their place. The note keeps them as Markdown.
 
 ### Changed
 
@@ -40,11 +43,16 @@ Tests, docs, refactors and CI get no line.
 
 - The web editor no longer stops showing the Markdown marks of the paragraph being written.
 - In a note scrolled to its end new lines no longer push the text up, and the first change no longer moves it down.
+- A note written on the web in two tabs at once, or while a sync changes it, keeps the words of both.
+- Writing in a long note on the web is as smooth as in a short one, and **Ctrl Z** goes back over many more changes.
 
 ### Security
 
 - Built with Go 1.27.5, which closes seven vulnerabilities of its standard library, five of them within reach of this
   server (`net/http` and `encoding/json`), and with `golang.org/x/crypto` 0.61.0.
+- The web app is built with SvelteKit 3, Vite 8 and Vitest 5: none of its npm packages has a known vulnerability left
+  (14 before, 4 of them critical). One of low severity stays in the Mermaid copy that draws diagrams, isolated from the
+  page.
 
 ## [0.20.0] - 2026-12-21
 
