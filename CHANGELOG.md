@@ -27,6 +27,12 @@
 - Nell’editor delle note il tasto destro su testo selezionato o su una parola apre il menu di formattazione (evidenziazione, stili, link, citazione, callout, copia).
 - In Live puoi ridimensionare ogni immagine con la maniglia destra o le frecce. Un doppio clic ripristina la larghezza piena.
 - In Notes, *All projects* di uno spazio mostra *Loose* e i progetti come cartelle, con il numero di note e i primi titoli. Dal menu ⋯ scegli **Show all notes** o **Show as folders**.
+- I blocchi di codice di una nota hanno i colori del loro linguaggio (`kotlin`, `python`, `sql`, `js`…): mentre scrivi, a nota bloccata, in Markdown, nei callout e in stampa.
+- Il codice incollato in un blocco mantiene l’indentazione. Copiato da VS Code, diventa da solo un blocco di codice nel suo linguaggio; **Ctrl Shift V** lo incolla come testo.
+- La didascalia di un’immagine si scrive sotto l’immagine, con *Add a caption*, ed è Markdown standard: `![didascalia](img/…)`.
+- Un’immagine può stare sotto una voce di un elenco: aggiunta mentre scrivi la voce ci va da sola, **Tab** e **Shift Tab** la spostano.
+- Elenchi con le lettere: `a.` o `a)` all’inizio di una riga, *Lettered list* nella barra o in **/**. **Invio** continua con la lettera dopo, e le lettere si aggiornano come i numeri.
+- Una nota con immagini si salva in uno zip con le sue immagini nella cartella `img`, collegate dal Markdown; le immagini che questo computer non ha vengono scaricate da Pallino Cloud. Vale anche per l’export di tutte le note.
 
 ### Changed
 
@@ -67,6 +73,8 @@
 
 ### Fixed
 
+- Scorrendo una nota con blocchi di codice, soprattutto in fondo alla pagina, il testo non trema e non salta più.
+- Nei callout funzionano anche codice, elenchi rientrati, tabelle e formule, e **/** e la barra mettono i blocchi dentro il callout invece che sotto.
 - Se scrivi la stessa nota in due schede, o mentre arriva una modifica dalla sincronizzazione, restano le parole di entrambe. Prima l’ultima a salvare cancellava l’altra.
 - Scrivere in una nota lunga è fluido come in una breve: un tasto non fa più rileggere tutta la nota.
 - Nelle note **Ctrl Z** torna indietro di almeno mille passi, invece di cento.

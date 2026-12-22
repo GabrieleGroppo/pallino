@@ -16,8 +16,8 @@ export const WRAP_MARKS: Readonly<Record<string, readonly [string, string]>> = {
 	'(': ['(', ')']
 };
 
-/** What starts a line and isn't its words: a heading's "#", a quote's ">", a list's dot or number, a to-do's box. */
-const lineMarkRe = /^[ \t]*(?:>[ \t]?\[![\p{L}][\p{L}\p{N}_-]*\][+-]?[ \t]*|#{1,6}[ \t]+|(?:>[ \t]?)+|[-*+][ \t]+\[[ xX]\][ \t]+|[-*+][ \t]+|\d+[.)][ \t]+)/u;
+/** What starts a line and isn't its words: a heading's "#", a quote's ">", a list's dot, number or letter, a to-do's box. */
+const lineMarkRe = /^[ \t]*(?:>[ \t]?\[![\p{L}][\p{L}\p{N}_-]*\][+-]?[ \t]*|#{1,6}[ \t]+|(?:>[ \t]?)+|[-*+][ \t]+\[[ xX]\][ \t]+|[-*+][ \t]+|(?:\d+|[a-z])[.)][ \t]+)/u;
 
 /**
  * Where the marks go for the selection [from, to) of [text]: one piece [start, end) for each line it covers, around

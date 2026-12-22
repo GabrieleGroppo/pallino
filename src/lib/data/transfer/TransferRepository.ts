@@ -18,8 +18,11 @@ export interface TransferRepository {
 	importBackup(text: string): Promise<ImportSummary>;
 	/** Replaces everything with a backup (an automatic one: back to that day, preferences included). */
 	restoreBackup(text: string): Promise<ImportSummary>;
-	/** Every note as its own file, in a zip: Markdown for other apps, or .pallino to keep everything. */
-	exportNotes(format: NoteFormat): Promise<Uint8Array>;
+	/**
+	 * Every note as its own file, in a zip: Markdown for other apps, or .pallino to keep everything; and the pictures they
+	 * show. One this browser hasn't is asked of [elsewhere] (the account); [missing] couldn't be had.
+	 */
+	exportNotes(format: NoteFormat, elsewhere?: (space: SpaceId, file: string) => Promise<Uint8Array | null>): Promise<{ bytes: Uint8Array; missing: number }>;
 	/** Notes from .md, .markdown, .txt, .pallino files or zips of them, into [space]; returns how many. */
 	importNotes(files: { name: string; bytes: Uint8Array }[], space: SpaceId): Promise<number>;
 	/** Erases everything: a new start, with Personal alone. */

@@ -461,6 +461,82 @@ select {
 }
 
 /*
+ * Code in the colours of its language (ui/notes/codeColors.ts): the theme's inks, each read at 4.5:1 on the code's own
+ * ground, on a callout's too; Dracula has its palette's. Only the colour: the lines stay as wide and as tall.
+ */
+:root {
+	--code-keyword: #9c3412;
+	--code-string: #3f6212;
+	--code-number: #7e3a9b;
+	--code-function: #1f5296;
+	--code-type: #0e6460;
+	--code-property: #7a4a0b;
+	--code-comment: #675c51;
+	--code-meta: #5f5a54;
+	--code-deleted: #b3261e;
+}
+:root[data-theme='dark'] {
+	--code-keyword: #f2a47a;
+	--code-string: #b9d288;
+	--code-number: #d5a8ee;
+	--code-function: #93bdf3;
+	--code-type: #83d0c6;
+	--code-property: #e4c78f;
+	--code-comment: #ada094;
+	--code-meta: #b5aaa0;
+	--code-deleted: #ff9a90;
+}
+:root[data-app-theme='dracula'] {
+	--code-keyword: #a3144d;
+	--code-string: #6f5c0f;
+	--code-number: #644ac9;
+	--code-function: #14710a;
+	--code-type: #036a96;
+	--code-property: #8f4210;
+	--code-comment: #6c664b;
+	--code-meta: #6c664b;
+	--code-deleted: #b3261e;
+}
+:root[data-app-theme='dracula'][data-theme='dark'] {
+	--code-keyword: #ff79c6;
+	--code-string: #f1fa8c;
+	--code-number: #bd93f9;
+	--code-function: #50fa7b;
+	--code-type: #8be9fd;
+	--code-property: #ffb86c;
+	--code-comment: #9aa4cc;
+	--code-meta: #c3c8e0;
+	--code-deleted: #ff8f8f;
+}
+.code-keyword {
+	color: var(--code-keyword);
+}
+.code-string {
+	color: var(--code-string);
+}
+.code-number {
+	color: var(--code-number);
+}
+.code-function {
+	color: var(--code-function);
+}
+.code-type {
+	color: var(--code-type);
+}
+.code-property {
+	color: var(--code-property);
+}
+.code-comment {
+	color: var(--code-comment);
+}
+.code-meta {
+	color: var(--code-meta);
+}
+.code-deleted {
+	color: var(--code-deleted);
+}
+
+/*
  * The tones of a note's callouts ("> [!TIP]", ui/notes/CalloutBlock.kt): a box and an accent (its title, icon and
  * edge), pale in the light theme and deep in the dark, so that it reads on every space's colour, like ==highlight==.
  */

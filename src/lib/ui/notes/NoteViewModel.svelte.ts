@@ -5,6 +5,8 @@ import type { Project } from '$lib/data/projects/Project';
 import type { Space } from '$lib/data/spaces/Space';
 import type { Task } from '$lib/data/tasks/Task';
 import { noteExport, noteFileName } from '$lib/data/transfer/NoteFiles';
+import type { SavedFile } from '$lib/data/transfer/NoteBundle';
+import { pictureBytes } from './pictures';
 import { first } from '$lib/data/Flow';
 import { TASK_REF_OPEN } from '$lib/logic/notes/noteTaskRefs';
 import { createdLabel, editedLabel } from '$lib/logic/dates';
@@ -302,15 +304,16 @@ export class NoteViewModel {
 		if (n && n.space !== space) void this.app.notes.update({ ...n, space, projectId: null }, n);
 	}
 
-	/** The note as a file: its .pallino (front matter and text) or plain Markdown. */
-	async exportFile(format: 'pallino' | 'md'): Promise<{ name: string; text: string } | null> {
+	/** The note as a file: its .pallino (front matter and text) or plain Markdown; in a zip with its pictures, if any. */
+	async exportFile(format: 'pallino' | 'md'): Promise<SavedFile | null> {
 		await this.tasksRead;
 		const n = this.note;
 		if (!n) return null;
 		const project = this.projects.find((p) => p.id === n.projectId)?.name ?? null;
 		// the tasks of its blocks can be any, attached to other notes
 		const all = n.body.includes(TASK_REF_OPEN) ? await first(this.app.tasks.observeTasks()) : this.tasks;
-		return { name: noteFileName(n, format), text: noteExport(n, this.tasks, project, format, all) };
+		const { bundleNote } = await import('$lib/data/transfer/NoteBundle');
+		return bundleNote(noteFileName(n, format), noteExport(n, this.tasks, project, format, all), (file) => pictureBytes(this.app, n.space, file));
 	}
 
 	private scheduled = false;

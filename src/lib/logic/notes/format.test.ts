@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { blockEdit, insertBlock, lineKind, linkEdit, marksAt, toggleLines, toggleMark, type LineKind, type Mark, type TextEdit } from './format';
+import { blockEdit, inQuote, insertBlock, lineKind, linkEdit, marksAt, toggleLines, toggleMark, type LineKind, type Mark, type TextEdit } from './format';
 
 /** The text with the selection between [ and ]… as "a ‹word› b"; a cursor is "a ‹›b". */
 function read(s: string): [string, number, number] {
@@ -85,7 +85,7 @@ describe('what starts a line', () => {
 		expect(lines('‹> one\n> two›', 'quote')).toBe('‹one\ntwo›');
 	});
 	it('is known', () => {
-		expect(['# a', '## a', '##### a', '- a', '* a', '1. a', '- [ ] a', '- [x] a', '> a', 'a', '#tag', '-a'].map(lineKind)).toEqual(
+		expect(['# a', '## a', '##### a', '- a', '* a', '1. a', '- [ ] a', '- [x] a', '> a', 'a', '#tag', '-a'].map((l) => lineKind(l))).toEqual(
 			['h1', 'h2', 'h3', 'bullet', 'bullet', 'number', 'todo', 'todo', 'quote', 'text', 'text', 'text']
 		);
 	});
@@ -106,6 +106,16 @@ describe('links and blocks', () => {
 		expect(at('', null, null)).toBe('![](img/x.webp)\n‹›');
 		expect(at('words', null, 'more')).toBe('words\n\n![](img/x.webp)\n‹›\n');
 		expect(at('- ', 'one', '')).toBe('\n![](img/x.webp)\n‹›');
+	});
+	it('in a quote or a callout a block is in it too, every line with its ">"', () => {
+		const at = (text: string, before: string | null, after: string | null, b: Parameters<typeof blockEdit>[3], head = false) =>
+			apply(text, inQuote(text, before, after, head, (l, x, y) => blockEdit(l, x, y, b)));
+		expect(at('> ', '> [!TIP] Title', null, 'code')).toBe('> ```\n> ‹›\n> ```\n> ');
+		expect(at('> x = 1', '> words', '> more', 'formula')).toBe('> \n> $$\n> ‹x = 1›\n> $$\n> ');
+		expect(at('> words', '> [!TIP]', 'out of it', 'table')).toBe('> words\n> \n> | ‹Column› | Column |\n> | --- | --- |\n> |  |  |\n> ');
+		// at its title, under it
+		expect(at('> [!TIP] Title', null, '> words', 'code', true)).toBe('> [!TIP] Title\n> ```\n> ‹›\n> ```\n> ');
+		expect(apply('> > a', inQuote('> > a', null, null, false, (l, x, y) => insertBlock(l, x, y, '![](img/x.webp)')))).toBe('> > a\n> > \n> > ![](img/x.webp)\n> > ‹›');
 	});
 	it('a block has the empty lines it needs around it', () => {
 		const at = (line: string, before: string | null, after: string | null, b: Parameters<typeof blockEdit>[3]) => apply(line, blockEdit(line, before, after, b));

@@ -1,5 +1,8 @@
 import { fencedLines, ruleLineRe } from './markdownBlocks';
 import { toggleTodoLine } from './NoteLanguage';
+import { imageLineRe, withoutImages } from './noteImages';
+import { indentWidth } from './pictureIndent';
+import { letteredLines, letterOf, letterValue } from './letteredLists';
 
 /*
  * The lists written in a note (logic/notes/NoteLists.kt): what the button beside a list opens in its panel, to tick its
@@ -40,9 +43,11 @@ export function isDoneLast(list: NoteList): boolean {
 
 /**
  * An item's line: its indent, its mark ("-", "*", "+", "1." or "1)"), then a space and maybe a box ("[ ]", "[x]"),
- * then its words. A mark alone at the end of the line is an item with nothing written yet.
+ * then its words. A mark alone at the end of the line is an item with nothing written yet. A letter ("a.") is a mark
+ * too, in a list that starts from "a" (letteredLists.ts): [letterItemRe] reads a line known to be of one.
  */
 const itemRe = /^([ \t]*)([-*+]|\d{1,9}[.)])(?:([ \t]+)(\[[ xX]\](?=\s|$))?(.*))?$/;
+const letterItemRe = /^([ \t]*)([a-c]?[a-z][.)])(?:([ \t]+)(\[[ xX]\](?=\s|$))?(.*))?$/;
 
 interface Parts {
 	indent: string;
@@ -53,14 +58,15 @@ interface Parts {
 }
 
 function partsOf(line: string): Parts | null {
-	const m = itemRe.exec(line);
+	const m = itemRe.exec(line) ?? letterItemRe.exec(line);
 	return m ? { indent: m[1], mark: m[2], space: m[3] ?? '', tick: m[4] ?? '', words: m[5] ?? '' } : null;
 }
 
-/** Enter on an empty item leaves its enclosing quote or callout intact. */
-export function emptyItemStart(line: string): number | null {
+/** Enter on an empty item leaves its enclosing quote or callout intact. [lettered]: it is of a list with letters. */
+export function emptyItemStart(line: string, lettered = false): number | null {
 	const start = /^(?: {0,3}>[ \t]?)+/.exec(line)?.[0].length ?? 0;
-	const item = partsOf(line.slice(start));
+	const words = line.slice(start);
+	const item = lettered || itemRe.test(words) ? partsOf(words) : null;
 	return item && !item.words.trim() ? start : null;
 }
 
@@ -75,10 +81,17 @@ export function isDone(item: NoteListItem): boolean {
 	return t.includes('x') || t.includes('X');
 }
 
-/** Its number, for a numbered item ("3." is 3), else null. */
+/** Its number, for a numbered item ("3." is 3, "c." too), else null. */
 export function numberOf(item: NoteListItem): number | null {
 	const mark = partsOf(item.lines[0])?.mark;
-	return mark && /\d/.test(mark[0]) ? Number(mark.slice(0, -1)) : null;
+	if (!mark || /^[-*+]/.test(mark)) return null;
+	return /^\d/.test(mark) ? Number(mark.slice(0, -1)) : letterValue(mark.slice(0, -1));
+}
+
+/** The number or the letter it shows ("3.", "c."), null for a bullet. */
+export function counterOf(item: NoteListItem): string | null {
+	const n = numberOf(item);
+	return n == null ? null : `${/^\d/.test(partsOf(item.lines[0])!.mark) ? n : letterOf(n)}.`;
 }
 
 /** Its words, without its mark and box: what it says. */
@@ -86,9 +99,9 @@ export function wordsOf(item: NoteListItem): string {
 	return partsOf(item.lines[0])?.words.trim() ?? '';
 }
 
-/** Its words with those of the lines that go on with them, on one line: what its panel shows. */
+/** Its words with those of the lines that go on with them, on one line: what its panel shows. A picture is its caption. */
 export function allWordsOf(item: NoteListItem): string {
-	return [wordsOf(item), ...item.lines.slice(1).map((l) => l.trim())].join(' ').trim();
+	return [wordsOf(item), ...item.lines.slice(1).map((l) => withoutImages(l).trim())].filter(Boolean).join(' ');
 }
 
 /** The to-dos among the items of [list], at any depth. */
@@ -120,24 +133,13 @@ function numbered(item: NoteListItem, n: number): NoteListItem {
 	const p = partsOf(item.lines[0]);
 	if (!p || numberOf(item) == null) return item;
 	const at = p.indent.length;
-	const first = item.lines[0].slice(0, at) + n + p.mark.at(-1) + item.lines[0].slice(at + p.mark.length);
+	const first = item.lines[0].slice(0, at) + (/^\d/.test(p.mark) ? n : letterOf(n)) + p.mark.at(-1) + item.lines[0].slice(at + p.mark.length);
 	return { ...item, lines: [first, ...item.lines.slice(1)] };
 }
 
-/** How far in a line starts: a tab takes four spaces. */
-function indentOf(line: string): number {
-	let n = 0;
-	for (const c of line) {
-		if (c === ' ') n++;
-		else if (c === '\t') n += 4;
-		else return n;
-	}
-	return n;
-}
-
-/** What kind of mark an item's line has: its bullet ('-', '*', '+'), or for a number what follows it ('.', ')'). */
+/** What kind of mark an item's line has: its bullet ('-', '*', '+'), or for a number or a letter what follows it too. */
 function markKind(line: string): string {
-	return partsOf(line)!.mark.at(-1)!;
+	return partsOf(line)!.mark.replace(/^\d+/, '1').replace(/^[a-z]+/, 'a');
 }
 
 function isItem(line: string): boolean {
@@ -149,12 +151,14 @@ export function noteLists(text: string): NoteList[] {
 	const lines = text.split('\n');
 	const fenced = text.includes('```') || text.includes('~~~') || text.includes('$$') ? fencedLines(text) : new Set<number>();
 	const out: NoteList[] = [];
+	const letters = letteredLines(lines);
+	const itemAt = (n: number) => letters.has(n) || isItem(lines[n]);
 	// where each line starts in the text
 	const starts = new Array<number>(lines.length).fill(0);
 	for (let i = 1; i < lines.length; i++) starts[i] = starts[i - 1] + lines[i - 1].length + 1;
 	let i = 0;
 	while (i < lines.length) {
-		if (fenced.has(i) || !isItem(lines[i])) {
+		if (fenced.has(i) || !itemAt(i)) {
 			i++;
 			continue;
 		}
@@ -164,8 +168,8 @@ export function noteLists(text: string): NoteList[] {
 		const open: number[] = [];
 		while (i < lines.length && !fenced.has(i)) {
 			const line = lines[i];
-			if (isItem(line)) {
-				const indent = indentOf(line);
+			if (itemAt(i)) {
+				const indent = indentWidth(line);
 				while (open.length > 0 && open[open.length - 1] >= indent) open.pop();
 				// under the first item of the list, nothing is less deep than the list itself
 				const depth = items.length === 0 ? 0 : open.length;
@@ -174,8 +178,8 @@ export function noteLists(text: string): NoteList[] {
 				open.push(indent);
 				items.push({ line: i, depth, lines: [line] });
 				i++;
-			} else if (line.trim() !== '' && items.length > 0 && indentOf(line) > indentOf(items[items.length - 1].lines[0])) {
-				// the item's words going on, on a line of their own
+			} else if (line.trim() !== '' && items.length > 0 && indentWidth(line) > indentWidth(items[imageLineRe.test(line) ? 0 : items.length - 1].lines[0])) {
+				// the item's words going on, on a line of their own; or a picture, of it or of one it is under
 				const last = items[items.length - 1];
 				items[items.length - 1] = { ...last, lines: [...last.lines, line] };
 				i++;
@@ -305,9 +309,9 @@ export function isDoneLastLine(line: string): boolean {
 	return doneLastRe.test(line);
 }
 
-/** Whether [line] is an item of a list. */
+/** Whether [line] is an item of a list; one with a letter only when it is its list's first, "a.". */
 export function isItemLine(line: string): boolean {
-	return isItem(line);
+	return isItem(line) || /^[ \t]*a[.)](?:[ \t]|$)/.test(line);
 }
 
 /** The order of [doneLast]: for each place, the index the item there had. */

@@ -3,10 +3,11 @@
  * heading, a to-do…), and blocks of their own (a table, a callout…). Pallino's Markdown (markdownInline.ts): *italic*,
  * _underlined_, **bold**, ~~struck~~, ==highlighted==, `code`. Pure: the lines touched go in, one change comes out.
  */
+import { letterOf } from './letteredLists';
 import { wrapPieces } from './wrapMarks';
 
 export type Mark = 'bold' | 'italic' | 'underline' | 'strike' | 'highlight' | 'code';
-export type LineKind = 'text' | 'h1' | 'h2' | 'h3' | 'todo' | 'bullet' | 'number' | 'quote';
+export type LineKind = 'text' | 'h1' | 'h2' | 'h3' | 'todo' | 'bullet' | 'number' | 'letter' | 'quote';
 
 /** [from, to) of the text replaced by [insert], and what is selected then, counted in the new text. */
 export interface TextEdit {
@@ -174,17 +175,24 @@ export function toggleMark(text: string, from: number, to: number, mark: Mark): 
 /** A line as its quote's ">", its indent, its mark and its words. */
 const lineRe = /^((?:[ \t]{0,3}>[ \t]?)*)([ \t]*)(#{1,6}[ \t]+|[-*+][ \t]+\[[ xX]\][ \t]+|[-*+][ \t]+|\d{1,9}[.)][ \t]+)?(.*)$/u;
 
-function partsOf(line: string) {
-	const m = lineRe.exec(line)!;
+/** The same of an item with a letter ("b. "). A line that looks like one can be words: whoever asks knows ([lettered]). */
+const letterRe = /^((?:[ \t]{0,3}>[ \t]?)*)([ \t]*)([a-c]?[a-z][.)][ \t]+)(.*)$/u;
+/** "b. " with nothing after: an item to be written, whatever is above it. */
+const emptyLetterRe = /^(?:[ \t]{0,3}>[ \t]?)*[ \t]*[a-z][.)][ \t]+$/u;
+
+function partsOf(line: string, lettered = emptyLetterRe.test(line)) {
+	const m = (lettered && letterRe.exec(line)) || lineRe.exec(line)!;
 	return { quote: m[1], indent: m[2], mark: m[3] ?? '', words: m[4] };
 }
 
-export function lineKind(line: string): LineKind {
-	const { quote, mark } = partsOf(line);
+/** What [line] is; [lettered]: it is of a list with letters (letteredLists.ts), which only the lines above it tell. */
+export function lineKind(line: string, lettered = false): LineKind {
+	const { quote, mark } = partsOf(line, lettered);
 	const t = mark.trim();
 	if (t.startsWith('#')) return t.length === 1 ? 'h1' : t.length === 2 ? 'h2' : 'h3';
 	if (/\[[ xX]\]$/.test(t)) return 'todo';
 	if (/^\d/.test(t)) return 'number';
+	if (/^[a-z]/.test(t)) return 'letter';
 	if (t !== '') return 'bullet';
 	return quote !== '' ? 'quote' : 'text';
 }
@@ -193,21 +201,23 @@ const START: Partial<Record<LineKind, string>> = { h1: '# ', h2: '## ', h3: '###
 
 /**
  * The lines of [text] (whole ones) as [kind], or plain again when they all are it already. The empty ones between them
- * stay empty; a line alone takes it even so. The words selected stay selected.
+ * stay empty; a line alone takes it even so. The words selected stay selected. [lettered] tells which of them (from 0)
+ * are of a list with letters.
  */
-export function toggleLines(text: string, from: number, to: number, kind: LineKind): TextEdit {
+export function toggleLines(text: string, from: number, to: number, kind: LineKind, lettered: (i: number) => boolean = () => false): TextEdit {
 	const lines = text.split('\n');
-	const full = lines.filter((l) => l.trim() !== '');
-	const each = full.length > 0 ? full : lines;
-	const is = (l: string) => (kind === 'quote' ? partsOf(l).quote !== '' : lineKind(l) === kind);
+	const parts = lines.map((l, i) => partsOf(l, lettered(i)));
+	const full = lines.map((_, i) => i).filter((i) => lines[i].trim() !== '');
+	const each = full.length > 0 ? full : [...lines.keys()];
+	const is = (i: number) => (kind === 'quote' ? parts[i].quote !== '' : lineKind(lines[i], lettered(i)) === kind);
 	const off = kind !== 'text' && each.every(is);
 	let number = 0;
 	let start = from;
 	let end = to;
 	let oldAt = 0;
 	let newAt = 0;
-	const out = lines.map((line) => {
-		const p = partsOf(line);
+	const out = lines.map((line, i) => {
+		const p = parts[i];
 		const skip = line.trim() === '' && full.length > 0 && kind !== 'quote';
 		let quote = p.quote;
 		let indent = p.indent;
@@ -217,8 +227,9 @@ export function toggleLines(text: string, from: number, to: number, kind: LineKi
 			else if (off || kind === 'text') {
 				mark = '';
 				if (kind === 'text') quote = '';
-				if (!/^[-*+\d]/.test(p.mark)) indent = '';
+				if (!/^[-*+\da-z]/.test(p.mark)) indent = '';
 			} else if (kind === 'number') mark = `${++number}. `;
+			else if (kind === 'letter') mark = `${letterOf(++number)}. `;
 			else {
 				// a box already ticked stays so
 				mark = kind === 'todo' && lineKind(line) === 'todo' ? p.mark : (START[kind] ?? '');
@@ -300,6 +311,32 @@ export function insertBlock(line: string, before: string | null, after: string |
 	const empty = !line.includes('\n') && partsOf(line).words.trim() === '';
 	return around(line, before, after, `${body}\n`, [body.length + 1, body.length + 1], empty, true);
 }
+
+/**
+ * [make]'s block put in a quote or a callout: [text] (whole lines), [before] and [after] are read without the ">" of the
+ * quote they are in, and every line of the block has them. At a callout's first line ([head]) the block goes under it.
+ */
+export function inQuote(text: string, before: string | null, after: string | null, head: boolean, make: (line: string, before: string | null, after: string | null) => TextEdit): TextEdit {
+	const depth = (partsOf(text.split('\n', 1)[0]).quote.match(/>/g) ?? []).length;
+	const markRe = new RegExp(`^(?:[ \\t]{0,3}>[ \\t]?){${depth}}`, 'u');
+	const mark = '> '.repeat(depth);
+	const inside = (line: string | null) => (line != null && markRe.test(line) ? line.replace(markRe, '') : null);
+	const under = inside(after);
+	if (head) {
+		const edit = make('', null, under);
+		const at = (n: number) => text.length + 1 + n + mark.length * edit.insert.slice(0, n).split('\n').length;
+		return { from: text.length, to: text.length, insert: `\n${edit.insert}`.replace(/\n/g, `\n${mark}`), start: at(edit.start), end: at(edit.end) };
+	}
+	const words = text.split('\n').map((l) => l.replace(markRe, '')).join('\n');
+	const above = inside(before);
+	const edit = make(words, above != null && calloutHeadRe.test(above) ? null : above, under);
+	const next = words.slice(0, edit.from) + edit.insert + words.slice(edit.to);
+	const at = (n: number) => n + mark.length * next.slice(0, n).split('\n').length;
+	return { from: 0, to: text.length, insert: next.replace(/^/gm, mark), start: at(edit.start), end: at(edit.end) };
+}
+
+/** A callout's first line, with its ">" or without: "> [!TIP] Its title". */
+export const calloutHeadRe = /^(?:[ \t]{0,3}>[ \t]?)?\[![\p{L}][\p{L}\p{N}_-]*\]/u;
 
 /** [body] in place of [line], or after it, with the empty lines it needs; [select] counts in it. */
 function around(line: string, before: string | null, after: string | null, body: string, select: [number, number], replaces: boolean, ended: boolean): TextEdit {

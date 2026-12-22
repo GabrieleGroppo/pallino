@@ -51,6 +51,8 @@ export interface LineFormula {
 /** What a line of a note holds, in places of the line. */
 export interface LiveLine {
 	look: LineLook | null;
+	/** How deep a heading in a quote is (its line looks as the quote's), 1 to 6. */
+	heading?: number;
 	/** Marks out of sight, or faint on a line with the cursor. */
 	marks: [number, number][];
 	spans: Span[];
@@ -121,6 +123,7 @@ function content(out: LiveLine, s: string, at: number, refs: References, style: 
 	if (heading) {
 		const depth = heading[1].length;
 		if (out.look !== 'quote') out.look = depth === 1 ? 'h1' : depth === 2 ? 'h2' : depth === 3 ? 'h3' : 'h4';
+		else out.heading = depth;
 		const words = heading[2];
 		const first = s.length - words.length;
 		hide(at, at + first);

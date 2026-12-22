@@ -1,6 +1,8 @@
 import { taskRefOf } from './noteTaskRefs';
 import { inlinePieces, opaqueRanges, referenceKey, webAddress, type References, NO_REFERENCES } from './markdownInline';
 import { imageLineRe, pictureWidth, unescapeCaption } from './noteImages';
+import { indentWidth, pictureLevel } from './pictureIndent';
+import { letterLineRe, letteredLines } from './letteredLists';
 
 /*
  * The Markdown notes understand, line by line (logic/notes/MarkdownBlocks.kt and MarkdownTables.kt): # headings,
@@ -376,20 +378,13 @@ const LIST_KINDS = new Set<BlockKind>(['Todo', 'Bullet', 'Numbered']);
 /** How far in a list item can go in a text note's preview. */
 export const MAX_LEVEL = 3;
 
-function indentWidth(line: string): number {
-	let w = 0;
-	for (const c of line) {
-		if (c === ' ') w++;
-		else if (c === '\t') w += 4;
-		else break;
-	}
-	return w;
-}
-
-/** Each list item as far in as its indent puts it under the items above, up to [MAX_LEVEL]. */
+/** Each list item as far in as its indent puts it under the items above, up to [MAX_LEVEL]; a picture under one too. */
 function nested(blocks: Block[], lines: string[]): Block[] {
 	const indents: number[] = [];
 	return blocks.map((b) => {
+		// a picture under an item leaves the list open: the next item goes on with it
+		const far = b.kind === 'Image' ? indentWidth(lines[b.line]) : 0;
+		if (far > 0) return { ...b, level: pictureLevel(indents, far) };
 		if (!LIST_KINDS.has(b.kind)) {
 			indents.length = 0;
 			return b;
@@ -445,6 +440,7 @@ export function parseBlocks(body: string): Block[] {
 	const lines = withoutMarkdownComments(body).split('\n');
 	const fences = new Map<number, Fence>();
 	for (const f of fencesIn(raw)) fences.set(f.open, f);
+	const letters = letteredLines(lines);
 	const out: Block[] = [];
 	let i = 0;
 	while (i < lines.length) {
@@ -472,7 +468,9 @@ export function parseBlocks(body: string): Block[] {
 			i = end + 1;
 			continue;
 		}
-		const b = lineBlock(lines[i], i);
+		const letter = letters.has(i) ? letterLineRe.exec(lines[i])! : null;
+		// "a." with no space after it is words, as "1." is
+		const b = letter?.[4] ? ({ kind: 'Numbered', text: letter[5], line: i, marker: letter[2] + letter[3], level: listLevel(lines[i]) } satisfies Block as Block) : lineBlock(lines[i], i);
 		// Comments have already been stripped for display. Only an actual picture can carry a width.
 		if (b?.kind === 'Image' && raw[i] !== lines[i]) {
 			const width = imageLineRe.exec(raw[i])?.[3];

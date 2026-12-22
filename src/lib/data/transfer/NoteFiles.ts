@@ -1,7 +1,9 @@
 import type { Note, NoteType } from '$lib/data/notes/Note';
 import { noteTypeOf } from '$lib/data/notes/Note';
 import type { Task } from '$lib/data/tasks/Task';
-import { headingWords, parseBlocks, replaceInProse } from '$lib/logic/notes/markdownBlocks';
+import { fencedLines, headingWords, parseBlocks, replaceInProse } from '$lib/logic/notes/markdownBlocks';
+import { letteredLines } from '$lib/logic/notes/letteredLists';
+import { resizePicture } from '$lib/logic/notes/noteImages';
 import { autoTitle, hasAutoTitle } from '$lib/logic/notes/NoteLanguage';
 import { withRefsAsTodos } from '$lib/logic/notes/noteTaskRefs';
 import type { TaskId } from '$lib/data/ids';
@@ -55,11 +57,42 @@ const UNDERLINE_MARKS = /(?<![\p{L}\p{N}_])___(?![\s_])[^_\n]+(?<![\s_])___(?![\
 /**
  * Markdown other apps read the same way (portableMarkdown in Export.kt): ==highlight== and _underline_ keep only
  * their text (elsewhere there is no highlight, and _x_ would be italic), ___both___ stays bold. In code, formulas
- * and web addresses nothing changes.
+ * and web addresses nothing changes. The items of a list with letters, which Markdown hasn't, end with two spaces:
+ * elsewhere they would be one paragraph. A picture is its Markdown alone, "![caption](img/…)": how wide it is here is a
+ * comment only Pallino reads.
  */
 export function portableMarkdown(body: string): string {
 	const highlit = replaceInProse(body, HIGHLIGHT, (m) => m.slice(2, -2));
-	return replaceInProse(highlit, UNDERLINE_MARKS, (m) => m.slice(1, -1));
+	return pictureLinesPlain(letteredLinesApart(replaceInProse(highlit, UNDERLINE_MARKS, (m) => m.slice(1, -1))));
+}
+
+/** The ">" a line starts with, in a quote or a callout. */
+const quotesOf = (line: string) => /^(?:[ \t]{0,3}>[ \t]?)*/.exec(line)![0];
+
+function pictureLinesPlain(body: string): string {
+	if (!body.includes('<!-- pallino: width=')) return body;
+	const fenced = fencedLines(body);
+	const plain = (l: string) => {
+		const quote = quotesOf(l);
+		return quote + resizePicture(l.slice(quote.length), 100);
+	};
+	return body.split('\n').map((l, i) => (fenced.has(i) ? l : plain(l))).join('\n');
+}
+
+function letteredLinesApart(body: string): string {
+	const lines = body.split('\n');
+	const quotes = lines.map(quotesOf);
+	const words = lines.map((l, i) => l.slice(quotes[i].length));
+	const letters = letteredLines(words);
+	if (letters.size === 0) return body;
+	const fenced = fencedLines(body);
+	return lines
+		.map((l, i) => {
+			const together = i + 1 < lines.length && words[i].trim() !== '' && words[i + 1].trim() !== '' && (quotes[i] === '') === (quotes[i + 1] === '');
+			const apart = together && (letters.has(i) || letters.has(i + 1)) && !fenced.has(i);
+			return apart ? l.trimEnd() + '  ' : l;
+		})
+		.join('\n');
 }
 
 /**

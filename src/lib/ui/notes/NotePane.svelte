@@ -4,7 +4,7 @@
 	import type { NoteId } from '$lib/data/ids';
 	import Icon from '$lib/ui/components/Icon.svelte';
 	import { shell } from '$lib/ui/context';
-	import { download } from '$lib/ui/download';
+	import { download, withoutPictures } from '$lib/ui/download';
 	import { noteHref, taskHref } from '$lib/ui/navigation';
 	import { templateShortcut } from '$lib/logic/notes/templates';
 	import { first } from '$lib/data/Flow';
@@ -147,7 +147,9 @@
 		// what was typed a moment ago is in the file too
 		if (!(await vm.flush())) return;
 		const f = await vm.exportFile(format);
-		if (f) download(f.name, f.text, format === 'md' ? 'text/markdown' : 'text/plain');
+		if (!f) return;
+		download(f.name, f.data, typeof f.data !== 'string' ? 'application/zip' : format === 'md' ? 'text/markdown' : 'text/plain');
+		if (f.missing > 0) toast(`Saved ${withoutPictures(f.missing)}`);
 	}
 
 	// ---- Tidy Markdown: AI lays out the note's text, its words the same; there with AI in the cloud (Profile → AI) ----

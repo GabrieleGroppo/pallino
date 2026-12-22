@@ -9,7 +9,7 @@
 	import { ALL } from '$lib/ui/navigation';
 	import WorkspaceBar from '$lib/ui/shell/WorkspaceBar.svelte';
 	import { shell } from '$lib/ui/context';
-	import { download } from '$lib/ui/download';
+	import { download, withoutPictures } from '$lib/ui/download';
 	import { importNoteFiles, NOTE_FILES } from '$lib/ui/notes/importNotes';
 	import { askNotificationPermission } from '$lib/ui/notify/reminders';
 	import { phone } from '$lib/ui/phone.svelte';
@@ -393,12 +393,12 @@
 					<button
 						class="secondary"
 						disabled={busy}
-						title={format === 'md' ? 'For other apps: the title and the text, without highlight and underline' : 'To keep everything: project, tags and linked tasks too'}
+						title={format === 'md' ? 'For other apps: the title, the text (without highlight and underline) and the pictures' : 'To keep everything: project, tags, linked tasks and pictures too'}
 						onclick={() =>
 							run('Export', async () => {
 								const z = await vm.exportNotes(format);
 								download(z.name, z.bytes, 'application/zip');
-								return 'Notes saved';
+								return z.missing > 0 ? `Notes saved, ${withoutPictures(z.missing)}` : 'Notes saved';
 							})}><Icon name="download" size={18} />{label}</button
 					>
 				{/each}
