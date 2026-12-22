@@ -7,6 +7,7 @@ import { linesOf, withList, type NoteList, type NoteListItem } from '$lib/logic/
 import { fillTemplateDates, noteDate, noteShortcuts, type ShortcutChoice, type TemplateChoice } from '$lib/logic/notes/templates';
 import type { FormatCommand, FormatState } from './codemirror';
 import type { LiveHandlers } from './live';
+import type { SlashAction } from './slashMenu';
 import type { NoteTaskActions } from './noteTasks.svelte';
 import { providePictures } from './pictures';
 
@@ -100,6 +101,19 @@ export class NoteWriting {
 		this.shortcuts = null;
 		this.o.editor()?.replace(at.from, at.to, insert);
 	};
+
+	/** What "/" offers after the blocks: a picture (its [picker]), today's date, and the page's own [more]. */
+	slash = (picker?: () => void, more: SlashAction[] = []): SlashAction[] => [
+		...(picker ? [{ label: 'Picture', icon: 'image', names: 'image photo immagine foto', act: picker }] : []),
+		{
+			label: 'Date',
+			icon: 'calendar',
+			hint: '@date',
+			names: 'today data oggi',
+			insert: () => noteDate('date', this.o.app.clock.now())
+		},
+		...more
+	];
 
 	/** Each picture on its own line where the cursor is (NotesScreen.kt, pickPicture). */
 	addPictures = async (files: File[]) => {

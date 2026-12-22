@@ -81,6 +81,11 @@ fatto, le misure delle soglie, e dove il codice si discosta dal piano, con il pe
   pagina di un template dice la sua scorciatoia e ha *Use template* (una nota sua, con `@date` e `@datetime` scritti
   come il giorno in cui nasce, aperta per scriverci); *Save as template* nel menu di una nota; nell'editor `@` propone
   `@date`, `@datetime` e i template per nome (`logic/notes/templates.ts`, dai casi di `TemplateDates.kt`).
+- **`/` e `$` nell'editor** (22 dicembre): `logic/notes/slash.ts` ha i blocchi e il filtro, `ui/notes/slashMenu.ts` l'elenco
+  (`@codemirror/autocomplete`), con ciò che aggiunge la pagina (`NoteWriting.slash`). `logic/notes/dollars.ts` decide se
+  `$` si chiude, passa sopra a quello che c'è o apre un blocco. In codice e formule `/` resta un carattere.
+- **Tidy Markdown** (22 dicembre): `data/ai/TidyNote.ts` manda il testo della nota al servizio scelto in Profile;
+  `logic/notes/tidyMarkdown.ts` accetta la risposta solo se parole, formule e codice sono gli stessi.
 - **Immagini delle note** (23 novembre): una riga `![parole](img/<sha256>.webp)` è un'immagine larga quanto la pagina,
   nello spazio che la sua misura tiene, con le parole sotto. Il browser tiene quelle che ha (Cache Storage); quelle che
   non ha si chiedono allo spazio della nota su Pallino Cloud, si mostrano solo se i byte sono quelli che il nome dice,
@@ -553,6 +558,9 @@ scelto: un errore non passa mai all'altro.
   e `https://api.mistral.ai`, che accetta le richieste da ogni origine (CORS aperto, provato il 21 dicembre 2026).
 - Il piano gratuito di Mistral non comprende l'API: senza un piano o credito risponde 402, e Tidy lo dice. I messaggi di
   errore, come sul telefono, non nominano il servizio; quelli della chiave nel Profilo sì.
+- **Tidy Markdown** (`data/ai/TidyNote.ts`, dal ⋯ di una nota): con Google lo stesso modello, con Mistral **Mistral 5
+  Nano** (`mistral-5-nano`, in anteprima pubblica dal 17 dicembre 2026); se non c'è o non finisce la risposta, **GLM 5.3
+  Flash** (`zai-glm-5-3-flash`), sulla stessa API e con la stessa chiave. Vale solo una risposta con le stesse parole, formule e codice (`logic/notes/tidyMarkdown.ts`).
 - Prove: `data/ai/cloudAi.test.ts` (i casi di `MistralAiProviderTest`) e `tests/tidy.spec.ts`.
 
 ## Allineamento con Android 0.17-0.22 (2 dicembre 2026)
@@ -645,8 +653,9 @@ computer. Fatto:
   di un elenco, la casella di un to-do (un clic la spunta; si chiama come le sue parole), la barra di una citazione, la
   linea. Codice (con *Copy*), diagrammi, formule `$$` e tabelle disegnati interi (decorazioni a blocco da uno
   `StateField`). Diverso dal telefono (vedi *Differenze dal piano*): codice, diagrammi e formule si scrivono **nel
-  testo**, come in Obsidian: col cursore dentro il blocco è scritto, coi recinti e i `$$` deboli (sotto una formula
-  `$$` il disegno, che tiene l'ultimo riuscito); un clic mette il cursore dove si è cliccato, le frecce e `Backspace`
+  testo**, come in Obsidian: col cursore dentro il blocco è scritto, coi recinti e i `$$` deboli (di una formula `$$`
+  si vede il sorgente sul suo sfondo, e il disegno ne prende il posto quando il cursore ne esce); un clic mette il
+  cursore dove si è cliccato, le frecce e `Backspace`
   accanto ci entrano. Una formula nella riga è disegnata, scritta coi `$` deboli sulla riga del cursore. Solo una
   **tabella** si apre in `EmbedPanel.svelte`, che scende dall'alto (righe e colonne aggiunte e tolte, allineamento,
   *Delete* con Undo); il cursore le passa sopra, e uno appena chiuso resta scritto finché il cursore non lo lascia. I
