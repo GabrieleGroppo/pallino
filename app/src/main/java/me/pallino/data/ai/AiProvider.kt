@@ -19,4 +19,10 @@ interface AiProvider {
      * [AiTidy.Unavailable].
      */
     suspend fun tidyTask(engine: AiEngine, request: TaskTidyRequest): AiTidy = AiTidy.Unavailable
+
+    /**
+     * The Markdown of a note's [text] laid out again, not checked yet against what it says. An engine that can't (the
+     * models on the phone) says [NoteTidy.Unavailable].
+     */
+    suspend fun tidyNote(engine: AiEngine, text: String): NoteTidy = NoteTidy.Unavailable
 }

@@ -20,6 +20,9 @@ class RoutingAiProvider(
     override suspend fun readPhoto(engine: AiEngine, photo: String): PhotoReading =
         (if (engine is AiEngine.OnDevice) photosOnDevice else engineFor(engine))?.readPhoto(engine, photo) ?: PhotoReading.Unavailable
 
+    override suspend fun tidyNote(engine: AiEngine, text: String): NoteTidy =
+        engineFor(engine)?.tidyNote(engine, text) ?: NoteTidy.Unavailable
+
     private fun engineFor(engine: AiEngine) = when (engine) {
         is AiEngine.OnDevice -> onDevice
         is AiEngine.Cloud -> cloud[engine.service]

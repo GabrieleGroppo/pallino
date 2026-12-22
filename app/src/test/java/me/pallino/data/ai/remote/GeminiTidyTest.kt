@@ -2,6 +2,7 @@ package me.pallino.data.ai.remote
 
 import me.pallino.data.ai.AiEngine
 import me.pallino.data.ai.CloudAi
+import me.pallino.data.ai.NoteTidy
 import me.pallino.data.ai.AiTidy
 import me.pallino.data.ai.LocalModel
 import me.pallino.data.ai.TaskTidyProtocol
@@ -63,6 +64,17 @@ class GeminiTidyTest {
         // one task, wanted while Add is open
         assertEquals("LOW", config.getJSONObject("thinkingConfig").getString("thinkingLevel"))
         assertEquals(CloudAiProvider.MAX_TIDY_OUTPUT_TOKENS, config.getInt("maxOutputTokens"))
+    }
+
+    @Test fun aNoteGoesAsItIsAndComesBackLaidOut() = runTest {
+        val google = Google { candidate("""{"version":1,"markdown":"# Title\n\n- one"}""") }
+        val cloud = AiEngine.Cloud(CloudAi.Google)
+        assertEquals(NoteTidy.Success("# Title\n\n- one"), provider(google).tidyNote(cloud, "#Title\n* one"))
+        val body = JSONObject(google.requests.single().body!!)
+        assertEquals("#Title\n* one", body.getJSONArray("contents").getJSONObject(0).getJSONArray("parts").getJSONObject(0).getString("text"))
+        assertEquals(12 + 2_048, body.getJSONObject("generationConfig").getInt("maxOutputTokens"))
+        assertEquals(NoteTidy.InvalidResponse, provider(Google { candidate("{}", finish = "MAX_TOKENS") }).tidyNote(cloud, "a"))
+        assertEquals(NoteTidy.KeyMissing, provider(google, key = null).tidyNote(cloud, "a"))
     }
 
     @Test fun anAnswerCutShortOrOutsideTheProtocolIsInvalid() = runTest {

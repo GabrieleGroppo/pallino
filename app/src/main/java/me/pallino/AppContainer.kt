@@ -5,6 +5,7 @@ import me.pallino.data.focus.PomodoroRepository
 import java.time.Clock
 import me.pallino.logic.notes.ExtractNoteTasks
 import me.pallino.logic.notes.ReadPhotoText
+import me.pallino.logic.notes.TidyNote
 import me.pallino.data.ai.LocalModelRepository
 import me.pallino.data.ai.AiKeyRepository
 import me.pallino.data.ai.AiProvider
@@ -110,6 +111,9 @@ class AppContainer(
 
     val extractNoteTasks = ExtractNoteTasks(settings, tasks, ai, clock, spaces)
     val readPhotoText = ReadPhotoText(settings, ai)
+
+    /** Puts a note's Markdown in order with AI in the cloud (Tidy Markdown). */
+    val tidyNote = TidyNote(settings, ai)
 
     /** Tidies the tasks written on Add with AI (Tidy), on the phone or in the cloud as the user chose. */
     val tidyTask = me.pallino.logic.tasks.TidyTask(settings, ai, clock, localModels, aiKeys, spaces, projects)

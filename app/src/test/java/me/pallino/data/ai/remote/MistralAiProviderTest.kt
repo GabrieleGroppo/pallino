@@ -4,6 +4,8 @@ import me.pallino.data.ai.AiEngine
 import me.pallino.data.ai.AiExtraction
 import me.pallino.data.ai.AiTidy
 import me.pallino.data.ai.CloudAi
+import me.pallino.data.ai.NoteTidy
+import me.pallino.data.ai.NoteTidyProtocol
 import me.pallino.data.ai.PhotoReading
 import me.pallino.data.ai.PhotoTextProtocol
 import me.pallino.data.ai.TaskExtractionProtocol
@@ -105,6 +107,60 @@ class MistralAiProviderTest {
         }
         assertEquals("Ritira il pane", (provider(service).tidyTask(mistral, task) as AiTidy.Success).reading.title)
         assertEquals(TaskTidyProtocol.input(task), JSONObject(service.requests.single().body!!).getJSONArray("messages").getJSONObject(1).getString("content"))
+    }
+
+    private val messy = "Steps\n  - **(a)** one\n    - **(b)** two"
+    private fun tidied(note: String) = JSONObject().put("version", 1).put("markdown", note).toString()
+    private fun models(service: Mistral) = service.requests.map { JSONObject(it.body!!).getString("model") }
+
+    @Test fun aNoteIsLaidOutByMistral5Nano() = runTest {
+        val service = Mistral { choice(tidied("Steps\n\n- **(a)** one\n- **(b)** two")) }
+        assertEquals(NoteTidy.Success("Steps\n\n- **(a)** one\n- **(b)** two"), provider(service).tidyNote(mistral, messy))
+        val request = service.requests.single()
+        assertEquals("Bearer mistralKey0042", request.headers["Authorization"])
+        val body = JSONObject(request.body!!)
+        assertEquals("mistral-5-nano", body.getString("model"))
+        // the note as long again, what the protocol adds, and room to think
+        assertEquals(messy.length + 2_048 + 8_192, body.getInt("max_tokens"))
+        assertEquals("json_object", body.getJSONObject("response_format").getString("type"))
+        // Nano takes no word on how much to think
+        assertFalse(body.has("reasoning_effort"))
+        val messages = body.getJSONArray("messages")
+        assertEquals(NoteTidyProtocol.SYSTEM, messages.getJSONObject(0).getString("content"))
+        assertEquals(messy, messages.getJSONObject(1).getString("content"))
+        assertTrue(NoteTidyProtocol.SYSTEM.contains("JSON"))
+    }
+
+    @Test fun whereNanoGivesNothingANoteGoesToGlmFlash() = runTest {
+        for (first in listOf(HttpResponse(404, "{}"), choice("""{"version":1,"mark""", finish = "length"))) {
+            var n = 0
+            val service = Mistral { if (n++ == 0) first else choice(tidied(messy)) }
+            assertEquals(NoteTidy.Success(messy), provider(service).tidyNote(mistral, messy))
+            assertEquals(listOf("mistral-5-nano", "zai-glm-5-3-flash"), models(service))
+            assertEquals("low", JSONObject(service.requests[1].body!!).getString("reasoning_effort"))
+        }
+        // a refused key is refused for both, and a note is asked about twice at most
+        val refused = Mistral { HttpResponse(401, "{}") }
+        assertEquals(NoteTidy.KeyRejected, provider(refused).tidyNote(mistral, messy))
+        assertEquals(1, refused.requests.size)
+        val down = Mistral { HttpResponse(503, "") }
+        assertEquals(NoteTidy.Failed, provider(down).tidyNote(mistral, messy))
+        assertEquals(2, down.requests.size)
+    }
+
+    @Test fun aNoteThatDoesntComeBackOrCantGoIsSaidSo() = runTest {
+        suspend fun tidy(answer: HttpResponse) = provider(Mistral { answer }).tidyNote(mistral, messy)
+        listOf("Sure! Here it is.", "", """{"version":2,"markdown":"x"}""", """{"version":1}""", """{"version":1,"markdown":7}""", """{"version":1,"markdown":"x"} done""")
+            .forEach { assertEquals(it, NoteTidy.InvalidResponse, tidy(choice(it))) }
+        assertEquals(NoteTidy.NoCredit, tidy(HttpResponse(402, "{}")))
+        assertEquals(NoteTidy.RateLimited, tidy(HttpResponse(429, "{}")))
+        assertEquals(NoteTidy.Offline, provider(Mistral { throw IOException("no route") }).tidyNote(mistral, messy))
+        val service = Mistral { choice(tidied(messy)) }
+        assertEquals(NoteTidy.KeyMissing, provider(service, key = null).tidyNote(mistral, messy))
+        assertEquals(NoteTidy.Unavailable, provider(service).tidyNote(AiEngine.Cloud(CloudAi.Google), messy))
+        // bytes, not characters: an accented letter is two
+        assertEquals(NoteTidy.InputTooLong(20_000), provider(service).tidyNote(mistral, "à".repeat(10_001)))
+        assertTrue(service.requests.isEmpty())
     }
 
     @Test fun aPhotoGoesAsAJpegAndItsTextComesBack() = runTest {

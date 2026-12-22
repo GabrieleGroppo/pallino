@@ -5,6 +5,8 @@ import me.pallino.data.ai.AiExtraction
 import me.pallino.data.ai.AiProvider
 import me.pallino.data.ai.AiTidy
 import me.pallino.data.ai.CloudAi
+import me.pallino.data.ai.NoteTidy
+import me.pallino.data.ai.NoteTidyProtocol
 import me.pallino.data.ai.PhotoReading
 import me.pallino.data.ai.PhotoTextProtocol
 import me.pallino.data.ai.TaskExtractionProtocol
@@ -21,7 +23,7 @@ import kotlinx.coroutines.withContext
  * [AiEngine.Cloud] on [service]: the steps the user delegated, with their own key. Tasks come with every field Pallino
  * keeps ([TaskExtractionProtocol.Full]), the answer checked like the phone's. A photo goes as a JPEG made by [photos]
  * (reduced, without what its camera wrote in it), and its text comes back as Markdown. A task written on Add is tidied
- * with [TaskTidyProtocol], checked as on the phone. What each service wants is in its [CloudAiApi].
+ * with [TaskTidyProtocol], checked as on the phone; a note's Markdown with [NoteTidyProtocol]. What each service wants is in its [CloudAiApi].
  */
 class CloudAiProvider internal constructor(
     private val service: CloudAi,
@@ -65,6 +67,22 @@ class CloudAiProvider internal constructor(
             Reply.RateLimited -> AiTidy.RateLimited
             Reply.Offline -> AiTidy.Offline
             is Reply.Failed -> AiTidy.Failed
+        }
+    }
+
+    override suspend fun tidyNote(engine: AiEngine, text: String): NoteTidy {
+        if (engine != AiEngine.Cloud(service)) return NoteTidy.Unavailable
+        val key = key() ?: return NoteTidy.KeyMissing
+        val bytes = text.toByteArray(Charsets.UTF_8).size
+        if (bytes > NoteTidyProtocol.MAX_INPUT_BYTES) return NoteTidy.InputTooLong(NoteTidyProtocol.MAX_INPUT_BYTES)
+        val question = AiQuestion(NoteTidyProtocol.SYSTEM, text, NoteTidyProtocol.outputTokens(bytes), note = true)
+        return when (val reply = api.ask(key, question)) {
+            is Reply.Ok -> reply.text?.let(NoteTidyProtocol::read)?.let { NoteTidy.Success(it) } ?: NoteTidy.InvalidResponse
+            Reply.KeyRejected -> NoteTidy.KeyRejected
+            Reply.NoCredit -> NoteTidy.NoCredit
+            Reply.RateLimited -> NoteTidy.RateLimited
+            Reply.Offline -> NoteTidy.Offline
+            is Reply.Failed -> NoteTidy.Failed
         }
     }
 

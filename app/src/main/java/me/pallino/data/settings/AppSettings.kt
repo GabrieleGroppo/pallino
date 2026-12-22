@@ -76,11 +76,11 @@ data class AppSettings(
 ) {
     /**
      * Where [step] runs: on the phone with the model picked, or on the service picked in the cloud, as [aiMode] says; null with AI off. The text
-     * of a photo is read on the phone then, which needs no language model.
+     * of a photo is read on the phone then, which needs no language model; a note's Markdown is tidied only in the cloud.
      */
     fun aiEngine(step: AiStep): AiEngine? = when (aiMode) {
         AiMode.Off -> if (step == AiStep.PhotoText) AiEngine.OnDevice(localModel) else null
-        AiMode.OnDevice -> AiEngine.OnDevice(localModel)
+        AiMode.OnDevice -> if (step == AiStep.NoteTidy) null else AiEngine.OnDevice(localModel)
         AiMode.Cloud -> AiEngine.Cloud(cloudAi)
     }
 

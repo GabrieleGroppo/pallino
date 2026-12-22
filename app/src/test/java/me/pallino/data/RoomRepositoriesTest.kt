@@ -168,7 +168,7 @@ class RoomRepositoriesTest {
         assertEquals("Mistral", restored.settings["cloudAi"])
         // as earlier versions read it: AI extraction, every step in the cloud
         assertEquals("Ai", restored.settings["extractionMode"])
-        assertEquals("TaskExtraction,PhotoText,TaskTidy", restored.settings["aiCloudSteps"])
+        assertEquals("TaskExtraction,PhotoText,TaskTidy,NoteTidy", restored.settings["aiCloudSteps"])
     }
 
     @Test fun aiPreferencesOfEarlierVersionsBecomeOneChoice() = runBlocking {

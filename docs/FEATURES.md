@@ -344,9 +344,17 @@ La risposta è controllata come quella di Extract: un oggetto JSON con esattamen
 titolo fatto delle parole scritte (non quello di un esempio del prompt), un luogo scritto nella task, uno space e un
 progetto che esistono (un progetto scritto con & e non ancora creato resta quello delle regole).
 
+**Tidy Markdown.** Nel menu ⋯ di una nota aperta per scrivere, solo con l'AI in Cloud (senza chiave dice di aggiungerla):
+manda il testo della nota (fino a 20 KB) al servizio scelto e lo riceve riordinato: rientri, elenchi, titoli, righe vuote,
+segni lasciati aperti. Può cambiare solo l'impaginazione: se nella risposta le parole, le formule o il codice non sono quelli
+della nota, o non sono nello stesso ordine, è rifiutata e la nota resta com'era (`logic/notes/TidyMarkdown.kt`). È un passo solo
+per *Undo*, e si può annullare mentre lavora; se intanto si è scritto, la nota resta com'è. Con Mistral usa Mistral 5 Nano
+(`mistral-5-nano`) e, dove non risponde, GLM 5.3 Flash (`zai-glm-5-3-flash`), sempre sull'API di Mistral con la stessa
+chiave.
+
 **AI nel cloud (Google o Mistral).** Con l'AI in Cloud, **Profile → AI → Cloud service** sceglie il servizio, ognuno col
 suo logo: **Google** (Gemini 3.5 Flash-Lite, `gemini-3.5-flash-lite`) o **Mistral** (Mistral Small 4,
-`mistral-small-2603`). Vale per Extract, Tidy e il testo delle foto; si salva come `cloudAi` (`Google`, `Mistral`; senza,
+`mistral-small-2603`). Vale per Extract, Tidy, Tidy Markdown e il testo delle foto; si salva come `cloudAi` (`Google`, `Mistral`; senza,
 Google). Si usa solo quello scelto: un errore non passa mai all'altro. *Extract tasks* invia titolo e testo
 della nota al servizio con la chiave dell'utente; l'attesa lo dice
 (*Extracting in the cloud…*, con la nuvola). Il cloud riceve l'elenco di tutti i campi che Pallino salva per una

@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import me.pallino.AppContainer
 import me.pallino.PallinoApp
+import me.pallino.data.ai.AiProvider
 import me.pallino.data.local.PallinoDatabase
 import me.pallino.data.local.RoomPersistence
 import me.pallino.data.local.RoomStore
@@ -15,7 +16,7 @@ import kotlinx.coroutines.runBlocking
  * each use loads it again, and what is changed through it is saved at once, so a test can set things up and check
  * them as the screens see them.
  */
-class TestData(context: Context = ApplicationProvider.getApplicationContext()) {
+class TestData(context: Context = ApplicationProvider.getApplicationContext(), ai: AiProvider? = null) {
     val database: PallinoDatabase = PallinoDatabase.inMemory(context)
     val account = FakeAccountRepository()
     /** Where the cursor was left in each note, as the phone keeps it. */
@@ -23,7 +24,7 @@ class TestData(context: Context = ApplicationProvider.getApplicationContext()) {
     /** The mode chosen for each note (locked, Live or Markdown), as the phone keeps it. */
     val modes = FakeNoteModeRepository()
     val container = AppContainer(
-        RoomStore(database, io = Dispatchers.Unconfined).also { it.prepare() }, account, noteCursors = cursors, noteModes = modes,
+        RoomStore(database, io = Dispatchers.Unconfined).also { it.prepare() }, account, ai = ai, noteCursors = cursors, noteModes = modes,
     )
     val store: DataEditor get() = editor(RoomPersistence(database))
 }

@@ -28,6 +28,8 @@ import me.pallino.logic.tagsIn
 import me.pallino.logic.notes.mergeText
 import me.pallino.logic.notes.ExtractNoteTasks
 import me.pallino.logic.notes.ReadPhotoText
+import me.pallino.logic.notes.TidyNote
+import me.pallino.data.ai.NoteTidy
 import me.pallino.data.ai.PhotoReading
 import me.pallino.logic.notes.NoteExtraction
 import kotlinx.coroutines.Job
@@ -132,6 +134,8 @@ data class NoteUiState(
     val onHome: Boolean = false,
     /** The last change made elsewhere that the text being written takes in; null while there was none. */
     val joined: JoinedText? = null,
+    /** Tidy Markdown is in the AI menu: AI runs in the cloud (Profile). */
+    val canTidy: Boolean = false,
 )
 
 /**
@@ -209,6 +213,8 @@ class NoteViewModel(
     private val blobs: BlobRepository? = null,
     /** Reads the text of a photo; none where a test doesn't need it. */
     private val readPhotoText: ReadPhotoText? = null,
+    /** Puts the Markdown of the note in order with AI; none where a test doesn't need it. */
+    private val tidyNote: TidyNote? = null,
     /** Where the cursor was left in each note; none where a test doesn't need it. */
     private val cursors: NoteCursorRepository? = null,
     /** How each note is shown; none where a test doesn't need it. */
@@ -294,9 +300,11 @@ class NoteViewModel(
     private data class Around(
         val review: Review, val similar: List<Pair<Note, Double>>, val templates: List<Note>,
         val longText: FromText?, val pictures: Map<String, Picture> = emptyMap(), val cursor: NoteCursor? = null,
-        val tags: List<String> = emptyList(), val chosen: Chosen? = null, val onHome: Boolean = false,
-        val joined: JoinedText? = null,
+        val tags: List<String> = emptyList(), val page: Page = Page(),
     )
+
+    /** What the page itself is told: how the note is shown, its place on Home, what came to its text, what AI can do. */
+    private data class Page(val chosen: Chosen? = null, val onHome: Boolean = false, val joined: JoinedText? = null, val canTidy: Boolean = false)
 
     /**
      * The sizes of the note's pictures, read again only when the pictures it shows change; with Pallino Cloud, whether
@@ -330,8 +338,11 @@ class NoteViewModel(
         pictures,
         cursor,
         spaceTags,
-        combine(chosen, settings.observeSettings().map { HomeShortcut.Note(id) in it.homeShortcuts }.distinctUntilChanged(), writing.map { it?.joined }.distinctUntilChanged(), ::Triple),
-    ) { a, p, c, t, (m, home, joined) -> a.copy(pictures = p, cursor = c, tags = t, chosen = m, onHome = home, joined = joined) }
+        combine(
+            chosen, settings.observeSettings().map { HomeShortcut.Note(id) in it.homeShortcuts }.distinctUntilChanged(),
+            writing.map { it?.joined }.distinctUntilChanged(), tidyNote?.observeOffered() ?: flowOf(false), ::Page,
+        ),
+    ) { a, p, c, t, page -> a.copy(pictures = p, cursor = c, tags = t, page = page) }
 
     val uiState: StateFlow<NoteUiState> = combine(
         theNote, tasks.observeTasks(), spaces.observeSpaces(), projects.observeProjects(), around,
@@ -344,8 +355,8 @@ class NoteViewModel(
             extracting = proposed.busy, extractingInCloud = proposed.busy && proposed.inCloud, extractionProblem = proposed.problem,
             extractionStale = proposed.source != null && proposed.source != note, pictures = a.pictures,
             // with no mode chosen for it, a note opens written in, rendered as it is typed
-            cursor = a.cursor, mode = a.chosen?.let { it.mode ?: NoteMode(locked = false) }, onHome = a.onHome,
-            joined = a.joined,
+            cursor = a.cursor, mode = a.page.chosen?.let { it.mode ?: NoteMode(locked = false) }, onHome = a.page.onHome,
+            joined = a.page.joined, canTidy = a.page.canTidy,
         ).withText(note, long?.takeIf { it.note == note } ?: if (note.body.length <= READ_APART_CHARS) fromText(note) else null)
     }.flowOn(compute).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), NoteUiState())
 
@@ -577,6 +588,16 @@ class NoteViewModel(
         return (reading as? PhotoReading.Read)?.text
     }
 
+    /**
+     * [text], the note's as it is being written, with its Markdown put in order by AI in the cloud; null when it couldn't
+     * be, and the user is told why. What becomes of it is the page's to say: nothing is saved here.
+     */
+    suspend fun tidy(text: String): String? {
+        val tidy = tidyNote?.invoke(text) ?: NoteTidy.Unavailable
+        noteTidyMessage(tidy)?.let { messages.show(it) }
+        return (tidy as? NoteTidy.Success)?.markdown
+    }
+
     /** The note in [format] and the pictures it shows, in one zip; null when it shows none (it is saved as one file). */
     suspend fun noteZip(format: NoteFormat): ByteArray? {
         val n = settled() ?: return null
@@ -646,7 +667,7 @@ class NoteViewModel(
                     id, container.notes, container.tasks, container.spaces, container.projects, container.settings,
                     container.trash,
                     container.messages, container.appScope, container.extractNoteTasks, compute, container.attachments, container.blobs,
-                    container.readPhotoText, container.noteCursors, container.noteModes, container.clock,
+                    container.readPhotoText, container.tidyNote, container.noteCursors, container.noteModes, container.clock,
                 )
             }
         }

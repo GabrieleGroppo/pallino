@@ -27,6 +27,8 @@ Tests, docs, refactors and CI get no line.
 - `$` closes itself in a note, and typed twice on an empty line it opens a formula's block. A mark typed over selected words
   goes around them.
 - Pictures in Live can be selected and resized with their handle; their width is kept in the note.
+- Tidy Markdown, in the menu of a note open for writing, puts its Markdown in order with AI in the cloud (Google or Mistral,
+  with your key). The words stay the same: an answer that changes them is refused. Undo takes it back in one step.
 - With a keyboard, Ctrl Z, Y, B, I and U work while writing a note, and the arrows and Tab go through a table's cells.
 
 ### Changed

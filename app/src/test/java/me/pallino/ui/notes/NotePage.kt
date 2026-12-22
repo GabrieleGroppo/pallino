@@ -48,8 +48,11 @@ internal class NotePage(private val rule: ComposeContentTestRule, body: String, 
     /** The place of the text New task was asked at. */
     var newTaskAt: Int? = null
 
+    /** What the page told, last. */
+    val toaster = Toaster()
+
     init {
-        rule.setContent { NoteDetailScreen(data, note.id, Toaster(), onBack = {}, onNewTask = { _, at -> newTaskAt = at }) }
+        rule.setContent { NoteDetailScreen(data, note.id, toaster, onBack = {}, onNewTask = { _, at -> newTaskAt = at }) }
         rule.startWriting()
         rule.waitForIdle()
         if (focus) editor.requestFocus()

@@ -14,6 +14,8 @@ internal class AiQuestion(
     val careful: Boolean = false,
     /** A picture to read, as a JPEG. */
     val jpeg: ByteArray? = null,
+    /** A whole note to lay out: an answer as long as the note, for which a service may have models of its own. */
+    val note: Boolean = false,
 )
 
 /** The API of one [me.pallino.data.ai.CloudAi], with the user's key: its addresses, its format and its errors. */

@@ -56,6 +56,18 @@ class RoutingAiProviderTest {
         assertEquals(AiTidy.Unavailable, RoutingAiProvider(Engine(AiExtraction.Failed), cloud = emptyMap()).tidyTask(onPhone, task))
     }
 
+    @Test fun aNoteToTidyGoesOnlyToTheServicePicked() = runTest {
+        fun tidier(name: String) = object : AiProvider {
+            override suspend fun extractTasks(engine: AiEngine, request: TaskExtractionRequest) = AiExtraction.Unavailable
+            override suspend fun tidyNote(engine: AiEngine, text: String) = NoteTidy.Success(name)
+        }
+        val ai = RoutingAiProvider(Engine(AiExtraction.Failed), mapOf(CloudAi.Google to tidier("google"), CloudAi.Mistral to tidier("mistral")))
+        assertEquals(NoteTidy.Success("google"), ai.tidyNote(AiEngine.Cloud(CloudAi.Google), "a"))
+        assertEquals(NoteTidy.Success("mistral"), ai.tidyNote(AiEngine.Cloud(CloudAi.Mistral), "a"))
+        // the models on the phone don't do it
+        assertEquals(NoteTidy.Unavailable, ai.tidyNote(onPhone, "a"))
+    }
+
     @Test fun aMissingEngineIsUnavailable() = runTest {
         val local = Engine(AiExtraction.Failed)
         assertEquals(AiExtraction.Unavailable, RoutingAiProvider(local, cloud = emptyMap()).extractTasks(AiEngine.Cloud(CloudAi.Google), note))

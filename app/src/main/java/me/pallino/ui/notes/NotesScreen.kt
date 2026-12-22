@@ -627,6 +627,7 @@ fun NoteRoute(
         },
         addPicture = viewModel::addPicture,
         readPhoto = viewModel::readPhoto,
+        tidy = viewModel::tidy,
         noteZip = viewModel::noteZip,
         onHistory = history?.let { { showingHistory = true } },
         onMerge = { other, keepCurrent ->
@@ -665,6 +666,8 @@ fun NoteDetailScreen(
     addPicture: suspend (String) -> String? = { null },
     /** The text of a picked photo, to write at the cursor, or null (the user has been told why). */
     readPhoto: suspend (String) -> String? = { null },
+    /** The text with its Markdown put in order by AI, or null (the user has been told why). */
+    tidy: suspend (String) -> String? = { null },
     /** The note and its pictures in one zip, or null when it shows none. */
     noteZip: suspend (NoteFormat) -> ByteArray? = { null },
     /** The earlier texts Pallino Cloud keeps of the note; null where there are none to ask for. */
@@ -869,6 +872,29 @@ fun NoteDetailScreen(
         }
     }
 
+    // Tidy Markdown: the text asked about goes to AI in the cloud and comes back laid out, its words the same
+    var tidying by remember(noteId) { mutableStateOf(false) }
+    fun tidyMarkdown() {
+        if (tidying) return
+        val asked = body.text
+        tidying = true
+        val job = scope.launch {
+            val tidied = try { tidy(asked) } finally { tidying = false }
+            when {
+                // why is already in a toast
+                tidied == null -> Unit
+                tidied == asked -> toaster.show("Already tidy")
+                // what was written meanwhile isn't the AI's to put back
+                !editing || body.text != asked -> toaster.show("The note changed meanwhile: tidy it again")
+                else -> {
+                    write(body.become(tidied), step = true)
+                    toaster.show("Markdown tidied", "Undo") { if (editing && body.text == tidied) undo() }
+                }
+            }
+        }
+        if (tidying) toaster.show("Tidying the Markdown…", "Cancel") { job.cancel() }
+    }
+
     fun startEditing(focus: Boolean = false) {
         val kept = state.cursor
         val b = shown.body
@@ -1014,6 +1040,16 @@ fun NoteDetailScreen(
                                 moreMenu = false
                                 renaming = true
                             },
+                        )
+                        // the words stay the same: AI in the cloud lays the text out again
+                        if (state.canTidy && editing) DropdownMenuItem(
+                            text = { Text(if (tidying) "Tidying…" else "Tidy Markdown", color = if (tidying) Ink.Muted else Ink.Text) },
+                            leadingIcon = { Icon(AppIcons.Sparkle, null, tint = Ink.Muted, modifier = Modifier.size(20.dp)) },
+                            onClick = {
+                                moreMenu = false
+                                tidyMarkdown()
+                            },
+                            enabled = !tidying,
                         )
                         // Markdown for other apps (clean), .pallino to keep everything (name, project, tags, tasks)
                         DropdownMenuItem(

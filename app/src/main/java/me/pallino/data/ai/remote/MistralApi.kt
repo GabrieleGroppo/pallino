@@ -13,7 +13,15 @@ internal class MistralApi(transport: HttpTransport, io: CoroutineDispatcher = Di
 
     override suspend fun checkKey(key: String) = call(key, "models/$MODEL", null)
 
-    override suspend fun ask(key: String, question: AiQuestion) = call(key, "chat/completions", body(question))
+    override suspend fun ask(key: String, question: AiQuestion): CloudAiApi.Reply {
+        suspend fun ask(body: JSONObject) = call(key, "chat/completions", body)
+        if (!question.note) return ask(body(question))
+        // how much Nano thinks can't be told to it, as far as its page says; GLM thinks at least a little
+        fun asked(model: String) = body(question).put("model", model).put("max_tokens", question.maxTokens + THINKING_TOKENS)
+        val reply = ask(asked(NOTE_MODEL).apply { remove("reasoning_effort") })
+        val nothing = reply is CloudAiApi.Reply.Failed || reply is CloudAiApi.Reply.Ok && reply.text == null
+        return if (nothing) ask(asked(NOTE_FALLBACK).put("reasoning_effort", "low")) else reply
+    }
 
     private suspend fun call(key: String, path: String, body: JSONObject?) =
         http.send("$BASE/$path", "Authorization" to "Bearer $key", body, read = ::answer)
@@ -58,5 +66,14 @@ internal class MistralApi(transport: HttpTransport, io: CoroutineDispatcher = Di
          * venerdì", "wednesday"), and Mistral 5 Nano, in preview, always thinks and took up to 14 seconds.
          */
         const val MODEL = "mistral-small-2603"
+
+        /** Mistral 5 Nano, for the notes, as on the web: quick and cheap on long texts. In public preview since 2026-12-17. */
+        const val NOTE_MODEL = "mistral-5-nano"
+
+        /** Where Nano isn't there (a preview may go), or stops halfway: GLM 5.3 Flash of Z.ai, on Mistral's API with the same key. */
+        const val NOTE_FALLBACK = "zai-glm-5-3-flash"
+
+        /** They may think before they answer, and what they think counts in the tokens: room for it. */
+        const val THINKING_TOKENS = 8_192
     }
 }
