@@ -303,6 +303,8 @@ test.describe('On a phone', () => {
 		await page.keyboard.type('/head');
 		const list = page.locator('.cm-slash');
 		await expect(list).toBeVisible();
+		// for its first frame it is far over the screen: the editor measures it, then puts it in its place
+		await expect.poll(async () => (await list.boundingBox())!.y).toBeGreaterThanOrEqual(0);
 		const box = (await list.boundingBox())!;
 		expect(box.x).toBeGreaterThanOrEqual(0);
 		expect(box.x + box.width).toBeLessThanOrEqual(412);
