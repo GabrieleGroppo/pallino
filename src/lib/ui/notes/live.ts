@@ -1,7 +1,7 @@
 import { EditorState, Facet, Prec, StateEffect, StateField, Transaction, type Extension, type Range, type Text } from '@codemirror/state';
 import { isolateHistory } from '@codemirror/commands';
 import { Decoration, EditorView, ViewPlugin, WidgetType, keymap, type DecorationSet, type ViewUpdate } from '@codemirror/view';
-import { blockEmbed, liveBlocks, liveLine, type Embed, type LiveBlock, type LiveLine } from '$lib/logic/notes/liveMarkdown';
+import { blockEmbed, keepsBlocks, liveBlocks, liveLine, type Embed, type LiveBlock, type LiveLine } from '$lib/logic/notes/liveMarkdown';
 import { bulletLineRe, headingLineRe, noteReferences, numberedLineRe } from '$lib/logic/notes/markdownBlocks';
 import { calloutLook, calloutTitle, quoteLine } from '$lib/logic/notes/callouts';
 import { imageLineRe, pictureWidth, resizePicture, unescapeCaption } from '$lib/logic/notes/noteImages';
@@ -19,6 +19,7 @@ import { inlinePlainText, inlineSegments, NO_REFERENCES, type References } from 
 import { build as buildInline } from './Inline.svelte';
 import { drawFormula } from './math';
 import { TableWidget, enterTable, inCells, tables } from './tables';
+import { textOf } from './docText';
 
 /*
  * Live (ui/notes/LiveMarkdownLook.kt, LiveEmbeds.kt): the note drawn as it is written, in CodeMirror's decorations.
@@ -154,32 +155,63 @@ interface Blocks {
 }
 
 function readBlocks(state: EditorState): Blocks {
-	const text = state.doc.toString();
+	const text = textOf(state.doc);
 	return { blocks: liveBlocks(text.split('\n')), refs: text.includes(']:') ? noteReferences(text) : NO_REFERENCES };
 }
 
-/** What can make or unmake a block, or a link a note defines: a fence, "$$", a table's "|", "]:". */
-const STRUCTURE = /[`~$|\n]|\]:/u;
+/** A line written in: which one (from 0), what it was and what it is. */
+interface LineChange {
+	n: number;
+	before: string;
+	after: string;
+}
+
+const lineChangesOf = new WeakMap<Transaction, LineChange[] | null>();
 
 /**
- * Whether [tr] can have changed the blocks: a line came or went, or a line it touched has what makes one. Most keys
- * don't, and the whole text isn't read again for them (a note of 150 KB: 2-3 ms a key).
+ * The lines [tr] writes in, when it leaves every line where it is, as most keys do: what is drawn elsewhere stays, and
+ * a long note isn't read again at each key. null when a line comes or goes.
  */
-function structural(tr: Transaction): boolean {
-	let found = false;
-	tr.changes.iterChanges((fromA, toA, fromB, toB, inserted) => {
-		if (found) return;
-		const before = tr.startState.doc;
-		const after = tr.state.doc;
-		if (STRUCTURE.test(before.sliceString(fromA, toA)) || STRUCTURE.test(inserted.toString())) found = true;
-		else if (STRUCTURE.test(before.lineAt(fromA).text) || STRUCTURE.test(after.lineAt(fromB).text) || STRUCTURE.test(after.lineAt(toB).text)) found = true;
+function lineChanges(tr: Transaction): LineChange[] | null {
+	let out = lineChangesOf.get(tr);
+	if (out === undefined) {
+		const found: LineChange[] = [];
+		const { doc } = tr.startState;
+		let kept = doc.lines === tr.newDoc.lines;
+		if (kept) tr.changes.iterChanges((fromA, toA, fromB, _toB, inserted) => {
+			if (!kept) return;
+			const was = doc.lineAt(fromA);
+			if (toA > was.to || inserted.lines > 1) kept = false;
+			else found.push({ n: was.number - 1, before: was.text, after: tr.newDoc.lineAt(fromB).text });
+		});
+		lineChangesOf.set(tr, (out = kept ? found : null));
+	}
+	return out;
+}
+
+/** The block line [n] (from 0) is in, if any. */
+function blockAt(blocks: LiveBlock[], n: number): LiveBlock | undefined {
+	let lo = 0, hi = blocks.length;
+	while (lo < hi) {
+		const mid = (lo + hi) >> 1;
+		if (blocks[mid].to < n) lo = mid + 1;
+		else hi = mid;
+	}
+	return blocks[lo]?.from <= n ? blocks[lo] : undefined;
+}
+
+/** Whether [tr] can have changed the blocks, or the links the note defines. */
+function structural(tr: Transaction, { blocks }: Blocks): boolean {
+	const lines = lineChanges(tr);
+	return !lines || lines.some(({ n, before, after }) => {
+		const b = blockAt(blocks, n);
+		return !keepsBlocks(before, after, b?.kind === 'table' && n > b.from + 1);
 	});
-	return found;
 }
 
 const blocksField = StateField.define<Blocks>({
 	create: readBlocks,
-	update: (v, tr) => (tr.docChanged && structural(tr) ? readBlocks(tr.state) : v)
+	update: (v, tr) => (tr.docChanged && structural(tr, v) ? readBlocks(tr.state) : v)
 });
 
 /**
@@ -232,35 +264,66 @@ interface Drawn {
  * drawn stays drawn, the cursor going in its cells: so does one changed in them, or by another tab.
  */
 function drawn(state: EditorState, before: DecorationSet | null, tr: Transaction | null): Drawn {
-	const { blocks } = state.field(blocksField);
-	const active = state.field(reveal).line;
-	const doc = state.doc;
 	const out: Range<Decoration>[] = [];
 	const tables: Range<Decoration>[] = [];
-	for (const b of blocks) {
-		if (!b.closed || b.kind === 'code') continue;
-		const start = doc.line(b.from + 1).from;
-		const end = doc.line(b.to + 1).to;
-		const here = active != null && active <= b.to && active >= b.from;
-		// written as it is, on its background; drawn in its place once the cursor leaves it
-		if (here && b.kind !== 'table') continue;
-		if (here && tr?.effects.some((e) => e.is(asMarkdown))) continue;
-		if (here && !tr?.effects.some((e) => e.is(inCells)) && tr?.annotation(Transaction.addToHistory) !== false && !pastedWhole(tr, start, end)) {
-			let was = false;
-			before?.between(start, end, (f, t) => {
-				if (f === start && t === end) was = true;
-			});
-			if (!was || (tr?.docChanged && changedIn(tr, start, end))) continue;
-		}
-		const e = embedOf(state, b);
-		// a formula with nothing in it yet has nothing to draw
-		if (b.kind === 'math' && e.source.trim() === '') continue;
-		const widget = e.kind === 'table' ? new TableWidget(e.source) : new EmbedWidget(e.kind, e.source, e.info);
-		const d = Decoration.replace({ widget, block: true }).range(start, end);
+	for (const b of state.field(blocksField).blocks) {
+		const d = drawnOne(state, b, before, tr);
+		if (!d) continue;
 		out.push(d);
 		if (b.kind === 'table') tables.push(d);
 	}
 	return { deco: Decoration.set(out, true), tables: Decoration.set(tables) };
+}
+
+/** Block [b] drawn whole, or null when it is shown as it is written. */
+function drawnOne(state: EditorState, b: LiveBlock, before: DecorationSet | null, tr: Transaction | null): Range<Decoration> | null {
+	if (!b.closed || b.kind === 'code') return null;
+	const active = state.field(reveal).line;
+	const start = state.doc.line(b.from + 1).from;
+	const end = state.doc.line(b.to + 1).to;
+	const here = active != null && active <= b.to && active >= b.from;
+	// written as it is, on its background; drawn in its place once the cursor leaves it
+	if (here && b.kind !== 'table') return null;
+	if (here && tr?.effects.some((e) => e.is(asMarkdown))) return null;
+	if (here && !tr?.effects.some((e) => e.is(inCells)) && tr?.annotation(Transaction.addToHistory) !== false && !pastedWhole(tr, start, end)) {
+		let was = false;
+		before?.between(start, end, (f, t) => {
+			if (f === start && t === end) was = true;
+		});
+		if (!was || (tr?.docChanged && changedIn(tr, start, end))) return null;
+	}
+	const e = embedOf(state, b);
+	// a formula with nothing in it yet has nothing to draw
+	if (b.kind === 'math' && e.source.trim() === '') return null;
+	const widget = e.kind === 'table' ? new TableWidget(e.source) : new EmbedWidget(e.kind, e.source, e.info);
+	return Decoration.replace({ widget, block: true }).range(start, end);
+}
+
+/**
+ * What [value] draws after [tr], which left the blocks on their lines: only those it wrote in are drawn again. null
+ * when the block of the cursor may change without being written in: then all of them are looked at.
+ */
+function drawnAgain(value: Drawn, tr: Transaction): Drawn | null {
+	const lines = lineChanges(tr);
+	const { blocks } = tr.state.field(blocksField);
+	if (!lines || blocks !== tr.startState.field(blocksField).blocks) return null;
+	const written = new Set(lines.map(({ n }) => blockAt(blocks, n)));
+	const active = tr.state.field(reveal).line;
+	const here = active == null ? undefined : blockAt(blocks, active);
+	if (here && !written.has(here) && tr.effects.some((e) => e.is(inCells) || e.is(asMarkdown))) return null;
+	let deco = value.deco.map(tr.changes);
+	let tables = value.tables.map(tr.changes);
+	const before = deco;
+	for (const b of written) {
+		if (!b) continue;
+		const from = tr.state.doc.line(b.from + 1).from;
+		const to = tr.state.doc.line(b.to + 1).to;
+		const d = drawnOne(tr.state, b, before, tr);
+		const again = { filterFrom: from, filterTo: to, filter: (f: number, t: number) => t < from || f > to };
+		deco = deco.update({ ...again, add: d ? [d] : [] });
+		tables = tables.update({ ...again, add: d && b.kind === 'table' ? [d] : [] });
+	}
+	return { deco, tables };
 }
 
 const redraw = StateEffect.define<null>();
@@ -279,7 +342,7 @@ const drawnField = StateField.define<Drawn>({
 			tr.changes.iterChangedRanges((from, to) => value.deco.between(from, to, () => { inside = true; }));
 			if (!inside) return { deco: value.deco.map(tr.changes), tables: value.tables.map(tr.changes) };
 		}
-		return drawn(tr.state, value.deco.map(tr.changes), tr);
+		return (!focus && !revealChanged(tr) && drawnAgain(value, tr)) || drawn(tr.state, value.deco.map(tr.changes), tr);
 	},
 	provide: (f) => [EditorView.decorations.from(f, (v) => v.deco), EditorView.atomicRanges.of((view) => view.state.field(f).tables)]
 });
@@ -317,7 +380,7 @@ class TaskBlockWidget extends WidgetType {
 /** The task lines of the text, out of code and tables: drawn whole, whatever the cursor does (it never stops on one). */
 function taskBlocks(state: EditorState): DecorationSet {
 	const actions = state.facet(liveHandlers)?.tasks;
-	const text = state.doc.toString();
+	const text = textOf(state.doc);
 	if (!actions || !text.includes(TASK_REF_OPEN)) return Decoration.none;
 	const doc = state.doc;
 	return Decoration.set(
@@ -330,7 +393,13 @@ function taskBlocks(state: EditorState): DecorationSet {
 
 const taskField = StateField.define<DecorationSet>({
 	create: taskBlocks,
-	update: (value, tr) => (tr.docChanged || tr.effects.some((e) => e.is(redraw)) ? taskBlocks(tr.state) : value),
+	update(value, tr) {
+		if (tr.effects.some((e) => e.is(redraw))) return taskBlocks(tr.state);
+		if (!tr.docChanged) return value;
+		const same = tr.startState.field(blocksField) === tr.state.field(blocksField)
+			&& lineChanges(tr)?.every(({ before, after }) => !before.includes(TASK_REF_OPEN) && !after.includes(TASK_REF_OPEN));
+		return same ? value.map(tr.changes) : taskBlocks(tr.state);
+	},
 	provide: (f) => [EditorView.decorations.from(f), EditorView.atomicRanges.of((view) => view.state.field(f))]
 });
 
@@ -356,7 +425,7 @@ const caretOffTasks = EditorState.transactionFilter.of((tr) => {
 	if (!sel.empty || state.field(taskField, false) == null) return tr;
 	const line = state.doc.lineAt(sel.head);
 	if (!taskLineAt(state, line.number)) return tr;
-	const off = caretOffTaskLines(state.doc.toString(), sel.head);
+	const off = caretOffTaskLines(textOf(state.doc), sel.head);
 	if (!off) return tr;
 	const [text, at] = off;
 	const grown = text.length > state.doc.length;
@@ -416,7 +485,7 @@ const quoteStartRe = /^ {0,3}>/;
 
 function readCallouts(state: EditorState): CalloutBox[] {
 	const doc = state.doc;
-	if (!doc.toString().includes('[!')) return [];
+	if (!textOf(doc).includes('[!')) return [];
 	const { blocks } = state.field(blocksField);
 	let block = 0;
 	const out: CalloutBox[] = [];
@@ -911,7 +980,7 @@ function picturesChanged(tr: Transaction): boolean {
 
 function pictureLines(state: EditorState): Pictures['lines'] {
 	if (!state.facet(liveHandlers)?.pictures) return [];
-	const text = state.doc.toString();
+	const text = textOf(state.doc);
 	const out: Pictures['lines'] = [];
 	let last = -1;
 	for (let i = text.indexOf('](img/'); i >= 0; i = text.indexOf('](img/', i + 1)) {
@@ -1047,7 +1116,7 @@ const openLinks = EditorView.domEventHandlers({
  * Backspace or Delete beside it takes it with the line break, the two lines seen joining.
  */
 function hiddenLines(state: EditorState): DecorationSet {
-	const text = state.doc.toString();
+	const text = textOf(state.doc);
 	if (!/done-last/i.test(text)) return Decoration.none;
 	const open = state.field(reveal).line;
 	const { blocks } = state.field(blocksField);
@@ -1291,10 +1360,10 @@ class BoxWidget extends WidgetType {
 			// in a list that keeps its ticked at the bottom (done-last), the list written again in its new order
 			const doc = view.state.doc;
 			const line = doc.lineAt(at);
-			const lists = view.plugin(listPlugin)?.lists ?? noteLists(doc.toString());
+			const lists = view.plugin(listPlugin)?.lists ?? noteLists(textOf(doc));
 			const kept = lists.some((l) => isDoneLast(l) && line.number - 1 >= l.firstLine && line.from <= l.end);
 			if (!kept) return view.dispatch({ changes: change, userEvent: 'input' });
-			const text = doc.toString();
+			const text = textOf(doc);
 			const next = tickedTodo(text, line.number - 1);
 			let a = 0;
 			while (a < text.length && a < next.length && text[a] === next[a]) a++;
@@ -1674,7 +1743,7 @@ const LONG_NOTE = 16_000;
 function listsInView(view: EditorView): NoteList[] {
 	const { state, viewport } = view;
 	const doc = state.doc;
-	if (doc.length < LONG_NOTE) return noteLists(doc.toString());
+	if (doc.length < LONG_NOTE) return noteLists(textOf(doc));
 	let first = doc.lineAt(viewport.from).number;
 	let last = doc.lineAt(viewport.to).number;
 	if (!doc.sliceString(doc.line(first).from, doc.line(last).to).split('\n').some(isItemLine)) return [];

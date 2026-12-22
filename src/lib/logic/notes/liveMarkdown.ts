@@ -304,6 +304,19 @@ export function liveBlocks(lines: string[]): LiveBlock[] {
 	return out;
 }
 
+/** What a line that opens or closes a code block or a formula holds, or one that defines a link. */
+const opensRe = /`{3}|~{3}|\$\$|\]:/u;
+
+/**
+ * Whether the blocks and the links of a note are the same, on the same lines, once its line [before] is [after]: true
+ * when neither has what makes one. A table's row under its header ([row]) can change as long as it stays a row.
+ */
+export function keepsBlocks(before: string, after: string, row = false): boolean {
+	if (before === after) return true;
+	if (opensRe.test(before) || opensRe.test(after)) return false;
+	return row ? before.includes('|') && after.includes('|') : !before.includes('|') && !after.includes('|');
+}
+
 /**
  * A part of the text drawn whole: from [start] to [end] (not included) of the note's text, what it holds ([source]:
  * the code, the LaTeX, the table's lines) from [innerStart] to [innerEnd]; [info] is a code block's language.

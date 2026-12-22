@@ -547,6 +547,18 @@ for (const seed of (process.env.TABLE_SEEDS ?? '1,2,3,4').split(',').map(Number)
 			// each table drawn is the one written
 			const drawn = await page.locator('.cm-live-embed.cm-live-table').evaluateAll((all) => all.map((box) => [...box.querySelectorAll('tr')].map((r) => r.children.length)));
 			for (const rows of drawn) expect(new Set(rows).size, why).toBe(1);
+			const places = await page.evaluate(() => {
+				const view = (document.querySelector('.cm-content') as any).cmTile.root.view;
+				return [...document.querySelectorAll('.cm-live-embed.cm-live-table')].map((el) => {
+					const { doc } = view.state;
+					const first = doc.lineAt(view.posAtDOM(el));
+					const rows = [...el.querySelectorAll('tr')];
+					const lines = Array.from({ length: rows.length + 1 }, (_, i) => doc.line(first.number + i).text as string);
+					const under = first.number + rows.length + 1 <= doc.lines ? (doc.line(first.number + rows.length + 1).text as string) : '';
+					return { rows: rows.length, written: lines.filter((l) => l.includes('|')).length - 1, more: under.includes('|') };
+				});
+			});
+			for (const p of places) expect(p, why).toEqual({ rows: p.rows, written: p.rows, more: false });
 			const plain = (t: string) => t.replaceAll('\\', '').trim();
 			if (state.area != null) expect(plain(state.line), why).toContain(plain(state.area));
 		}

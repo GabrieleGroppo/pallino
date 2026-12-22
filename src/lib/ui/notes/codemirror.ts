@@ -17,6 +17,7 @@ import { moveHandle } from './moveHandle';
 import { cellInSight, inCells, inTable, tableMenus, underLast, underTable, writeInCell } from './tables';
 import type { ContextMenuState } from '$lib/ui/components/ContextMenu.svelte';
 import { slashMenu, type SlashAction } from './slashMenu';
+import { textOf } from './docText';
 
 /*
  * The note editor: CodeMirror 6 draws only the lines in view, so a note of 150 KB types like a short one
@@ -590,7 +591,7 @@ export function createEditor(
 				theme,
 				EditorView.contentAttributes.of({ 'aria-label': 'Note text', spellcheck: 'true' }),
 				EditorView.updateListener.of((u) => {
-					if (u.docChanged && !u.transactions.every((t) => !t.docChanged || t.annotation(fromElsewhere))) onChange(u.state.doc.toString());
+					if (u.docChanged && !u.transactions.every((t) => !t.docChanged || t.annotation(fromElsewhere))) onChange(textOf(u.state.doc));
 					if (u.docChanged || u.selectionSet) {
 						tellPlace();
 					}
@@ -683,7 +684,7 @@ export function createEditor(
 			// locked, only read: no cursor to put there
 			if (view.state.facet(EditorView.editable)) view.focus();
 		},
-		getText: () => view.state.doc.toString(),
+		getText: () => textOf(view.state.doc),
 		selection: () => ({ from: view.state.selection.main.from, to: view.state.selection.main.to }),
 		edit(next, cursor, focus = true) {
 			const change = difference(view.state.doc.toString(), next);

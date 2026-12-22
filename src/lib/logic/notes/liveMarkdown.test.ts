@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { blockEmbed, liveBlocks, liveLine, tableOf } from './liveMarkdown';
+import { blockEmbed, keepsBlocks, liveBlocks, liveLine, tableOf } from './liveMarkdown';
+import { noteReferences } from './markdownBlocks';
 
 /** The parts of [l] its marks are: what Live puts out of sight. */
 const marksOf = (l: string) => liveLine(l).marks.map(([a, b]) => l.slice(a, b));
@@ -73,5 +74,31 @@ describe('Live: the parts drawn whole', () => {
 
 	it('reads a table and how its columns line up', () => {
 		expect(tableOf('| a | b |\n| :-: | --: |\n| x | y |')).toEqual({ header: ['a', 'b'], aligns: ['Center', 'End'], rows: [['x', 'y']] });
+	});
+});
+
+describe('a key that leaves the blocks as they are', () => {
+	it('is told from the line alone, and the whole note read again says the same', () => {
+		let seed = 11;
+		const random = (n: number) => (seed = (seed * 48271) % 2147483647) % n;
+		const LINES = ['', 'words', '- item', '> quote', '| a | b |', '| --- | :-: |', '| 1 | 2 |', 'a | b', '--- | ---', '---', '```', '```js', '~~~', '$$', '$$ x $$', '$$ x', '[a]: https://a.b', 'see [a]', '`c`', '  ```', '> ```'];
+		const KEYS = ['a', ' ', '|', '`', '``', '```', '~', '$', '$$', '-', ':', ']', ']:', '>', '\\'];
+		let kept = 0;
+		for (let round = 0; round < 6000; round++) {
+			const lines = Array.from({ length: 2 + random(9) }, () => LINES[random(LINES.length)]);
+			const blocks = liveBlocks(lines);
+			const n = random(lines.length);
+			const before = lines[n];
+			const from = random(before.length + 1);
+			const after = before.slice(0, from) + (random(3) === 0 ? '' : KEYS[random(KEYS.length)]) + before.slice(Math.min(before.length, from + random(3)));
+			const table = blocks.find((b) => b.from <= n && n <= b.to);
+			if (!keepsBlocks(before, after, table?.kind === 'table' && n > table.from + 1)) continue;
+			if (before !== after) kept++;
+			const next = lines.map((l, i) => (i === n ? after : l));
+			const where = `${JSON.stringify(lines)}, line ${n} to ${JSON.stringify(after)}`;
+			expect(liveBlocks(next), where).toEqual(blocks);
+			expect(noteReferences(next.join('\n')), where).toEqual(noteReferences(lines.join('\n')));
+		}
+		expect(kept).toBeGreaterThan(1000);
 	});
 });

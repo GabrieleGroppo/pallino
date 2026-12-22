@@ -92,6 +92,11 @@ fatto, le misure delle soglie, e dove il codice si discosta dal piano, con il pe
   Il DOM si aggiorna riga per riga: una modifica altrove non toglie la tastiera alla cella. `inCells` tiene disegnata la
   tabella in cui si scrive (anche tornando con Ctrl Z); *Write as Markdown* la apre come testo. Una tabella con il
   cursore portato lì dal Markdown resta Markdown.
+- **Un tasto non rilegge la nota** (22 dicembre): quando un tasto lascia ogni riga al suo posto (`lineChanges`,
+  `ui/notes/live.ts`) e la riga non ha di che aprire o chiudere un blocco (`keepsBlocks`, provata contro la rilettura
+  intera), i blocchi restano quelli e si ridisegna solo quello in cui si scrive. Il testo intero si compone una volta
+  sola per tasto (`docText.ts`). In una nota da 150 KB, con la CPU 4× più lenta, il lavoro di un tasto passa da 35 a
+  14 ms, e dal tasto al fotogramma da 59 a 39 ms (mediana): come in una nota di 10 KB.
 - **Due scritture insieme** (22 dicembre): una nota si salva solo se nel database è ancora quella letta
   (`updateNote(n, at, old)`, `must`); altrimenti i due testi si uniscono (`logic/notes/mergeText.ts`: per righe, poi per
   parole) e si riprova. Vale per due schede, per la sincronizzazione e per la bozza ripresa dal browser. Non si scrive

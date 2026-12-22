@@ -68,6 +68,7 @@
 ### Fixed
 
 - Se scrivi la stessa nota in due schede, o mentre arriva una modifica dalla sincronizzazione, restano le parole di entrambe. Prima l’ultima a salvare cancellava l’altra.
+- Scrivere in una nota lunga è fluido come in una breve: un tasto non fa più rileggere tutta la nota.
 - Nelle note **Ctrl Z** torna indietro di almeno mille passi, invece di cento.
 - Il testo di una nota non scende più di una riga alla prima modifica, quando sopra compare *Edited just now*.
 - Un blocco formula appena aperto e ancora vuoto è un blocco solo, dal primo `$$` al secondo: prima lo sfondo partiva dal `$$` di chiusura.
