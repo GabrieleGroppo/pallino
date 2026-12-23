@@ -48,6 +48,7 @@ Tests, docs, refactors and CI get no line.
 ### Changed
 
 - Tasks from every space are in one list by time, each with its box in the shape and colour of its space.
+- Spaces and projects are shown by their icon alone, without the drawing of a folder around it.
 - The New task shortcut and widget open the line at the bottom of the tasks, and the app stays open after.
 - A note has the whole screen when nothing is being written: its project is at the top, by the back arrow, and Extract
   tasks, Merge and its tasks are in the ⋯ menu.

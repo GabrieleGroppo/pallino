@@ -23,10 +23,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -46,37 +43,18 @@ import me.pallino.ui.AppIcons
 import me.pallino.ui.theme.Ink
 import me.pallino.ui.theme.WorkspaceInk
 
-/** The paper inside a folder, and the ink of the mark on its front. */
+/** The paper a note's sheet is drawn on. */
 private val Paper = Color(0xFFFFFDFA)
-private val MarkInk = Color(0xFF241D17)
 
 /**
- * A folder drawn as on the web: its back with the tab in [color], a sheet of paper, the front a soft gradient of it with
- * [icon] on it.
+ * What stands for a folder: its [icon] in its [color], the shape of a space or the icon of a project, and nothing drawn
+ * around it. A project with no icon of its own has a label.
  */
 @Composable
-fun FolderGlyph(color: Color, icon: ImageVector?, modifier: Modifier = Modifier, size: Dp = 34.dp) {
-    Box(modifier.size(width = size * 1.18f, height = size), contentAlignment = Alignment.Center) {
-        Canvas(Modifier.size(width = size * 1.18f, height = size)) {
-            val w = this.size.width
-            val h = this.size.height
-            val r = CornerRadius(h * 0.1f)
-            // the back, with its tab at the top left
-            drawRoundRect(color, Offset(0f, 0f), Size(w * 0.44f, h * 0.3f), r)
-            drawRoundRect(color, Offset(0f, h * 0.12f), Size(w, h * 0.88f), r)
-            // a sheet of paper peeping out
-            drawRoundRect(Paper, Offset(w * 0.07f, h * 0.2f), Size(w * 0.86f, h * 0.5f), CornerRadius(h * 0.05f))
-            // the front
-            val top = lerp(color, Color.White, 0.52f)
-            val bottom = lerp(color, Color.White, 0.24f)
-            drawRoundRect(Brush.verticalGradient(listOf(top, bottom), startY = h * 0.3f, endY = h), Offset(0f, h * 0.3f), Size(w, h * 0.7f), r)
-        }
-        if (icon != null) Icon(
-            icon, null, tint = lerp(color, MarkInk, 0.32f),
-            modifier = Modifier.padding(top = size * 0.3f).size(size * 0.4f),
-        )
+fun FolderGlyph(color: Color, icon: ImageVector?, modifier: Modifier = Modifier, size: Dp = 34.dp) =
+    Box(modifier.size(size), contentAlignment = Alignment.Center) {
+        Icon(icon ?: AppIcons.Tag, null, tint = color, modifier = Modifier.size(size * 0.8f))
     }
-}
 
 /** A note among folders: a sheet of paper with its corner folded, its edge and its lines in [color], as tall as a folder. */
 @Composable
