@@ -2,6 +2,7 @@ package me.pallino.ui.pool
 
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.view.inspector.WindowInspector
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
@@ -76,7 +77,12 @@ class AroundThePoolScreenTest {
         onActivity { a ->
             val view = a.window.decorView
             val image = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
-            view.draw(Canvas(image))
+            val canvas = Canvas(image)
+            // what is open over the page is a window of its own
+            WindowInspector.getGlobalWindowViews().forEachIndexed { i, window ->
+                if (i > 0) canvas.drawColor(0x52000000)
+                window.draw(canvas)
+            }
             File(dir, "$name.png").outputStream().use { image.compress(Bitmap.CompressFormat.PNG, 100, it) }
         }
     }
@@ -202,7 +208,13 @@ class AroundThePoolScreenTest {
         rule.onNodeWithText("!!! Urgent").performScrollTo().performClick()
         rule.waitUntil(10_000) { app.store.tasks.first { it.id == task.id }.prio == 1 }
         rule.onNodeWithText("Take off this note").performScrollTo().performClick()
-        rule.waitUntil(10_000) { TASK_REF_OPEN !in app.store.note(note.id)!!.body }
+        rule.waitUntil(10_000) { rule.onAllNodesWithText("Taken off the note").fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithContentDescription("Note").performClick()
+        rule.onNodeWithContentDescription("Formatting").assertIsDisplayed()
+        scenario.shot("25-note-bar")
+        // left, what is written in it is saved
+        rule.onNodeWithContentDescription("Back").performClick()
+        rule.waitUntil(10_000) { rule.waitForIdle(); TASK_REF_OPEN !in app.store.note(note.id)!!.body }
         assertEquals(task.title, app.store.tasks.first { it.id == task.id }.title)
     }
 }

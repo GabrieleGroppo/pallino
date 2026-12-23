@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.staggeredgrid.items
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -443,8 +442,7 @@ fun NoteDetailScreen(
             }
             // held to the keyboard, under the text and never over it; with none there is only the text
             if (writing) Column(Modifier.fillMaxWidth().background(h.bg).imePadding().navigationBarsPadding()) {
-                HorizontalDivider(color = Ink.Line)
-                val place = Modifier.fillMaxWidth().padding(horizontal = 4.dp)
+                val place = Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 4.dp, bottom = 6.dp)
                 if (pictures.at != null) PictureBar(
                     body.text, pictures, h, onWidth = { at, width -> rewrite(withPictureWidth(body.text, at, width), at) }, onDelete = ::deletePicture, place,
                     onCaption = { at -> captioning = pictureLineAt(body.text, at) },

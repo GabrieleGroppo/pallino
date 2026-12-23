@@ -275,7 +275,7 @@ private val month = DateTimeFormatter.ofPattern("LLLL yyyy", Locale.ENGLISH)
 /** The month of the week shown (tapped, it goes back to today), what is planned on the [day], what the tasks are narrowed to. */
 @Composable
 private fun MonthBar(day: LocalDate, planned: String, onToday: () -> Unit, beside: PoolBeside) = Row(
-    Modifier.fillMaxWidth().statusBarsPadding().padding(start = 24.dp, end = 10.dp, top = 8.dp).heightIn(min = 48.dp),
+    Modifier.fillMaxWidth().statusBarsPadding().padding(start = 16.dp, end = 10.dp, top = 8.dp).heightIn(min = 48.dp),
     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
 ) {
     PageMark(PoolPages.TIMELINE)

@@ -28,6 +28,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import me.pallino.data.ME
+import me.pallino.data.Space
 import me.pallino.data.Task
 import me.pallino.logic.deadlineLabel
 import me.pallino.logic.isOverdue
@@ -35,13 +36,15 @@ import me.pallino.logic.prioMarks
 import me.pallino.logic.whenLabel
 import me.pallino.ui.AppIcons
 import me.pallino.ui.LocalToday
+import me.pallino.ui.pool.SpaceMark
+import me.pallino.ui.pool.onThisClock
 import me.pallino.ui.theme.Header
 
 /** How wide a task block's box is, with the room around it that takes its taps. */
 internal val TaskBoxReach = 44.dp
 
 /**
- * A task in a note, drawn as the task it is: its round box (done or not), its title, and under it when it is due, its
+ * A task in a note, drawn as the task it is: its box (done or not), the shape of its [space] as in the lists, its title, and under it when it is due, its
  * deadline, its priority and who it is for, when it has them. [kept]: the title its line keeps, shown when the task
  * isn't here (deleted, or not come yet from Pallino Cloud). With [onToggle] and [onOpen] it takes its own taps (the
  * preview); without, what holds it does (the text being written).
@@ -52,13 +55,14 @@ internal fun NoteTaskBlock(
     kept: String,
     h: Header,
     modifier: Modifier = Modifier,
+    space: Space? = null,
     onToggle: (() -> Unit)? = null,
     onOpen: (() -> Unit)? = null,
 ) {
     val today = LocalToday.current
     val done = task?.done == true
     val title = task?.title ?: kept
-    val meta = task?.let { t ->
+    val meta = task?.onThisClock()?.let { t ->
         listOfNotNull(
             whenLabel(t, today),
             deadlineLabel(t)?.let { "by $it" },
@@ -85,7 +89,10 @@ internal fun NoteTaskBlock(
                 ),
             contentAlignment = Alignment.Center,
         ) {
-            Box(
+            if (space != null) {
+                SpaceMark(space, 24.dp, filled = done)
+                if (done) Icon(AppIcons.CheckBold, null, tint = Color.White, modifier = Modifier.size(13.dp))
+            } else Box(
                 Modifier
                     .size(22.dp)
                     .background(if (done) h.fg else Color.Transparent, CircleShape)

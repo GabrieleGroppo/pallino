@@ -219,7 +219,7 @@ private fun PreviewBlock(shown: Shown, h: Header, md: (String) -> AnnotatedStrin
         BlockKind.Task -> {
             val tasks = LocalNoteTasks.current
             val id = b.task.orEmpty()
-            NoteTaskBlock(tasks?.tasks?.get(id), b.text, h, onToggle = tasks?.let { { it.toggle(id) } }, onOpen = tasks?.let { { it.open(id) } })
+            NoteTaskBlock(tasks?.tasks?.get(id), b.text, h, space = tasks?.spaceOf(id), onToggle = tasks?.let { { it.toggle(id) } }, onOpen = tasks?.let { { it.open(id) } })
         }
         else -> TextBlock(b, h, md, onToggle)
     }

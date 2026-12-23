@@ -447,8 +447,11 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
     // the tasks written in notes: drawn as they are, ticked or opened from there; one clipboard of them for the app
     val tasksById by appModel.tasksById.collectAsStateWithLifecycle()
     val taskClips = remember { TaskClips() }
-    val noteTasks = remember(tasksById) {
-        NoteTasks(tasksById, toggle = { appModel.toggleTask(TaskId(it)) }, open = { id -> poolModel.onAction(PoolAction.Opened(TaskId(id))) }, clips = taskClips)
+    val noteTasks = remember(tasksById, folders.spaces) {
+        NoteTasks(
+            tasksById, toggle = { appModel.toggleTask(TaskId(it)) }, open = { id -> poolModel.onAction(PoolAction.Opened(TaskId(id))) }, clips = taskClips,
+            spaces = folders.spaces.associate { it.space.id to it.space },
+        )
     }
     // one for good: every page reads it
     val toPoolLine = remember { { writeOnPool() } }

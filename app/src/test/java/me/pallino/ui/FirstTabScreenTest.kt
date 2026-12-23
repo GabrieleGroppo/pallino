@@ -111,11 +111,12 @@ class FirstTabScreenTest {
             rule.goFromPool("Timeline")
             assertFalse(back(scenario))
             rule.waitForIdle()
-            // one opened from there: to it, then to the tasks, and from there it leaves the app
+            // the settings: to the page under one's picture they were opened from, then to the tasks, and from there it leaves the app
             rule.goFromPool("Profile and settings")
             rule.waitUntil(10_000) { rule.onAllNodesWithText("Archived notes").fetchSemanticsNodes().isNotEmpty() }
             assertFalse(back(scenario))
-            rule.onPage("Timeline")
+            rule.waitUntil(10_000) { rule.onAllNodesWithText("Profile and settings").fetchSemanticsNodes().isNotEmpty() }
+            rule.waitForIdle()
             assertFalse(back(scenario))
             rule.onPage("Tasks")
             rule.waitForIdle()

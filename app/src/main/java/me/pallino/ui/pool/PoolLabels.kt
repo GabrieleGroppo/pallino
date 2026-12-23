@@ -1,5 +1,8 @@
 package me.pallino.ui.pool
 
+import android.text.format.DateFormat
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.LocalContext
 import java.time.YearMonth
 import me.pallino.data.ME
 import me.pallino.data.Task
@@ -84,6 +87,13 @@ internal fun PoolSection.date(today: LocalDate): String? = when (time) {
 
 /** [time] ("6:00 PM") as the phone shows the hour: "18:00" when it goes to 24. */
 internal fun clockLabel(time: String, hours24: Boolean): String = if (hours24) timeOf(time)?.let(::timeWordFor) ?: time else time
+
+/** This task with its hours as the phone shows them, to be read: never to be saved, a task's own are kept as "6:00 PM". */
+@Composable
+internal fun Task.onThisClock(): Task {
+    val hours24 = DateFormat.is24HourFormat(LocalContext.current)
+    return copy(time = clockLabel(time, hours24), deadlineTime = clockLabel(deadlineTime, hours24))
+}
 
 /** The day of [t] in a list: "Today", "Tomorrow", "Yesterday", "Fri 8 Jan", "8 Jan 2028". */
 internal fun dayOf(day: LocalDate, today: LocalDate): String = when (day) {

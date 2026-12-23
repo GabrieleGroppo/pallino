@@ -16,7 +16,6 @@ import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -29,7 +28,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
@@ -39,21 +37,19 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import me.pallino.ui.NavTab
-import me.pallino.ui.navigationIcon
 import me.pallino.ui.theme.Ink
 
 /** The pages in their order, each by the place it is. */
 private val PAGES = listOf(NavTab.Timeline, NavTab.Tasks, NavTab.Notes)
 
-/** The icon of page [page] of [PoolPages], at its top: it says which one it is, also read aloud. */
-@Composable
-internal fun PageMark(page: Int, tint: Color = Ink.Text) = Icon(navigationIcon(PAGES[page]), PAGES[page].name, tint = tint, modifier = Modifier.size(22.dp))
+/** What page [page] of [PoolPages] is called, for who hears it. */
+internal fun pageName(page: Int): String = PAGES[page].name
 
 /** How long they stay once the page is there, in milliseconds: the time to see where one is. */
 private const val STAY = 1_000L
 
 /**
- * Which of the pages one is on and what there is at its sides: three small icons over the line, with a stroke under them
+ * Which of the pages one is on and what there is at its sides: three small signs over the line, the ones over Pallino’s head at the top of each, with a stroke under them
  * that follows the finger. They are there only while a page gives way to another and a moment after, then they fade: at
  * rest there is nothing. With the screen read aloud they stay, as they are the pages' only buttons. A tap goes there.
  */
@@ -84,7 +80,7 @@ internal fun PageMarks(pager: PagerState, modifier: Modifier, onGo: (Int) -> Uni
                 Box(
                     Modifier.size(width = 40.dp, height = 30.dp).selectable(on, role = Role.Tab) { onGo(page) }.semantics { contentDescription = tab.name },
                     contentAlignment = Alignment.Center,
-                ) { Icon(navigationIcon(tab), null, tint = if (on) Ink.Text else Ink.Faint, modifier = Modifier.padding(bottom = 3.dp).size(15.dp)) }
+                ) { PageSign(page, tint = if (on) Ink.Text else Ink.Faint, side = 16.dp, Modifier.padding(bottom = 4.dp)) }
             }
         }
     }

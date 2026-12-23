@@ -188,7 +188,7 @@ internal fun EmbedLayer(live: LiveMarkdown, layout: TextLayoutResult, from: Floa
                         actions.resize(e.start, it)
                     }
                 }
-                EmbedKind.Task -> Box(place.onSizeChanged { sizes.drawnAt(e, it.height) }) { NoteTaskBlock(tasks?.tasks?.get(e.info), e.source, h) }
+                EmbedKind.Task -> Box(place.onSizeChanged { sizes.drawnAt(e, it.height) }) { NoteTaskBlock(tasks?.tasks?.get(e.info), e.source, h, space = tasks?.spaceOf(e.info)) }
             }
         }
     }

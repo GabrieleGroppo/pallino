@@ -1,6 +1,10 @@
 package me.pallino.ui.tasks
 
+import android.text.format.DateFormat
+import androidx.compose.ui.platform.LocalContext
 import me.pallino.ui.notes.noteName
+import me.pallino.ui.pool.clockLabel
+import me.pallino.ui.pool.onThisClock
 import me.pallino.ui.projects.ProjectIcons
 import me.pallino.ui.pageSheet
 import me.pallino.ui.common.rememberCollapsingHeaderState
@@ -241,19 +245,22 @@ fun TaskScreen(
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             // no date, no "When"
+            val said = t.onThisClock()
+            val hours24 = DateFormat.is24HourFormat(LocalContext.current)
+            val today = LocalToday.current
             t.day?.let { day ->
-                Detail(AppIcons.Cal, "When", dayLabel(day, LocalToday.current).let { d -> if (daysFrom(LocalToday.current, day) < 0) "$d · ${dateLabel(day)}" else d } + if (t.time.isNotEmpty()) ", ${t.time}" else "")
+                Detail(AppIcons.Cal, "When", dayLabel(day, LocalToday.current).let { d -> if (daysFrom(LocalToday.current, day) < 0) "$d · ${dateLabel(day)}" else d } + if (said.time.isNotEmpty()) ", ${said.time}" else "")
             }
             t.duration?.let { Detail(AppIcons.Hourglass, "Duration", durationLabel(it)) }
-            if (status == TaskStatus.InProgress) Detail(AppIcons.InProgress, "Status", if (onItsOwn) "In progress since ${t.time}" else "In progress")
+            if (status == TaskStatus.InProgress) Detail(AppIcons.InProgress, "Status", if (onItsOwn) "In progress since ${said.time}" else "In progress")
             t.recurrence?.let { repeat ->
                 Detail(AppIcons.Repeat, "Repeat", repeat.label)
                 Detail(AppIcons.TaskCircle, "Habit", "${t.habit.total} completed · Streak ${t.currentStreak(LocalToday.current)} · Best ${t.habit.best}")
             }
-            deadlineLabel(t)?.let { Detail(AppIcons.Deadline, "Deadline", it) }
+            deadlineLabel(said)?.let { Detail(AppIcons.Deadline, "Deadline", it) }
             // the ones set on the task, and the one at its time from Profile
             val reminders = (t.reminders + listOfNotNull(state.reminderLead?.takeIf { t.day != null && t.time.isNotEmpty() }?.let { Reminder.Before(it) })).distinct()
-            if (reminders.isNotEmpty()) Detail(AppIcons.Bell, "Reminders", reminders.joinToString(" · ") { reminderLabel(it) })
+            if (reminders.isNotEmpty()) Detail(AppIcons.Bell, "Reminders", reminders.joinToString(" · ") { reminderLabel(it, today) { time -> clockLabel(time, hours24) } })
             if (t.prio < 4) Detail(AppIcons.FlagFilled, "Priority", prioLabel(t.prio))
             project?.let { Detail(ProjectIcons.of(it), "Project", it.name) }
             if (t.tags.isNotEmpty() && notesAndTags) Detail(AppIcons.Tag, "Tags", t.tags.joinToString("  ") { "#$it" })
@@ -321,7 +328,7 @@ fun TaskScreen(
                             )
                             val meta = listOfNotNull(
                                 if (sub.day != t.day && sub.day != null) dayLabel(sub.day, LocalToday.current) else null,
-                                sub.time.ifEmpty { null },
+                                sub.onThisClock().time.ifEmpty { null },
                                 if (sub.prio < 4) prioMarks(sub.prio) else null,
                                 if (st > 0) "$sd/$st subtasks" else null,
                             )
@@ -666,7 +673,7 @@ internal fun TaskPicker(
                         Column(Modifier.weight(1f)) {
                             Text(task.title, color = Ink.Text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
                             Text(
-                                listOfNotNull(whenLabel(task, LocalToday.current), prioMarks(task.prio).ifEmpty { null }).joinToString(" · "),
+                                listOfNotNull(whenLabel(task.onThisClock(), LocalToday.current), prioMarks(task.prio).ifEmpty { null }).joinToString(" · "),
                                 color = Ink.Muted, fontSize = 13.sp,
                             )
                         }
