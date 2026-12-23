@@ -39,6 +39,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
@@ -145,14 +146,14 @@ private fun SuggestionChip(s: PoolSuggestion, spaces: List<Space>, onClick: () -
     Chip(s.label, onClick, background = space?.container ?: Ink.Chip, ink = space?.ink ?: Ink.Text)
 }
 
-/** A choice to tap, 48 dp to the finger and less to the eye. */
+/** A choice to tap, 48 dp to the finger and less to the eye. [chosen], for a filter: whether it is on. */
 @Composable
 internal fun Chip(
-    label: String, onClick: () -> Unit, background: Color = Ink.Chip, ink: Color = Ink.Text, count: Int? = null, on: Boolean = false, said: String? = null, mark: @Composable (() -> Unit)? = null,
+    label: String, onClick: () -> Unit, background: Color = Ink.Chip, ink: Color = Ink.Text, count: Int? = null, on: Boolean = false, said: String? = null, chosen: Boolean? = null, mark: @Composable (() -> Unit)? = null,
 ) {
     Box(
         Modifier.heightIn(min = 48.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onClick)
-            .semantics(mergeDescendants = true) { if (said != null) contentDescription = said },
+            .semantics(mergeDescendants = true) { if (said != null) contentDescription = said; if (chosen != null) selected = chosen },
         contentAlignment = Alignment.Center,
     ) {
         Row(

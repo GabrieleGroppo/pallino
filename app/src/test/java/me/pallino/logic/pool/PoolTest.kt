@@ -1,7 +1,5 @@
 package me.pallino.logic.pool
 
-import me.pallino.data.Note
-import me.pallino.data.NoteId
 import me.pallino.data.Person
 import me.pallino.data.Project
 import me.pallino.data.ProjectId
@@ -9,7 +7,6 @@ import me.pallino.data.Space
 import me.pallino.data.SpaceId
 import me.pallino.data.Task
 import me.pallino.data.TaskId
-import me.pallino.logic.notes.noteHeader
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -136,19 +133,19 @@ class PoolTest {
         assertEquals(listOf("Book the room"), pool.find(line("tomorrow"), PoolPlace()).tasks.map { it.title })
     }
 
-    @Test fun notesAreFoundByTheirWords() {
-        val note = Note(NoteId("n"), uni, "Meeting", "Bring the plumber's bill")
-        assertEquals(listOf("Meeting"), pool.find(line("plumber"), PoolPlace(), listOf(note)).notes.map { it.title })
+    @Test fun theNumbersAreTheOnesOfTheList() {
+        val s = pool.stats(today)
+        assertEquals(listOf(1, 1, 5, 1), listOf(s.today, s.overdue, s.toDo, s.done))
+        assertEquals(listOf("Club" to "0/1", "University" to "0/2", "Personal" to "1/3"), s.spaces.map { it.space.name to "${it.done}/${it.all}" })
     }
 
-    @Test fun theNoteOfATagIsTheOneCalledLikeIt() {
-        val notes = listOf(
-            Note(NoteId("a"), uni, "Chapter two", "…", projectId = thesis.id), Note(NoteId("b"), uni, "Thesis", "The plan", projectId = thesis.id),
-            Note(NoteId("c"), home, "Other", "…"),
-        ).map { noteHeader(it) }
-        val p = Pool(spaces, listOf(thesis), tasks, notes)
-        assertEquals(listOf("Thesis", "Chapter two"), p.notesOf("thesis", uni).map { it.title })
-        assertTrue(p.notesOf("thesis", home).isEmpty())
+    @Test fun theTagChosenStaysAmongTheOthersUntilNothingIsUnderIt() {
+        assertEquals(pool.tagsIn(PoolPlace()), pool.tagsIn(PoolPlace(tag = "thesis")))
+        assertEquals(setOf("thesis", "exam"), pool.tagsIn(PoolPlace(uni)).map { it.key }.toSet())
+        assertEquals(PoolPlace(uni, "exam"), pool.stillThere(PoolPlace(uni, "exam")))
+        // all done, or of another space: there is no such chip to take the filter off
+        assertEquals(PoolPlace(), pool.stillThere(PoolPlace(tag = "gone")))
+        assertEquals(PoolPlace(home), pool.stillThere(PoolPlace(home, "thesis")))
     }
 
     @Test fun aSubtaskIsWithItsTaskUnlessItHasItsOwnDay() {

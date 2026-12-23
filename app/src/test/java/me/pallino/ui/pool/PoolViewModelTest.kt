@@ -7,6 +7,7 @@ import me.pallino.data.Recurrence
 import me.pallino.data.RepeatUnit
 import me.pallino.data.Task
 import me.pallino.data.TaskId
+import me.pallino.logic.focus.Mood
 import me.pallino.logic.pool.PoolFinding
 import me.pallino.logic.pool.PoolPlace
 import me.pallino.logic.pool.PoolTime
@@ -23,7 +24,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -98,29 +99,25 @@ class PoolViewModelTest {
         assertTrue(project in s.projects.projects.value)
     }
 
-    @Test fun aHashtagAloneOpensItsPageAndWhatIsWrittenThereGoesUnderIt() = runTest {
+    @Test fun aHashtagAloneShowsWhatIsUnderItAndWhatIsWrittenThenGoesThere() = runTest {
         val s = PoolSample()
         open(s)
         write("#thesis")
         assertEquals(PoolPlace(tag = "thesis"), state.reading?.opens)
         on(PoolAction.Entered)
         assertEquals("thesis", state.tag?.key)
-        assertEquals("Thesis", state.notes.single().note?.title)
-        assertEquals(1, state.notes.single().others)
         add("Ask for the new figures")
         assertEquals(s.thesis.id, s.task("Ask for the new figures").projectId)
         on(PoolAction.Went(state.place.out()))
         assertNull(state.tag)
     }
 
-    @Test fun whatIsWrittenFindsWhatIsThereNotesToo() = runTest {
+    @Test fun whatIsWrittenFindsWhatIsThere() = runTest {
         open(PoolSample())
         write("plumber")
         val f = state.reading!!.finding
         assertEquals(PoolFinding.Kind.Here, f.kind)
         assertEquals(listOf("Call the plumber about the boiler"), f.tasks.map { it.title })
-        // only its text says so
-        assertEquals(listOf("Boiler"), f.notes.map { it.title })
         on(PoolAction.Cleared)
         assertNull(state.reading)
     }
@@ -187,16 +184,20 @@ class PoolViewModelTest {
         assertNull(s.task("Dentist").day)
     }
 
-    @Test fun anotherSpaceTakesTheTaskItsSubtasksAndItsProjectsName() = runTest {
+    @Test fun aPriorityPickedIsWrittenOnTheLineAndSaved() = runTest {
         val s = PoolSample()
         open(s)
-        on(PoolAction.Opened(s.task("Finish chapter 3").id))
-        on(PoolAction.SpaceSet(s.home.id))
-        val project = s.projects.projects.value.single { it.space == s.home.id }
-        assertEquals("Thesis", project.name)
-        listOf("Finish chapter 3", "Check the figures", "Rewrite the opening").forEach { assertEquals(it, s.home.id to project.id, s.task(it).let { t -> t.space to t.projectId }) }
-        // two spaces have it now, and it is still one tag
-        assertEquals(setOf(s.home.id, s.uni.id), state.tags.single { it.key == "thesis" }.spaces.toSet())
+        on(PoolAction.Opened(s.task("Dentist").id))
+        val before = s.task("Dentist")
+        on(PoolAction.PrioritySet(2))
+        assertEquals(before.copy(prio = 2), s.task("Dentist"))
+        assertTrue("!!" in model.draft.edit.text)
+        // another takes its place, and none leaves the line as it was
+        on(PoolAction.PrioritySet(1))
+        assertEquals(1, s.task("Dentist").prio)
+        on(PoolAction.PrioritySet(4))
+        assertEquals(before, s.task("Dentist"))
+        assertFalse("!" in model.draft.edit.text)
     }
 
     @Test fun tickedItLeavesTheListAndTheUndoBringsItBack() = runTest {
@@ -220,16 +221,27 @@ class PoolViewModelTest {
         assertEquals(listOf(1L), s.trash.restored)
     }
 
-    @Test fun aTagWithoutANoteGetsOneInItsProject() = runTest {
+    @Test fun aTagIsAFilterOfWhereOneIsAndComesOffFirst() = runTest {
         val s = PoolSample()
         open(s)
-        on(PoolAction.Went(PoolPlace(tag = "charitydinner")))
-        assertNull(state.notes.single().note)
-        on(PoolAction.NoteWanted(s.club.id))
-        val note = s.notes.notes.value.single { it.title == "Charity dinner" }
-        assertEquals(s.club.id to s.dinner.id, note.space to note.projectId)
-        assertEquals(note.id, state.newNote)
-        assertNotNull(state.notes.single().note)
+        on(PoolAction.Went(PoolPlace(s.uni.id)))
+        val before = state.tags
+        on(PoolAction.Went(PoolPlace(s.uni.id, "thesis")))
+        assertEquals(before, state.tags)
+        assertEquals("thesis", state.tag?.key)
+        assertEquals(s.uni, state.space)
+        on(PoolAction.Went(state.place.out()))
+        assertEquals(PoolPlace(s.uni.id), state.place)
+    }
+
+    @Test fun pallinoAndTheNumbersFollowTheTasks() = runTest {
+        val s = PoolSample()
+        open(s)
+        assertEquals(Mood.Worried, state.pallino.mood) // the bill is overdue
+        assertEquals(1, state.stats.overdue)
+        on(PoolAction.Toggled(s.task("Pay the electricity bill").id))
+        assertEquals(Mood.Happy, state.pallino.mood)
+        assertEquals(0, state.stats.overdue)
     }
 
     @Test fun whatIsHeardIsAdded() = runTest {

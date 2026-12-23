@@ -10,8 +10,6 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import me.pallino.AppContainer
 import me.pallino.data.ME
-import me.pallino.data.Note
-import me.pallino.data.NoteId
 import me.pallino.data.Project
 import me.pallino.data.Space
 import me.pallino.data.SpaceId
@@ -19,7 +17,7 @@ import me.pallino.data.SwipeAction
 import me.pallino.data.Task
 import me.pallino.data.TaskId
 import me.pallino.data.capTags
-import me.pallino.data.notes.NoteHeader
+import me.pallino.logic.isYours
 import me.pallino.data.notes.NoteRepository
 import me.pallino.data.projects.AddProjectResult
 import me.pallino.data.projects.ProjectRepository
@@ -35,11 +33,14 @@ import me.pallino.logic.dayLabel
 import me.pallino.logic.firstDay
 import me.pallino.logic.mentionOf
 import me.pallino.logic.personFor
+import me.pallino.logic.focus.PallinoMood
+import me.pallino.logic.focus.pallinoMood
 import me.pallino.logic.pool.Pool
 import me.pallino.logic.pool.PoolFinding
 import me.pallino.logic.pool.PoolLine
 import me.pallino.logic.pool.PoolPlace
 import me.pallino.logic.pool.PoolSection
+import me.pallino.logic.pool.PoolStats
 import me.pallino.logic.pool.PoolSuggestion
 import me.pallino.logic.pool.PoolTag
 import me.pallino.logic.pool.PoolTarget
@@ -48,26 +49,24 @@ import me.pallino.logic.pool.changed
 import me.pallino.logic.pool.lineOf
 import me.pallino.logic.pool.plainDayWord
 import me.pallino.logic.pool.poolSections
+import me.pallino.logic.pool.stats
 import me.pallino.logic.pool.suggestionsFor
 import me.pallino.logic.pool.tagKey
-import me.pallino.logic.pool.wordsOf
 import me.pallino.logic.projectSlug
 import me.pallino.logic.tasks.descendantsOf
+import me.pallino.ui.common.Celebrations
 import me.pallino.ui.common.Messages
 import me.pallino.ui.spaces.PEOPLE_FULL
 import me.pallino.ui.tasks.TaskCommands
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -77,9 +76,6 @@ import kotlinx.coroutines.sync.withLock
 import java.time.Clock
 import java.time.LocalDate
 import java.time.LocalDateTime
-
-/** The note of a tag in one [space]: the one called like it, or null when there is none yet; [others] more are there. */
-data class PoolNote(val space: Space, val note: NoteHeader?, val others: Int = 0)
 
 /** What the line being written is and does, as of [text]: a key later it is another. */
 data class PoolReading(
@@ -100,15 +96,13 @@ data class PoolUiState(
     val isLoading: Boolean = true,
     val place: PoolPlace = PoolPlace(),
     val spaces: List<Space> = emptyList(),
-    /** The tag shown, or null. */
+    /** The tag chosen, which only its tasks are shown for, or null. */
     val tag: PoolTag? = null,
-    /** The tags to go to from here, the ones with most to do first. */
+    /** The tags to choose from here, the ones with most to do first. */
     val tags: List<PoolTag> = emptyList(),
     val sections: List<PoolSection> = emptyList(),
     /** The tasks done are listed too, under their header. */
     val showDone: Boolean = false,
-    /** On a tag's page: its note in each of its spaces. */
-    val notes: List<PoolNote> = emptyList(),
     /** What each task is under, after its "#". */
     val names: Map<TaskId, String> = emptyMap(),
     /** The subtasks done and all of them, for the tasks that have some. */
@@ -126,8 +120,9 @@ data class PoolUiState(
     val today: LocalDate = LocalDate.ofEpochDay(0),
     /** The task just written, for the list to go to it. */
     val added: TaskId? = null,
-    /** A tag's note just made, to open. */
-    val newNote: NoteId? = null,
+    /** How Pallino feels about the user's tasks, and all of them in numbers: the page beside the list. */
+    val pallino: PallinoMood = PallinoMood(),
+    val stats: PoolStats = PoolStats(),
 ) {
     /** The space shown, or null. */
     val space: Space? get() = place.space?.let { id -> spaces.firstOrNull { it.id == id } }
@@ -155,24 +150,21 @@ sealed interface PoolAction {
     /** The list has gone to the task just written ([PoolUiState.added]). */
     data object AddedShown : PoolAction
 
-    data class NoteWanted(val space: SpaceId) : PoolAction
-    /** The note just made is open ([PoolUiState.newNote]). */
-    data object NoteOpened : PoolAction
-
     data class Opened(val id: TaskId) : PoolAction
     data class Edited(val value: TextFieldValue) : PoolAction
     /** What was edited is kept. */
     data object EditEntered : PoolAction
     data class DaySet(val day: LocalDate?) : PoolAction
     data class PersonSet(val name: String) : PoolAction
-    data class SpaceSet(val space: SpaceId) : PoolAction
+    /** 1 is the most urgent; 4 is none. */
+    data class PrioritySet(val priority: Int) : PoolAction
     data object Closed : PoolAction
     data object Deleted : PoolAction
 }
 
 /**
  * The pool: every task in one list by time, and one line that writes, finds and opens. It is made of what the other pages
- * have (tasks, projects, notes, spaces) through the same repositories; what "#" means and where a line goes is [Pool]'s.
+ * have (tasks, projects, spaces) through the same repositories; what "#" means and where a line goes is [Pool]'s.
  */
 class PoolViewModel(
     private val tasks: TaskRepository,
@@ -184,6 +176,7 @@ class PoolViewModel(
     private val trash: TrashRepository,
     private val messages: Messages,
     private val commands: TaskCommands,
+    celebrations: Celebrations,
     /** The app's: a deletion ends even if the page is left. */
     private val appScope: CoroutineScope,
     private val saved: SavedStateHandle,
@@ -197,7 +190,7 @@ class PoolViewModel(
     /** The one place where a task's sheet starts from: the line it was opened as, read at one moment. */
     private data class Opened(val id: TaskId, val before: PoolLine, val at: LocalDateTime, val dayParts: DayParts)
 
-    private data class Page(val showDone: Boolean = false, val picked: SpaceId? = null, val opened: Opened? = null, val added: TaskId? = null, val newNote: NoteId? = null)
+    private data class Page(val showDone: Boolean = false, val picked: SpaceId? = null, val opened: Opened? = null, val added: TaskId? = null)
 
     private val page = MutableStateFlow(Page())
 
@@ -206,27 +199,27 @@ class PoolViewModel(
 
     private val preferences = combine(settings.observeCapturePreferences(), settings.observeTasksPreferences(), today.observeToday(), ::Triple)
     private val data: StateFlow<Data?> =
-        combine(tasks.observeTasks(), spaces.observeSpaces(), projects.observeProjects(), notes.observeNoteHeaders(), preferences) { t, s, p, n, (capture, prefs, day) ->
-            Data(Pool(s, p, t, n, capture.firstName), capture, prefs, day)
+        combine(tasks.observeTasks(), spaces.observeSpaces(), projects.observeProjects(), preferences) { t, s, p, (capture, prefs, day) ->
+            Data(Pool(s, p, t, capture.firstName), capture, prefs, day)
         }.flowOn(dispatcher).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     private val text = snapshotFlow { draft.line.text }.distinctUntilChanged()
 
-    /** The notes' texts, read only while there are words to look for in them. */
-    @OptIn(ExperimentalCoroutinesApi::class)
-    private val bodies = text.map { t -> wordsOf(t).any { it.length >= 3 } }.distinctUntilChanged()
-        .flatMapLatest { looking -> if (looking) notes.observeNotes() else flowOf(emptyList()) }
-
-    private val reading = combine(data, text, place, page.map { it.picked }.distinctUntilChanged(), bodies) { d, t, at, picked, notes ->
-        if (d == null || t.isBlank()) null else readingOf(d, t, d.pool.stillThere(at), picked, notes)
+    private val reading = combine(data, text, place, page.map { it.picked }.distinctUntilChanged()) { d, t, at, picked ->
+        if (d == null || t.isBlank()) null else readingOf(d, t, d.pool.stillThere(at), picked)
     }.flowOn(dispatcher)
 
     private val shown = combine(data, place) { d, at -> d?.let { shownOf(it, it.pool.stillThere(at)) } }.flowOn(dispatcher)
 
-    val uiState: StateFlow<PoolUiState> = combine(shown, reading, page, data) { s, r, p, d ->
+    /** The page beside the list: Pallino is happy for a while after a task is done, so it goes by the minute. */
+    private val beside = combine(data, celebrations.lastDone, today.observeNow()) { d, lastDone, now ->
+        if (d == null) PallinoMood() to PoolStats() else pallinoMood(d.pool.tasks.filter { it.isYours }, now, lastDone) to d.pool.stats(d.today)
+    }.flowOn(dispatcher)
+
+    val uiState: StateFlow<PoolUiState> = combine(shown, reading, page, data, beside) { s, r, p, d, (pallino, stats) ->
         if (s == null || d == null) PoolUiState()
         else s.copy(
-            showDone = p.showDone, reading = r, picked = p.picked, added = p.added, newNote = p.newNote,
+            showDone = p.showDone, reading = r, picked = p.picked, added = p.added, pallino = pallino, stats = stats,
             opened = p.opened?.let { o -> d.pool.tasks.firstOrNull { it.id == o.id } }?.let { t ->
                 d.pool.space(t.space)?.let { PoolTask(t, it, d.pool.subtasksOf(t.id)) }
             },
@@ -241,23 +234,20 @@ class PoolViewModel(
         return PoolUiState(
             isLoading = false, place = at, spaces = pool.spaces, tag = tag, tags = pool.tagsIn(at),
             sections = poolSections(pool.tasksIn(at), d.today),
-            notes = if (tag == null) emptyList() else (at.space?.let(::listOf) ?: tag.spaces).mapNotNull(pool::space).map { s ->
-                pool.notesOf(tag.key, s.id).let { PoolNote(s, it.firstOrNull(), (it.size - 1).coerceAtLeast(0)) }
-            },
             names = buildMap { pool.tasks.forEach { t -> pool.nameOf(t)?.let { put(t.id, projectSlug(it)) } } },
             progress = pool.tasks.filter { it.parentId != null }.groupBy { it.parentId!! }.mapValues { (_, l) -> l.count { it.done } to l.size },
             isNew = pool.tasks.isEmpty(), swipeLeft = d.prefs.swipeLeft, capture = d.capture, initials = d.prefs.initials, today = d.today,
         )
     }
 
-    private fun readingOf(d: Data, text: String, at: PoolPlace, picked: SpaceId?, notes: List<Note>): PoolReading {
+    private fun readingOf(d: Data, text: String, at: PoolPlace, picked: SpaceId?): PoolReading {
         val line = PoolLine(text, now(), d.capture.dayParts)
         val target = d.pool.targetOf(line, at, picked, d.capture.currentSpace)
         val adds = target?.takeIf { line.title.isNotEmpty() }
         return PoolReading(
             text, adds, adds?.let { t -> line.task(t.space.id).let { it.copy(who = personFor(t.space, d.capture.firstName, it.who)) } },
             d.pool.placeNamed(line)?.takeIf { it != at },
-            d.pool.find(line, at, notes), d.pool.suggestionsFor(line, at, target?.space, d.today, picked),
+            d.pool.find(line, at), d.pool.suggestionsFor(line, at, target?.space, d.today, picked),
         )
     }
 
@@ -279,8 +269,6 @@ class PoolViewModel(
             is PoolAction.Went -> go(action.place)
             PoolAction.DoneShown -> page.value = page.value.copy(showDone = !page.value.showDone)
             PoolAction.AddedShown -> page.value = page.value.copy(added = null)
-            PoolAction.NoteOpened -> page.value = page.value.copy(newNote = null)
-            is PoolAction.NoteWanted -> change { d -> writeNote(d, action.space) }
             is PoolAction.Toggled -> tick(action.id, tree = false)
             is PoolAction.TreeCompleted -> tick(action.id, tree = true)
             is PoolAction.Swiped -> change { d ->
@@ -308,9 +296,10 @@ class PoolViewModel(
                 keepEdit()
                 current()?.let { t -> tasks.update(t.copy(who = action.name)); reopen(d) }
             }
-            is PoolAction.SpaceSet -> change { d ->
+            is PoolAction.PrioritySet -> change {
+                val o = page.value.opened ?: return@change
+                draft.edit = written(reread(o).withPriority(action.priority.takeIf { it < 4 }))
                 keepEdit()
-                move(d, action.space)
             }
             PoolAction.Closed -> change {
                 keepEdit()
@@ -406,13 +395,6 @@ class PoolViewModel(
         }
     }
 
-    private suspend fun writeNote(d: Data, space: SpaceId) {
-        val tag = d.pool.tag(here(d).tag) ?: return
-        val (project, tags) = called(space, listOf(tag.name))
-        val note = notes.add(Note(NoteId.new(), space, project?.name ?: tag.name, "", tags = tags, projectId = project?.id, createdAt = clock.instant()))
-        page.value = page.value.copy(newNote = note.id)
-    }
-
     // ---------- the list ----------
 
     private fun tick(id: TaskId, tree: Boolean) = change { d ->
@@ -466,24 +448,6 @@ class PoolViewModel(
         reopen(d)
     }
 
-    /** The open task and what is under it, in another space: with the project of the same name there, and its person if they are. */
-    private suspend fun move(d: Data, to: SpaceId) {
-        val t = current() ?: return
-        val space = d.pool.space(to) ?: return
-        if (t.space == to) return
-        val name = t.projectId?.let { p -> projects.getProjects().firstOrNull { it.id == p }?.name }
-        val (project, tags) = if (name == null) null to t.tags else called(to, listOf(name) + t.tags)
-        (listOf(t) + tasks.getTasks().descendantsOf(t.id)).forEach { m ->
-            tasks.update(
-                m.copy(
-                    space = to, projectId = project?.id.takeIf { m.projectId == t.projectId }, tags = if (m.id == t.id) tags else m.tags,
-                    who = if (m.who == ME || space.people.any { it.name == m.who }) m.who else ME,
-                ),
-            )
-        }
-        reopen(d)
-    }
-
     private fun delete() {
         val id = page.value.opened?.id ?: return
         page.value = page.value.copy(opened = null)
@@ -503,7 +467,7 @@ class PoolViewModel(
                 PoolViewModel(
                     container.tasks, container.notes, container.spaces, container.projects, container.settings, container.today,
                     container.trash, container.messages, TaskCommands(container.tasks, container.messages, container.clock, container.celebrations),
-                    container.appScope, createSavedStateHandle(), container.clock,
+                    container.celebrations, container.appScope, createSavedStateHandle(), container.clock,
                 )
             }
         }

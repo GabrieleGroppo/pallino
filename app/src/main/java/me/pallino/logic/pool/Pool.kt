@@ -1,8 +1,6 @@
 package me.pallino.logic.pool
 
 import me.pallino.data.ME
-import me.pallino.data.Note
-import me.pallino.data.notes.NoteHeader
 import me.pallino.data.Project
 import me.pallino.data.Space
 import me.pallino.data.SpaceId
@@ -15,13 +13,12 @@ import me.pallino.logic.projectSlug
 
 /**
  * Everything the user has to do, as one pool: [spaces] say with whom, "#" ([tags]) says about what. It is worked out from
- * the same tasks, notes and projects the other pages show, and keeps nothing of its own.
+ * the same tasks and projects the other pages show, and keeps nothing of its own.
  */
 class Pool(
     val spaces: List<Space> = emptyList(),
     val projects: List<Project> = emptyList(),
     val tasks: List<Task> = emptyList(),
-    val notes: List<NoteHeader> = emptyList(),
     private val firstName: String = "",
 ) {
     private val projectById = projects.associateBy { it.id }
@@ -40,8 +37,8 @@ class Pool(
     fun nameOf(task: Task): String? = task.projectId?.let { projectById[it]?.name } ?: task.tags.firstOrNull()
 
     /**
-     * What "#" can call up, the ones with most to do first; the projects with nothing left follow, as there is their note,
-     * but not the tags of tasks all done.
+     * What "#" can call up, the ones with most to do first; the projects with nothing left follow, but
+     * not the tags of tasks all done.
      */
     val tags: List<PoolTag> by lazy {
         class Making(val name: String) {
@@ -67,13 +64,14 @@ class Pool(
 
     fun tag(key: String?): PoolTag? = key?.let { tagByKey[it] }
 
-    /** The tags to go to from [place]: those of its space, but the one it is on. */
+    /** The tags to filter [place] by: those of its space, always in the same order, the one chosen among them. */
     fun tagsIn(place: PoolPlace): List<PoolTag> =
-        if (place.tag != null) emptyList() else tags.filter { place.space == null || place.space in it.spaces }.sortedByDescending { it.openIn(place.space) }
+        tags.filter { place.space == null || place.space in it.spaces }.sortedByDescending { it.openIn(place.space) }
 
-    /** [place] if it is still there, or as much of it as is: a space deleted, or a tag no longer used, has nothing to show. */
-    fun stillThere(place: PoolPlace): PoolPlace =
-        PoolPlace(place.space?.takeIf { it in spaceById }, place.tag?.takeIf { it in tagByKey || tasks.any { t -> it in keysOf(t) } })
+    /** [place] if it is still there, or as much of it as is: a space deleted, or a tag with nothing left, has nothing to show. */
+    fun stillThere(place: PoolPlace): PoolPlace = place.space?.takeIf { it in spaceById }.let { space ->
+        PoolPlace(space, place.tag?.takeIf { key -> tagByKey[key]?.let { space == null || space in it.spaces } == true })
+    }
 
     private fun has(place: PoolPlace, t: Task) = (place.space == null || t.space == place.space) && (place.tag == null || place.tag in keysOf(t))
 
@@ -86,16 +84,6 @@ class Pool(
     private inline fun onItsOwn(t: Task, shown: (Task) -> Boolean): Boolean {
         val parent = t.parentId?.let(byId::get) ?: return true
         return !shown(parent) || (!t.done && t.firstDay() != null && t.firstDay() != parent.firstDay())
-    }
-
-    /**
-     * The notes of tag [key] in [space]: the one called like it first, which is its note, then the last ones written.
-     * They are notes like any other, so they sync and are found in Notes.
-     */
-    fun notesOf(key: String, space: SpaceId): List<NoteHeader> {
-        val project = tagByKey[key]?.projectIn(space)
-        return notes.filter { n -> n.space == space && !n.isTemplate && !n.archived && ((project != null && n.projectId == project.id) || n.tags.any { tagKey(it) == key }) }
-            .sortedWith(compareByDescending<NoteHeader> { tagKey(it.title) == key }.thenByDescending { it.updatedAt ?: it.createdAt })
     }
 
     /**
@@ -140,8 +128,8 @@ class Pool(
         }
     }
 
-    /** What there is already like [line], first in [place], then anywhere; [bodies] are the notes to look through, if any. */
-    fun find(line: PoolLine, place: PoolPlace, bodies: List<Note> = emptyList()): PoolFinding {
+    /** The tasks there are already like [line], first in [place], then anywhere, and the places called like it. */
+    fun find(line: PoolLine, place: PoolPlace): PoolFinding {
         val asked = wordsOf(line.title)
         val names = line.names.map(::tagKey)
         val who = line.who?.let(::personKey)
@@ -156,12 +144,6 @@ class Pool(
         val all = tasks.filter(::hit)
         val here = if (place.isAll) all else all.filter { has(place, it) }
         val near = if (all.isEmpty() && asked.size > 1) near(asked, names) else emptyList()
-        val notes = if (asked.isEmpty()) emptyList() else bodies.filter { n ->
-            if (n.isTemplate) return@filter false
-            val title = folded(n.title)
-            val body by lazy { folded(n.body) }
-            asked.all { it in title || it in body }
-        }.sortedWith(compareBy({ it.archived }, { n -> asked.count { it !in folded(n.title) } })).take(MAX_NOTES)
         val only = asked.singleOrNull()?.takeIf { names.isEmpty() } ?: names.singleOrNull()?.takeIf { asked.isEmpty() }
         val kind = when {
             here.isNotEmpty() -> PoolFinding.Kind.Here
@@ -171,7 +153,6 @@ class Pool(
         }
         return PoolFinding(
             kind, here.ifEmpty { all }.ifEmpty { near }.sortedWith(compareBy({ it.done }, { t -> asked.count { a -> words.getValue(t.id).title.none { it.startsWith(a) } } })),
-            notes,
             tags = if (only == null) emptyList() else tags.filter { it.key != place.tag && it.key.startsWith(only) }.take(MAX_PLACES),
             spaces = if (only == null) emptyList() else spaces.filter { it.id != place.space && tagKey(it.name).startsWith(only) }.take(MAX_PLACES),
             words = asked,
@@ -216,7 +197,6 @@ class Pool(
 
     private companion object {
         const val MAX_PLACES = 3
-        const val MAX_NOTES = 8
         const val MAX_NEAR = 12
         const val FEW = 6
         /** One telling word that few tasks have, or two of any. */

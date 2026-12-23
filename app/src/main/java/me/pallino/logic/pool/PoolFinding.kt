@@ -1,6 +1,5 @@
 package me.pallino.logic.pool
 
-import me.pallino.data.Note
 import me.pallino.data.Space
 import me.pallino.data.Task
 
@@ -9,7 +8,6 @@ data class PoolFinding(
     val kind: Kind = Kind.Nothing,
     /** What is still to do first. */
     val tasks: List<Task> = emptyList(),
-    val notes: List<Note> = emptyList(),
     /** The tags and the spaces whose name starts as the only word written: to open. */
     val tags: List<PoolTag> = emptyList(),
     val spaces: List<Space> = emptyList(),

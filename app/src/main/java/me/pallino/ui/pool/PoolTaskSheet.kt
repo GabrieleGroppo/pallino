@@ -41,19 +41,19 @@ import androidx.compose.ui.unit.sp
 import me.pallino.data.ME
 import me.pallino.data.Task
 import me.pallino.logic.mondayOf
+import me.pallino.logic.prioLabel
 import me.pallino.ui.AppIcons
 import me.pallino.ui.DayPickerDialog
 import me.pallino.ui.LocalToday
 import me.pallino.ui.theme.Ink
-import me.pallino.ui.theme.container
-import me.pallino.ui.theme.ink
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.temporal.TemporalAdjusters
 
 /**
  * A task, opened over the pool: the line it could have been written in, to change as it was written, and under it what is
- * changed most (the day, who for, the space) with a tap. Everything else is behind Details, on the task's page.
+ * changed most (the day, who for, the priority) with a tap. Everything else, its space too, is behind Details, on the
+ * task's page.
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -99,11 +99,9 @@ internal fun PoolTaskSheet(
                 Choice("Me", t.who == ME) { onAction(PoolAction.PersonSet(ME)) }
                 opened.space.people.forEach { p -> Choice(p.name, t.who == p.name) { onAction(PoolAction.PersonSet(p.name)) } }
             }
-            if (state.spaces.size > 1) Choices("Where") {
-                state.spaces.forEach { s ->
-                    val on = s.id == t.space
-                    Chip(s.name, { onAction(PoolAction.SpaceSet(s.id)) }, background = s.container, ink = s.ink, on = on, said = if (on) "${s.name}, chosen" else s.name) { SpaceMark(s, 16.dp) }
-                }
+            Choices("Priority") {
+                (1..3).forEach { p -> Choice(prioLabel(p), t.prio == p) { onAction(PoolAction.PrioritySet(p)) } }
+                Choice("None", t.prio !in 1..3) { onAction(PoolAction.PrioritySet(4)) }
             }
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 TextButton({ onAction(PoolAction.Deleted) }) {

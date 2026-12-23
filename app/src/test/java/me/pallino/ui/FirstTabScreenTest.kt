@@ -2,7 +2,9 @@ package me.pallino.ui
 
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.isRoot
+import androidx.compose.ui.test.isSelected
 import me.pallino.ui.tasks.TaskCommands
 import me.pallino.ui.pool.onPoolLine
 import me.pallino.ui.pool.onPool
@@ -29,8 +31,8 @@ import me.pallino.MainActivity
 import me.pallino.PallinoApp
 import me.pallino.data.NavDestination
 import me.pallino.data.NavigationPreferences
-import me.pallino.data.notes.NoteHeader
-import me.pallino.data.notes.NoteRepository
+import me.pallino.data.Task
+import me.pallino.data.tasks.TaskRepository
 import me.pallino.data.store
 import me.pallino.ui.theme.PallinoTheme
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -65,25 +67,25 @@ class FirstTabScreenTest {
     @Test fun theMascotStaysUntilTheFirstPageHasItsDataEvenWhenTheListIsEmpty() {
         app.store.firstName = "Ada"
         val c = app.container
-        val headers = MutableSharedFlow<List<NoteHeader>>(replay = 1)
-        val notes = object : NoteRepository by c.notes {
-            override fun observeNoteHeaders() = headers
+        val held = MutableSharedFlow<List<Task>>(replay = 1)
+        val tasks = object : TaskRepository by c.tasks {
+            override fun observeTasks() = held
         }
         ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
             scenario.onActivity { activity ->
                 // in place of the one the app would make
                 activity.viewModelStore.put("androidx.lifecycle.ViewModelProvider.DefaultKey:" + PoolViewModel::class.java.name, PoolViewModel(
-                    c.tasks, notes, c.spaces, c.projects, c.settings, c.today, c.trash, c.messages,
-                    TaskCommands(c.tasks, c.messages), c.appScope, SavedStateHandle(),
+                    tasks, c.notes, c.spaces, c.projects, c.settings, c.today, c.trash, c.messages,
+                    TaskCommands(c.tasks, c.messages), c.celebrations, c.appScope, SavedStateHandle(),
                 ))
                 activity.setContent { PallinoTheme { Pallino(open = Open.App) } }
             }
             rule.waitUntil(10_000) {
                 rule.waitForIdle()
-                headers.subscriptionCount.value > 0
+                held.subscriptionCount.value > 0
             }
             rule.onNodeWithContentDescription("Loading Pallino").assertIsDisplayed()
-            rule.onNodeWithText("Your tasks").assertDoesNotExist()
+            rule.onNodeWithContentDescription("Profile and more").assertDoesNotExist()
             System.getenv("PALLINO_SHOTS")?.let { dir ->
                 File(dir).mkdirs()
                 scenario.onActivity { activity ->
@@ -93,7 +95,7 @@ class FirstTabScreenTest {
                     File(dir, "launch.png").outputStream().use { image.compress(Bitmap.CompressFormat.PNG, 100, it) }
                 }
             }
-            assertTrue(headers.tryEmit(emptyList()))
+            assertTrue(held.tryEmit(emptyList()))
             rule.onPool()
             rule.onNodeWithContentDescription("Loading Pallino").assertDoesNotExist()
             rule.onNodeWithText("Nothing to do yet").assertIsDisplayed()
@@ -103,17 +105,21 @@ class FirstTabScreenTest {
     @Test fun itOpensOnThePoolAndBackEndsThere() {
         app.store.firstName = "Ada"
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-            // another page: Back goes to the pool, and from there leaves the app
+            // another page: Back goes to the page it was opened from, beside the tasks, then to them, and from there leaves the app
             rule.goFromPool("Timeline")
-            rule.waitUntil(10_000) { rule.onAllNodesWithText("Your tasks").fetchSemanticsNodes().isEmpty() }
+            rule.waitUntil(10_000) { rule.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().isEmpty() }
+            rule.waitUntil(10_000) { rule.onAllNodesWithContentDescription("Back to the tasks").fetchSemanticsNodes().isEmpty() }
+            assertFalse(back(scenario))
+            rule.waitUntil(10_000) { rule.onAllNodesWithContentDescription("Back to the tasks").fetchSemanticsNodes().isNotEmpty() }
             assertFalse(back(scenario))
             rule.onPool()
+            rule.waitForIdle()
             assertTrue(back(scenario))
         }
     }
 
-    /** What is written is the first thing Back takes away, then the place one is in, then the app. */
-    @Test fun backTakesAwayTheWordsThenThePlaceThenTheApp() {
+    /** What is written is the first thing Back takes away, then the filter, then the app. */
+    @Test fun backTakesAwayTheWordsThenTheFilterThenTheApp() {
         app.store.firstName = "Ada"
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             rule.onPool()
@@ -122,14 +128,15 @@ class FirstTabScreenTest {
             rule.onNodeWithContentDescription("Add task").performClick()
             rule.waitUntil(10_000) { rule.onAllNodesWithContentDescription("#groceries, 1 to do", ignoreCase = true).fetchSemanticsNodes().isNotEmpty() }
             rule.onNodeWithContentDescription("#groceries, 1 to do", ignoreCase = true).performClick()
-            rule.waitUntil(10_000) { rule.onAllNodesWithContentDescription("Back").fetchSemanticsNodes().isNotEmpty() }
+            fun filtered() = rule.onAllNodes(isSelected()).fetchSemanticsNodes().isNotEmpty()
+            rule.waitUntil(10_000) { filtered() }
             rule.onNodeWithContentDescription("Write a task, or find one").performTextInput("eggs")
             rule.waitUntil(10_000) { rule.onAllNodesWithContentDescription("Clear").fetchSemanticsNodes().isNotEmpty() }
             assertFalse(back(scenario))
             rule.waitUntil(10_000) { rule.onAllNodesWithContentDescription("Clear").fetchSemanticsNodes().isEmpty() }
-            rule.onNodeWithContentDescription("Back").assertExists()
+            assertTrue(filtered())
             assertFalse(back(scenario))
-            rule.onPool()
+            rule.waitUntil(10_000) { !filtered() }
             assertTrue(back(scenario))
         }
     }

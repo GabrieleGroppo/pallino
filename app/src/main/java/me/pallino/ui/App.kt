@@ -6,6 +6,7 @@ import me.pallino.ui.pool.LocalPoolLine
 import me.pallino.ui.pool.PoolAction
 import me.pallino.ui.pool.PoolRoute
 import me.pallino.ui.pool.PoolViewModel
+import me.pallino.ui.pool.rememberPoolPages
 import me.pallino.ui.notes.NoteRoute
 import me.pallino.ui.capture.CaptureAction
 import me.pallino.ui.capture.NoteTarget
@@ -255,6 +256,7 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
     val folders by sideMenuModel.uiState.collectAsStateWithLifecycle()
     val homeModel: HomeViewModel = viewModel(factory = HomeViewModel.factory(container))
     val poolModel: PoolViewModel = viewModel(factory = PoolViewModel.factory(container))
+    val poolPages = rememberPoolPages()
     // the pool opened to write: its line takes the cursor, with the keyboard up
     var writeOnPool by rememberSaveable { mutableStateOf(false) }
     val gestures = remember { PageGestures() }
@@ -265,6 +267,7 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
     fun writeOnPool() {
         tasksNoteFilter = null
         writeOnPool = true
+        poolPages.toTasks()
         screen = Screen.Pool
     }
 
@@ -339,17 +342,18 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
     fun go(target: PathTarget) {
         tasksNoteFilter = null
         when (target) {
-            PathTarget.Home -> screen = Screen.Pool
+            PathTarget.Home -> { poolPages.toTasks(); screen = Screen.Pool }
             PathTarget.Spaces -> screen = Screen.Spaces
             PathTarget.Profile -> screen = Screen.Profile
             PathTarget.About -> about = true
             PathTarget.Search -> writeOnPool()
             is PathTarget.Overview -> {
                 // Focus and Timeline are free, for now: opening them leaves the folders of Tasks and Notes as they are
-                if (target.section == WorkspaceSection.Tasks) poolModel.onAction(PoolAction.Went(PoolPlace(
-                    target.space, folders.spaces.flatMap { it.projects }.firstOrNull { it.project.id.value == target.project }?.let { tagKey(it.project.name) },
-                )))
-                else if (target.section.hasFolders) sideMenuModel.onAction(SideMenuAction.Picked(target.space, target.project))
+                if (target.section == WorkspaceSection.Tasks) {
+                    poolPages.toTasks()
+                    val project = folders.spaces.flatMap { it.projects }.firstOrNull { it.project.id.value == target.project }?.project
+                    poolModel.onAction(PoolAction.Went(PoolPlace(target.space, project?.let { tagKey(it.name) })))
+                } else if (target.section.hasFolders) sideMenuModel.onAction(SideMenuAction.Picked(target.space, target.project))
                 screen = screenOf(target.section)
             }
         }
@@ -586,7 +590,7 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
                 )
                 Screen.Pool -> PoolRoute(
                     poolModel, toaster, writeNow = writeOnPool, onWriting = { writeOnPool = false },
-                    onOpenTask = { openTaskFrom(Screen.Pool, it) }, onOpenNote = { id, edit -> openNoteFrom(Screen.Pool, id, edit) }, onGo = ::go,
+                    onOpenTask = { openTaskFrom(Screen.Pool, it) }, onGo = ::go, pages = poolPages,
                 )
                 Screen.Home -> HomeRoute(
                     homeModel, focusModel, workspace(Screen.Home), onNav = ::nav,

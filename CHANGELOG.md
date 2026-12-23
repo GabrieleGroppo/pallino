@@ -28,13 +28,16 @@ Tests, docs, refactors and CI get no line.
 
 ### Added
 
-- One line at the bottom writes a task, finds what there is already and opens a project or a space. While you write it
+- One line at the bottom writes a task, finds the ones there are already and opens a project or a space. While you write it
   says what the task will be and where it goes, and proposes days, people and projects to tap.
-- A project's page has its note at the top, or the way to write one.
+- `#` chips over the tasks show only the ones of a project or a tag: a tap turns one on, another turns it off. A space
+  opens on a page of its own.
+- A page at the left of the tasks, with a swipe to the right or from your initials: Pallino, your tasks in numbers, how
+  much is done in each space, and the way to Timeline, Focus, spaces, Notes and Profile.
 - A list pasted on the line is a task for each of its lines.
 - Dates can be written with the month's name, before or after the day: `5 gennaio`, `January 5th`; hours as `at 18`.
-- A task opens over the list as the line it could be written in, to change by writing, with its day, person and space a
-  tap away.
+- A task opens over the list as the line it could be written in, to change by writing, with its day, person and
+  priority a tap away; its space is in Details.
 - Pictures in a note can be made narrower, as on the web: tap one while you write and drag a handle on its side, or use
   the bar that takes the place of the formatting one, with its width, its caption, the whole screen and Delete (with
   Undo). The width is the same on the web, in the preview and in print. On Add too, before the note is saved.
@@ -44,8 +47,7 @@ Tests, docs, refactors and CI get no line.
 
 ### Changed
 
-- Tasks from every space are in one list by time, each with its box in the shape and colour of its space. Notes, Timeline,
-  Focus, spaces and Profile are behind the button at the top.
+- Tasks from every space are in one list by time, each with its box in the shape and colour of its space.
 - The New task shortcut and widget open the line at the bottom of the tasks, and the app stays open after.
 - A note has the whole screen when nothing is being written: its project is at the top, by the back arrow, and Extract
   tasks, Merge and its tasks are in the ⋯ menu.

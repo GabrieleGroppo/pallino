@@ -1,5 +1,7 @@
 package me.pallino.ui.theme
 
+import androidx.compose.ui.test.isSelected
+import androidx.compose.ui.test.hasContentDescription
 import me.pallino.ui.pool.onPool
 import me.pallino.ui.pool.goFromPool
 import me.pallino.ui.hasClickLabel
@@ -140,9 +142,8 @@ class ColourAndSizeScreenTest {
     @Test fun aProjectIsAHashtagInTheTasksAndAFolderInNotes() = withTheApp {
         rule.onPool()
         rule.onNodeWithContentDescription("#Exams, ", substring = true).performScrollTo().performClick()
-        until { rule.onAllNodes(hasText("#Exams") and isHeading()).fetchSemanticsNodes().size == 1 }
+        until { rule.onAllNodes(hasContentDescription("#Exams, ", substring = true) and isSelected()).fetchSemanticsNodes().size == 1 }
         shot("4_project")
-        rule.onNodeWithContentDescription("Back").performClick()
         onNotes()
         // the path is the page's title
         rule.onAllNodesWithText("University").onFirst().assertExists()
