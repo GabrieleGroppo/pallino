@@ -80,7 +80,8 @@ class ArchiveScreenTest {
         data.store.archiveNote(NOTE_THESIS)
         val toaster = Toaster()
         rule.setContent { NoteDetailScreen(data, NOTE_THESIS, toaster, onBack = {}) }
-        rule.onNodeWithText("University · Archived").assertExists()
+        rule.onNodeWithText("Thesis · Archived").assertExists()
+        rule.onNodeWithContentDescription("in University · Archived", substring = true).assertExists()
         rule.onNodeWithContentDescription("More: export, delete").performClick()
         rule.onNodeWithText("Unarchive").performClick()
         assertFalse(data.store.note(NOTE_THESIS)!!.archived)

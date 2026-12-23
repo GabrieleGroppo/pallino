@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import me.pallino.logic.notes.Block
 import me.pallino.logic.notes.Callout
+import me.pallino.logic.notes.calloutName
 import me.pallino.ui.AppIcons
 import me.pallino.ui.theme.Appearance
 
@@ -73,7 +74,7 @@ internal fun calloutLook(kind: String): Pair<CalloutTone, ImageVector> = when (k
 }
 
 /** A callout's title: the one written after its kind, or the kind's name ("WARNING" is "Warning"). */
-internal fun calloutTitle(c: Callout) = c.title.ifBlank { c.kind.lowercase().replaceFirstChar { it.uppercase() }.replace('-', ' ') }
+internal fun calloutTitle(c: Callout) = c.title.ifBlank { calloutName(c.kind) }
 
 /**
  * A callout ("> [!TIP] Title"): a box in its kind's colour with an edge on the left, its icon and title, then its

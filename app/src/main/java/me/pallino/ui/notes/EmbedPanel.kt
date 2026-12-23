@@ -66,6 +66,7 @@ import me.pallino.logic.notes.LiveMarkdown.EmbedKind
 import me.pallino.logic.notes.MarkdownTable
 import me.pallino.logic.notes.markdown
 import me.pallino.logic.notes.tableOf
+import me.pallino.logic.notes.unescapeCaption
 import me.pallino.ui.AppIcons
 import me.pallino.ui.RoundIconButton
 import me.pallino.ui.theme.CODE_AS_WRITTEN
@@ -103,6 +104,7 @@ internal fun EmbedPanel(
             key(shown) {
                 when (shown.kind) {
                     EmbedKind.Table -> TableEditor(edit, h)
+                    EmbedKind.Picture -> CaptionEditor(edit, h)
                     else -> SourceEditor(shown, edit, h)
                 }
             }
@@ -147,7 +149,9 @@ internal fun TopPanel(open: Boolean, h: Header, onDismiss: () -> Unit, content: 
 /** What the panel of [embed] has written so far: its source (or its table's cells) and a code block's language. */
 private class PanelEdit(embed: Embed) {
     val kind = embed.kind
-    var source by mutableStateOf(TextFieldValue(embed.source.trim('\n'), TextRange(embed.source.trim('\n').length)))
+    var source by mutableStateOf(
+        (if (embed.kind == EmbedKind.Picture) unescapeCaption(embed.source) else embed.source.trim('\n')).let { TextFieldValue(it, TextRange(it.length)) },
+    )
     var info by mutableStateOf(TextFieldValue(embed.info))
     private val table = if (embed.kind == EmbedKind.Table) tableOf(embed.source) else null
     /** A table's rows, its header first, each a list of cells. */
@@ -206,6 +210,7 @@ private fun PanelTop(embed: Embed, h: Header, edit: PanelEdit, onCopy: () -> Uni
         EmbedKind.Formula -> AppIcons.Formula to "Inline Formula"
         EmbedKind.Table -> AppIcons.Table to "Table"
         EmbedKind.Task -> AppIcons.TaskCircle to "Task"
+        EmbedKind.Picture -> AppIcons.Picture to "Picture"
     }
     Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Icon(icon, null, tint = h.fg, modifier = Modifier.size(20.dp))
@@ -216,6 +221,17 @@ private fun PanelTop(embed: Embed, h: Header, edit: PanelEdit, onCopy: () -> Uni
         RoundIconButton(AppIcons.Trash, "Delete " + name.lowercase(), onDelete, size = 40.dp, iconSize = 18.dp, background = h.fill, tint = h.fg)
         RoundIconButton(AppIcons.Check, "Done", onDone, size = 40.dp, iconSize = 18.dp, background = h.strong, tint = h.onStrong)
     }
+}
+
+/** The words under a picture, in the keyboard of a sentence. */
+@Composable
+private fun CaptionEditor(edit: PanelEdit, h: Header) {
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+    PanelField(
+        edit.source, { edit.source = it }, "Words under the picture", h, NoteText.body.copy(color = h.fg), modifier = Modifier.focusRequester(focus),
+        label = "Caption", keyboard = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+    )
 }
 
 /** A code block's, a diagram's or a formula's source, with what it draws above it (a formula, a diagram). */
@@ -278,6 +294,7 @@ private fun FormulaShown(latex: String, inLine: Boolean, h: Header) {
 private fun PanelField(
     value: TextFieldValue, onChange: (TextFieldValue) -> Unit, placeholder: String, h: Header, style: TextStyle,
     modifier: Modifier = Modifier, singleLine: Boolean = false, label: String,
+    keyboard: KeyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false),
 ) {
     BasicTextField(
         value, onChange,
@@ -285,7 +302,7 @@ private fun PanelField(
         textStyle = style,
         singleLine = singleLine,
         cursorBrush = SolidColor(h.fg),
-        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false),
+        keyboardOptions = keyboard,
         decorationBox = { inner ->
             Box(Modifier.fillMaxWidth().background(h.fill, RoundedCornerShape(14.dp)).padding(horizontal = 14.dp, vertical = 12.dp)) {
                 if (value.text.isEmpty()) Text(placeholder, style = style.copy(color = h.fg.copy(alpha = 0.5f)))

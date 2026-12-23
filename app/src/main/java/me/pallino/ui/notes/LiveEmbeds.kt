@@ -8,6 +8,7 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
@@ -23,16 +24,25 @@ import androidx.compose.ui.unit.dp
 import me.pallino.logic.notes.LiveMarkdown
 import me.pallino.logic.notes.LiveMarkdown.Embed
 import me.pallino.logic.notes.LiveMarkdown.EmbedKind
+import me.pallino.data.attachments.Picture
+import me.pallino.logic.notes.IMAGE_DIR
 import me.pallino.logic.notes.tableOf
+import me.pallino.logic.notes.unescapeCaption
 import me.pallino.ui.theme.Header
 import kotlin.math.abs
 import kotlin.math.ceil
 
 /**
  * What a note's page gives its text for the parts drawn whole while it is written (code, diagrams, formulas,
- * tables): their look, on [h]; what a tap on one does ([open], its editor) and what its Copy does.
+ * tables, pictures): their look, on [h]; what a tap on one does ([open], its editor) and what its Copy does. A tap on a
+ * picture selects it in [selection] instead, and its handles make it narrower or wider ([resize]: the place its line
+ * starts at, and percent of the page). [sizes]: the pictures' own, by file name. [only]: the kinds drawn whole, the
+ * others as they are written.
  */
-internal class EmbedActions(val h: Header, val open: (Embed) -> Unit, val copy: (String) -> Unit)
+internal class EmbedActions(
+    val h: Header, val selection: PictureSelection, val resize: (Int, Int) -> Unit, val open: (Embed) -> Unit = {}, val copy: (String) -> Unit = {},
+    val sizes: Map<String, Picture> = emptyMap(), val only: Set<EmbedKind> = EmbedKind.entries.toSet(),
+)
 
 /**
  * How big the parts drawn whole are, as far as it is known: the formulas, measured a few at a time by [measureSome]
@@ -40,9 +50,63 @@ internal class EmbedActions(val h: Header, val open: (Embed) -> Unit, val copy: 
  * formula stays as it is written. [version] changes when what is known does, for the text to be drawn again.
  */
 @Stable
-internal class EmbedSizes(private val book: FormulaBook, private val density: Density, private val lineHeight: Float) {
+internal class EmbedSizes(
+    private val book: FormulaBook, private val density: Density, private val lineHeight: Float,
+    /** The width of the page's text, in pixels, as far as it is known. */
+    private var page: Float,
+    /** How high a caption is on a page that wide. */
+    private val captionHeight: (String, Float) -> Float,
+) {
     var version by mutableIntStateOf(0)
         private set
+
+    /** The picture being made narrower or wider, by where it starts, and its width now, in percent: not written yet. */
+    var resizing by mutableStateOf<Pair<Int, Int>?>(null)
+        private set
+
+    /** The pictures' width over their height, by path. */
+    private val ratios = HashMap<String, Float>()
+    /** Whether the text shows pictures: only then their sizes draw it again. */
+    private var showsPictures = false
+
+    fun widthOf(e: Embed): Int = resizing?.takeIf { it.first == e.start }?.second ?: e.width
+    fun ratioOf(path: String): Float = ratios[path] ?: UNKNOWN_RATIO
+
+    /** How high the picture [e] is drawn, its caption too. */
+    private fun pictureHeight(e: Embed): Float = with(density) {
+        val caption = unescapeCaption(e.source)
+        page * widthOf(e) / 100f / ratioOf(e.info) + PicturePad.toPx() * 2 +
+            if (caption.isBlank()) 0f else CaptionGap.toPx() + captionHeight(caption, page)
+    }
+
+    /** [e] is being made [width] percent wide; null: no longer. */
+    fun resize(e: Embed, width: Int?) {
+        val before = lines(pictureHeight(e))
+        resizing = width?.let { e.start to it }
+        if (lines(pictureHeight(e)) != before) version++
+    }
+
+    /** What is known of the page: its width, and its pictures' sizes. */
+    fun know(page: Float, pictures: Map<String, Picture>) {
+        var changed = page > 0 && page != this.page
+        if (changed) this.page = page
+        pictures.forEach { (file, p) -> p.ratio?.let { if (ratios.put("$IMAGE_DIR/$file", it) != it) changed = true } }
+        if (changed && showsPictures) version++
+    }
+
+    /** The picture at [path] was read, and is [ratio] as wide as it is high. */
+    fun read(path: String, ratio: Float) {
+        if (abs(ratioOf(path) - ratio) < 0.01f) return
+        ratios[path] = ratio
+        version++
+    }
+
+    /** Where the picture [e] is in [block], the room it has: in the middle, without its caption. */
+    fun pictureRect(e: Embed, block: Rect): Rect = with(density) {
+        val w = block.width * widthOf(e) / 100f
+        val top = block.top + BlockGap.toPx() + PicturePad.toPx()
+        Rect(block.center.x - w / 2, top, block.center.x + w / 2, top + w / ratioOf(e.info))
+    }
 
     /** The heights the blocks were drawn at, by what they hold. */
     private val drawn = HashMap<String, Int>()
@@ -59,6 +123,10 @@ internal class EmbedSizes(private val book: FormulaBook, private val density: De
     fun room(e: Embed): Int = when (e.kind) {
         EmbedKind.Formula -> if (book.measured(e.source, inLine = true) && book.size(e.source, true) != null) 1 else 0
         EmbedKind.Math -> if (!book.measured(e.source, inLine = false)) 0 else book.size(e.source, false)?.let { lines(it.height) } ?: 0
+        EmbedKind.Picture -> {
+            showsPictures = true
+            lines(pictureHeight(e))
+        }
         else -> lines((drawn[key(e)] ?: guess(e)).toFloat())
     }
 
@@ -123,6 +191,9 @@ internal class EmbedSizes(private val book: FormulaBook, private val density: De
     }
 }
 
+/** The room over a block drawn whole. */
+private val BlockGap = 5.dp
+
 /** Where [e] is drawn in [layout]: a block across the text's width, a formula in its room in the line. */
 internal fun embedRect(live: LiveMarkdown, layout: TextLayoutResult, e: Embed, sizes: EmbedSizes): Rect? {
     if (layout.layoutInput.text.text != live.shown) return null
@@ -152,7 +223,7 @@ internal fun embedAt(live: LiveMarkdown, layout: TextLayoutResult, position: Off
     } ?: return null
     val rect = embedRect(live, layout, e, sizes) ?: return null
     val corner = with(density) { 48.dp.toPx() }
-    val gap = with(density) { 5.dp.toPx() }
+    val gap = with(density) { BlockGap.toPx() }
     val copy = e.kind == EmbedKind.Code && position.x >= rect.right - corner && position.y <= rect.top + gap + corner
     return e to copy
 }
@@ -164,11 +235,12 @@ internal fun embedAt(live: LiveMarkdown, layout: TextLayoutResult, position: Off
  */
 @Composable
 internal fun EmbedLayer(
-    live: LiveMarkdown, layout: TextLayoutResult, from: Float, to: Float, sizes: EmbedSizes, book: FormulaBook, h: Header,
+    live: LiveMarkdown, layout: TextLayoutResult, from: Float, to: Float, sizes: EmbedSizes, book: FormulaBook, actions: EmbedActions,
 ) {
+    val h = actions.h
     if (layout.layoutInput.text.text != live.shown) return
     val density = LocalDensity.current
-    val gap = with(density) { 5.dp.toPx() }
+    val gap = with(density) { BlockGap.toPx() }
     val md = remember { { s: String -> markdownText(s) } }
     val tasks = LocalNoteTasks.current
     // each part known by what it is and how many alike come before it, not by where it is: writing above it moves it,
@@ -199,6 +271,17 @@ internal fun EmbedLayer(
         }
         key(e.kind, e.info, e.source, nth) {
             when (e.kind) {
+                EmbedKind.Picture -> {
+                    Box(Modifier.offset { IntOffset(0, (rect.top + gap).toInt()) }.width(with(density) { rect.width.toDp() })) {
+                        NotePicture(
+                            e.info, unescapeCaption(e.source), actions.sizes[pictureName(e.info)], h.fg, sizes.widthOf(e), sizes.ratioOf(e.info),
+                            onRatio = { sizes.read(e.info, it) },
+                        )
+                    }
+                    if (actions.selection.at == e.start) PictureHandles(sizes.pictureRect(e, rect), sizes.widthOf(e), sizes.resizing != null, h) {
+                        actions.resize(e.start, it)
+                    }
+                }
                 else -> Box(
                     Modifier
                         .offset { IntOffset(0, (rect.top + gap).toInt()) }

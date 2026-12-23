@@ -6,6 +6,8 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -84,7 +86,11 @@ private fun styled(live: LiveMarkdown, ink: MarkdownInk, formulaScale: ((LiveMar
                 // after it (Compose's paragraphs end where their styles do, and at a "\n" too)
             }
             Kind.Code, Kind.Fence, Kind.Table -> add(code, line.start, line.end)
-            Kind.Rule, Kind.Quote, Kind.Todo -> {}
+            Kind.Quote -> line.callout?.let { kind ->
+                val tone = calloutLook(kind).first
+                add(if (line.calloutTitle) SpanStyle(color = tone.accent, fontWeight = FontWeight.Bold) else SpanStyle(color = tone.text), line.start, line.end)
+            }
+            Kind.Rule, Kind.Todo -> {}
         }
     }
     live.spans.forEach { span -> add(lookOf(span.look, ink), span.start, span.end) }
@@ -146,6 +152,21 @@ internal fun DrawScope.drawLiveMarkdown(live: LiveMarkdown, layout: TextLayoutRe
         blockEnd = line.index
     }
     drawBlock()
+    // a callout on a box in its kind's colour, with an edge, as the preview has it; the same while it is written
+    var i = 0
+    while (i < live.lines.size) {
+        val first = live.lines[i++]
+        val tone = first.callout?.let { calloutLook(it).first } ?: continue
+        var last = first
+        while (i < live.lines.size && live.lines[i].let { it.callout != null && !it.calloutTitle && it.index == last.index + 1 }) last = live.lines[i++]
+        val top = span(layout, live, first).first
+        val height = span(layout, live, last).second - top
+        val box = Path().apply { addRoundRect(RoundRect(-pad, top, size.width + pad, top + height, corner)) }
+        clipPath(box) {
+            drawRect(tone.bg, Offset(-pad, top), Size(size.width + 2 * pad, height))
+            drawRect(tone.accent, Offset(-pad, top), Size(4.dp.toPx(), height))
+        }
+    }
     live.lines.forEach { line ->
         if (line.revealed) return@forEach
         when (line.kind) {
@@ -157,7 +178,8 @@ internal fun DrawScope.drawLiveMarkdown(live: LiveMarkdown, layout: TextLayoutRe
             Kind.Quote -> {
                 val (top, bottom) = span(layout, live, line)
                 val w = 3.dp.toPx()
-                line.at.forEach { at ->
+                // a callout's first ">" is its box's edge
+                line.at.drop(if (line.callout != null) 1 else 0).forEach { at ->
                     val x = layout.getHorizontalPosition(live.toShown(at), true)
                     drawRoundRect(ink.text.copy(alpha = 0.45f), Offset(x, top), Size(w, bottom - top), CornerRadius(w / 2))
                 }

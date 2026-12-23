@@ -133,4 +133,57 @@ class LiveMarkdownTest {
         assertEquals(1, LiveMarkdown.lineOf("ab\ncd", 3))
         assertEquals(1, LiveMarkdown.lineOf("ab\ncd", 99))
     }
+
+    private val picture = "![A \\[b\\]](img/${"ab".repeat(32)}.webp) <!-- pallino: width=40% -->"
+
+    @Test
+    fun aPictureIsDrawnWholeEvenOnTheCursorsLine() {
+        val text = "one\n$picture\ntwo"
+        val live = LiveMarkdown.of(text, revealed = 1..1, room = { 3 })
+        val e = live.embeds.single()
+        assertEquals(EmbedKind.Picture, e.kind)
+        assertTrue(e.drawn)
+        assertEquals(40, e.width)
+        assertEquals("one\n\u2007\n\u2007\n\u2007\ntwo", live.shown)
+        assertEquals("one\n![new \\[words\\]](img/${"ab".repeat(32)}.webp) <!-- pallino: width=40% -->\ntwo", e.rewritten(text, "new [words]"))
+        // Backspace at the start of the line under it leaves the text, and says which picture it was by
+        val back = text.removeRange(e.end, e.end + 1)
+        assertEquals(text to e.end + 1, live.keptWhole(text, back, e.end))
+        assertEquals(e, live.pictureBy(e.end))
+        // the cursor stays off its line; in code such a line is code
+        assertEquals(text to e.end + 1, caretOffTaskLines(text, 8))
+        assertEquals(null, caretOffTaskLines("```\n$picture\n```", 8))
+    }
+
+    @Test
+    fun aFormulaWithNothingInItYetDoesNotOpenAnotherOne() {
+        val text = "one\n\n$$\n\n$$\n\n| a | b |\n| - | - |\n| 1 | 2 |"
+        // its "$$" stay as they are written, and what is under it is no formula
+        val live = LiveMarkdown.of(text, room = { 1 })
+        assertEquals(listOf(EmbedKind.Table), live.embeds.map { it.kind })
+        assertTrue(inPlainBlock(text, 8))
+        assertEquals(false, inPlainBlock(text, text.indexOf("| a")))
+        // on its box from the first "$$" to the last, and so while it is written
+        val box = listOf(LiveMarkdown.Kind.Fence, LiveMarkdown.Kind.Code, LiveMarkdown.Kind.Fence)
+        assertEquals(box, live.lines.map { it.kind })
+        assertEquals(box, LiveMarkdown.of("$$\nx\n$$\nwords", 1..1, room = { 1 }).lines.map { it.kind })
+        assertEquals(emptyList<LiveMarkdown.Kind>(), LiveMarkdown.of("$$\nx\n$$\nwords", 3..3, room = { 1 }).lines.map { it.kind })
+        // read, the same: what is between two formulas is words
+        val read = parseBlocks("$$\n\n$$\nwords\n\n$$\nx\n\ny\n$$").map { it.kind to it.text }
+        assertEquals(
+            listOf(BlockKind.Paragraph to "$$", BlockKind.Paragraph to "$$", BlockKind.Paragraph to "words", BlockKind.Math to "x\n\ny"), read,
+        )
+        assertEquals(listOf("x"), LiveMarkdown.of(text.replaceRange(8, 8, "x"), room = { 1 }).embeds.filter { it.kind == EmbedKind.Math }.map { it.source })
+    }
+
+    @Test
+    fun aCalloutHasItsTitleAndItsLines() {
+        val live = LiveMarkdown.of("> [!TIP]\n> words\n\n> [!warning]- Mind\n> quote\n\n> plain")
+        // each ">" is a wide space: the bar's room
+        val shown = live.shown.lines().map { it.trim { c -> c.isWhitespace() } }
+        assertEquals(listOf("Tip", "words", "", "Mind", "quote", "", "plain"), shown)
+        assertEquals(listOf("TIP", "TIP", "WARNING", "WARNING", null), live.lines.map { it.callout })
+        assertEquals(listOf(true, false, true, false, false), live.lines.map { it.calloutTitle })
+        assertEquals("> [!TIP]", LiveMarkdown.of("> [!TIP]", revealed = 0..0).shown)
+    }
 }

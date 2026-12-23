@@ -51,6 +51,30 @@ class NoteImagesTest {
     }
 
     @Test
+    fun aWidthIsOfItsPlaceAndGoesWithThePictureOnly() {
+        val original = "  " + imageLine(file, "Drawings [1]") + "  "
+        val small = resizePicture(original, 38)
+        val medium = resizePicture(small, 60)
+        assertEquals("  ![Drawings \\[1\\]](img/$file) <!-- pallino: width=38% -->  ", small)
+        assertEquals(listOf(38, 60, 100), parseBlocks("$small\n$medium\n$original").map { it.width })
+        assertEquals(original, resizePicture(medium, 100))
+        assertEquals("  Drawings [1]  ", withoutImages(small))
+        // as narrow as a fifth of the page, as wide as all of it
+        assertEquals(20, parseBlocks(resizePicture(imageLine(file), -80)).single().width)
+        assertEquals("See " + imageLine(file), resizePicture("See " + imageLine(file), 50))
+    }
+
+    @Test
+    fun thePictureAtAPlaceIsResizedAndTakenAway() {
+        val line = imageLine(file)
+        val text = "one\n$line\ntwo\n$line"
+        assertEquals("one\n" + resizePicture(line, 50) + "\ntwo\n$line", withPictureWidth(text, 4, 50))
+        assertEquals("one\ntwo\n$line", withoutPicture(text, 4))
+        assertEquals("one\n$line\ntwo", withoutPicture(text, text.length))
+        assertEquals(text, withoutPicture(text, 0))
+    }
+
+    @Test
     fun theFilesATextShowsAndTheTextWithoutThem() {
         val other = "ab" + "1".repeat(62) + ".png"
         val text = "![one](img/$file)\nwords ![two](img/$other) and ![one again](img/$file)"

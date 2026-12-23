@@ -79,7 +79,6 @@ class MarkdownLinearTest {
             val close = (i + 1 until lines.size).firstOrNull { mathFenceRe.matches(lines[it]) }
             return when {
                 close == null -> if (openEnded) Fence(i, lines.size, "", 0, math = true) else null
-                (i + 1 until close).all { lines[it].isBlank() } -> null
                 else -> Fence(i, close, "", 0, math = true)
             }
         }
