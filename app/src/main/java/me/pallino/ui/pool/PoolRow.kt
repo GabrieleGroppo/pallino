@@ -59,10 +59,11 @@ import me.pallino.ui.theme.main
 
 /** A space's shape in its colours: what stands for it on the pool, where its name isn't. */
 @Composable
-internal fun SpaceMark(space: Space, size: Dp, modifier: Modifier = Modifier, filled: Boolean = true) {
+internal fun SpaceMark(space: Space, size: Dp, modifier: Modifier = Modifier, filled: Boolean = true, checked: Boolean = false) {
     val shape = SpaceShapes.of(space.palette)
     Box(modifier.size(size), contentAlignment = Alignment.Center) {
-        Icon(shape.fill, null, tint = if (filled) space.main else space.container, modifier = Modifier.size(size))
+        Icon(if (filled && !checked) shape.fill else shape.solid, null, tint = if (filled) space.main else space.container, modifier = Modifier.size(size))
+        if (checked) Icon(AppIcons.CheckBold, null, tint = Color.White, modifier = Modifier.size(size * 0.54f))
         if (!filled) Icon(shape.outline, null, tint = space.main, modifier = Modifier.size(size))
     }
 }
@@ -81,8 +82,7 @@ internal fun TaskBox(task: Task, space: Space, onToggle: () -> Unit) {
             },
         contentAlignment = Alignment.Center,
     ) {
-        SpaceMark(space, 24.dp, filled = task.done)
-        if (task.done) Icon(AppIcons.CheckBold, null, tint = Color.White, modifier = Modifier.size(13.dp))
+        SpaceMark(space, 24.dp, filled = task.done, checked = task.done)
     }
 }
 

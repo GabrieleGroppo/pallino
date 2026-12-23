@@ -57,6 +57,14 @@ class SpaceScreenTest {
         assertEquals("Remote newer", stored().name)
     }
 
+    @Test fun anotherSpacesColourIsDisabledAndFreeColoursCanBeChosen() {
+        open()
+        rule.onNodeWithContentDescription("Colour 2, Personal has it").assertIsNotEnabled()
+        rule.onNodeWithContentDescription("Colour 6").performClick()
+        rule.onNodeWithContentDescription("Colour 6, selected").assertExists()
+        assertEquals(5, stored().palette)
+    }
+
     @Test fun openingAndLeavingChangesNothing() {
         open()
         leave()

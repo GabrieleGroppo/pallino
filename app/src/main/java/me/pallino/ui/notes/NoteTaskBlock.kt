@@ -90,8 +90,7 @@ internal fun NoteTaskBlock(
             contentAlignment = Alignment.Center,
         ) {
             if (space != null) {
-                SpaceMark(space, 24.dp, filled = done)
-                if (done) Icon(AppIcons.CheckBold, null, tint = Color.White, modifier = Modifier.size(13.dp))
+                SpaceMark(space, 24.dp, filled = done, checked = done)
             } else Box(
                 Modifier
                     .size(22.dp)

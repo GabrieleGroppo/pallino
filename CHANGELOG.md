@@ -25,7 +25,9 @@ Tests, docs, refactors and CI get no line.
   italic, as everywhere else, where it was underline.
 - Gone from a note's menu: Merge, Rename, Save as template, Add to Home and the export of a single note as `.pallino`.
   Templates saved, and the export of every note and of the backups, stay where they were.
-- A note has no more Edit and Preview: it is written where it is read. The lock keeps it from being changed.
+- A note has no more Edit and Preview. The lock prevents typing while keeping the same layout and scroll position.
+- Make task links tasks to the note and leaves the selected lines intact. Existing task blocks still work.
+  Copying a block now pastes a plain checklist item.
 - The page to add a task or a note is gone, and with it the dots of the spaces, the quick toggles and the AI that tidied
   tasks as they were saved. A draft left there is now a note.
 - The Pomodoro is gone, with its page, its notifications and the lengths of its focus and break. Tasks and notes stay as
@@ -65,7 +67,8 @@ Tests, docs, refactors and CI get no line.
 - A list pasted on the line is a task for each of its lines.
 - Dates can be written with the month's name, before or after the day: `5 gennaio`, `January 5th`; hours as `at 18`.
 - A task opens over the list as the line it could be written in, to change by writing, with its day, person and
-  priority a tap away; its space is in Details. A task in a note opens the same way, and can be taken off the note there.
+  priority a tap away. Its space is in Details. Open note takes you to its linked note.
+- The number at the top of a note counts open tasks. Tap it to see all linked tasks, add one, tick it, edit it or unlink it.
 - Pictures in a note can be made narrower, as on the web: tap one while you write and drag a handle on its side, or use
   the bar that takes the place of the formatting one, with its width, its caption, the whole screen and Delete (with
   Undo). The width is the same on the web and in print.
@@ -81,10 +84,12 @@ Tests, docs, refactors and CI get no line.
 - A swipe to the left on a task no longer snoozes it, unless you had chosen what it does: it goes to the notes. Swipe left
   in Profile turns it on again.
 - With the keyboard open a swipe no longer changes page.
+- Anytime starts collapsed in Timeline so scheduled tasks stay visible. Tap the heading to show or hide unscheduled tasks.
+- Spaces and people has more room for the list. The shortcut to the task search bar is gone from this settings page.
 - Spaces and projects are shown by their icon alone, without the drawing of a folder around it. In Spaces a tap opens the
   page of the space, with its people, its colour and its prompt.
-- Two spaces can't have the same colour and shape: in a space's page the ones in use are faint, and say whose they are. Two
-  that are the same already stay so until you change one.
+- Each space has a distinct colour, including spaces from backups and shared accounts. Colours in use are disabled.
+  Magenta has a twelve-tooth wheel inspired by Rotaract. Teal has the rounded pentagon.
 - The New task shortcut and widget open the line at the bottom of the tasks, and the app stays open after.
 - The bar over the keyboard has what a note can be written with: headings, lists, bold, italic, code, link, picture, the
   text from a photo, and the rest under its last button.

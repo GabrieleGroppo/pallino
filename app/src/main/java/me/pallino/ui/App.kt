@@ -12,7 +12,6 @@ import me.pallino.ui.pool.rememberPoolPages
 import me.pallino.ui.notes.NoteRoute
 import me.pallino.ui.notes.LocalNoteTasks
 import me.pallino.ui.notes.NoteTasks
-import me.pallino.ui.notes.TaskClips
 import me.pallino.ui.notes.NoteViewModel
 import me.pallino.data.settings.HomeSection
 import me.pallino.ui.notes.NotesMode
@@ -444,12 +443,11 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
     val pictureFiles = remember(container) { container.attachments?.let { PictureFiles(it::location, it::thumbnail) } }
     // where Focus's Pallino is, for the rockets of the tasks done
     val stage = remember { CelebrationStage() }
-    // the tasks written in notes: drawn as they are, ticked or opened from there; one clipboard of them for the app
+    // the tasks written in notes: drawn as they are, ticked or opened from there
     val tasksById by appModel.tasksById.collectAsStateWithLifecycle()
-    val taskClips = remember { TaskClips() }
     val noteTasks = remember(tasksById, folders.spaces) {
         NoteTasks(
-            tasksById, toggle = { appModel.toggleTask(TaskId(it)) }, open = { id -> poolModel.onAction(PoolAction.Opened(TaskId(id))) }, clips = taskClips,
+            tasksById, toggle = { appModel.toggleTask(TaskId(it)) }, open = { id -> poolModel.onAction(PoolAction.Opened(TaskId(id))) },
             spaces = folders.spaces.associate { it.space.id to it.space },
         )
     }
@@ -492,17 +490,14 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
                         }
                     },
                 )
-                Screen.Spaces -> {
-                    val home by homeModel.uiState.collectAsStateWithLifecycle()
-                    SpacesScreen(
-                        workspace(), home.navigation, onNav = ::nav,
-                        onMove = { from, to -> sideMenuModel.onAction(SideMenuAction.Moved(from, to)) },
-                        onOpenSettings = { openSpaceSettings(it) },
-                        onNewSpace = {
-                            if (folders.spaces.size >= MAX_SPACES) toaster.show(SPACES_FULL) else openSpaceSettings(NEW_SPACE)
-                        },
-                    )
-                }
+                Screen.Spaces -> SpacesScreen(
+                    workspace(),
+                    onMove = { from, to -> sideMenuModel.onAction(SideMenuAction.Moved(from, to)) },
+                    onOpenSettings = { openSpaceSettings(it) },
+                    onNewSpace = {
+                        if (folders.spaces.size >= MAX_SPACES) toaster.show(SPACES_FULL) else openSpaceSettings(NEW_SPACE)
+                    },
+                )
                 Screen.Search -> SearchRoute(
                     viewModel = search,
                     onNav = ::nav,

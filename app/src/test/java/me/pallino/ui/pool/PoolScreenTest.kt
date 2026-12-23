@@ -390,6 +390,43 @@ class PoolScreenTest {
         rule.onAllNodesWithText("Pay the electricity bill").assertCountEquals(0)
     }
 
+    @Test fun thePageDecidesWhatTheSameQueryFindsAndSaves() {
+        val s = PoolSample()
+        show(s)
+        val phrase = "Call Ada today #thesis"
+        write("boiler")
+        shows("Call the plumber about the boiler")
+        rule.onAllNodesWithText("Boiler").assertCountEquals(0)
+        shot("search-task")
+        rule.onNodeWithContentDescription("Clear").performClick()
+        write(phrase)
+        shows("#Thesis")
+        shot("input-task")
+        line.performImeAction()
+        shows("Call Ada")
+        assertEquals(s.today, s.task("Call Ada").day)
+        assertEquals(s.thesis.id, s.task("Call Ada").projectId)
+        shot("saved-task")
+        swipe(right = false)
+        shows("3 notes")
+        noteLine.performTextInput("boiler")
+        shows("The plumber's number is on the boiler itself.")
+        until { rule.onAllNodesWithText("Ginzburg", substring = true).fetchSemanticsNodes().isEmpty() }
+        rule.onAllNodesWithText("Call the plumber about the boiler").assertCountEquals(0)
+        shot("search-note")
+        rule.onNodeWithContentDescription("Clear").performClick()
+        shows("3 notes")
+        noteLine.performTextInput(phrase)
+        shows("#Thesis · University")
+        shot("input-note")
+        noteLine.performImeAction()
+        shows("4 notes")
+        val created = s.notes.notes.value.first()
+        assertEquals("Call Ada today", created.body)
+        assertEquals(s.thesis.id, created.projectId)
+        shot("saved-note")
+    }
+
     @Test fun onTheNotesTheSameLineWritesAndFindsThem() {
         val s = PoolSample()
         show(s)
@@ -454,6 +491,19 @@ class PoolScreenTest {
         rule.onNodeWithContentDescription("Clear").performClick()
         until { model.uiState.value.reading == null }
         rule.onNodeWithText("Overdue").assertIsDisplayed()
+    }
+
+    @Test fun aLinkedTaskOpensItsNoteFromTheList() {
+        val s = PoolSample()
+        val title = "Call the plumber about the boiler"
+        val id = NoteId("n3")
+        s.tasks.tasks.value = s.tasks.tasks.value.map { if (it.title == title) it.copy(noteId = id) else it }
+        show(s)
+        rule.onNodeWithText(title).performClick()
+        until { model.uiState.value.opened != null }
+        rule.onNodeWithText("Open note").performScrollTo().performClick()
+        assertEquals(listOf(id), notes)
+        until { model.uiState.value.opened == null }
     }
 
     @Test fun aTaskOpensOverTheListAndItsDayIsATap() {

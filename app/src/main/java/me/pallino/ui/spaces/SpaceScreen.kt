@@ -262,30 +262,24 @@ fun SpaceScreen(state: SpaceUiState, viewModel: SpaceViewModel, onBack: () -> Un
             }
             SectionTitle("Colour and shape")
             FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Palettes.forEachIndexed { i, p ->
+                Palettes.indices.forEach { i ->
                     val on = space.palette == i
                     val other = state.paletteUsedBy(i)
                     Box(
                         Modifier
                             .size(48.dp)
                             .clip(CircleShape)
-                            .clickable(enabled = canEdit, role = Role.RadioButton) { act(SpaceAction.PaletteChanged(i)) }
+                            .clickable(enabled = canEdit && other == null, role = Role.RadioButton) { act(SpaceAction.PaletteChanged(i)) }
                             .semantics {
                                 contentDescription = "Colour ${i + 1}" + if (on) ", selected" else if (other != null) ", ${other.name} has it" else ""
                             },
                         contentAlignment = Alignment.Center,
                     ) {
                         // each colour with its shape: how the space is told on every page
-                        SpaceMark(space.copy(palette = i), 36.dp, Modifier.alpha(if (on || other == null) 1f else 0.25f))
-                        if (on) Icon(AppIcons.CheckBold, null, tint = Color.White, modifier = Modifier.size(18.dp))
+                        SpaceMark(space.copy(palette = i), 36.dp, Modifier.alpha(if (on || other == null) 1f else 0.25f), checked = on)
                     }
                 }
             }
-            // two that were the same already, or came so with an account or a backup
-            state.paletteUsedBy(space.palette)?.takeIf { canEdit }?.let {
-                Text("${it.name} has the same: choose another to tell them apart.", color = Ink.Muted, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.padding(horizontal = 4.dp))
-            }
-
             Spacer(Modifier.height(8.dp))
             SectionTitle("Prompt")
             Text(

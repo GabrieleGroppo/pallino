@@ -112,7 +112,7 @@ fun PoolRoute(
     pages: PoolPages = rememberPoolPages(), timeline: @Composable (PoolBeside) -> Unit,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    PoolScreen(state, viewModel.draft, toaster, pages, writeNow, onWriting, viewModel::onAction, onOpenTask, onGo, onFocus, timeline) { onUser ->
+    PoolScreen(state, viewModel.draft, toaster, pages, writeNow, onWriting, viewModel::onAction, onOpenTask, onGo, onFocus, timeline, onOpenNote) { onUser ->
         PoolNotesRoute(notesModel, state, pages.notes, onUser, onOpenNote, viewModel::onAction)
     }
 }
@@ -126,7 +126,7 @@ fun PoolRoute(
 fun PoolScreen(
     state: PoolUiState, draft: PoolDraft, toaster: Toaster, pages: PoolPages, writeNow: Boolean, onWriting: () -> Unit, onAction: (PoolAction) -> Unit,
     onOpenTask: (TaskId) -> Unit, onGo: (PathTarget) -> Unit, onFocus: () -> Unit, timeline: @Composable (PoolBeside) -> Unit,
-    notes: @Composable (onUser: () -> Unit) -> Unit,
+    onOpenNote: (NoteId) -> Unit, notes: @Composable (onUser: () -> Unit) -> Unit,
 ) {
     val today = LocalToday.current
     val hours24 = DateFormat.is24HourFormat(LocalContext.current)
@@ -233,7 +233,7 @@ fun PoolScreen(
     }
     BackHandler(switch.open) { switch.close() }
     BackHandler(pages.onUser) { pages.onUser = false }
-    OpenedTask(state, draft.edit, onAction, onOpenTask)
+    OpenedTask(state, draft.edit, onAction, onOpenTask, onOpenNote = onOpenNote)
     picking?.let { (t, what) ->
         val isDay = what == SwipeAction.Day
         DayPickerDialog(if (isDay) t.day else t.deadline, onPick = { onAction(PoolAction.DatePicked(t.id, it, isDay)) }, onDismiss = { picking = null })

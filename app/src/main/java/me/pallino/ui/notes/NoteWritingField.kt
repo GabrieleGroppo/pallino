@@ -96,6 +96,7 @@ import me.pallino.ui.reachIntoMargin
  * cursor moved with a tap or its handle), so that both handles of a selection stay where the finger left them. What the bar over the keyboard writes goes through
  * [onValueChange] too, so the field doesn't know about it: the page puts its bar where it fits.
  */
+@OptIn(kotlinx.coroutines.FlowPreview::class)
 @Composable
 internal fun NoteWritingField(
     value: TextFieldValue,
@@ -126,6 +127,8 @@ internal fun NoteWritingField(
     embeds: EmbedActions? = null,
     /** Bold and Italic beside Copy, where words are selected. Null: not offered. */
     onFormat: ((FormatCommand) -> Unit)? = null,
+    readOnly: Boolean = false,
+    onLockedTodo: (Int) -> Unit = {},
 ) {
     // an item of a list being moved: the text with it where the finger has it now, written when it is left there
     var moving by remember { mutableStateOf<MovingItem?>(null) }
@@ -142,7 +145,7 @@ internal fun NoteWritingField(
     val latest by rememberUpdatedState(value)
     val floating by rememberUpdatedState(floatingTop)
     // the text rendered, the lines with the cursor as they are written
-    val revealed = if (markdown != null && focused && moving == null) remember(value.text, value.selection) {
+    val revealed = if (markdown != null && !readOnly && focused && moving == null) remember(value.text, value.selection) {
         LiveMarkdown.lineOf(value.text, value.selection.min)..LiveMarkdown.lineOf(value.text, value.selection.max)
     } else null
     val density = LocalDensity.current
@@ -174,12 +177,13 @@ internal fun NoteWritingField(
     val tasksNow by rememberUpdatedState(LocalNoteTasks.current)
     // in code, a keyboard that corrects nothing
     var plain by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) {
-        snapshotFlow { if (focused) latest.text to latest.selection.start else null }
+    LaunchedEffect(readOnly) {
+        snapshotFlow { if (!readOnly && focused) latest.text to latest.selection.start else null }
             .debounce(PLAIN_PAUSE_MS)
             .collect { at -> plain = at != null && inPlainBlock(at.first, at.second) }
     }
-    LaunchedEffect(scroll) {
+    LaunchedEffect(scroll, readOnly) {
+        if (readOnly) return@LaunchedEffect
         var room = -1
         var wasFocused = false
         var written: String? = null
@@ -249,7 +253,7 @@ internal fun NoteWritingField(
         return v.copy(text = text, selection = TextRange(at))
     }
     // the cursor put on a task by the page (a task just made there, the note opened where it was left): off it too
-    if (focused) LaunchedEffect(value.text, value.selection) {
+    if (!readOnly && focused) LaunchedEffect(value.text, value.selection) {
         val off = offTasks(value)
         if (off != value) change(off)
     }
@@ -302,7 +306,7 @@ internal fun NoteWritingField(
      * on a task or a picture opens or selects it; one on a link opens it, while nothing is being written. An item's mark held is
      * moved. A scroll starting on any of them is left to the page.
      */
-    fun Modifier.fingers() = pointerInput(markdown != null, sizes) {
+    fun Modifier.fingers() = pointerInput(markdown != null, sizes, readOnly) {
         if (markdown == null) return@pointerInput
         val gutter = Offset(WritingGutter.toPx(), 0f)
         awaitEachGesture {
@@ -323,12 +327,14 @@ internal fun NoteWritingField(
                 }
             }
             val todo = todoAt(shown, l, at, this)
-            val item = MovingItem.markAt(latest, shown, l, at, this)
+            val item = if (readOnly) null else MovingItem.markAt(latest, shown, l, at, this)
             if (todo != null || item != null) {
                 down.consume()
                 when (holdOf(down, holds = item != null)) {
                     Hold.Held -> move(item!!, down)
-                    Hold.Lifted -> if (todo != null) change(latest.copy(text = tickedTodo(latest.text, todo.index))) else {
+                    Hold.Lifted -> if (todo != null) {
+                        if (readOnly) onLockedTodo(todo.index) else change(latest.copy(text = tickedTodo(latest.text, todo.index)))
+                    } else {
                         change(latest.copy(selection = TextRange(item!!.wordsAt)))
                         runCatching { focusRequester.requestFocus() }
                     }
@@ -338,7 +344,7 @@ internal fun NoteWritingField(
             }
             val embed = if (sizes != null) embedAt(shown, l, at, this) else null
             if (embed == null) {
-                val link = if (focused) null else linkAt(shown, l, at)
+                val link = if (focused && !readOnly) null else linkAt(shown, l, at)
                 if (link != null) {
                     down.consume()
                     if (holdOf(down, holds = false) == Hold.Lifted) openLink(link)
@@ -347,7 +353,7 @@ internal fun NoteWritingField(
             }
             down.consume()
             if (holdOf(down, holds = false) != Hold.Lifted) return@awaitEachGesture
-            pictures?.at = embed.start.takeIf { embed.kind == LiveMarkdown.EmbedKind.Picture }
+            pictures?.at = embed.start.takeIf { !readOnly && embed.kind == LiveMarkdown.EmbedKind.Picture }
             val tasks = tasksNow
             if (embed.kind == LiveMarkdown.EmbedKind.Task && tasks != null) {
                 val box = embedRect(shown, l, embed)?.let { r -> at.x < r.left + TaskBoxReach.toPx() } == true
@@ -358,7 +364,7 @@ internal fun NoteWritingField(
     // a tap anywhere in the room the text leaves writes at its end: the text itself takes its own taps first
     Column(
         modifier.onGloballyPositioned { roomBottom = it.boundsInWindow().bottom }
-            .pointerInput(Unit) { detectTapGestures { writeAtTheEnd() } }
+            .pointerInput(readOnly) { if (!readOnly) detectTapGestures { writeAtTheEnd() } }
             .verticalScroll(scroll),
     ) {
         val coloured = if (live != null && markdown != null) remember(live, markdown) { LiveMarkdownLook(live, revealed, markdown) }
@@ -383,7 +389,7 @@ internal fun NoteWritingField(
                 (at - scroll.viewportSize).toFloat() to (at + 2 * scroll.viewportSize + step).toFloat()
             }
         }
-        // copied or cut, a task goes to other apps as the to-do it stands for, and comes back as the task
+        // A legacy block becomes a plain checklist item on the clipboard.
         val system = LocalClipboard.current
         @SuppressLint("VisibleForTests")
         val clipboard = remember(system) { (system as? AndroidClipboard)?.let { TasksClipboard(it) { tasksNow } } ?: system }
@@ -391,9 +397,14 @@ internal fun NoteWritingField(
         CompositionLocalProvider(LocalClipboard provides clipboard) {
         BasicTextField(
             value = value,
+            readOnly = readOnly,
             onTextLayout = { layout = it },
             visualTransformation = coloured,
             onValueChange = change@{ v ->
+                if (readOnly) {
+                    if (v.text == latest.text) onValueChange(v)
+                    return@change
+                }
                 if (moving != null) return@change
                 // a key that would break a part drawn whole takes it all, or leaves it be
                 val shown = liveNow
@@ -425,7 +436,7 @@ internal fun NoteWritingField(
                 .semantics {
                     contentDescription = description
                     // what a finger does by holding an item's mark, for TalkBack: with the item the cursor is on
-                    if (markdown != null) customActions = listOf(false to "Move the list item up", true to "Move the list item down").map { (down, label) ->
+                    if (!readOnly && markdown != null) customActions = listOf(false to "Move the list item up", true to "Move the list item down").map { (down, label) ->
                         CustomAccessibilityAction(label) { MovingItem.at(latest, latest.selection.start)?.step(down)?.let { change(it.value) } != null }
                     }
                 }

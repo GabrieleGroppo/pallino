@@ -76,7 +76,7 @@ import me.pallino.data.TaskId
 import me.pallino.logic.TaskParse
 import me.pallino.logic.plainText
 import me.pallino.logic.notes.taskLinesIn
-import me.pallino.logic.notes.withTaskLines
+import me.pallino.logic.notes.TaskLine
 import me.pallino.data.capTags
 import java.time.Clock
 import java.time.LocalDateTime
@@ -89,6 +89,7 @@ data class NoteUiState(
     /** The projects of the note's space, and those the note is in. */
     val projects: List<Project> = emptyList(),
     val inProjects: List<Project> = emptyList(),
+    val linkedTasks: List<Task> = emptyList(),
     /** The tasks "Extract tasks" proposes, while its sheet is open. */
     val candidates: List<Proposed>? = null,
     val extracting: Boolean = false,
@@ -128,6 +129,7 @@ sealed interface NoteAction {
     data class ProjectToggled(val project: ProjectId) : NoteAction
     /** The note is in a new project of its space, or in the one it has by that name. */
     data class ProjectNamed(val name: String) : NoteAction
+    data class DetachTask(val task: TaskId) : NoteAction
     data class TodoToggled(val line: Int) : NoteAction
     data object Delete : NoteAction
     data object ExtractTasks : NoteAction
@@ -252,14 +254,18 @@ class NoteViewModel(
 
     private val around = combine(review, longText, pictures, cursor, chosen, ::Around)
 
+    private val linkedTasks = tasks.observeTasks().map { all ->
+        all.filter { it.noteId == id }.sortedBy { it.done }
+    }.distinctUntilChanged()
+
     val uiState: StateFlow<NoteUiState> = combine(
-        theNote, spaces.observeSpaces(), projects.observeProjects(), around,
-    ) { note, spaceList, projectList, a ->
+        theNote, spaces.observeSpaces(), projects.observeProjects(), around, linkedTasks,
+    ) { note, spaceList, projectList, a, linked ->
         val proposed = a.review
         if (note == null) NoteUiState(isLoading = false) else NoteUiState(
             isLoading = false, note = note, space = spaceList.firstOrNull { it.id == note.space },
             projects = projectList.filter { it.space == note.space }, inProjects = projectsOfNote(note.space, note.projectId, note.tags, projectList),
-            candidates = proposed.proposals,
+            linkedTasks = linked, candidates = proposed.proposals,
             extracting = proposed.busy, extractingInCloud = proposed.busy && proposed.inCloud, extractionProblem = proposed.problem,
             extractionStale = proposed.source != null && proposed.source != note, pictures = a.pictures,
             // never locked, a note opens written in
@@ -336,6 +342,14 @@ class NoteViewModel(
                 when (val made = projects.add(n.space, action.name)) {
                     is AddProjectResult.Added -> put(n, withProject(NotePlaces(n.projectId, n.tags, n.body), made.project))
                     else -> messages.show("There is no room for another project in this space")
+                }
+            }
+            is NoteAction.DetachTask -> appScope.launch {
+                if (tasks.getTask(action.task)?.noteId != id) return@launch
+                tasks.attachToNote(action.task, null)
+                messages.show("Taken off the note", "Undo") {
+                    val task = tasks.getTask(action.task)
+                    if (task != null && task.noteId == null && notes.getNote(id) != null) tasks.attachToNote(action.task, id)
                 }
             }
             is NoteAction.TodoToggled -> afterSaving { notes.toggleTodo(id, action.line) }
@@ -433,32 +447,41 @@ class NoteViewModel(
         return (reading as? PhotoReading.Read)?.text
     }
 
-    /**
-     * Tasks made from the lines [fromLine] to [toLine] of [text] (the note as it is being written), each read as Add
-     * reads a task ("call Marco friday !1"): in the note's space and project, linked to it, done when its to-do was
-     * ticked. Returns [text] with those lines as the tasks' lines ("- [[ts:<id>|Call Marco]]"), to write in the note;
-     * null when no line could be a task. A template makes none: its lines are copied into new notes.
-     */
-    suspend fun makeTasks(text: String, fromLine: Int, toLine: Int): String? {
-        val n = note ?: return null
-        if (n.isTemplate) return null
-        val lines = taskLinesIn(text, fromLine, toLine)
-        if (lines.isEmpty()) return null
+    /** The selected lines stay in the note, including any independent checklist marks. */
+    suspend fun makeTasks(text: String, fromLine: Int, toLine: Int) {
+        val lines = withContext(compute) { taskLinesIn(text, fromLine, toLine) }
+        if (lines.isEmpty()) messages.show("Write something to do on the line first")
+        else linkTasks(lines)
+    }
+
+    suspend fun addLinkedTask(title: String): Boolean =
+        title.isNotBlank() && linkTasks(listOf(TaskLine(title.trim())))
+
+    private suspend fun linkTasks(lines: List<TaskLine>): Boolean {
+        saveDraft()
+        val n = notes.getNote(id)?.takeUnless { it.isTemplate } ?: return false
         val parts = settings.getSettings().dayParts
         val now = LocalDateTime.now(clock)
-        val made = lines.associate { l ->
-            val parse = TaskParse(plainText(l.words), now = now, dayParts = parts)
-            val parsed = parse.toTask(n.space)
-            // the note's space, project and tags, after the line's own tags
-            val task = parsed.copy(
-                id = TaskId.new(), noteId = id, projectId = n.projectId, done = l.done, source = l.words,
-                tags = capTags(parsed.tags + n.tags),
-            )
-            val saved = tasks.add(task)
-            l.line to (saved.id to saved.title)
+        val proposals = withContext(compute) {
+            lines.mapNotNull { line ->
+                val words = if (line.source.isEmpty()) line.words else plainText(line.words)
+                val parsed = TaskParse(words, now = now, dayParts = parts).toTask(n.space)
+                if (parsed.title.isBlank()) return@mapNotNull null
+                Proposed(parsed.copy(noteId = id, done = line.done, source = line.source, tags = capTags(parsed.tags + n.tags)))
+            }
         }
-        messages.show(if (made.size == 1) "Task made: “${made.values.first().second}”" else "${made.size} tasks made")
-        return withTaskLines(text, lines, made)
+        if (proposals.isEmpty()) {
+            messages.show("Give the task a name first")
+            return false
+        }
+        val made = tasks.addProposed(proposals, proposals.indices.toList(), n.projectId, n)
+        if (made.isNotEmpty() && lines.singleOrNull()?.source == "") return true
+        messages.show(when (made.size) {
+            0 -> if (notes.getNote(id) != n) "The note changed. Try again" else "Already linked to this note"
+            1 -> "Task made: “${made.single().title}”"
+            else -> "${made.size} tasks made"
+        })
+        return made.isNotEmpty()
     }
 
     private fun what(n: Note) = if (n.isTemplate) "Template" else "Note"

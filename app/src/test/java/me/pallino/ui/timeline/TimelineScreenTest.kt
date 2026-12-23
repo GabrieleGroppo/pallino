@@ -50,6 +50,21 @@ class TimelineScreenTest {
     /** A tap on the tab of the bar at the bottom, already the one shown. */
     private fun timelineAgain() = rule.onNode(isSelectable() and hasText("Timeline")).performClick()
 
+    @Test fun aLongAnytimeListStartsCollapsedAndCanBeClosedAgain() {
+        val sample = TimelineSamples.state(day.atTime(11, 40))
+        val many = List(40) { sample.plan.anytime.first().copy(id = TaskId("any-$it"), title = "Errand $it") }
+        val state = sample.copy(plan = sample.plan.copy(anytime = many))
+        rule.setContent { PallinoTheme { TimelineScreen(state, {}, onNav = {}, workspace = menu) } }
+        rule.onNodeWithText("Errand 0").assertDoesNotExist()
+        rule.onNodeWithText("Write chapter 3").assertIsDisplayed()
+        rule.onNode(hasClickLabel("Expand") and hasText("Anytime")).performClick()
+        rule.onNodeWithText("Errand 0").assertIsDisplayed()
+        rule.onNodeWithText("Write chapter 3").assertIsNotDisplayed()
+        rule.onNode(hasClickLabel("Collapse") and hasText("Anytime")).performClick()
+        rule.onNodeWithText("Errand 0").assertDoesNotExist()
+        rule.onNodeWithText("Write chapter 3").assertIsDisplayed()
+    }
+
     @Test fun theDayReadsFromTheTopDown() {
         val actions = mutableListOf<TimelineAction>()
         rule.setContent { PallinoTheme { TimelineScreen(TimelineSamples.state(day.atTime(11, 40)), actions::add, onNav = {}, workspace = menu) } }
@@ -57,6 +72,7 @@ class TimelineScreenTest {
         rule.onNodeWithText("7 h 5 min planned").assertExists()
         rule.onNodeWithText("Wed 25 Nov", substring = true).assertDoesNotExist()
         rule.onNodeWithContentDescription("Show all spaces on Timeline").assertDoesNotExist()
+        rule.onNodeWithText("Anytime").performClick()
         // why each task with no time is today's
         rule.onNodeWithText("Overdue · Mon 23 Nov").assertExists()
         rule.onNodeWithText("Deadline today, 5:00 PM").assertExists()
@@ -130,6 +146,7 @@ class TimelineScreenTest {
         rule.onNodeWithContentDescription("Now, 11:40").assertExists()
         rule.onNodeWithText("14:30 – 16:30 · 2 h").assertExists()
         rule.onNodeWithText("16:00 – 17:30 · 1 h 30 min").assertExists() // an event's
+        rule.onNodeWithText("Anytime").performClick()
         rule.onNodeWithText("Deadline today, 17:00").assertExists()
         listOf("AM", "PM").forEach { rule.onAllNodesWithText(it, substring = true).assertCountEquals(0) }
     }

@@ -90,14 +90,8 @@ internal fun FormatBar(
     /** The templates, at the end of the bar ([templateOpen] while their choices are). */
     onTemplate: (() -> Unit)? = null,
     templateOpen: Boolean = false,
-    /**
-     * Tasks, in More (none where a note's lines can't be tasks, a template): a new one for the note on Add
-     * ([onNewTask]), one there is already ([onAttachTask]), the lines selected or the cursor's made tasks ([onTask]);
-     * each written where the cursor is.
-     */
+    /** Make linked tasks from the selected lines or the current line. */
     onTask: (() -> Unit)? = null,
-    onNewTask: (() -> Unit)? = null,
-    onAttachTask: (() -> Unit)? = null,
 ) {
     var open by remember { mutableStateOf<FormatList?>(null) }
     // not focusable, the lists don't get Back: it closes them here, before it leaves the note
@@ -127,10 +121,7 @@ internal fun FormatBar(
             Choice("Line", AppIcons.Rule, "---", run = run(FormatCommand.Block(FormatBlock.Rule))),
             Choice("Code block", AppIcons.CodeBlock, "```", run = run(FormatCommand.Block(FormatBlock.Code))),
         ) + listOfNotNull(
-            // the note's tasks, blocks of their own: a new one on Add first, one there is already, lines made tasks
-            onNewTask?.let { new -> Choice("New task", AppIcons.Plus, divided = true) { open = null; new() } },
-            onAttachTask?.let { attach -> Choice("Attach task", AppIcons.Link) { open = null; attach() } },
-            onTask?.let { task -> Choice("Make task", AppIcons.TaskCircle) { open = null; task() } },
+            onTask?.let { task -> Choice("Make task", AppIcons.TaskCircle, divided = true) { open = null; task() } },
         ) + listOfNotNull(
             onTags?.let { tags -> Choice("Tags", AppIcons.Tag, divided = true) { open = null; tags() } },
             onDate?.let { date -> Choice("Date", AppIcons.CalSmall, divided = onTags == null) { open = null; date() } },

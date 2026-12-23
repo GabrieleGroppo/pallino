@@ -1,6 +1,5 @@
 package me.pallino.ui.notes
 
-import me.pallino.ui.startWriting
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -56,7 +55,6 @@ class NoteSelectionScreenTest {
         val data = TestData()
         val note = data.store.addNote(Note(NoteId.new(), data.store.spaces.first().id, "Thesis", long))
         rule.setContent { Box(Modifier.fillMaxWidth().height(height)) { NoteDetailScreen(data, note.id, Toaster(), onBack = {}) } }
-        rule.startWriting()
         height = 520.dp
         rule.waitForIdle()
         // a tap on the first lines starts writing there

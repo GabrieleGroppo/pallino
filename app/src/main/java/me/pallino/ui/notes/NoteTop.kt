@@ -60,9 +60,19 @@ internal class NoteMenuItem(val label: String, val icon: ImageVector, val danger
 internal fun NoteTop(
     space: Space, projects: List<Project>, inProjects: List<Project>, archived: Boolean, locked: Boolean, menu: () -> List<NoteMenuItem>,
     onBack: () -> Unit, onProject: (ProjectId) -> Unit, onNewProject: () -> Unit, onLock: () -> Unit, onMenu: () -> Unit,
+    openTasks: Int, onTasks: (() -> Unit)?,
 ) = Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
     TopButton(AppIcons.Back, "Back", onBack)
     Box(Modifier.weight(1f)) { NoteProjects(space, projects, inProjects, archived, onProject, onNewProject) }
+    if (onTasks != null) Row(
+        Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(16.dp)).clickable(role = Role.Button, onClick = onTasks)
+            .semantics { contentDescription = "Linked tasks"; stateDescription = "$openTasks open" }
+            .padding(horizontal = 10.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Icon(AppIcons.TaskCircle, null, tint = space.ink, modifier = Modifier.size(20.dp))
+        Text(openTasks.toString(), color = space.ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+    }
     TopButton(if (locked) AppIcons.Lock else AppIcons.Unlock, "Locked", onLock, on = locked, state = if (locked) "On" else "Off")
     Box {
         var open by remember { mutableStateOf(false) }

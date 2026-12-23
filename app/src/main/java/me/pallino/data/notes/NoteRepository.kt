@@ -2,7 +2,6 @@ package me.pallino.data.notes
 
 import me.pallino.data.Note
 import me.pallino.data.NoteId
-import me.pallino.data.TaskId
 import me.pallino.data.NoteType
 import me.pallino.data.ProjectId
 import me.pallino.data.SpaceId
@@ -92,10 +91,4 @@ interface NoteRepository {
 
     /** Ticks or unticks the to-do on [line] of a note's text; in a list, a ticked item goes to the bottom. */
     suspend fun toggleTodo(id: NoteId, line: Int)
-
-    /**
-     * Writes the block of [task] in note [id], on the line of place [at] of its text (that line when it is empty, else
-     * under it); the task, made for the note on Add, belongs to it and takes its tags too.
-     */
-    suspend fun addTaskBlock(id: NoteId, at: Int, task: TaskId)
 }

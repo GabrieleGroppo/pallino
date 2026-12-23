@@ -10,6 +10,7 @@ import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -45,13 +46,12 @@ const val LOCK = "Locked"
 
 private fun ComposeTestRule.locked(on: Boolean) = onAllNodes(hasContentDescription(LOCK) and hasStateDescription(if (on) "On" else "Off")).fetchSemanticsNodes().isNotEmpty()
 
-/** Writing a note from where the cursor was left: locked first if it is open, then unlocked. */
+/** Unlock if needed, then explicitly focus the text at the saved cursor. */
 fun ComposeTestRule.startWriting() {
-    if (locked(on = false)) onNodeWithContentDescription(LOCK).performClick()
-    onNodeWithContentDescription(LOCK).performClick()
+    if (locked(on = true)) onNodeWithContentDescription(LOCK).performClick()
+    onNodeWithContentDescription("Note").performSemanticsAction(SemanticsActions.RequestFocus)
 }
 
-/** The note locked: only read, its preview. */
 fun ComposeTestRule.lockNote() {
     if (locked(on = false)) onNodeWithContentDescription(LOCK).performClick()
 }
