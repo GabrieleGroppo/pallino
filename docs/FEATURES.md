@@ -99,7 +99,9 @@ cosa manca è in [BACKLOG.md](BACKLOG.md) e [BETA.md](BETA.md).
   tabelle, citazioni e schede. I prezzi restano testo: il `$` che apre non ha spazi dopo né lettere o cifre prima, quello
   che chiude non ha spazi prima né lettere o cifre dopo (`da $5 a $10`, `US$5`, `$HOME/$USER`); `\$` è sempre un dollaro,
   e serve quando sulla stessa riga capita `$10 e 5$`. Quello che c'è dentro non conta come tag, to-do, titolo o task, un
-  blocco non chiuso resta testo e una formula che non si può disegnare si vede com'è scritta.
+  blocco non chiuso resta testo e una formula che non si può disegnare si vede com'è scritta. Tutto quello che c'è tra
+  due righe `$$` è formula, anche finché è vuoto; mentre la si scrive sta su uno sfondo, `$$` compresi, e quando il cursore
+  esce al suo posto c'è la formula disegnata.
   **Diagrammi** come su GitHub e Obsidian: un blocco ```` ```mermaid ```` (flowchart, sequence, class, state, ER,
   gantt, pie, mindmap e gli altri tipi di [Mermaid](https://mermaid.js.org)) in anteprima è il diagramma, nei colori
   dello spazio, al centro della pagina; un tocco lo apre a schermo intero, dove si ingrandisce. Lo disegna Mermaid
@@ -125,19 +127,26 @@ cosa manca è in [BACKLOG.md](BACKLOG.md) e [BETA.md](BETA.md).
   `![](img/<impronta>.webp)` su una riga sua dove c'è il cursore, come sul web. Il file, ridotto a 2048 px e senza i dati della fotocamera, sta
   nell'app con il nome dato dall'impronta SHA-256: la stessa foto in due note è un file solo. Da sola su una riga è un
   blocco a tutta larghezza, con le parole tra le parentesi quadre sotto come didascalia (`![Al mare](img/…)`); un tocco
-  la apre a schermo intero, dove si ingrandisce. Nella scheda se ne vede la miniatura. Un'immagine dal web
+  la apre a schermo intero, dove si ingrandisce. Mentre si scrive un tocco invece la seleziona: le maniglie ai lati la
+  stringono e la allargano (dal 20 al 100% della pagina, sempre al centro) e al posto della barra della formattazione ci
+  sono la larghezza con − e +, *Full width*, *Caption*, *Open the picture* e *Delete the picture* (con **Undo**).
+  Backspace accanto a un'immagine la seleziona, un altro la elimina. La larghezza è un commento dopo l'immagine, lo
+  stesso del web: `![](img/…) <!-- pallino: width=38% -->`; a tutta larghezza non c'è. Anche su Add. Nella scheda se ne vede la miniatura. Un'immagine dal web
   (`![](https://…)`) resta un link da toccare: aprire una nota non chiede niente alla rete. Esportata, una nota con
   immagini diventa uno zip con il `.md` (o `.pallino`) e la cartella `img/`, che le altre app leggono; così anche
   "Export all notes" e il backup (`backup.json` e `img/`), che si importano di nuovo con le loro immagini. Un'immagine
   che nessuna nota e nessuna voce del cestino mostra più si cancella dopo qualche giorno. Il backup di Android sul
   cloud non porta le immagini (25 MB di limite); il passaggio diretto a un altro telefono sì. Con Invio su un elemento
   di lista non vuoto
-  la riga successiva riparte con lo stesso prefisso; su un elemento vuoto la lista si chiude.
+  la riga successiva riparte con lo stesso prefisso; su un elemento vuoto la lista si chiude. Gli elenchi numerati si
+  rinumerano da soli quando un elemento si aggiunge, si sposta o si toglie.
+  **`/`** all'inizio di una riga o dopo uno spazio apre l'elenco dei blocchi (titoli, elenchi, to-do, citazione, callout,
+  tabella, codice, formula, linea, immagine, data), che si filtra scrivendo; in codice e formule `/` è solo `/`.
   Una nota non ha titolo sopra il testo: è il suo testo (vedi **Notes**). Scrivendo una nota, sopra la tastiera c'è la
   **barra della formattazione**, la stessa del web, con **Preview** alla sua fine: il titolo (*Heading 1–3*, *Text*),
-  il to-do, gli elenchi (puntato, numerato, *Indent* e *Outdent* di due spazi), grassetto e corsivo,
-  evidenziato/sottolineato/barrato/codice, link, tabella, **Picture**, il testo da una foto e **⋯** con citazione,
-  callout, blocco di codice, formula, linea, *Undo* e *Redo*. Scrive il Markdown che si scriverebbe a mano (nei menu
+  gli elenchi (puntato, numerato, to-do, *Further in* e *Further out* di due spazi), grassetto e corsivo,
+  evidenziato/sottolineato/barrato/codice, link, **Picture**, il testo da una foto e **⋯** con tabella, citazione,
+  callout, blocco di codice, formula, linea, le task, *Undo* e *Redo*. Scrive il Markdown che si scriverebbe a mano (nei menu
   c'è accanto, ma non le scorciatoie da tastiera del web): sulle parole selezionate o su quella del cursore, e di
   nuovo lo toglie; il titolo e gli elenchi valgono per tutte le righe selezionate. Si accende quello in cui è il
   cursore. La tastiera resta aperta, anche con un menu aperto (Indietro lo chiude), e la barra scorre di lato quando
@@ -277,7 +286,7 @@ del genitore, con un'importanza vicina alla sua. Le to-do delle note non diventa
 
 **Note ↔ task** (collegamento a senso unico): ogni nota ha un UUID e una task può appartenere a una
 nota. Dalla pagina della task: *Attach to a note* (elenco delle note dello spazio), *Change*, *Remove*.
-Dalla nota, nel menu ✦ **AI**: **Extract tasks** mostra proposte selezionabili e modificabili prima di creare qualsiasi task.
+Dalla nota, nel menu **⋯**: **Extract tasks** mostra proposte selezionabili e modificabili prima di creare qualsiasi task.
 In **Profile → AI** una sola scelta vale per tutto ciò che fa l'AI (Extract, Tidy, il testo delle foto): **Off**
 (predefinita: Extract usa le regole, cioè to-do aperte, righe con data/priorità, elementi aperti delle liste; Tidy non
 c'è; le foto si leggono sul telefono), **Local** (sul telefono, con il modello scelto) o **Cloud** (Google AI Studio o
@@ -377,10 +386,10 @@ fallisce; gli emulatori usano CPU per evitare problemi dei driver grafici virtua
 nativamente, senza sequenze di bitmap né ricomposizione Compose a ogni fotogramma. L'animazione si ferma
 quando termina l'attesa o l'app passa in secondo piano e rispetta la disattivazione delle animazioni di Android.
 Qualità, memoria e tempi dei due modelli sul Pixel 10a restano da misurare su hardware reale.
-Il pulsante **N tasks** apre Tasks filtrata sulla nota. Le to-do della nota restano testo: non si
+La voce **N tasks** del menu **⋯** apre Tasks filtrata sulla nota. Le to-do della nota restano testo: non si
 sincronizzano con le task.
 
-**Note simili e unione**: nella pagina della nota, il menu ✦ **AI** (con *Extract tasks*) ha *Merge…* con quante sono
+**Note simili e unione**: nella pagina della nota, il menu **⋯** (con *Extract tasks*) ha *Merge…* con quante sono
 le note dello stesso spazio che si somigliano (coseno tra vettori di parole + tag in comune: un sostituto offline degli
 embedding); senza, *Merge* è spento con *No similar notes*. *Merge…* apre un foglio che le elenca tutte, dalla più
 simile, con l'inizio del testo, quando sono state fatte (*Created today, 2:07 PM*; le note di prima della build con
@@ -502,12 +511,10 @@ vede in trasparenza quello che darebbe). Un `#tag` nel nome conta come uno nel t
 con i suoi `#tag`; lasciato vuoto si vede in trasparenza quello preso dagli elementi, che li segue. Le schede, le righe e
 la stampa lo mostrano, il Markdown esportato quando è scritto e non preso dagli elementi; per una lista il titolo è il nome, quindi nel suo menu non c'è Rename. Il dettaglio permette di spuntare i to-do,
 modificare (Edit ↔ Preview), archiviare ed eliminare: in alto il lucchetto e il menu ⋯, che comincia con *Archive*
-(*Unarchive*) e ha gli export e *Delete*. Sotto il testo c'è una sola riga, così il testo ha quasi tutta la
-pagina: a sinistra il progetto (un chip con il suo menu, se lo spazio ha progetti), il menu ✦ *AI* (*Extract tasks* e
-*Merge*) e *N tasks* (e per una lista *Clear done*), chip che scorrono di lato quando non ci stanno; a destra, fermo,
-Edit ↔ Preview, solo icona (matita, occhio). In Edit, con la tastiera aperta, quello che si tocca scrivendo sale in una
-riga sua, sopra quella in fondo: *AI* e *N tasks* per una nota, lo stile e i rientri per una lista (le cui azioni
-restano in fondo, dopo il progetto). I tag restano nel testo.
+(*Unarchive*) e ha gli export e *Delete*. In alto, accanto alla freccia indietro, c'è
+il progetto (o lo spazio, se non ne ha uno), che si tocca per cambiarlo. Sotto il testo non c'è niente: quando non si
+scrive e niente è selezionato la nota ha tutto lo schermo. *Extract tasks*, *Merge* e *N tasks* sono nel menu ⋯; con la
+tastiera aperta compare la barra della formattazione, con un'immagine selezionata la sua. I tag restano nel testo.
 **Si riprende da dove si era**: Pallino ricorda dove era il cursore in ogni nota (in una lista, l'elemento e il punto in
 esso), anche dopo aver chiuso l'app. *Edit* lo rimette lì, con la tastiera; *Preview*, e la nota riaperta, ripartono
 dal suo blocco, a un terzo della pagina (verso la fine della nota, dove la fine del testo lo lascia). Le posizioni
@@ -565,7 +572,7 @@ alto a destra in Notes → **Archive** (accanto, quante note ci sono): le note a
 della scatola sulla scheda; la ✕ (o Indietro) torna a Notes, e una nota aperta da lì torna all'archivio. Nella sua pagina
 una nota archiviata dice "Archived" accanto allo spazio e si modifica come le altre; *Unarchive* la riporta in Notes. Una
 nota archiviata resta com'era: task collegate, progetto, tag. La ricerca la trova ancora, dopo le altre; *Attach to a note* non la propone (se la task è già sua sì);
-tra le note da unire (*Merge*, nel menu *AI*) compare con "archived". Archiviata resta nel database (v12), nei backup e nel cestino, se la si
+tra le note da unire (*Merge*, nel menu **⋯**) compare con "archived". Archiviata resta nel database (v12), nei backup e nel cestino, se la si
 elimina; un backup di prima non ha note archiviate.
 
 **Cestino**: quello che si elimina (una task, con o senza le sottotask, una nota, un progetto, uno spazio, una task
@@ -730,7 +737,7 @@ ridotti all'alfabeto latino, al greco e ai simboli comuni (il resto lo disegna i
 note scendono di un gradino alla volta sotto il titolo: `#` 23, `##` 20, `###` 18, da `####` in giù come il testo ma
 in seminegretto e un po' più chiari, con più spazio sopra i più grandi.
 
-**Callout colorati**: ogni tipo ha il suo colore e la sua icona, con un bordo a sinistra: blu per Note e Info, verde
+**Callout colorati**, anche mentre si scrive: ogni tipo ha il suo colore e la sua icona, con un bordo a sinistra: blu per Note e Info, verde
 per Tip e Success, viola per Important ed Example, ambra per Warning e Question, rosso per Caution, Danger ed Error,
 turchese per Summary, grigio per Quote; un tipo sconosciuto è come Note. Come `==evidenziato==`, il riquadro ha un
 colore pieno (chiaro col testo scuro, o scuro col testo chiaro nel tema scuro), così si legge sul colore di ogni spazio.

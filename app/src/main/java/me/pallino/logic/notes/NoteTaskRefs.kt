@@ -173,24 +173,29 @@ fun withTaskBlockAt(body: String, at: Int, id: TaskId, title: String): Pair<Stri
 }
 
 /**
- * Where the cursor goes from place [at] of [text] when that is on a task's line, which is drawn whole and has nothing
- * written in it: to the end of the line over it, when it was at the line's start and that line is words; else to the
- * start of the first line under it that isn't a task, a new empty one when the text ends there. The text (with that
- * line) and the place; null when [at] isn't on a task's line.
+ * Where the cursor goes from place [at] of [text] when that is on a task's line, or a picture's, which is drawn whole
+ * and has nothing written in it: to the end of the line over it, when it was at the line's start and that line is words; else to the
+ * start of the first line under it that is neither, a new empty one when the text ends there. The text (with that
+ * line) and the place; null when [at] isn't on such a line.
  */
 fun caretOffTaskLines(text: String, at: Int): Pair<String, Int>? {
     val a = at.coerceIn(0, text.length)
     fun startOf(i: Int) = text.lastIndexOf('\n', i - 1) + 1
     fun endOf(i: Int) = text.indexOf('\n', i).let { if (it < 0) text.length else it }
+    fun whole(from: Int, to: Int): Boolean {
+        val line = text.substring(from, to)
+        // in a code block a picture's line is code
+        return taskRefOf(line) != null || imageLineRe.matches(line) && LiveMarkdown.lineOf(text, from) !in fencedLines(text, openEnded = true)
+    }
     val start = startOf(a)
     var end = endOf(a)
-    if (taskRefOf(text.substring(start, end)) == null) return null
-    if (a == start && start > 0 && taskRefOf(text.substring(startOf(start - 1), start - 1)) == null) return text to start - 1
+    if (!whole(start, end)) return null
+    if (a == start && start > 0 && !whole(startOf(start - 1), start - 1)) return text to start - 1
     while (true) {
         if (end == text.length) return text + "\n" to text.length + 1
         val next = end + 1
         val nextEnd = endOf(next)
-        if (taskRefOf(text.substring(next, nextEnd)) == null) return text to next
+        if (!whole(next, nextEnd)) return text to next
         end = nextEnd
     }
 }

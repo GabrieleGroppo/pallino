@@ -67,7 +67,9 @@ private fun StringBuilder.appendBlock(b: Block, refs: References, diagrams: Map<
             append("</table>")
         }
         BlockKind.Image -> {
-            append("<figure><img src=\"").append(esc(b.marker)).append("\" alt=\"").append(esc(b.text)).append("\">")
+            append("<figure><img src=\"").append(esc(b.marker)).append("\" alt=\"").append(esc(b.text)).append("\"")
+            if (b.width < 100) append(" style=\"width:").append(b.width).append("%\"")
+            append(">")
             if (b.text.isNotBlank()) append("<figcaption>").append(esc(b.text)).append("</figcaption>")
             append("</figure>")
         }
