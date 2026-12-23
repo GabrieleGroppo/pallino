@@ -36,14 +36,14 @@ devices and people, on our server or on your own. It is in beta (`0.x` versions)
 > [!NOTE]
 > The self-hostable Pallino Cloud server will be released as open source in the coming weeks.
 
-| Add | Tasks | Focus | Timeline |
+| One line | Tasks | Timeline | Notes |
 |---|---|---|---|
-| ![Add reads day, time, priority, tag, project and duration as you type](docs/preview/1_add.png) | ![Tasks from every space, by day, with subtasks](docs/preview/2_tasks.png) | ![Focus ranks your tasks and says why](docs/preview/3_focus.png) | ![The week and the day's tasks](docs/preview/4_timeline.png) |
-| **Notes** | **A note** | **Home** | **Folders** |
-| ![Notes as folders, with the ones written last](docs/preview/5_notes.png) | ![A note with a checklist and formatted text](docs/preview/6_note.png) | ![Home: what is overdue, today and coming up](docs/preview/7_home.png) | ![The path pulled down: every folder, to go to one](docs/preview/8_folders.png) |
+| ![The line at the bottom reads day, time, priority and project as you type](docs/preview/1_line.png) | ![Tasks from every space, by day](docs/preview/2_tasks.png) | ![The week and the day's tasks at their hours](docs/preview/3_timeline.png) | ![Notes, the last written first](docs/preview/4_notes.png) |
+| **A note** | **Filters** | **Spaces** | **A task** |
+| ![A note with a checklist, in its project](docs/preview/5_note.png) | ![Filters from the bottom, with one kept under a name](docs/preview/6_filters.png) | ![The spaces, over the button beside the line](docs/preview/7_spaces.png) | ![A task open: the line it could be written in, with its day, person and priority a tap away](docs/preview/8_task.png) |
 
-Pallino 0.30.0 on a Pixel 10a emulator (Android 17), light **Material You** theme, with the sample data in
-[`demo/pallino-demo.json`](demo/pallino-demo.json).
+Pallino 0.31.0, light **Pallino** theme, with made-up data, as the app's own tests draw it. To try it with some data,
+import [`demo/pallino-demo.json`](demo/pallino-demo.json).
 
 ## What it does
 
