@@ -74,6 +74,7 @@ import me.pallino.data.attachments.AttachmentRepository
 import me.pallino.data.Task
 import me.pallino.data.TaskId
 import me.pallino.logic.TaskParse
+import me.pallino.logic.autoTitle
 import me.pallino.logic.plainText
 import me.pallino.logic.notes.taskLinesIn
 import me.pallino.logic.notes.TaskLine
@@ -173,6 +174,8 @@ class NoteViewModel(
     private val modes: NoteModeRepository? = null,
     /** The app's clock: "friday" in a line made a task is from today. */
     private val clock: Clock = Clock.systemDefaultZone(),
+    /** Made just now to be written: left with nothing in it, it was never there. */
+    private val isNew: Boolean = false,
 ) : ViewModel() {
     private data class Review(
         val source: Note? = null, val proposals: List<Proposed>? = null,
@@ -421,8 +424,18 @@ class NoteViewModel(
 
     /** Closing, the page leaves no draft behind: it is saved in the app's scope, which outlives it. */
     override fun onCleared() {
-        if (draft.value != null) appScope.launch { saveDraft() }
+        if (draft.value != null || isNew) appScope.launch {
+            saveDraft()
+            if (isNew) dropIfEmpty()
+        }
         cursorMoved.value?.let { at -> appScope.launch { keepCursor(at) } }
+    }
+
+    /** Gone for good, not to the trash, when it has no text, no name of its own and no task. */
+    private suspend fun dropIfEmpty() {
+        val n = notes.getNote(id) ?: return
+        if (n.body.isNotBlank() || n.isTemplate || n.title != autoTitle("") || tasks.getTasks().any { it.noteId == id }) return
+        notes.delete(id)?.let { trash.forget(it) }
     }
 
     fun dismissExtraction() {
@@ -488,13 +501,13 @@ class NoteViewModel(
 
     companion object {
         /** [compute]: where the text is read (the title it gives, its tags). */
-        fun factory(container: AppContainer, id: NoteId, compute: CoroutineDispatcher = Dispatchers.Default) = viewModelFactory {
+        fun factory(container: AppContainer, id: NoteId, compute: CoroutineDispatcher = Dispatchers.Default, isNew: Boolean = false) = viewModelFactory {
             initializer {
                 NoteViewModel(
                     id, container.notes, container.tasks, container.spaces, container.projects, container.settings,
                     container.trash,
                     container.messages, container.appScope, container.extractNoteTasks, compute, container.attachments, container.blobs,
-                    container.readPhotoText, container.noteCursors, container.noteModes, container.clock,
+                    container.readPhotoText, container.noteCursors, container.noteModes, container.clock, isNew,
                 )
             }
         }

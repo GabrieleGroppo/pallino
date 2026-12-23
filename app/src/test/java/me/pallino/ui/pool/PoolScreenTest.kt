@@ -355,7 +355,7 @@ class PoolScreenTest {
         line.assertIsDisplayed()
     }
 
-    private val noteLine get() = rule.onNodeWithContentDescription("Write a note, or find one")
+    private val noteLine get() = rule.onNodeWithContentDescription("Find a note or a task")
     private fun shows(text: String) = until { rule.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty() }
 
     @Test fun theNotesAreAtTheRightFromAnywhereAlsoFromATask() {
@@ -416,18 +416,18 @@ class PoolScreenTest {
         shot("search-note")
         rule.onNodeWithContentDescription("Clear").performClick()
         shows("3 notes")
+        // what is on that line is only looked for
         noteLine.performTextInput(phrase)
-        shows("#Thesis · University")
-        shot("input-note")
+        until { model.uiState.value.reading?.text == phrase }
+        rule.onAllNodesWithContentDescription("Add task").assertCountEquals(0)
         noteLine.performImeAction()
-        shows("4 notes")
-        val created = s.notes.notes.value.first()
-        assertEquals("Call Ada today", created.body)
-        assertEquals(s.thesis.id, created.projectId)
+        rule.waitForIdle()
+        assertEquals(3, s.notes.notes.value.size)
+        assertEquals(1, s.tasks.tasks.value.count { it.title == "Call Ada" })
         shot("saved-note")
     }
 
-    @Test fun onTheNotesTheSameLineWritesAndFindsThem() {
+    @Test fun onTheNotesTheLineFindsAndAButtonMakesOne() {
         val s = PoolSample()
         show(s)
         swipe(right = false)
@@ -440,14 +440,10 @@ class PoolScreenTest {
         shot("18-notes-finding")
         rule.onNodeWithContentDescription("Clear").performClick()
         shows("3 notes")
-        noteLine.performTextInput("Ask about the cover tomorrow #thesis")
-        shows("#Thesis · University")
-        shot("18-notes-writing")
-        noteLine.performImeAction()
-        until { s.notes.notes.value.any { it.body == "Ask about the cover tomorrow" } }
-        shows("4 notes")
-        assertEquals(s.thesis.id, s.notes.notes.value.first().projectId)
-        assertTrue(s.tasks.tasks.value.none { "cover" in it.title })
+        rule.onNodeWithContentDescription("New note").performClick()
+        until { notes.isNotEmpty() }
+        assertEquals("", s.notes.notes.value.first { it.id == notes.single() }.body)
+        shot("18-notes-new")
         // back on the tasks, it writes tasks
         swipe(right = true)
         line.assertIsDisplayed()
@@ -481,11 +477,40 @@ class PoolScreenTest {
         assertEquals(s.dinner.id, s.task("Buy candles").projectId)
     }
 
+    @Test fun whatIsLookedForAmongTheTasksIsFoundInTheNotesTooAndBack() {
+        show(PoolSample())
+        write("boiler")
+        until { rule.onAllNodesWithText("Look at 1 note").fetchSemanticsNodes().isNotEmpty() }
+        shot("32-look-at-notes")
+        rule.onNodeWithText("Look at 1 note").performClick()
+        until { rule.onAllNodesWithText("Look at 1 task").fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithText("The plumber's number is on the boiler itself.").assertIsDisplayed()
+        shot("33-look-at-tasks")
+        rule.onNodeWithText("Look at 1 task").performClick()
+        until { rule.onAllNodesWithText("Look at 1 note").fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithText("Call the plumber about the boiler").assertIsDisplayed()
+    }
+
+    @Test fun aLongLineCanBeANoteInstead() {
+        val s = PoolSample()
+        show(s)
+        val long = "The cover could have the river on it, and the bridge, " + "with the old town behind ".repeat(4).trim()
+        write("Ideas for the cover")
+        rule.onAllNodesWithText("Looks like a note").assertCountEquals(0)
+        line.performTextReplacement(long)
+        until { rule.onAllNodesWithText("Looks like a note").fetchSemanticsNodes().isNotEmpty() }
+        shot("31-looks-like-a-note")
+        rule.onNodeWithText("Looks like a note").performClick()
+        until { notes.isNotEmpty() }
+        assertEquals(long, s.notes.notes.value.first { it.id == notes.single() }.body)
+        assertEquals("", model.draft.line.text)
+    }
+
     @Test fun whatIsWrittenIsLookedForToo() {
         show(PoolSample())
         write("boiler")
         until { model.uiState.value.reading?.finding?.tasks?.isNotEmpty() == true }
-        rule.onAllNodesWithText("Boiler").assertCountEquals(0) // a note's: they are in Notes only
+        until { rule.onAllNodesWithText("Look at 1 note").fetchSemanticsNodes().isNotEmpty() }
         rule.onNodeWithText("Call the plumber about the boiler").assertIsDisplayed()
         shot("6-finding")
         rule.onNodeWithContentDescription("Clear").performClick()

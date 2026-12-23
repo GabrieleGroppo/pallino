@@ -472,7 +472,8 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
             when (s) {
                 Screen.Pool -> PoolRoute(
                     poolModel, poolNotesModel, toaster, writeNow = writeOnPool, onWriting = { writeOnPool = false },
-                    onOpenTask = { openTaskFrom(Screen.Pool, it) }, onOpenNote = { openNoteFrom(Screen.Pool, it) }, onGo = ::go, onFocus = { screen = Screen.Focus }, pages = poolPages,
+                    onOpenTask = { openTaskFrom(Screen.Pool, it) }, onOpenNote = { openNoteFrom(Screen.Pool, it) }, onGo = ::go, onFocus = { screen = Screen.Focus },
+                    onWriteNote = { openNoteFrom(Screen.Pool, it, edit = true) }, pages = poolPages,
                 ) { beside ->
                     TimelineRoute(timelineModel, onNav = ::nav, onOpenTask = { openTaskFrom(Screen.Pool, it) }, workspace = workspace(), beside = beside)
                 }
@@ -571,7 +572,7 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
                     },
                 )
                 Screen.Note -> NoteRoute(
-                    factory = NoteViewModel.factory(container, openNote),
+                    factory = NoteViewModel.factory(container, openNote, isNew = noteStartEditing),
                     noteId = openNote,
                     toaster = toaster,
                     history = if (versionsAvailable) NoteHistoryViewModel.factory(container, openNote) else null,
