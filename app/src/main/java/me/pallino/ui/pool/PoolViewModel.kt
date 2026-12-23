@@ -16,6 +16,7 @@ import me.pallino.data.SpaceId
 import me.pallino.data.SwipeAction
 import me.pallino.data.Task
 import me.pallino.data.TaskId
+import me.pallino.data.settings.TaskGrouping
 import me.pallino.logic.isYours
 import me.pallino.data.notes.NoteRepository
 import me.pallino.data.projects.AddProjectResult
@@ -43,11 +44,11 @@ import me.pallino.logic.pool.PoolStats
 import me.pallino.logic.pool.PoolSuggestion
 import me.pallino.logic.pool.PoolTag
 import me.pallino.logic.pool.PoolTarget
-import me.pallino.logic.pool.PoolTime
 import me.pallino.logic.pool.changed
 import me.pallino.logic.pool.lineOf
 import me.pallino.logic.pool.plainDayWord
-import me.pallino.logic.pool.poolSections
+import me.pallino.logic.pool.groupingsIn
+import me.pallino.logic.pool.sections
 import me.pallino.logic.pool.stats
 import me.pallino.logic.pool.suggestionsFor
 import me.pallino.logic.pool.tagKey
@@ -101,6 +102,9 @@ data class PoolUiState(
     /** The tags to choose from here, the ones with most to do first. */
     val tags: List<PoolTag> = emptyList(),
     val sections: List<PoolSection> = emptyList(),
+    /** What the list is divided by, and what else it can be here. */
+    val grouping: TaskGrouping = TaskGrouping.Default,
+    val groupings: List<TaskGrouping> = emptyList(),
     /** The tasks done are listed too, under their header. */
     val showDone: Boolean = false,
     /** What each task is under, after its "#". */
@@ -141,6 +145,7 @@ sealed interface PoolAction {
     data class Heard(val texts: List<String>) : PoolAction
 
     data class Went(val place: PoolPlace) : PoolAction
+    data class GroupedBy(val grouping: TaskGrouping) : PoolAction
     data object DoneShown : PoolAction
     data class Toggled(val id: TaskId) : PoolAction
     /** A task and what is under it, done together. */
@@ -171,7 +176,7 @@ class PoolViewModel(
     private val notes: NoteRepository,
     spaces: SpaceRepository,
     private val projects: ProjectRepository,
-    settings: SettingsRepository,
+    private val settings: SettingsRepository,
     today: TodayRepository,
     private val trash: TrashRepository,
     private val messages: Messages,
@@ -231,9 +236,12 @@ class PoolViewModel(
     private fun shownOf(d: Data, at: PoolPlace): PoolUiState {
         val pool = d.pool
         val tag = pool.tag(at.tag)
+        val groupings = pool.groupingsIn(at)
+        // the one chosen says nothing here: a project has no projects in it
+        val grouping = d.prefs.grouping.takeIf { it in groupings } ?: TaskGrouping.Default
         return PoolUiState(
             isLoading = false, place = at, spaces = pool.spaces, tag = tag, tags = pool.tagsIn(at),
-            sections = poolSections(pool.tasksIn(at), d.today),
+            sections = pool.sections(at, grouping, d.today), grouping = grouping, groupings = groupings,
             names = buildMap { pool.tasks.forEach { t -> pool.nameOf(t)?.let { put(t.id, projectSlug(it)) } } },
             progress = pool.tasks.filter { it.parentId != null }.groupBy { it.parentId!! }.mapValues { (_, l) -> l.count { it.done } to l.size },
             isNew = pool.tasks.isEmpty(), swipeLeft = d.prefs.swipeLeft, capture = d.capture, initials = d.prefs.initials, today = d.today,
@@ -267,6 +275,7 @@ class PoolViewModel(
             is PoolAction.LineSpacePicked -> page.value = page.value.copy(picked = action.space)
             is PoolAction.Heard -> change { d -> addAll(d, action.texts) }
             is PoolAction.Went -> go(action.place)
+            is PoolAction.GroupedBy -> viewModelScope.launch { settings.setTaskGrouping(action.grouping) }
             PoolAction.DoneShown -> page.value = page.value.copy(showDone = !page.value.showDone)
             PoolAction.AddedShown -> page.value = page.value.copy(added = null)
             is PoolAction.Toggled -> tick(action.id, tree = false)
@@ -471,4 +480,4 @@ class PoolViewModel(
 }
 
 /** The tasks done, counted apart: they are listed only when asked for. */
-val PoolUiState.done: Int get() = sections.firstOrNull { it.time == PoolTime.Done }?.tasks?.size ?: 0
+val PoolUiState.done: Int get() = sections.firstOrNull { it.isDone }?.tasks?.size ?: 0

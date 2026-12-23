@@ -47,6 +47,8 @@ data class TasksPreferences(
     val spaceDots: Boolean = false,
     /** The eye on Timeline shows all spaces, keeping the shared selection for the other tabs. */
     val timelineShowAll: Boolean = false,
+    /** What the list of every task is divided by. */
+    val grouping: TaskGrouping = TaskGrouping.Default,
 )
 
 /** What Add needs: the space being written to ([currentSpace]), the quick toggles shown, the language of dictation and who the user is. */
@@ -92,6 +94,9 @@ interface SettingsRepository {
     fun observeTasksPreferences(): Flow<TasksPreferences>
 
     suspend fun setTaskFilters(filters: TaskFilters)
+
+    /** Divides the list of every task by [grouping], now and from here on. */
+    suspend fun setTaskGrouping(grouping: TaskGrouping)
 
     suspend fun setTimelineShowAll(enabled: Boolean)
 

@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.sp
 import me.pallino.data.ME
 import me.pallino.data.Space
 import me.pallino.data.Task
+import me.pallino.logic.pool.PoolGroup
 import me.pallino.logic.pool.placeOf
 import me.pallino.logic.prioLabel
 import me.pallino.logic.prioMarks
@@ -100,6 +101,8 @@ internal fun PoolRow(
     /** The words looked for, to mark in the title. */
     words: List<String> = emptyList(),
     late: Boolean = false,
+    /** What the section it is in says already, which the row doesn't again. */
+    under: PoolGroup? = null,
 ) {
     val quiet = Ink.Muted
     Row(Modifier.fillMaxWidth().clickable(onClickLabel = "Open", onClick = onOpen).padding(start = 6.dp)) {
@@ -115,15 +118,15 @@ internal fun PoolRow(
                 },
             ) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(9.dp), itemVerticalAlignment = Alignment.CenterVertically) {
-                    if (task.prio < 4 && !task.done) Text(
+                    if (task.prio < 4 && !task.done && under !is PoolGroup.Urgency) Text(
                         prioMarks(task.prio), color = Ink.Danger, fontSize = 14.sp, fontWeight = FontWeight.Bold, modifier = Modifier.semantics { contentDescription = prioLabel(task.prio) },
                     )
                     if (progress != null) Text("${progress.first}/${progress.second}", color = quiet, fontSize = 13.sp, modifier = Modifier.semantics { contentDescription = "${progress.first} of ${progress.second} subtasks done" })
                     task.recurrence?.let { Icon(AppIcons.Repeat, it.label, tint = quiet, modifier = Modifier.size(14.dp)) }
                     if (time.isNotEmpty()) Text(time, color = if (late) Ink.Danger else quiet, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1)
-                    if (name != null) Text("#$name", color = if (task.done) Ink.Faint else space.ink, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (name != null && under !is PoolGroup.Of) Text("#$name", color = if (task.done) Ink.Faint else space.ink, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     // yours is what a task is unless it says otherwise
-                    if (task.who.isNotEmpty() && task.who != ME) Face(task.who, 24.dp)
+                    if (task.who.isNotEmpty() && task.who != ME && under !is PoolGroup.For) Face(task.who, 24.dp)
                 }
             }
             Box(Modifier.fillMaxWidth().height(1.dp).background(Ink.Line))

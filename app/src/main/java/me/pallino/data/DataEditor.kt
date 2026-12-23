@@ -5,6 +5,7 @@ import me.pallino.data.settings.HomeSection
 import me.pallino.data.settings.HomeShortcut
 import me.pallino.data.ai.AiStep
 import me.pallino.data.projects.MAX_PROJECTS
+import me.pallino.data.settings.TaskGrouping
 import me.pallino.data.spaces.MAX_PEOPLE
 import me.pallino.data.ai.LocalModel
 import me.pallino.data.ai.AiMode
@@ -318,6 +319,16 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
         set(v) {
             timelineShowAllState = v
             persistence?.setSetting("timelineShowAll", v.toString())
+        }
+
+    private var taskGroupingState = TaskGrouping.Default
+
+    /** What the list of every task is divided by. */
+    var taskGrouping: TaskGrouping
+        get() = taskGroupingState
+        set(v) {
+            taskGroupingState = v
+            persistence?.setSetting("taskGrouping", v.key)
         }
 
     private var homeSectionsState: List<HomeSection> = HomeSection.Default
@@ -697,6 +708,7 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
         themeState = ThemeMode.entries.firstOrNull { it.name.equals(get("theme"), ignoreCase = true) } ?: ThemeMode.System
         notesLayoutState = NotesLayout.read(get("notesLayout"))
         timelineShowAllState = get("timelineShowAll") == "true"
+        taskGroupingState = TaskGrouping.read(get("taskGrouping"))
         timelineCalendarsState = readCalendars(get("timelineCalendars"))
         homeSectionsState = HomeSection.read(get("homeSections"))
         homeShortcutsState = HomeShortcut.read(get("homeShortcuts"))
@@ -781,6 +793,7 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
         put("lowColour", "true")
         put("notesLayout", notesLayoutState.key)
         put("timelineShowAll", timelineShowAllState.toString())
+        put("taskGrouping", taskGroupingState.key)
         put("timelineCalendars", encodeCalendars(timelineCalendarsState))
         put("homeSections", HomeSection.encode(homeSectionsState))
         put("homeShortcuts", HomeShortcut.encode(homeShortcutsState))

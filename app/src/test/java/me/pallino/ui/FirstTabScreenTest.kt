@@ -1,10 +1,11 @@
 package me.pallino.ui
 
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.isRoot
-import androidx.compose.ui.test.isSelected
 import me.pallino.ui.tasks.TaskCommands
 import me.pallino.ui.pool.onPoolLine
 import me.pallino.ui.pool.onPool
@@ -129,9 +130,12 @@ class FirstTabScreenTest {
             rule.onNodeWithContentDescription("Write a task, or find one").performTextInput("Buy milk #groceries")
             rule.waitUntil(10_000) { rule.onAllNodesWithText("#groceries (new)", substring = true, ignoreCase = true).fetchSemanticsNodes().isNotEmpty() }
             rule.onNodeWithContentDescription("Add task").performClick()
-            rule.waitUntil(10_000) { rule.onAllNodesWithContentDescription("#groceries, 1 to do", ignoreCase = true).fetchSemanticsNodes().isNotEmpty() }
-            rule.onNodeWithContentDescription("#groceries, 1 to do", ignoreCase = true).performClick()
-            fun filtered() = rule.onAllNodes(isSelected()).fetchSemanticsNodes().isNotEmpty()
+            rule.waitUntil(10_000) { rule.onAllNodesWithContentDescription("By project").fetchSemanticsNodes().isNotEmpty() }
+            rule.onNodeWithContentDescription("By project").performClick()
+            val title = hasText("#groceries", ignoreCase = true) and isHeading()
+            rule.waitUntil(10_000) { rule.onAllNodes(title).fetchSemanticsNodes().isNotEmpty() }
+            rule.onNode(title).performClick()
+            fun filtered() = rule.onAllNodesWithContentDescription("Only #groceries", substring = true, ignoreCase = true).fetchSemanticsNodes().isNotEmpty()
             rule.waitUntil(10_000) { filtered() }
             rule.onNodeWithContentDescription("Write a task, or find one").performTextInput("eggs")
             rule.waitUntil(10_000) { rule.onAllNodesWithContentDescription("Clear").fetchSemanticsNodes().isNotEmpty() }

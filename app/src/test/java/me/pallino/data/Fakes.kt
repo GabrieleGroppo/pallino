@@ -226,6 +226,7 @@ class FakeSettingsRepository(search: SearchPreferences = SearchPreferences()) : 
     val tasksPreferences = MutableStateFlow(me.pallino.data.settings.TasksPreferences())
     override fun observeTasksPreferences() = tasksPreferences
     override suspend fun setTaskFilters(filters: me.pallino.logic.TaskFilters) { tasksPreferences.value = tasksPreferences.value.copy(filters = filters) }
+    override suspend fun setTaskGrouping(grouping: me.pallino.data.settings.TaskGrouping) { tasksPreferences.value = tasksPreferences.value.copy(grouping = grouping) }
     override suspend fun setTimelineShowAll(enabled: Boolean) {
         tasksPreferences.value = tasksPreferences.value.copy(timelineShowAll = enabled)
     }

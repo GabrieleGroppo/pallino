@@ -13,12 +13,11 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
-import androidx.compose.ui.test.filterToOne
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasClickAction
-import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasContentDescriptionExactly
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
@@ -42,13 +41,13 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModelStore
 import me.pallino.data.TaskId
+import me.pallino.data.settings.TaskGrouping
 import me.pallino.ui.LocalClock
 import me.pallino.ui.LocalToday
 import me.pallino.ui.Toaster
 import me.pallino.ui.common.Messages
 import me.pallino.ui.theme.PallinoTheme
 import me.pallino.ui.workspace.PathTarget
-import me.pallino.ui.workspace.WorkspaceSection
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -117,36 +116,97 @@ class PoolScreenTest {
         rule.waitForIdle()
     }
 
-    @Test fun everythingIsOneListByTimeAndATagFiltersIt() {
+    private fun space(now: String) = rule.onNodeWithContentDescription("Space: $now")
+    private fun inSpace(name: String?) { until { model.uiState.value.space?.name == name }; rule.waitForIdle() }
+
+    @Test fun theListIsDividedByWhatIsChosenAndAProjectOpensFromItsTitle() {
         show(PoolSample())
+        rule.onNodeWithText("Wednesday 23 December").assertIsDisplayed()
+        rule.onNodeWithText("1 overdue, 2 today").assertIsDisplayed()
         rule.onNodeWithText("Overdue").assertIsDisplayed()
-        rule.onNodeWithText("Finish chapter 3").assertIsDisplayed()
         rule.onAllNodesWithText("Check the figures").assertCountEquals(0) // under its task
-        rule.onAllNodesWithText("Your tasks").assertCountEquals(0)
         shot("1-pool")
-        val thesis = rule.onNodeWithContentDescription("#Thesis, ", substring = true)
-        thesis.assertIsNotSelected().performClick()
-        until { model.uiState.value.tag != null }
-        // the same page, with less on it
-        thesis.assertIsSelected()
-        rule.onNodeWithText("Personal").assertIsDisplayed()
+        rule.onNodeWithContentDescription("By day").assertIsSelected()
+        rule.onNodeWithContentDescription("By priority").performClick()
+        until { model.uiState.value.grouping == TaskGrouping.Priority }
+        rule.onNodeWithText("!!! Urgent").assertIsDisplayed()
+        shot("2-priority")
+        rule.onNodeWithContentDescription("By project").assertIsNotSelected().performClick()
+        until { model.uiState.value.grouping == TaskGrouping.Project }
+        rule.onNodeWithContentDescription("By project").assertIsSelected()
         rule.onAllNodesWithText("Overdue").assertCountEquals(0)
+        shot("2-project")
+        rule.onNode(hasText("#Thesis") and isHeading()).performClick()
+        until { model.uiState.value.tag != null }
+        // only its tasks, by day, until its name is taken off
+        rule.onNodeWithText("Finish chapter 3").assertIsDisplayed()
+        rule.onAllNodesWithText("Pay the electricity bill").assertCountEquals(0)
+        rule.onAllNodesWithContentDescription("By project").assertCountEquals(0)
         shot("2-tag")
-        thesis.performClick()
+        rule.onNodeWithContentDescription("Only #Thesis, 2 to do. Show everything").performClick()
         until { model.uiState.value.place.isAll }
-        rule.onNodeWithText("Overdue").assertIsDisplayed()
+        rule.onNodeWithText("Pay the electricity bill").assertIsDisplayed()
+        rule.onNodeWithContentDescription("By project").assertIsSelected()
     }
 
     @Test fun aSpaceIsAPageOfItsOwnAndBackLeavesIt() {
         show(PoolSample())
+        space("All spaces").performClick()
+        rule.waitForIdle()
+        shot("3-spaces")
         rule.onNodeWithText("Rotaract").performClick()
-        until { model.uiState.value.space != null }
+        inSpace("Rotaract")
         rule.onNode(hasText("Rotaract") and isHeading()).assertIsDisplayed()
         rule.onAllNodesWithText("Finish chapter 3").assertCountEquals(0)
+        // gone to one, the others are away
+        rule.onAllNodesWithText("Personal").assertCountEquals(0)
         shot("3-space")
         rule.onNodeWithContentDescription("Back").performClick()
         until { model.uiState.value.place.isAll }
         rule.onNodeWithText("Finish chapter 3").assertIsDisplayed()
+    }
+
+    @Test fun heldTheButtonGoesFromOneSpaceToAnotherInOneMovement() {
+        show(PoolSample())
+        // from the button up: all of them, then Personal, University and Rotaract
+        fun slide(now: String, to: Int) = space(now).performTouchInput {
+            down(center)
+            moveTo(Offset(centerX, -16.dp.toPx() - 52.dp.toPx() * (to + 0.5f)))
+            up()
+        }
+        slide("All spaces", 2)
+        inSpace("University")
+        slide("University", 3)
+        inSpace("Rotaract")
+        slide("Rotaract", 0)
+        inSpace(null)
+        rule.onAllNodesWithText("Personal").assertCountEquals(0)
+        // tapped, they stay until something else is
+        space("All spaces").performClick()
+        rule.onNodeWithText("Personal").assertIsDisplayed()
+        space("All spaces").performClick()
+        rule.onAllNodesWithText("Personal").assertCountEquals(0)
+    }
+
+    @Test fun withTheCursorOnTheLineTheSpacesAreOverItThenWhereItGoes() {
+        val s = PoolSample()
+        show(s)
+        rule.onAllNodesWithText("University").assertCountEquals(0)
+        line.performClick()
+        rule.onNodeWithText("University").assertIsNotSelected().performClick()
+        inSpace("University")
+        rule.onNode(hasText("University") and hasClickAction()).assertIsSelected()
+        shot("5-cursor")
+        // the cursor is still there to write; now the button says where, and changes it without losing the words
+        rule.onNodeWithContentDescription("Write a task, or find one").assertIsFocused()
+        write("Return the books")
+        rule.onNodeWithContentDescription("Goes in University").performClick()
+        rule.onNodeWithText("Personal").performClick()
+        until { model.uiState.value.picked == s.home.id }
+        assertEquals("Return the books", model.draft.line.text)
+        line.performImeAction()
+        until { s.tasks.tasks.value.any { it.title == "Return the books" } }
+        assertEquals(s.home.id, s.task("Return the books").space)
     }
 
     private fun swipe(right: Boolean) {
@@ -195,25 +255,13 @@ class PoolScreenTest {
         assertEquals(1, focused)
         rule.onNodeWithText("Finish chapter 3").performTouchInput { up() }
         rule.waitForIdle()
-        // the button does the same
-        rule.onAllNodesWithText("Focus").filterToOne(hasClickAction()).performClick()
-        assertEquals(2, focused)
-    }
-
-    @Test fun theProjectWithMostToDoGoesFirst() {
-        show(PoolSample())
-        fun first() = rule.onAllNodes(hasContentDescription(" to do", substring = true) and hasClickAction()).fetchSemanticsNodes().minBy { it.boundsInRoot.left }.config[SemanticsProperties.ContentDescription]
-        assertEquals(listOf("#Thesis, 2 to do"), first())
-        rule.onNodeWithContentDescription("Done: Print the poster").performClick()
-        until { model.uiState.value.tags.first().key != "thesis" }
-        rule.waitForIdle()
-        assertEquals(listOf("#Charity-dinner, 2 to do"), first())
     }
 
     @Test fun aSpacesPageStaysWhereItIsUnderAFingerGoingRight() {
         show(PoolSample())
+        space("All spaces").performClick()
         rule.onNodeWithText("Rotaract").performClick()
-        until { model.uiState.value.space != null }
+        inSpace("Rotaract")
         rule.onNode(isRoot()).performTouchInput { swipeRight(startX = width * 0.3f, endX = width * 0.95f, durationMillis = 250) }
         rule.onNode(hasText("Rotaract") and isHeading()).assertIsDisplayed()
     }

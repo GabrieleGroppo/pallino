@@ -11,6 +11,7 @@ import me.pallino.data.settings.NotesPreferences
 import me.pallino.data.settings.SavedNoteFilters
 import me.pallino.data.settings.SearchPreferences
 import me.pallino.data.settings.SettingsRepository
+import me.pallino.data.settings.TaskGrouping
 import me.pallino.data.settings.TasksPreferences
 import me.pallino.logic.NoteFilters
 import me.pallino.logic.TaskFilters
@@ -44,11 +45,13 @@ class RoomSettingsRepository(private val data: RoomStore) : SettingsRepository {
         TasksPreferences(
             space = overviewSpace, filters = taskFilters,
             swipeLeft = swipeLeft, reminderLead = reminderLead,
-            initials = initials, navigation = navigation, spaceDots = spaceDots, timelineShowAll = timelineShowAll,
+            initials = initials, navigation = navigation, spaceDots = spaceDots, timelineShowAll = timelineShowAll, grouping = taskGrouping,
         )
     }
 
     override suspend fun setTaskFilters(filters: TaskFilters) = data.edit { taskFilters = filters }
+
+    override suspend fun setTaskGrouping(grouping: TaskGrouping) = data.edit { taskGrouping = grouping }
 
     override suspend fun setTimelineShowAll(enabled: Boolean) = data.edit { timelineShowAll = enabled }
 

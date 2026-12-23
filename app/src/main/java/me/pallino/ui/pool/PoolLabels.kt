@@ -2,11 +2,16 @@ package me.pallino.ui.pool
 
 import me.pallino.data.ME
 import me.pallino.data.Task
+import me.pallino.data.settings.TaskGrouping
 import me.pallino.logic.dateLabel
 import me.pallino.logic.firstDay
+import me.pallino.logic.pool.PoolGroup
 import me.pallino.logic.pool.PoolSection
+import me.pallino.logic.pool.PoolStats
 import me.pallino.logic.pool.PoolTarget
 import me.pallino.logic.pool.PoolTime
+import me.pallino.logic.pool.slug
+import me.pallino.logic.prioLabel
 import me.pallino.logic.prioMarks
 import me.pallino.logic.projectSlug
 import me.pallino.logic.timeOf
@@ -19,8 +24,16 @@ import java.util.Locale
 private val MONTH_YEAR = DateTimeFormatter.ofPattern("MMMM yyyy", Locale.ENGLISH)
 private val YEAR_DAY = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH)
 
-/** What a section is called: "Today", "This week", "February", "January 2027" once the year is another. */
-internal fun PoolSection.label(today: LocalDate): String = when (time) {
+/** What a section is called: "Today", "#Thesis", "!!! Urgent", "Luca". */
+internal fun PoolSection.label(today: LocalDate): String = when (val g = group) {
+    is PoolGroup.When -> g.label(today)
+    is PoolGroup.Of -> g.tag?.let { "#" + it.slug } ?: "No project"
+    is PoolGroup.Urgency -> prioLabel(g.priority)
+    is PoolGroup.For -> g.person ?: "You"
+}
+
+/** "Today", "This week", "February", "January 2027" once the year is another. */
+private fun PoolGroup.When.label(today: LocalDate): String = when (time) {
     PoolTime.Overdue -> "Overdue"
     PoolTime.Today -> "Today"
     PoolTime.Tomorrow -> "Tomorrow"
@@ -30,6 +43,17 @@ internal fun PoolSection.label(today: LocalDate): String = when (time) {
     PoolTime.NoDate -> "No date"
     PoolTime.Done -> "Done"
 }
+
+internal fun TaskGrouping.label(): String = when (this) {
+    TaskGrouping.Day -> "Day"
+    TaskGrouping.Project -> "Project"
+    TaskGrouping.Priority -> "Priority"
+    TaskGrouping.Person -> "Person"
+}
+
+/** The day in few words: "1 overdue, 2 today", "Nothing for today". */
+internal fun PoolStats.said(): String =
+    listOfNotNull("$overdue overdue".takeIf { overdue > 0 }, "$today today".takeIf { today > 0 }).joinToString(", ").ifEmpty { "Nothing for today" }
 
 /** The date of the sections that are one day. */
 internal fun PoolSection.date(today: LocalDate): String? = when (time) {

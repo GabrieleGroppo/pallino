@@ -7,6 +7,7 @@ import me.pallino.data.Space
 import me.pallino.data.SpaceId
 import me.pallino.data.Task
 import me.pallino.data.TaskId
+import me.pallino.data.settings.TaskGrouping
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -183,7 +184,48 @@ class PoolTest {
         )
         assertEquals(listOf("early today", "later today", "urgent today"), s[1].tasks.map { it.title })
         assertEquals(listOf("due"), s[2].tasks.map { it.title })
-        assertEquals(YearMonth.of(2027, 2), s[5].month)
+        assertEquals(PoolGroup.When(PoolTime.Month, YearMonth.of(2027, 2)), s[5].group)
+    }
+
+    private fun Pool.said(by: TaskGrouping, place: PoolPlace = PoolPlace()) = sections(place, by, today).map { s ->
+        when (val g = s.group) {
+            is PoolGroup.When -> g.time.name
+            is PoolGroup.Of -> "#" + g.tag?.key.orEmpty()
+            is PoolGroup.Urgency -> "!" + g.priority
+            is PoolGroup.For -> "@" + g.person.orEmpty()
+        } to s.tasks.size
+    }
+
+    @Test fun dividedByProjectTheOnesWithMostToDoAreFirstAndNothingIsLeftOut() {
+        val list = listOf(
+            task("Exercise", uni, project = exam), task("Chapter 1", uni, project = thesis), task("Chapter 2", uni, project = thesis),
+            task("Milk"), task("Bread"), task("Eggs"), task("Cover", uni, project = thesis, done = true),
+        )
+        val p = Pool(spaces, listOf(exam, thesis, dinner, dinnerHome), list)
+        assertEquals(listOf("#thesis" to 2, "#exam" to 1, "#" to 3, "Done" to 1), p.said(TaskGrouping.Project))
+        // one more of the other, and they change places
+        val more = Pool(spaces, listOf(exam, thesis, dinner, dinnerHome), list + List(2) { task("Exercise $it", uni, project = exam) })
+        assertEquals(listOf("#exam" to 3, "#thesis" to 2, "#" to 3, "Done" to 1), more.said(TaskGrouping.Project))
+        TaskGrouping.entries.forEach { by -> assertEquals(list.size, p.sections(PoolPlace(), by, today).sumOf { it.tasks.size }) }
+    }
+
+    @Test fun dividedByPriorityOrPersonEachSectionGoesByDay() {
+        val list = listOf(
+            task("Someday").copy(prio = 1), task("Late", day = today.minusDays(1)).copy(prio = 1), task("Plain"),
+            task("Hall", club, day = today).copy(who = "Luca"), task("Wine", club).copy(who = "Marta", prio = 2), task("Glasses", club).copy(who = "Marta"),
+        )
+        val p = Pool(spaces, emptyList(), list)
+        assertEquals(listOf("!1" to 2, "!2" to 1, "!4" to 3), p.said(TaskGrouping.Priority))
+        assertEquals(listOf("Late", "Someday"), p.sections(PoolPlace(), TaskGrouping.Priority, today).first().tasks.map { it.title })
+        assertEquals(listOf("@" to 3, "@Marta" to 2, "@Luca" to 1), p.said(TaskGrouping.Person))
+    }
+
+    @Test fun onlyWhatDividesTheListIsOffered() {
+        assertEquals(TaskGrouping.entries, pool.groupingsIn(PoolPlace()))
+        // of one project there are no projects; a space of one's own has nobody else
+        assertEquals(listOf(TaskGrouping.Day, TaskGrouping.Priority), pool.groupingsIn(PoolPlace(home, "charitydinner")))
+        assertEquals(listOf(TaskGrouping.Day, TaskGrouping.Project, TaskGrouping.Priority), pool.groupingsIn(PoolPlace(uni)))
+        assertEquals(listOf(TaskGrouping.Day, TaskGrouping.Priority), Pool(spaces.filter { it.id != club }).groupingsIn(PoolPlace()))
     }
 
     @Test fun suggestionsFollowWhatIsWritten() {

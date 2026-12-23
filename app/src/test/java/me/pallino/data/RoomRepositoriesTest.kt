@@ -6,6 +6,7 @@ import me.pallino.AppContainer
 import me.pallino.data.local.PallinoDatabase
 import me.pallino.data.local.RoomStore
 import me.pallino.data.projects.AddProjectResult
+import me.pallino.data.settings.TaskGrouping
 import me.pallino.data.spaces.AddSpaceResult
 import me.pallino.data.spaces.MAX_SPACES
 import kotlinx.coroutines.CompletableDeferred
@@ -38,6 +39,8 @@ class RoomRepositoriesTest {
         container.settings.recordSearch("shared")
         assertFalse(container.settings.observeTasksPreferences().first().timelineShowAll)
         container.settings.setTimelineShowAll(true)
+        assertEquals(TaskGrouping.Day, container.settings.observeTasksPreferences().first().grouping)
+        container.settings.setTaskGrouping(TaskGrouping.Project)
         container.settings.showInOverviews(space.id, null)
         val seen = container.observeSearchData().first { it.tasks.isNotEmpty() && it.notes.isNotEmpty() && it.preferences.recentSearches.isNotEmpty() }
         assertEquals(listOf(task), seen.tasks)
@@ -58,6 +61,7 @@ class RoomRepositoriesTest {
         assertEquals(listOf(note), again.notes.observeNotes().first())
         assertEquals(listOf("shared"), again.settings.observeSearchPreferences().first().recentSearches)
         assertTrue(again.settings.observeTasksPreferences().first().timelineShowAll)
+        assertEquals(TaskGrouping.Project, again.settings.observeTasksPreferences().first().grouping)
         again.settings.showInOverviews(space.id, null, fromTimeline = true)
         assertFalse(again.settings.observeTasksPreferences().first().timelineShowAll)
     }

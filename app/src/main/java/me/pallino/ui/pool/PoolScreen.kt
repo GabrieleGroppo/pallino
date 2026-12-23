@@ -3,6 +3,7 @@ package me.pallino.ui.pool
 import android.text.format.DateFormat
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
@@ -23,14 +24,12 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -50,24 +49,26 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import me.pallino.data.Project
 import me.pallino.data.Space
 import me.pallino.data.SwipeAction
 import me.pallino.data.Task
 import me.pallino.data.TaskId
 import me.pallino.logic.appendSpoken
+import me.pallino.logic.firstDay
 import me.pallino.logic.fromSpeech
 import me.pallino.logic.pool.PoolFinding
+import me.pallino.logic.pool.PoolGroup
 import me.pallino.logic.pool.PoolPlace
 import me.pallino.logic.pool.PoolSection
 import me.pallino.logic.pool.PoolTag
@@ -144,6 +145,7 @@ private fun PoolTasks(
         pages.shown = state.place
         if (before != null && before != state.place && (state.place.space != null || before.space == null)) pages.list(state.place.space).scrollToItem(0)
     }
+    val switch = remember { SpaceSwitch() }
     var confirm by remember { mutableStateOf<Task?>(null) }
     var picking by remember { mutableStateOf<Pair<Task, SwipeAction>?>(null) }
     val voice = rememberPoolVoice(
@@ -180,7 +182,8 @@ private fun PoolTasks(
                     t, space, time = if (t.done) "" else whenOf(t, today, hours24, withDay = section?.time != PoolTime.Today && section?.time != PoolTime.Tomorrow),
                     name = s.names[t.id].takeIf { s.tag == null || section == null }, progress = s.progress[t.id], onToggle = { toggle(t) },
                     onOpen = { focusManager.clearFocus(); onAction(PoolAction.Opened(t.id)) },
-                    words = if (section == null) s.reading?.finding?.words.orEmpty() else emptyList(), late = section?.time == PoolTime.Overdue,
+                    words = if (section == null) s.reading?.finding?.words.orEmpty() else emptyList(),
+                    late = section != null && !t.done && t.firstDay()?.isBefore(today) == true, under = section?.group,
                 )
             }
         }
@@ -193,13 +196,17 @@ private fun PoolTasks(
             else if (!state.isLoading) AnimatedContent(
                 state, Modifier.fillMaxSize(), contentKey = { it.place.space }, label = "space",
                 transitionSpec = {
-                    if (targetState.place.space != null) (slideInHorizontally { it } togetherWith fadeOut()).apply { targetContentZIndex = 1f }
-                    else (fadeIn() togetherWith slideOutHorizontally { it }).apply { targetContentZIndex = -1f }
+                    // from one space to another nothing moves: the list is just the other's
+                    if (initialState.place.space != null && targetState.place.space != null) fadeIn(tween(SWITCH / 2)) togetherWith fadeOut(tween(SWITCH / 2))
+                    else if (targetState.place.space != null) (slideInHorizontally(tween(SWITCH)) { it } togetherWith fadeOut(tween(SWITCH))).apply { targetContentZIndex = 1f }
+                    else (fadeIn(tween(SWITCH)) togetherWith slideOutHorizontally(tween(SWITCH)) { it }).apply { targetContentZIndex = -1f }
                 },
             ) { s -> PoolList(s, pages.list(s.place.space), row, onTurn, onFocus, onAction) { onAction(PoolAction.Written(written(it))); focus.requestFocus() } }
+            SpaceColumn(switch, state.spaces, goesTo(state, reading?.target?.space, writing), none = if (writing) "Let Pallino choose" else ALL_SPACES) { pickSpace(it, draft.line.text, onAction) }
         }
+        BackHandler(switch.open) { switch.close() }
         Column(Modifier.fillMaxWidth().background(Ink.Surface).navigationBarsPadding().imePadding()) {
-            PoolLineBar(state, draft.line, voice, focus, onAction)
+            PoolLineBar(state, draft.line, voice, focus, switch, onAction)
         }
     }
     state.opened?.let { o ->
@@ -217,7 +224,10 @@ private fun PoolTasks(
     }
 }
 
-/** Everything by time, or a space's page: what [state] shows, with the ways to narrow it at the top. */
+/** How long, in milliseconds, a space takes to be there: less than one waits for. */
+private const val SWITCH = 160
+
+/** Everything, or a space's page: what [state] shows, with the ways to narrow it at the top. */
 @Composable
 private fun PoolList(
     state: PoolUiState, list: LazyListState, row: @Composable (PoolUiState, Task, PoolSection) -> Unit, onTurn: (Int) -> Unit, onFocus: () -> Unit,
@@ -234,16 +244,13 @@ private fun PoolList(
     }
     PullForFocus(on = state.space == null, onFocus, Modifier.fillMaxSize().background(tint).statusBarsPadding()) {
         LazyColumn(Modifier.fillMaxSize().background(Ink.Surface), list, contentPadding = PaddingValues(bottom = 24.dp)) {
-            item("top") { state.space?.let { SpaceTitle(it, tint) { onAction(PoolAction.Went(PoolPlace())) } } ?: Top(state, onTurn, onAction) }
-            if (tagsApart(state)) item("tags") { TagsRow(state, onAction, Modifier.background(tint)) }
+            item("top") { state.space?.let { SpaceTitle(it, tint) { onAction(PoolAction.Went(PoolPlace())) } } ?: Top(state, onTurn) }
+            if (!state.isNew) item("groupings") { GroupingsRow(state, onAction, Modifier.background(tint)) }
             if (state.isNew) item("new") { FirstTime(onTry) }
-            else if (state.sections.none { it.time != PoolTime.Done }) item("clear") { Quiet(if (state.done > 0) "All done here." else "Nothing to do here.") }
-            state.sections.forEachIndexed { i, s ->
-                val done = s.time == PoolTime.Done
-                // where there is something for today, or late: the first of the two
-                val focus = onFocus.takeIf { i == 0 && state.place.isAll && (s.time == PoolTime.Overdue || s.time == PoolTime.Today) }
-                stickyHeader(s.key) { SectionHead(s, open = if (done) state.showDone else null, focus) { onAction(PoolAction.DoneShown) } }
-                if (!done || state.showDone) items(s.tasks, key = { it.id.value }) { row(state, it, s) }
+            else if (state.sections.all { it.isDone }) item("clear") { Quiet(if (state.done > 0) "All done here." else "Nothing to do here.") }
+            state.sections.forEach { s ->
+                stickyHeader(s.key) { SectionHead(s, state, onAction) }
+                if (!s.isDone || state.showDone) items(s.tasks, key = { it.id.value }) { row(state, it, s) }
             }
         }
         val stops = remember(state.sections, state.showDone, ahead, today) { railStops(state, ahead) }
@@ -251,14 +258,12 @@ private fun PoolList(
     }
 }
 
-/** The tags have a row of their own: with one space only they share the first one, where the spaces would be. */
-private fun tagsApart(state: PoolUiState): Boolean = state.tags.isNotEmpty() && (state.space != null || state.spaces.size > 1)
-
 /** How many rows are over the first section. */
 private fun headRows(state: PoolUiState): Int =
-    1 + (if (tagsApart(state)) 1 else 0) + (if (state.isNew || state.sections.none { it.time != PoolTime.Done }) 1 else 0)
+    // the top, then what the list is divided by or, with nothing written yet, how to begin
+    2 + (if (!state.isNew && state.sections.all { it.isDone }) 1 else 0)
 
-private fun shownRows(s: PoolSection, state: PoolUiState): Int = if (s.time == PoolTime.Done && !state.showDone) 0 else s.tasks.size
+private fun shownRows(s: PoolSection, state: PoolUiState): Int = if (s.isDone && !state.showDone) 0 else s.tasks.size
 
 /** The row of the list task [id] is on, or null when it isn't listed. */
 private fun rowOf(state: PoolUiState, id: TaskId, ahead: Int): Int? {
@@ -276,16 +281,19 @@ private fun railStops(state: PoolUiState, ahead: Int): List<RailStop> {
     return state.sections.map { s -> RailStop(s.label(state.today), row, 1 + shownRows(s, state)).also { row += it.rows } }
 }
 
-/** The spaces to go to or, with only one, the projects; and the user at the right, where their page is. The days are at the left, with nothing here that says so. */
+/** The day and how much of it is left to do, and the user at the right, where their page is. */
 @Composable
-private fun Top(state: PoolUiState, onTurn: (Int) -> Unit, onAction: (PoolAction) -> Unit) = Row(
-    Modifier.fillMaxWidth().background(Ink.Surface).padding(end = 10.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically,
+private fun Top(state: PoolUiState, onTurn: (Int) -> Unit) = Row(
+    Modifier.fillMaxWidth().background(Ink.Surface).padding(start = 24.dp, end = 10.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically,
 ) {
-    if (state.spaces.size > 1) LazyRow(Modifier.weight(1f), contentPadding = PaddingValues(start = 16.dp, end = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        items(state.spaces, key = { it.id.value }) { s -> Chip(s.name, { onAction(PoolAction.Went(PoolPlace(s.id))) }, background = s.container, ink = s.ink) { SpaceMark(s, 17.dp) } }
-    } else TagsRow(state, onAction, Modifier.weight(1f), end = 6.dp)
+    Column(Modifier.weight(1f)) {
+        Text(LocalToday.current.format(DAY), color = Ink.Text, fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (!state.isNew) Text(state.stats.said(), color = Ink.Muted, fontSize = 14.sp, lineHeight = 18.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
     ProfileButton(state.initials, { onTurn(PoolPages.PROFILE) }, action = "Open")
 }
+
+private val DAY = DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.ENGLISH)
 
 /** The name of a space's page, who is in it, and the way back to everything. */
 @Composable
@@ -293,55 +301,62 @@ private fun SpaceTitle(space: Space, tint: Color, onBack: () -> Unit) = PageTitl
     Row(horizontalArrangement = Arrangement.spacedBy((-6).dp)) { space.people.take(3).forEach { Face(it.name, 28.dp) } }
 }
 
-/**
- * The projects, each with how much is left to do, in the colour of its space when it has only one: a tap shows only its
- * tasks, another all of them. The ones with most to do come first, and move there as tasks are added and done.
- */
+/** What the list can be divided by, the one it is standing out; before them the project it is narrowed to, which a tap leaves. */
 @Composable
-private fun TagsRow(state: PoolUiState, onAction: (PoolAction) -> Unit, modifier: Modifier = Modifier, end: Dp = 16.dp) {
-    val row = rememberLazyListState()
-    // the first one stays in sight when it is another: a row follows the chip it was on, wherever that has gone
-    val first = state.tags.firstOrNull()?.key
-    LaunchedEffect(first) { if (row.firstVisibleItemIndex <= 1) row.animateScrollToItem(0) }
-    LazyRow(modifier.fillMaxWidth(), row, contentPadding = PaddingValues(start = 16.dp, end = end), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        items(state.tags, key = { it.key }) { t ->
-            val s = t.spaces.singleOrNull()?.let { id -> state.spaces.firstOrNull { it.id == id } }?.takeIf { state.spaces.size > 1 && state.space == null }
-            val open = t.openIn(state.place.space)
-            val on = t.key == state.place.tag
-            Box(Modifier.animateItem()) {
+private fun GroupingsRow(state: PoolUiState, onAction: (PoolAction) -> Unit, modifier: Modifier) =
+    LazyRow(modifier.fillMaxWidth(), contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        state.tag?.let { t ->
+            item("tag") {
+                val open = t.openIn(state.place.space)
+                val space = state.spaceOf(t)
                 Chip(
-                    "#" + t.slug, { onAction(PoolAction.Went(state.place.copy(tag = t.key.takeIf { !on }))) }, background = if (on) Ink.Accent else Ink.Chip,
-                    ink = if (on) Ink.OnAccent else s?.ink ?: Ink.Text, count = open, said = "#${t.slug}, $open to do", chosen = on,
+                    "#" + t.slug, { onAction(PoolAction.Went(state.place.copy(tag = null))) }, background = space?.container ?: Ink.NeutralContainer, ink = space?.ink ?: Ink.Text,
+                    count = open, said = "Only #${t.slug}, $open to do. Show everything", end = AppIcons.Close,
                 )
             }
         }
+        items(state.groupings, key = { it.key }) { g ->
+            val on = g == state.grouping
+            Chip(g.label(), { onAction(PoolAction.GroupedBy(g)) }, background = if (on) Ink.Accent else Ink.Chip, ink = if (on) Ink.OnAccent else Ink.Text, said = "By ${g.label().lowercase()}", chosen = on)
+        }
     }
-}
 
-/** A stretch of time and how many tasks it has. [open] for the one that folds: whether its tasks are shown. */
+/** The one space [tag]'s tasks are in, whose colour it has; null when they are in several. */
+private fun PoolUiState.spaceOf(tag: PoolTag): Space? = tag.spaces.singleOrNull()?.let { id -> spaces.firstOrNull { it.id == id } }
+
+/**
+ * What the tasks of [s] have in common and how many they are. A project's shows only its tasks with a tap; the one of what
+ * is done folds.
+ */
 @Composable
-private fun SectionHead(s: PoolSection, open: Boolean?, onFocus: (() -> Unit)?, onToggle: () -> Unit) {
+private fun SectionHead(s: PoolSection, state: PoolUiState, onAction: (PoolAction) -> Unit) {
     val today = LocalToday.current
+    val tag = (s.group as? PoolGroup.Of)?.tag
+    val ink = when {
+        s.time == PoolTime.Overdue -> Ink.Danger
+        tag != null -> state.spaceOf(tag)?.takeIf { state.spaces.size > 1 }?.ink ?: Ink.Text
+        else -> Ink.Text
+    }
     Row(
         Modifier.fillMaxWidth().background(Ink.Surface)
-            .then(if (open != null) Modifier.clickable(role = Role.Button, onClick = onToggle).semantics { stateDescription = if (open) "Shown" else "Hidden" } else Modifier)
+            .then(
+                if (s.isDone) Modifier.clickable(role = Role.Button) { onAction(PoolAction.DoneShown) }.semantics { stateDescription = if (state.showDone) "Shown" else "Hidden" }
+                else if (tag != null) Modifier.clickable(role = Role.Button, onClickLabel = "Show only its tasks") { onAction(PoolAction.Went(state.place.copy(tag = tag.key))) }
+                else Modifier,
+            )
             .padding(start = 24.dp, end = 34.dp, top = 16.dp, bottom = 6.dp).semantics(mergeDescendants = true) { heading() },
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(s.label(today), color = if (s.time == PoolTime.Overdue) Ink.Danger else Ink.Text, fontSize = 17.sp, fontWeight = FontWeight.Bold, modifier = Modifier.alignByBaseline())
-            s.date(today)?.let { Text(it, color = Ink.Muted, fontSize = 14.sp, modifier = Modifier.alignByBaseline()) }
+        Row(Modifier.weight(1f, fill = false), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                s.label(today), color = ink, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false).alignByBaseline(),
+            )
+            s.date(today)?.let { Text(it, color = Ink.Muted, fontSize = 14.sp, maxLines = 1, modifier = Modifier.alignByBaseline()) }
             Text("${s.tasks.size}", color = Ink.Muted, fontSize = 14.sp, modifier = Modifier.alignByBaseline())
+            if (tag != null) Icon(AppIcons.ChevronRight, null, tint = Ink.Muted, modifier = Modifier.align(Alignment.CenterVertically).size(16.dp))
         }
-        if (open != null) Icon(if (open) AppIcons.ChevronUp else AppIcons.ChevronDown, null, tint = Ink.Muted, modifier = Modifier.size(20.dp))
-        if (onFocus != null) Row(
-            Modifier.weight(1f).wrapContentWidth(Alignment.End).clip(CircleShape).background(Ink.Chip).clickable(role = Role.Button, onClickLabel = "Only what can’t wait", onClick = onFocus)
-                .padding(start = 10.dp, end = 14.dp, top = 6.dp, bottom = 6.dp),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            Icon(AppIcons.Focus, null, tint = Ink.Text, modifier = Modifier.size(18.dp))
-            Text("Focus", color = Ink.Text, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-        }
+        if (s.isDone) Icon(if (state.showDone) AppIcons.ChevronUp else AppIcons.ChevronDown, null, tint = Ink.Muted, modifier = Modifier.size(20.dp))
     }
 }
 
@@ -373,7 +388,7 @@ private fun Found(f: PoolFinding, state: PoolUiState, row: @Composable (Task) ->
     LaunchedEffect(f.words, f.kind) { list.scrollToItem(0) }
     LazyColumn(Modifier.fillMaxSize(), list, contentPadding = PaddingValues(top = 12.dp, bottom = 24.dp)) {
         items(f.spaces, key = { "space " + it.id.value }) { s ->
-            PlaceRow({ SpaceMark(s, 26.dp) }, s.name, state.sections.sumOf { x -> if (x.time == PoolTime.Done) 0 else x.tasks.count { it.space == s.id } }.takeIf { state.place.isAll }) { onGo(PoolPlace(s.id)) }
+            PlaceRow({ SpaceMark(s, 26.dp) }, s.name, state.sections.sumOf { x -> if (x.isDone) 0 else x.tasks.count { it.space == s.id } }.takeIf { state.place.isAll }) { onGo(PoolPlace(s.id)) }
         }
         items(f.tags, key = { "tag " + it.key }) { t ->
             PlaceRow({ Text("#", color = Ink.Muted, fontSize = 24.sp, fontWeight = FontWeight.Bold) }, t.slug, t.openIn(null)) { onGo(PoolPlace(tag = t.key)) }

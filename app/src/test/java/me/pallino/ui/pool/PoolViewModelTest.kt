@@ -10,6 +10,7 @@ import me.pallino.data.Recurrence
 import me.pallino.data.RepeatUnit
 import me.pallino.data.Task
 import me.pallino.data.TaskId
+import me.pallino.data.settings.TaskGrouping
 import me.pallino.logic.focus.Mood
 import me.pallino.logic.pool.PoolFinding
 import me.pallino.logic.pool.PoolPlace
@@ -208,6 +209,20 @@ class PoolViewModelTest {
         add("Look for flights #lisbon")
         assertNull(s.task("Look for flights").projectId)
         assertEquals("$PROJECTS_FULL. Saved without it", messages.current.value?.text)
+    }
+
+    @Test fun theListIsDividedAsChosenAndAProjectByDay() = runTest {
+        val s = PoolSample()
+        open(s)
+        on(PoolAction.GroupedBy(TaskGrouping.Project))
+        assertEquals(TaskGrouping.Project, s.settings.tasksPreferences.value.grouping)
+        assertEquals(TaskGrouping.Project, state.grouping)
+        // its tasks only: there they go by day, and out of it by project again
+        on(PoolAction.Went(PoolPlace(tag = "thesis")))
+        assertEquals(TaskGrouping.Day, state.grouping)
+        assertTrue(TaskGrouping.Project !in state.groupings)
+        on(PoolAction.Went(PoolPlace()))
+        assertEquals(TaskGrouping.Project, state.grouping)
     }
 
     @Test fun aPriorityPickedIsWrittenOnTheLineAndSaved() = runTest {
