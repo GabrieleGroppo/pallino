@@ -119,6 +119,33 @@ class TimelineViewModelTest {
         assertEquals(all.open, free.open)
     }
 
+    @Test fun besideTheTasksItIsNarrowedAsTheyAre() = runTest {
+        val r = Repositories(day)
+        // what the folders show has no say here
+        r.settings.showInOverviews(TimelineSamples.personal.id, null)
+        val model = model(r, inFolders = false)
+        val all = model.uiState.value.plan
+        model.onAction(TimelineAction.Narrowed(TimelineSamples.university.id, null))
+        runCurrent()
+        var s = model.uiState.value
+        assertEquals(TimelineSamples.university, s.space)
+        assertNull(s.project)
+        assertEquals(listOf(tid(10), tid(2)), s.plan.tasks.map { it.id })
+        assertEquals(all.blocks.map { it.task.id }, s.plan.blocks.map { it.task.id }) // the others are there, faint
+        assertEquals(6, s.plan.blocks.size - s.plan.blocks.count { !it.elsewhere } - 1)
+        // a project, with no space chosen
+        model.onAction(TimelineAction.Narrowed(null, setOf(TimelineSamples.thesis.id)))
+        runCurrent()
+        s = model.uiState.value
+        assertNull(s.space)
+        assertEquals(TimelineSamples.thesis, s.project)
+        assertEquals(listOf(tid(2)), s.plan.tasks.map { it.id })
+        assertEquals(mapOf(day to 1), s.open)
+        model.onAction(TimelineAction.Narrowed(null, null))
+        runCurrent()
+        assertEquals(all, model.uiState.value.plan)
+    }
+
     @Test fun theSpacePickedInTheMenuIsTheOneShown() = runTest {
         val r = Repositories(day)
         val model = model(r)

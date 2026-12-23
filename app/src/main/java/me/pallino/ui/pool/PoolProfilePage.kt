@@ -50,7 +50,7 @@ private val PLACES = listOf(
     Triple("Profile and settings", "Account, backup, looks", PathTarget.Profile),
 )
 
-/** The page at the right of the tasks, the user's: Pallino and how it feels, the tasks in numbers, and what there is to set up. */
+/** The user's page, which opens from their picture: Pallino and how it feels, the tasks in numbers, and what there is to set up. */
 @Composable
 internal fun PoolProfilePage(state: PoolUiState, onGo: (PathTarget) -> Unit, onClose: () -> Unit) {
     Column(

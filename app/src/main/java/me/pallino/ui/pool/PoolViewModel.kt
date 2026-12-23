@@ -127,6 +127,8 @@ data class PoolUiState(
     /** How Pallino feels about the user's tasks, and all of them in numbers: the page beside the list. */
     val pallino: PallinoMood = PallinoMood(),
     val stats: PoolStats = PoolStats(),
+    /** What is shown of them, in numbers. */
+    val here: PoolStats = PoolStats(),
 ) {
     /** The space shown, or null. */
     val space: Space? get() = place.space?.let { id -> spaces.firstOrNull { it.id == id } }
@@ -244,7 +246,7 @@ class PoolViewModel(
             sections = pool.sections(at, grouping, d.today), grouping = grouping, groupings = groupings,
             names = buildMap { pool.tasks.forEach { t -> pool.nameOf(t)?.let { put(t.id, projectSlug(it)) } } },
             progress = pool.tasks.filter { it.parentId != null }.groupBy { it.parentId!! }.mapValues { (_, l) -> l.count { it.done } to l.size },
-            isNew = pool.tasks.isEmpty(), swipeLeft = d.prefs.swipeLeft, capture = d.capture, initials = d.prefs.initials, today = d.today,
+            isNew = pool.tasks.isEmpty(), swipeLeft = d.prefs.swipeLeft, capture = d.capture, initials = d.prefs.initials, today = d.today, here = pool.stats(d.today, at),
         )
     }
 

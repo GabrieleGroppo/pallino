@@ -59,7 +59,7 @@ import me.pallino.ui.theme.main
 private val Step = 52.dp
 private val ColumnPadding = 6.dp
 
-/** From the top of the button to the first space over it: what the line leaves around itself, and the column's own edge. */
+/** What the line and the button leave over and under themselves; the spaces come out over it. */
 internal val LinePadding = 10.dp
 
 /** The spaces over their button, from it up: all of them together ([Space] null), then each one. */

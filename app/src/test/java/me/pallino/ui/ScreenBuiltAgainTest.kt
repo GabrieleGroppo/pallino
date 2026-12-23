@@ -1,7 +1,8 @@
 package me.pallino.ui
 
 import me.pallino.ui.pool.goFromPool
-import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
@@ -57,7 +58,7 @@ class ScreenBuiltAgainTest {
         shows("Its words")
         rule.onNodeWithContentDescription("Back").performClick()
         described("A note")
-        rule.onAllNodesWithContentDescription("Back").assertCountEquals(0)
+        rule.onNode(hasText("Notes") and isHeading()).assertExists()
     }
 
     @Test fun whatIsBeingEditedStaysBeingEdited() = onANote { scenario ->

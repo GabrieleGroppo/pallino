@@ -82,6 +82,8 @@ sealed interface TimelineAction {
     data class SpacePicked(val space: SpaceId) : TimelineAction
     /** Look at every space on Timeline alone, or return to the menu selection. */
     data class ShowAll(val enabled: Boolean) : TimelineAction
+    /** What is chosen in the tasks beside, where Timeline is a page of theirs: a space, some projects, or neither. */
+    data class Narrowed(val space: SpaceId?, val projects: Set<ProjectId>?) : TimelineAction
     /** Shows [day]'s plan, gone by or to come (today's again with today). */
     data class DayPicked(val day: LocalDate) : TimelineAction
     /** Ticks a task, with Undo; or unticks it. */
@@ -108,8 +110,8 @@ class TimelineViewModel(
     /** Confetti for a task done; none in tests that don't need it. */
     private val celebrations: Celebrations? = null,
     /**
-     * Shows the space and project of the folders chosen in Tasks and Notes, or every space with the eye. For now
-     * Timeline is free, as the app makes it: every space, always, with no eye and no dots of the spaces.
+     * Shows the space and project of the folders chosen in Tasks and Notes, or every space with the eye. As the app
+     * makes it, it shows what is chosen in the tasks beside ([TimelineAction.Narrowed]), with no eye and no dots.
      */
     private val inFolders: Boolean = false,
 ) : ViewModel() {
@@ -117,6 +119,8 @@ class TimelineViewModel(
     private val picked = MutableStateFlow<Picked?>(null)
 
     private data class Picked(val day: LocalDate, val on: LocalDate)
+
+    private val narrowed = MutableStateFlow(TimelineAction.Narrowed(null, null))
 
     private val base = combine(tasks.observeTasks(), spaces.observeSpaces(), projects.observeProjects(), today.observeToday(), today.observeNow(), ::Base)
 
@@ -141,23 +145,24 @@ class TimelineViewModel(
             }
 
     val uiState: StateFlow<TimelineUiState> = combine(
-        base, picked, settings.observeTasksPreferences(), shownCalendars, othersTasks?.invoke() ?: flowOf(OthersTasks()),
-    ) { b, day, prefs, cal, others ->
+        base, combine(picked, narrowed, ::Pair), settings.observeTasksPreferences(), shownCalendars, othersTasks?.invoke() ?: flowOf(OthersTasks()),
+    ) { b, (day, beside), prefs, cal, others ->
         val now = b.now
         val shown = shownDay(day, b.today)
         val byId = b.tasks.associateBy { it.id }
-        val selected = b.spaces.firstOrNull { it.id == prefs.space }?.takeIf { inFolders }
-        val space = selected.takeUnless { prefs.timelineShowAll }
-        val project = b.projects.firstOrNull { it.space == space?.id && it.id.value == prefs.filters.project }
-        val inbox = space != null && prefs.filters.project == NO_PROJECT
-        val filter = if (inbox) NO_PROJECT else project?.id?.value
+        val selected = b.spaces.firstOrNull { it.id == if (inFolders) prefs.space else beside.space }
+        val space = selected.takeUnless { inFolders && prefs.timelineShowAll }
+        val project = b.projects.firstOrNull { if (inFolders) it.space == space?.id && it.id.value == prefs.filters.project else beside.projects?.contains(it.id) == true }
+        val inbox = inFolders && space != null && prefs.filters.project == NO_PROJECT
+        val filter = if (!inFolders) null else if (inbox) NO_PROJECT else project?.id?.value
+        val among = beside.projects.takeUnless { inFolders }
         // someone else's time is theirs: neither in the plan nor taking time on the line
         val mine = b.tasks.filterNot(others::hides)
-        val plan = planDay(mine, shown, now, space?.id, cal.events, filter)
+        val plan = planDay(mine, shown, now, space?.id, cal.events, filter, among)
         TimelineUiState(
             isLoading = false, today = b.today, now = now, space = space, plan = plan,
-            project = project, inbox = inbox, showingAll = prefs.timelineShowAll && selected != null,
-            open = openByDay(mine, now, space?.id, filter),
+            project = project, inbox = inbox, showingAll = inFolders && prefs.timelineShowAll && selected != null,
+            open = openByDay(mine, now, space?.id, filter, among),
             spaces = b.spaces.associateBy { it.id }, projectNames = b.projects.associate { it.id to it.name },
             projectIcons = b.projects.associate { it.id to it.icon },
             parentTitles = plan.tasks.mapNotNull { t -> t.parentId?.let(byId::get)?.let { t.id to it.title } }.toMap(),
@@ -178,6 +183,7 @@ class TimelineViewModel(
                     messages.show("Couldn’t save the Timeline view")
                 }
             }
+            is TimelineAction.Narrowed -> narrowed.value = action
             is TimelineAction.DayPicked -> {
                 val today = uiState.value.today
                 picked.value = action.day.takeIf { it != today }?.let { Picked(it, today) }

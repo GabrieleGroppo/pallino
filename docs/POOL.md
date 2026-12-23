@@ -6,7 +6,8 @@ niente di quanto segue è deciso. Prova insieme i punti 1, 2, 3, 6 e 7 di *Findi
 
 ## Com'è
 
-- **Una pagina sola**, senza titolo: in alto la data, che cosa c'è oggi in due parole e le iniziali; sotto, le task.
+- **Una pagina sola**, senza titolo: in alto la data (o lo spazio scelto), che cosa c'è oggi in due parole e le iniziali;
+  sotto, le task.
 - **La lista** ha le task di tutti gli spazi, divise come si vuole: *Day*, *Project*, *Priority* e, se si condivide uno
   spazio, *Person*. Se ne sceglie una alla volta e resta anche al riavvio. Cambiano solo i titoli: le task ci sono sempre
   tutte, e dentro ogni gruppo vanno per data. Done è in fondo, chiuso.
@@ -24,9 +25,12 @@ niente di quanto segue è deciso. Prova insieme i punti 1, 2, 3, 6 e 7 di *Findi
 - **Gli spazi stanno in basso**, dietro il tondo accanto alla riga, che dice in quale si è. Tenendolo premuto escono in
   colonna: il dito sale su uno e lo lascia, e si è là, anche da uno spazio a un altro. Un tocco li lascia aperti. Con il
   cursore sulla riga sono in fila sopra di lei. Mentre si scrive il tondo dice dove andrà la task, e la sposta.
-- **Uno spazio è una pagina sua**, nel suo colore, con chi c'è dentro; Back torna a tutto.
-- **A sinistra della lista** (il dito verso destra) c'è la Timeline; **a destra**, o dalle iniziali, Pallino con il suo
-  umore, le task in numeri, quanto è fatto in ogni spazio, gli spazi e le persone, il Profilo.
+- **Uno spazio è una vista, non una pagina**: resta tutto fermo, e la lista ha solo le sue task. Back torna a tutte.
+- **A sinistra della lista** (il dito verso destra) c'è la Timeline, con la stessa riga in basso, che non si muove passando
+  dall'una all'altra. Quello che si sceglie vale in tutte e due: nella Timeline le task degli altri spazi, o degli altri
+  progetti, restano alla loro ora ma sbiadite, perché quel tempo non è libero.
+- **Dalle iniziali** si apre la pagina di chi la usa: Pallino con il suo umore, le task in numeri, quanto è fatto in ogni
+  spazio, gli spazi e le persone, il Profilo. Non ci si arriva con il dito.
 - **Focus è un modo, non una pagina**: tirando giù a lungo la lista, con una vibrazione, resta solo quello che non può
   aspettare (urgente, scaduto o di oggi), con la revisione di oggi; × o Back ne escono.
 - **`#` richiama un progetto**, e solo quello. Il progetto resta quello di prima (nello spazio, sincronizzato, con le sue
@@ -64,6 +68,6 @@ per il web e per l'app vera. Il parser condiviso (`:core`) non è toccato: il po
 
 `logic/pool/`: che cosa vuol dire una riga (`PoolLine`), che cosa c'è e dove va (`Pool`), come si divide (`PoolSection`), i
 numeri (`PoolStats`). `ui/pool/`: la lista (`PoolScreen`), la riga (`PoolLineBar`), gli spazi in basso (`SpaceSwitch`), la
-pagina a destra (`PoolProfilePage`). `ui/focus/FocusMode.kt`: Focus. `ui/App.kt` apre il pool per primo.
+pagina dietro le iniziali (`PoolProfilePage`), quello che la Timeline riceve dalla lista (`PoolBeside`). `ui/focus/FocusMode.kt`: Focus. `ui/App.kt` apre il pool per primo.
 
 `LocalPoolLine` dice alle altre pagine che il pool c'è: lì hanno il nome al posto del percorso e non parlano di note né di tag.

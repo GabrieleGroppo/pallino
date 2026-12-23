@@ -37,12 +37,12 @@ private val Room = 72.dp
 
 /** The list ([content]), pulled down from its top and on: it makes room for the word Focus and then, with a tick, only what can't wait is left. */
 @Composable
-internal fun PullForFocus(on: Boolean, onFocus: () -> Unit, modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) {
+internal fun PullForFocus(onFocus: () -> Unit, modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) {
     val haptic = LocalHapticFeedback.current
     var pulled by remember { mutableFloatStateOf(0f) }
     // under the finger as it moves, back on its own when it is lifted
     val at by animateFloatAsState(pulled, if (pulled > 0f) snap() else spring(), label = "pulled for focus")
-    Box(modifier.pullDown(enabled = on, distance = FocusPull, onPulled = { pulled = it }) { haptic.performHapticFeedback(HapticFeedbackType.LongPress); pulled = 0f; onFocus() }) {
+    Box(modifier.pullDown(enabled = true, distance = FocusPull, onPulled = { pulled = it }) { haptic.performHapticFeedback(HapticFeedbackType.LongPress); pulled = 0f; onFocus() }) {
         if (at > 0f) Row(
             Modifier.align(Alignment.TopCenter).height(Room).graphicsLayer { alpha = at; translationY = (at - 1f) * size.height / 2; scaleX = 0.8f + at * 0.2f; scaleY = scaleX },
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),

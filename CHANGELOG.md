@@ -35,9 +35,11 @@ Tests, docs, refactors and CI get no line.
 - The list of tasks is divided by day, project, priority or person, as you choose, and stays so. By project, the ones with
   most to do come first, and a tap on the name of one shows only its tasks.
 - The spaces are behind the round button beside the line: hold it, slide to one and let go. With the cursor on the line
-  they are in a row over it. Each opens on a page of its own.
-- Timeline is at the left of the tasks, with a swipe to the right. At their right, or from your initials: Pallino, your
-  tasks in numbers, how much is done in each space, and the way to spaces, people and Profile.
+  they are in a row over it. The list then has only the tasks of that space.
+- Timeline is at the left of the tasks, with a swipe to the right, over the same line. The space or project you choose
+  counts in both: in Timeline the other timed tasks stay faint.
+- Your initials open Pallino, your tasks in numbers, how much is done in each space, and the way to spaces, people and
+  Profile.
 - Pull the list down for long to be in Focus: only what is urgent, late or for today, until you close it.
 - A list pasted on the line is a task for each of its lines.
 - Dates can be written with the month's name, before or after the day: `5 gennaio`, `January 5th`; hours as `at 18`.

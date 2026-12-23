@@ -16,8 +16,9 @@ data class PoolStats(
     val spaces: List<SpaceShare> = emptyList(),
 )
 
-fun Pool.stats(today: LocalDate): PoolStats {
-    val listed = tasksIn(PoolPlace())
+/** What is in [place] in numbers. */
+fun Pool.stats(today: LocalDate, place: PoolPlace = PoolPlace()): PoolStats {
+    val listed = tasksIn(place)
     val sections = poolSections(listed, today).groupBy { it.time }.mapValues { (_, s) -> s.sumOf { it.tasks.size } }
     val done = listed.count { it.done }
     return PoolStats(

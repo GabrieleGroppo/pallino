@@ -4,8 +4,12 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.view.View
 import android.view.inspector.WindowInspector
+import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
@@ -26,6 +30,7 @@ import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -35,7 +40,6 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
-import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -84,7 +88,12 @@ class PoolScreenTest {
         rule.setContent {
             view = LocalView.current
             CompositionLocalProvider(LocalClock provides s.clock, LocalToday provides s.today, LocalDensity provides Density(LocalDensity.current.density, fontScale)) {
-                PallinoTheme { PoolRoute(model, Toaster(), writeNow = false, onWriting = {}, onOpenTask = { tasks += it }, onGo = { went += it }, onFocus = { focused++ }) { Text("The days") } }
+                PallinoTheme { PoolRoute(model, Toaster(), writeNow = false, onWriting = {}, onOpenTask = { tasks += it }, onGo = { went += it }, onFocus = { focused++ }) { at ->
+                    Column(Modifier.padding(top = 60.dp)) {
+                        Text("The days of ${at.space?.value ?: "all"}${if (at.projects != null) ", one project" else ""}")
+                        at.chosen()
+                    }
+                } }
             }
         }
         until { !model.uiState.value.isLoading }
@@ -149,20 +158,66 @@ class PoolScreenTest {
         rule.onNodeWithContentDescription("By project").assertIsSelected()
     }
 
-    @Test fun aSpaceIsAPageOfItsOwnAndBackLeavesIt() {
+    @Test fun aSpaceIsTheSamePageWithItsTasksOnly() {
         show(PoolSample())
         space("All spaces").performClick()
         rule.waitForIdle()
         shot("3-spaces")
         rule.onNodeWithText("Rotaract").performClick()
         inSpace("Rotaract")
+        // its name is where the day was, over what there is to do in it
         rule.onNode(hasText("Rotaract") and isHeading()).assertIsDisplayed()
+        rule.onNodeWithText("Nothing for today").assertIsDisplayed()
         rule.onAllNodesWithText("Finish chapter 3").assertCountEquals(0)
+        rule.onNodeWithContentDescription("Profile").assertIsDisplayed()
         // gone to one, the others are away
         rule.onAllNodesWithText("Personal").assertCountEquals(0)
         shot("3-space")
-        rule.onNodeWithContentDescription("Back").performClick()
-        until { model.uiState.value.place.isAll }
+        back()
+        inSpace(null)
+        rule.onNodeWithText("Finish chapter 3").assertIsDisplayed()
+        rule.onNodeWithText("Wednesday 23 December").assertIsDisplayed()
+    }
+
+    private fun back() {
+        rule.runOnUiThread { (view.context as ComponentActivity).onBackPressedDispatcher.onBackPressed() }
+        rule.waitForIdle()
+    }
+
+    @Test fun theDaysHaveTheSameLineAndWhatIsChosenInTheTasks() {
+        val s = PoolSample()
+        show(s)
+        swipe(right = true)
+        rule.onNodeWithText("The days of all").assertIsDisplayed()
+        // chosen there, the space is the one of the tasks too
+        space("All spaces").performClick()
+        rule.onNodeWithText("Rotaract").performClick()
+        inSpace("Rotaract")
+        rule.onNodeWithText("The days of ${s.club.id.value}").assertIsDisplayed()
+        // written there, it goes to that space, and the days are there again
+        write("Buy balloons")
+        rule.onAllNodesWithText("The days", substring = true).assertCountEquals(0) // under what is found like it
+        line.performImeAction()
+        until { s.tasks.tasks.value.any { it.title == "Buy balloons" } }
+        until { rule.onAllNodesWithText("The days", substring = true).fetchSemanticsNodes().isNotEmpty() }
+        assertEquals(s.club.id, s.task("Buy balloons").space)
+        swipe(right = false)
+        rule.onNode(hasText("Rotaract") and isHeading()).assertIsDisplayed()
+        rule.onNodeWithText("Buy balloons").assertIsDisplayed()
+        // a project opened from the days shows its tasks; the days then are of it, until its name is taken off
+        swipe(right = true)
+        write("#charity-dinner")
+        until { model.uiState.value.reading?.opens != null }
+        line.performImeAction()
+        until { model.uiState.value.tag != null }
+        rule.waitForIdle()
+        rule.onNodeWithText("Send the invitations").assertIsDisplayed()
+        swipe(right = true)
+        rule.onNodeWithText("The days of all, one project").assertIsDisplayed()
+        rule.onAllNodesWithContentDescription("Only #Charity-dinner", substring = true).onFirst().performClick()
+        until { model.uiState.value.tag == null }
+        rule.onNodeWithText("The days of all").assertIsDisplayed()
+        back()
         rule.onNodeWithText("Finish chapter 3").assertIsDisplayed()
     }
 
@@ -186,6 +241,11 @@ class PoolScreenTest {
         rule.onNodeWithText("Personal").assertIsDisplayed()
         space("All spaces").performClick()
         rule.onAllNodesWithText("Personal").assertCountEquals(0)
+        // or until one writes: then they are in the row over the line, and only there
+        space("All spaces").performClick()
+        line.performClick()
+        rule.waitForIdle()
+        rule.onAllNodesWithText("Personal").assertCountEquals(1)
     }
 
     @Test fun withTheCursorOnTheLineTheSpacesAreOverItThenWhereItGoes() {
@@ -218,27 +278,37 @@ class PoolScreenTest {
         rule.waitForIdle()
     }
 
-    @Test fun theDaysAreAtTheLeftAndTheUserAtTheRight() {
+    @Test fun theDaysAreAtTheLeftAndTheUserBehindTheirPicture() {
         show(PoolSample())
         swipe(right = true)
-        rule.onNodeWithText("The days").assertIsDisplayed()
+        rule.onNodeWithText("The days of all").assertIsDisplayed()
         swipe(right = false)
         rule.onNodeWithText("Overdue").assertIsDisplayed()
+        // at the right there is nothing to go to
         swipe(right = false)
+        rule.onNodeWithText("Overdue").assertIsDisplayed()
+        // also while one is about to write
+        line.performClick()
+        rule.onNodeWithContentDescription("Profile").performClick()
+        rule.waitForIdle()
         rule.onNodeWithContentDescription("Pallino, worried").assertIsDisplayed()
         rule.onNodeWithContentDescription("University, 1 of 3 done").assertIsDisplayed()
-        // nothing speaks of notes
+        // nothing speaks of notes, nor is there anything to write on
         rule.onAllNodesWithText("note", substring = true, ignoreCase = true).assertCountEquals(0)
+        rule.onAllNodesWithContentDescription("Write a task, or find one").assertCountEquals(0)
         shot("4-profile")
         rule.onNodeWithText("Spaces and people").performClick()
         assertEquals(listOf<PathTarget>(PathTarget.Spaces), went)
         rule.onNodeWithContentDescription("Back to the tasks").performClick()
         rule.waitForIdle()
         rule.onNodeWithText("Overdue").assertIsDisplayed()
-        // the user's is behind their picture too
+        rule.onAllNodesWithText("Profile and settings").assertCountEquals(0)
         rule.onNodeWithContentDescription("Profile").performClick()
         rule.waitForIdle()
         rule.onNodeWithText("Profile and settings").assertIsDisplayed()
+        back()
+        rule.onAllNodesWithText("Profile and settings").assertCountEquals(0)
+        line.assertIsDisplayed()
     }
 
     @Test fun pulledDownForLongTheListLeavesOnlyWhatCannotWait() {
@@ -255,15 +325,6 @@ class PoolScreenTest {
         assertEquals(1, focused)
         rule.onNodeWithText("Finish chapter 3").performTouchInput { up() }
         rule.waitForIdle()
-    }
-
-    @Test fun aSpacesPageStaysWhereItIsUnderAFingerGoingRight() {
-        show(PoolSample())
-        space("All spaces").performClick()
-        rule.onNodeWithText("Rotaract").performClick()
-        inSpace("Rotaract")
-        rule.onNode(isRoot()).performTouchInput { swipeRight(startX = width * 0.3f, endX = width * 0.95f, durationMillis = 250) }
-        rule.onNode(hasText("Rotaract") and isHeading()).assertIsDisplayed()
     }
 
     @Test fun aLineSaysWhatItWillBeAndEnterAddsIt() {

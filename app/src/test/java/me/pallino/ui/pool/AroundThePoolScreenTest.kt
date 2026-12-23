@@ -6,6 +6,7 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.hasTextExactly
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
@@ -73,6 +74,14 @@ class AroundThePoolScreenTest {
         rule.goFromPool("Timeline")
         isTasksOnly()
         app.shot("12-timeline")
+        // the spaces are at the bottom here too: the others' tasks are still at their time, faint
+        rule.onNodeWithContentDescription("Space: All spaces").performClick()
+        rule.onNode(hasTextExactly("University") and hasClickAction()).performClick()
+        rule.waitUntil(10_000) { rule.onAllNodesWithContentDescription("Space: University").fetchSemanticsNodes().isNotEmpty() }
+        rule.waitForIdle()
+        app.shot("12-timeline-space")
+        rule.onNodeWithContentDescription("Space: University").performClick()
+        rule.onNodeWithText("All spaces").performClick()
         // no path at the top, and the tasks are where they were
         rule.onAllNodesWithText("~/", substring = true).assertCountEquals(0)
         rule.onNodeWithContentDescription("Back to the tasks").performClick()

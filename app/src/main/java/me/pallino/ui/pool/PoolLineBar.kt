@@ -103,7 +103,7 @@ internal fun PoolLineBar(state: PoolUiState, line: TextFieldValue, voice: PoolVo
                     line, { onAction(PoolAction.Written(it)) }, { onAction(PoolAction.Entered) }, label = "Write a task, or find one",
                     hint = state.tag?.let { "Add to #${it.slug}, or find in it" } ?: state.space?.let { "Add to ${it.name}, or find in it" } ?: "Write a task, or find one",
                     dayParts = state.capture.dayParts,
-                    modifier = Modifier.weight(1f).padding(vertical = 12.dp).focusRequester(focus).onFocusChanged { focused = it.isFocused },
+                    modifier = Modifier.weight(1f).padding(vertical = 12.dp).focusRequester(focus).onFocusChanged { focused = it.isFocused; if (it.isFocused) switch.close() },
                 )
                 if (line.text.isEmpty() || voice.on) LineButton(if (voice.on) AppIcons.Stop else AppIcons.Mic, if (voice.on) "Stop listening" else "Speak a task", filled = voice.on, onClick = voice::toggle)
                 else {

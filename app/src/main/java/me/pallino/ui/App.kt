@@ -570,8 +570,8 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
                 Screen.Pool -> PoolRoute(
                     poolModel, toaster, writeNow = writeOnPool, onWriting = { writeOnPool = false },
                     onOpenTask = { openTaskFrom(Screen.Pool, it) }, onGo = ::go, onFocus = { screen = Screen.Focus }, pages = poolPages,
-                ) { toTasks ->
-                    TimelineRoute(timelineModel, onNav = ::nav, onOpenTask = { openTaskFrom(Screen.Pool, it) }, workspace = workspace(Screen.Pool), onTasks = toTasks)
+                ) { beside ->
+                    TimelineRoute(timelineModel, onNav = ::nav, onOpenTask = { openTaskFrom(Screen.Pool, it) }, workspace = workspace(Screen.Pool), beside = beside)
                 }
                 Screen.Home -> HomeRoute(
                     homeModel, focusModel, workspace(Screen.Home), onNav = ::nav,
