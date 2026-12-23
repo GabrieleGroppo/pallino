@@ -95,8 +95,8 @@ internal fun PoolLineBar(state: PoolUiState, line: TextFieldValue, finds: Boolea
         Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = LinePadding), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             // what is looked for goes nowhere: the space is the one shown
             val writes = line.text.isNotBlank() && !finds
-            if (state.spaces.size > 1) goesTo(state, target?.space, writes).let { at ->
-                SpaceButton(switch, state.spaces, at, said = if (writes) "Goes in ${at?.name ?: "a space of yours"}" else "Space: ${at?.name ?: ALL_SPACES}") { pickSpace(it, if (writes) line.text else "", onAction) }
+            if (state.spaces.size > 1) goesTo(state, reading?.named, writes).let { at ->
+                SpaceButton(switch, state.spaces, at, said = if (writes) "Goes in ${goesTo(state, target?.space, true)?.name ?: "a space of yours"}" else "Space: ${at?.name ?: ALL_SPACES}") { pickSpace(it, if (writes) line.text else "", onAction) }
             }
             Row(
                 Modifier.weight(1f).clip(shape).background(Ink.Elevated).border(1.5.dp, Ink.Outline, shape)
@@ -126,26 +126,18 @@ internal fun PoolLineBar(state: PoolUiState, line: TextFieldValue, finds: Boolea
 /** What goes to a note, or makes one, is squared, as a sheet of paper; the filters and the other controls stay round. */
 internal val NoteShape = RoundedCornerShape(8.dp)
 
-/** Longer than this, what is written as a task reads as a note. */
-internal const val LONG_TASK = 120
-
-/** Floats over the line, to write a note on its own page: a + alone where the page is of notes, or with the [words] that say why. */
+/** Over the line on the page of notes: a new one, on its own page. */
 @Composable
-internal fun NoteButton(words: String?, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    val ink = if (words == null) Ink.OnAccent else Ink.Text
-    Row(
-        modifier.then(if (words == null) Modifier.size(56.dp).semantics { contentDescription = "New note" } else Modifier.heightIn(min = 48.dp)).shadow(4.dp, NoteShape).background(if (words == null) Ink.Accent else Ink.Elevated)
-            .clickable(role = Role.Button, onClick = onClick).padding(horizontal = if (words == null) 0.dp else 16.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-    ) {
-        Icon(if (words == null) AppIcons.Plus else AppIcons.Sparkle, null, tint = ink, modifier = Modifier.size(if (words == null) 24.dp else 18.dp))
-        if (words != null) Text(words, color = ink, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1)
-    }
+internal fun NewNoteButton(modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Box(
+        modifier.size(56.dp).shadow(4.dp, NoteShape).background(Ink.Accent).clickable(role = Role.Button, onClick = onClick).semantics { contentDescription = "New note" },
+        contentAlignment = Alignment.Center,
+    ) { Icon(AppIcons.Plus, null, tint = Ink.OnAccent, modifier = Modifier.size(24.dp)) }
 }
 
 internal const val ALL_SPACES = "All spaces"
 
-/** Where one is or, with something [written], where it goes: picked, else chosen from the words ([reads]). */
+/** Where one is or, with something [written], where it goes: picked, else what the words call for ([reads]). Words only looked for move nothing. */
 internal fun goesTo(state: PoolUiState, reads: Space?, written: Boolean): Space? = if (!written) state.space else state.spaces.firstOrNull { it.id == state.picked } ?: reads ?: state.space
 
 /** With nothing on the line a space is gone to; what is being written goes there, or with none wherever its words say. */

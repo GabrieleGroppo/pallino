@@ -91,6 +91,8 @@ data class PoolReading(
     val opens: PoolPlace? = null,
     val finding: PoolFinding = PoolFinding(),
     val suggestions: List<PoolSuggestion> = emptyList(),
+    /** The space its "#" or "@" calls for; null when the words name none, and the task only goes where it usually would. */
+    val named: Space? = null,
     /** What the notes are looked for by: the words, and the projects its "#" may be (null without one). */
     val noteWords: List<String> = emptyList(),
     val projects: Set<ProjectId>? = null,
@@ -291,7 +293,7 @@ class PoolViewModel(
             text, adds, adds?.let { t -> line.task(t.space.id).let { it.copy(who = personFor(t.space, d.capture.firstName, it.who)) } },
             opens,
             d.pool.find(line, at), d.pool.suggestionsFor(line, at, target?.space, d.today, picked),
-            noteWords = wordsOf(line.words), projects = named,
+            named = target?.space?.takeIf { line.name != null || line.who != null }, noteWords = wordsOf(line.words), projects = named,
         )
     }
 
@@ -420,19 +422,13 @@ class PoolViewModel(
     /** [project], if it was made for what was just written. */
     private fun freshIn(d: Data, project: Project?): Project? = project?.takeIf { d.pool.projects.none { p -> p.id == it.id } }
 
-    /**
-     * A note to write on its own page, with [text] in it when it was begun on the line: where one is, or in the project the
-     * text calls up. Null with no space to put it in.
-     */
-    suspend fun newNote(text: String = ""): NoteId? = writing.withLock {
+    /** An empty note to write on its own page, in the space and the project shown. Null with no space to put it in. */
+    suspend fun newNote(): NoteId? = writing.withLock {
         val d = data.first { it != null }!!
-        val line = PoolLine(text, now(), d.capture.dayParts)
-        val target = d.pool.targetOf(line, here(d), page.value.picked, d.capture.currentSpace) ?: return@withLock null
+        val target = d.pool.targetOf(PoolLine("", now(), d.capture.dayParts), here(d), usual = d.capture.currentSpace) ?: return@withLock null
         val project = target.name?.let { called(target.space.id, it) }
         if (target.name != null && project == null) messages.show(NO_ROOM)
-        val note = notes.add(buildNote(target.space.id, "", line.words).copy(projectId = project?.id))
-        if (draft.line.text == text) clear()
-        note.id
+        notes.add(buildNote(target.space.id, "", "").copy(projectId = project?.id)).id
     }
 
     private fun here(d: Data) = d.pool.stillThere(PoolPlace(saved.get<String>(SPACE)?.let(::SpaceId), saved[TAG]))

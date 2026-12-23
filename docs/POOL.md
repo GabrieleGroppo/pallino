@@ -33,7 +33,8 @@ le note) sulla stessa riga in basso. Viene dai punti 1, 2, 3, 6 e 7 di *Finding 
 - **Gli spazi stanno in basso**, dietro il tondo accanto alla riga, che dice in quale si è. Tenendolo premuto escono in
   colonna: il dito sale su uno e lo lascia, e si è là, anche da uno spazio a un altro. Un tocco li lascia aperti, due
   tocchi veloci tornano a tutti gli spazi. Con il
-  cursore sulla riga sono in fila sopra di lei. Mentre si scrive il tondo dice dove andrà la task, e la sposta.
+  cursore sulla riga sono in fila sopra di lei. Mentre si scrive il tondo cambia solo se lo
+  spazio lo dicono le parole (`#progetto`, `@persona`) o lo si sceglie lì; dove andrà la task è scritto sopra la riga.
 - **Uno spazio è una vista, non una pagina**: resta tutto fermo, e la lista ha solo le sue task. Back torna a tutte.
 - **A sinistra della lista** (il dito verso destra) c'è la Timeline, con la stessa riga in basso, che non si muove passando
   dall'una all'altra. Quello che si sceglie vale in tutte e due: nella Timeline le task degli altri spazi, o degli altri
@@ -43,7 +44,7 @@ le note) sulla stessa riga in basso. Viene dai punti 1, 2, 3, 6 e 7 di *Finding 
   prima, con la forma dello spazio, la prima riga, il `#progetto` e un'occhiata al resto. Lì la riga in basso
   cerca soltanto, nel testo intero delle note; lo spazio e il progetto scelti sono gli stessi. Il + ne apre una vuota a
   tutto schermo, e se resta vuota non si tiene. Quello che si cerca si cerca anche fra le task (e al contrario): un bottone
-  porta all'altra pagina. Ciò che porta a una nota ha gli angoli squadrati. Una riga lunga fra le task può diventare una nota.
+  porta all'altra pagina. Ciò che porta a una nota ha gli angoli squadrati.
   In alto *Today* apre la nota del giorno (si chiama con la sua data, `2026-12-23`, ed è una sola), poi i filtri: *To do*,
   *Diary*, un progetto. Archivio e modelli sono nel Profilo.
 - **Una nota** è il suo testo, da scrivere dove si legge: niente titolo sopra (il nome serve solo negli elenchi) e niente

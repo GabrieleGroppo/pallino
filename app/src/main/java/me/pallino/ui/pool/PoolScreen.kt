@@ -122,13 +122,13 @@ fun PoolRoute(
     LaunchedEffect(reading?.noteWords, reading?.projects) { notesModel.onAction(if (reading == null) PoolNotesAction.Left else PoolNotesAction.LookedFor(reading.noteWords, reading.projects)) }
     val scope = rememberCoroutineScope()
     var making by remember { mutableStateOf(false) }
-    val onNewNote: (String) -> Unit = { text ->
+    val onNewNote: () -> Unit = {
         if (!making) {
             making = true
             scope.launch {
                 try {
                     // the last written is the first: seen there on the way back
-                    viewModel.newNote(text)?.let { pages.notes.requestScrollToItem(0); onWriteNote(it) }
+                    viewModel.newNote()?.let { pages.notes.requestScrollToItem(0); onWriteNote(it) }
                 } finally { making = false }
             }
         }
@@ -147,7 +147,7 @@ fun PoolRoute(
 fun PoolScreen(
     state: PoolUiState, notesFound: PoolNotesUiState, draft: PoolDraft, toaster: Toaster, pages: PoolPages, writeNow: Boolean, onWriting: () -> Unit, onAction: (PoolAction) -> Unit,
     onOpenTask: (TaskId) -> Unit, onGo: (PathTarget) -> Unit, onFocus: () -> Unit, timeline: @Composable (PoolBeside) -> Unit,
-    onOpenNote: (NoteId) -> Unit, onNewNote: (text: String) -> Unit, notes: @Composable (onUser: () -> Unit) -> Unit,
+    onOpenNote: (NoteId) -> Unit, onNewNote: () -> Unit, notes: @Composable (onUser: () -> Unit) -> Unit,
 ) {
     val today = LocalToday.current
     val hours24 = DateFormat.is24HourFormat(LocalContext.current)
@@ -240,11 +240,8 @@ fun PoolScreen(
                     Found(finding, state, if (reading.findsNotes) notesFound.found.orEmpty().size else 0, pages::toNotes, { row(state, it, null) }) { onAction(PoolAction.Went(it)); opens(it) }
                 }
                 if (!writing && !keyboardUp && !switch.open) PageMarks(pager, Modifier.align(Alignment.BottomCenter)) { page -> scope.launch { pager.animateScrollToPage(page) } }
-                val over = Modifier.align(Alignment.BottomEnd).padding(end = 12.dp, bottom = 8.dp)
-                if (switch.open || voice.on) Unit
-                else if (finds && !writing && !keyboardUp) NoteButton(null, over) { onNewNote("") }
-                else if (!finds && draft.line.text.length > LONG_TASK) NoteButton("Looks like a note", over) { focusManager.clearFocus(); onNewNote(draft.line.text) }
-                SpaceColumn(switch, state.spaces, goesTo(state, reading?.target?.space, writing && !finds), none = if (writing && !finds) "Let Pallino choose" else ALL_SPACES) { pickSpace(it, if (finds) "" else draft.line.text, onAction) }
+                if (finds && !writing && !keyboardUp && !switch.open && !voice.on) NewNoteButton(Modifier.align(Alignment.BottomEnd).padding(end = 12.dp, bottom = 8.dp), onNewNote)
+                SpaceColumn(switch, state.spaces, goesTo(state, reading?.named, writing && !finds), none = if (writing && !finds) "Let Pallino choose" else ALL_SPACES) { pickSpace(it, if (finds) "" else draft.line.text, onAction) }
             }
             Column(Modifier.fillMaxWidth().onSizeChanged { line = it.height }.background(Ink.Surface).navigationBarsPadding().imePadding()) {
                 PoolLineBar(state, draft.line, finds, voice, focus, switch) { a ->
