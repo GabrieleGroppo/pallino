@@ -33,7 +33,6 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZonedDateTime
 import me.pallino.data.settings.DayParts
-import me.pallino.data.settings.PomodoroLengths
 import me.pallino.data.settings.NoteFont
 import me.pallino.data.settings.NotesLayout
 import me.pallino.data.settings.QuickToggleOrder
@@ -139,7 +138,6 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
     private var tidyOnSaveState = false
     private var tidyAiWinsState = false
     private var dayPartsState = DayParts()
-    private var pomodoroState = PomodoroLengths()
     private var autoBackupState = true
     private var spaceDotsState = false
     private var pullForPathState = true
@@ -445,14 +443,6 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
             persistence?.setSetting("dayParts", v.encode())
         }
 
-    /** How long a pomodoro's focus and its break last. */
-    var pomodoro: PomodoroLengths
-        get() = pomodoroState
-        set(v) {
-            pomodoroState = v
-            persistence?.setSetting("pomodoro", v.encode())
-        }
-
     /** A backup a day on the phone, the last 7 ([AutoBackup]): on by default. */
     var autoBackup: Boolean
         get() = autoBackupState
@@ -723,14 +713,13 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
         aiModeState = AiMode.read(get("aiMode"), get("extractionMode"), get("aiCloudSteps"), tidyOnSaveState)
         tidyAiWinsState = get("tidyAiWins") == "true"
         dayPartsState = DayParts.read(get("dayParts"))
-        pomodoroState = PomodoroLengths.read(get("pomodoro"))
         swipeLeftState = SwipeAction.entries.firstOrNull { it.name == get("swipeLeft") } ?: SwipeAction.Snooze
         autoBackupState = get("autoBackup") != "false"
         spaceDotsState = get("sharedSpaceNavigation") == "true"
         pullForPathState = get("pullToSearch") != "false"
         speechLanguageState = get("speechLanguage").orEmpty()
-        // "notesKind" and "notesOtherTab", Notes' tabs of notes and bookmarks until bookmarks went, and "notesPin" aren't
-        // read any more
+        // "notesKind" and "notesOtherTab", Notes' tabs of notes and bookmarks until bookmarks went, "notesPin", and
+        // "pomodoro", how long its focus and break lasted, aren't read any more
         noteFiltersState = NoteFilters(
             project = choiceOf(get("notesProject")), tag = choiceOf(get("notesTag")),
             content = NoteContent.entries.firstOrNull { it.name == get("notesContent") } ?: NoteContent.Any,
@@ -811,7 +800,6 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
         put("tidyOnSave", tidyOnSaveState.toString())
         put("tidyAiWins", tidyAiWinsState.toString())
         put("dayParts", dayPartsState.encode())
-        put("pomodoro", pomodoroState.encode())
         put("swipeLeft", swipeLeftState.name)
         put("autoBackup", autoBackupState.toString())
         put("sharedSpaceNavigation", spaceDotsState.toString())

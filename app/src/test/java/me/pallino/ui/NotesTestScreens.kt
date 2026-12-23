@@ -32,7 +32,6 @@ import me.pallino.ui.capture.CaptureState
 import me.pallino.ui.capture.CaptureViewModel
 import me.pallino.ui.focus.FocusRoute
 import me.pallino.ui.focus.FocusViewModel
-import me.pallino.ui.focus.PomodoroViewModel
 import me.pallino.data.TaskId
 import me.pallino.ui.tasks.TaskCommands
 import me.pallino.ui.tasks.TaskRoute

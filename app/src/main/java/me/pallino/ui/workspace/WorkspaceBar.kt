@@ -392,7 +392,6 @@ private fun lookOf(t: PathTarget): Pair<ImageVector, Color> = when (t) {
     PathTarget.Home -> AppIcons.Home to WorkspaceInk.HomeFolder
     PathTarget.Spaces -> AppIcons.Layers to WorkspaceInk.SpacesFolder
     PathTarget.Profile -> AppIcons.Person to WorkspaceInk.ProfileFolder
-    PathTarget.Pomodoro -> AppIcons.TomatoOutline to WorkspaceInk.PomodoroFolder
     PathTarget.Search -> AppIcons.Search to WorkspaceInk.SearchFolder
     PathTarget.About -> AppIcons.Info to WorkspaceInk.AboutFolder
     is PathTarget.Overview -> when (t.section) {
