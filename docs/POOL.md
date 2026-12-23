@@ -45,11 +45,13 @@ le note) sulla stessa riga in basso. Viene dai punti 1, 2, 3, 6 e 7 di *Finding 
   In alto *Today* apre la nota del giorno (si chiama con la sua data, `2026-12-23`, ed è una sola), poi i filtri: *To do*,
   *Diary*, un progetto. Archivio e modelli sono nel Profilo.
 - **Una nota** è il suo testo, da scrivere dove si legge: niente titolo sopra (il nome serve solo negli elenchi) e niente
-  *Edit* e *Preview*. In alto i progetti in cui sta (anche più di uno), il lucchetto che la ferma e un menu corto. Mentre si
+  *Edit* e *Preview*. In alto i progetti in cui sta (anche più di uno), il contatore delle task aperte, il lucchetto e un menu corto. Mentre si
   scrive, sopra la tastiera c'è la barra; `/` è solo per chi ha una tastiera vera. *Order the lists* apre una lista per volta
   da riordinare, spuntare o ripulire. Che cosa si può scrivere è in [MARKDOWN.md](MARKDOWN.md).
-- **Una task dentro una nota** ha la casella del suo spazio e, toccata, apre lo stesso foglio della lista, con in più
-  *Take off this note*.
+  Il lucchetto disattiva la scrittura lasciando intatti impaginazione e scorrimento. Le caselle restano spuntabili.
+- **Task collegate**. Il contatore apre tutte le task della nota, anche quelle completate. Da lì se ne può aggiungere
+  una, spuntarla, modificarla o scollegarla. *Make task* lascia le righe selezionate nel testo. Le vecchie task
+  incorporate restano leggibili e funzionanti. Dalla lista delle task, *Open note* riapre la nota collegata.
 - **Dalle iniziali** si apre la pagina di chi la usa: le task in numeri, quanto è fatto in ogni
   spazio, gli spazi e le persone, il Profilo, *Connections* (le chiavi API, per altri programmi) e *About*, con la
   versione. Non ci si arriva con il dito.
@@ -67,7 +69,9 @@ le note) sulla stessa riga in basso. Viene dai punti 1, 2, 3, 6 e 7 di *Finding 
   Lo spazio si cambia da Details: spostare una task non è una cosa da fare per sbaglio.
   Il resto è in *Details*.
 - **Le altre pagine sono fatte allo stesso modo**: il nome in alto su una pagina piatta, gli stessi pulsanti tondi
-  (`PageTop`, `TopButton`), ogni spazio con la sua forma e il suo colore.
+  (`PageTop`, `TopButton`), ogni spazio con la sua forma e il suo colore. La ruota a dodici denti è magenta e il
+  pentagono è ottanio. Se due spazi arrivano con lo stesso colore, l’app li distingue localmente, anche dopo un
+  riordino. Quando si esauriscono le otto palette, genera i colori aggiuntivi senza modificare i dati condivisi.
 
 ## Che cosa non cambia
 
@@ -85,8 +89,6 @@ un'altra (`savedTaskFilters`): le altre versioni le ignorano.
 - I modelli: chi ne ha li usa e ne aggiunge dalla loro pagina, ma il primo non si può più fare (era *Save as template*).
 - Le statistiche dicono quello che c'è adesso. Per "fatte questa settimana" una task dovrebbe salvare quando è stata
   fatta: è un campo nuovo, anche per il sync.
-- Due spazi con lo stesso colore e la stessa forma: l'app non lo lascia più scegliere, ma possono ancora arrivare così da un
-  account, da uno spazio condiviso o da un backup. Va deciso sul server chi cambia.
 - I webhook, accanto alle chiavi API in *Connections*: prima servono sul server.
 
 ## Dove sta il codice

@@ -12,6 +12,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -34,13 +35,12 @@ import me.pallino.ui.theme.main
  * with the colour it tells the spaces apart at a glance and stays the same wherever the space is in the list.
  */
 internal object SpaceShapes {
-    /** A space's shape as an icon: [fill] all of it, [outline] its edge alone, each made the first time it is drawn. */
-    class SpaceShape(polygon: () -> RoundedPolygon) {
-        private val path by lazy(LazyThreadSafetyMode.NONE) { pathOf(polygon()) }
-        val fill: ImageVector by lazy(LazyThreadSafetyMode.NONE) { icon().addPath(path, fill = black).build() }
-        val outline: ImageVector by lazy(LazyThreadSafetyMode.NONE) {
+    /** A checkbox needs a solid centre under its tick, even when the icon has cutouts. */
+    class SpaceShape(path: List<PathNode>, holes: List<PathNode> = emptyList()) {
+        val solid = icon().addPath(path, fill = black).build()
+        val fill = if (holes.isEmpty()) solid else icon().addPath(path + holes, pathFillType = PathFillType.EvenOdd, fill = black).build()
+        val outline = if (holes.isNotEmpty()) fill else
             icon().addPath(path, stroke = black, strokeLineWidth = 1.6f, strokeLineJoin = StrokeJoin.Round).build()
-        }
     }
 
     private const val VIEWPORT = 24f
@@ -70,28 +70,32 @@ internal object SpaceShapes {
         }
     }
 
-    // in the order of the palettes
-    private val shapes: List<SpaceShape> = listOf<() -> RoundedPolygon>(
-        // a cookie: nine soft scallops
-        { star(9, 0.8f, 0.5f) },
-        // four soft leaves
-        { star(4, 0.42f, 0.36f) },
-        // a soft pentagon
-        { RoundedPolygon(numVertices = 5, rounding = CornerRounding(0.28f)) },
-        // a sun: eight soft points
-        { star(8, 0.76f, 0.14f) },
-        // a gem: a rounded diamond, taller than wide
-        { RoundedPolygon(floatArrayOf(0f, 0.5f, 0.5f, 0.1f, 1f, 0.5f, 0.5f, 0.9f), rounding = CornerRounding(0.2f)) },
-        // six soft petals
-        { star(6, 0.66f, 0.36f) },
-        // a soft triangle
-        { RoundedPolygon(numVertices = 3, rounding = CornerRounding(0.3f)) },
-        // a soft square
-        { RoundedPolygon(floatArrayOf(0f, 0f, 1f, 0f, 1f, 1f, 0f, 1f), rounding = CornerRounding(0.32f)) },
-    ).map(::SpaceShape)
+    private fun polygon(make: () -> RoundedPolygon) = lazy { SpaceShape(pathOf(make())) }
 
-    /** The shape of the spaces in the colour [palette]. */
-    fun of(palette: Int): SpaceShape = shapes[palette.mod(shapes.size)]
+    // In palette order.
+    private val shapes = listOf(
+        // a cookie: nine soft scallops
+        polygon { star(9, 0.8f, 0.5f) },
+        // four soft leaves
+        polygon { star(4, 0.42f, 0.36f) },
+        // Rotaract wheel
+        lazy { rotaractWheel() },
+        // a sun: eight soft points
+        polygon { star(8, 0.76f, 0.14f) },
+        // a gem: a rounded diamond, taller than wide
+        polygon { RoundedPolygon(floatArrayOf(0f, 0.5f, 0.5f, 0.1f, 1f, 0.5f, 0.5f, 0.9f), rounding = CornerRounding(0.2f)) },
+        // a soft pentagon
+        polygon { RoundedPolygon(numVertices = 5, rounding = CornerRounding(0.28f)) },
+        // a soft triangle
+        polygon { RoundedPolygon(numVertices = 3, rounding = CornerRounding(0.3f)) },
+        // a soft square
+        polygon { RoundedPolygon(floatArrayOf(0f, 0f, 1f, 0f, 1f, 1f, 0f, 1f), rounding = CornerRounding(0.32f)) },
+    )
+
+    // Restored spaces beyond the eight picker colours also have a stable shape.
+    private val extra = List(8) { i -> polygon { star(5 + i, 0.63f, 0.32f) } }
+
+    fun of(palette: Int): SpaceShape = (shapes.getOrNull(palette) ?: extra[palette.mod(extra.size)]).value
 }
 
 /** How far a space's icon turns once it is the one shown. */

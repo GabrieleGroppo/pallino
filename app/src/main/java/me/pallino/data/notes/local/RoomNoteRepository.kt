@@ -4,7 +4,6 @@ import me.pallino.data.DataEditor
 import me.pallino.data.local.RoomStore
 import me.pallino.data.Note
 import me.pallino.data.NoteId
-import me.pallino.data.TaskId
 import me.pallino.data.notes.MergeResult
 import me.pallino.data.notes.NoteHeader
 import me.pallino.data.notes.NoteRepository
@@ -34,5 +33,4 @@ class RoomNoteRepository(private val data: RoomStore) : NoteRepository {
     override suspend fun saveAsTemplate(id: NoteId) = data.edit { saveNoteAsTemplate(id) }
     override suspend fun useTemplate(id: NoteId) = data.edit { useTemplate(id) }
     override suspend fun toggleTodo(id: NoteId, line: Int) = data.edit { toggleTodo(id, line) }
-    override suspend fun addTaskBlock(id: NoteId, at: Int, task: TaskId) = data.edit { addTaskBlock(id, at, task) }
 }

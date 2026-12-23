@@ -25,7 +25,6 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
-import me.pallino.data.NavigationPreferences
 import me.pallino.data.NoteId
 import me.pallino.data.notes.NoteHeader
 import me.pallino.data.PERSONAL
@@ -124,7 +123,7 @@ class WorkspaceScreenTest {
         val moves = mutableListOf<Pair<Int, Int>>()
         val opened = mutableListOf<SpaceId>()
         rule.setContent {
-            PallinoTheme { SpacesScreen(workspace, NavigationPreferences(), {}, { a, b -> moves += a to b }, { opened += it }, {}) }
+            PallinoTheme { SpacesScreen(workspace, { a, b -> moves += a to b }, { opened += it }, {}) }
         }
         val first = rule.onNode(hasCustomAction("Move down") and !hasCustomAction("Move up")).fetchSemanticsNode()
         rule.runOnIdle { first.config[SemanticsActions.CustomActions].first { it.label == "Move down" }.action() }
@@ -153,7 +152,7 @@ class WorkspaceScreenTest {
             PallinoTheme {
                 // as in the app, where a pull down on the page opens Search
                 Box(Modifier.pullDown(enabled = true) { pulled++ }) {
-                    SpacesScreen(shown, NavigationPreferences(), {}, { a, b -> moves += a to b; spaces = spaces.toMutableList().apply { add(b, removeAt(a)) } }, {}, {})
+                    SpacesScreen(shown, { a, b -> moves += a to b; spaces = spaces.toMutableList().apply { add(b, removeAt(a)) } }, {}, {})
                 }
             }
         }

@@ -1,15 +1,6 @@
 package me.pallino.ui.notes
 
-import me.pallino.data.notes.NoteCursor
-import me.pallino.logic.notes.parseBlocks
 import kotlin.math.roundToInt
-
-/** The line of [body] where [cursor] is: in a list, the line of its item. */
-internal fun cursorLine(body: String, cursor: NoteCursor): Int {
-    val item = cursor.item ?: return body.take(cursor.offset.coerceIn(0, body.length)).count { it == '\n' }
-    val lines = parseBlocks(body, perLine = true).map { it.line }
-    return lines.getOrNull(item) ?: lines.lastOrNull() ?: 0
-}
 
 /**
  * Where a page being written in scrolls to, so that the line with the cursor is comfortable to write at; null when it

@@ -1,5 +1,7 @@
 package me.pallino.data
 
+import me.pallino.data.spaces.availablePalette
+import me.pallino.data.spaces.withDistinctPalettes
 import me.pallino.data.settings.AppTheme
 import me.pallino.data.settings.HomeSection
 import me.pallino.data.settings.HomeShortcut
@@ -51,7 +53,6 @@ import me.pallino.logic.notes.TASK_REF_OPEN
 import me.pallino.logic.notes.taskRefOf
 import me.pallino.logic.notes.withRefRetitled
 import me.pallino.logic.notes.withRefUnlinked
-import me.pallino.logic.notes.withTaskBlockAt
 
 // compiled once, not at every call
 private val SPACES = Regex("\\s+")
@@ -960,7 +961,7 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
         val i = spaces.indexOfFirst { sameSpaceName(it.name, s.name) }
         if (i < 0) {
             val id = s.id.takeIf { spaceOf(it) == null } ?: SpaceId.new()
-            spaces += s.copy(name = freeSpaceName(s.name.ifBlank { "Space ${spaces.size + 1}" }, spaces.map { it.name }), id = id)
+            spaces += s.copy(palette = spaces.availablePalette(s.palette), name = freeSpaceName(s.name.ifBlank { "Space ${spaces.size + 1}" }, spaces.map { it.name }), id = id)
             return id
         }
         val here = spaces[i]
@@ -993,20 +994,6 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
     private fun saveNotes() = persistence?.saveNotes(notes.toList())
 
     // ---------------------------------------------------------------- tasks in notes
-
-    /**
-     * Writes the block of [taskId] in note [noteId], on the line of place [at] of its text; the task, made for the note,
-     * belongs to it and takes its tags after its own.
-     */
-    fun addTaskBlock(noteId: NoteId, at: Int, taskId: TaskId) {
-        val n = note(noteId) ?: return
-        val i = tasks.indexOfFirst { it.id == taskId }
-        if (i < 0 || n.isTemplate) return
-        val t = tasks[i]
-        tasks[i] = t.copy(noteId = noteId, tags = capTags(t.tags + n.tags))
-        saveTasks()
-        updateNote(n.copy(body = withTaskBlockAt(n.body, at, t.id, t.title).first))
-    }
 
     /** The notes with a block of task [id] in them, with their index. */
     private fun notesWithTask(id: TaskId): List<Int> {
@@ -1047,7 +1034,7 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
 
     /** Adds a space at the end and returns its id. A name already in use gets a number: "New space 2". */
     fun addSpace(name: String, palette: Int): SpaceId {
-        val s = Space(freeSpaceName(name, spaces.map { it.name }), palette)
+        val s = Space(freeSpaceName(name, spaces.map { it.name }), spaces.availablePalette(palette))
         spaces.add(s)
         saveSpaces()
         return s.id
@@ -1062,7 +1049,11 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
         if (index < 0) return false
         val name = space.name.trim()
         val ok = name.isNotEmpty() && !spaceNameTaken(name, except = id)
-        spaces[index] = space.copy(name = if (ok) name else spaces[index].name, id = id)
+        val shown = spaces.withDistinctPalettes()
+        val colour = space.palette.takeIf { choice ->
+            choice in 0 until PALETTE_COUNT && choice != shown[index].palette && shown.none { it.palette == choice }
+        } ?: spaces[index].palette
+        spaces[index] = space.copy(name = if (ok) name else spaces[index].name, id = id, palette = colour)
         saveSpaces()
         return ok
     }
@@ -1964,7 +1955,7 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
     private fun putBack(e: Trashed) {
         val restoredSpace = e.space?.let { s ->
             val sid = s.id.takeIf { spaceOf(it) == null } ?: SpaceId.new()
-            spaces.add(s.copy(name = freeSpaceName(s.name, spaces.map { it.name }), id = sid))
+            spaces.add(s.copy(palette = spaces.availablePalette(s.palette), name = freeSpaceName(s.name, spaces.map { it.name }), id = sid))
             sid
         }
         fun spaceFor(old: SpaceId): SpaceId {

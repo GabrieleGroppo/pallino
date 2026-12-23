@@ -1,7 +1,6 @@
 package me.pallino.ui.capture
 
 import me.pallino.ui.projects.ProjectIcons
-import me.pallino.data.NoteId
 import me.pallino.data.capture.CaptureDraft
 import me.pallino.data.projects.MAX_PROJECTS
 import me.pallino.ui.spaces.PROJECTS_FULL
@@ -202,9 +201,6 @@ private val LINE_MARKS = Regex("^[\\s>#*-]*(\\[[ xX]]\\s*)?")
  * What is being written on Capture; [CaptureViewModel] keeps it, so it survives a trip to Search or Tasks, and the
  * screen being built again when the phone turns or the system's theme changes.
  */
-/** A note that Add makes a task for: the task's block goes on the line of place [at] of its text. */
-data class NoteTarget(val note: NoteId, val at: Int)
-
 class CaptureState {
     /** A note; otherwise a task. */
     var isNote by mutableStateOf(false)
@@ -274,12 +270,6 @@ class CaptureState {
     var writeNow by mutableStateOf(false)
     /** Add was opened by the New task shortcut or widget: saving or closing it leaves the app, back to where the user was. */
     var fromOutside by mutableStateOf(false)
-    /**
-     * Add was opened from a note for a task of its own (its Lists → New task): the task saved belongs to it and is a
-     * block of it where its cursor was, and Add goes back to it.
-     */
-    var forNote by mutableStateOf<NoteTarget?>(null)
-
     /** What is worth finding again if the app is closed: what is written, and where. */
     fun saved() = CaptureDraft(isNote = isNote, task = taskText.text, body = noteText.text, project = projectId)
 
@@ -599,10 +589,9 @@ fun CaptureScreen(
             // what was written before as its source, to be seen on its page
             val before = state.asWritten?.text?.text
             val task = rulesTask().let { t -> if (before != null && before != text) t.copy(source = before) else t }
-            onAction(CaptureAction.TaskWritten(task, parse.projectToken, written = text, tidied = before != null, forNote = state.forNote))
+            onAction(CaptureAction.TaskWritten(task, parse.projectToken, written = text, tidied = before != null))
         }
-        // the project stays for the next one, as the web app's Add keeps it; a task for a note is the note's only
-        val keep = state.projectId.takeIf { state.forNote == null }
+        val keep = state.projectId
         state.emptied()
         if (keep != null) state.projectId = keep
         clearFocus()

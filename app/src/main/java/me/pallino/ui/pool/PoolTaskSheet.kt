@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.sp
 import me.pallino.data.ME
 import me.pallino.data.Task
 import me.pallino.data.TaskId
+import me.pallino.data.NoteId
 import me.pallino.logic.mondayOf
 import me.pallino.logic.prioLabel
 import me.pallino.ui.AppIcons
@@ -57,11 +58,15 @@ import java.time.temporal.TemporalAdjusters
  * can let it go ([onTakeOff]). Nothing while there is none.
  */
 @Composable
-internal fun OpenedTask(state: PoolUiState, edit: TextFieldValue, onAction: (PoolAction) -> Unit, onDetails: (TaskId) -> Unit, onTakeOff: ((Task) -> Unit)? = null) {
+internal fun OpenedTask(
+    state: PoolUiState, edit: TextFieldValue, onAction: (PoolAction) -> Unit, onDetails: (TaskId) -> Unit,
+    onTakeOff: ((Task) -> Unit)? = null, onOpenNote: ((NoteId) -> Unit)? = null,
+) {
     val toggle = taskToggle(state, onAction)
     val o = state.opened ?: return
     PoolTaskSheet(
         o, edit, state, onAction, toggle, onDetails = { onAction(PoolAction.Closed); onDetails(o.task.id) },
+        onOpenNote = if (onOpenNote == null) null else o.task.noteId?.let { id -> { onAction(PoolAction.Closed); onOpenNote(id) } },
         onTakeOff = onTakeOff?.let { { onAction(PoolAction.Closed); it(o.task) } },
     )
 }
@@ -91,6 +96,7 @@ internal fun taskToggle(state: PoolUiState, onAction: (PoolAction) -> Unit): (Ta
 @Composable
 private fun PoolTaskSheet(
     opened: PoolTask, edit: TextFieldValue, state: PoolUiState, onAction: (PoolAction) -> Unit, onToggle: (Task) -> Unit, onDetails: () -> Unit, onTakeOff: (() -> Unit)?,
+    onOpenNote: (() -> Unit)?,
 ) {
     val t = opened.task
     val today = LocalToday.current
@@ -135,7 +141,10 @@ private fun PoolTaskSheet(
                 (1..3).forEach { p -> Choice(prioLabel(p), t.prio == p) { onAction(PoolAction.PrioritySet(p)) } }
                 Choice("None", t.prio !in 1..3) { onAction(PoolAction.PrioritySet(4)) }
             }
-            // from a note: its line goes, the task stays. Apart from Delete, so that neither is taken for the other
+            if (onOpenNote != null) TextButton(onOpenNote) {
+                Icon(AppIcons.NoteDoc, null, tint = Ink.Muted, modifier = Modifier.size(18.dp))
+                Text("Open note", color = Ink.Text, fontSize = 16.sp, modifier = Modifier.padding(start = 8.dp))
+            }
             if (onTakeOff != null) TextButton(onTakeOff) {
                 Icon(AppIcons.Minus, null, tint = Ink.Muted, modifier = Modifier.size(18.dp))
                 Text("Take off this note", color = Ink.Text, fontSize = 16.sp, modifier = Modifier.padding(start = 8.dp))

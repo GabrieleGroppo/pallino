@@ -89,8 +89,6 @@ sealed interface CaptureAction {
      */
     data class TaskWritten(
         val task: Task, val projectToken: String?, val written: String? = null, val tidied: Boolean = false,
-        /** Written for a note: the task is its, a block of it there. */
-        val forNote: NoteTarget? = null,
     ) : CaptureAction
     /**
      * Tidy, on what is [written], read by the rules as [rules] (with [projectToken], the "&project" not made yet):
@@ -211,7 +209,6 @@ class CaptureViewModel(
                     tidyJob?.cancel()
                     tidying.value = Tidying()
                     val saved = saving.withLock { save(withProject(action.task, action.projectToken)) }
-                    action.forNote?.let { notes.addTaskBlock(it.note, it.at, saved.id) }
                     if (!action.tidied && action.written != null) tidyOnSave(saved, action.written)
                 }
                 is CaptureAction.NoteWritten -> saving.withLock { notes.add(action.note) }

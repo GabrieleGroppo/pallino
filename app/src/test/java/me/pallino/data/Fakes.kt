@@ -120,8 +120,7 @@ class FakeNoteRepository(notes: List<Note> = emptyList()) : NoteRepository {
     override suspend fun saveAsTemplate(id: NoteId) = notes.value.firstOrNull { it.id == id && !it.isTemplate }?.let { add(it.copy(type = NoteType.Template)) }
     override suspend fun useTemplate(id: NoteId) = notes.value.firstOrNull { it.id == id && it.isTemplate }?.let { add(it.copy(type = NoteType.Note)) }
     override suspend fun toggleTodo(id: NoteId, line: Int) = change(id) { it.copy(body = me.pallino.logic.notes.tickedTodo(it.body, line)) }
-    override suspend fun addTaskBlock(id: NoteId, at: Int, task: TaskId) =
-        change(id) { it.copy(body = me.pallino.logic.notes.withTaskBlockAt(it.body, at, task, "Task").first) }
+
 }
 
 class FakeSpaceRepository(spaces: List<Space> = emptyList()) : SpaceRepository {

@@ -35,8 +35,14 @@ val Palettes = listOf(
     Palette(Color(0xFF505866), Color(0xFFE2E5EA), Color(0xFFF6F7F9), Color(0xFF262B33)), // slate
 )
 
-/** The tones of a space ([Space.palette], kept in range). */
-private val Space.tones get() = Palettes[palette.coerceIn(0, Palettes.lastIndex)]
+/** Imports and shared spaces can exceed the number of colours available in the picker. */
+private fun extraPalette(index: Int): Palette {
+    val hue = ((index * 137.508 + 195) % 360).toFloat()
+    val main = Color.hsv(hue, 0.88f - (index % 4) * 0.08f, 0.45f + (index % 3) * 0.025f)
+    return Palette(main, lerp(main, Color.White, 0.82f), lerp(main, Color.White, 0.95f), lerp(main, Color.Black, 0.45f))
+}
+
+private val Space.tones get() = Palettes.getOrNull(palette) ?: extraPalette((palette - Palettes.size).coerceAtLeast(0))
 
 /** The space's colour: headers, dots, filled buttons (with white on them). */
 val Space.main get() = tones.main

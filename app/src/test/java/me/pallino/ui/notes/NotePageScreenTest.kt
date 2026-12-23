@@ -20,6 +20,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextInputSelection
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.unit.dp
 import me.pallino.data.Note
 import me.pallino.data.NoteId
 import me.pallino.data.TestData
@@ -55,9 +56,10 @@ class NotePageScreenTest {
         return note.id
     }
 
-    @Test fun overTheTextThereAreOnlyItsProjectsItsLockAndAShortMenu() {
+    @Test fun theNoteHasProjectsLinkedTasksALockAndAShortMenu() {
         open("Buy milk\n\n- one\n- two")
         listOf("Formatting", "AI: extract tasks, merge", "Bold").forEach { rule.onAllNodesWithContentDescription(it).assertCountEquals(0) }
+        rule.onNodeWithContentDescription("Linked tasks").assertIsDisplayed()
         // its name isn't on its page: it is what a list calls it
         rule.onAllNodesWithText("Trip").assertCountEquals(0)
         rule.onNodeWithContentDescription("Projects: none", substring = true).assertIsDisplayed()
@@ -85,11 +87,19 @@ class NotePageScreenTest {
     @Test fun lockedItIsReadAndItsBoxesAreStillTicked() {
         val id = open("Shopping\n\n- [ ] milk")
         rule.lockNote()
-        rule.onAllNodesWithContentDescription("Note").assertCountEquals(0)
+        val field = rule.onNodeWithContentDescription("Note")
+        field.assertIsDisplayed()
+        assertTrue(SemanticsActions.SetText !in field.fetchSemanticsNode().config)
+        val bounds = field.fetchSemanticsNode().boundsInRoot
+        field.performTouchInput { click(Offset(28.dp.toPx() - bounds.left, height * 5f / 6)) }
+        rule.waitForIdle()
+        rule.waitUntil(5_000) { data.store.note(id)!!.body == "Shopping\n\n- [x] milk" }
+        field.performClick()
+        rule.onAllNodesWithContentDescription("Formatting").assertCountEquals(0)
         rule.onNodeWithContentDescription("More").performClick()
         rule.onAllNodesWithText("Order the lists").assertCountEquals(0)
         rule.onNodeWithText("Find tasks in it").assertExists()
-        assertEquals("Shopping\n\n- [ ] milk", data.store.note(id)!!.body)
+        assertEquals("Shopping\n\n- [x] milk", data.store.note(id)!!.body)
     }
 
     @Test fun anItemOfAListIsMovedInTheText() {

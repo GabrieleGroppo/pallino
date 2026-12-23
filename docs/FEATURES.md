@@ -210,7 +210,8 @@ come prima); in uno spazio che un altro account condivide con te restano fuori c
 sempre, con i loro filtri.
 
 **Timeline** (sperimentale) mostra la giornata di tutti gli spazi, qualunque cartella sia aperta in Tasks e Notes.
-In alto **Anytime**: le task del giorno senza ora e, oggi, quelle rimaste indietro (*Overdue*, con il loro giorno) e quelle
+In alto **Anytime** parte chiuso, con il conteggio delle task aperte. Un tocco sull’intestazione mostra o nasconde
+le task del giorno senza ora e, oggi, quelle rimaste indietro (*Overdue*, con il loro giorno) e quelle
 senza giorno la cui scadenza è oggi o è passata; prima le rimaste indietro, poi le scadenze, poi le altre per priorità,
 le fatte in fondo. Sotto, la **timeline**: le task con un'ora, dalla prima, ognuna una pillola del colore del suo spazio
 (con l'iniziale dello spazio) lunga quanto la sua durata (`~1h30`); senza durata è un momento, una pillola tonda. A
@@ -252,9 +253,13 @@ vengono appiattiti sotto la task principale. Completare un genitore con subtask 
 tutte; eliminarlo chiede se eliminarle o tenerle un livello sopra. Focus propone le subtask al posto
 del genitore, con un'importanza vicina alla sua. Le to-do delle note non diventano subtask.
 
-**Note ↔ task** (collegamento a senso unico): ogni nota ha un UUID e una task può appartenere a una
-nota. Dalla pagina della task: *Attach to a note* (elenco delle note dello spazio), *Change*, *Remove*.
-Dalla nota, nel menu **⋯**: **Find tasks in it** (*Extract tasks* qui sotto) mostra proposte selezionabili e modificabili prima di creare qualsiasi task.
+**Note e task collegate**. Una task può riferirsi a una nota. Il numero in alto nella nota conta le task aperte.
+Toccandolo si vedono anche quelle completate e si possono aggiungere, spuntare, modificare o scollegare le task.
+*Make task* crea una task per ogni riga valida della selezione e lascia intatto il testo, comprese le checklist.
+Le vecchie task incorporate continuano a funzionare e si copiano come normali voci di una checklist.
+Dal foglio della task si torna alla nota con *Open note*. Nei dettagli restano *Attach to a note*, *Change* e *Remove*.
+Dalla nota, **⋯ → Find tasks in it** mostra proposte selezionabili e modificabili prima di creare qualsiasi task.
+
 In **Profile → AI** una sola scelta vale per tutto ciò che fa l'AI (Extract, Tidy, il testo delle foto): **Off**
 (predefinita: Extract usa le regole, cioè to-do aperte, righe con data/priorità, elementi aperti delle liste; Tidy non
 c'è; le foto si leggono sul telefono), **Local** (sul telefono, con il modello scelto) o **Cloud** (Google AI Studio o
@@ -466,7 +471,7 @@ sta in 25 caratteri, altrimenti fino all'ultima parola che ci sta, con "…"; gl
 scritto a mano prima della 0.31 resta. Un `#tag` nel nome conta come uno nel testo. Una **lista** invece tiene il suo
 **titolo** sopra gli elementi, perché gli elementi da soli non dicono cos'è: si scrive lì, nella sua pagina e su Add,
 con i suoi `#tag`; lasciato vuoto si vede in trasparenza quello preso dagli elementi, che li segue. Le schede, le righe e
-la stampa lo mostrano, il Markdown esportato quando è scritto e non preso dagli elementi. La nota si scrive dove si legge: in alto il lucchetto, che la ferma, e il menu ⋯ (*Order the
+la stampa lo mostrano, il Markdown esportato quando è scritto e non preso dagli elementi. La nota si scrive dove si legge: il lucchetto blocca la scrittura mantenendo la stessa impaginazione e la stessa posizione. In alto si trova il menu ⋯ (*Order the
 lists*, *Find tasks in it*, *Share*, *Print or PDF*, *History*, *Archive*, *Delete*). In alto, accanto alla freccia indietro,
 ci sono i progetti in cui sta (fino a quattro): un tocco li apre tutti, per metterla in un altro o toglierla. Sotto il testo non c'è niente: quando non si
 scrive e niente è selezionato la nota ha tutto lo schermo; con la
@@ -546,7 +551,7 @@ i giorni vuoti non spingono fuori quelli buoni. Restano sul telefono: per una co
 **Spazi**: in `~/spaces` (nel Profilo non ci sono più) l'ingranaggio di uno spazio ne apre le impostazioni e *New space* ne
 crea uno (una bozza: nome, colore e prompt, e lo spazio nasce solo con *Create*; tornando indietro non si crea niente). Si
 spostano trascinandoli per la maniglia: è l'ordine dei pallini su Add (che stanno a metà dello schermo, a portata di pollice). Per ogni spazio:
-nome (unico: due spazi non possono chiamarsi uguale), colore (8 palette), **prompt**, progetti e **persone**. Eliminando uno spazio si sceglie se spostarne task, note e
+nome (unico: due spazi non possono chiamarsi uguale), colore esclusivo (8 palette tra cui scegliere), **prompt**, progetti e **persone**. Eliminando uno spazio si sceglie se spostarne task, note e
 progetti in un altro spazio o eliminarli; ne resta sempre almeno uno. Anche eliminare una nota chiede conferma.
 Gli spazi sono **al massimo 5**, così la fila di pallini resta corta: con 5 spazi *New space*, toccato,
 dice di eliminarne uno. Import, ripristino di un backup e cestino non perdono nulla: tengono tutti i loro spazi anche

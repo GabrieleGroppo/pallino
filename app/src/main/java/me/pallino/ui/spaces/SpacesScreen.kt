@@ -4,12 +4,11 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -27,11 +26,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import me.pallino.data.NavigationPreferences
 import me.pallino.data.SpaceId
 import me.pallino.ui.AppIcons
-import me.pallino.ui.BottomNav
-import me.pallino.ui.NavTab
 import me.pallino.ui.common.DragHandle
 import me.pallino.ui.common.ReorderableColumn
 import me.pallino.ui.menu.MenuSpace
@@ -57,8 +53,6 @@ private val Gap = 10.dp
 @Composable
 fun SpacesScreen(
     workspace: Workspace,
-    navigation: NavigationPreferences,
-    onNav: (NavTab) -> Unit,
     onMove: (from: Int, to: Int) -> Unit,
     onOpenSettings: (SpaceId) -> Unit,
     onNewSpace: () -> Unit,
@@ -68,7 +62,7 @@ fun SpacesScreen(
 
     Column(Modifier.fillMaxSize().background(WorkspaceInk.Page)) {
         PathBar(workspace, listOf(Crumb("spaces", PathTarget.Spaces, CrumbKind.Section)))
-        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(top = 16.dp, bottom = 24.dp)) {
+        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(top = 16.dp, bottom = 24.dp)) {
             Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(Gap)) {
                 ReorderableColumn(spaces.map { it.space.id }, onMove, gap = Gap) { id, modifier, handle ->
                     byId[id]?.let { s ->
@@ -78,11 +72,6 @@ fun SpacesScreen(
                 NewSpaceRow(onNewSpace)
             }
         }
-        Box(Modifier.fillMaxWidth().height(1.dp).background(WorkspaceInk.Line))
-        BottomNav(
-            preferences = navigation, selected = NavTab.Spaces, activeBg = Ink.NeutralContainer, activeFg = Ink.Text,
-            onSelect = onNav, modifier = Modifier.fillMaxWidth(),
-        )
     }
 }
 

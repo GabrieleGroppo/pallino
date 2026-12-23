@@ -45,6 +45,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -218,8 +223,9 @@ fun TimelineScreen(
                     plan.allDay.forEach { e -> AllDayRow(e, day, state) { openEvent(context, e) } }
                 }
                 if (plan.anytime.isNotEmpty()) {
-                    SectionTitle("Anytime", left = plan.anytime.count { !it.done })
-                    plan.anytime.forEach { t ->
+                    var expanded by rememberSaveable(day, selectedSpace?.id, state.project?.id, state.inbox) { mutableStateOf(false) }
+                    SectionTitle("Anytime", left = plan.anytime.count { !it.done }, expanded = expanded) { expanded = !expanded }
+                    if (expanded) plan.anytime.forEach { t ->
                         AnytimeRow(t, space(t), state, onOpen = { onOpenTask(t.id) }) { onAction(TimelineAction.Toggled(t.id)) }
                     }
                 }
@@ -307,14 +313,22 @@ private class Hours(private val to24: Boolean) {
 private val LocalHours = compositionLocalOf { Hours(to24 = false) }
 
 @Composable
-private fun SectionTitle(title: String, detail: String = "", left: Int = 0) {
+private fun SectionTitle(title: String, detail: String = "", left: Int = 0, expanded: Boolean? = null, onToggle: () -> Unit = {}) {
+    val modifier = if (expanded == null) Modifier else Modifier
+        .clip(RoundedCornerShape(12.dp))
+        .clickable(role = Role.Button, onClickLabel = if (expanded) "Collapse" else "Expand", onClick = onToggle)
+        .semantics { stateDescription = if (expanded) "Expanded" else "Collapsed" }
+        .heightIn(min = 48.dp)
     Row(
-        Modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp, top = 16.dp, bottom = 6.dp).semantics(mergeDescendants = true) { heading() },
+        modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp, top = 16.dp, bottom = 6.dp).semantics(mergeDescendants = true) { heading() },
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Text(title, color = Ink.Text, fontSize = 17.sp, fontWeight = FontWeight.Bold)
         Text(detail, color = Ink.Muted, fontSize = 14.sp, maxLines = 1, modifier = Modifier.weight(1f))
-        if (left > 0) TasksLeft(left, Ink.Muted)
+        if (expanded != null) {
+            TasksLeft(left, Ink.Muted)
+            Icon(if (expanded) AppIcons.ChevronUp else AppIcons.ChevronDown, null, tint = Ink.Muted, modifier = Modifier.size(20.dp))
+        }
     }
 }
 

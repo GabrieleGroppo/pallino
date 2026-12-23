@@ -1,5 +1,6 @@
 package me.pallino.ui
 
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import me.pallino.ui.pool.goFromPool
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
@@ -65,11 +66,12 @@ class ScreenBuiltAgainTest {
         rule.onNodeWithContentDescription("Note").assertExists()
     }
 
-    @Test fun whatWasLeftForThePreviewStaysThere() = onANote { scenario ->
+    @Test fun aLockedNoteStaysLocked() = onANote { scenario ->
         rule.startWriting()
         rule.lockNote()
         scenario.builtAgain()
-        rule.onAllNodesWithContentDescription("Note").assertCountEquals(0)
+        rule.onNodeWithContentDescription("Note").assertExists()
+        rule.onNodeWithContentDescription(LOCK).assert(androidx.compose.ui.test.hasStateDescription("On"))
         shows("Its words")
     }
 }
