@@ -491,21 +491,6 @@ class PoolScreenTest {
         rule.onNodeWithText("Call the plumber about the boiler").assertIsDisplayed()
     }
 
-    @Test fun aLongLineCanBeANoteInstead() {
-        val s = PoolSample()
-        show(s)
-        val long = "The cover could have the river on it, and the bridge, " + "with the old town behind ".repeat(4).trim()
-        write("Ideas for the cover")
-        rule.onAllNodesWithText("Looks like a note").assertCountEquals(0)
-        line.performTextReplacement(long)
-        until { rule.onAllNodesWithText("Looks like a note").fetchSemanticsNodes().isNotEmpty() }
-        shot("31-looks-like-a-note")
-        rule.onNodeWithText("Looks like a note").performClick()
-        until { notes.isNotEmpty() }
-        assertEquals(long, s.notes.notes.value.first { it.id == notes.single() }.body)
-        assertEquals("", model.draft.line.text)
-    }
-
     @Test fun whatIsWrittenIsLookedForToo() {
         show(PoolSample())
         write("boiler")

@@ -40,8 +40,7 @@ Tests, docs, refactors and CI get no line.
 
 ### Added
 
-- The + on the page of the notes opens a new one on the whole screen to write in. Left empty, it is not kept. A long line
-  written as a task can become a note with a tap.
+- The + on the page of the notes opens a new one on the whole screen to write in. Left empty, it is not kept.
 - What is written on the line at the bottom is looked for among tasks and notes: a button goes to the ones on the other page.
 - One line at the bottom writes a task, finds the ones there are already and opens a project or a space. While you write it
   says what the task will be and where it goes, and proposes days, people and projects to tap.

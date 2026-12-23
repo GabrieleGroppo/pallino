@@ -144,18 +144,22 @@ class PoolViewModelTest {
         assertTrue(project in s.projects.projects.value)
     }
 
-    @Test fun aNewNoteIsWhereOneIsAndTakesWhatWasOnTheLine() = runTest {
+    @Test fun onlyAProjectOrAPersonCallsForASpace() = runTest {
+        val s = PoolSample()
+        open(s)
+        write("boiler")
+        assertNull(state.reading?.named) // only looked for: it goes where it usually would, and nothing says otherwise
+        assertTrue(state.reading?.target != null)
+        write("boiler #thesis")
+        assertEquals(s.uni.id, state.reading?.named?.id)
+    }
+
+    @Test fun aNewNoteIsEmptyAndWhereOneIs() = runTest {
         val s = PoolSample()
         open(s)
         on(PoolAction.Went(PoolPlace(s.uni.id, "thesis")))
         val empty = async { model.newNote() }.also { settle() }.await()
         s.notes.notes.value.first { it.id == empty }.let { assertEquals(listOf("", s.thesis.id, s.uni.id), listOf(it.body, it.projectId, it.space)) }
-        on(PoolAction.Went(PoolPlace()))
-        write("Hotels near the river #lisbon")
-        val begun = async { model.newNote(model.draft.line.text) }.also { settle() }.await()
-        val lisbon = s.projects.projects.value.last()
-        s.notes.notes.value.first { it.id == begun }.let { assertEquals(listOf("Hotels near the river", lisbon.id, s.home.id), listOf(it.body, it.projectId, it.space)) }
-        assertEquals("", model.draft.line.text)
         assertEquals(13, s.tasks.tasks.value.size)
     }
 
