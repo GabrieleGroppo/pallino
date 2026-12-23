@@ -18,6 +18,8 @@ Tests, docs, refactors and CI get no line.
 
 ## [Unreleased]
 
+## [0.31.0] - 2026-12-23
+
 ### Breaking
 
 - Notes are simpler, as CommonMark with to-do boxes. Tables, formulas, Mermaid diagrams, callouts, underline, highlight
