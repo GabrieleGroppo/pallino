@@ -1,22 +1,22 @@
 # Versions in one place (Sonar S6624). app/build.gradle.kts and build.gradle.kts use them as libs.* and libs.plugins.*
 [versions]
 agp = "9.5.3"
-kotlin = "2.4.21"
+kotlin = "2.5.0"
 sonarqube = "7.6.0.18749"
-composeBom = "2026.09.00"
-coreKtx = "1.16.0"
+composeBom = "2026.12.00"
+coreKtx = "1.20.0"
 activityCompose = "1.10.1"
 lifecycle = "2.8.7"
 junit = "4.13.2"
 robolectric = "4.18.1"
 testCore = "1.6.1"
 room = "2.8.5"
-ksp = "2.3.14"
+ksp = "2.3.16"
 # already in the app through its dependencies: the DTOs of Pallino Cloud use the same one
 serialization = "1.13.0"
 work = "2.12.0"
-firebaseBom = "35.2.0"
-coil = "3.6.3"
+firebaseBom = "35.3.0"
+coil = "3.7.0"
 # the line for Compose 1.9: from 1.7 it wants Compose 1.12 and compileSdk 37
 # point 13 of docs/PERFORMANCE.md: Baseline Profile and Macrobenchmark (the :benchmark module)
 benchmark = "1.5.0"
@@ -34,7 +34,7 @@ firebase-bom = { module = "com.google.firebase:firebase-bom", version.ref = "fir
 firebase-messaging = { module = "com.google.firebase:firebase-messaging" }
 # the text of photos on the phone, in Play builds: the model comes with Google Play services
 mlkit-text-recognition = { module = "com.google.android.gms:play-services-mlkit-text-recognition", version = "19.0.2" }
-litertlm = { module = "com.google.ai.edge.litertlm:litertlm-android", version = "0.20.0" }
+litertlm = { module = "com.google.ai.edge.litertlm:litertlm-android", version = "0.21.0" }
 compose-bom = { module = "androidx.compose:compose-bom", version.ref = "composeBom" }
 compose-ui = { module = "androidx.compose.ui:ui" }
 compose-foundation = { module = "androidx.compose.foundation:foundation" }
