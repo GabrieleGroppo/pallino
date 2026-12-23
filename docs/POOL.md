@@ -6,30 +6,38 @@ niente di quanto segue è deciso. Prova insieme i punti 1, 2, 3, 6 e 7 di *Findi
 
 ## Com'è
 
-- **Una pagina sola**, senza titolo: in alto gli spazi e gli hashtag, sotto le task.
-- **La lista** ha le task di tutti gli spazi, per tempo: Overdue, Today, Tomorrow, This week, Next week, i mesi, No date;
-  Done è in fondo, chiuso. Ogni riga ha la casella nella forma e nel colore del suo spazio. Uno swipe a sinistra fa quello
-  scelto nel Profilo; se la lista è lunga, il bordo destro si trascina da oggi ai mesi dopo.
+- **Una pagina sola**, senza titolo: in alto la data, che cosa c'è oggi in due parole e le iniziali; sotto, le task.
+- **La lista** ha le task di tutti gli spazi, divise come si vuole: *Day*, *Project*, *Priority* e, se si condivide uno
+  spazio, *Person*. Se ne sceglie una alla volta e resta anche al riavvio. Cambiano solo i titoli: le task ci sono sempre
+  tutte, e dentro ogni gruppo vanno per data. Done è in fondo, chiuso.
+  - *Day*: Overdue, Today, Tomorrow, This week, Next week, i mesi, No date;
+  - *Project*: per primi quelli con più da fare, in fondo le task senza progetto. Il titolo di un progetto mostra solo le
+    sue task, per data; il suo nome in alto, con la ×, torna a tutte. Quello che si scrive intanto va sotto di lui.
+- Ogni riga ha la casella nella forma e nel colore del suo spazio. Uno swipe a sinistra fa quello scelto nel Profilo; se la
+  lista è lunga, il bordo destro si trascina dall'inizio alla fine.
 - **La riga in basso** scrive, trova e apre:
   - `Buy candles tomorrow at 18 !! #dinner` è una task, e sopra la riga si legge che cosa sarà e dove andrà;
-  - intanto la lista mostra quello che c'è già di simile: task, hashtag e spazi;
+  - intanto la lista mostra quello che c'è già di simile: task, progetti e spazi;
   - `#dinner` da solo mostra le sue task; un elenco incollato diventa una task per riga; il microfono fa lo stesso a voce;
-  - i chip sopra la riga (giorni, persone, hashtag) aggiungono quello che non si sa come scrivere. Nessun simbolo è
+  - i chip sopra la riga (giorni, persone, progetti) aggiungono quello che non si sa come scrivere. Nessun simbolo è
     obbligatorio: le date si scrivono anche `5 gennaio`, `January 5th`, `at 18`.
-- **Uno spazio è una pagina sua**: entra da destra, nel suo colore, con chi c'è dentro; Back torna a tutto.
-- **Un hashtag è un filtro**: si accende e si spegne con un tocco, sulla lista o nella pagina di uno spazio. Finché è
-  acceso, quello che si scrive va sotto di lui.
-- **A sinistra della lista** (il dito verso destra, o il tondo con le iniziali) c'è Pallino con il suo umore, le task in
-  numeri, quanto è fatto in ogni spazio, e le altre pagine: Timeline, Focus, spazi e persone, Notes, Profilo. In basso
-  hanno la riga al posto della barra.
-- **`#` richiama un progetto.** Il progetto resta quello di prima (nello spazio, sincronizzato, con le sue note): cambia
-  solo come si chiama. Il primo `#` di una task è il suo progetto, creato se manca; gli altri sono tag. Due progetti con lo
-  stesso nome in due spazi sono un hashtag solo. `&` continua a funzionare. In uno spazio con già 10 progetti, un `#`
-  nuovo resta un tag.
-- **Le note** per ora stanno fuori: ci sono tutte, in Notes, e si sincronizzano come prima, ma la lista, i filtri e la
-  ricerca della riga parlano solo di task.
-- **Dove va una task**: nello spazio scelto sulla riga; se no in quello scritto (`#university`), in quello della persona
-  (`@luca`), in quello dell'hashtag; se no in uno solo tuo. Da sola non finisce mai in uno spazio condiviso.
+- **Gli spazi stanno in basso**, dietro il tondo accanto alla riga, che dice in quale si è. Tenendolo premuto escono in
+  colonna: il dito sale su uno e lo lascia, e si è là, anche da uno spazio a un altro. Un tocco li lascia aperti. Con il
+  cursore sulla riga sono in fila sopra di lei. Mentre si scrive il tondo dice dove andrà la task, e la sposta.
+- **Uno spazio è una pagina sua**, nel suo colore, con chi c'è dentro; Back torna a tutto.
+- **A sinistra della lista** (il dito verso destra) c'è la Timeline; **a destra**, o dalle iniziali, Pallino con il suo
+  umore, le task in numeri, quanto è fatto in ogni spazio, gli spazi e le persone, il Profilo.
+- **Focus è un modo, non una pagina**: tirando giù a lungo la lista, con una vibrazione, resta solo quello che non può
+  aspettare (urgente, scaduto o di oggi), con la revisione di oggi; × o Back ne escono.
+- **`#` richiama un progetto**, e solo quello. Il progetto resta quello di prima (nello spazio, sincronizzato, con le sue
+  note): cambia solo come si chiama. Il primo `#` di una task è il suo progetto, creato se manca; un altro resta scritto nel
+  titolo. Due progetti con lo stesso nome in due spazi sono uno solo. `&` continua a funzionare. In uno spazio con già 10
+  progetti la task si salva senza, e lo si dice.
+- **I tag di prima** non si vedono e non si scrivono più, ma restano sulle task: il web e l'app vera li usano.
+- **Le note** per ora stanno fuori: ci sono tutte e si sincronizzano come prima, ma ci si arriva solo dal Profilo, *Open
+  notes*. Le altre pagine parlano solo di task.
+- **Dove va una task**: nello spazio scelto sulla riga; se no in quello della persona (`@luca`), in quello che si guarda, in
+  quello del progetto; se no in uno solo tuo. Da sola non finisce mai in uno spazio condiviso.
 - **Una task aperta** è la stessa riga, da correggere come la si è scritta, con sotto giorno, persona e priorità a un tocco.
   Lo spazio si cambia da Details: spostare una task non è una cosa da fare per sbaglio.
   Il resto è in *Details*, la pagina di prima.
@@ -38,7 +46,7 @@ niente di quanto segue è deciso. Prova insieme i punti 1, 2, 3, 6 e 7 di *Findi
 
 Database, backup, file `.pallino` e protocollo di sync sono quelli di Pallino: una task fatta qui è una task normale anche
 per il web e per l'app vera. Il parser condiviso (`:core`) non è toccato: il pool ne rilegge il risultato in
-`logic/pool/PoolLine.kt`.
+`logic/pool/PoolLine.kt`. Come è divisa la lista è una preferenza in più (`taskGrouping`), che le altre versioni ignorano.
 
 ## Prima di un eventuale merge
 
@@ -54,6 +62,8 @@ per il web e per l'app vera. Il parser condiviso (`:core`) non è toccato: il po
 
 ## Dove sta il codice
 
-`logic/pool/`: che cosa vuol dire una riga (`PoolLine`), che cosa c'è e dove va (`Pool`), i numeri (`PoolStats`). `ui/pool/`: la
-lista (`PoolScreen`) e la pagina accanto (`PoolSidePage`).
-`ui/App.kt` la apre per prima.
+`logic/pool/`: che cosa vuol dire una riga (`PoolLine`), che cosa c'è e dove va (`Pool`), come si divide (`PoolSection`), i
+numeri (`PoolStats`). `ui/pool/`: la lista (`PoolScreen`), la riga (`PoolLineBar`), gli spazi in basso (`SpaceSwitch`), la
+pagina a destra (`PoolProfilePage`). `ui/focus/FocusMode.kt`: Focus. `ui/App.kt` apre il pool per primo.
+
+`LocalPoolLine` dice alle altre pagine che il pool c'è: lì hanno il nome al posto del percorso e non parlano di note né di tag.

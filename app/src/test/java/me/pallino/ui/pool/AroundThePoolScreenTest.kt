@@ -99,7 +99,7 @@ class AroundThePoolScreenTest {
         rule.onAllNodesWithText("Finalize charity dinner menu", substring = true).onFirst().performClick()
         shows("Details")
         rule.onNode(hasText("Details") and hasClickAction()).performClick()
-        shows("Edit")
+        rule.waitUntil(10_000) { rule.onAllNodesWithContentDescription("Edit", substring = true).fetchSemanticsNodes().isNotEmpty() }
         isTasksOnly()
         app.shot("14-details")
     }

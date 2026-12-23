@@ -1,7 +1,5 @@
 package me.pallino.ui.theme
 
-import androidx.compose.ui.test.isSelected
-import androidx.compose.ui.test.hasContentDescription
 import me.pallino.ui.pool.onPool
 import me.pallino.ui.pool.goFromPool
 import me.pallino.ui.hasClickLabel
@@ -141,8 +139,10 @@ class ColourAndSizeScreenTest {
 
     @Test fun aProjectIsAHashtagInTheTasksAndAFolderInNotes() = withTheApp {
         rule.onPool()
-        rule.onNodeWithContentDescription("#Exams, ", substring = true).performScrollTo().performClick()
-        until { rule.onAllNodes(hasContentDescription("#Exams, ", substring = true) and isSelected()).fetchSemanticsNodes().size == 1 }
+        rule.onNodeWithContentDescription("By project").performClick()
+        until { rule.onAllNodes(hasText("#Exams") and isHeading()).fetchSemanticsNodes().size == 1 }
+        rule.onNode(hasText("#Exams") and isHeading()).performClick()
+        rule.waitUntil(10_000) { rule.onAllNodesWithContentDescription("Only #Exams, ", substring = true).fetchSemanticsNodes().isNotEmpty() }
         shot("4_project")
         onNotes()
         // the path is the page's title
@@ -215,28 +215,17 @@ class ColourAndSizeScreenTest {
         return colour
     }
 
-    /** The colour of the path's field, after the path. */
-    private fun field(): Int {
-        val path = rule.onNode(hasClickLabel("Go to folder")).fetchSemanticsNode().boundsInRoot
-        val density = app.resources.displayMetrics.density
-        return pixel(path.right / density - 12f, path.center.y / density)
-    }
-
-    @Test fun thePathsFieldTakesTheColourOfTheSpaceItIsIn() = withTheApp {
+    /** Where the pool is a page has its name at the top, on the theme's own surface, and no path. */
+    @Test fun thePagesNameIsOnTheThemesSurface() = withTheApp {
         onNotes()
-        val university = app.store.spaces.first { it.id == UNIVERSITY }
         for (theme in listOf(AppTheme.Dracula, AppTheme.Pallino)) {
             choose { it.copy(appTheme = theme) }
             until { Appearance.appTheme == theme }
-            assertEquals(Integer.toHexString(university.container.toArgb()), Integer.toHexString(field()))
-            // the field only: the bar around it is the theme's
-            assertEquals(Integer.toHexString(WorkspaceInk.Toolbar.toArgb()), Integer.toHexString(pixel(3f, 4f)))
+            rule.onNode(hasText("University") and isHeading()).assertExists()
+            assertEquals(Integer.toHexString(Ink.Surface.toArgb()), Integer.toHexString(pixel(3f, 4f)))
             shot("path_${theme.name.lowercase()}")
         }
-        // out of the spaces, the theme's own
-        rule.onNodeWithText("notes").performClick()
-        rule.waitUntil(10_000) { rule.onAllNodesWithContentDescription("Folder University, ", substring = true).fetchSemanticsNodes().isNotEmpty() }
-        assertEquals(Integer.toHexString(Ink.Chip.toArgb()), Integer.toHexString(field()))
+        rule.onAllNodes(hasClickLabel("Go to folder")).assertCountEquals(0)
     }
 
     @Test fun tasksNotesAndANote() = withTheApp { scenario ->

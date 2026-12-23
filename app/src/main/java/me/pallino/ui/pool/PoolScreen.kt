@@ -10,6 +10,7 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -30,6 +31,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -49,9 +51,12 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -344,19 +349,28 @@ private fun SectionHead(s: PoolSection, state: PoolUiState, onAction: (PoolActio
                 else if (tag != null) Modifier.clickable(role = Role.Button, onClickLabel = "Show only its tasks") { onAction(PoolAction.Went(state.place.copy(tag = tag.key))) }
                 else Modifier,
             )
-            .padding(start = 24.dp, end = 34.dp, top = 16.dp, bottom = 6.dp).semantics(mergeDescendants = true) { heading() },
+            .padding(start = 24.dp, end = 16.dp, top = 16.dp, bottom = 6.dp).semantics(mergeDescendants = true) { heading() },
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Row(Modifier.weight(1f, fill = false), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
                 s.label(today), color = ink, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f, fill = false).alignByBaseline(),
             )
             s.date(today)?.let { Text(it, color = Ink.Muted, fontSize = 14.sp, maxLines = 1, modifier = Modifier.alignByBaseline()) }
-            Text("${s.tasks.size}", color = Ink.Muted, fontSize = 14.sp, modifier = Modifier.alignByBaseline())
-            if (tag != null) Icon(AppIcons.ChevronRight, null, tint = Ink.Muted, modifier = Modifier.align(Alignment.CenterVertically).size(16.dp))
+            val leads = if (tag != null) AppIcons.ChevronRight else if (!s.isDone) null else if (state.showDone) AppIcons.ChevronUp else AppIcons.ChevronDown
+            if (leads != null) Icon(leads, null, tint = Ink.Muted, modifier = Modifier.align(Alignment.CenterVertically).size(18.dp))
         }
-        if (s.isDone) Icon(if (state.showDone) AppIcons.ChevronUp else AppIcons.ChevronDown, null, tint = Ink.Muted, modifier = Modifier.size(20.dp))
+        // how many are left, where the rows end, in the colour of the title
+        val quiet = if (ink == Ink.Text) Ink.Muted else ink
+        Row(
+            // read after the title, as one
+            Modifier.clearAndSetSemantics { text = AnnotatedString("${s.tasks.size} ${if (s.isDone) "done" else "to do"}") },
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            if (s.isDone) Icon(AppIcons.Check, null, tint = quiet, modifier = Modifier.size(15.dp)) else Box(Modifier.size(11.dp).border(2.dp, quiet, CircleShape))
+            Text("${s.tasks.size}", color = quiet, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+        }
     }
 }
 

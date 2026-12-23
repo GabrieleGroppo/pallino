@@ -23,17 +23,22 @@ Tests, docs, refactors and CI get no line.
 - The Pomodoro is gone, with its page, its notifications and the lengths of its focus and break. Tasks and notes stay as
   they are.
 - In the line at the bottom of the tasks `#` calls up a project, and makes it if it isn't there: `#thesis` where it was
-  `&thesis`, which still works. After the first, the others are tags. Projects, tags and notes saved stay as they are.
-- The app opens on one list with every task, in place of Home, Tasks and Search, and the bottom bar is gone.
+  `&thesis`, which still works. It is only for projects: tags are no longer shown nor written. Projects, tags and notes
+  saved stay as they are.
+- The app opens on one list with every task, in place of Home, Tasks and Search, and the bottom bar is gone, with the path
+  at the top of the other pages. Notes are opened from Profile.
 
 ### Added
 
 - One line at the bottom writes a task, finds the ones there are already and opens a project or a space. While you write it
   says what the task will be and where it goes, and proposes days, people and projects to tap.
-- `#` chips over the tasks show only the ones of a project or a tag: a tap turns one on, another turns it off. A space
-  opens on a page of its own.
-- A page at the left of the tasks, with a swipe to the right or from your initials: Pallino, your tasks in numbers, how
-  much is done in each space, and the way to Timeline, Focus, spaces, Notes and Profile.
+- The list of tasks is divided by day, project, priority or person, as you choose, and stays so. By project, the ones with
+  most to do come first, and a tap on the name of one shows only its tasks.
+- The spaces are behind the round button beside the line: hold it, slide to one and let go. With the cursor on the line
+  they are in a row over it. Each opens on a page of its own.
+- Timeline is at the left of the tasks, with a swipe to the right. At their right, or from your initials: Pallino, your
+  tasks in numbers, how much is done in each space, and the way to spaces, people and Profile.
+- Pull the list down for long to be in Focus: only what is urgent, late or for today, until you close it.
 - A list pasted on the line is a task for each of its lines.
 - Dates can be written with the month's name, before or after the day: `5 gennaio`, `January 5th`; hours as `at 18`.
 - A task opens over the list as the line it could be written in, to change by writing, with its day, person and
