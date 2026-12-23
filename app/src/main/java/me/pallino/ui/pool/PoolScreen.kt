@@ -15,12 +15,15 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -116,6 +119,7 @@ fun PoolRoute(
  * The tasks, with the days at their left and the notes at their right, and the line under all of them: it stays where it is
  * from one to the other, with the space chosen on it. The user's page comes over all of it.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun PoolScreen(
     state: PoolUiState, draft: PoolDraft, toaster: Toaster, pages: PoolPages, writeNow: Boolean, onWriting: () -> Unit, onAction: (PoolAction) -> Unit,
@@ -131,6 +135,7 @@ fun PoolScreen(
     val pager = pages.pager
     val toTasks: () -> Unit = { scope.launch { pager.animateScrollToPage(PoolPages.TASKS) } }
     val writing = draft.line.text.isNotBlank()
+    val keyboardUp = WindowInsets.isImeVisible
     LaunchedEffect(pager) { snapshotFlow { pager.currentPage == PoolPages.NOTES }.collect { draft.isNote = it } }
     // another place is seen from its top; the same one, come back to, as it was left
     LaunchedEffect(state.isLoading, state.place) {
@@ -195,10 +200,11 @@ fun PoolScreen(
     // how much of the pages the line is over
     var line by remember { mutableIntStateOf(0) }
     Box(Modifier.fillMaxSize().background(Ink.Surface)) {
-        HorizontalPager(pager, Modifier.fillMaxSize().covered(pages.onUser || finding != null)) { page ->
+        // with the keyboard up a finger that slides is on the words: it changes no page
+        HorizontalPager(pager, Modifier.fillMaxSize().covered(pages.onUser || finding != null), userScrollEnabled = !keyboardUp) { page ->
             when (page) {
                 PoolPages.TIMELINE -> Box(Modifier.leaving { line }) {
-                    timeline(PoolBeside(state.place.space, state.tag?.projects?.mapTo(mutableSetOf()) { it.id }, toTasks) { state.tag?.let { TagChip(it, state, onAction) } })
+                    timeline(PoolBeside(state.place.space, state.tag?.projects?.mapTo(mutableSetOf()) { it.id }) { state.tag?.let { TagChip(it, state, onAction) } })
                 }
                 PoolPages.NOTES -> Box(Modifier.leaving { line }) { notes(onUser) }
                 // another space is the same page with other tasks: nothing moves
@@ -220,6 +226,8 @@ fun PoolScreen(
                     if (a == PoolAction.Entered) opens(reading?.takeIf { it.text == draft.line.text }?.opens)
                     onAction(a)
                 }
+                // over the keyboard there is only the line
+                if (!writing && !keyboardUp) PageMarks(pager.targetPage) { page -> scope.launch { pager.animateScrollToPage(page) } }
             }
         }
         AnimatedVisibility(pages.onUser, enter = slideInHorizontally(tween(USER)) { it }, exit = slideOutHorizontally(tween(USER)) { it }) {
@@ -275,7 +283,7 @@ private fun PoolList(
     }
     PullForFocus(onFocus, Modifier.fillMaxSize().background(tint).statusBarsPadding()) {
         LazyColumn(Modifier.fillMaxSize().background(Ink.Surface), list, contentPadding = PaddingValues(bottom = 24.dp)) {
-            item("top") { Top(state, whereOne(state), if (state.isNew) "" else state.here.said(), Modifier.background(tint), onUser) }
+            item("top") { Top(PoolPages.TASKS, state, whereOne(state), if (state.isNew) "" else state.here.said(), Modifier.background(tint), onUser) }
             if (!state.isNew) item("groupings") { GroupingsRow(state, onAction, Modifier.background(tint)) }
             if (state.isNew) item("new") { FirstTime(onTry) }
             else if (state.sections.all { it.isDone }) item("clear") { Quiet(if (state.done > 0) "All done here." else "Nothing to do here.") }
@@ -312,11 +320,12 @@ private fun railStops(state: PoolUiState, ahead: Int): List<RailStop> {
     return state.sections.map { s -> RailStop(s.label(state.today), row, 1 + shownRows(s, state)).also { row += it.rows } }
 }
 
-/** Where one is ([title], in the space's colours when it is one) and how much there is ([said]); at the right the user, where their page is. */
+/** The [page] one is on, where ([title], in the space's colours when it is one) and how much there is ([said]); at the right the user, where their page is. */
 @Composable
-internal fun Top(state: PoolUiState, title: String, said: String, modifier: Modifier, onUser: () -> Unit) = Row(
-    modifier.fillMaxWidth().padding(start = 24.dp, end = 10.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically,
+internal fun Top(page: Int, state: PoolUiState, title: String, said: String, modifier: Modifier, onUser: () -> Unit) = Row(
+    modifier.fillMaxWidth().padding(start = 24.dp, end = 10.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
 ) {
+    PageMark(page, tint = state.space?.ink ?: Ink.Text)
     Column(Modifier.weight(1f)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             state.space?.let { SpaceMark(it, 15.dp) }

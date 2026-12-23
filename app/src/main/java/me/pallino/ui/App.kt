@@ -9,8 +9,6 @@ import me.pallino.ui.pool.PoolRoute
 import me.pallino.ui.pool.PoolViewModel
 import me.pallino.ui.pool.rememberPoolPages
 import me.pallino.ui.notes.NoteRoute
-import me.pallino.ui.capture.CaptureAction
-import me.pallino.ui.capture.NoteTarget
 import me.pallino.ui.notes.LocalNoteTasks
 import me.pallino.ui.notes.NoteTasks
 import me.pallino.ui.notes.TaskClips
@@ -21,7 +19,6 @@ import me.pallino.ui.notes.NotesMode
 import me.pallino.ui.notes.NotesRoute
 import me.pallino.ui.notes.NotesViewModel
 import me.pallino.ui.notes.rememberNotesScroll
-import me.pallino.ui.notes.StartFormulaFonts
 import me.pallino.ui.capture.CaptureRoute
 import me.pallino.ui.capture.CaptureViewModel
 import me.pallino.ui.focus.FocusRoute
@@ -147,15 +144,13 @@ import me.pallino.ui.common.PallinoMascot
 import me.pallino.logic.focus.Mood
 import me.pallino.ui.notes.PictureFiles
 import me.pallino.ui.notes.LocalPictureFiles
-import me.pallino.ui.notes.LocalDiagrams
 
 enum class Screen { Pool, Capture, Search, Home, Spaces, Focus, Tasks, Notes, Archive, Templates, Note, Task, Profile, Account, Space, Keys }
 
-/** The page of a tab of the bar: the pool is Home, Tasks and Search in one, with Timeline beside. */
+/** The page of a tab of the bar: the pool is Home, Tasks and Search in one, with Timeline and Notes beside. */
 private fun screenOf(tab: NavTab) = when (tab) {
-    NavTab.Home, NavTab.Tasks, NavTab.Timeline -> Screen.Pool
+    NavTab.Home, NavTab.Tasks, NavTab.Timeline, NavTab.Notes -> Screen.Pool
     NavTab.Focus -> Screen.Focus
-    NavTab.Notes -> Screen.Notes
     NavTab.Spaces -> Screen.Spaces
     NavTab.Profile -> Screen.Profile
 }
@@ -165,8 +160,7 @@ private val WORKSPACE_SCREENS = setOf(Screen.Home, Screen.Spaces, Screen.Tasks, 
 
 /** The page of an overview of the path. */
 private fun screenOf(section: WorkspaceSection) = when (section) {
-    WorkspaceSection.Tasks, WorkspaceSection.Timeline -> Screen.Pool
-    WorkspaceSection.Notes -> Screen.Notes
+    WorkspaceSection.Tasks, WorkspaceSection.Timeline, WorkspaceSection.Notes -> Screen.Pool
     WorkspaceSection.Focus -> Screen.Focus
 }
 
@@ -264,7 +258,7 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
 
     fun nav(tab: NavTab) {
         tasksNoteFilter = null
-        if (tab == NavTab.Timeline) poolPages.toTimeline() else if (screenOf(tab) == Screen.Pool) poolPages.toTasks()
+        if (tab == NavTab.Timeline) poolPages.toTimeline() else if (tab == NavTab.Notes) poolPages.toNotes() else if (screenOf(tab) == Screen.Pool) poolPages.toTasks()
         screen = screenOf(tab)
     }
 
@@ -294,26 +288,6 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
     }
 
     /**
-     * A note's New task: Add for a task in the note's space and project, with the keyboard up; saved, the task is the
-     * note's, a block of it where its cursor was ([at]), and Add goes back to the note.
-     */
-    fun openAddForNote(id: NoteId, at: Int) {
-        scope.launch {
-            val n = appModel.note(id) ?: return@launch
-            captureModel.onAction(CaptureAction.SpacePicked(n.space))
-            capture.isNote = false
-            capture.preview = false
-            capture.projectId = n.projectId
-            capture.forNote = NoteTarget(id, at)
-            capture.writeNow = true
-            capture.fromOutside = false
-            tasksNoteFilter = null
-            addBack = Screen.Note
-            screen = Screen.Capture
-        }
-    }
-
-    /**
      * Add came from the New task shortcut or widget and has been saved or closed: the app goes back, to the home screen or
      * the app the user was in, and shows what it was showing before when they come back.
      */
@@ -337,16 +311,15 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
             PathTarget.Home -> { poolPages.toTasks(); screen = Screen.Pool }
             PathTarget.Spaces -> screen = Screen.Spaces
             PathTarget.Profile -> screen = Screen.Profile
+            PathTarget.Connections -> screen = Screen.Keys
             PathTarget.About -> about = true
             PathTarget.Search -> writeOnPool()
             is PathTarget.Overview -> {
-                // Focus and Timeline are free, for now: opening them leaves the folders of Tasks and Notes as they are
-                if (target.section == WorkspaceSection.Tasks) {
-                    poolPages.toTasks()
+                if (target.section == WorkspaceSection.Tasks || target.section == WorkspaceSection.Notes) {
+                    if (target.section == WorkspaceSection.Tasks) poolPages.toTasks() else poolPages.toNotes()
                     val project = folders.spaces.flatMap { it.projects }.firstOrNull { it.project.id.value == target.project }?.project
                     poolModel.onAction(PoolAction.Went(PoolPlace(target.space, project?.let { tagKey(it.name) })))
                 } else if (target.section == WorkspaceSection.Timeline) poolPages.toTimeline()
-                else if (target.section.hasFolders) sideMenuModel.onAction(SideMenuAction.Picked(target.space, target.project))
                 screen = screenOf(target.section)
             }
         }
@@ -493,8 +466,7 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
             // Add goes back to where its + was
             Screen.Capture -> if (capture.fromOutside) leaveAdd() else screen = addBack
             Screen.Space -> screen = Screen.Spaces
-            Screen.Account, Screen.Keys -> screen = Screen.Profile
-            Screen.Archive, Screen.Templates -> screen = Screen.Notes
+            Screen.Account, Screen.Archive, Screen.Templates -> screen = Screen.Profile
             else -> screen = navigation.home
         }
     }
@@ -516,8 +488,6 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
         }
     }
 
-    // the formulas' fonts load in the background from the start: they are there when a note with formulas opens
-    StartFormulaFonts()
     // the app's clock and day, for what the screens write or count from it
     val today by container.today.observeToday().collectAsStateWithLifecycle(LocalDate.now(container.clock))
     val pictureFiles = remember(container) { container.attachments?.let { PictureFiles(it::location, it::thumbnail) } }
@@ -534,7 +504,7 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
     CompositionLocalProvider(
         LocalNoteTasks provides noteTasks,
         LocalClock provides container.clock, LocalToday provides today, LocalMessages provides container.messages,
-        LocalPictureFiles provides pictureFiles, LocalPageGestures provides gestures, LocalDiagrams provides container.diagrams,
+        LocalPictureFiles provides pictureFiles, LocalPageGestures provides gestures,
         LocalCelebrationStage provides stage, LocalPoolLine provides toPoolLine,
     ) {
     Box(Modifier.fillMaxSize().background(Ink.Surface)) {
@@ -634,8 +604,8 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
                     onJoinSpace = { container.openedInvite.value = "" },
                     onBack = { screen = navigation.home },
                     onOpenAccount = { screen = Screen.Account },
-                    onOpenKeys = { screen = Screen.Keys },
-                    onOpenNotes = { go(PathTarget.Overview(WorkspaceSection.Notes)) },
+                    onOpenArchive = { screen = Screen.Archive },
+                    onOpenTemplates = { screen = Screen.Templates },
                 )
                 Screen.Account -> AccountRoute(
                     factory = AccountViewModel.factory(container),
@@ -643,7 +613,7 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
                 )
                 Screen.Keys -> ApiKeysRoute(
                     factory = ApiKeysViewModel.factory(container),
-                    onBack = { screen = Screen.Profile },
+                    onBack = { screen = navigation.home },
                 )
                 Screen.Space -> SpaceRoute(
                     factory = SpaceViewModel.factory(container, openSpace), spaceId = openSpace,
@@ -669,13 +639,13 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
                 // the archived notes and lists: a note opened from here comes back here
                 Screen.Archive -> NotesRoute(
                     archiveModel, onNav = ::nav, onOpenNote = { openNoteFrom(Screen.Archive, it) },
-                    onBack = { screen = Screen.Notes },
+                    onBack = { screen = Screen.Profile },
                     scroll = archiveScroll,
                     workspace = workspace(Screen.Notes),
                 )
                 Screen.Templates -> NotesRoute(
                     templatesModel, onNav = ::nav, onOpenNote = { openNoteFrom(Screen.Templates, it) },
-                    onBack = { screen = Screen.Notes },
+                    onBack = { screen = Screen.Profile },
                     scroll = templatesScroll,
                     workspace = workspace(Screen.Notes),
                     onCreateTemplate = { space ->
@@ -688,15 +658,9 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
                     toaster = toaster,
                     history = if (versionsAvailable) NoteHistoryViewModel.factory(container, openNote) else null,
                     onBack = navigation::backFromNote,
-                    onNewTask = ::openAddForNote,
-                    onOpenTasksForNote = { id ->
-                        tasksNoteFilter = id
-                        screen = Screen.Tasks
-                    },
-                    onOpenNote = { id -> scope.launch { if (appModel.isTemplate(id)) openNoteFrom(Screen.Templates, id) else navigation.showNoteInstead(id) } },
                     initialEditing = noteStartEditing,
                     onUseTemplate = { id ->
-                        scope.launch { appModel.useTemplate(id)?.let { created -> openNoteFrom(Screen.Notes, created, edit = true) } }
+                        scope.launch { appModel.useTemplate(id)?.let { created -> openNoteFrom(Screen.Pool, created, edit = true) } }
                     },
                 )
             }

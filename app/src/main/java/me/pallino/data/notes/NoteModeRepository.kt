@@ -2,17 +2,12 @@ package me.pallino.data.notes
 
 import me.pallino.data.NoteId
 
-/**
- * How a note's page shows it: [locked], it is only read (its preview, where a to-do can still be ticked); else it is
- * written, [Writing.Live] rendered as it is typed or [Writing.Markdown] as it is written.
- */
-data class NoteMode(val locked: Boolean, val writing: Writing = Writing.Live) {
-    enum class Writing { Live, Markdown }
-}
+/** How a note's page shows it: [locked], it is only read (a to-do can still be ticked); else it is written, rendered as it is typed. */
+data class NoteMode(val locked: Boolean)
 
 /**
- * The mode chosen for each note, kept on the phone: a way of looking at it, not the user's data, so not in backups nor
- * in Pallino Cloud; elsewhere the note opens written in, Live. Writes are main-safe.
+ * Whether each note was locked, kept on the phone: a way of looking at it, not the user's data, so not in backups nor
+ * in Pallino Cloud; elsewhere the note opens written in. Writes are main-safe.
  */
 interface NoteModeRepository {
     /** The mode chosen for [note]; null when none was, or it can't be read. */

@@ -74,6 +74,8 @@ data class ProfileUiState(
     val openTasks: Int = 0,
     val doneTasks: Int = 0,
     val notes: Int = 0,
+    val archived: Int = 0,
+    val templates: Int = 0,
     val trash: List<Trashed> = emptyList(),
     val pendingBackup: PendingBackup? = null,
     val cloud: CloudAccount = CloudAccount.SignedOut,
@@ -85,8 +87,6 @@ data class ProfileUiState(
     val picturesAvailable: Boolean = false,
     /** The pictures of notes come in advance, on Wi-Fi, instead of when a note shows them. */
     val picturesInAdvance: Boolean = false,
-    /** Signed in to a server with API keys: they can be made and revoked. */
-    val keysAvailable: Boolean = false,
     /** The server offered for signing in (the development one in debug builds). */
     val defaultServer: String = "",
     val models: Map<LocalModel, ModelState> = emptyMap(),
@@ -196,9 +196,9 @@ class ProfileViewModel(
         ProfileUiState(
             isLoading = false, settings = s, spaces = l.spaces,
             openTasks = l.tasks.count { !it.done }, doneTasks = l.tasks.count { it.done }, notes = l.notes.size,
+            archived = l.notes.count { it.archived }, templates = l.notes.count { it.isTemplate },
             trash = t, pendingBackup = p, cloud = cloud, refused = if (cloud is CloudAccount.SignedIn) refused else emptyList(),
             sharingAvailable = offered.sharing, picturesAvailable = offered.pictures, picturesInAdvance = offered.picturesInAdvance,
-            keysAvailable = offered.keys,
             defaultServer = defaultServer, models = modelStates, aiKeys = savedKeys,
             calendarsAvailable = calendars != null, calendarAccess = here.calendarAccess, phoneCalendars = here.calendars,
         )

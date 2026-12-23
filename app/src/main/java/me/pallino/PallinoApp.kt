@@ -8,7 +8,6 @@ import me.pallino.data.spaces.local.FileFoldedSpacesRepository
 import me.pallino.background.AttachmentCleanupWorker
 import me.pallino.background.OldWorkers
 import me.pallino.data.attachments.local.LocalAttachmentRepository
-import me.pallino.data.diagrams.local.WebViewDiagramRenderer
 import me.pallino.background.WorkBlobScheduler
 import me.pallino.data.blobs.local.RoomBlobStore
 import me.pallino.data.blobs.remote.CloudBlobRepository
@@ -123,7 +122,7 @@ open class PallinoApp : Application(), androidx.work.Configuration.Provider {
             noteModes = FileNoteModeRepository(File(noBackupFilesDir, "note-modes.json")),
             foldedSpaces = FileFoldedSpacesRepository(File(noBackupFilesDir, "menu-folded-spaces.json")),
             attachments = attachments, blobs = blobs, blobScheduler = blobScheduler, keys = keys,
-            diagrams = WebViewDiagramRenderer(this), calendars = PhoneCalendarRepository(this)).also { c ->
+            calendars = PhoneCalendarRepository(this)).also { c ->
             // before any work is queued again: what was queued under the old package's names
             OldWorkers.forget(this)
             c.appScope.launch(Dispatchers.IO) { open() }

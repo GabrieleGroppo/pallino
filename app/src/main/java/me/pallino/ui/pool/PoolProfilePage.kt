@@ -51,6 +51,7 @@ import me.pallino.ui.workspace.PlaceTile
 private fun places() = listOf(
     Triple("Spaces and people", "Who you share with", PathTarget.Spaces),
     Triple("Profile and settings", "Account, backup, looks", PathTarget.Profile),
+    Triple("Connections", "API keys for other programs", PathTarget.Connections),
     Triple("About", "Version ${appVersion()}", PathTarget.About),
 )
 

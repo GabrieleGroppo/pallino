@@ -37,6 +37,8 @@ class PoolPages internal constructor(internal val pager: PagerState, private val
 
     fun toTimeline() = to(TIMELINE)
 
+    fun toNotes() = to(NOTES)
+
     private fun to(page: Int) {
         onUser = false
         pager.requestScrollToPage(page)

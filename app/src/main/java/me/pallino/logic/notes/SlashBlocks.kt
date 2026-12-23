@@ -19,10 +19,7 @@ enum class SlashBlock(val label: String, val command: FormatCommand, val hint: S
     Todo("To-do list", FormatCommand.Line(LineKind.Todo), "- [ ]", "todo checkbox checklist elenco lista"),
     Bullet("Bulleted list", FormatCommand.Line(LineKind.Bullet), "-", "ul points elenco puntato lista"),
     Number("Numbered list", FormatCommand.Line(LineKind.Number), "1.", "ol elenco numerato lista"),
-    Formula("Formula", FormatCommand.Block(FormatBlock.Formula), "$$", "math latex equation equazione matematica"),
     Code("Code block", FormatCommand.Block(FormatBlock.Code), "```", "codice"),
-    Table("Table", FormatCommand.Block(FormatBlock.Table), null, "tabella"),
-    Callout("Callout", FormatCommand.Block(FormatBlock.Callout), "> [!NOTE]", "note info box avviso riquadro"),
     Quote("Quote", FormatCommand.Line(LineKind.Quote), ">", "citazione"),
     Rule("Line", FormatCommand.Block(FormatBlock.Rule), "---", "divider rule separator linea divisore separatore"),
 }
@@ -32,7 +29,7 @@ data class SlashTyped(val start: Int, val query: String)
 
 private val slashRe = Regex("""(?:^|\s)/([\p{L}\p{N}-]*(?: [\p{L}\p{N}]+)?)$""")
 
-/** The "/" the cursor at [at] of [text] is after, or null; in code and formulas "/" is only a character. */
+/** The "/" the cursor at [at] of [text] is after, or null; in code "/" is only a character. */
 fun slashAt(text: String, at: Int): SlashTyped? {
     val before = text.substring(text.lastIndexOf('\n', at - 1) + 1, at)
     if ('/' !in before) return null

@@ -48,7 +48,7 @@ import me.pallino.ui.theme.Header
 import me.pallino.ui.theme.Ink
 
 /** The lists that open from the bar. */
-private enum class FormatList { Heading, Lists, Marks, More }
+private enum class FormatList { Heading, Lists, More }
 
 /** A choice in one of the bar's lists: [hint] is how it is written in Markdown. */
 private class Choice(
@@ -122,19 +122,10 @@ internal fun FormatBar(
             Choice("Further in", AppIcons.Indent, divided = true, run = run(FormatCommand.Indent(more = true))),
             Choice("Further out", AppIcons.Outdent, run = run(FormatCommand.Indent(more = false))),
         )
-        FormatList.Marks -> listOf(
-            Choice("Highlight", AppIcons.Highlighter, "==", mark(FormatMark.Highlight), run = run(FormatCommand.Mark(FormatMark.Highlight))),
-            Choice("Underline", AppIcons.Underline, "_", mark(FormatMark.Underline), run = run(FormatCommand.Mark(FormatMark.Underline))),
-            Choice("Strikethrough", AppIcons.Strike, "~~", mark(FormatMark.Strike), run = run(FormatCommand.Mark(FormatMark.Strike))),
-            Choice("Code", AppIcons.Code, "`", mark(FormatMark.Code), run = run(FormatCommand.Mark(FormatMark.Code))),
-        )
         FormatList.More -> listOf(
-            Choice("Callout", AppIcons.Info, "> [!NOTE]", run = run(FormatCommand.Block(FormatBlock.Callout))),
             Choice("Quote", AppIcons.Quote, ">", line == LineKind.Quote, run = run(FormatCommand.Line(LineKind.Quote))),
             Choice("Line", AppIcons.Rule, "---", run = run(FormatCommand.Block(FormatBlock.Rule))),
-            Choice("Table", AppIcons.Table, run = run(FormatCommand.Block(FormatBlock.Table))),
             Choice("Code block", AppIcons.CodeBlock, "```", run = run(FormatCommand.Block(FormatBlock.Code))),
-            Choice("Formula", AppIcons.Formula, "$$", run = run(FormatCommand.Block(FormatBlock.Formula))),
         ) + listOfNotNull(
             // the note's tasks, blocks of their own: a new one on Add first, one there is already, lines made tasks
             onNewTask?.let { new -> Choice("New task", AppIcons.Plus, divided = true) { open = null; new() } },
@@ -157,7 +148,6 @@ internal fun FormatBar(
     val lit = mapOf(
         FormatList.Heading to (line == LineKind.H1 || line == LineKind.H2 || line == LineKind.H3),
         FormatList.Lists to (line == LineKind.Todo || line == LineKind.Bullet || line == LineKind.Number),
-        FormatList.Marks to listOf(FormatMark.Highlight, FormatMark.Underline, FormatMark.Strike, FormatMark.Code).any(::mark),
         FormatList.More to (line == LineKind.Quote),
     )
 
@@ -191,7 +181,7 @@ internal fun FormatBar(
         Group {
             BarButton(AppIcons.Bold, "Bold", h, on = mark(FormatMark.Bold), onClick = run(FormatCommand.Mark(FormatMark.Bold)))
             BarButton(AppIcons.Italic, "Italic", h, on = mark(FormatMark.Italic), onClick = run(FormatCommand.Mark(FormatMark.Italic)))
-            Many(FormatList.Marks, "Highlight and more", AppIcons.Highlighter)
+            BarButton(AppIcons.Code, "Code", h, on = mark(FormatMark.Code), onClick = run(FormatCommand.Mark(FormatMark.Code)))
         }
         Group {
             BarButton(AppIcons.Link, "Link", h, onClick = run(FormatCommand.Link))

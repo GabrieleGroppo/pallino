@@ -1,5 +1,7 @@
 package me.pallino.ui.notes
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -11,16 +13,12 @@ import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.appendInlineContent
-import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ProvideTextStyle
@@ -31,6 +29,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
@@ -40,7 +39,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -54,26 +52,18 @@ import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.layout.Layout
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
-import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import me.pallino.logic.notes.Block
 import me.pallino.logic.notes.BlockKind
-import me.pallino.logic.notes.Callout
-import me.pallino.logic.notes.ColumnAlign
-import me.pallino.logic.notes.MarkdownTable
 import me.pallino.logic.notes.References
 import me.pallino.logic.notes.noteReferences
 import me.pallino.logic.notes.inlineSegments
-import me.pallino.logic.notes.isDiagram
 import me.pallino.logic.notes.parseBlocks
 import me.pallino.ui.AppIcons
 import me.pallino.ui.fadeScrollEdges
@@ -86,42 +76,23 @@ import me.pallino.ui.common.LocalMessages
 import me.pallino.data.attachments.Picture
 
 /**
- * Inline Markdown (**bold**, *italic*, _underline_, ~~strike~~, ==highlight==, `code`, $formulas$, #tag, links) as
- * styled text, for a [NoteLine], which draws the formulas: one it can't draw shows as it is written, in a typewriter
- * font. A link is underlined; with [onLink] a tap on it opens it (on a card, which is a button already, it is only
- * underlined).
+ * Inline Markdown (**bold**, *italic*, `code`, #tag, links) as styled text. A link is underlined; with [onLink] a tap on
+ * it opens it (on a card, which is a button already, it is only underlined).
  */
 fun markdownText(s: String, onLink: ((String) -> Unit)? = null, refs: References = References.None): AnnotatedString = buildAnnotatedString {
     inlineSegments(s, refs).forEach { seg ->
         val style = SpanStyle(
             fontWeight = if (seg.bold || seg.tag) FontWeight.Bold else null,
             fontStyle = if (seg.italic) FontStyle.Italic else null,
-            textDecoration = TextDecoration.combine(
-                listOfNotNull(
-                    TextDecoration.Underline.takeIf { seg.underline || seg.link != null },
-                    TextDecoration.LineThrough.takeIf { seg.strike },
-                ),
-            ),
-            fontFamily = if (seg.code || seg.math) CodeFamily else null,
-            fontFeatureSettings = if (seg.code || seg.math) CODE_AS_WRITTEN else null,
-            background = when {
-                seg.highlight -> HighlightBg
-                seg.tag || seg.code -> TagBg
-                else -> Color.Unspecified
-            },
-            color = if (seg.highlight) HighlightInk else Color.Unspecified,
+            textDecoration = if (seg.link != null) TextDecoration.Underline else null,
+            fontFamily = if (seg.code) CodeFamily else null,
+            fontFeatureSettings = if (seg.code) CODE_AS_WRITTEN else null,
+            background = if (seg.tag || seg.code) TagBg else Color.Unspecified,
         )
-        val shown: AnnotatedString.Builder.() -> Unit = {
-            if (seg.math) {
-                pushStringAnnotation(FORMULA_TAG, seg.text)
-                appendInlineContent(seg.text, "$" + seg.text + "$")
-                pop()
-            } else append(seg.text)
-        }
         val link = seg.link
         if (link != null && onLink != null) {
-            withLink(LinkAnnotation.Url(link, TextLinkStyles(style)) { onLink(link) }) { shown() }
-        } else withStyle(style) { shown() }
+            withLink(LinkAnnotation.Url(link, TextLinkStyles(style)) { onLink(link) }) { append(seg.text) }
+        } else withStyle(style) { append(seg.text) }
     }
 }
 
@@ -163,7 +134,7 @@ private fun rememberRead(body: String): Read? =
 /**
  * A note rendered on a header ([h]: the grey of a header), with tappable to-dos and links; the line
  * [titleLine], the heading the title above it is taken from, isn't shown again. [scrollable], it is a lazy list: only
- * the blocks in sight are made, and their formulas measured. All its formulas share one measurer.
+ * the blocks in sight are made.
  */
 @Composable
 fun NotePreview(
@@ -202,33 +173,31 @@ fun NotePreview(
     }
     // the typeface of notes for all that is written in it
     ProvideTextStyle(NoteText.body) {
-        ProvideFormulaMeasurer {
-            val list = rememberLazyListState()
-            var started by remember { mutableStateOf(false) }
-            LaunchedEffect(startLine, blocks) {
-                if (!scrollable || started || startLine == null || blocks.isEmpty()) return@LaunchedEffect
-                started = true
-                if (list.firstVisibleItemIndex != 0 || list.firstVisibleItemScrollOffset != 0) return@LaunchedEffect
-                val block = blocks.indexOfLast { it.block.line <= startLine }.coerceAtLeast(0)
-                val index = (if (header != null) 1 else 0) + block
-                list.scrollToItem(index)
-                // the block a third of the way down, with what comes before it above; near the end of the note the
-                // list can't go so far, and the block stays where the end of the text leaves it
-                val shown = list.layoutInfo.visibleItemsInfo.firstOrNull { it.index == index } ?: return@LaunchedEffect
-                list.scrollBy(shown.offset - list.layoutInfo.viewportSize.height / 3f)
+        val list = rememberLazyListState()
+        var started by remember { mutableStateOf(false) }
+        LaunchedEffect(startLine, blocks) {
+            if (!scrollable || started || startLine == null || blocks.isEmpty()) return@LaunchedEffect
+            started = true
+            if (list.firstVisibleItemIndex != 0 || list.firstVisibleItemScrollOffset != 0) return@LaunchedEffect
+            val block = blocks.indexOfLast { it.block.line <= startLine }.coerceAtLeast(0)
+            val index = (if (header != null) 1 else 0) + block
+            list.scrollToItem(index)
+            // the block a third of the way down, with what comes before it above; near the end of the note the
+            // list can't go so far, and the block stays where the end of the text leaves it
+            val shown = list.layoutInfo.visibleItemsInfo.firstOrNull { it.index == index } ?: return@LaunchedEffect
+            list.scrollBy(shown.offset - list.layoutInfo.viewportSize.height / 3f)
+        }
+        if (scrollable) LazyColumn(modifier.fillMaxWidth(), state = list) {
+            if (header != null) item(key = "header", contentType = "header") { header() }
+            if (nothing) item(key = "nothing") { Text("Nothing to preview yet.", color = h.fg) }
+            itemsIndexed(blocks, key = { _, it -> it.block.line }, contentType = { _, it -> it.block.kind }) { i, it ->
+                Box(Modifier.padding(top = gaps.getOrElse(i) { BLOCK_GAP })) { PreviewBlock(it, h, md, pictures, onToggle) }
             }
-            if (scrollable) LazyColumn(modifier.fillMaxWidth(), state = list) {
-                if (header != null) item(key = "header", contentType = "header") { header() }
-                if (nothing) item(key = "nothing") { Text("Nothing to preview yet.", color = h.fg) }
-                itemsIndexed(blocks, key = { _, it -> it.block.line }, contentType = { _, it -> it.block.kind }) { i, it ->
-                    Box(Modifier.padding(top = gaps.getOrElse(i) { BLOCK_GAP })) { PreviewBlock(it, h, md, pictures, onToggle) }
-                }
-            } else Column(modifier.fillMaxWidth()) {
-                header?.invoke()
-                if (nothing) Text("Nothing to preview yet.", color = h.fg)
-                blocks.forEachIndexed { i, it ->
-                    key(it.block.line) { Box(Modifier.padding(top = gaps.getOrElse(i) { BLOCK_GAP })) { PreviewBlock(it, h, md, pictures, onToggle) } }
-                }
+        } else Column(modifier.fillMaxWidth()) {
+            header?.invoke()
+            if (nothing) Text("Nothing to preview yet.", color = h.fg)
+            blocks.forEachIndexed { i, it ->
+                key(it.block.line) { Box(Modifier.padding(top = gaps.getOrElse(i) { BLOCK_GAP })) { PreviewBlock(it, h, md, pictures, onToggle) } }
             }
         }
     }
@@ -240,14 +209,12 @@ private fun PreviewBlock(shown: Shown, h: Header, md: (String) -> AnnotatedStrin
     val b = shown.block
     when (b.kind) {
         BlockKind.Image -> NotePicture(b.marker, b.text, pictures[pictureName(b.marker)], h.fg, b.width)
-        BlockKind.Code -> if (b.isDiagram) DiagramBlock(b.text, h) else {
+        BlockKind.Code -> {
             val copy = rememberCopier()
             CodeBlock(b.text, h, onCopy = { copy(b.text) })
         }
-        BlockKind.Math -> MathBlock(b.text, h)
         BlockKind.Rule -> TitleRule(h.fg.copy(alpha = 0.28f), Modifier.padding(vertical = 8.dp))
-        BlockKind.Table -> b.table?.let { TableBlock(it, h, md) }
-        BlockKind.Quote -> if (b.callout != null) CalloutBlock(b, b.callout, md) else QuoteBlock(b, h, md)
+        BlockKind.Quote -> QuoteBlock(b, h, md)
         // a task: drawn as the task it is, its box ticking it and the rest opening it
         BlockKind.Task -> {
             val tasks = LocalNoteTasks.current
@@ -305,10 +272,10 @@ private fun TextBlock(b: Block, h: Header, md: (String) -> AnnotatedString, onTo
             3 -> NoteText.h3
             else -> NoteText.h4
         }
-        NoteLine(
+        Text(
             remember(b.text, md) { md(b.text) },
             // a small heading in a lighter colour, a ticked item or a quote a little lighter too
-            h.fg.copy(alpha = if (b.done || heading > 3) 0.8f else 1f),
+            color = h.fg.copy(alpha = if (b.done || heading > 3) 0.8f else 1f),
             modifier = Modifier.weight(1f).padding(top = if (b.kind == BlockKind.Todo) 2.dp else 0.dp),
             style = style,
             textDecoration = if (b.done) TextDecoration.LineThrough else null,
@@ -327,7 +294,7 @@ private fun QuoteBlock(b: Block, h: Header, md: (String) -> AnnotatedString) {
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Box(Modifier.width(3.dp).fillMaxHeight().clip(RoundedCornerShape(2.dp)).background(h.fg.copy(alpha = 0.45f)))
-        NoteLine(remember(b.text, md) { md(quoteLines(b.text)) }, h.fg.copy(alpha = 0.85f), modifier = Modifier.padding(vertical = 2.dp))
+        Text(remember(b.text, md) { md(quoteLines(b.text)) }, color = h.fg.copy(alpha = 0.85f), modifier = Modifier.padding(vertical = 2.dp))
     }
 }
 
@@ -336,151 +303,48 @@ internal fun quoteLines(text: String): String = text.lines().joinToString("\n") 
 
 private val quoteItemRe = Regex("^(\\s*)[-*+] (?!\\[)")
 
-/**
- * A table: the header in bold on a band of its own, a thin line between the rows, each column as wide as its widest
- * cell (a long one wraps at a third of the screen, about), lined up as the line of dashes says. A narrow table takes
- * the width of the page, its columns sharing what is left; a wide one scrolls sideways.
- */
+/** A code block as it is written, in a typewriter font: long lines scroll sideways instead of wrapping. [onCopy] is the button in its corner. */
 @Composable
-internal fun TableBlock(table: MarkdownTable, h: Header, md: (String) -> AnnotatedString) {
-    val rows = listOf(table.header) + table.rows
-    val texts = remember(table, md) { rows.map { cells -> cells.map(md) } }
-    val columns = table.header.size
-    val lines = rows.size - 1
-    val scroll = rememberScrollState()
-    Box(
-        Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(h.fill)
-            // the side with more of the table fades out
-            .fadeScrollEdges(scroll)
-            .horizontalScroll(scroll),
-        // the page's width reaches the table, which shares out what its columns leave
-        propagateMinConstraints = true,
-    ) {
-        Layout(
-            content = {
-                // the header's band, then the lines between the rows (the one under the header a little stronger)
-                Box(Modifier.background(h.fg.copy(alpha = 0.10f)))
-                repeat(lines) { Box(Modifier.background(h.fg.copy(alpha = if (it == 0) 0.22f else 0.12f))) }
-                rows.forEachIndexed { r, cells ->
-                    cells.forEachIndexed { c, _ ->
-                        NoteLine(
-                            texts[r][c],
-                            h.fg, fontSize = 15.sp, lineHeight = 21.sp,
-                            fontWeight = if (r == 0) FontWeight.Bold else null,
-                            textAlign = when (table.aligns[c]) {
-                                ColumnAlign.Start -> TextAlign.Start
-                                ColumnAlign.Center -> TextAlign.Center
-                                ColumnAlign.End -> TextAlign.End
-                            },
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                        )
-                    }
-                }
-            },
-        ) { measurables, constraints ->
-            val cellMax = 240.dp.roundToPx()
-            val cells = measurables.drop(1 + lines).map { it.measure(Constraints(maxWidth = cellMax)) }
-            val natural = IntArray(columns) { c -> rows.indices.maxOf { r -> cells[r * columns + c].width } }
-            // narrower than the page: the room left goes to the columns, evenly
-            val extra = (constraints.minWidth - natural.sum()).coerceAtLeast(0)
-            val widths = IntArray(columns) { c -> natural[c] + extra / columns + if (c == columns - 1) extra % columns else 0 }
-            val heights = IntArray(rows.size) { r -> (0 until columns).maxOf { c -> cells[r * columns + c].height } }
-            val line = 1.dp.roundToPx()
-            val width = widths.sum()
-            val band = measurables[0].measure(Constraints.fixed(width, heights[0]))
-            val rules = (1..lines).map { measurables[it].measure(Constraints.fixed(width, line)) }
-            layout(width, heights.sum() + line * lines) {
-                // drawn in the order placed: the band under the header's cells
-                band.place(0, 0)
-                var y = 0
-                rows.indices.forEach { r ->
-                    var x = 0
-                    (0 until columns).forEach { c ->
-                        val cell = cells[r * columns + c]
-                        // a cell narrower than its column goes where the column lines up
-                        val dx = when (table.aligns[c]) {
-                            ColumnAlign.Start -> 0
-                            ColumnAlign.Center -> (widths[c] - cell.width) / 2
-                            ColumnAlign.End -> widths[c] - cell.width
-                        }
-                        cell.place(x + dx, y)
-                        x += widths[c]
-                    }
-                    y += heights[r]
-                    if (r < lines) {
-                        rules[r].place(0, y)
-                        y += line
-                    }
-                }
-            }
-        }
-    }
-}
-
-/**
- * A formula on lines of its own, in the middle of the page; a long one scrolls sideways, as a table does. One that
- * can't be drawn shows as it is written, like code.
- */
-@Composable
-private fun MathBlock(latex: String, h: Header) {
-    val formula = rememberFormulas(listOf(latex), h.fg, NoteText.body.fontSize, inLine = false)[latex]
-    if (formula == null) {
-        CodeBlock(latex, h)
-        return
-    }
-    val scroll = rememberScrollState()
-    BoxWithConstraints(Modifier.fillMaxWidth().padding(vertical = 4.dp).fadeScrollEdges(scroll)) {
-        Box(Modifier.horizontalScroll(scroll).widthIn(min = maxWidth), contentAlignment = Alignment.Center) {
-            formula.children(latex)
-        }
-    }
-}
-
-/**
- * A code block as it is written, in a typewriter font: long lines scroll sideways instead of wrapping, and a long
- * press selects it, to copy.
- */
-@Composable
-internal fun CodeBlock(
-    code: String, h: Header,
-    /** Copies the code: a button in its corner. */
-    onCopy: (() -> Unit)? = null,
-    /** The button shown, where something else takes its tap (the text being written). */
-    copyShown: Boolean = onCopy != null,
-) {
+private fun CodeBlock(code: String, h: Header, onCopy: () -> Unit) {
     val scroll = rememberScrollState()
     Box {
-        val block = @Composable {
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(h.fill)
-                    .fadeScrollEdges(scroll)
-                    .horizontalScroll(scroll)
-                    .padding(start = 14.dp, top = 10.dp, bottom = 10.dp, end = if (copyShown) 44.dp else 14.dp),
-            ) {
-                Text(
-                    code, color = h.fg, fontSize = 14.sp, lineHeight = 20.sp, fontFamily = CodeFamily, softWrap = false,
-                    style = LocalTextStyle.current.copy(fontFeatureSettings = CODE_AS_WRITTEN),
-                )
-            }
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(12.dp))
+                .background(h.fill)
+                .fadeScrollEdges(scroll)
+                .horizontalScroll(scroll)
+                .padding(start = 14.dp, top = 10.dp, bottom = 10.dp, end = 44.dp),
+        ) {
+            Text(
+                code, color = h.fg, fontSize = 14.sp, lineHeight = 20.sp, fontFamily = CodeFamily, softWrap = false,
+                style = LocalTextStyle.current.copy(fontFeatureSettings = CODE_AS_WRITTEN),
+            )
         }
-        // Copy takes it whole: a long press selects a part of it
-        if (copyShown) block() else SelectionContainer { block() }
-        if (copyShown) Box(
+        Box(
             Modifier
                 .align(Alignment.TopEnd)
                 .size(40.dp)
                 .clip(RoundedCornerShape(10.dp))
-                .then(if (onCopy != null) Modifier.clickable(onClickLabel = "Copy the code", onClick = onCopy) else Modifier)
+                .clickable(onClickLabel = "Copy the code", onClick = onCopy)
                 .semantics { contentDescription = "Copy code" },
             contentAlignment = Alignment.Center,
         ) {
             Icon(AppIcons.Copy, null, tint = h.fg.copy(alpha = 0.7f), modifier = Modifier.size(18.dp))
+        }
+    }
+}
+
+/** Copies a text to the phone's clipboard, saying so. */
+@Composable
+private fun rememberCopier(): (String) -> Unit {
+    val context = LocalContext.current
+    val messages = LocalMessages.current
+    return remember(context, messages) {
+        { text ->
+            context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("Code", text))
+            messages?.show("Copied")
         }
     }
 }

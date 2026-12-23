@@ -37,8 +37,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
@@ -80,7 +82,7 @@ internal class SpaceSwitch {
 
 /**
  * The space one is in, or the line goes to: held, the spaces come out over it and the finger goes up to one and lets go;
- * tapped, they stay for another tap. [here] is null for all of them.
+ * tapped, they stay for another tap, and tapped twice quickly it is all of them again. [here] is null for all of them.
  */
 @Composable
 internal fun SpaceButton(switch: SpaceSwitch, spaces: List<Space>, here: Space?, said: String, onPick: (Space?) -> Unit) {
@@ -90,10 +92,13 @@ internal fun SpaceButton(switch: SpaceSwitch, spaces: List<Space>, here: Space?,
         Modifier.size(56.dp).clip(CircleShape).background(here?.container ?: Ink.Elevated).border(1.5.dp, here?.main ?: Ink.Outline, CircleShape)
             .pointerInput(spaces) {
                 val gap = (LinePadding + ColumnPadding).toPx()
+                var tapped = Long.MIN_VALUE / 2
                 awaitEachGesture {
                     val down = awaitFirstDown()
                     down.consume()
                     val was = switch.open
+                    val again = down.uptimeMillis - tapped < viewConfiguration.doubleTapTimeoutMillis
+                    var ended = down.uptimeMillis
                     switch.show()
                     var lost = false
                     while (true) {
@@ -107,17 +112,25 @@ internal fun SpaceButton(switch: SpaceSwitch, spaces: List<Space>, here: Space?,
                             if (at != null) haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
                         }
                         c.consume()
-                        if (!c.pressed) break
+                        if (!c.pressed) { ended = c.uptimeMillis; break }
                     }
                     val at = switch.at
                     if (lost || at != null || was) switch.close()
-                    if (!lost && at != null) pick(spaces.getOrNull(at - 1))
+                    if (lost) return@awaitEachGesture
+                    if (at != null) return@awaitEachGesture pick(spaces.getOrNull(at - 1))
+                    // the first tap has them out at once, as ever: it doesn't wait to see if there is another
+                    tapped = if (again) Long.MIN_VALUE / 2 else ended
+                    if (again) {
+                        haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+                        pick(null)
+                    }
                 }
             }
             .semantics {
                 role = Role.Button
                 contentDescription = said
                 onClick("Change space") { if (switch.open) switch.close() else switch.show(); true }
+                if (here != null) customActions = listOf(CustomAccessibilityAction(ALL_SPACES) { switch.close(); pick(null); true })
             },
         contentAlignment = Alignment.Center,
     ) { SpaceOrAll(here, 26.dp) }

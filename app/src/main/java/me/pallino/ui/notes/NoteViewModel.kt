@@ -1,6 +1,6 @@
 package me.pallino.ui.notes
 
-import me.pallino.data.settings.HomeShortcut
+import me.pallino.data.projects.AddProjectResult
 import me.pallino.data.settings.SettingsRepository
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -24,16 +24,17 @@ import me.pallino.data.trash.TrashRepository
 import me.pallino.data.tasks.Proposed
 import me.pallino.data.ai.AiEngine
 import me.pallino.data.ai.AiExtraction
-import me.pallino.logic.tagsIn
+import me.pallino.logic.notes.NotePlaces
+import me.pallino.logic.notes.callsUp
+import me.pallino.logic.notes.projectsOfNote
+import me.pallino.logic.notes.withProject
+import me.pallino.logic.notes.withoutProject
 import me.pallino.logic.notes.ExtractNoteTasks
 import me.pallino.logic.notes.ReadPhotoText
 import me.pallino.data.ai.PhotoReading
 import me.pallino.logic.notes.NoteExtraction
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.ensureActive
-import me.pallino.logic.autoTitle
-import me.pallino.logic.notePallino
-import me.pallino.logic.similarNotes
 import me.pallino.logic.withTagsWritten
 import me.pallino.logic.writtenTags
 import me.pallino.ui.common.Messages
@@ -70,8 +71,6 @@ import me.pallino.logic.notes.imageLine
 import me.pallino.logic.notes.imageFiles
 import me.pallino.data.attachments.Picture
 import me.pallino.data.attachments.AttachmentRepository
-import me.pallino.logic.NoteFormat
-import me.pallino.logic.notesZip
 import me.pallino.data.Task
 import me.pallino.data.TaskId
 import me.pallino.logic.TaskParse
@@ -87,23 +86,15 @@ data class NoteUiState(
     /** null once loaded: the note isn't there (deleted, merged away). */
     val note: Note? = null,
     val space: Space? = null,
-    /** Every space, to tell apart templates with the same name. */
-    val spaces: List<Space> = emptyList(),
-    /** The projects of the note's space. */
+    /** The projects of the note's space, and those the note is in. */
     val projects: List<Project> = emptyList(),
+    val inProjects: List<Project> = emptyList(),
+    /** Every space: where a task in the note can go, from its editor. */
+    val spaces: List<Space> = emptyList(),
     /** Every space's projects: where a task in the note can go, from its editor. */
     val allProjects: List<Project> = emptyList(),
     /** How many tasks are attached to the note. */
     val linkedTasks: Int = 0,
-    /**
-     * Notes of its space that look like it, with how much: worked out off the main thread when the page opens and when
-     * the menu with Merge does, they come after the note.
-     */
-    val similar: List<Pair<Note, Double>> = emptyList(),
-    /** The templates "@" can insert while writing (every space's but this one). */
-    val templates: List<Note> = emptyList(),
-    /** The tags of the space's tasks and notes, the most used first: what Tags offers while writing. */
-    val tags: List<String> = emptyList(),
     /** The tasks "Extract tasks" proposes, while its sheet is open. */
     val candidates: List<Proposed>? = null,
     val extracting: Boolean = false,
@@ -111,22 +102,17 @@ data class NoteUiState(
     val extractingInCloud: Boolean = false,
     val extractionProblem: AiExtraction? = null,
     val extractionStale: Boolean = false,
-    /** The name the saved text gives: shown in an emptied name field, as the name the note will take. */
-    val titleFromText: String = "",
     /**
-     * The note as it is shown and edited: with the tags older versions kept apart written in it ([withTagsWritten]);
-     * [shownTitle] is what Rename's field holds (empty when the name is taken from the text). Read off the main thread.
+     * The note as it is shown and edited: with the tags older versions kept apart written in it ([withTagsWritten]), but
+     * those that call up a project. Read off the main thread.
      */
     val shown: Note? = null,
-    val shownTitle: String = "",
     /** The sizes of the pictures the note shows, by file name: the preview keeps their room before reading them. */
     val pictures: Map<String, Picture> = emptyMap(),
     /** Where the cursor was left in the note, on this phone: writing goes on from there. */
     val cursor: NoteCursor? = null,
-    /** How the page shows the note, chosen on this phone or else written in, Live; null until it is read. */
+    /** Whether it is locked, chosen on this phone; null until it is read. */
     val mode: NoteMode? = null,
-    /** Home has a shortcut to it. */
-    val onHome: Boolean = false,
 )
 
 sealed interface NoteAction {
@@ -135,25 +121,19 @@ sealed interface NoteAction {
      * pause in writing ([SAVE_PAUSE_MS]), or at once before anything else is done with the note.
      */
     data class Edited(val body: String) : NoteAction
-    /**
-     * The note's name, from its menu: what it is called where it is named (its file, Search, a task's note), never
-     * shown over its text. Left empty, it is taken from the text again and follows it.
-     */
-    data class Renamed(val name: String) : NoteAction
     /** The page went out of sight (the app in the background, the screen off): what is written is saved at once. */
     data object SaveNow : NoteAction
-    /** The menu with Merge opens: the similar notes are looked for again, as the notes may have changed. */
-    data object LookForSimilar : NoteAction
     /** Editing ended: the #tags written become the note's tags (they stay in the text), an &project its project. */
     data object FinishedEditing : NoteAction
     /** The cursor is at [cursor] while writing: kept, to go on from there next time. */
     data class CursorMoved(val cursor: NoteCursor) : NoteAction
-    /** The note is locked or opened for writing, or written in another way: kept, for the next time it opens. */
+    /** The note is locked or opened for writing: kept, for the next time it opens. */
     data class ModeChanged(val mode: NoteMode) : NoteAction
     data class Archive(val archived: Boolean) : NoteAction
-    /** A shortcut to the note on Home, or not any more. */
-    data class KeptOnHome(val kept: Boolean) : NoteAction
-    data class ProjectPicked(val project: ProjectId?) : NoteAction
+    /** The note is in the project too, or not any more: it is in one or more. */
+    data class ProjectToggled(val project: ProjectId) : NoteAction
+    /** The note is in a new project of its space, or in the one it has by that name. */
+    data class ProjectNamed(val name: String) : NoteAction
     data class TodoToggled(val line: Int) : NoteAction
     data object Delete : NoteAction
     data object ExtractTasks : NoteAction
@@ -163,8 +143,6 @@ sealed interface NoteAction {
     data class CreateTasks(val picked: List<Int>) : NoteAction
     /** A task in the note was changed in its editor, opened on the note. */
     data class TaskEdited(val task: Task) : NoteAction
-    /** A task there was already was put in the note: one that belonged to no note belongs to this one now. */
-    data class TaskAttached(val task: TaskId) : NoteAction
 }
 
 /** How long writing stops before what is written is saved. */
@@ -174,8 +152,7 @@ const val SAVE_PAUSE_MS = 300L
  * One note's page. The text being edited stays in the screen (with its cursor); what is written is kept here as a
  * draft and saved after a pause, or at once before another action on the note, when the page goes out of sight and
  * when it closes, so no more than a pause of writing can be lost. Deleting or archiving leaves the page, so they run
- * in the app's scope and their Undo outlives the page. What reads the whole text (the title it gives, its tags, the
- * similar notes) runs on [compute].
+ * in the app's scope and their Undo outlives the page. What reads the whole text (the title it gives, its tags) runs on [compute].
  */
 @OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
 class NoteViewModel(
@@ -240,21 +217,6 @@ class NoteViewModel(
         cursorMoved.compareAndSet(at, null)
     }
 
-    /** Asks for the similar notes: 0 not yet; then once the note is shown, and each time the menu with Merge opens. */
-    private val lookForSimilar = MutableStateFlow(0)
-
-    /**
-     * The notes of its space like this one. Comparing reads their texts, so it is done only when asked
-     * ([lookForSimilar]), not at every change of a note.
-     */
-    private val similar: Flow<List<Pair<Note, Double>>> = lookForSimilar
-        .mapLatest { asked ->
-            if (asked == 0) return@mapLatest emptyList()
-            val n = notes.getNote(id) ?: return@mapLatest emptyList()
-            val others = notes.getNotes().filter { it.space == n.space && it.id != id }
-            withContext(compute) { similarNotes(n, others, limit = 50) }
-        }
-
     /** The note, read once for the page and for what its text gives. */
     private val theNote = notes.observeNote(id)
         .shareIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), replay = 1)
@@ -266,15 +228,14 @@ class NoteViewModel(
     private val longText: Flow<FromText?> = theNote
         .map { it?.takeIf { n -> n.body.length > READ_APART_CHARS } }
         .distinctUntilChanged()
-        .mapLatest { it?.let(::fromText) }
+        .combine(projects.observeProjects(), ::Pair)
+        .mapLatest { (n, all) -> n?.let { fromText(it, all) } }
         .flowOn(compute)
         .onStart { emit(null) }
 
-    /** What the page shows besides the note: Extract tasks' review, the similar notes, the templates. */
+    /** What the page shows besides the note: Extract tasks' review, its pictures, where writing goes on, whether it is locked. */
     private data class Around(
-        val review: Review, val similar: List<Pair<Note, Double>>, val templates: List<Note>,
-        val longText: FromText?, val pictures: Map<String, Picture> = emptyMap(), val cursor: NoteCursor? = null,
-        val tags: List<String> = emptyList(), val chosen: Chosen? = null, val onHome: Boolean = false,
+        val review: Review, val longText: FromText?, val pictures: Map<String, Picture>, val cursor: NoteCursor?, val chosen: Chosen?,
     )
 
     /**
@@ -297,64 +258,33 @@ class NoteViewModel(
         }
         .onStart { emit(emptyMap()) }
 
-    /** The tags of the note's space, for Tags while writing, as Add has them. */
-    private val spaceTags: Flow<List<String>> = combine(
-        theNote.map { it?.space }.distinctUntilChanged(), tasks.observeTasks(), notes.observeNotes(),
-    ) { space, taskItems, noteItems -> space?.let { tagsIn(it, taskItems, noteItems) }.orEmpty() }
-        .distinctUntilChanged()
-        .onStart { emit(emptyList()) }
-
-    private val around = combine(
-        combine(review, similar, notes.observeTemplates().map { all -> all.filter { it.id != id } }, longText, ::Around),
-        pictures,
-        cursor,
-        spaceTags,
-        combine(chosen, settings.observeSettings().map { HomeShortcut.Note(id) in it.homeShortcuts }.distinctUntilChanged(), ::Pair),
-    ) { a, p, c, t, (m, home) -> a.copy(pictures = p, cursor = c, tags = t, chosen = m, onHome = home) }
+    private val around = combine(review, longText, pictures, cursor, chosen, ::Around)
 
     val uiState: StateFlow<NoteUiState> = combine(
         theNote, tasks.observeTasks(), spaces.observeSpaces(), projects.observeProjects(), around,
     ) { note, taskItems, spaceList, projectList, a ->
-        val (proposed, alike, templates, long) = a
+        val proposed = a.review
         if (note == null) NoteUiState(isLoading = false) else NoteUiState(
             isLoading = false, note = note, space = spaceList.firstOrNull { it.id == note.space }, spaces = spaceList,
-            projects = projectList.filter { it.space == note.space }, allProjects = projectList, linkedTasks = taskItems.count { it.noteId == id },
-            similar = alike, templates = templates, tags = a.tags, candidates = proposed.proposals,
+            projects = projectList.filter { it.space == note.space }, inProjects = projectsOfNote(note.space, note.projectId, note.tags, projectList),
+            allProjects = projectList, linkedTasks = taskItems.count { it.noteId == id }, candidates = proposed.proposals,
             extracting = proposed.busy, extractingInCloud = proposed.busy && proposed.inCloud, extractionProblem = proposed.problem,
             extractionStale = proposed.source != null && proposed.source != note, pictures = a.pictures,
-            // with no mode chosen for it, a note opens written in, rendered as it is typed
-            cursor = a.cursor, mode = a.chosen?.let { it.mode ?: NoteMode(locked = false) }, onHome = a.onHome,
-        ).withText(note, long?.takeIf { it.note == note } ?: if (note.body.length <= READ_APART_CHARS) fromText(note) else null)
+            // never locked, a note opens written in
+            cursor = a.cursor, mode = a.chosen?.let { it.mode ?: NoteMode(locked = false) },
+            shown = (a.longText?.takeIf { it.note == note } ?: if (note.body.length <= READ_APART_CHARS) fromText(note, projectList) else null)?.shown ?: note,
+        )
     }.flowOn(compute).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), NoteUiState())
-
-    init {
-        // the similar notes once the note is in sight: reading every text, they would keep it waiting. After uiState:
-        // on the main thread this starts at once.
-        viewModelScope.launch {
-            uiState.first { it.note != null }
-            lookForSimilar.value++
-        }
-    }
 
     private val note get() = uiState.value.note
 
-    /**
-     * What [note]'s text gives the page: the name it takes from it, the note as shown (with the tags older versions
-     * kept apart written in it), what Rename's field holds.
-     */
-    private class FromText(val note: Note, val fromText: String, val shown: Note, val shownTitle: String)
+    /** [note] as it is [shown]: with the tags older versions kept apart written in it. */
+    private class FromText(val note: Note, val shown: Note)
 
-    private fun fromText(note: Note): FromText {
-        val fromText = autoTitle(note.body)
-        val shown = withTagsWritten(note)
-        // the tags older versions kept apart go at the end: the name the text gives is the same
-        val shownFromText = if (shown.body == note.body) fromText else autoTitle(shown.body)
-        return FromText(note, fromText, shown, if (shown.title == shownFromText) "" else shown.title)
+    private fun fromText(note: Note, projects: List<Project>): FromText {
+        val here = projects.filter { it.space == note.space }
+        return FromText(note, withTagsWritten(note) { callsUp(it, here) })
     }
-
-    /** With what [note]'s text gives, once it has been worked out ([text]); until then the note as it is. */
-    private fun NoteUiState.withText(note: Note, text: FromText?): NoteUiState = if (text == null) copy(shown = note, shownTitle = note.title)
-    else copy(titleFromText = text.fromText, shown = text.shown, shownTitle = text.shownTitle)
 
     /**
      * Saves the draft, if there is one, on [compute]: a name taken from the text follows it (the repository keeps it in
@@ -363,7 +293,8 @@ class NoteViewModel(
     private suspend fun saveDraft(): Boolean = saving.withLock {
         val d = draft.value ?: return@withLock false
         val n = note ?: return@withLock false
-        val edited = withContext(compute) { n.copy(body = d.body, tags = writtenTags(n.tags, n.title, d.body)) }
+        val here = projects.getProjects().filter { it.space == n.space }
+        val edited = withContext(compute) { n.copy(body = d.body, tags = writtenTags(n.tags, n.title, d.body) { callsUp(it, here) }) }
         notes.update(edited)
         // written again meanwhile, it waits for its own pause
         draft.compareAndSet(d, null)
@@ -383,13 +314,7 @@ class NoteViewModel(
         if (note == null) return
         when (action) {
             is NoteAction.Edited -> draft.value = Draft(action.body)
-            is NoteAction.Renamed -> afterSaving { n ->
-                // emptied, the name is the text's again, and follows it from now on
-                val name = action.name.trim().ifEmpty { autoTitle(n.body) }
-                if (name != n.title) notes.update(n.copy(title = name, tags = writtenTags(n.tags, name, n.body)))
-            }
             NoteAction.SaveNow -> appScope.launch { saveDraft() }
-            NoteAction.LookForSimilar -> lookForSimilar.value++
             NoteAction.FinishedEditing -> {
                 lastCursor?.let { cursor.value = it }
                 cursorMoved.value?.let { at -> appScope.launch { keepCursor(at) } }
@@ -409,17 +334,20 @@ class NoteViewModel(
                 if (action.archived) messages.show("$what archived", "Undo") { notes.archive(id, false) }
                 else messages.show("$what back in Notes")
             }
-            is NoteAction.KeptOnHome -> appScope.launch {
-                settings.updateSettings { it.withShortcut(HomeShortcut.Note(id), action.kept) }
-                messages.show(if (action.kept) "On Home, among the shortcuts" else "Off Home")
+            is NoteAction.ProjectToggled -> afterSaving { n ->
+                val here = projects.getProjects().filter { it.space == n.space }
+                val project = here.firstOrNull { it.id == action.project } ?: return@afterSaving
+                val at = NotePlaces(n.projectId, n.tags, n.body)
+                put(n, if (project in projectsOfNote(n.space, n.projectId, n.tags, here)) withoutProject(at, project, here - project) else withProject(at, project))
             }
-            is NoteAction.ProjectPicked -> afterSaving { n -> notes.update(n.copy(projectId = action.project)) }
+            is NoteAction.ProjectNamed -> afterSaving { n ->
+                when (val made = projects.add(n.space, action.name)) {
+                    is AddProjectResult.Added -> put(n, withProject(NotePlaces(n.projectId, n.tags, n.body), made.project))
+                    else -> messages.show("There is no room for another project in this space")
+                }
+            }
             is NoteAction.TodoToggled -> afterSaving { notes.toggleTodo(id, action.line) }
             is NoteAction.TaskEdited -> appScope.launch { tasks.update(action.task) }
-            is NoteAction.TaskAttached -> appScope.launch {
-                val t = tasks.getTask(action.task) ?: return@launch
-                if (t.noteId == null && note?.isTemplate == false) tasks.update(t.copy(noteId = id))
-            }
             NoteAction.Delete -> afterSaving { n ->
                 val entry = notes.delete(id)
                 val text = if (n.isTemplate) "Template deleted" else "Note deleted"
@@ -470,6 +398,8 @@ class NoteViewModel(
         }
     }
 
+    private suspend fun put(n: Note, places: NotePlaces) = notes.update(n.copy(projectId = places.first, tags = places.tags, body = places.body))
+
     private fun extract(source: Note, rules: Boolean) {
         extractionJob?.cancel()
         review.value = Review(source = source, busy = true)
@@ -496,13 +426,6 @@ class NoteViewModel(
         review.value = Review()
     }
 
-    /** The note as a .pallino file (with its project and the titles of its tasks), made when it is exported. */
-    suspend fun pallino(): String? {
-        val n = settled() ?: return null
-        val project = n.projectId?.let { p -> projects.getProjects().firstOrNull { it.id == p }?.name }
-        return notePallino(n, tasks.getTasks(), project)
-    }
-
     /**
      * Keeps the picture at [uri] (one the user picked) and gives the line that shows it, to write in the text where the
      * cursor is; null when it can't be read. The text, with the line in it, is saved as anything written.
@@ -517,16 +440,6 @@ class NoteViewModel(
         val reading = readPhotoText?.invoke(uri) ?: PhotoReading.Unavailable
         photoReadingMessage(reading)?.let { messages.show(it) }
         return (reading as? PhotoReading.Read)?.text
-    }
-
-    /** The note in [format] and the pictures it shows, in one zip; null when it shows none (it is saved as one file). */
-    suspend fun noteZip(format: NoteFormat): ByteArray? {
-        val n = settled() ?: return null
-        val files = imageFiles(n.body)
-        if (files.isEmpty()) return null
-        val pictures = files.mapNotNull { f -> attachments?.bytes(f)?.let { f to it } }.toMap()
-        val project = n.projectId?.let { p -> projects.getProjects().firstOrNull { it.id == p }?.name }
-        return notesZip(listOf(n), tasks.getTasks(), format, { project }) { pictures[it] }
     }
 
     /**
@@ -557,31 +470,10 @@ class NoteViewModel(
         return withTaskLines(text, lines, made)
     }
 
-    /** A template made from this note, to open; null for a template. */
-    suspend fun saveAsTemplate(): Note? = settled()?.takeUnless { it.isTemplate }?.let { notes.saveAsTemplate(id) }
-
-    /**
-     * Merges [other] and this note into the one that stays ([keepCurrent]: this one), with Undo (the absorbed note
-     * back with its tasks, the kept one as it was). Returns the note that stays.
-     */
-    suspend fun merge(other: Note, keepCurrent: Boolean): Note? {
-        val n = settled() ?: return null
-        val keptBefore = if (keepCurrent) n else other
-        val result = (if (keepCurrent) notes.merge(n.id, other.id) else notes.merge(other.id, n.id)) ?: return null
-        messages.show("Merged into “${result.kept.title}”", "Undo") {
-            val trashed = result.trashed
-            if (trashed != null && trash.restore(trashed)) {
-                notes.update(keptBefore)
-                messages.show("Put back")
-            }
-        }
-        return result.kept
-    }
-
     private fun what(n: Note) = if (n.isTemplate) "Template" else "Note"
 
     companion object {
-        /** [compute]: where the text is read (the title it gives, its tags, the similar notes). */
+        /** [compute]: where the text is read (the title it gives, its tags). */
         fun factory(container: AppContainer, id: NoteId, compute: CoroutineDispatcher = Dispatchers.Default) = viewModelFactory {
             initializer {
                 NoteViewModel(

@@ -1,5 +1,6 @@
 package me.pallino.ui.tasks
 
+import me.pallino.ui.notes.noteName
 import me.pallino.ui.projects.ProjectIcons
 import me.pallino.ui.pageSheet
 import me.pallino.ui.common.rememberCollapsingHeaderState
@@ -405,7 +406,7 @@ fun TaskScreen(
                             Icon(AppIcons.Link, null, tint = nc.ink, modifier = Modifier.size(20.dp))
                         }
                         Column(Modifier.weight(1f)) {
-                            Text(note.title, color = nc.onCard, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                            Text(noteName(note.title, LocalToday.current), color = nc.onCard, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                             Text("This task belongs to this note", color = nc.onCard.copy(alpha = 0.85f), fontSize = 13.sp, lineHeight = 18.sp)
                         }
                         // the back arrow, pointing forward

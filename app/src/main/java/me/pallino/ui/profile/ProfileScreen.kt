@@ -114,14 +114,14 @@ import me.pallino.ui.pool.notesAndTags
 /** The profile: name, a few numbers, the settings and the data on this phone. */
 @Composable
 fun ProfileRoute(factory: ViewModelProvider.Factory, toaster: Toaster, onBack: () -> Unit, onOpenAccount: () -> Unit = {},
-    onJoinSpace: () -> Unit = {}, onOpenKeys: () -> Unit = {}, onOpenNotes: () -> Unit = {}) =
+    onJoinSpace: () -> Unit = {}, onOpenArchive: () -> Unit = {}, onOpenTemplates: () -> Unit = {}) =
     // its dialogs (a backup waiting to be confirmed) go when Profile is left
     EntryScope("profile") {
         val viewModel: ProfileViewModel = viewModel(factory = factory)
         val state by viewModel.uiState.collectAsStateWithLifecycle()
         // the page fades in once its data is there, rather than appearing all at once after a blank screen
         AnimatedVisibility(!state.isLoading, enter = fadeIn()) {
-            ProfileScreen(state, viewModel, toaster, onBack, onOpenAccount, onJoinSpace, onOpenKeys, onOpenNotes)
+            ProfileScreen(state, viewModel, toaster, onBack, onOpenAccount, onJoinSpace, onOpenArchive, onOpenTemplates)
         }
     }
 
@@ -131,10 +131,9 @@ fun ProfileScreen(
     onOpenAccount: () -> Unit = {},
     /** Joining a shared space with an invitation's link (the root of the UI asks for it). */
     onJoinSpace: () -> Unit = {},
-    /** The API keys of the Pallino Cloud account. */
-    onOpenKeys: () -> Unit = {},
-    /** The notes, which only this page leads to where the pool is. */
-    onOpenNotes: () -> Unit = {},
+    /** The notes put away, and the ones other notes start from. */
+    onOpenArchive: () -> Unit = {},
+    onOpenTemplates: () -> Unit = {},
 ) {
     val focus = LocalFocusManager.current
     val settings = state.settings
@@ -404,9 +403,6 @@ fun ProfileScreen(
             if (cloud is CloudAccount.SignedIn && state.sharingAvailable) {
                 ActionRow(AppIcons.Users, "Join a shared space", "With the link or the QR code of an invitation") { onJoinSpace() }
             }
-            if (cloud is CloudAccount.SignedIn && state.keysAvailable) {
-                ActionRow(AppIcons.Key, "API keys", "For programs that act for you, such as an MCP server") { onOpenKeys() }
-            }
             if (cloud is CloudAccount.SignedIn && state.picturesAvailable) {
                 SettingSwitch("Pictures in advance", "On Wi-Fi, the pictures of notes come before a note shows them", state.picturesInAdvance, icon = AppIcons.Picture) { on ->
                     viewModel.onAction(ProfileAction.PicturesInAdvance(on))
@@ -450,10 +446,11 @@ fun ProfileScreen(
             }
 
             Spacer(Modifier.height(8.dp))
-            // where the pool is this is all there is of notes: they are kept, apart from the tasks
+            // where the pool is, what there is of notes besides their page
             if (!notesAndTags) {
                 Section("Notes")
-                ActionRow(AppIcons.NoteDoc, "Open notes", "${state.notes} " + (if (state.notes == 1) "note" else "notes") + ", kept apart from your tasks for now", onClick = onOpenNotes)
+                ActionRow(AppIcons.Archive, "Archived notes", if (state.archived == 0) "None" else "${state.archived}, out of the way of the others", onClick = onOpenArchive)
+                if (state.templates > 0) ActionRow(AppIcons.NoteDoc, "Templates", "${state.templates}, to start a note from", onClick = onOpenTemplates)
                 NoteFontCard(settings) { change { s -> s.copy(noteFont = it) } }
                 ActionRow(AppIcons.Export, "Export all notes", "A .zip with one file per note: Markdown for other apps, or Pallino to keep everything") { exportNotes = true }
                 Spacer(Modifier.height(8.dp))

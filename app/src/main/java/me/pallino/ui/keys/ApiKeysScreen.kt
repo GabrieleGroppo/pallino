@@ -1,5 +1,6 @@
 package me.pallino.ui.keys
 
+import androidx.compose.ui.semantics.heading
 import me.pallino.ui.pageSheet
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -83,7 +84,7 @@ fun ApiKeysRoute(factory: ViewModelProvider.Factory, onBack: () -> Unit) = Entry
 }
 
 /**
- * The account's API keys, for programs that act for it (an MCP server, a script): the list, and a key being made or
+ * Connections: the account's API keys, for programs that act for it (an MCP server, a script): the list, and a key being made or
  * changed with what it may do space by space. A key just made shows its secret once.
  */
 @Composable
@@ -100,7 +101,7 @@ fun ApiKeysScreen(state: ApiKeysUiState, onAction: (ApiKeysAction) -> Unit, onBa
             RoundIconButton(AppIcons.Back, "Back", { if (editor != null) onAction(ApiKeysAction.EditorClosed) else onBack() }, background = h.fill, tint = h.fg)
             Text(
                 when {
-                    editor == null -> "API keys"
+                    editor == null -> "Connections"
                     editor.isNew -> "New key"
                     else -> "Key"
                 },
@@ -130,7 +131,14 @@ fun ApiKeysScreen(state: ApiKeysUiState, onAction: (ApiKeysAction) -> Unit, onBa
                 .padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            if (editor == null) KeyList(state, onAction) else KeyEditorPage(state, editor, onAction)
+            if (editor == null) {
+                Text("API keys", color = Ink.Text, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 4.dp).semantics { heading() })
+                Text(
+                    "With a key another program, such as an MCP server or a script, reads and writes in Pallino for you, only where you let it.",
+                    color = Ink.Muted, fontSize = 15.sp, lineHeight = 21.sp, modifier = Modifier.padding(horizontal = 4.dp),
+                )
+                KeyList(state, onAction)
+            } else KeyEditorPage(state, editor, onAction)
         }
     }
     state.secret?.let { SecretDialog(it) { onAction(ApiKeysAction.SecretShown) } }
@@ -142,6 +150,10 @@ private fun KeyList(state: ApiKeysUiState, onAction: (ApiKeysAction) -> Unit) {
         state.isLoading -> Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
             CircularProgressIndicator(color = Ink.Muted, modifier = Modifier.size(28.dp))
         }
+        // signed out, or on a server without keys
+        state.offer == null -> Text(
+            "Keys need Pallino Cloud: turn it on in Profile and settings.", color = Ink.Text, fontSize = 15.sp, lineHeight = 21.sp, modifier = Modifier.padding(horizontal = 4.dp),
+        )
         state.problem != null -> {
             Text(state.problem, color = Ink.Danger, fontSize = 15.sp)
             TextButton(onClick = { onAction(ApiKeysAction.Reload) }) { Text("Try again") }

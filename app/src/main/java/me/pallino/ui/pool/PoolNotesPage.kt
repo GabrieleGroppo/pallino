@@ -15,12 +15,15 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
@@ -30,9 +33,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.launch
 import me.pallino.data.NoteId
 import me.pallino.data.Space
 import me.pallino.logic.pool.PoolFinding
+import me.pallino.logic.pool.slug
+import me.pallino.ui.AppIcons
 import me.pallino.ui.notes.markdownText
 import me.pallino.ui.theme.Ink
 import me.pallino.ui.theme.bg
@@ -45,19 +51,22 @@ internal fun PoolNotesRoute(viewModel: PoolNotesViewModel, pool: PoolUiState, li
     LaunchedEffect(pool.place, pool.tag) { viewModel.onAction(PoolNotesAction.Narrowed(pool.place.space, pool.tag?.projects?.mapTo(mutableSetOf()) { it.id })) }
     val reading = pool.reading?.takeIf { it.isNote }
     LaunchedEffect(reading) { viewModel.onAction(if (reading == null) PoolNotesAction.Left else PoolNotesAction.LookedFor(reading.finding.words, reading.projects)) }
-    if (!state.isLoading && !pool.isLoading) PoolNotesPage(state, pool, list, onUser, onOpen, onAction)
+    val scope = rememberCoroutineScope()
+    if (!state.isLoading && !pool.isLoading) PoolNotesPage(state, pool, list, onUser, onOpen, onAction, { viewModel.onAction(PoolNotesAction.Filtered(it)) }) {
+        scope.launch { viewModel.dayNote()?.let(onOpen) }
+    }
 }
 
 @Composable
-private fun PoolNotesPage(state: PoolNotesUiState, pool: PoolUiState, list: LazyListState, onUser: () -> Unit, onOpen: (NoteId) -> Unit, onAction: (PoolAction) -> Unit) {
+private fun PoolNotesPage(state: PoolNotesUiState, pool: PoolUiState, list: LazyListState, onUser: () -> Unit, onOpen: (NoteId) -> Unit, onAction: (PoolAction) -> Unit, onFilter: (NoteFilter) -> Unit, onDay: () -> Unit) {
     val row: @Composable (PoolNoteUi) -> Unit = { n -> pool.spaces.firstOrNull { it.id == n.space }?.let { PoolNoteRow(n, it, state.words, named = pool.tag == null || state.found != null) { onOpen(n.id) } } }
     state.found?.let { return FoundNotes(it, state, row) }
     // the note just written is the first one
     LaunchedEffect(pool.addedNote) { if (pool.addedNote != null) { list.animateScrollToItem(0); onAction(PoolAction.AddedShown) } }
     val tint = pool.space?.bg ?: Ink.Surface
     LazyColumn(Modifier.fillMaxSize().background(tint).statusBarsPadding().background(Ink.Surface), list, contentPadding = PaddingValues(bottom = 24.dp)) {
-        item("top") { Top(pool, whereOne(pool), notesSaid(state.count), Modifier.background(tint), onUser) }
-        pool.tag?.let { t -> item("tag") { Box(Modifier.fillMaxWidth().background(tint).padding(horizontal = 16.dp)) { TagChip(t, pool, onAction, counted = false) } } }
+        item("top") { Top(PoolPages.NOTES, pool, whereOne(pool), notesSaid(state.count), Modifier.background(tint), onUser) }
+        item("filters") { NoteFilters(state, pool, Modifier.background(tint), onAction, onFilter, onDay) }
         if (state.count == 0) item("none") { Quiet("What you write below is a note.") }
         state.sections.forEach { s ->
             stickyHeader(s.at.toString()) { SectionLine(s.at.label(state.today)) { NotesCount(s.notes.size) } }
@@ -65,6 +74,23 @@ private fun PoolNotesPage(state: PoolNotesUiState, pool: PoolUiState, list: Lazy
         }
     }
 }
+
+/** The note of today to write in, as a page of a diary; then what the notes can be narrowed to: what is to do, the diary, a project. */
+@Composable
+private fun NoteFilters(state: PoolNotesUiState, pool: PoolUiState, modifier: Modifier, onAction: (PoolAction) -> Unit, onFilter: (NoteFilter) -> Unit, onDay: () -> Unit) =
+    LazyRow(modifier.fillMaxWidth(), contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        item("today") {
+            Chip("Today", onDay, background = Ink.Accent, ink = Ink.OnAccent, said = "Today’s note") { Icon(AppIcons.Edit, null, tint = Ink.OnAccent, modifier = Modifier.size(16.dp)) }
+        }
+        pool.tag?.let { t -> item("tag") { TagChip(t, pool, onAction, counted = false) } }
+        items(state.filters, key = { it.name }) { f ->
+            val on = f == state.filter
+            Chip(f.label, { onFilter(f) }, background = if (on) Ink.Accent else Ink.Chip, ink = if (on) Ink.OnAccent else Ink.Text, chosen = on)
+        }
+        if (pool.tag == null) items(pool.tags.filter { t -> t.projects.any { it.id in state.projects } }, key = { "#" + it.key }) { t ->
+            Chip("#" + t.slug, { onAction(PoolAction.Went(pool.place.copy(tag = t.key))) }, said = "Only #${t.slug}")
+        }
+    }
 
 @Composable
 private fun FoundNotes(found: List<PoolNoteUi>, state: PoolNotesUiState, row: @Composable (PoolNoteUi) -> Unit) {
@@ -103,7 +129,7 @@ private fun PoolNoteRow(n: PoolNoteUi, space: Space, words: List<String>, named:
                 ) {
                     Row(horizontalArrangement = Arrangement.spacedBy(9.dp), verticalAlignment = Alignment.CenterVertically) {
                         n.todos?.let { (done, all) -> Text("$done/$all", color = Ink.Muted, fontSize = 13.sp, modifier = Modifier.semantics { contentDescription = "$done of $all to-dos done" }) }
-                        if (named && n.name != null) Text("#" + n.name, color = space.ink, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        if (named && n.names.isNotEmpty()) Text(n.names.joinToString(" ") { "#$it" }, color = space.ink, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
                 if (n.text.isNotBlank()) {

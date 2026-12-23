@@ -14,6 +14,8 @@ import me.pallino.data.tasks.TaskStatus
 import me.pallino.logic.DayFilter
 import me.pallino.logic.NO_PRIORITY
 import me.pallino.logic.NoteFilters
+import me.pallino.logic.notes.callsUp
+import me.pallino.logic.notes.withProjectRenamed
 import me.pallino.logic.projects.ProjectIconKeys
 import me.pallino.logic.NoteContent
 import me.pallino.logic.TaskFilters
@@ -1163,8 +1165,11 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
     fun renameProject(id: ProjectId, name: String): Boolean {
         val i = projects.indexOfFirst { it.id == id }
         if (i < 0 || name.isBlank() || projectNameTaken(projects[i].space, name, except = id)) return false
-        projects[i] = projects[i].copy(name = name.trim())
+        val old = projects[i]
+        projects[i] = old.copy(name = name.trim())
         saveProjects()
+        // the notes that are in it by a tag stay in it
+        notes.filter { it.space == old.space }.forEach { n -> withProjectRenamed(n, old.name, name).let { if (it != n) updateNote(it) } }
         return true
     }
 
@@ -1397,8 +1402,10 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
     fun commitNote(id: NoteId) {
         val i = notes.indexOfFirst { it.id == id }
         if (i < 0) return
-        val n = withTagsWritten(notes[i])
-        val tags = writtenTags(n.tags, n.title, n.body)
+        val here = projects.filter { it.space == notes[i].space }
+        // the projects a note is in are kept apart from its text
+        val n = withTagsWritten(notes[i]) { callsUp(it, here) }
+        val tags = writtenTags(n.tags, n.title, n.body) { callsUp(it, here) }
         val token = noteProjectToken(n.title + "\n" + n.body)
         val project = token?.let { resolveProject(n.space, it) }
         // a space with no room for it: "&name" stays in the text, so what was written isn't lost and can be tried again

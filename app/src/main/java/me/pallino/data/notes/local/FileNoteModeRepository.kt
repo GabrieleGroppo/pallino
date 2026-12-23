@@ -46,7 +46,7 @@ class FileNoteModeRepository(
 
     private suspend fun save(all: Map<String, NoteMode>) = withContext(io) {
         val notes = JSONArray()
-        all.forEach { (id, m) -> notes.put(JSONObject().put(ID, id).put(LOCKED, m.locked).put(WRITING, m.writing.name.lowercase())) }
+        all.forEach { (id, m) -> notes.put(JSONObject().put(ID, id).put(LOCKED, m.locked).put(WRITING, LIVE)) }
         val out = try {
             stored.startWrite()
         } catch (_: IOException) {
@@ -60,7 +60,7 @@ class FileNoteModeRepository(
         }
     }
 
-    /** A file from a later version, which this one can't be sure to read, is left out; so is a mode it doesn't know. */
+    /** A file from a later version, which this one can't be sure to read, is left out. */
     private fun parse(j: JSONObject): LinkedHashMap<String, NoteMode>? {
         if (j.optInt(VERSION) != CURRENT) return null
         val notes = j.optJSONArray(NOTES) ?: return null
@@ -68,8 +68,7 @@ class FileNoteModeRepository(
         for (i in 0 until notes.length()) {
             val o = notes.optJSONObject(i) ?: continue
             val id = o.optString(ID).takeIf { it.isNotEmpty() } ?: continue
-            val writing = NoteMode.Writing.entries.firstOrNull { it.name.lowercase() == o.optString(WRITING) } ?: continue
-            all[id] = NoteMode(o.optBoolean(LOCKED), writing)
+            all[id] = NoteMode(o.optBoolean(LOCKED))
         }
         return all
     }
@@ -82,6 +81,8 @@ class FileNoteModeRepository(
         const val NOTES = "notes"
         const val ID = "id"
         const val LOCKED = "locked"
+        /** Earlier versions leave out a mode without the way of writing in it: the only one there is now. */
         const val WRITING = "writing"
+        const val LIVE = "live"
     }
 }
