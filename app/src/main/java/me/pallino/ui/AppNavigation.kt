@@ -16,7 +16,7 @@ class AppNavigation {
     var screen by mutableStateOf(Screen.Tasks)
     var openNote by mutableStateOf(NoteId(""))
     var noteStartEditing by mutableStateOf(false)
-    var noteBack by mutableStateOf(Screen.Notes)
+    var noteBack by mutableStateOf(Screen.Pool)
     var tasksNoteFilter by mutableStateOf<NoteId?>(null)
     var openTask by mutableStateOf(TaskId(""))
     var taskBack by mutableStateOf(Screen.Tasks)
@@ -24,9 +24,6 @@ class AppNavigation {
     /** Task pages opened from task pages (parent ↔ subtask), so Back walks the same way. */
     val taskTrail = mutableStateListOf<TaskId>()
     var openSpace by mutableStateOf(NEW_SPACE)
-
-    /** Where Add was opened from (its +), where closing it goes back to. */
-    var addBack by mutableStateOf(Screen.Tasks)
 
     /**
      * The first tab of the bar, from the left: where the app opens after it was closed, and where Back ends. Tasks until
@@ -47,7 +44,6 @@ class AppNavigation {
         // nothing opened meanwhile (a notification opens its page after this)
         if (screen == Screen.Tasks) screen = first
         if (taskBack == Screen.Tasks) taskBack = first
-        if (addBack == Screen.Tasks) addBack = first
     }
 
     /**

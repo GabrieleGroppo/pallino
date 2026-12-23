@@ -1,5 +1,7 @@
 package me.pallino.ui.theme
 
+import androidx.compose.ui.test.hasClickAction
+import me.pallino.ui.pool.onPage
 import me.pallino.ui.pool.onPool
 import me.pallino.ui.pool.goFromPool
 import me.pallino.ui.hasClickLabel
@@ -24,18 +26,14 @@ import androidx.test.core.app.ApplicationProvider
 import me.pallino.MainActivity
 import me.pallino.PallinoApp
 import me.pallino.data.DataEditor
-import me.pallino.data.Note
-import me.pallino.data.NoteId
 import me.pallino.data.UNIVERSITY
 import me.pallino.data.demoStore
 import me.pallino.data.local.RoomPersistence
 import me.pallino.data.settings.AppSettings
 import me.pallino.data.settings.AppTheme
-import me.pallino.data.settings.NotesLayout
 import me.pallino.data.store
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -45,7 +43,7 @@ import org.robolectric.annotation.GraphicsMode
 import java.io.File
 
 /**
- * Profile → Theme in the real app, on the demo's data: what it changes; and Notes as a list (⋯ → Show as list).
+ * Profile → Theme in the real app, on the demo's data: what it changes.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], qualifiers = "w412dp-h915dp")
@@ -76,8 +74,6 @@ class ColourAndSizeScreenTest {
         rule.onNode(hasAnyChild(hasText(name))).performScrollTo()
         rule.onNodeWithText(name).performScrollTo().performClick()
     }
-    /** A note's card, by its name (what TalkBack calls it: it isn't shown over the text). */
-    private fun described(name: String) = rule.waitUntil(10_000) { rule.onAllNodesWithContentDescription(name).fetchSemanticsNodes().isNotEmpty() }
 
     private fun saved(there: (DataEditor) -> Boolean) = until { there(app.store) }
 
@@ -107,14 +103,6 @@ class ColourAndSizeScreenTest {
     /** As Profile does it: the screens hear of it. */
     private fun choose(change: (AppSettings) -> AppSettings) = runBlocking { app.container.settings.updateSettings(change) }
 
-    /** Notes of University is up: its folders are shown, Exams among them. */
-    private fun onNotes() {
-        rule.goFromPool("Notes")
-        rule.waitUntil(10_000) { rule.onAllNodesWithContentDescription("Folder University, ", substring = true).fetchSemanticsNodes().isNotEmpty() }
-        rule.onNodeWithContentDescription("Folder University, ", substring = true).performClick()
-        rule.waitUntil(10_000) { rule.onAllNodesWithContentDescription("Folder Exams", substring = true).fetchSemanticsNodes().isNotEmpty() }
-    }
-
     @Test fun profileChoosesDraculaAtTheEndOfTheThemesRow() = withTheApp {
         rule.goFromPool("Profile and settings")
         // the last of the row, reached by scrolling it sideways
@@ -137,67 +125,13 @@ class ColourAndSizeScreenTest {
         saved { it.appTheme == AppTheme.Pallino }
     }
 
-    @Test fun aProjectIsAHashtagInTheTasksAndAFolderInNotes() = withTheApp {
+    @Test fun aProjectIsAHashtagInTheTasks() = withTheApp {
         rule.onPool()
         rule.onNodeWithContentDescription("By project").performClick()
         until { rule.onAllNodes(hasText("#Exams") and isHeading()).fetchSemanticsNodes().size == 1 }
         rule.onNode(hasText("#Exams") and isHeading()).performClick()
         rule.waitUntil(10_000) { rule.onAllNodesWithContentDescription("Only #Exams, ", substring = true).fetchSemanticsNodes().isNotEmpty() }
         shot("4_project")
-        onNotes()
-        // the path is the page's title
-        rule.onAllNodesWithText("University").onFirst().assertExists()
-        rule.onNodeWithContentDescription("Folder Exams", substring = true).performClick()
-        described("Algorithms – midterm topics")
-        until { rule.onAllNodes(hasText("Exams") and isHeading()).fetchSemanticsNodes().size == 1 } // the folder is open
-        shot("5_notes_project")
-    }
-
-    @Test fun notesShowAsAListUnlessCardsAreChosenFromTheMoreMenu() = withTheApp {
-        app.store.addNote(Note(NoteId(""), UNIVERSITY, "Library", "Return the library books\n\n#reading"))
-        app.store.addNote(Note(NoteId(""), UNIVERSITY, "Lab", "Meet the research group in the lab to plan next month's experiments and order supplies.\n\n#research"))
-        onNotes()
-        described("Thesis ideas")
-        described("Lab")
-        // from the folders to every note of the space
-        rule.onNodeWithText("All 4 notes").performClick()
-        rule.waitUntil(10_000) { rule.onAllNodesWithText("Folders").fetchSemanticsNodes().isNotEmpty() }
-        assertEquals(NotesLayout.List, app.store.notesLayout) // the default
-        rule.waitForIdle()
-        shot("notes_list")
-        // the one written last first, with the same gap all along
-        val density = app.resources.displayMetrics.density
-        val library = rule.onNodeWithContentDescription("Library").fetchSemanticsNode().boundsInRoot
-        val thesis = rule.onNodeWithContentDescription("Thesis ideas").fetchSemanticsNode().boundsInRoot
-        val lab = rule.onNodeWithContentDescription("Lab").fetchSemanticsNode().boundsInRoot
-        val algo = rule.onNodeWithContentDescription("Algorithms – midterm topics").fetchSemanticsNode().boundsInRoot
-        assertTrue(library.height < thesis.height)
-        assertEquals(8f, (library.top - lab.bottom) / density, 1f)
-        assertEquals(8f, (thesis.top - library.bottom) / density, 1f)
-        assertEquals(8f, (algo.top - thesis.bottom) / density, 1f)
-        rule.onAllNodesWithText("Today").assertCountEquals(2)
-        rule.onAllNodesWithText("Pinned").assertCountEquals(0)
-        rule.onAllNodesWithText("Others").assertCountEquals(0)
-        rule.onNodeWithContentDescription("Thesis ideas").performClick()
-        rule.waitUntil(10_000) { rule.notePageShown() }
-        assertEquals(NotesLayout.List, app.store.notesLayout) // a note opened from the list leaves it a list
-        rule.onNodeWithContentDescription("Back").performClick()
-        described("Thesis ideas")
-        rule.onNodeWithContentDescription("More: import, templates, archive").performClick()
-        rule.onNodeWithText("Show as grid").performClick()
-        saved { it.notesLayout == NotesLayout.Grid }
-        // saved first, drawn after: until the two cards are on one row
-        until { listOf("Lab", "Library").map { rule.onNodeWithContentDescription(it).fetchSemanticsNode().boundsInRoot.top }.distinct().size == 1 }
-        rule.onAllNodesWithText("Today").assertCountEquals(2)
-        rule.onAllNodesWithText("Pinned").assertCountEquals(0)
-        rule.onAllNodesWithText("Others").assertCountEquals(0)
-        val left = rule.onNodeWithContentDescription("Lab").fetchSemanticsNode().boundsInRoot
-        val right = rule.onNodeWithContentDescription("Library").fetchSemanticsNode().boundsInRoot
-        val next = rule.onNodeWithContentDescription("Thesis ideas").fetchSemanticsNode().boundsInRoot
-        assertEquals(10f, (right.left - left.right) / density, 1f)
-        assertEquals(left.top, right.top, 1f)
-        assertEquals(10f, (next.top - minOf(left.bottom, right.bottom)) / density, 1f)
-        shot("notes_grid")
     }
 
     /** The colour of the screen at [xDp], [yDp] from its top left. */
@@ -217,11 +151,15 @@ class ColourAndSizeScreenTest {
 
     /** Where the pool is a page has its name at the top, on the theme's own surface, and no path. */
     @Test fun thePagesNameIsOnTheThemesSurface() = withTheApp {
-        onNotes()
+        rule.onPool()
+        rule.onNodeWithContentDescription("Profile").performClick()
+        shows("Spaces and people")
+        rule.onNodeWithText("Spaces and people").performClick()
+        until { rule.onAllNodes(hasText("Spaces") and isHeading()).fetchSemanticsNodes().size == 1 }
         for (theme in listOf(AppTheme.Dracula, AppTheme.Pallino)) {
             choose { it.copy(appTheme = theme) }
             until { Appearance.appTheme == theme }
-            rule.onNode(hasText("University") and isHeading()).assertExists()
+            rule.onNode(hasText("Spaces") and isHeading()).assertExists()
             assertEquals(Integer.toHexString(Ink.Surface.toArgb()), Integer.toHexString(pixel(3f, 4f)))
             shot("path_${theme.name.lowercase()}")
         }
@@ -231,13 +169,13 @@ class ColourAndSizeScreenTest {
     @Test fun tasksNotesAndANote() = withTheApp { scenario ->
         rule.onPool()
         shot("1_tasks")
-        onNotes()
-        described("Thesis ideas")
+        rule.goFromPool("Notes")
+        shows("Federated learning")
         shot("2_notes")
-        rule.onNodeWithContentDescription("Thesis ideas").performClick()
+        rule.onAllNodes(hasText("Federated learning", substring = true) and hasClickAction()).onFirst().performClick()
         rule.waitUntil(10_000) { rule.notePageShown() }
         shot("3_note")
         scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
-        described("Thesis ideas")
+        rule.onPage("Notes")
     }
 }

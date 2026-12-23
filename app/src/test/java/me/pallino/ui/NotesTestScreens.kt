@@ -5,6 +5,7 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.semantics.SemanticsActions
 import kotlinx.coroutines.Dispatchers
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -39,24 +40,24 @@ import me.pallino.ui.tasks.TaskViewModel
 import me.pallino.ui.tasks.TasksRoute
 import me.pallino.ui.tasks.TasksViewModel
 
-/** The lock of a note's page, as TalkBack calls it: locked (read only), and open (written in). */
-const val LOCK = "Lock: read only"
-const val UNLOCK = "Unlock to write"
+/** The lock of a note's page, as TalkBack calls it: "On", only read, or "Off", written in. */
+const val LOCK = "Locked"
+
+private fun ComposeTestRule.locked(on: Boolean) = onAllNodes(hasContentDescription(LOCK) and hasStateDescription(if (on) "On" else "Off")).fetchSemanticsNodes().isNotEmpty()
 
 /** Writing a note from where the cursor was left: locked first if it is open, then unlocked. */
 fun ComposeTestRule.startWriting() {
-    if (onAllNodesWithContentDescription(LOCK).fetchSemanticsNodes().isNotEmpty()) onNodeWithContentDescription(LOCK).performClick()
-    onNodeWithContentDescription(UNLOCK).performClick()
+    if (locked(on = false)) onNodeWithContentDescription(LOCK).performClick()
+    onNodeWithContentDescription(LOCK).performClick()
 }
 
 /** The note locked: only read, its preview. */
 fun ComposeTestRule.lockNote() {
-    onNodeWithContentDescription(LOCK).performClick()
+    if (locked(on = false)) onNodeWithContentDescription(LOCK).performClick()
 }
 
 /** A note's page is shown, locked or open. */
-fun ComposeTestRule.notePageShown() =
-    onAllNodes(hasContentDescription(LOCK) or hasContentDescription(UNLOCK)).fetchSemanticsNodes().isNotEmpty()
+fun ComposeTestRule.notePageShown() = onAllNodesWithContentDescription(LOCK).fetchSemanticsNodes().isNotEmpty()
 
 /* The notes screens as the app shows them, with their ViewModels on a store's repositories, for screen tests. */
 
@@ -100,13 +101,12 @@ fun NotesScreen(
 @Composable
 fun NoteDetailScreen(
     data: TestData, noteId: NoteId, toaster: Toaster, onBack: () -> Unit, initialEditing: Boolean = false,
-    onUseTemplate: (NoteId) -> Unit = {}, onOpenNote: (NoteId) -> Unit = {},
+    onUseTemplate: (NoteId) -> Unit = {},
 ) {
     val container = data.container
     ShowMessages(container, toaster)
     NoteRoute(
-        NoteViewModel.factory(container, noteId, Dispatchers.Unconfined), noteId, toaster, onBack, onOpenNote = onOpenNote,
-        initialEditing = initialEditing, onUseTemplate = onUseTemplate,
+        NoteViewModel.factory(container, noteId, Dispatchers.Unconfined), noteId, toaster, onBack, initialEditing = initialEditing, onUseTemplate = onUseTemplate,
     )
 }
 

@@ -89,12 +89,6 @@ data class NoteUiState(
     /** The projects of the note's space, and those the note is in. */
     val projects: List<Project> = emptyList(),
     val inProjects: List<Project> = emptyList(),
-    /** Every space: where a task in the note can go, from its editor. */
-    val spaces: List<Space> = emptyList(),
-    /** Every space's projects: where a task in the note can go, from its editor. */
-    val allProjects: List<Project> = emptyList(),
-    /** How many tasks are attached to the note. */
-    val linkedTasks: Int = 0,
     /** The tasks "Extract tasks" proposes, while its sheet is open. */
     val candidates: List<Proposed>? = null,
     val extracting: Boolean = false,
@@ -141,8 +135,6 @@ sealed interface NoteAction {
     data class ProposalEdited(val index: Int, val proposal: Proposed) : NoteAction
     data object CandidatesDismissed : NoteAction
     data class CreateTasks(val picked: List<Int>) : NoteAction
-    /** A task in the note was changed in its editor, opened on the note. */
-    data class TaskEdited(val task: Task) : NoteAction
 }
 
 /** How long writing stops before what is written is saved. */
@@ -261,13 +253,13 @@ class NoteViewModel(
     private val around = combine(review, longText, pictures, cursor, chosen, ::Around)
 
     val uiState: StateFlow<NoteUiState> = combine(
-        theNote, tasks.observeTasks(), spaces.observeSpaces(), projects.observeProjects(), around,
-    ) { note, taskItems, spaceList, projectList, a ->
+        theNote, spaces.observeSpaces(), projects.observeProjects(), around,
+    ) { note, spaceList, projectList, a ->
         val proposed = a.review
         if (note == null) NoteUiState(isLoading = false) else NoteUiState(
-            isLoading = false, note = note, space = spaceList.firstOrNull { it.id == note.space }, spaces = spaceList,
+            isLoading = false, note = note, space = spaceList.firstOrNull { it.id == note.space },
             projects = projectList.filter { it.space == note.space }, inProjects = projectsOfNote(note.space, note.projectId, note.tags, projectList),
-            allProjects = projectList, linkedTasks = taskItems.count { it.noteId == id }, candidates = proposed.proposals,
+            candidates = proposed.proposals,
             extracting = proposed.busy, extractingInCloud = proposed.busy && proposed.inCloud, extractionProblem = proposed.problem,
             extractionStale = proposed.source != null && proposed.source != note, pictures = a.pictures,
             // never locked, a note opens written in
@@ -347,7 +339,6 @@ class NoteViewModel(
                 }
             }
             is NoteAction.TodoToggled -> afterSaving { notes.toggleTodo(id, action.line) }
-            is NoteAction.TaskEdited -> appScope.launch { tasks.update(action.task) }
             NoteAction.Delete -> afterSaving { n ->
                 val entry = notes.delete(id)
                 val text = if (n.isTemplate) "Template deleted" else "Note deleted"

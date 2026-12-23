@@ -18,6 +18,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
 import androidx.test.core.app.ActivityScenario
@@ -25,9 +26,15 @@ import androidx.test.core.app.ApplicationProvider
 import kotlinx.coroutines.runBlocking
 import me.pallino.MainActivity
 import me.pallino.PallinoApp
+import me.pallino.data.Note
+import me.pallino.data.NoteId
 import me.pallino.data.demoStore
 import me.pallino.data.local.RoomPersistence
 import me.pallino.data.store
+import me.pallino.logic.notes.TASK_REF_OPEN
+import me.pallino.logic.notes.taskRefLine
+import me.pallino.ui.notePageShown
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -88,8 +95,9 @@ class AroundThePoolScreenTest {
         rule.onNodeWithText("All spaces").performClick()
         // no path at the top, and the tasks are where they were
         rule.onAllNodesWithText("~/", substring = true).assertCountEquals(0)
-        rule.onNodeWithContentDescription("Back to the tasks").performClick()
-        rule.onPool()
+        rule.onAllNodesWithContentDescription("Back to the tasks").assertCountEquals(0)
+        app.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        rule.onPage("Tasks")
     }
 
     @Test fun aNoteOpensFromTheNotesBesideTheTasksAndGivesThemBack() = withTheDemo { app ->
@@ -144,12 +152,57 @@ class AroundThePoolScreenTest {
         app.shot("14-details")
     }
 
-    @Test fun theNotesAreOneRowOfTheSettings() = withTheDemo { app ->
+    @Test fun theSettingsHaveWhatThereIsOfNotesAndNothingOfPagesNoLongerThere() = withTheDemo { app ->
         rule.goFromPool("Profile and settings")
-        shows("Open notes")
-        rule.onAllNodesWithText("Navigation bar").assertCountEquals(0)
+        shows("Archived notes")
+        listOf("Open notes", "Navigation bar", "Keyboard on Add", "Labs", "Developers", "API keys").forEach { rule.onAllNodesWithText(it).assertCountEquals(0) }
         app.shot("15-settings")
-        rule.onNodeWithText("Open notes").performScrollTo()
+        rule.onNodeWithText("Archived notes").performScrollTo()
         app.shot("16-settings-notes")
+    }
+
+    @Test fun whatIsForOtherProgramsIsAPageOfItsOwnUnderTheUsersPicture() = withTheDemo { app ->
+        rule.onPool()
+        rule.onNodeWithContentDescription("Profile").performClick()
+        shows("Connections")
+        app.shot("21-user")
+        rule.onNodeWithText("Connections").performScrollTo().performClick()
+        shows("API keys")
+        rule.onNodeWithText("Pallino Cloud", substring = true).assertIsDisplayed()
+        app.shot("21-connections")
+        rule.onNodeWithContentDescription("Back").performClick()
+        shows("Profile and settings")
+    }
+
+    @Test fun theNoteOfTheDayIsATapAwayAndIsThereAgain() = withTheDemo { app ->
+        rule.goFromPool("Notes")
+        rule.onNodeWithContentDescription("Today’s note").performClick()
+        rule.waitUntil(10_000) { rule.notePageShown() }
+        rule.onNodeWithContentDescription("Note").performTextInput("A quiet day.")
+        app.shot("22-day")
+        app.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        rule.waitUntil(10_000) { rule.onAllNodesWithText("A quiet day.").fetchSemanticsNodes().isNotEmpty() }
+        rule.onPage("Notes")
+        rule.onNodeWithContentDescription("Today’s note").performClick()
+        rule.waitUntil(10_000) { rule.notePageShown() }
+        rule.onNodeWithText("A quiet day.").assertIsDisplayed()
+    }
+
+    @Test fun aTaskInANoteOpensTheSheetItHasInTheList() = withTheDemo { scenario ->
+        val task = app.store.tasks.first { !it.done && it.parentId == null }
+        val note = app.store.addNote(Note(NoteId.new(), task.space, "Plan", "What is left\n\n" + taskRefLine(task.id, task.title)))
+        rule.goFromPool("Notes")
+        rule.waitUntil(10_000) { rule.onAllNodes(hasText("What is left", substring = true) and hasClickAction()).fetchSemanticsNodes().isNotEmpty() }
+        rule.onAllNodes(hasText("What is left", substring = true) and hasClickAction()).onFirst().performClick()
+        rule.waitUntil(10_000) { rule.notePageShown() }
+        rule.waitForIdle()
+        rule.onNodeWithText(task.title).performClick()
+        shows("Priority")
+        scenario.shot("24-note-task")
+        rule.onNodeWithText("!!! Urgent").performScrollTo().performClick()
+        rule.waitUntil(10_000) { app.store.tasks.first { it.id == task.id }.prio == 1 }
+        rule.onNodeWithText("Take off this note").performScrollTo().performClick()
+        rule.waitUntil(10_000) { TASK_REF_OPEN !in app.store.note(note.id)!!.body }
+        assertEquals(task.title, app.store.tasks.first { it.id == task.id }.title)
     }
 }

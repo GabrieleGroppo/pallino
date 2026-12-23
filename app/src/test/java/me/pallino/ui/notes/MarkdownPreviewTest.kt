@@ -5,15 +5,11 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertCountEquals
-import androidx.compose.ui.test.getUnclippedBoundsInRoot
-import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.performClick
 import androidx.compose.ui.text.LinkAnnotation
-import androidx.compose.ui.text.style.TextDecoration
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.font.FontWeight
 import me.pallino.logic.notes.heavyMath
 import me.pallino.ui.theme.CODE_AS_WRITTEN
 import me.pallino.ui.theme.CodeFamily
@@ -58,43 +54,6 @@ class MarkdownPreviewTest {
     }
 
     @Test
-    fun aTableShowsItsCellsWithoutItsBars() {
-        rule.setContent { NotePreview("| Item | Cost |\n|---|--:|\n| **Room** | 120 |", NeutralHeader) {} }
-        listOf("Item", "Cost", "Room", "120").forEach { rule.onNodeWithText(it).assertExists() }
-        rule.onAllNodesWithText("|", substring = true).assertCountEquals(0)
-    }
-
-    @Test
-    fun aNarrowTableTakesTheWidthOfThePage() {
-        rule.setContent { NotePreview("| A | B |\n|---|--:|\n| 1 | 2 |", NeutralHeader) {} }
-        // the last column is lined up on the right: its cell ends where the page does, less the cell's padding
-        val right = rule.onNodeWithText("2").getUnclippedBoundsInRoot().right
-        assertEquals(400.dp - 12.dp, right)
-    }
-
-    @Test
-    fun aFormulaIsDrawnInItsLineAndOnItsOwnLines() {
-        rule.setContent { NotePreview("Area \$x^2\$ here\n\$\$\n\\frac{a}{b}\n\$\$", NeutralHeader) {} }
-        rule.onNodeWithContentDescription("x squared").assertExists()
-        rule.onNodeWithContentDescription("fraction: a over b").assertExists()
-        rule.onAllNodesWithText("\$\$", substring = true).assertCountEquals(0)
-    }
-
-    @Test
-    fun aFormulaInATableAQuoteAndACalloutIsDrawnToo() {
-        rule.setContent { NotePreview("| A |\n|---|\n| \$x^2\$ |\n\n> \$y^2\$\n\n> [!TIP] \$z^2\$\n> \$w^2\$", NeutralHeader) {} }
-        listOf("x", "y", "z", "w").forEach { rule.onNodeWithContentDescription("$it squared").assertExists() }
-    }
-
-    @Test
-    fun whatCantBeDrawnShowsAsItIsWritten() {
-        val deep = "{".repeat(3000) + "x" + "}".repeat(3000)
-        rule.setContent { NotePreview("Broken \$\\frac{\$ here\n\$\$\n$deep\n\$\$", NeutralHeader) {} }
-        rule.onNodeWithText("\$\\frac{\$", substring = true).assertExists()
-        rule.onNodeWithText(deep).assertExists()
-    }
-
-    @Test
     fun aFootnoteStaysAsItIsWrittenAndALinkDefinitionIsNotShown() {
         rule.setContent { NotePreview("Claim[^src] and [docs][d]\n\n[^src]: The source\n[d]: https://x.org", NeutralHeader) {} }
         rule.onNodeWithText("Claim[^src] and docs").assertExists()
@@ -103,24 +62,12 @@ class MarkdownPreviewTest {
     }
 
     @Test
-    fun aCalloutShowsItsTitleAndAClosedOneOpensWithATap() {
-        rule.setContent { NotePreview("> [!NOTE]\nRemember the keys\n\n> [!faq]- Why?\n> Because", NeutralHeader) {} }
-        rule.onNodeWithText("Note").assertExists()
-        rule.onNodeWithText("Remember the keys").assertExists()
-        rule.onAllNodesWithText("[!", substring = true).assertCountEquals(0)
-        // closed at first: its title only
-        rule.onAllNodesWithText("Because").assertCountEquals(0)
-        rule.onNodeWithText("Why?").performClick()
-        rule.onNodeWithText("Because").assertExists()
-    }
-
-    @Test
-    fun codeIsInATypewriterFontAndStrikeIsCrossedOut() {
-        val text = markdownText("`x` ~~y~~")
+    fun codeIsInATypewriterFont() {
+        val text = markdownText("`x` **y**")
         assertEquals("x y", text.text)
         fun style(of: String) = text.spanStyles.first { text.text.substring(it.start, it.end) == of }.item
         assertEquals(CodeFamily, style("x").fontFamily)
-        assertTrue(style("y").textDecoration!!.contains(TextDecoration.LineThrough))
+        assertEquals(FontWeight.Bold, style("y").fontWeight)
     }
 
     @Test
@@ -135,14 +82,6 @@ class MarkdownPreviewTest {
         rule.setContent { NotePreview("> Stay hungry\n> stay foolish", NeutralHeader) {} }
         rule.onNodeWithText("Stay hungry\nstay foolish").assertExists()
         rule.onAllNodesWithText("“", substring = true).assertCountEquals(0)
-    }
-
-    @Test
-    fun aCalloutTakesItsKindsColourAndAnUnknownKindIsANote() {
-        assertEquals(CalloutTone.Amber, calloutLook("WARNING").first)
-        assertEquals(CalloutTone.Red, calloutLook("CAUTION").first)
-        assertEquals(CalloutTone.Green, calloutLook("TIP").first)
-        assertEquals(CalloutTone.Blue, calloutLook("WHATEVER").first)
     }
 
     @Test
@@ -168,5 +107,12 @@ class MarkdownPreviewTest {
     fun aShortNoteIsShownAtOnce() {
         rule.setContent { NotePreview("# Title\n- [ ] milk", NeutralHeader) {} }
         rule.onNodeWithText("milk").assertExists()
+    }
+
+    @Test
+    fun aTableAndAFormulaAreShownAsTheyAreWritten() {
+        rule.setContent { NotePreview("| Item | Cost |\n|---|--:|\n| Room | 120 |\n\nArea \$x^2\$ here", NeutralHeader) {} }
+        rule.onNodeWithText("| Room | 120 |", substring = true).assertExists()
+        rule.onNodeWithText("Area \$x^2\$ here").assertExists()
     }
 }

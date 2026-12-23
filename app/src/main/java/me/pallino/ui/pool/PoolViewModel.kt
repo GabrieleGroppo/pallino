@@ -35,6 +35,7 @@ import me.pallino.logic.dayLabel
 import me.pallino.logic.firstDay
 import me.pallino.logic.mentionOf
 import me.pallino.logic.personFor
+import me.pallino.logic.pool.LeftOnAdd
 import me.pallino.logic.pool.Pool
 import me.pallino.logic.pool.PoolFinding
 import me.pallino.logic.pool.PoolLine
@@ -192,8 +193,17 @@ class PoolViewModel(
     private val saved: SavedStateHandle,
     private val clock: Clock = Clock.systemDefaultZone(),
     dispatcher: CoroutineDispatcher = Dispatchers.Default,
+    leftOnAdd: LeftOnAdd? = null,
 ) : ViewModel() {
     val draft = PoolDraft()
+
+    init {
+        if (leftOnAdd != null) viewModelScope.launch {
+            val left = leftOnAdd() ?: return@launch
+            if (left.task.isNotEmpty() && draft.line.text.isEmpty()) draft.line = written(left.task)
+            if (left.note != null) messages.show("The note you were writing is with the others")
+        }
+    }
 
     private data class Data(val pool: Pool, val capture: CapturePreferences, val prefs: TasksPreferences, val today: LocalDate)
 
@@ -505,6 +515,7 @@ class PoolViewModel(
                     container.tasks, container.notes, container.spaces, container.projects, container.settings, container.today,
                     container.trash, container.messages, TaskCommands(container.tasks, container.messages, container.clock, container.celebrations),
                     container.appScope, createSavedStateHandle(), container.clock,
+                    leftOnAdd = container.drafts?.let { LeftOnAdd(it, container.notes, container.spaces, container.settings) },
                 )
             }
         }

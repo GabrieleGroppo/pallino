@@ -3,6 +3,7 @@ package me.pallino.ui
 import me.pallino.logic.pool.PoolPlace
 import me.pallino.logic.pool.tagKey
 import me.pallino.ui.pool.LocalPoolLine
+import me.pallino.ui.pool.OpenedTask
 import me.pallino.ui.pool.PoolAction
 import me.pallino.ui.pool.PoolNotesViewModel
 import me.pallino.ui.pool.PoolRoute
@@ -13,14 +14,11 @@ import me.pallino.ui.notes.LocalNoteTasks
 import me.pallino.ui.notes.NoteTasks
 import me.pallino.ui.notes.TaskClips
 import me.pallino.ui.notes.NoteViewModel
-import me.pallino.ui.notes.NotesAction
 import me.pallino.data.settings.HomeSection
 import me.pallino.ui.notes.NotesMode
 import me.pallino.ui.notes.NotesRoute
 import me.pallino.ui.notes.NotesViewModel
 import me.pallino.ui.notes.rememberNotesScroll
-import me.pallino.ui.capture.CaptureRoute
-import me.pallino.ui.capture.CaptureViewModel
 import me.pallino.ui.focus.FocusRoute
 import me.pallino.ui.focus.FocusViewModel
 import me.pallino.ui.timeline.TimelineRoute
@@ -61,8 +59,6 @@ import me.pallino.ui.workspace.PathTarget
 import me.pallino.ui.workspace.Workspace
 import me.pallino.ui.workspace.WorkspaceSection
 import me.pallino.data.spaces.MAX_SPACES
-import me.pallino.data.ProjectId
-import me.pallino.logic.NO_PROJECT
 import me.pallino.ui.theme.*
 import androidx.compose.foundation.layout.navigationBarsPadding
 import android.Manifest
@@ -145,7 +141,7 @@ import me.pallino.logic.focus.Mood
 import me.pallino.ui.notes.PictureFiles
 import me.pallino.ui.notes.LocalPictureFiles
 
-enum class Screen { Pool, Capture, Search, Home, Spaces, Focus, Tasks, Notes, Archive, Templates, Note, Task, Profile, Account, Space, Keys }
+enum class Screen { Pool, Search, Home, Spaces, Focus, Tasks, Archive, Templates, Note, Task, Profile, Account, Space, Keys }
 
 /** The page of a tab of the bar: the pool is Home, Tasks and Search in one, with Timeline and Notes beside. */
 private fun screenOf(tab: NavTab) = when (tab) {
@@ -154,9 +150,6 @@ private fun screenOf(tab: NavTab) = when (tab) {
     NavTab.Spaces -> Screen.Spaces
     NavTab.Profile -> Screen.Profile
 }
-
-/** The pages of folders, with the path bar at the top, on the page's light colour. */
-private val WORKSPACE_SCREENS = setOf(Screen.Home, Screen.Spaces, Screen.Tasks, Screen.Notes, Screen.Focus)
 
 /** The page of an overview of the path. */
 private fun screenOf(section: WorkspaceSection) = when (section) {
@@ -187,7 +180,7 @@ class Toaster {
 
 /**
  * Where a notification sends the app: a task's page (a reminder), Tasks (the morning), Focus's review (the evening),
- * or Add for a task, from the launcher's New task shortcut or widget.
+ * or the line, ready for a task, from the launcher's New task shortcut or widget.
  */
 sealed interface Open {
     data object App : Open
@@ -213,16 +206,12 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
         if (Appearance.noteFont != app.noteFont) Appearance.noteFont = app.noteFont
     }
     val search: SearchViewModel = viewModel(factory = SearchViewModel.factory(container))
-    val notesModel: NotesViewModel = viewModel(key = "notes", factory = NotesViewModel.factory(container, NotesMode.Notes))
     val archiveModel: NotesViewModel = viewModel(key = "archive", factory = NotesViewModel.factory(container, NotesMode.Archive))
     val templatesModel: NotesViewModel = viewModel(key = "templates", factory = NotesViewModel.factory(container, NotesMode.Templates))
     // where each list of notes is, kept here: the screens come and go, a note opened from a list comes back to it
-    val notesScroll = rememberNotesScroll()
     val archiveScroll = rememberNotesScroll()
     val templatesScroll = rememberNotesScroll()
     val tasksModel: TasksViewModel = viewModel(factory = TasksViewModel.factory(container))
-    val captureModel: CaptureViewModel = viewModel(factory = CaptureViewModel.factory(container))
-    val capture = captureModel.draft
     val focusModel: FocusViewModel = viewModel(factory = FocusViewModel.factory(container))
     val timelineModel: TimelineViewModel = viewModel(factory = TimelineViewModel.factory(container))
     val toaster = remember { Toaster() }
@@ -234,7 +223,6 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
     var openTask by navigation::openTask
     val taskTrail = navigation.taskTrail
     var openSpace by navigation::openSpace
-    var addBack by navigation::addBack
     // the spaces and projects as folders in the path bar and on the pages, Add as the + over them, the first tab where Back ends
     val sideMenuModel: SideMenuViewModel = viewModel(factory = SideMenuViewModel.factory(container))
     val folders by sideMenuModel.uiState.collectAsStateWithLifecycle()
@@ -265,37 +253,6 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
     fun openNoteFrom(from: Screen, id: NoteId, edit: Boolean = false) = navigation.showNote(from, id, edit)
 
     fun openTaskFrom(from: Screen, id: TaskId) = navigation.showTask(from, id)
-
-    /** Add has nothing written on it, and isn't listening: it can be set up afresh. */
-    fun nothingWritten() = capture.text.text.isBlank() && me.pallino.ui.notes.noteTextEmpty(capture.body.text) && !capture.listening
-
-    /**
-     * The + over a list: from Notes, Add as a page of its own for a note, closed back to [from], in the project chosen in
-     * the menu; elsewhere the pool's line, where tasks are written.
-     */
-    fun openAdd(from: Screen) {
-        if (from != Screen.Notes) return writeOnPool()
-        capture.fromOutside = false
-        if (nothingWritten()) {
-            capture.isNote = true
-            capture.preview = false
-            val project = notesModel.uiState.value.projectFilter
-            capture.projectId = project?.takeIf { it != NO_PROJECT }?.let(::ProjectId)
-        }
-        tasksNoteFilter = null
-        addBack = from
-        screen = Screen.Capture
-    }
-
-    /**
-     * Add came from the New task shortcut or widget and has been saved or closed: the app goes back, to the home screen or
-     * the app the user was in, and shows what it was showing before when they come back.
-     */
-    fun leaveAdd() {
-        capture.fromOutside = false
-        screen = addBack
-        (context as? android.app.Activity)?.moveTaskToBack(true)
-    }
 
     // ~/about, over the page it was opened from
     var about by rememberSaveable { mutableStateOf(false) }
@@ -331,10 +288,10 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
     }
 
     /** What a page of folders does with its path bar, Profile and the +. */
-    fun workspace(from: Screen) = Workspace(
+    fun workspace() = Workspace(
         folders = folders,
         onGo = ::go,
-        onAdd = { openAdd(from) },
+        onAdd = ::writeOnPool,
         onProfile = { screen = Screen.Profile },
     )
 
@@ -382,9 +339,7 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
             when (screen) {
                 Screen.Pool -> poolModel.uiState.first { !it.isLoading }
                 Screen.Tasks -> tasksModel.uiState.first { !it.isLoading }
-                Screen.Notes -> notesModel.uiState.first { !it.isLoading }
                 Screen.Focus -> focusModel.uiState.first { !it.isLoading }
-                Screen.Capture -> captureModel.uiState.first { !it.isLoading }
                 else -> Unit
             }
             launching = false
@@ -450,8 +405,6 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
             screen = navigation.home
             tasksNoteFilter = null
             taskTrail.clear()
-            capture.emptied()
-            capture.isNote = false
         }
     }
 
@@ -463,8 +416,6 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
             Screen.Task -> taskBackStep()
             // with the tasks of one note shown: back to the note
             Screen.Tasks -> if (tasksNoteFilter != null) screen = Screen.Note.also { tasksNoteFilter = null } else screen = navigation.home
-            // Add goes back to where its + was
-            Screen.Capture -> if (capture.fromOutside) leaveAdd() else screen = addBack
             Screen.Space -> screen = Screen.Spaces
             Screen.Account, Screen.Archive, Screen.Templates -> screen = Screen.Profile
             else -> screen = navigation.home
@@ -497,7 +448,7 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
     val tasksById by appModel.tasksById.collectAsStateWithLifecycle()
     val taskClips = remember { TaskClips() }
     val noteTasks = remember(tasksById) {
-        NoteTasks(tasksById, toggle = { appModel.toggleTask(TaskId(it)) }, open = { id -> openTaskFrom(screen, TaskId(id)) }, clips = taskClips)
+        NoteTasks(tasksById, toggle = { appModel.toggleTask(TaskId(it)) }, open = { id -> poolModel.onAction(PoolAction.Opened(TaskId(id))) }, clips = taskClips)
     }
     // one for good: every page reads it
     val toPoolLine = remember { { writeOnPool() } }
@@ -518,45 +469,21 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
             }
         } else if (!app.hasUser) WelcomeRoute(WelcomeViewModel.factory(container, BuildConfig.CLOUD_URL), toaster) else ScreenSwitch(screen) { s ->
             when (s) {
-                Screen.Capture -> CaptureRoute(
-                    viewModel = captureModel,
-                    state = capture,
-                    toaster = toaster,
-                    onClose = {
-                        capture.forNote = null
-                        if (capture.fromOutside) leaveAdd() else screen = addBack
-                    },
-                    onSaved = { message ->
-                        // a note's task, saved: back to the note, which has it
-                        if (capture.forNote != null) {
-                            capture.forNote = null
-                            screen = addBack
-                        }
-                        if (capture.fromOutside) {
-                            // the app's own toast goes with it: the system's stays over the home screen
-                            android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_SHORT).show()
-                            leaveAdd()
-                        }
-                    },
-                )
                 Screen.Pool -> PoolRoute(
                     poolModel, poolNotesModel, toaster, writeNow = writeOnPool, onWriting = { writeOnPool = false },
                     onOpenTask = { openTaskFrom(Screen.Pool, it) }, onOpenNote = { openNoteFrom(Screen.Pool, it) }, onGo = ::go, onFocus = { screen = Screen.Focus }, pages = poolPages,
                 ) { beside ->
-                    TimelineRoute(timelineModel, onNav = ::nav, onOpenTask = { openTaskFrom(Screen.Pool, it) }, workspace = workspace(Screen.Pool), beside = beside)
+                    TimelineRoute(timelineModel, onNav = ::nav, onOpenTask = { openTaskFrom(Screen.Pool, it) }, workspace = workspace(), beside = beside)
                 }
                 Screen.Home -> HomeRoute(
-                    homeModel, focusModel, workspace(Screen.Home), onNav = ::nav,
+                    homeModel, focusModel, workspace(), onNav = ::nav,
                     onReview = { reviewNow = true; screen = Screen.Focus },
                     onOpenTask = { openTaskFrom(Screen.Home, it) },
                     onOpenNote = { openNoteFrom(Screen.Home, it) },
                     onSeeAll = { section ->
                         when (section) {
                             HomeSection.Overdue, HomeSection.Today, HomeSection.Next -> go(PathTarget.Overview(WorkspaceSection.Tasks))
-                            HomeSection.Recent, HomeSection.Unfinished -> {
-                                notesModel.onAction(NotesAction.EveryNoteShown)
-                                go(PathTarget.Overview(WorkspaceSection.Notes))
-                            }
+                            HomeSection.Recent, HomeSection.Unfinished -> go(PathTarget.Overview(WorkspaceSection.Notes))
                             HomeSection.Focus -> go(PathTarget.Overview(WorkspaceSection.Focus))
                             HomeSection.Pallino, HomeSection.Shortcuts -> {}
                         }
@@ -565,7 +492,7 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
                 Screen.Spaces -> {
                     val home by homeModel.uiState.collectAsStateWithLifecycle()
                     SpacesScreen(
-                        workspace(Screen.Spaces), home.navigation, onNav = ::nav,
+                        workspace(), home.navigation, onNav = ::nav,
                         onMove = { from, to -> sideMenuModel.onAction(SideMenuAction.Moved(from, to)) },
                         onOpenSettings = { openSpaceSettings(it) },
                         onNewSpace = {
@@ -585,7 +512,7 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
                     onOpenTask = { openTaskFrom(Screen.Tasks, it) },
                     noteFilter = tasksNoteFilter,
                     onClearNoteFilter = { tasksNoteFilter = null },
-                    workspace = workspace(Screen.Tasks),
+                    workspace = workspace(),
                 )
                 Screen.Task -> TaskRoute(
                     factory = TaskViewModel.factory(container, openTask),
@@ -626,28 +553,21 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
                     onReviewStarted = { reviewNow = false },
                     onNav = ::nav,
                     onOpenTask = { openTaskFrom(Screen.Focus, it) },
-                    workspace = workspace(Screen.Focus),
+                    workspace = workspace(),
                     onExit = { screen = Screen.Pool },
-                )
-                Screen.Notes -> NotesRoute(
-                    notesModel, onNav = ::nav, onOpenNote = { openNoteFrom(Screen.Notes, it) },
-                    onOpenArchive = { screen = Screen.Archive },
-                    onOpenTemplates = { screen = Screen.Templates },
-                    scroll = notesScroll,
-                    workspace = workspace(Screen.Notes),
                 )
                 // the archived notes and lists: a note opened from here comes back here
                 Screen.Archive -> NotesRoute(
                     archiveModel, onNav = ::nav, onOpenNote = { openNoteFrom(Screen.Archive, it) },
                     onBack = { screen = Screen.Profile },
                     scroll = archiveScroll,
-                    workspace = workspace(Screen.Notes),
+                    workspace = workspace(),
                 )
                 Screen.Templates -> NotesRoute(
                     templatesModel, onNav = ::nav, onOpenNote = { openNoteFrom(Screen.Templates, it) },
                     onBack = { screen = Screen.Profile },
                     scroll = templatesScroll,
-                    workspace = workspace(Screen.Notes),
+                    workspace = workspace(),
                     onCreateTemplate = { space ->
                         scope.launch { openNoteFrom(Screen.Templates, appModel.newTemplate(space), edit = true) }
                     },
@@ -661,6 +581,10 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
                     initialEditing = noteStartEditing,
                     onUseTemplate = { id ->
                         scope.launch { appModel.useTemplate(id)?.let { created -> openNoteFrom(Screen.Pool, created, edit = true) } }
+                    },
+                    openedTask = { takeOff ->
+                        val pool by poolModel.uiState.collectAsStateWithLifecycle()
+                        OpenedTask(pool, poolModel.draft.edit, poolModel::onAction, onDetails = { openTaskFrom(Screen.Note, it) }, takeOff)
                     },
                 )
             }

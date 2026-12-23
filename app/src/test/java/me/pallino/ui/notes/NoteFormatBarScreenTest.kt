@@ -1,8 +1,11 @@
 package me.pallino.ui.notes
 
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.performTextInput
 import me.pallino.ui.startWriting
 import me.pallino.ui.lockNote
-import me.pallino.ui.LOCK
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -17,6 +20,7 @@ import me.pallino.data.TestData
 import me.pallino.ui.NoteDetailScreen
 import me.pallino.ui.Toaster
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -31,14 +35,14 @@ class NoteFormatBarScreenTest {
 
     private fun TestData.body(id: NoteId) = store.note(id)?.body
 
-    private fun written() = rule.onNodeWithContentDescription("Note Markdown").fetchSemanticsNode().config[SemanticsProperties.EditableText].text
+    private fun written() = rule.onNodeWithContentDescription("Note").fetchSemanticsNode().config[SemanticsProperties.EditableText].text
 
     @Test fun theBarWritesTheMarkdownAndUndoTakesItBack() {
         val data = TestData()
         val note = data.store.addNote(Note(NoteId.new(), data.store.spaces.first().id, "Shopping", "Buy milk"))
         rule.setContent { NoteDetailScreen(data, note.id, Toaster(), onBack = {}) }
         rule.startWriting()
-        rule.onNodeWithContentDescription("Note Markdown").performClick().performTextInputSelection(TextRange(4, 8))
+        rule.onNodeWithContentDescription("Note").performClick().performTextInputSelection(TextRange(4, 8))
 
         rule.onNodeWithContentDescription("Bold").performClick()
         assertEquals("Buy **milk**", written())
@@ -55,5 +59,21 @@ class NoteFormatBarScreenTest {
         // and it is saved
         rule.lockNote()
         rule.waitUntil(5_000) { data.body(note.id) == "Buy **milk**" }
+    }
+
+    @Test fun itIsThereOnlyWhileOneWritesAndSlashOnlyWhereThereAreKeys() {
+        val data = TestData()
+        val note = data.store.addNote(Note(NoteId.new(), data.store.spaces.first().id, "Shopping", "Buy milk"))
+        rule.setContent { NoteDetailScreen(data, note.id, Toaster(), onBack = {}) }
+        rule.onAllNodesWithContentDescription("Formatting").assertCountEquals(0)
+        rule.onNodeWithContentDescription("Note").performClick()
+        rule.onNodeWithContentDescription("Formatting").assertIsDisplayed()
+        rule.onNodeWithContentDescription("Note").performTextInput(" /")
+        rule.onAllNodesWithContentDescription("Blocks").assertCountEquals(0)
+        rule.onNodeWithContentDescription("Lists").performClick()
+        rule.onNodeWithText("To-do list").performClick()
+        assertTrue(written().startsWith("- [ ] "))
+        rule.lockNote()
+        rule.onAllNodesWithContentDescription("Formatting").assertCountEquals(0)
     }
 }

@@ -36,7 +36,7 @@ class WindowsLineEndsTest {
         val note = NoteRows(rows.note, rows.body, rows.tags).toModel()
         assertEquals(plain, note.body)
         assertEquals(
-            listOf(BlockKind.H1, BlockKind.Bullet, BlockKind.Todo, BlockKind.Code, BlockKind.Table),
+            listOf(BlockKind.H1, BlockKind.Bullet, BlockKind.Todo, BlockKind.Code) + List(3) { BlockKind.Paragraph },
             parseBlocks(note.body).map { it.kind },
         )
         assertEquals(1, NoteStats(note.body).todos)

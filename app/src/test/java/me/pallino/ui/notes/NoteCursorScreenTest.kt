@@ -44,14 +44,14 @@ class NoteCursorScreenTest {
         val note = data.note(long)
         rule.setContent { NoteDetailScreen(data, note.id, Toaster(), onBack = {}) }
         rule.startWriting()
-        rule.onNodeWithContentDescription("Note Markdown").performClick().performTextInputSelection(TextRange(nearTheEnd))
+        rule.onNodeWithContentDescription("Note").performClick().performTextInputSelection(TextRange(nearTheEnd))
         rule.lockNote()
         rule.waitUntil(5_000) { data.cursors.kept[note.id] == NoteCursor(nearTheEnd) }
         // Edit again: focused where it was, the text scrolled to it
         rule.startWriting()
-        rule.onNodeWithContentDescription("Note Markdown").assertIsFocused()
-        assertEquals(TextRange(nearTheEnd), selection("Note Markdown"))
-        rule.waitUntil(5_000) { rule.onNodeWithContentDescription("Note Markdown").fetchSemanticsNode().positionInRoot.y < 0f }
+        rule.onNodeWithContentDescription("Note").assertIsFocused()
+        assertEquals(TextRange(nearTheEnd), selection("Note"))
+        rule.waitUntil(5_000) { rule.onNodeWithContentDescription("Note").fetchSemanticsNode().positionInRoot.y < 0f }
     }
 
     @Test fun afterTheAppWasClosedEditGoesBackWhereTheCursorWasLeft() {
@@ -61,9 +61,9 @@ class NoteCursorScreenTest {
         data.cursors.kept[note.id] = NoteCursor(nearTheEnd)
         rule.setContent { NoteDetailScreen(data, note.id, Toaster(), onBack = {}) }
         rule.startWriting()
-        rule.onNodeWithContentDescription("Note Markdown").assertIsFocused()
-        assertEquals(TextRange(nearTheEnd), selection("Note Markdown"))
-        rule.waitUntil(5_000) { rule.onNodeWithContentDescription("Note Markdown").fetchSemanticsNode().positionInRoot.y < 0f }
+        rule.onNodeWithContentDescription("Note").assertIsFocused()
+        assertEquals(TextRange(nearTheEnd), selection("Note"))
+        rule.waitUntil(5_000) { rule.onNodeWithContentDescription("Note").fetchSemanticsNode().positionInRoot.y < 0f }
     }
 
 }

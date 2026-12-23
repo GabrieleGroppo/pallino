@@ -53,18 +53,16 @@ import me.pallino.ui.theme.ink
 internal class NoteMenuItem(val label: String, val icon: ImageVector, val danger: Boolean = false, val apart: Boolean = false, val run: () -> Unit)
 
 /**
- * The top of a note's page: the way back, the projects it is in, whether it is locked, the whole screen for its text,
- * and its menu.
+ * The top of a note's page: the way back, the projects it is in, whether it is locked, and its menu.
  */
 @Composable
 internal fun NoteTop(
     space: Space, projects: List<Project>, inProjects: List<Project>, archived: Boolean, locked: Boolean, menu: () -> List<NoteMenuItem>,
-    onBack: () -> Unit, onProject: (ProjectId) -> Unit, onNewProject: () -> Unit, onLock: () -> Unit, onWhole: () -> Unit, onMenu: () -> Unit,
+    onBack: () -> Unit, onProject: (ProjectId) -> Unit, onNewProject: () -> Unit, onLock: () -> Unit, onMenu: () -> Unit,
 ) = Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
     TopIcon(AppIcons.Back, "Back", onBack)
     Box(Modifier.weight(1f)) { NoteProjects(space, projects, inProjects, archived, onProject, onNewProject) }
     TopIcon(if (locked) AppIcons.Lock else AppIcons.Unlock, "Locked", onLock, if (locked) "On" else "Off", strong = locked)
-    TopIcon(AppIcons.Expand, "Whole screen", onWhole)
     Box {
         var open by remember { mutableStateOf(false) }
         TopIcon(AppIcons.More, "More", { onMenu(); open = true })

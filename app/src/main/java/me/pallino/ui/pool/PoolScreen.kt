@@ -90,7 +90,6 @@ import me.pallino.ui.DayPickerDialog
 import me.pallino.ui.LocalToday
 import me.pallino.ui.SwipeRow
 import me.pallino.ui.Toaster
-import me.pallino.ui.tasks.CompleteParentDialog
 import me.pallino.ui.theme.Ink
 import me.pallino.ui.theme.bg
 import me.pallino.ui.theme.container
@@ -146,7 +145,6 @@ fun PoolScreen(
         if (before != null && before != state.place && (state.place.space != null || before.space == null)) pages.list(state.place.space).scrollToItem(0)
     }
     val switch = remember { SpaceSwitch() }
-    var confirm by remember { mutableStateOf<Task?>(null) }
     var picking by remember { mutableStateOf<Pair<Task, SwipeAction>?>(null) }
     val voice = rememberPoolVoice(
         state.capture.speechLanguage, onProblem = { toaster.show(it) },
@@ -161,10 +159,7 @@ fun PoolScreen(
             }
         },
     )
-    fun toggle(t: Task) {
-        val (done, all) = state.progress[t.id] ?: (0 to 0)
-        if (!t.done && done < all) confirm = t else onAction(PoolAction.Toggled(t.id))
-    }
+    val toggle = taskToggle(state, onAction)
     if (writeNow && !state.isLoading) LaunchedEffect(Unit) { focus.requestFocus(); keyboard?.show(); onWriting() }
     BackHandler(writing || pager.currentPage != PoolPages.TASKS || !state.place.isAll) {
         if (writing) { onAction(PoolAction.Cleared); focusManager.clearFocus() }
@@ -219,6 +214,7 @@ fun PoolScreen(
                 if (finding != null) Box(Modifier.fillMaxSize().background(Ink.Surface).statusBarsPadding()) {
                     Found(finding, state, { row(state, it, null) }) { onAction(PoolAction.Went(it)); opens(it) }
                 }
+                if (!writing && !keyboardUp && !switch.open) PageMarks(pager, Modifier.align(Alignment.BottomCenter)) { page -> scope.launch { pager.animateScrollToPage(page) } }
                 SpaceColumn(switch, state.spaces, goesTo(state, reading?.target?.space, writing), none = if (writing) "Let Pallino choose" else ALL_SPACES) { pickSpace(it, draft.line.text, onAction) }
             }
             Column(Modifier.fillMaxWidth().onSizeChanged { line = it.height }.background(Ink.Surface).navigationBarsPadding().imePadding()) {
@@ -226,8 +222,6 @@ fun PoolScreen(
                     if (a == PoolAction.Entered) opens(reading?.takeIf { it.text == draft.line.text }?.opens)
                     onAction(a)
                 }
-                // over the keyboard there is only the line
-                if (!writing && !keyboardUp) PageMarks(pager.targetPage) { page -> scope.launch { pager.animateScrollToPage(page) } }
             }
         }
         AnimatedVisibility(pages.onUser, enter = slideInHorizontally(tween(USER)) { it }, exit = slideOutHorizontally(tween(USER)) { it }) {
@@ -236,15 +230,7 @@ fun PoolScreen(
     }
     BackHandler(switch.open) { switch.close() }
     BackHandler(pages.onUser) { pages.onUser = false }
-    state.opened?.let { o ->
-        PoolTaskSheet(o, draft.edit, state, onAction, onToggle = ::toggle) { onAction(PoolAction.Closed); onOpenTask(o.task.id) }
-    }
-    confirm?.let { t ->
-        val (done, all) = state.progress[t.id] ?: (0 to 0)
-        CompleteParentDialog(
-            t, all - done, onAll = { onAction(PoolAction.TreeCompleted(t.id)); confirm = null }, onOnlyThis = { onAction(PoolAction.Toggled(t.id)); confirm = null }, onDismiss = { confirm = null },
-        )
-    }
+    OpenedTask(state, draft.edit, onAction, onOpenTask)
     picking?.let { (t, what) ->
         val isDay = what == SwipeAction.Day
         DayPickerDialog(if (isDay) t.day else t.deadline, onPick = { onAction(PoolAction.DatePicked(t.id, it, isDay)) }, onDismiss = { picking = null })

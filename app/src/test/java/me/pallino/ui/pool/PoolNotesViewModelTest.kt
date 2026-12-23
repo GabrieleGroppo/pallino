@@ -1,5 +1,7 @@
 package me.pallino.ui.pool
 
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import me.pallino.data.Note
 import me.pallino.data.NoteId
 import me.pallino.data.NoteType
@@ -45,7 +47,7 @@ class PoolNotesViewModelTest {
         assertEquals(listOf(NoteWhen.Time.Today, NoteWhen.Time.Yesterday, NoteWhen.Time.Month, NoteWhen.Time.Unknown), state.sections.map { it.at.time })
         assertEquals(listOf("n1", "n2", "n3", "before"), state.sections.flatMap { l -> l.notes.map { it.id.value } })
         assertEquals(1 to 2, state.sections[1].notes.single().todos)
-        assertEquals("Thesis", state.sections[0].notes.single().name)
+        assertEquals(listOf("Thesis"), state.sections[0].notes.single().names)
         on(PoolNotesAction.Narrowed(s.uni.id, setOf(s.thesis.id)))
         assertEquals(2, state.count)
     }
@@ -66,5 +68,56 @@ class PoolNotesViewModelTest {
         assertEquals(PoolFinding.Kind.Nothing, state.kind)
         on(PoolNotesAction.Left)
         assertEquals(null, state.found)
+    }
+
+    @Test fun aNoteIsInEveryProjectItsTagsCallUp() = runTest {
+        s.notes.notes.value += Note(NoteId("both"), s.home.id, "Shelves", "For the #books room.", tags = listOf("books"), projectId = s.house.id)
+        open()
+        assertEquals(listOf("house", "books"), state.sections.flatMap { it.notes }.single { it.id == NoteId("both") }.names)
+        listOf(s.house, s.books).forEach { p ->
+            on(PoolNotesAction.Narrowed(null, setOf(p.id)))
+            assertEquals(listOf("both"), state.sections.flatMap { l -> ids(l.notes)!! })
+        }
+    }
+
+    @Test fun theyAreNarrowedToWhatIsToDoOrToTheDiaryOnlyWhereThereIsSome() = runTest {
+        s.notes.notes.value += Note(NoteId("day"), s.home.id, "2026-10-01", "- [x] rested\nA quiet one.")
+        open()
+        assertEquals(NoteFilter.entries, state.filters)
+        assertEquals(setOf(s.thesis.id), state.projects)
+        on(PoolNotesAction.Filtered(NoteFilter.ToDo))
+        assertEquals(listOf("n2"), state.sections.flatMap { ids(it.notes)!! })
+        on(PoolNotesAction.Filtered(NoteFilter.Diary))
+        assertEquals(listOf("day"), state.sections.flatMap { ids(it.notes)!! })
+        // the date in words, and what was written under it
+        val row = state.sections.single().notes.single()
+        assertEquals("Thursday 1 October", row.title.removeSuffix(" 2026"))
+        assertEquals(true, "rested" in row.text && "A quiet one." in row.text)
+        // none here: the others are not hidden, and it is there again where it has some
+        on(PoolNotesAction.Narrowed(s.uni.id, null))
+        assertEquals(null to 2, state.filter to state.count)
+        on(PoolNotesAction.Narrowed(null, null))
+        assertEquals(NoteFilter.Diary, state.filter)
+        // tapped again, all of them
+        on(PoolNotesAction.Filtered(NoteFilter.Diary))
+        assertEquals(null to 4, state.filter to state.count)
+    }
+
+    @Test fun theNoteOfTodayIsMadeOnceAndNeverWhereOthersWouldSeeIt() = runTest {
+        s.settings.capturePreferences.value = s.settings.capturePreferences.value.copy(currentSpace = s.club.id)
+        open()
+        on(PoolNotesAction.Narrowed(s.club.id, null))
+        val made = listOf(async { model.dayNote() }, async { model.dayNote() }).awaitAll()
+        assertEquals(1, made.toSet().size)
+        val note = s.notes.notes.value.single { it.id == made.first() }
+        assertEquals(s.today.toString() to s.home.id, note.title to note.space)
+        // written in, it keeps its name and is found again, whatever space is shown
+        s.notes.update(note.copy(body = "# A title of its own\nWords"))
+        on(PoolNotesAction.Narrowed(s.uni.id, null))
+        assertEquals(note.id, model.dayNote())
+        // put away, the day has a new one, in the space shown
+        s.notes.archive(note.id)
+        val again = model.dayNote()
+        assertEquals(s.uni.id, s.notes.notes.value.single { it.id == again }.space)
     }
 }

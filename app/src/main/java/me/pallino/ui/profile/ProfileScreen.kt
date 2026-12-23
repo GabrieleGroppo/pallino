@@ -329,8 +329,10 @@ fun ProfileScreen(
 
                 Spacer(Modifier.height(8.dp))
             }
-            Section("Add")
-            SettingSwitch(
+            // the pool's line has the keyboard when it is touched, and nothing tidies what is written on it
+            val add = LocalPoolLine.current == null
+            Section(if (add) "Add" else "Times of the day")
+            if (add) SettingSwitch(
                 "Keyboard on Add",
                 "Add opens ready to write a task, with the keyboard up: from the +, and from the New task shortcut and widget.",
                 settings.keyboardOnAdd,
@@ -341,14 +343,14 @@ fun ProfileScreen(
 
             Spacer(Modifier.height(8.dp))
             Section("AI")
-            // one choice for all that AI does: Extract in a note, Tidy on Add, the text of a photo
+            // one choice for all that AI does: the tasks in a note, Tidy on Add, the text of a photo
             OptionsCard(
                 "AI",
                 when (settings.aiMode) {
-                    AiMode.Off -> "Extract reads tasks with the rules of what you write, and Tidy isn't there. Photos are read on this phone."
+                    AiMode.Off -> "Find tasks reads a note with the rules of what you write. Photos are read on this phone."
                     AiMode.OnDevice -> "On this phone, with the model below: the text of notes and tasks stays here."
                     AiMode.Cloud -> "${settings.cloudAi.ui.model} with your own ${settings.cloudAi.ui.name} key: what is read leaves the phone, faster and more careful."
-                } + " What Extract proposes is always reviewed first.",
+                } + " The tasks found are always reviewed first.",
                 listOf(AiMode.Off to "Off", AiMode.OnDevice to "Local", AiMode.Cloud to "Cloud"), settings.aiMode,
             ) { change { s -> s.copy(aiMode = it) } }
             if (settings.aiMode == AiMode.Cloud) CloudAiCard(
@@ -366,13 +368,13 @@ fun ProfileScreen(
                 )
             }
             // Tidy on Add's bar is always there where AI is; this tidies every task as it is saved
-            if (settings.aiMode != AiMode.Off) SettingSwitch(
+            if (add && settings.aiMode != AiMode.Off) SettingSwitch(
                 "Tidy as tasks are saved",
                 "AI tidies each task written on Add once it is saved: “devo ritirare il pane domani alle 7” becomes “Ritira il pane”, tomorrow at 7. What you wrote stays on its page; Undo on the toast puts it back.",
                 settings.tidyOnSave, icon = AppIcons.Sparkle,
             ) { change { s -> s.copy(tidyOnSave = it) } }
             // only for the tasks tidied as they are saved: Tidy on Add shows the AI's reading first, the rules' a tap away
-            if (settings.aiMode != AiMode.Off && settings.tidyOnSave) OptionsCard(
+            if (add && settings.aiMode != AiMode.Off && settings.tidyOnSave) OptionsCard(
                 "When AI and rules disagree",
                 "The reading a task gets as it is saved. With Rules it stays as you wrote it.",
                 listOf(false to "Rules", true to "AI"), settings.tidyAiWins,
@@ -456,8 +458,8 @@ fun ProfileScreen(
                 Spacer(Modifier.height(8.dp))
             }
             // the test tube marks the whole section as experiments, not each card
-            Section("Labs", icon = AppIcons.TestTube)
-            SettingSwitch(
+            if (add) Section("Labs", icon = AppIcons.TestTube)
+            if (add) SettingSwitch(
                 "Space dots (experimental)",
                 "The dots of Add on Tasks, Notes, Focus and Timeline too, at the right edge: a tap or a slide shows another space on every tab. All spaces is in the menu.",
                 settings.spaceDots,
@@ -509,7 +511,7 @@ fun ProfileScreen(
             title = { Text("Export all notes") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FormatChoice("Markdown (.md)", "For other apps: the title and the text, without Pallino's extras (highlight, underline, tags, project).") {
+                    FormatChoice("Markdown (.md)", "For other apps: the title and the text, without Pallino's extras (tags, projects).") {
                         export(NoteFormat.Markdown)
                     }
                     FormatChoice("Pallino (.pallino)", "Everything, to import back: title, project, tags, linked tasks and the text as written.") {

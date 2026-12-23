@@ -1,7 +1,8 @@
 package me.pallino.ui.notes
 
 import androidx.lifecycle.ViewModelStore
-import me.pallino.data.settings.HomeShortcut
+import me.pallino.data.Project
+import me.pallino.data.ProjectId
 import me.pallino.data.FakeProjectRepository
 import me.pallino.data.FakeSettingsRepository
 import me.pallino.data.FakeSpaceRepository
@@ -10,11 +11,8 @@ import me.pallino.data.FakeTrashRepository
 import me.pallino.data.FakeNoteRepository
 import me.pallino.data.Note
 import me.pallino.data.NoteId
-import me.pallino.data.NoteType
 import me.pallino.data.PERSONAL
 import me.pallino.data.Space
-import me.pallino.data.Task
-import me.pallino.data.TaskId
 import me.pallino.data.UNIVERSITY
 import me.pallino.data.notes.NoteRepository
 import me.pallino.logic.notes.ExtractNoteTasks
@@ -33,7 +31,6 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -47,10 +44,6 @@ class NoteViewModelTest {
     @After fun cleanup() { store.clear(); Dispatchers.resetMain() }
 
     private val dinner = Note(NoteId("dinner"), PERSONAL, "Dinner menu", "- vegetarian main\n- dessert tiramisù\n- caterer tasting")
-    private val ideas = Note(NoteId("ideas"), PERSONAL, "Dinner menu ideas", "- vegetarian main\n- dessert tiramisù")
-    private val elsewhere = ideas.copy(id = NoteId("elsewhere"), space = UNIVERSITY)
-    private val passport = Note(NoteId("passport"), PERSONAL, "Passport", "Book the slot online")
-    private val template = Note(NoteId("template"), UNIVERSITY, "Weekly review", "## Done\n\n## Next", type = NoteType.Template)
 
     /** The notes, and what was asked of them, in order. */
     private class Recorded(val fake: FakeNoteRepository) : NoteRepository by fake {
@@ -61,44 +54,14 @@ class NoteViewModelTest {
 
     private fun TestScope.model(
         notes: NoteRepository, tasks: FakeTaskRepository = FakeTaskRepository(), compute: TestDispatcher, settings: FakeSettingsRepository = FakeSettingsRepository(),
+        projects: FakeProjectRepository = FakeProjectRepository(),
     ): NoteViewModel {
         val model = NoteViewModel(dinner.id, notes, tasks, FakeSpaceRepository(listOf(Space("Personal", id = PERSONAL), Space("University", id = UNIVERSITY))),
-            FakeProjectRepository(), settings, FakeTrashRepository(), Messages(backgroundScope), backgroundScope,
+            projects, settings, FakeTrashRepository(), Messages(backgroundScope), backgroundScope,
             ExtractNoteTasks(settings, tasks, null, Clock.systemUTC()), compute)
         store.put("note", model)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { model.uiState.collect {} }
         return model
-    }
-
-    @Test fun theNoteComesFirstAndTheSimilarOnesAfterOffTheMainThread() = runTest {
-        val model = model(FakeNoteRepository(listOf(dinner, ideas, elsewhere, passport, template)), compute = StandardTestDispatcher(testScheduler))
-        runCurrent()
-        val state = model.uiState.value
-        assertEquals(dinner, state.note)
-        assertEquals(listOf("ideas"), state.similar.map { it.first.id.value })
-        // only templates, of every space
-        assertEquals(listOf(template), state.templates)
-    }
-
-    @Test fun theSimilarNotesAreLookedForAgainWhenTheMenuOpens() = runTest {
-        val notes = FakeNoteRepository(listOf(dinner, ideas, passport))
-        val model = model(notes, compute = StandardTestDispatcher(testScheduler))
-        runCurrent()
-        assertEquals(listOf("ideas"), model.uiState.value.similar.map { it.first.id.value })
-        notes.notes.value = notes.notes.value.map { if (it.id == ideas.id) it.copy(title = "Taxes", body = "Something else entirely") else it }
-        // looked for again when the menu with Merge opens
-        model.onAction(NoteAction.LookForSimilar)
-        runCurrent()
-        assertTrue(model.uiState.value.similar.isEmpty())
-    }
-
-    @Test fun theNoteAsAPallinoFileIsMadeWhenItIsExported() = runTest {
-        val tasks = FakeTaskRepository(listOf(Task(TaskId("t"), PERSONAL, "Book the caterer", noteId = dinner.id)))
-        val model = model(FakeNoteRepository(listOf(dinner)), tasks, StandardTestDispatcher(testScheduler))
-        runCurrent()
-        val file = model.pallino()!!
-        assertTrue(file, "Book the caterer" in file)
-        assertTrue(file, "vegetarian main" in file)
     }
 
     @Test fun tenKeysInARowAreOneSave() = runTest {
@@ -127,8 +90,6 @@ class NoteViewModelTest {
         // a name given keeps, the #tags written are the note's
         assertEquals("Dinner menu", saved.title)
         assertEquals(listOf("dinner"), saved.tags)
-        // Rename offers the one the text gives
-        assertEquals("Menu", model.uiState.value.titleFromText)
         // nothing left to save after the pause
         advanceTimeBy(SAVE_PAUSE_MS + 1); runCurrent()
         assertEquals(listOf("update", "commit"), notes.calls)
@@ -142,32 +103,6 @@ class NoteViewModelTest {
         model.onAction(NoteAction.Edited("# Groceries\n- milk"))
         model.onAction(NoteAction.SaveNow); runCurrent()
         assertEquals("Groceries", notes.notes.value.single().title)
-        // Rename's field is empty: the name is the text's
-        assertEquals("", model.uiState.value.shownTitle)
-    }
-
-    @Test fun renamingGivesTheNoteAName() = runTest {
-        val fresh = dinner.copy(title = "Shopping", body = "# Shopping\n- milk")
-        val notes = FakeNoteRepository(listOf(fresh))
-        val model = model(notes, compute = StandardTestDispatcher(testScheduler))
-        runCurrent()
-        model.onAction(NoteAction.Renamed("  Weekly shop #home ")); runCurrent()
-        val named = notes.notes.value.single()
-        assertEquals("Weekly shop #home", named.title)
-        // a #tag in the name is the note's, as one in its title was
-        assertEquals(listOf("home"), named.tags)
-        assertEquals("Weekly shop #home", model.uiState.value.shownTitle)
-        // the text changing doesn't change a name given
-        model.onAction(NoteAction.Edited("# Groceries\n- milk"))
-        model.onAction(NoteAction.SaveNow); runCurrent()
-        assertEquals("Weekly shop #home", notes.notes.value.single().title)
-        // emptied, the name is the text's again, and follows it
-        model.onAction(NoteAction.Renamed("")); runCurrent()
-        assertEquals("Groceries", notes.notes.value.single().title)
-        assertEquals(emptyList<String>(), notes.notes.value.single().tags)
-        model.onAction(NoteAction.Edited("# Market\n- milk"))
-        model.onAction(NoteAction.SaveNow); runCurrent()
-        assertEquals("Market", notes.notes.value.single().title)
     }
 
     @Test fun archivingRightAfterWritingKeepsTheText() = runTest {
@@ -179,18 +114,6 @@ class NoteViewModelTest {
         val saved = notes.notes.value.single()
         assertEquals("New text", saved.body)
         assertTrue(saved.archived)
-    }
-
-    @Test fun aNoteIsKeptOnHomeFromItsMenu() = runTest {
-        val settings = FakeSettingsRepository()
-        val model = model(FakeNoteRepository(listOf(dinner)), compute = StandardTestDispatcher(testScheduler), settings = settings)
-        runCurrent()
-        assertFalse(model.uiState.value.onHome)
-        model.onAction(NoteAction.KeptOnHome(true)); runCurrent()
-        assertTrue(model.uiState.value.onHome)
-        assertEquals(listOf(HomeShortcut.Note(dinner.id)), settings.settings.value.homeShortcuts)
-        model.onAction(NoteAction.KeptOnHome(false)); runCurrent()
-        assertFalse(model.uiState.value.onHome)
     }
 
     @Test fun goingOutOfSightSavesAtOnce() = runTest {
@@ -228,16 +151,32 @@ class NoteViewModelTest {
         assertEquals(null, model.makeTasks("# Menu", 0, 0))
     }
 
-    @Test fun aTaskAttachedBelongsToTheNoteOnlyWhenItBelongedToNone() = runTest {
-        val free = Task(TaskId("free"), PERSONAL, "Buy candles")
-        val taken = Task(TaskId("taken"), PERSONAL, "Call the caterer", noteId = NoteId("other"))
-        val tasks = FakeTaskRepository(listOf(free, taken))
-        val model = model(FakeNoteRepository(listOf(dinner)), tasks, StandardTestDispatcher(testScheduler))
+
+    private val party = Project(ProjectId("party"), PERSONAL, "Party")
+    private val house = Project(ProjectId("house"), PERSONAL, "New house")
+
+    @Test fun aNoteIsInOneProjectOrMoreAndItsTextStaysAsItIs() = runTest {
+        val notes = FakeNoteRepository(listOf(dinner))
+        val model = model(notes, compute = StandardTestDispatcher(testScheduler), projects = FakeProjectRepository(listOf(party, house)))
+        fun on(a: NoteAction) { model.onAction(a); runCurrent() }
+        fun inside() = model.uiState.value.inProjects.map { it.name }
         runCurrent()
-        model.onAction(NoteAction.TaskAttached(free.id))
-        model.onAction(NoteAction.TaskAttached(taken.id))
-        runCurrent()
-        assertEquals(dinner.id, tasks.getTask(free.id)!!.noteId)
-        assertEquals(NoteId("other"), tasks.getTask(taken.id)!!.noteId)
+        on(NoteAction.ProjectToggled(party.id))
+        on(NoteAction.ProjectToggled(house.id))
+        assertEquals(listOf("Party", "New house"), inside())
+        assertEquals(party.id to listOf("New-house"), notes.notes.value.single().let { it.projectId to it.tags })
+        // neither shown nor written in the text, which goes on being saved without it
+        assertEquals(dinner.body, model.uiState.value.shown!!.body)
+        on(NoteAction.Edited("- a cake"))
+        on(NoteAction.FinishedEditing)
+        assertEquals("- a cake" to listOf("Party", "New house"), notes.notes.value.single().body to inside())
+        // the first taken off, the other one takes its place
+        on(NoteAction.ProjectToggled(party.id))
+        assertEquals(house.id to emptyList<String>(), notes.notes.value.single().let { it.projectId to it.tags })
+        on(NoteAction.ProjectToggled(house.id))
+        assertEquals(emptyList<String>(), inside())
+        // a new one, by its name
+        on(NoteAction.ProjectNamed("Garden"))
+        assertEquals(listOf("Garden"), inside())
     }
 }

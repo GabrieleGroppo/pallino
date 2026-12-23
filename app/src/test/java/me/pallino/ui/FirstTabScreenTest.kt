@@ -6,6 +6,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.isRoot
+import me.pallino.ui.pool.onPage
 import me.pallino.ui.tasks.TaskCommands
 import me.pallino.ui.pool.onPoolLine
 import me.pallino.ui.pool.onPool
@@ -112,11 +113,11 @@ class FirstTabScreenTest {
             rule.waitForIdle()
             // one opened from there: to it, then to the tasks, and from there it leaves the app
             rule.goFromPool("Profile and settings")
-            rule.waitUntil(10_000) { rule.onAllNodesWithText("Open notes").fetchSemanticsNodes().isNotEmpty() }
+            rule.waitUntil(10_000) { rule.onAllNodesWithText("Archived notes").fetchSemanticsNodes().isNotEmpty() }
             assertFalse(back(scenario))
-            rule.waitUntil(10_000) { rule.onAllNodesWithContentDescription("Back to the tasks").fetchSemanticsNodes().isNotEmpty() }
+            rule.onPage("Timeline")
             assertFalse(back(scenario))
-            rule.onPool()
+            rule.onPage("Tasks")
             rule.waitForIdle()
             assertTrue(back(scenario))
         }

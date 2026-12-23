@@ -5,7 +5,6 @@ import me.pallino.logic.noteProjectToken
 import me.pallino.logic.noteTags
 import me.pallino.logic.noteTitleFrom
 import me.pallino.logic.parseNoteMarkdown
-import me.pallino.logic.portableMarkdown
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -20,8 +19,8 @@ class MarkdownGeneralTest {
     /** A line as it shows: "b" for each bold piece, "i" for italic and so on, the plain ones as they are. */
     private fun look(s: String) = inlineSegments(s).joinToString("|") { seg ->
         val marks = listOfNotNull(
-            "b".takeIf { seg.bold }, "i".takeIf { seg.italic }, "u".takeIf { seg.underline }, "h".takeIf { seg.highlight },
-            "s".takeIf { seg.strike }, "c".takeIf { seg.code }, "t".takeIf { seg.tag }, seg.link?.let { "→$it" },
+            "b".takeIf { seg.bold }, "i".takeIf { seg.italic },
+            "c".takeIf { seg.code }, "t".takeIf { seg.tag }, seg.link?.let { "→$it" },
         )
         (if (marks.isEmpty()) "" else marks.joinToString("") + ":") + seg.text
     }
@@ -59,14 +58,16 @@ class MarkdownGeneralTest {
         assertEquals(
             listOf(
                 BlockKind.H1, BlockKind.Paragraph, BlockKind.Todo, BlockKind.Todo, BlockKind.Numbered, BlockKind.Numbered,
-                BlockKind.Quote, BlockKind.Quote, BlockKind.Rule, BlockKind.Code, BlockKind.Table, BlockKind.Paragraph,
-                BlockKind.Paragraph,
+                BlockKind.Quote, BlockKind.Quote, BlockKind.Rule, BlockKind.Code, BlockKind.Paragraph, BlockKind.Paragraph,
+                BlockKind.Paragraph, BlockKind.Paragraph, BlockKind.Paragraph,
             ),
             blocks.map { it.kind },
         )
         assertEquals(listOf("tag"), noteTags(note))
         assertEquals(1, blocks[3].level)
-        assertEquals("TIP", blocks[7].callout?.kind)
+        // a table and a callout are text, a line each and a quote
+        assertEquals("| Room | 120 |", blocks[12].text)
+        assertEquals("[!TIP] Bring water\nIt's hot", blocks[7].text)
     }
 
     @Test
@@ -89,22 +90,21 @@ class MarkdownGeneralTest {
 
     @Test
     fun anUnclosedMarkStaysAsItIsWritten() {
-        listOf("**bold", "*it", "`code", "~~gone", "==mark", "[words](").forEach { assertEquals(it, look(it)) }
+        listOf("**bold", "*it", "_it", "`code", "[words](").forEach { assertEquals(it, look(it)) }
         assertEquals(listOf(BlockKind.Paragraph, BlockKind.Paragraph), kinds("```\nnot closed"))
     }
 
     @Test
     fun marksInsideWordsAndNumbersStayAsTheyAre() {
-        listOf("2*3*4", "2 * 3 * 4", "a*b*c", "snake_case_word", "* not italic *", "~~ not gone ~~", "C# a#b #").forEach {
+        listOf("2*3*4", "2 * 3 * 4", "a*b*c", "snake_case_word", "* not italic *", "_ not italic _", "~~gone~~", "==marked==", "\$x^2\$", "C# a#b #").forEach {
             assertEquals(it, look(it))
         }
     }
 
     @Test
     fun stylesGoInsideOneAnother() {
-        assertEquals("sb:x", look("~~**x**~~").replace("bs:", "sb:"))
-        assertEquals("bh:x", look("**==x==**"))
-        assertEquals("iu:x", look("_*x*_"))
+        assertEquals("bi:x", look("**_x_**"))
+        assertEquals("bi:x", look("_**x**_"))
         assertEquals("bc:code|b: in bold", look("**`code` in bold**"))
         assertEquals("c:**not bold**", look("`**not bold**`"))
     }
@@ -127,16 +127,6 @@ class MarkdownGeneralTest {
         assertEquals("alpha", noteProjectToken("&alpha a"))
         assertEquals(null, noteProjectToken("`&x`"))
         assertEquals(null, noteProjectToken("https://x.org/?a=1&ref=x"))
-    }
-
-    @Test
-    fun aTableIsOneOnlyWithAsManyColumnsAsItsHeader() {
-        assertEquals(listOf(BlockKind.Paragraph, BlockKind.Paragraph, BlockKind.Paragraph), kinds("| a | b |\n|---|\n| 1 |"))
-        assertEquals(listOf(BlockKind.Table), kinds("a | b\n---|---\n1 | 2"))
-        assertEquals(listOf("1", ""), parseBlocks("| a | b |\n|---|---|\n| 1 |").single().table!!.rows.single())
-        assertEquals(listOf("1", "2"), parseBlocks("| a | b |\n|---|---|\n| 1 | 2 | 3 |").single().table!!.rows.single())
-        assertEquals(listOf("`c|d`", "e"), parseBlocks("| a | b |\n|---|---|\n| `c|d` | e |").single().table!!.rows.single())
-        assertEquals(listOf(BlockKind.Paragraph, BlockKind.Table, BlockKind.Paragraph), kinds("text\n|a|b|\n|-|-|\n|1|2|\nafter"))
     }
 
     @Test
@@ -216,17 +206,10 @@ class MarkdownGeneralTest {
 
     @Test
     fun marksWithSpacesAroundThemArentStyles() {
-        listOf("a == 1 and b == 2", "x==1 and y==2", "a==b==c", "2 ** 3 ** 4", "** not bold **", "== not marked ==").forEach {
+        listOf("a == 1 and b == 2", "2 ** 3 ** 4", "** not bold **", "__ not bold __").forEach {
             assertEquals(it, look(it))
         }
-        assertEquals("(|h:marked|)", look("(==marked==)"))
-    }
-
-    @Test
-    fun exportingLeavesWhatIsntAHighlightAsItIsWritten() {
-        assertEquals("a == 1 and b == 2", portableMarkdown("a == 1 and b == 2"))
-        assertEquals("x==1\ny==2", portableMarkdown("x==1\ny==2"))
-        assertEquals("marked", portableMarkdown("==marked=="))
+        assertEquals("(|i:said|)", look("(_said_)"))
     }
 
     @Test
@@ -251,7 +234,7 @@ class MarkdownGeneralTest {
 
     @Test
     fun aCommentInCodeIsCode() {
-        listOf("`<!-- x -->`", "see `<!-- x -->` here", "\$a <!-- b --> c\$", "\\<!-- x -->").forEach {
+        listOf("`<!-- x -->`", "see `<!-- x -->` here", "\\<!-- x -->").forEach {
             assertEquals(it, parseBlocks(it).single().text)
         }
         assertEquals("see `<!--` and ", parseBlocks("see `<!--` and <!-- hidden -->").single().text)
@@ -276,11 +259,10 @@ class MarkdownGeneralTest {
     }
 
     @Test
-    fun threeUnderscoresAreBoldAndUnderlined() {
-        assertEquals("bu:both", look("___both___"))
-        assertEquals("a |bu:both| b", look("a ___both___ b"))
+    fun threeUnderscoresAreBoldAndItalic() {
+        assertEquals("bi:both", look("___both___"))
+        assertEquals("a |bi:both| b", look("a ___both___ b"))
         listOf("snake___case", "___open", "___", "___ not ___").forEach { assertEquals(it, look(it)) }
         assertEquals(listOf(BlockKind.Rule), kinds("___"))
-        assertEquals("__both__ and x", portableMarkdown("___both___ and _x_"))
     }
 }

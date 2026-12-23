@@ -6,8 +6,8 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.isRoot
+import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.ComposeTestRule
-import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -19,22 +19,25 @@ import androidx.compose.ui.test.swipe
 /** The whole app is on the pool, where it opens. */
 internal fun ComposeTestRule.onPool() = waitUntil(10_000) { onAllNodes(hasContentDescription(LINE) and hasSetTextAction()).fetchSemanticsNodes().isNotEmpty() }
 
-/** From the pool to [page]: "Timeline", the page at its left; "Profile and settings", from the one at its right; "Notes", from there. */
+/** From the pool to [page]: "Timeline" and "Notes", beside the tasks; "Profile and settings", from the user's page. */
 internal fun ComposeTestRule.goFromPool(page: String) {
     onPool()
-    if (page == "Timeline") {
-        onNode(isRoot()).performTouchInput { swipe(Offset(width * 0.2f, height * 0.75f), Offset(width * 0.95f, height * 0.75f), 250) }
-        waitUntil(10_000) { onAllNodesWithContentDescription("Back to the tasks").fetchSemanticsNodes().isNotEmpty() }
-        return waitForIdle()
+    if (page == "Timeline" || page == "Notes") {
+        val (from, to) = if (page == "Timeline") 0.2f to 0.95f else 0.8f to 0.05f
+        onNode(isRoot()).performTouchInput { swipe(Offset(width * from, height * 0.75f), Offset(width * to, height * 0.75f), 250) }
+        return onPage(page)
     }
     onNodeWithContentDescription("Profile").performClick()
     waitUntil(10_000) { onAllNodesWithText("Profile and settings").fetchSemanticsNodes().isNotEmpty() }
     waitForIdle() // the page has come all the way
     onNodeWithText("Profile and settings").performScrollTo().performClick()
-    if (page != "Notes") return
-    waitUntil(10_000) { onAllNodesWithText("Open notes").fetchSemanticsNodes().isNotEmpty() }
+}
+
+/** One is on [page], as the icon at its top says; what is left of another is out of sight. */
+internal fun ComposeTestRule.onPage(page: String) {
+    fun inSight(p: String) = onAllNodes(hasContentDescription(p) and !isSelectable()).fetchSemanticsNodes().any { it.boundsInRoot.width > 0f }
+    waitUntil(10_000) { listOf("Timeline", "Tasks", "Notes").all { p -> inSight(p) == (p == page) } }
     waitForIdle()
-    onNodeWithText("Open notes").performScrollTo().performClick()
 }
 
 /** The pool's line has the cursor, ready to write. */

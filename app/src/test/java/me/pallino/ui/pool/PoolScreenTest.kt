@@ -20,6 +20,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescriptionExactly
@@ -27,6 +28,7 @@ import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.isRoot
+import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
@@ -222,6 +224,41 @@ class PoolScreenTest {
         rule.onNodeWithText("The days of all").assertIsDisplayed()
         back()
         rule.onNodeWithText("Finish chapter 3").assertIsDisplayed()
+    }
+
+    @Test fun theMarksOverTheLineAreThereOnlyWhileThePageChanges() {
+        show(PoolSample())
+        fun mark(page: String) = rule.onNode(hasContentDescriptionExactly(page) and isSelectable())
+        fun none() = until { rule.onAllNodes(isSelectable() and hasContentDescriptionExactly("Tasks")).fetchSemanticsNodes().isEmpty() }
+        none()
+        rule.mainClock.autoAdvance = false
+        rule.onNode(isRoot()).performTouchInput { down(Offset(width * 0.3f, height * 0.145f)); repeat(8) { moveBy(Offset(width * 0.08f, 0f)) } }
+        rule.mainClock.advanceTimeBy(200)
+        mark("Tasks").assertExists()
+        shot("23-marks")
+        rule.onNode(isRoot()).performTouchInput { up() }
+        rule.mainClock.advanceTimeBy(800)
+        mark("Timeline").assertIsSelected()
+        // a tap on them goes there too, as long as they are there
+        mark("Notes").assertIsNotSelected().performClick()
+        rule.mainClock.advanceTimeBy(800)
+        mark("Notes").assertIsSelected()
+        rule.mainClock.autoAdvance = true
+        shows("3 notes")
+        none()
+    }
+
+    @Test fun twoTapsOnTheButtonAreAllTheSpacesAgain() {
+        show(PoolSample())
+        space("All spaces").performClick()
+        rule.onNodeWithText("University").performClick()
+        inSpace("University")
+        space("University").performTouchInput { click(); advanceEventTime(80); click() }
+        inSpace(null)
+        rule.onAllNodesWithText("Personal").assertCountEquals(0) // the list went away with it
+        // one only opens the list, at once
+        space("All spaces").performClick()
+        rule.onNodeWithText("Personal").assertIsDisplayed()
     }
 
     @Test fun heldTheButtonGoesFromOneSpaceToAnotherInOneMovement() {
