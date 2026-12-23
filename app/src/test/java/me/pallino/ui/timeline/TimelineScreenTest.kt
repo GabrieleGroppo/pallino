@@ -1,5 +1,9 @@
 package me.pallino.ui.timeline
 
+import android.content.Context
+import android.provider.Settings
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.test.core.app.ApplicationProvider
 import me.pallino.ui.hasClickLabel
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.runtime.getValue
@@ -62,7 +66,7 @@ class TimelineScreenTest {
         rule.onAllNodesWithText("Overlaps").assertCountEquals(1)
         rule.onNodeWithText("2:30 – 4:30 PM · 2 h").assertExists()
         // ticked as TalkBack does (see TasksFiltersTest), then the next day picked
-        rule.onNodeWithContentDescription("Complete: Gym").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+        rule.onNodeWithContentDescription("Done: Gym").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
         rule.onNodeWithText("26").performClick()
         assertEquals(listOf(TimelineAction.Toggled(tid(7)), TimelineAction.DayPicked(day.plusDays(1))), actions)
     }
@@ -70,7 +74,7 @@ class TimelineScreenTest {
     @Test fun aTaskGoingOnFillsUpAndSaysWhatIsLeft() {
         rule.setContent { PallinoTheme { TimelineScreen(TimelineSamples.state(day.atTime(9, 40)), {}, onNav = {}, workspace = menu) } }
         rule.onNodeWithText("Now · 50 min left").assertExists()
-        rule.onNodeWithContentDescription("In progress. Complete: Write chapter 3").assertExists()
+        rule.onNodeWithContentDescription("Done: Write chapter 3").assertExists()
         // inside a task, the time it is needs no line of its own
         rule.onNodeWithContentDescription("Now, 9:40 AM").assertDoesNotExist()
     }
@@ -107,15 +111,27 @@ class TimelineScreenTest {
                 )
             }
         }
-        // the header says the space
-        rule.onAllNodesWithText("University").onFirst().assertExists()
-        rule.onNodeWithContentDescription("In progress. Complete: Write chapter 3").assertExists()
+        // the tasks don't say the space they are all in; the others' have the shape of theirs
+        rule.onAllNodesWithText("University").assertCountEquals(0)
+        rule.onAllNodesWithContentDescription("Personal").onFirst().assertExists()
+        rule.onAllNodesWithText("#Thesis").onFirst().assertExists()
+        rule.onNodeWithContentDescription("Done: Write chapter 3").assertExists()
         rule.onNodeWithText("Pay the rent").assertDoesNotExist()
         // lunch is there, with the free time before it, and opens; it has no ring
         rule.onNodeWithText("1 h 20 min free").assertExists()
-        rule.onNodeWithContentDescription("Complete: Lunch with Marta").assertDoesNotExist()
+        rule.onNodeWithContentDescription("Done: Lunch with Marta").assertDoesNotExist()
         rule.onNodeWithText("Lunch with Marta").performScrollTo().performClick()
         assertEquals(listOf(tid(4)), opened)
+    }
+
+    @Test fun theHoursAreThePhones() {
+        Settings.System.putString(ApplicationProvider.getApplicationContext<Context>().contentResolver, Settings.System.TIME_12_24, "24")
+        rule.setContent { PallinoTheme { TimelineScreen(TimelineSamples.state(day.atTime(11, 40), events = TimelineSamples.events), {}, onNav = {}, workspace = menu) } }
+        rule.onNodeWithContentDescription("Now, 11:40").assertExists()
+        rule.onNodeWithText("14:30 – 16:30 · 2 h").assertExists()
+        rule.onNodeWithText("16:00 – 17:30 · 1 h 30 min").assertExists() // an event's
+        rule.onNodeWithText("Deadline today, 17:00").assertExists()
+        listOf("AM", "PM").forEach { rule.onAllNodesWithText(it, substring = true).assertCountEquals(0) }
     }
 
     @Test fun aSpaceWithNothingToDoSaysSoOverTheOthersBlocks() {
@@ -155,7 +171,7 @@ class TimelineScreenTest {
         rule.onNodeWithText("4:00 – 5:30 PM · 1 h 30 min").assertExists()
         rule.onNodeWithText("Room B2").assertExists()
         // nothing to tick on an event
-        rule.onNodeWithContentDescription("Complete: Seminar on graphs").assertDoesNotExist()
+        rule.onNodeWithContentDescription("Done: Seminar on graphs").assertDoesNotExist()
     }
 
     @Test fun aDayWithOnlyEventsHasNothingToDoButNoHint() {

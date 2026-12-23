@@ -1,6 +1,7 @@
 package me.pallino.ui.pool
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -24,9 +25,11 @@ import androidx.compose.ui.layout.FirstBaseline
 import androidx.compose.ui.layout.LastBaseline
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -79,6 +82,17 @@ internal fun TaskBox(task: Task, space: Space, onToggle: () -> Unit) {
         SpaceMark(space, 24.dp, filled = task.done)
         if (task.done) Icon(AppIcons.CheckBold, null, tint = Color.White, modifier = Modifier.size(13.dp))
     }
+}
+
+/** How many tasks a section has, at the end of its title and in its colour. */
+@Composable
+internal fun TasksLeft(count: Int, ink: Color, done: Boolean = false) = Row(
+    // read after the title, as one
+    Modifier.clearAndSetSemantics { text = AnnotatedString("$count ${if (done) "done" else "to do"}") },
+    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
+) {
+    if (done) Icon(AppIcons.Check, null, tint = ink, modifier = Modifier.size(15.dp)) else Box(Modifier.size(11.dp).border(2.dp, ink, CircleShape))
+    Text("$count", color = ink, fontSize = 15.sp, fontWeight = FontWeight.Bold)
 }
 
 /** Where the first line of a row has its middle: half the box to tick, which is as tall as a finger. */

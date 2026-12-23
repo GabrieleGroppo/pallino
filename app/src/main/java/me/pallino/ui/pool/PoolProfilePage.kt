@@ -35,14 +35,16 @@ import androidx.compose.ui.unit.sp
 import me.pallino.logic.pool.PoolStats
 import me.pallino.logic.pool.SpaceShare
 import me.pallino.ui.AppIcons
+import me.pallino.ui.PallinoLogo
+import me.pallino.ui.PallinoWordmark
 import me.pallino.ui.RoundIconButton
-import me.pallino.ui.focus.PallinoCard
+import me.pallino.ui.theme.Appearance
+import me.pallino.ui.theme.Brand
 import me.pallino.ui.theme.Ink
 import me.pallino.ui.theme.container
 import me.pallino.ui.theme.main
 import me.pallino.ui.workspace.PathTarget
 import me.pallino.ui.workspace.PlaceTile
-import me.pallino.ui.theme.WorkspaceInk
 
 /** What there is to set up. */
 private val PLACES = listOf(
@@ -50,7 +52,7 @@ private val PLACES = listOf(
     Triple("Profile and settings", "Account, backup, looks", PathTarget.Profile),
 )
 
-/** The user's page, which opens from their picture: Pallino and how it feels, the tasks in numbers, and what there is to set up. */
+/** The user's page, which opens from their picture: the tasks in numbers, and what there is to set up. */
 @Composable
 internal fun PoolProfilePage(state: PoolUiState, onGo: (PathTarget) -> Unit, onClose: () -> Unit) {
     Column(
@@ -59,7 +61,8 @@ internal fun PoolProfilePage(state: PoolUiState, onGo: (PathTarget) -> Unit, onC
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             RoundIconButton(AppIcons.ChevronLeft, "Back to the tasks", onClose, size = 48.dp, iconSize = 22.dp, background = Ink.Chip, tint = Ink.Text)
-            PallinoCard(state.pallino, WorkspaceInk.header, forToday = 0, onReview = {}, Modifier.weight(1f))
+            PallinoLogo()
+            PallinoWordmark(color = if (Appearance.dark) Color.White else Brand.Brown)
         }
         Numbers(state.stats)
         // one space says no more than the numbers do

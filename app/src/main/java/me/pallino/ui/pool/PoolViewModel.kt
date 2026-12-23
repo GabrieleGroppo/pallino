@@ -17,7 +17,6 @@ import me.pallino.data.SwipeAction
 import me.pallino.data.Task
 import me.pallino.data.TaskId
 import me.pallino.data.settings.TaskGrouping
-import me.pallino.logic.isYours
 import me.pallino.data.notes.NoteRepository
 import me.pallino.data.projects.AddProjectResult
 import me.pallino.data.projects.ProjectRepository
@@ -33,8 +32,6 @@ import me.pallino.logic.dayLabel
 import me.pallino.logic.firstDay
 import me.pallino.logic.mentionOf
 import me.pallino.logic.personFor
-import me.pallino.logic.focus.PallinoMood
-import me.pallino.logic.focus.pallinoMood
 import me.pallino.logic.pool.Pool
 import me.pallino.logic.pool.PoolFinding
 import me.pallino.logic.pool.PoolLine
@@ -54,7 +51,6 @@ import me.pallino.logic.pool.suggestionsFor
 import me.pallino.logic.pool.tagKey
 import me.pallino.logic.projectSlug
 import me.pallino.logic.tasks.descendantsOf
-import me.pallino.ui.common.Celebrations
 import me.pallino.ui.common.Messages
 import me.pallino.ui.spaces.PEOPLE_FULL
 import me.pallino.ui.spaces.PROJECTS_FULL
@@ -124,8 +120,7 @@ data class PoolUiState(
     val today: LocalDate = LocalDate.ofEpochDay(0),
     /** The task just written, for the list to go to it. */
     val added: TaskId? = null,
-    /** How Pallino feels about the user's tasks, and all of them in numbers: the page beside the list. */
-    val pallino: PallinoMood = PallinoMood(),
+    /** All the tasks in numbers, for the user's page. */
     val stats: PoolStats = PoolStats(),
     /** What is shown of them, in numbers. */
     val here: PoolStats = PoolStats(),
@@ -183,7 +178,6 @@ class PoolViewModel(
     private val trash: TrashRepository,
     private val messages: Messages,
     private val commands: TaskCommands,
-    celebrations: Celebrations,
     /** The app's: a deletion ends even if the page is left. */
     private val appScope: CoroutineScope,
     private val saved: SavedStateHandle,
@@ -218,15 +212,10 @@ class PoolViewModel(
 
     private val shown = combine(data, place) { d, at -> d?.let { shownOf(it, it.pool.stillThere(at)) } }.flowOn(dispatcher)
 
-    /** The page beside the list: Pallino is happy for a while after a task is done, so it goes by the minute. */
-    private val beside = combine(data, celebrations.lastDone, today.observeNow()) { d, lastDone, now ->
-        if (d == null) PallinoMood() to PoolStats() else pallinoMood(d.pool.tasks.filter { it.isYours }, now, lastDone) to d.pool.stats(d.today)
-    }.flowOn(dispatcher)
-
-    val uiState: StateFlow<PoolUiState> = combine(shown, reading, page, data, beside) { s, r, p, d, (pallino, stats) ->
+    val uiState: StateFlow<PoolUiState> = combine(shown, reading, page, data) { s, r, p, d ->
         if (s == null || d == null) PoolUiState()
         else s.copy(
-            showDone = p.showDone, reading = r, picked = p.picked, added = p.added, pallino = pallino, stats = stats,
+            showDone = p.showDone, reading = r, picked = p.picked, added = p.added,
             opened = p.opened?.let { o -> d.pool.tasks.firstOrNull { it.id == o.id } }?.let { t ->
                 d.pool.space(t.space)?.let { PoolTask(t, it, d.pool.subtasksOf(t.id)) }
             },
@@ -246,7 +235,7 @@ class PoolViewModel(
             sections = pool.sections(at, grouping, d.today), grouping = grouping, groupings = groupings,
             names = buildMap { pool.tasks.forEach { t -> pool.nameOf(t)?.let { put(t.id, projectSlug(it)) } } },
             progress = pool.tasks.filter { it.parentId != null }.groupBy { it.parentId!! }.mapValues { (_, l) -> l.count { it.done } to l.size },
-            isNew = pool.tasks.isEmpty(), swipeLeft = d.prefs.swipeLeft, capture = d.capture, initials = d.prefs.initials, today = d.today, here = pool.stats(d.today, at),
+            isNew = pool.tasks.isEmpty(), swipeLeft = d.prefs.swipeLeft, capture = d.capture, initials = d.prefs.initials, today = d.today, stats = pool.stats(d.today), here = pool.stats(d.today, at),
         )
     }
 
@@ -474,7 +463,7 @@ class PoolViewModel(
                 PoolViewModel(
                     container.tasks, container.notes, container.spaces, container.projects, container.settings, container.today,
                     container.trash, container.messages, TaskCommands(container.tasks, container.messages, container.clock, container.celebrations),
-                    container.celebrations, container.appScope, createSavedStateHandle(), container.clock,
+                    container.appScope, createSavedStateHandle(), container.clock,
                 )
             }
         }

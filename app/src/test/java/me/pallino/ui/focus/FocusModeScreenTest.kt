@@ -62,7 +62,7 @@ class FocusModeScreenTest {
         rule.onNodeWithText("Call the plumber about the boiler").assertIsDisplayed()
         // the step still to do of what is urgent, saying of what
         rule.onNodeWithText("Check the figures").assertIsDisplayed()
-        rule.onNodeWithText("Finish chapter 3").assertIsDisplayed()
+        rule.onNodeWithText("Part of “Finish chapter 3”", substring = true).assertIsDisplayed()
         rule.onAllNodesWithText("Learn to make fresh pasta").assertCountEquals(0)
         rule.onAllNodesWithText("Book the hall").assertCountEquals(0)
         rule.onNodeWithText("more can wait.", substring = true).assertIsDisplayed()

@@ -11,7 +11,6 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -32,7 +31,6 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -59,7 +57,6 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.text
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -380,16 +377,7 @@ private fun SectionHead(s: PoolSection, state: PoolUiState, onAction: (PoolActio
             val leads = if (tag != null) AppIcons.ChevronRight else if (!s.isDone) null else if (state.showDone) AppIcons.ChevronUp else AppIcons.ChevronDown
             if (leads != null) Icon(leads, null, tint = Ink.Muted, modifier = Modifier.align(Alignment.CenterVertically).size(18.dp))
         }
-        // how many are left, where the rows end, in the colour of the title
-        val quiet = if (ink == Ink.Text) Ink.Muted else ink
-        Row(
-            // read after the title, as one
-            Modifier.clearAndSetSemantics { text = AnnotatedString("${s.tasks.size} ${if (s.isDone) "done" else "to do"}") },
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            if (s.isDone) Icon(AppIcons.Check, null, tint = quiet, modifier = Modifier.size(15.dp)) else Box(Modifier.size(11.dp).border(2.dp, quiet, CircleShape))
-            Text("${s.tasks.size}", color = quiet, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-        }
+        TasksLeft(s.tasks.size, if (ink == Ink.Text) Ink.Muted else ink, done = s.isDone)
     }
 }
 

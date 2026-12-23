@@ -11,7 +11,6 @@ import me.pallino.data.RepeatUnit
 import me.pallino.data.Task
 import me.pallino.data.TaskId
 import me.pallino.data.settings.TaskGrouping
-import me.pallino.logic.focus.Mood
 import me.pallino.logic.pool.PoolFinding
 import me.pallino.logic.pool.PoolPlace
 import me.pallino.logic.pool.PoolTime
@@ -275,13 +274,11 @@ class PoolViewModelTest {
         assertEquals(PoolPlace(s.uni.id), state.place)
     }
 
-    @Test fun pallinoAndTheNumbersFollowTheTasks() = runTest {
+    @Test fun theNumbersFollowTheTasks() = runTest {
         val s = PoolSample()
         open(s)
-        assertEquals(Mood.Worried, state.pallino.mood) // the bill is overdue
-        assertEquals(1, state.stats.overdue)
+        assertEquals(1, state.stats.overdue) // the bill
         on(PoolAction.Toggled(s.task("Pay the electricity bill").id))
-        assertEquals(Mood.Happy, state.pallino.mood)
         assertEquals(0, state.stats.overdue)
     }
 

@@ -28,8 +28,9 @@ niente di quanto segue è deciso. Prova insieme i punti 1, 2, 3, 6 e 7 di *Findi
 - **Uno spazio è una vista, non una pagina**: resta tutto fermo, e la lista ha solo le sue task. Back torna a tutte.
 - **A sinistra della lista** (il dito verso destra) c'è la Timeline, con la stessa riga in basso, che non si muove passando
   dall'una all'altra. Quello che si sceglie vale in tutte e due: nella Timeline le task degli altri spazi, o degli altri
-  progetti, restano alla loro ora ma sbiadite, perché quel tempo non è libero.
-- **Dalle iniziali** si apre la pagina di chi la usa: Pallino con il suo umore, le task in numeri, quanto è fatto in ogni
+  progetti, restano alla loro ora ma sbiadite, perché quel tempo non è libero. Le righe parlano come nella lista: casella
+  nella forma dello spazio, `#progetto`, ore nel formato del telefono.
+- **Dalle iniziali** si apre la pagina di chi la usa: le task in numeri, quanto è fatto in ogni
   spazio, gli spazi e le persone, il Profilo. Non ci si arriva con il dito.
 - **Focus è un modo, non una pagina**: tirando giù a lungo la lista, con una vibrazione, resta solo quello che non può
   aspettare (urgente, scaduto o di oggi), con la revisione di oggi; × o Back ne escono.

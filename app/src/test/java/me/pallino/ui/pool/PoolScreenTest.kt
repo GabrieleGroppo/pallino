@@ -291,7 +291,8 @@ class PoolScreenTest {
         line.performClick()
         rule.onNodeWithContentDescription("Profile").performClick()
         rule.waitForIdle()
-        rule.onNodeWithContentDescription("Pallino, worried").assertIsDisplayed()
+        rule.onNodeWithContentDescription("Pallino").assertIsDisplayed()
+        rule.onAllNodesWithText("overdue", substring = true).assertCountEquals(1) // the number, and no more
         rule.onNodeWithContentDescription("University, 1 of 3 done").assertIsDisplayed()
         // nothing speaks of notes, nor is there anything to write on
         rule.onAllNodesWithText("note", substring = true, ignoreCase = true).assertCountEquals(0)

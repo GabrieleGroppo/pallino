@@ -1,5 +1,6 @@
 package me.pallino.ui.focus
 
+import me.pallino.data.ProjectId
 import me.pallino.logic.tasks.ObserveOthersTasks
 import me.pallino.logic.tasks.OthersTasks
 import androidx.lifecycle.ViewModel
@@ -51,6 +52,7 @@ data class FocusUiState(
     val ranked: List<Ranked> = emptyList(),
     /** Those due today or overdue, for the review. */
     val todayQueue: List<Ranked> = emptyList(),
+    val projectNames: Map<ProjectId, String> = emptyMap(),
     /** Every task, to follow the review's cards as they change. */
     val tasks: List<Task> = emptyList(),
     val context: FocusContext = FocusContext(),
@@ -110,7 +112,7 @@ class FocusViewModel(
             else -> open
         }
         FocusUiState(
-            isLoading = false, spaces = l.spaces, space = space, project = project, inbox = inbox, ranked = ranked,
+            isLoading = false, projectNames = l.projects.associate { it.id to it.name }, spaces = l.spaces, space = space, project = project, inbox = inbox, ranked = ranked,
             todayQueue = ranked.filter { r -> r.task.day?.let { !it.isAfter(l.today) } == true }, tasks = l.tasks,
             context = l.context, today = l.today,
             navigation = prefs.navigation, spaceDots = prefs.spaceDots && inFolders,

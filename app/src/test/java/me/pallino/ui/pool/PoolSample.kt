@@ -82,7 +82,7 @@ internal class PoolSample(empty: Boolean = false) {
 
     fun model(scope: CoroutineScope, messages: Messages, dispatcher: CoroutineDispatcher = Dispatchers.Default) = PoolViewModel(
         tasks, notes, spaces, projects, settings, FakeTodayRepository(today, now), trash, messages,
-        TaskCommands(tasks, messages, clock, celebrations), celebrations, scope, saved, clock, dispatcher,
+        TaskCommands(tasks, messages, clock, celebrations), scope, saved, clock, dispatcher,
     )
 
     fun task(title: String): Task = tasks.tasks.value.single { it.title == title }

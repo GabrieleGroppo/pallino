@@ -38,7 +38,9 @@ Tests, docs, refactors and CI get no line.
   they are in a row over it. The list then has only the tasks of that space.
 - Timeline is at the left of the tasks, with a swipe to the right, over the same line. The space or project you choose
   counts in both: in Timeline the other timed tasks stay faint.
-- Your initials open Pallino, your tasks in numbers, how much is done in each space, and the way to spaces, people and
+- Timeline and Focus have the rows of the list: the box in the shape of its space, on the line of the day in Timeline, the
+  project after its `#`, and the hours as the phone shows them.
+- Your initials open your tasks in numbers, how much is done in each space, and the way to spaces, people and
   Profile.
 - Pull the list down for long to be in Focus: only what is urgent, late or for today, until you close it.
 - A list pasted on the line is a task for each of its lines.

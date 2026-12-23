@@ -63,8 +63,6 @@ data class TimelineUiState(
     val open: Map<LocalDate, Int> = emptyMap(),
     val spaces: Map<SpaceId, Space> = emptyMap(),
     val projectNames: Map<ProjectId, String> = emptyMap(),
-    /** The key of each project's icon ([me.pallino.data.Project.icon]), as [projectNames] its name. */
-    val projectIcons: Map<ProjectId, String> = emptyMap(),
     /** The title of each task's parent, for a subtask on its own in the plan. */
     val parentTitles: Map<TaskId, String> = emptyMap(),
     /** The names of the phone's calendars whose events are in the plan. */
@@ -164,7 +162,6 @@ class TimelineViewModel(
             project = project, inbox = inbox, showingAll = inFolders && prefs.timelineShowAll && selected != null,
             open = openByDay(mine, now, space?.id, filter, among),
             spaces = b.spaces.associateBy { it.id }, projectNames = b.projects.associate { it.id to it.name },
-            projectIcons = b.projects.associate { it.id to it.icon },
             parentTitles = plan.tasks.mapNotNull { t -> t.parentId?.let(byId::get)?.let { t.id to it.title } }.toMap(),
             calendarNames = cal.names,
             navigation = prefs.navigation, spaceDots = prefs.spaceDots && inFolders,
