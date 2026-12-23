@@ -1,9 +1,11 @@
 package me.pallino.ui.spaces
 
+import androidx.compose.ui.draw.alpha
 import me.pallino.logic.projects.ProjectIconKeys
+import me.pallino.ui.pool.PageTop
+import me.pallino.ui.pool.SpaceMark
 import me.pallino.ui.projects.ProjectIconGrid
 import me.pallino.ui.projects.ProjectIcons
-import me.pallino.ui.pageSheet
 import me.pallino.ui.common.rememberCollapsingHeaderState
 import me.pallino.ui.common.collapsible
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -84,6 +86,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import kotlinx.coroutines.launch
 import me.pallino.logic.spaceGuide
+import me.pallino.ui.pool.notesAndTags
 
 /** The index that opens [SpaceScreen] on a new space, not created until its Create button. */
 
@@ -183,62 +186,57 @@ fun SpaceScreen(state: SpaceUiState, viewModel: SpaceViewModel, onBack: () -> Un
 
     val h = space.header
     val collapsing = rememberCollapsingHeaderState()
-    Column(Modifier.fillMaxSize().background(h.bg).nestedScroll(collapsing.connection)) {
-        Column(
-            Modifier
-                .statusBarsPadding()
-                .padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                RoundIconButton(AppIcons.Back, if (isNew) "Back, without creating the space" else "Back", onBack, background = h.fill, tint = h.fg)
-                Spacer(Modifier.weight(1f))
-                if (isNew) {
-                    Pill(onClick = { create() }, background = h.strong, height = 44.dp, startPad = 16.dp, endPad = 18.dp) {
-                        Icon(AppIcons.Check, null, tint = h.onStrong, modifier = Modifier.size(18.dp))
-                        Text("Create", color = h.onStrong, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                    }
+    Column(Modifier.fillMaxSize().background(Ink.Surface).nestedScroll(collapsing.connection)) {
+        PageTop(
+            onBack, Modifier.statusBarsPadding(), space, back = if (isNew) "Back, without creating the space" else "Back",
+            end = {
+                if (isNew) Pill(onClick = { create() }, background = h.strong, height = 44.dp, startPad = 16.dp, endPad = 18.dp) {
+                    Icon(AppIcons.Check, null, tint = h.onStrong, modifier = Modifier.size(18.dp))
+                    Text("Create", color = h.onStrong, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                 }
-            }
-            // the name and what the space has go up as the page scrolls; Back stays
-            Column(Modifier.collapsible(collapsing), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                BasicTextField(
-                    value = name,
-                    readOnly = !canEdit,
-                    onValueChange = {
-                        if (it.length <= SpaceNameMax || it.length < name.length) {
-                            name = it
-                            nameEdited = true
-                        }
-                    },
-                    singleLine = true,
-                    textStyle = TextStyle(color = h.title, fontSize = 36.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.3).sp),
-                    cursorBrush = SolidColor(h.title),
-                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
-                    keyboardActions = KeyboardActions(onDone = { focus.clearFocus() }),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .onFocusChanged { if (!it.isFocused) saveName() }
-                        .semantics { contentDescription = "Space name" },
-                    decorationBox = { inner ->
-                        Box {
-                            if (name.isEmpty()) Text("Space name", color = h.title.copy(alpha = 0.6f), fontSize = 36.sp, fontWeight = FontWeight.Bold)
-                            inner()
-                        }
-                    },
-                )
+            },
+        ) {
+            BasicTextField(
+                value = name,
+                readOnly = !canEdit,
+                onValueChange = {
+                    if (it.length <= SpaceNameMax || it.length < name.length) {
+                        name = it
+                        nameEdited = true
+                    }
+                },
+                singleLine = true,
+                textStyle = TextStyle(color = Ink.Text, fontSize = 26.sp, fontWeight = FontWeight.Bold),
+                cursorBrush = SolidColor(Ink.Text),
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { focus.clearFocus() }),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .onFocusChanged { if (!it.isFocused) saveName() }
+                    .semantics { contentDescription = "Space name" },
+                decorationBox = { inner ->
+                    Box {
+                        if (name.isEmpty()) Text("Space name", color = Ink.Faint, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+                        inner()
+                    }
+                },
+            )
+        }
+        Column(Modifier.padding(horizontal = 24.dp)) {
+            // what the space has goes up as the page scrolls; its name stays
+            Column(Modifier.collapsible(collapsing)) {
                 if (nameTaken) {
                     Text(
                         "“${name.trim()}” is already a space: pick another name",
-                        color = h.fg, fontSize = 14.sp, fontWeight = FontWeight.Bold,
+                        color = Ink.Danger, fontSize = 14.sp, fontWeight = FontWeight.Bold,
                         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                     )
                 } else if (isNew) {
-                    Text("A new space: name it, pick its colour, then Create.", color = h.fg.copy(alpha = 0.85f), fontSize = 14.sp)
+                    Text("A new space: name it, pick its colour, then Create.", color = Ink.Muted, fontSize = 14.sp)
                 } else {
                     Text(
-                        "$tasks open tasks · $notes " + (if (notes == 1) "note" else "notes") + " · ${projects.size} " + (if (projects.size == 1) "project" else "projects"),
-                        color = h.fg.copy(alpha = 0.85f), fontSize = 14.sp,
+                        "$tasks open tasks" + (if (notesAndTags) " · $notes " + (if (notes == 1) "note" else "notes") else "") + " · ${projects.size} " + (if (projects.size == 1) "project" else "projects"),
+                        color = Ink.Muted, fontSize = 14.sp,
                     )
                 }
             }
@@ -248,7 +246,6 @@ fun SpaceScreen(state: SpaceUiState, viewModel: SpaceViewModel, onBack: () -> Un
             Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                .pageSheet()
                 // outside the scroll: what can be seen ends at the keyboard, and the field being typed in comes into it
                 .imePadding()
                 .verticalScroll(rememberScrollState())
@@ -263,29 +260,36 @@ fun SpaceScreen(state: SpaceUiState, viewModel: SpaceViewModel, onBack: () -> Un
                     color = Ink.Muted, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.padding(horizontal = 4.dp),
                 )
             }
-            SectionTitle("Colour")
+            SectionTitle("Colour and shape")
             FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Palettes.forEachIndexed { i, p ->
                     val on = space.palette == i
+                    val other = state.paletteUsedBy(i)
                     Box(
                         Modifier
-                            .size(44.dp)
+                            .size(48.dp)
                             .clip(CircleShape)
-                            .background(p.main)
-                            .border(if (on) 3.dp else 0.dp, if (on) p.container else Color.Transparent, CircleShape)
                             .clickable(enabled = canEdit, role = Role.RadioButton) { act(SpaceAction.PaletteChanged(i)) }
-                            .semantics { contentDescription = if (on) "Colour ${i + 1}, selected" else "Colour ${i + 1}" },
+                            .semantics {
+                                contentDescription = "Colour ${i + 1}" + if (on) ", selected" else if (other != null) ", ${other.name} has it" else ""
+                            },
                         contentAlignment = Alignment.Center,
                     ) {
+                        // each colour with its shape: how the space is told on every page
+                        SpaceMark(space.copy(palette = i), 36.dp, Modifier.alpha(if (on || other == null) 1f else 0.25f))
                         if (on) Icon(AppIcons.CheckBold, null, tint = Color.White, modifier = Modifier.size(18.dp))
                     }
                 }
+            }
+            // two that were the same already, or came so with an account or a backup
+            state.paletteUsedBy(space.palette)?.takeIf { canEdit }?.let {
+                Text("${it.name} has the same: choose another to tell them apart.", color = Ink.Muted, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.padding(horizontal = 4.dp))
             }
 
             Spacer(Modifier.height(8.dp))
             SectionTitle("Prompt")
             Text(
-                "Tell Pallino what matters in ${(if (isNew) name else space.name).trim().ifEmpty { "this space" }}: what comes first and what can wait. Focus ranks this space's tasks with it, and Tidy reads it to tell which tasks belong here.",
+                "Tell Pallino what matters in ${(if (isNew) name else space.name).trim().ifEmpty { "this space" }}: what comes first and what can wait. Focus ranks this space's tasks with it.",
                 color = Ink.Muted, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.padding(horizontal = 4.dp),
             )
             OutlinedTextField(
@@ -348,7 +352,7 @@ fun SpaceScreen(state: SpaceUiState, viewModel: SpaceViewModel, onBack: () -> Un
             Spacer(Modifier.height(8.dp))
             SectionTitle("Projects")
             if (projects.isEmpty()) {
-                Text("Group tasks and notes of this space. A project has no subprojects.", color = Ink.Muted, fontSize = 14.sp, modifier = Modifier.padding(horizontal = 4.dp))
+                Text((if (notesAndTags) "Group tasks and notes of this space." else "Group the tasks of this space: # calls one up.") + " A project has no subprojects.", color = Ink.Muted, fontSize = 14.sp, modifier = Modifier.padding(horizontal = 4.dp))
             }
             projects.forEach { row ->
                 val p = row.project
@@ -369,7 +373,7 @@ fun SpaceScreen(state: SpaceUiState, viewModel: SpaceViewModel, onBack: () -> Un
                     }
                     Column(Modifier.weight(1f)) {
                         Text(p.name, color = Ink.Text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
-                        Text("$pt open tasks · $pn " + if (pn == 1) "note" else "notes", color = Ink.Muted, fontSize = 13.sp)
+                        Text("$pt open tasks" + if (notesAndTags) " · $pn " + (if (pn == 1) "note" else "notes") else "", color = Ink.Muted, fontSize = 13.sp)
                     }
                     RoundIconButton(AppIcons.Trash, "Delete project ${p.name}", { removing = p }, background = Color.Transparent, tint = Ink.Muted)
                 }
@@ -755,7 +759,7 @@ fun SpaceScreen(state: SpaceUiState, viewModel: SpaceViewModel, onBack: () -> Un
 
 @Composable
 private fun SectionTitle(text: String) {
-    Text(text, color = Ink.Text, fontSize = 14.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 4.dp))
+    Text(text, color = Ink.Text, fontSize = 17.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 4.dp))
 }
 
 @Composable

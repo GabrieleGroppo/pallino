@@ -11,7 +11,6 @@ import me.pallino.logic.extractTasks
 import me.pallino.logic.mergeNotes
 import me.pallino.logic.noteTags
 import me.pallino.logic.noteTitleFrom
-import me.pallino.logic.portableMarkdown
 import me.pallino.logic.stripProjects
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -72,7 +71,6 @@ class MarkdownCodeTest {
     @Test
     fun codeKeepsItsSpacesAndMarks() {
         assertEquals("Plan\n```\nx   = &y\n```", stripProjects("Plan &home\n```\nx   = &y\n```"))
-        assertEquals("a\n```\n==b== _c_\n```", portableMarkdown("==a==\n```\n==b== _c_\n```"))
     }
 
     @Test

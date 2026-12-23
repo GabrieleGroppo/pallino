@@ -1,8 +1,9 @@
 package me.pallino.ui
 
+import me.pallino.ui.pool.LocalPoolLine
+import me.pallino.ui.pool.PoolLineButton
 import me.pallino.ui.theme.*
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
@@ -189,6 +190,8 @@ fun BottomNav(
     /** A tap on the place shown: up to the start of the page, and from there out of the folder it is in. */
     onAgain: () -> Unit = {},
 ) {
+    // where there is the pool, its line is what is at the bottom of every page
+    LocalPoolLine.current?.let { return PoolLineButton(it, modifier) }
     // Phones: the tabs share the width, icon over label. Wider screens (tablets, foldables open): grouped in the
     // middle, icon beside label, as Material asks of the short bar.
     val wide = LocalConfiguration.current.screenWidthDp >= 600
@@ -222,20 +225,3 @@ fun BottomNav(
 
 /** The height of the navigation bar (Material 3's short bar), above the phone's own bar: the + goes above it. */
 val NavBarHeight = 64.dp
-
-/** The corners of [pageSheet]. */
-val PageSheetShape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp)
-
-/**
- * The page under a header (the list of Tasks, Notes, Focus, Timeline; a task; Profile): the page's colour with
- * rounded top corners and a fine light edge along them, which fades going down, so that it stands out from the
- * header in the dark theme too.
- */
-fun Modifier.pageSheet(): Modifier = this
-    .clip(PageSheetShape)
-    .background(Ink.Surface)
-    .border(
-        1.dp,
-        Brush.verticalGradient(0f to Ink.Handle.copy(alpha = if (Appearance.dark) 0.55f else 0.35f), 0.06f to Color.Transparent),
-        PageSheetShape,
-    )

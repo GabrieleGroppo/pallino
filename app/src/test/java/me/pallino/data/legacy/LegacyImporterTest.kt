@@ -175,7 +175,9 @@ class LegacyImporterTest {
         val old = Backup.read(text)
         assertEquals(demoSpaces().map { it.name to it.prompt }, old.spaces.map { it.name to it.prompt })
         assertEquals(demoProjects().map { it.id to it.name }, old.projects.map { it.id to it.name })
-        assertEquals(demoNotes().map { it.copy(space = old.spaces[0].id) }, old.notes.map { it.copy(space = old.spaces[0].id) })
+        // it was written when a note could highlight: its text is read as it is
+        assertTrue(old.notes.any { "==trade-offs==" in it.body })
+        assertEquals(demoNotes().map { it.copy(space = old.spaces[0].id) }, old.notes.map { it.copy(space = old.spaces[0].id, body = it.body.replace("==", "**")) })
         val byTitle = old.tasks.associateBy { it.title }
         demoTasks().forEach { t ->
             val m = byTitle.getValue(t.title)

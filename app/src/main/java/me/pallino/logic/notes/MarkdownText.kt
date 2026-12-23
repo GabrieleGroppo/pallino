@@ -1,8 +1,8 @@
 package me.pallino.logic.notes
 
 /**
- * One text as the Markdown parser reads it, worked out once and only as far as it is asked: its lines, its code blocks
- * and formulas, the lines they take, its link definitions, its prose, its blocks (the Markino.parse of
+ * One text as the Markdown parser reads it, worked out once and only as far as it is asked: its lines, its code blocks,
+ * the lines they take, its link definitions, its prose, its blocks (the Markino.parse of
  * docs/BACKLOG.md). [parseBlocks], [proseOnly], [fencedLines], [noteReferences], [structuredLines] and [NoteStats] read
  * it, so saving a note (its preview, tags, to-dos, title) or opening one splits and searches its text once, not once
  * for each of them.
@@ -16,10 +16,10 @@ internal class MarkdownText private constructor(val text: String) {
     private val closedFences: List<Fence> by lazy { fencesIn(lines) }
     private val openFences: List<Fence> by lazy { fencesIn(lines, openEnded = true) }
 
-    /** The code blocks and formulas; with [openEnded], one still being written runs to the end. */
+    /** The code blocks; with [openEnded], one still being written runs to the end. */
     fun fences(openEnded: Boolean = false): List<Fence> = if (openEnded) openFences else closedFences
 
-    /** Which lines are in a closed code block or formula, their fences too. */
+    /** Which lines are in a closed code block, their fences too. */
     val fenced: BooleanArray by lazy { fencedMask(lines, closedFences) }
 
     private val closedLineSet: Set<Int> by lazy { lineSet(closedFences) }

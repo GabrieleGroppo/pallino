@@ -1,8 +1,6 @@
 package me.pallino.ui
 
 import me.pallino.data.TestData
-import me.pallino.data.demoData
-import me.pallino.data.editor
 import me.pallino.data.sid
 import me.pallino.data.SpaceId
 import me.pallino.data.NoteId
@@ -11,7 +9,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
-import me.pallino.data.DataEditor
 import me.pallino.data.Note
 import me.pallino.data.NoteType
 import org.junit.Assert.*
@@ -57,34 +54,6 @@ class NoteTemplateScreenTest {
         assertFalse(templates)
     }
 
-    @Test fun savingAnExistingNoteFromItsMenuMakesATemplate() {
-        val data = TestData()
-        val note = data.store.addNote(Note(NoteId(""), sid(0), "Meeting", markdown))
-        val toaster = Toaster()
-        rule.setContent { NoteDetailScreen(data, note.id, toaster, onBack = {}) }
-        rule.onNodeWithContentDescription("More: export, delete").performClick()
-        rule.onNodeWithText("Save as template").performClick()
-        val template = data.store.notes.single { it.isTemplate }
-        assertEquals(note.body, template.body)
-        assertEquals(note, data.store.note(note.id))
-        assertEquals("Template saved", toaster.message)
-    }
-
-    /**
-     * A note has no title over its text: its name (a template's @shortcut) is changed from its menu. The dialog itself
-     * isn't opened here, as a text field in a dialog never lets Robolectric's Compose be idle; renaming is tested in
-     * NoteViewModelTest.
-     */
-    @Test fun theNameIsChangedFromTheMenu() {
-        val data = TestData()
-        val template = data.store.addNote(Note(NoteId(""), sid(0), "Meeting", markdown, type = NoteType.Template))
-        rule.setContent { NoteDetailScreen(data, template.id, Toaster(), onBack = {}) }
-        rule.onAllNodesWithText("Meeting").assertCountEquals(0)
-        rule.onNodeWithText("Type @meeting in a note", substring = true).assertExists()
-        rule.onNodeWithContentDescription("More: export, delete").performClick()
-        rule.onNodeWithText("Rename").assertExists()
-    }
-
     @Test fun aNewTemplateCanBeEditedUsedAndFilledWithoutChangingTheOriginal() {
         val data = TestData()
         val template = data.store.addNote(Note(NoteId(""), sid(0), "Meeting", "", type = NoteType.Template))
@@ -93,13 +62,14 @@ class NoteTemplateScreenTest {
             NoteDetailScreen(data, noteId, Toaster(), onBack = {}, initialEditing = true,
                 onUseTemplate = { id -> noteId = data.store.useTemplate(id)!!.id })
         }
-        rule.onNodeWithContentDescription("Template Markdown").performTextReplacement(markdown)
+        rule.onNodeWithContentDescription("Note").performTextReplacement(markdown)
         rule.lockNote()
         rule.onNodeWithText("Agenda").assertExists()
-        rule.onAllNodesWithText("Extract tasks").assertCountEquals(0)
-        rule.onAllNodesWithContentDescription("Archive").assertCountEquals(0)
-        rule.onNodeWithText("Use template").performClick()
-        rule.onNodeWithContentDescription("Note Markdown").performTextReplacement("## Decisions\nThe proposal was approved.")
+        rule.onNodeWithContentDescription("More").performClick()
+        rule.onAllNodesWithText("Find tasks in it").assertCountEquals(0)
+        rule.onAllNodesWithText("Archive").assertCountEquals(0)
+        rule.onNodeWithText("New note from it").performClick()
+        rule.onNodeWithContentDescription("Note").performTextReplacement("## Decisions\nThe proposal was approved.")
         rule.lockNote()
         rule.onNodeWithText("Decisions").assertExists()
         assertEquals(markdown, data.store.note(template.id)!!.body)
@@ -116,9 +86,8 @@ class NoteTemplateScreenTest {
         val toaster = Toaster()
         var wentBack = false
         rule.setContent { NoteDetailScreen(data, template.id, toaster, onBack = { wentBack = true }) }
-        rule.onNodeWithContentDescription("More: export, delete").performClick()
-        rule.onNodeWithText("Delete template").performClick()
-        rule.onNodeWithText("Delete", substring = false).performClick()
+        rule.onNodeWithContentDescription("More").performClick()
+        rule.onNodeWithText("Delete").performClick()
         assertTrue(wentBack)
         assertNull(data.store.note(template.id))
         assertEquals(note, data.store.note(note.id))

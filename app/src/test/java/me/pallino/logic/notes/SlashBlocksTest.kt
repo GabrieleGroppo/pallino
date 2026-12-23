@@ -23,7 +23,7 @@ class SlashBlocksTest {
     @Test
     fun itFindsByLabelThenByOtherNamesInItalianToo() {
         assertEquals(SlashBlock.entries.toList(), found(""))
-        assertEquals(listOf(SlashBlock.Table), found("tabella"))
+        assertEquals(listOf(SlashBlock.Code), found("codice"))
         assertEquals(SlashBlock.H1, found("h1").single())
         assertEquals(SlashBlock.Todo, found("todo").first())
         assertEquals(SlashBlock.Quote, found("citàzione").single())

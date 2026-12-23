@@ -1,7 +1,6 @@
 package me.pallino
 
 import me.pallino.data.capture.CaptureDraftRepository
-import me.pallino.data.focus.PomodoroRepository
 import java.time.Clock
 import me.pallino.logic.notes.ExtractNoteTasks
 import me.pallino.logic.notes.ReadPhotoText
@@ -82,10 +81,6 @@ class AppContainer(
     blobScheduler: me.pallino.data.blobs.BlobScheduler? = null,
     /** The API keys of the Pallino Cloud account; none in tests that don't need them. */
     val keys: me.pallino.data.keys.ApiKeyRepository? = null,
-    /** The pomodoro going on this phone (Focus → the tomato); none in tests that don't need it. */
-    val pomodoro: PomodoroRepository? = null,
-    /** Draws the notes' Mermaid diagrams; none in tests that don't need it (diagrams show as their code). */
-    val diagrams: me.pallino.data.diagrams.DiagramRenderer? = null,
     /** The phone's calendars, whose events Timeline shows; none in tests that don't need them. */
     val calendars: me.pallino.data.calendar.CalendarRepository? = null,
 ) {

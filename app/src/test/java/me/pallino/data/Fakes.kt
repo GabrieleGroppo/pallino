@@ -226,6 +226,7 @@ class FakeSettingsRepository(search: SearchPreferences = SearchPreferences()) : 
     val tasksPreferences = MutableStateFlow(me.pallino.data.settings.TasksPreferences())
     override fun observeTasksPreferences() = tasksPreferences
     override suspend fun setTaskFilters(filters: me.pallino.logic.TaskFilters) { tasksPreferences.value = tasksPreferences.value.copy(filters = filters) }
+    override suspend fun setTaskGrouping(grouping: me.pallino.data.settings.TaskGrouping) { tasksPreferences.value = tasksPreferences.value.copy(grouping = grouping) }
     override suspend fun setTimelineShowAll(enabled: Boolean) {
         tasksPreferences.value = tasksPreferences.value.copy(timelineShowAll = enabled)
     }
@@ -244,6 +245,9 @@ class FakeSettingsRepository(search: SearchPreferences = SearchPreferences()) : 
     }
     override suspend fun setNoteFilters(filters: me.pallino.logic.NoteFilters) { notesPreferences.value = notesPreferences.value.copy(filters = filters) }
     override suspend fun setNotesLayout(layout: me.pallino.data.settings.NotesLayout) { notesPreferences.value = notesPreferences.value.copy(layout = layout) }
+    override suspend fun updateSavedTaskFilters(
+        change: (me.pallino.data.settings.SavedTaskFilters) -> me.pallino.data.settings.SavedTaskFilters,
+    ) { tasksPreferences.value = tasksPreferences.value.let { it.copy(savedFilters = change(it.savedFilters)) } }
     override suspend fun updateSavedNoteFilters(
         change: (me.pallino.data.settings.SavedNoteFilters) -> me.pallino.data.settings.SavedNoteFilters,
     ) { notesPreferences.value = notesPreferences.value.let { it.copy(savedFilters = change(it.savedFilters)) } }

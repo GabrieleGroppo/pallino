@@ -6,6 +6,8 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
@@ -15,12 +17,15 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextInputSelection
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.text.TextRange
 import me.pallino.data.Note
 import me.pallino.data.NoteId
 import me.pallino.data.TestData
 import me.pallino.ui.NoteDetailScreen
 import me.pallino.ui.Toaster
+import me.pallino.ui.lockNote
 import me.pallino.ui.startWriting
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -38,29 +43,79 @@ class NotePageScreenTest {
 
     private val picture = "![Sea](img/${"ab".repeat(32)}.webp)"
 
-    private fun written() = rule.onNodeWithContentDescription("Note Markdown").fetchSemanticsNode().config[SemanticsProperties.InputText].text
+    private fun written() = rule.onNodeWithContentDescription("Note").fetchSemanticsNode().config[SemanticsProperties.InputText].text
 
-    private fun open(body: String) {
-        val data = TestData()
-        val note = data.store.addNote(Note(NoteId.new(), data.store.spaces.first().id, "Trip", body))
-        rule.setContent { NoteDetailScreen(data, note.id, Toaster(), onBack = {}) }
+    private val data = TestData()
+    private var wentBack = false
+
+    private fun open(body: String, title: String = "Trip"): NoteId {
+        val note = data.store.addNote(Note(NoteId.new(), data.store.spaces.first().id, title, body))
+        rule.setContent { NoteDetailScreen(data, note.id, Toaster(), onBack = { wentBack = true }) }
         rule.waitForIdle()
+        return note.id
     }
 
-    @Test fun nothingIsUnderTheTextAndTheMenuHasTheAi() {
-        open("Buy milk")
-        rule.onAllNodesWithContentDescription("AI: extract tasks, merge").assertCountEquals(0)
-        rule.onAllNodesWithContentDescription("Formatting").assertCountEquals(0)
-        rule.onNodeWithContentDescription("Project: ", substring = true).assertIsDisplayed()
-        rule.onNodeWithContentDescription("More: export, delete").performClick()
-        rule.onNodeWithText("Extract tasks").performScrollTo().assertIsDisplayed()
-        rule.onNodeWithText("No similar notes").performScrollTo().assertIsDisplayed()
+    @Test fun overTheTextThereAreOnlyItsProjectsItsLockAndAShortMenu() {
+        open("Buy milk\n\n- one\n- two")
+        listOf("Formatting", "AI: extract tasks, merge", "Bold").forEach { rule.onAllNodesWithContentDescription(it).assertCountEquals(0) }
+        // its name isn't on its page: it is what a list calls it
+        rule.onAllNodesWithText("Trip").assertCountEquals(0)
+        rule.onNodeWithContentDescription("Projects: none", substring = true).assertIsDisplayed()
+        rule.onNodeWithContentDescription("More").performClick()
+        listOf("Order the lists", "Find tasks in it", "Share", "Print or PDF", "Archive", "Delete").forEach { rule.onNodeWithText(it).assertExists() }
+        listOf("Rename", "Undo", "Add a picture", "Merge", "Save as template").forEach { rule.onAllNodesWithText(it, substring = true).assertCountEquals(0) }
+        rule.onAllNodesWithText("allino", substring = true).assertCountEquals(0)
+        rule.onNodeWithText("Delete").performClick()
+        assertTrue(wentBack)
+    }
+
+    @Test fun aNoteIsPutInMoreThanOneProject() {
+        val space = data.store.spaces.first().id
+        val names = listOf("Alpha", "Beta").map { data.store.addProject(space, it).name }
+        val id = open("Buy milk")
+        rule.onNodeWithContentDescription("Projects: none", substring = true).performClick()
+        names.forEach { rule.onNodeWithText("#$it").performClick() }
+        rule.onNodeWithContentDescription("Projects: #Alpha, #Beta", substring = true).assertExists()
+        assertEquals("Buy milk", data.store.note(id)!!.body)
+        // the menu is still there: one more tap takes it off
+        rule.onNode(hasText("#Alpha") and hasClickAction()).performClick()
+        rule.onNodeWithContentDescription("Projects: #Beta", substring = true).assertExists()
+    }
+
+    @Test fun lockedItIsReadAndItsBoxesAreStillTicked() {
+        val id = open("Shopping\n\n- [ ] milk")
+        rule.lockNote()
+        rule.onAllNodesWithContentDescription("Note").assertCountEquals(0)
+        rule.onNodeWithContentDescription("More").performClick()
+        rule.onAllNodesWithText("Order the lists").assertCountEquals(0)
+        rule.onNodeWithText("Find tasks in it").assertExists()
+        assertEquals("Shopping\n\n- [ ] milk", data.store.note(id)!!.body)
+    }
+
+    @Test fun anItemOfAListIsMovedInTheText() {
+        open("Shopping\n\n- milk\n- bread\n- eggs")
+        val field = rule.onNodeWithContentDescription("Note")
+        // TalkBack's way, where the cursor is; the finger's is on the item's mark
+        rule.startWriting()
+        field.performTextInputSelection(TextRange(written().indexOf("eggs") + 1))
+        fun act(name: String) = field.fetchSemanticsNode().config[SemanticsActions.CustomActions].single { it.label == name }.action()
+        rule.runOnIdle { act("Move the list item up") }
+        assertEquals("Shopping\n\n- milk\n- eggs\n- bread", written())
+        rule.runOnIdle { act("Move the list item up") }
+        assertEquals("Shopping\n\n- eggs\n- milk\n- bread", written())
+        rule.runOnIdle { act("Move the list item down") }
+        assertEquals("Shopping\n\n- milk\n- eggs\n- bread", written())
+    }
+
+    @Test fun theNoteOfADayHasItsDateOverIt() {
+        open("A quiet one.", title = "2020-02-29")
+        rule.onNodeWithText("Saturday 29 February 2020").assertIsDisplayed()
     }
 
     @Test fun aPictureTappedIsMadeNarrowerAndDeletedWithUndo() {
         open("$picture\n\nwords")
         rule.onAllNodesWithContentDescription("Picture").assertCountEquals(0)
-        rule.onNodeWithContentDescription("Note Markdown").performTouchInput { click(Offset(centerX, 200f)) }
+        rule.onNodeWithContentDescription("Note").performTouchInput { click(Offset(centerX, 200f)) }
         rule.onNodeWithContentDescription("Narrower").performClick()
         assertEquals("$picture <!-- pallino: width=95% -->\n\nwords", written())
         // TalkBack's slider
@@ -75,7 +130,7 @@ class NotePageScreenTest {
 
     @Test fun aHandleDraggedMakesThePictureNarrower() {
         open("$picture\n\nwords")
-        val field = rule.onNodeWithContentDescription("Note Markdown")
+        val field = rule.onNodeWithContentDescription("Note")
         field.performTouchInput { click(Offset(centerX, 200f)) }
         val box = rule.onNodeWithContentDescription("Picture width", useUnmergedTree = true).fetchSemanticsNode()
         // a touch counts from the part of the field in sight (the page may be scrolled), the picture is whole
@@ -92,11 +147,12 @@ class NotePageScreenTest {
         assertTrue("$width", width in 48..52)
     }
 
-    @Test fun aSlashOffersTheBlocks() {
+    @Config(qualifiers = "w400dp-h900dp-qwerty")
+    @Test fun aSlashOffersTheBlocksWhereThereAreKeys() {
         open("")
         rule.startWriting()
-        rule.onNodeWithContentDescription("Note Markdown").performClick()
-        rule.onNodeWithContentDescription("Note Markdown").performTextInput("/titolo 2")
+        rule.onNodeWithContentDescription("Note").performClick()
+        rule.onNodeWithContentDescription("Note").performTextInput("/titolo 2")
         rule.onAllNodesWithText("Heading 1").assertCountEquals(0)
         rule.onNodeWithText("Heading 2").performClick()
         assertEquals("## ", written())

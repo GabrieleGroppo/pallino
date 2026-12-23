@@ -1,5 +1,6 @@
 package me.pallino.ui.workspace
 
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -64,6 +65,8 @@ import me.pallino.ui.AppIcons
 import me.pallino.ui.ProfilePhotoImage
 import me.pallino.ui.RoundIconButton
 import me.pallino.ui.menu.SideMenuUiState
+import me.pallino.ui.pool.LocalPoolLine
+import me.pallino.ui.pool.PageTitle
 import me.pallino.ui.projects.ProjectIcons
 import me.pallino.ui.spaces.SpaceShapes
 import me.pallino.ui.theme.CodeFamily
@@ -94,6 +97,12 @@ class Workspace(
  */
 @Composable
 fun PathBar(workspace: Workspace, crumbs: List<Crumb>, modifier: Modifier = Modifier) {
+    // where the pool is there is no path to follow: the page's name, and Back
+    if (LocalPoolLine.current != null && crumbs.isNotEmpty()) {
+        val back = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
+        val up = crumbs.getOrNull(crumbs.size - 2)?.target
+        return PageTitle(crumbs.last().label.replaceFirstChar(Char::uppercase), { if (up != null) workspace.onGo(up) else back?.onBackPressed() }, modifier.statusBarsPadding(), crumbs.last().space)
+    }
     var going by rememberSaveable { mutableStateOf(false) }
     val c = WorkspaceInk.path(crumbs.firstNotNullOfOrNull { it.space })
     PathFrame(
@@ -242,13 +251,13 @@ internal fun PlaceTile(place: PathTarget, size: Dp = PlaceTile) {
 
 /** The user's photo, or their initials: Profile, from Home. */
 @Composable
-fun ProfileButton(initials: String, onClick: () -> Unit) {
+fun ProfileButton(initials: String, onClick: () -> Unit, description: String = "Profile", action: String = "Open Profile") {
     Box(
         Modifier
             .size(48.dp)
             .clip(CircleShape)
-            .clickable(role = Role.Button, onClickLabel = "Open Profile", onClick = onClick)
-            .semantics { contentDescription = "Profile" },
+            .clickable(role = Role.Button, onClickLabel = action, onClick = onClick)
+            .semantics { contentDescription = description },
         contentAlignment = Alignment.Center,
     ) {
         Box(Modifier.size(38.dp).background(Ink.NeutralContainer, CircleShape), contentAlignment = Alignment.Center) {
@@ -392,8 +401,8 @@ private fun lookOf(t: PathTarget): Pair<ImageVector, Color> = when (t) {
     PathTarget.Home -> AppIcons.Home to WorkspaceInk.HomeFolder
     PathTarget.Spaces -> AppIcons.Layers to WorkspaceInk.SpacesFolder
     PathTarget.Profile -> AppIcons.Person to WorkspaceInk.ProfileFolder
-    PathTarget.Pomodoro -> AppIcons.TomatoOutline to WorkspaceInk.PomodoroFolder
     PathTarget.Search -> AppIcons.Search to WorkspaceInk.SearchFolder
+    PathTarget.Connections -> AppIcons.Plug to WorkspaceInk.ConnectionsFolder
     PathTarget.About -> AppIcons.Info to WorkspaceInk.AboutFolder
     is PathTarget.Overview -> when (t.section) {
         WorkspaceSection.Tasks -> AppIcons.ListCheck to WorkspaceInk.TasksFolder

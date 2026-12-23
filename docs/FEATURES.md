@@ -3,6 +3,10 @@
 La guida completa delle funzioni dell'app Android, schermata per schermata. Il [README](../README.md) ne è il riassunto;
 cosa manca è in [BACKLOG.md](BACKLOG.md) e [BETA.md](BETA.md).
 
+> Dalla 0.31 l'app si apre su **una lista e una riga**, al posto di Home, Tasks, Search e Add, con la Timeline a sinistra e
+> le note a destra: è descritta in [POOL.md](POOL.md), che vale dove dice altro da qui sotto. Di Home, Add, dei quick
+> toggles, dei pallini degli spazi e di Tidy qui resta com'erano, finché il loro codice c'è.
+
 
 **Capture**
 - Campo task con riconoscimento del linguaggio naturale (in inglese e in italiano):
@@ -63,17 +67,14 @@ cosa manca è in [BACKLOG.md](BACKLOG.md) e [BETA.md](BETA.md).
   `- elenco` (o `+`), `1. elenco` (o `1)`), sotto-elementi fino a tre livelli in anteprima, `- [ ] to-do`, `> citazione`
   (con una barra a sinistra; le righe di seguito sono una citazione sola, anche quelle di testo subito sotto senza `>`;
   `>>` va più dentro, con una barra sua; Invio
-  continua con `> `, Invio su un `> ` vuoto la chiude), callout come su GitHub e Obsidian: `> [!NOTE]` (o `[!TIP]`,
-  `[!WARNING]`, `[!info]`, qualsiasi tipo) sulla prima riga fa un riquadro con quel titolo, o con quello scritto dopo
-  (`> [!TIP] Porta l'acqua`); `[!TIP]-` è chiuso e `[!TIP]+` aperto, un tocco sul titolo lo apre e chiude,
+  continua con `> `, Invio su un `> ` vuoto la chiude),
   `---` (o `***`, `___`) per una linea,
-  `**grassetto**` (o `__grassetto__`), `*corsivo*`, `***entrambi***`, `_sottolineato_` (altrove `_x_` è corsivo: l'export
-  Markdown lo toglie), `~~barrato~~`, `==evidenziato==`, `` `codice` `` (scritto com'è), `\*` per un simbolo che resta
+  `**grassetto**` (o `__grassetto__`), `*corsivo*` (o `_corsivo_`), `***entrambi***`, `` `codice` `` (scritto com'è), `\*` per un simbolo che resta
   tale (`\#1` non è un tag), e `#tag` ovunque nel testo (filtrabili in Notes). Gli stili vanno uno dentro l'altro.
   Blocchi di codice tra ```` ``` ```` (o `~~~`), con la lingua dopo i primi: in anteprima com'è scritto, in un riquadro
   che scorre di lato e si copia tenendo premuto; nella scheda le prime tre righe. Quello che c'è dentro non conta come
   tag, to-do, titolo o task, e Invio non continua le liste. Un blocco non ancora chiuso resta testo.
-- **Liste in una nota**: scrivendo in Live, accanto a ogni elenco con almeno due elementi o un to-do c'è una piccola
+- **Liste in una nota** (*Order the lists* nel menu **⋯**, o dalla lista stessa): scrivendo, accanto a ogni elenco con almeno due elementi o un to-do c'è una piccola
   pillola a destra, sempre sulla prima riga della lista, così scrivendo non si sposta: per i to-do dice quanti sono
   spuntati ("2/5", piena quando lo sono tutti), altrimenti è una maniglia. Un tocco apre la lista nel pannello che scende
   dall'alto, come una tabella: un elemento per riga, da spuntare e da spostare con la sua maniglia (con TalkBack *Move
@@ -82,33 +83,17 @@ cosa manca è in [BACKLOG.md](BACKLOG.md) e [BETA.md](BETA.md).
   to-do spuntato, ovunque lo si spunti (nel testo, col lucchetto, nel pannello), scende in fondo con i suoi
   sotto-elementi, dopo quelli ancora da fare e prima di quelli già spuntati (un sotto-elemento dentro il suo gruppo); tolta
   la spunta, torna ultimo tra quelli da fare. La lista lo ricorda in una riga sopra di sé, un commento
-  (`<!-- pallino: done-last -->`, `DONE_LAST` in `logic/notes/NoteLists.kt`), che non si vede: in Live sparisce col suo a
-  capo (scritta com'è solo sulla riga del cursore, o in Markdown) e a dirlo è una freccia ↓ sul pulsante della lista;
+  (`<!-- pallino: done-last -->`, `DONE_LAST` in `logic/notes/NoteLists.kt`), che non si vede: sparisce col suo a
+  capo (scritta com'è solo sulla riga del cursore) e a dirlo è una freccia ↓ sul pulsante della lista;
   l'anteprima, le altre app e le versioni precedenti non la mostrano e lasciano la lista com'è. Backspace all'inizio del
   primo elemento, o Canc alla fine della riga sopra, uniscono le due righe che si vedono e la riga nascosta va con loro.
   Spegnere l'interruttore toglie la riga. Chiuso il pannello (la spunta, Indietro, un tocco sotto), la lista torna nel
   testo com'è, un solo passo di *Undo*. Un elenco è fatto di righe di elementi una dopo l'altra (con le righe rientrate
   che continuano un elemento); una riga vuota, un paragrafo o un blocco di codice lo chiudono (`logic/notes/NoteLists.kt`).
-  Tabelle come su GitHub: `| A | B |`, sotto `|---|--:|` (`:-:` al centro, `--:` a destra), poi le righe; in anteprima
-  l'intestazione in grassetto su una fascia sua, una linea tra le righe, celle con stili e link; una tabella stretta
-  prende la larghezza della pagina, una larga scorre di lato. Nella scheda le prime righe.
+  Tabelle, formule (`$…$`), diagrammi Mermaid, callout, sottolineato, `~~barrato~~` ed `==evidenziato==` non si disegnano
+  più (0.31): il testo resta com'è scritto, e il web li disegna ancora.
   Le note a piè di pagina non ci sono: `[^1]` e `[^1]: …` restano come sono scritti. Link per riferimento: `[parole][id]`,
   `[id][]` o `[id]`, con `[id]: https://…` su una riga (che in anteprima non si vede).
-  Formule come in LaTeX: `$x^2$` nel testo, `$$ x^2 $$` da solo su una riga o tra due righe `$$` per un blocco al centro,
-  che scorre di lato se è lungo (quelle in linea più larghe della pagina si tagliano al bordo). Funzionano anche in
-  tabelle, citazioni e schede. I prezzi restano testo: il `$` che apre non ha spazi dopo né lettere o cifre prima, quello
-  che chiude non ha spazi prima né lettere o cifre dopo (`da $5 a $10`, `US$5`, `$HOME/$USER`); `\$` è sempre un dollaro,
-  e serve quando sulla stessa riga capita `$10 e 5$`. Quello che c'è dentro non conta come tag, to-do, titolo o task, un
-  blocco non chiuso resta testo e una formula che non si può disegnare si vede com'è scritta. Tutto quello che c'è tra
-  due righe `$$` è formula, anche finché è vuoto; mentre la si scrive sta su uno sfondo, `$$` compresi, e quando il cursore
-  esce al suo posto c'è la formula disegnata.
-  **Diagrammi** come su GitHub e Obsidian: un blocco ```` ```mermaid ```` (flowchart, sequence, class, state, ER,
-  gantt, pie, mindmap e gli altri tipi di [Mermaid](https://mermaid.js.org)) in anteprima è il diagramma, nei colori
-  dello spazio, al centro della pagina; un tocco lo apre a schermo intero, dove si ingrandisce. Lo disegna Mermaid
-  11.17.2 dentro l'app, senza rete; una volta disegnato resta nella cache e la nota lo mostra subito. Nella scheda se
-  ne vede la miniatura, nel PDF di **Print or save as PDF** è in bianco e nero. Il testo resta com'è scritto (export,
-  sync, ricerca), e dentro non ci sono tag, to-do né task. Un diagramma con un errore si vede come codice, con l'errore
-  sotto; oltre 20.000 caratteri resta codice.
   Link `[testo](https://…)`, `<https://…>` e indirizzi scritti così come sono (`https://…`, `www.…`): in anteprima si
   aprono con un tocco; incollando un indirizzo su parole selezionate diventano `[parole](indirizzo)`. Dentro un link o
   un indirizzo `#` e `&` non sono tag né progetti.
@@ -140,23 +125,18 @@ cosa manca è in [BACKLOG.md](BACKLOG.md) e [BETA.md](BETA.md).
   di lista non vuoto
   la riga successiva riparte con lo stesso prefisso; su un elemento vuoto la lista si chiude. Gli elenchi numerati si
   rinumerano da soli quando un elemento si aggiunge, si sposta o si toglie.
-  **`/`** all'inizio di una riga o dopo uno spazio apre l'elenco dei blocchi (titoli, elenchi, to-do, citazione, callout,
-  tabella, codice, formula, linea, immagine, data), che si filtra scrivendo; in codice e formule `/` è solo `/`.
+  **`/`** all'inizio di una riga o dopo uno spazio, con una tastiera vera, apre l'elenco dei blocchi (titoli, elenchi, to-do,
+  citazione, codice, linea, immagine, data), che si filtra scrivendo; nel codice `/` è solo `/`.
   Una nota non ha titolo sopra il testo: è il suo testo (vedi **Notes**). Scrivendo una nota, sopra la tastiera c'è la
-  **barra della formattazione**, la stessa del web, con **Preview** alla sua fine: il titolo (*Heading 1–3*, *Text*),
-  gli elenchi (puntato, numerato, to-do, *Further in* e *Further out* di due spazi), grassetto e corsivo,
-  evidenziato/sottolineato/barrato/codice, link, **Picture**, il testo da una foto e **⋯** con tabella, citazione,
-  callout, blocco di codice, formula, linea, le task, *Undo* e *Redo*. Scrive il Markdown che si scriverebbe a mano (nei menu
-  c'è accanto, ma non le scorciatoie da tastiera del web): sulle parole selezionate o su quella del cursore, e di
+  **barra della formattazione**: il titolo (*Heading 1–3*, *Text*), gli elenchi (puntato, numerato, to-do, *Further in* e
+  *Further out* di due spazi), grassetto, corsivo, codice, link, **Picture**, il testo da una foto e **⋯** con citazione,
+  linea, blocco di codice, le task, la data, *Undo* e *Redo*. Scrive il Markdown che si scriverebbe a mano (nei menu
+  c'è accanto): sulle parole selezionate o su quella del cursore, e di
   nuovo lo toglie; il titolo e gli elenchi valgono per tutte le righe selezionate. Si accende quello in cui è il
   cursore. La tastiera resta aperta, anche con un menu aperto (Indietro lo chiude), e la barra scorre di lato quando
-  non ci sta. *Undo* torna indietro di una pausa di scrittura o di un comando, finché si scrive la nota. Una lista
-  tiene la sua riga di spunte e rientri, con **Preview** che galleggia sulla pagina. Dal menu **⋯** di una nota, **Print or save as PDF** apre la stampa di sistema, dove
-  "Salva come PDF" fa un PDF della nota con le sue immagini (le formule vi compaiono come LaTeX). In **Notes**, il
-  menu **⋯** in alto (con Templates e Archive) ha **Import notes**, che aggiunge le note di un `.md`, di un `.pallino` o di uno zip (con le
-  immagini) allo space mostrato.
-- **Preview** è un pulsante flottante sopra quello di invio, come Edit ↔ Preview nella pagina della nota: compare
-  quando c'è qualcosa di scritto e, acceso, diventa **Edit** per tornare a scrivere.
+  non ci sta. *Undo* torna indietro di una pausa di scrittura o di un comando, finché si scrive la nota. Dal menu **⋯** di
+  una nota, **Print or PDF** apre la stampa di sistema, dove "Salva come PDF" fa un PDF della nota con le sue immagini.
+  **Import** nel Profilo aggiunge le note di un `.md`, di un `.pallino` o di uno zip (con le immagini).
 - **Project** è una tile sotto il testo e nella riga sopra la tastiera. I menu aperti dalla
   riga non chiudono la tastiera.
 - **Shortcuts**: accanto a Project, una tile per ogni scorciatoia che si scrive. In fondo alla pagina si vede
@@ -229,18 +209,6 @@ Profilo → *Focus and Timeline* → **Tasks assigned to others** le fa vedere d
 come prima); in uno spazio che un altro account condivide con te restano fuori comunque. Tasks e Search le mostrano
 sempre, con i loro filtri.
 
-**Pomodoro** (il pomodoro in alto a destra in Focus): un timer per lavorare a blocchi. Toccandolo si apre la sua
-pagina, con un anello che si svuota col tempo che resta; sotto, la durata del **Focus** (a passi di 5 minuti, da 5 a
-180; 25 se non la cambi) e della **Break** (a passi di 1 minuto, da 1 a 60; 5 se non la cambi), che si cambiano con − e
-+ quando nessun pomodoro è in corso. *Start* fa partire il focus; finito il focus parte da sola la pausa, finita la
-pausa il pomodoro è concluso e la pagina è pronta per il prossimo. Mentre è in corso: **Pause**/*Resume*, **Skip**
-(durante il focus fa partire subito la pausa, durante la pausa chiude il pomodoro) e **Stop**. Va avanti anche ad app
-chiusa: una notifica (canale *Pomodoro*) suona alla fine del focus ("Time for a break", con il conto alla rovescia della
-pausa) e alla fine della pausa ("Break over"); toccandola si apre la pagina del pomodoro. Come i promemoria, suona al
-minuto con gli allarmi esatti; senza, o con le notifiche spente, la pagina lo dice e *Allow* apre l'impostazione. Mentre
-un pomodoro è in corso, il pomodoro in Focus mostra il tempo che resta. Le durate sono preferenze (vanno nei backup); il
-pomodoro in corso resta sul telefono (non va nei backup né in Pallino Cloud).
-
 **Timeline** (sperimentale) mostra la giornata di tutti gli spazi, qualunque cartella sia aperta in Tasks e Notes.
 In alto **Anytime**: le task del giorno senza ora e, oggi, quelle rimaste indietro (*Overdue*, con il loro giorno) e quelle
 senza giorno la cui scadenza è oggi o è passata; prima le rimaste indietro, poi le scadenze, poi le altre per priorità,
@@ -286,7 +254,7 @@ del genitore, con un'importanza vicina alla sua. Le to-do delle note non diventa
 
 **Note ↔ task** (collegamento a senso unico): ogni nota ha un UUID e una task può appartenere a una
 nota. Dalla pagina della task: *Attach to a note* (elenco delle note dello spazio), *Change*, *Remove*.
-Dalla nota, nel menu **⋯**: **Extract tasks** mostra proposte selezionabili e modificabili prima di creare qualsiasi task.
+Dalla nota, nel menu **⋯**: **Find tasks in it** (*Extract tasks* qui sotto) mostra proposte selezionabili e modificabili prima di creare qualsiasi task.
 In **Profile → AI** una sola scelta vale per tutto ciò che fa l'AI (Extract, Tidy, il testo delle foto): **Off**
 (predefinita: Extract usa le regole, cioè to-do aperte, righe con data/priorità, elementi aperti delle liste; Tidy non
 c'è; le foto si leggono sul telefono), **Local** (sul telefono, con il modello scelto) o **Cloud** (Google AI Studio o
@@ -386,17 +354,7 @@ fallisce; gli emulatori usano CPU per evitare problemi dei driver grafici virtua
 nativamente, senza sequenze di bitmap né ricomposizione Compose a ogni fotogramma. L'animazione si ferma
 quando termina l'attesa o l'app passa in secondo piano e rispetta la disattivazione delle animazioni di Android.
 Qualità, memoria e tempi dei due modelli sul Pixel 10a restano da misurare su hardware reale.
-La voce **N tasks** del menu **⋯** apre Tasks filtrata sulla nota. Le to-do della nota restano testo: non si
-sincronizzano con le task.
-
-**Note simili e unione**: nella pagina della nota, il menu **⋯** (con *Extract tasks*) ha *Merge…* con quante sono
-le note dello stesso spazio che si somigliano (coseno tra vettori di parole + tag in comune: un sostituto offline degli
-embedding); senza, *Merge* è spento con *No similar notes*. *Merge…* apre un foglio che le elenca tutte, dalla più
-simile, con l'inizio del testo, quando sono state fatte (*Created today, 2:07 PM*; le note di prima della build con
-questa data non ce l'hanno), quanto si somigliano e *Open*, e scorre quando sono tante. Sceglierne una chiede quale tenere (di nuovo con *Open*),
-mostra l'anteprima e unisce: le righe già presenti non si ripetono, i tag si sommano (fino
-a tre), le task della nota assorbita passano a quella tenuta. Una **lista** resta una lista con il suo solo titolo: le
-righe dell'altra diventano suoi elementi, nel suo stile, senza titoli in mezzo, e le spuntate vanno in fondo.
+Le to-do della nota restano testo: non si sincronizzano con le task. L'unione di note simili (*Merge*) non c'è più (0.31).
 
 **Modifica delle task**: dalla pagina della task, *Edit* apre il modulo con titolo, descrizione,
 spazio, data, ora, scadenza e la sua ora (*Deadline time*: *Any time*, 12:00 PM, 6:00 PM, 11:59 PM o un'ora scelta),
@@ -437,11 +395,11 @@ resta com'era.
 nota piena tiene i suoi tag finché restano scritti. Nell'editor della task il campo *Tags* diventa rosso oltre il
 terzo. Dati di prima con più tag li tengono finché non vengono modificati.
 
-**Export**: dalla nota (menu ⋯: condividi, salva `.md`, salva `.pallino`) e "Export all notes" (zip, si sceglie il
+**Export**: dalla nota (menu ⋯: *Share*, come testo Markdown) e "Export all notes" (zip, si sceglie il
 formato) dal Profilo. Il Markdown non usa librerie: è un parser scritto apposta.
 
-- **`.md`**, per le altre app: il testo, senza ciò che solo Pallino capisce (`==evidenziato==` e `_sottolineato_`
-  tengono solo il testo; i `#tag` scritti restano, progetto e task collegate restano fuori). Il titolo va in cima come
+- **`.md`**, per le altre app: il testo com'è scritto (i `#tag` scritti restano, progetto e task collegate restano
+  fuori). Il titolo va in cima come
   `# Titolo` solo se è scritto a parte e il testo non ha già un suo `# titolo`: mai due titoli, né un titolo che
   ripete le prime parole. Il nome del file è sempre il titolo; reimportato, un file senza `# titolo` che si chiama
   come il titolo dato dal testo riprende quel titolo, che segue il testo.
@@ -478,7 +436,7 @@ Tasks: Finalize charity dinner menu
 ---
 
 - [x] Taste the starters with the caterer
-- [ ] Choose the ==vegetarian== main
+- [ ] Choose the **vegetarian** main
 ```
 
 **Swipe sulle task** (nella lista Tasks): verso sinistra fa un'azione che si sceglie nel Profilo → *Swipe on a task*
@@ -504,20 +462,17 @@ nelle righe; un primo `# titolo` del testo apre la scheda un po' più grande, co
 era il titolo è il **nome** della nota, che non si vede sopra il testo: è il nome del file quando la si salva, e come la
 chiamano la ricerca, le task collegate, l'unione e i template (`@nome`). Quando la nota nasce il nome è preso dal testo
 come prima il titolo: il primo `# titolo`, intero; senza, la prima riga (senza Markdown, #tag e &progetto), intera se
-sta in 25 caratteri, altrimenti fino all'ultima parola che ci sta, con "…"; gli elementi di una lista; "New note" se non c'è testo. Un nome preso dal testo **segue il testo**, comunque si modifichi la nota. Dal
-menu **⋯** della nota, **Rename** gli dà un nome scritto, che resta; svuotato, torna a seguire il testo (nel campo si
-vede in trasparenza quello che darebbe). Un `#tag` nel nome conta come uno nel testo. Una **lista** invece tiene il suo
+sta in 25 caratteri, altrimenti fino all'ultima parola che ci sta, con "…"; gli elementi di una lista; "New note" se non c'è testo. Un nome preso dal testo **segue il testo**, comunque si modifichi la nota; quello
+scritto a mano prima della 0.31 resta. Un `#tag` nel nome conta come uno nel testo. Una **lista** invece tiene il suo
 **titolo** sopra gli elementi, perché gli elementi da soli non dicono cos'è: si scrive lì, nella sua pagina e su Add,
 con i suoi `#tag`; lasciato vuoto si vede in trasparenza quello preso dagli elementi, che li segue. Le schede, le righe e
-la stampa lo mostrano, il Markdown esportato quando è scritto e non preso dagli elementi; per una lista il titolo è il nome, quindi nel suo menu non c'è Rename. Il dettaglio permette di spuntare i to-do,
-modificare (Edit ↔ Preview), archiviare ed eliminare: in alto il lucchetto e il menu ⋯, che comincia con *Archive*
-(*Unarchive*) e ha gli export e *Delete*. In alto, accanto alla freccia indietro, c'è
-il progetto (o lo spazio, se non ne ha uno), che si tocca per cambiarlo. Sotto il testo non c'è niente: quando non si
-scrive e niente è selezionato la nota ha tutto lo schermo. *Extract tasks*, *Merge* e *N tasks* sono nel menu ⋯; con la
+la stampa lo mostrano, il Markdown esportato quando è scritto e non preso dagli elementi. La nota si scrive dove si legge: in alto il lucchetto, che la ferma, e il menu ⋯ (*Order the
+lists*, *Find tasks in it*, *Share*, *Print or PDF*, *History*, *Archive*, *Delete*). In alto, accanto alla freccia indietro,
+ci sono i progetti in cui sta (fino a quattro): un tocco li apre tutti, per metterla in un altro o toglierla. Sotto il testo non c'è niente: quando non si
+scrive e niente è selezionato la nota ha tutto lo schermo; con la
 tastiera aperta compare la barra della formattazione, con un'immagine selezionata la sua. I tag restano nel testo.
 **Si riprende da dove si era**: Pallino ricorda dove era il cursore in ogni nota (in una lista, l'elemento e il punto in
-esso), anche dopo aver chiuso l'app. *Edit* lo rimette lì, con la tastiera; *Preview*, e la nota riaperta, ripartono
-dal suo blocco, a un terzo della pagina (verso la fine della nota, dove la fine del testo lo lascia). Le posizioni
+esso), anche dopo aver chiuso l'app. La nota riaperta riparte dal suo blocco, a un terzo della pagina (verso la fine della nota, dove la fine del testo lo lascia). Le posizioni
 restano sul telefono (`note-cursors.json` fuori dai backup, le ultime 200 note): non vanno nei backup né in Pallino
 Cloud.
 **Scrivere comodi**: la riga con il cursore va a un terzo dello spazio che la tastiera lascia, e scrivendo il testo sale
@@ -544,20 +499,19 @@ progetti e tag sono scorciatoie degli stessi filtri. Notes e archivio li condivi
 
 **Scorciatoie nelle note**: digitando `@` nel testo si possono inserire `@date` e `@datetime`.
 Nel testo sono disponibili anche i template: crea un template chiamato `event` e scegli `@event` per inserire
-il suo Markdown nel punto del cursore, senza il nome. Il nome di un template si cambia con **Rename**. Gli spazi nei nomi diventano trattini; `date` e `datetime`
+il suo Markdown nel punto del cursore, senza il nome. Gli spazi nei nomi diventano trattini; `date` e `datetime`
 sono riservati. I template con lo stesso nome appaiono come scelte separate. Per istruzioni visibili solo in
 modifica usa i commenti Markdown `<!-- istruzioni -->`; i segnaposto come `%luogo%` restano visibili. Un `@date` o
 `@datetime` scritto nel template diventa la data (o data e ora) del momento in cui lo si usa: inserito con `@nome` o
-con la tile *Template* su Add, o con **Use template** (anche nel titolo); il template li tiene per la volta dopo.
+con la tile *Template* su Add, o con **New note from it** (anche nel titolo); il template li tiene per la volta dopo.
 
-**Template per le note**: in Notes, il menu **⋯** in alto → **Templates** apre la raccolta di
+**Template per le note**: nel Profilo **Templates** (quando ce n'è almeno uno) apre la raccolta di
 note Markdown riutilizzabili, filtrabile per spazio, progetto e tag. **New template** (il +) crea un modello
 nello spazio selezionato, oppure nello spazio corrente di Add se si stanno guardando tutti gli spazi, e apre
-subito l'editor Markdown. Titolo e testo si modificano come nelle note, con **Edit / Preview** e salvataggio
-automatico. Dal menu ⋯ di una nota (anche archiviata, o di una lista) **Save as template** ne salva una copia
-nella raccolta: la nota originale e le sue task restano dove sono.
+subito l'editor Markdown. Il testo si modifica come nelle note, con salvataggio
+automatico. *Save as template*, dal menu di una nota, non c'è più (0.31).
 
-Aprendo un template, **Use template** crea una nuova nota nello stesso spazio, con titolo, Markdown, progetto
+Aprendo un template, **New note from it** crea una nuova nota nello stesso spazio, con titolo, Markdown, progetto
 e tag del modello, e la apre già in modifica per completarla. Ogni utilizzo ha un nuovo UUID: modificare o
 eliminare la nota non cambia il template, e modificare o eliminare il template non cambia le note già create.
 I template stanno nella raccolta, fuori da Notes, dall'archivio e dalla ricerca delle note; non si collegano
@@ -571,8 +525,8 @@ nel cestino e nell'export/import `.pallino` (anche nello zip); un `.md` è una n
 alto a destra in Notes → **Archive** (accanto, quante note ci sono): le note archiviate, per spazio, progetto e tag come in Notes, con il segno
 della scatola sulla scheda; la ✕ (o Indietro) torna a Notes, e una nota aperta da lì torna all'archivio. Nella sua pagina
 una nota archiviata dice "Archived" accanto allo spazio e si modifica come le altre; *Unarchive* la riporta in Notes. Una
-nota archiviata resta com'era: task collegate, progetto, tag. La ricerca la trova ancora, dopo le altre; *Attach to a note* non la propone (se la task è già sua sì);
-tra le note da unire (*Merge*, nel menu **⋯**) compare con "archived". Archiviata resta nel database (v12), nei backup e nel cestino, se la si
+nota archiviata resta com'era: task collegate, progetto, tag. La ricerca la trova ancora, dopo le altre; *Attach to a note* non la propone (se la task è già sua sì).
+Archiviata resta nel database (v12), nei backup e nel cestino, se la si
 elimina; un backup di prima non ha note archiviate.
 
 **Cestino**: quello che si elimina (una task, con o senza le sottotask, una nota, un progetto, uno spazio, una task
@@ -670,7 +624,7 @@ Se la scheda è vuota, si apre comunque appena termina la lettura.
 è (`~ / tasks / University / Thesis`), nel colore dello spazio aperto (grigia fuori dagli spazi), e fa da titolo. Toccando una
 cartella del percorso ci si va; toccando il resto della barra, o **tirando giù** in cima a una pagina, si apre dal basso il
 pannello delle cartelle, con un campo per trovarle per nome (la tastiera compare solo toccandolo). Prima i posti di Pallino
-(`~`, `~/tasks`, `~/notes`, `~/focus`, `~/timeline`, `~/pomodoro`, `~/spaces`, `~/search`, `~/profile`, `~/about`), poi le tue
+(`~`, `~/tasks`, `~/notes`, `~/focus`, `~/timeline`, `~/spaces`, `~/search`, `~/profile`, `~/about`), poi le tue
 cartelle: gli spazi con i loro progetti. Da Tasks e da Notes si vedono solo le loro. Se il percorso non ci sta, le prime
 cartelle diventano la loro icona. Un trascinamento che ha fatto scorrere la pagina non conta, e il gesto è fermo con un
 foglio aperto, mentre si scrive (salvo su Add, dove la bozza resta), nella review di Focus e dove uscire perderebbe ciò che

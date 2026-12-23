@@ -1,14 +1,17 @@
 package me.pallino.ui.tasks
 
+import android.text.format.DateFormat
+import androidx.compose.ui.platform.LocalContext
+import me.pallino.ui.pool.SpaceMark
+import me.pallino.ui.pool.TopButton
+import me.pallino.ui.pool.clockLabel
 import me.pallino.ui.projects.ProjectIcons
 import me.pallino.ui.theme.*
 import me.pallino.ui.common.HoldPageGestures
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -23,7 +26,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -48,7 +50,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -68,7 +69,6 @@ import me.pallino.data.Recurrence
 import me.pallino.data.RepeatUnit
 import me.pallino.data.Reminder
 import me.pallino.logic.dateLabel
-import me.pallino.logic.TaskParse
 import me.pallino.logic.prioLabel
 import me.pallino.logic.dayOffset
 import me.pallino.logic.formatTime
@@ -83,11 +83,11 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.ZoneOffset
-import me.pallino.ui.RoundIconButton
 import me.pallino.ui.Pill
 import me.pallino.ui.LocalToday
 import me.pallino.ui.DayPickerDialog
 import me.pallino.ui.AppIcons
+import me.pallino.ui.pool.notesAndTags
 
 // compiled once, not at every call
 private val TAG_WORD = Regex("[\\p{L}\\p{N}_-]+")
@@ -160,6 +160,10 @@ fun TaskEditor(
         )
     }
 
+    // the hours are kept as "6:00 PM" and shown as the phone does
+    val hours24 = DateFormat.is24HourFormat(LocalContext.current)
+    fun hour(time: String) = clockLabel(time, hours24)
+
     BackHandler(onBack = onCancel)
     // nothing is saved until Save
     HoldPageGestures()
@@ -176,10 +180,10 @@ fun TaskEditor(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            RoundIconButton(AppIcons.Close, "Cancel", onCancel, background = Color.Transparent, tint = Ink.Text)
-            Text("Edit task", color = Ink.Text, fontSize = 20.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
-            Pill(onClick = { save() }, background = c.main, height = 44.dp, startPad = 20.dp, endPad = 20.dp) {
-                Text("Save", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+            TopButton(AppIcons.Close, "Cancel", onCancel)
+            Text("Edit task", color = Ink.Text, fontSize = 26.sp, lineHeight = 32.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            Pill(onClick = { save() }, background = Ink.Accent, height = 44.dp, startPad = 20.dp, endPad = 20.dp) {
+                Text("Save", color = Ink.OnAccent, fontSize = 15.sp, fontWeight = FontWeight.Bold)
             }
         }
 
@@ -190,7 +194,7 @@ fun TaskEditor(
                 .padding(start = 20.dp, end = 20.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp),
         ) {
-            val fieldColors = OutlinedTextFieldDefaults.colors(focusedBorderColor = c.main, focusedLabelColor = c.main, cursorColor = c.main)
+            val fieldColors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Ink.Accent, focusedLabelColor = Ink.Text, cursorColor = Ink.Accent)
             OutlinedTextField(
                 value = title, onValueChange = { title = it }, label = { Text("Title") },
                 colors = fieldColors, modifier = Modifier.fillMaxWidth(),
@@ -204,7 +208,7 @@ fun TaskEditor(
 
             Field("Space") {
                 spaces.forEach { s ->
-                    Choice(s.name, space == s.id, s.main, dot = s.main) {
+                    Choice(s.name, space == s.id, mark = s) {
                         if (space != s.id) projectId = null
                         space = s.id
                     }
@@ -214,9 +218,9 @@ fun TaskEditor(
             val inSpace = projects.filter { it.space == space }
             if (inSpace.isNotEmpty()) {
                 Field("Project") {
-                    Choice("None", projectId == null, c.main) { projectId = null }
+                    Choice("None", projectId == null) { projectId = null }
                     inSpace.forEach { p ->
-                        Choice(p.name, projectId == p.id, c.main, icon = ProjectIcons.of(p)) { projectId = p.id }
+                        Choice(p.name, projectId == p.id, icon = ProjectIcons.of(p)) { projectId = p.id }
                     }
                 }
             }
@@ -227,18 +231,18 @@ fun TaskEditor(
                 val weekend = today.plusDays(weekendOffset.toLong())
                 val tomorrow = today.plusDays(1)
                 val nextWeek = today.plusDays(7)
-                Choice("No date", day == null, c.main) { day = null }
-                Choice("Today", day == today, c.main) { day = today }
-                Choice("Tomorrow", day == tomorrow, c.main) { day = tomorrow }
-                Choice("This weekend", day == weekend && weekendOffset > 1, c.main) { day = weekend }
-                Choice("Next week", day == nextWeek, c.main) { day = nextWeek }
+                Choice("No date", day == null) { day = null }
+                Choice("Today", day == today) { day = today }
+                Choice("Tomorrow", day == tomorrow) { day = tomorrow }
+                Choice("This weekend", day == weekend && weekendOffset > 1) { day = weekend }
+                Choice("Next week", day == nextWeek) { day = nextWeek }
                 // a date other than the ones above
                 val custom = day?.takeIf { it !in setOf(today, tomorrow, nextWeek, weekend) }
-                Choice(custom?.let(::dateLabel) ?: "Pick a date…", custom != null, c.main, icon = AppIcons.CalSmall) { picker = "day" }
+                Choice(custom?.let(::dateLabel) ?: "Pick a date…", custom != null, icon = AppIcons.CalSmall) { picker = "day" }
             }
 
             Field("Repeat") {
-                Choice("Never", recurrence == null, c.main) { recurrence = null }
+                Choice("Never", recurrence == null) { recurrence = null }
                 RepeatUnit.entries.forEach { unit ->
                     val label = when (unit) {
                         RepeatUnit.Day -> "Daily"
@@ -247,7 +251,7 @@ fun TaskEditor(
                         RepeatUnit.Year -> "Yearly"
                         RepeatUnit.Weekday -> "Weekdays"
                     }
-                    Choice(label, recurrence?.unit == unit, c.main, icon = AppIcons.Repeat) {
+                    Choice(label, recurrence?.unit == unit, icon = AppIcons.Repeat) {
                         recurrence = Recurrence(unit, fromCompletion = recurrence?.fromCompletion ?: false)
                         if (unit == RepeatUnit.Weekday) interval = "1"
                         if (day == null) day = recurrence!!.first(LocalDate.now())
@@ -264,8 +268,8 @@ fun TaskEditor(
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth(),
                     )
                     Field("Repeat based on") {
-                        Choice("Scheduled date", !repeat.fromCompletion, c.main) { recurrence = repeat.copy(fromCompletion = false) }
-                        Choice("Completion date", repeat.fromCompletion, c.main) { recurrence = repeat.copy(fromCompletion = true) }
+                        Choice("Scheduled date", !repeat.fromCompletion) { recurrence = repeat.copy(fromCompletion = false) }
+                        Choice("Completion date", repeat.fromCompletion) { recurrence = repeat.copy(fromCompletion = true) }
                     }
                 }
                 Text(
@@ -275,32 +279,32 @@ fun TaskEditor(
             }
 
             Field("Time") {
-                Choice("None", time.isEmpty(), c.main) { time = "" }
-                listOf("9:00 AM", "2:00 PM", "7:00 PM").forEach { t -> Choice(t, time == t, c.main) { time = t } }
+                Choice("None", time.isEmpty()) { time = "" }
+                listOf("9:00 AM", "2:00 PM", "7:00 PM").forEach { t -> Choice(hour(t), time == t) { time = t } }
                 val custom = time.isNotEmpty() && time !in setOf("9:00 AM", "2:00 PM", "7:00 PM")
-                Choice(if (custom) time else "Pick a time…", custom, c.main, icon = AppIcons.Clock) { picker = "time" }
+                Choice(if (custom) hour(time) else "Pick a time…", custom, icon = AppIcons.Clock) { picker = "time" }
             }
 
             // how long it takes: the usual ones, or hours and minutes up to a day
             Field("Duration") {
-                Choice("None", duration == null, c.main) { duration = null }
-                USUAL_DURATIONS.forEach { d -> Choice(durationLabel(d), duration == d, c.main) { duration = d } }
+                Choice("None", duration == null) { duration = null }
+                USUAL_DURATIONS.forEach { d -> Choice(durationLabel(d), duration == d) { duration = d } }
                 val custom = duration?.takeIf { it !in USUAL_DURATIONS }
-                Choice(custom?.let(::durationLabel) ?: "Other…", custom != null, c.main, icon = AppIcons.Hourglass) { picker = "duration" }
+                Choice(custom?.let(::durationLabel) ?: "Other…", custom != null, icon = AppIcons.Hourglass) { picker = "duration" }
             }
 
             Field("Deadline") {
-                Choice("None", deadline == null, c.main) { deadline = null }
-                Choice(deadline?.let { "By " + dateLabel(it) } ?: "Pick a date…", deadline != null, c.main, icon = AppIcons.Deadline) { picker = "deadline" }
+                Choice("None", deadline == null) { deadline = null }
+                Choice(deadline?.let { "By " + dateLabel(it) } ?: "Pick a date…", deadline != null, icon = AppIcons.Deadline) { picker = "deadline" }
             }
 
             // only with a deadline; without a time, it's any time that day
             if (deadline != null) {
                 Field("Deadline time") {
-                    Choice("Any time", deadlineTime.isEmpty(), c.main) { deadlineTime = "" }
-                    DEADLINE_TIMES.forEach { t -> Choice(t, deadlineTime == t, c.main) { deadlineTime = t } }
+                    Choice("Any time", deadlineTime.isEmpty()) { deadlineTime = "" }
+                    DEADLINE_TIMES.forEach { t -> Choice(hour(t), deadlineTime == t) { deadlineTime = t } }
                     val custom = deadlineTime.isNotEmpty() && deadlineTime !in DEADLINE_TIMES
-                    Choice(if (custom) deadlineTime else "Pick a time…", custom, c.main, icon = AppIcons.Clock) { picker = "deadlineTime" }
+                    Choice(if (custom) hour(deadlineTime) else "Pick a time…", custom, icon = AppIcons.Clock) { picker = "deadlineTime" }
                 }
             }
 
@@ -310,43 +314,43 @@ fun TaskEditor(
                 val usual = if (day == null) emptyList() else listOf(0, 10, 60, 24 * 60).map { Reminder.Before(it) }
                 usual.forEach { r ->
                     val on = r in reminders
-                    Choice(reminderLabel(r), on, c.main, icon = AppIcons.Bell) { reminders = if (on) reminders - r else reminders + r }
+                    Choice(reminderLabel(r, hour = ::hour), on, icon = AppIcons.Bell) { reminders = if (on) reminders - r else reminders + r }
                 }
                 reminders.filter { it !in usual }.forEach { r ->
-                    Choice(reminderLabel(r), true, c.main, icon = AppIcons.Bell) { reminders = reminders - r }
+                    Choice(reminderLabel(r, hour = ::hour), true, icon = AppIcons.Bell) { reminders = reminders - r }
                 }
-                Choice("Pick a moment…", false, c.main, icon = AppIcons.CalSmall) { picker = "remindDay" }
+                Choice("Pick a moment…", false, icon = AppIcons.CalSmall) { picker = "remindDay" }
             }
 
             // to do or in progress; once its day and time have come it is in progress, until it is moved
             if (now != null && !task.done) {
                 val onItsOwn = task.copy(day = day, time = time, started = false).startedOnItsOwn(now)
                 Field("Status") {
-                    if (!onItsOwn) Choice("To do", !started, c.main, icon = AppIcons.TaskCircle) { started = false }
-                    Choice("In progress", started || onItsOwn, c.main, icon = AppIcons.InProgress) { started = true }
+                    if (!onItsOwn) Choice("To do", !started, icon = AppIcons.TaskCircle) { started = false }
+                    Choice("In progress", started || onItsOwn, icon = AppIcons.InProgress) { started = true }
                 }
             }
 
             Field("Priority") {
                 (1..4).forEach { p ->
-                    Choice(if (p == 4) "None" else prioLabel(p), prio == p, c.main, icon = if (p < 4) AppIcons.FlagFilled else null) { prio = p }
+                    Choice(if (p == 4) "None" else prioLabel(p), prio == p, icon = if (p < 4) AppIcons.FlagFilled else null) { prio = p }
                 }
             }
 
             // you, and the people of the task's space (added in its settings, or with @name); someone from another
             // space stays on the list while chosen
             Field("Assigned to") {
-                Choice("Nobody", who.isEmpty(), c.main) { who = "" }
-                Choice("You", who == ME, c.main, icon = AppIcons.Person) { who = ME }
+                Choice("Nobody", who.isEmpty()) { who = "" }
+                Choice("You", who == ME, icon = AppIcons.Person) { who = ME }
                 val names = c.people.map { it.name }
                 (names + listOf(who).filter { it.isNotEmpty() && it != ME && it !in names }).forEach { name ->
-                    Choice(name, who == name, c.main, icon = AppIcons.Person) { who = name }
+                    Choice(name, who == name, icon = AppIcons.Person) { who = name }
                 }
             }
 
             // more than three: only the first ones are kept
             val tooManyTags = tagList.size > MAX_TAGS
-            OutlinedTextField(
+            if (notesAndTags) OutlinedTextField(
                 value = tags, onValueChange = { tags = it }, label = { Text("Tags") }, placeholder = { Text("#exam #thesis") },
                 colors = fieldColors, modifier = Modifier.fillMaxWidth(), singleLine = true, isError = tooManyTags,
                 supportingText = if (tooManyTags) ({ Text("$MAX_TAGS tags at most: the first ones are kept") }) else null,
@@ -460,26 +464,23 @@ private fun Field(label: String, content: @Composable () -> Unit) {
 private fun Choice(
     label: String,
     on: Boolean,
-    accent: Color,
-    dot: Color? = null,
+    mark: Space? = null,
     icon: ImageVector? = null,
     onClick: () -> Unit,
 ) {
-    val shape = RoundedCornerShape(12.dp)
     Row(
         Modifier
             .height(40.dp)
-            .clip(shape)
-            .background(if (on) accent else Color.Transparent)
-            .border(1.dp, if (on) accent else Ink.Handle, shape)
+            .clip(CircleShape)
+            .background(if (on) Ink.Accent else Ink.Chip)
             .clickable(role = Role.RadioButton, onClick = onClick)
             .semantics { contentDescription = if (on) "$label, selected" else label }
             .padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        val fg = if (on) Color.White else Ink.Text
-        if (dot != null) Box(Modifier.size(10.dp).background(if (on) Color.White else dot, CircleShape))
+        val fg = if (on) Ink.OnAccent else Ink.Text
+        if (mark != null) SpaceMark(mark, 16.dp)
         if (icon != null) Icon(icon, null, tint = fg, modifier = Modifier.size(16.dp))
         Text(label, color = fg, fontSize = 14.sp, fontWeight = FontWeight.Medium)
     }

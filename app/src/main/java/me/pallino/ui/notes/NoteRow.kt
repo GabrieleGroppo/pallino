@@ -34,7 +34,6 @@ import androidx.compose.ui.unit.sp
 import me.pallino.data.Space
 import me.pallino.logic.notes.BlockKind
 import me.pallino.logic.notes.References
-import me.pallino.logic.notes.isDiagram
 import me.pallino.ui.AppIcons
 import me.pallino.ui.theme.NoteFamily
 import me.pallino.ui.theme.cardBg
@@ -142,19 +141,16 @@ internal fun rowLines(n: NoteCardUi): Pair<String, String> {
 }
 
 /**
- * Each of [n]'s first blocks said on one line, Markdown kept: a to-do with its circle or tick, a picture, a diagram or a
- * formula said in a word.
+ * Each of [n]'s first blocks said on one line, Markdown kept: a to-do with its circle or tick, a picture said in a word.
  */
 private fun blockLines(n: NoteCardUi): List<String> =
     n.blocks.mapNotNull { b ->
         when {
             b.kind == BlockKind.Rule -> null
-            b.isDiagram -> "Diagram"
             b.kind == BlockKind.Image -> "Picture"
-            b.kind == BlockKind.Math -> "Formula"
             b.kind == BlockKind.Code -> b.text.lineSequence().firstOrNull { it.isNotBlank() }?.trim()?.let { "`$it`" }
             b.kind == BlockKind.Todo -> (if (b.done) "✓ " else "○ ") + b.text
-            b.kind == BlockKind.Quote -> b.callout?.let { "**${calloutTitle(it)}:** " }.orEmpty() + quoteLines(b.text).replace('\n', ' ')
+            b.kind == BlockKind.Quote -> quoteLines(b.text).replace('\n', ' ')
             else -> b.text.replace('\n', ' ')
         }?.takeIf { it.isNotBlank() }
     }

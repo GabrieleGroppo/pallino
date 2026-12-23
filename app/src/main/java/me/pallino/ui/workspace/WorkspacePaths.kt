@@ -37,8 +37,8 @@ sealed interface PathTarget {
     data object Spaces : PathTarget
     /** ~/profile: the user, the settings and the data. */
     data object Profile : PathTarget
-    /** ~/pomodoro: the timer of a focus and its break. */
-    data object Pomodoro : PathTarget
+    /** ~/connections: what other programs act for the user with. */
+    data object Connections : PathTarget
     /** ~/search: the tasks and notes by their words. */
     data object Search : PathTarget
     /** ~/about: Pallino's version and what it keeps, over the page. */
@@ -80,16 +80,16 @@ data class FolderPath(val path: String, val target: PathTarget, val space: Space
 }
 
 /**
- * Every folder there is: Pallino's places (Home, each section, Pomodoro, Spaces, Search, Profile, About), then the user's, the spaces with their
+ * Every folder there is: Pallino's places (Home, each section, Spaces, Search, Profile, Connections, About), then the user's, the spaces with their
  * Loose folder and projects, in Tasks and in Notes; from one of the two ([from]), only its own.
  */
 fun folderPaths(folders: SideMenuUiState, from: WorkspaceSection? = null): List<FolderPath> = buildList {
     add(FolderPath("", PathTarget.Home))
     WorkspaceSection.entries.forEach { add(FolderPath(it.key, PathTarget.Overview(it))) }
-    add(FolderPath("pomodoro", PathTarget.Pomodoro))
     add(FolderPath("spaces", PathTarget.Spaces))
     add(FolderPath("search", PathTarget.Search))
     add(FolderPath("profile", PathTarget.Profile))
+    add(FolderPath("connections", PathTarget.Connections))
     add(FolderPath("about", PathTarget.About))
     WorkspaceSection.entries.filter { it.hasFolders && (it == from || from?.hasFolders != true) }.forEach { section ->
         folders.spaces.forEach { s ->

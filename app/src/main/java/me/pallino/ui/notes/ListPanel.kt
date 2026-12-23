@@ -16,10 +16,12 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -57,70 +59,78 @@ import me.pallino.ui.AppIcons
 import me.pallino.ui.RoundIconButton
 import me.pallino.ui.theme.Header
 
+/** A list as its panel leaves it: its [items] now, and whether the ticked ones stay at its bottom. */
+internal class ListEdited(val list: NoteList, val items: List<NoteListItem>, val doneLast: Boolean)
+
 /**
- * The panel of a list of a note ([list]; null: closed), coming down from the top of the page as a table's does: its
- * items in a row each, to tick and to move by their handle (with the items under them), and for its to-dos Uncheck all
- * and Checked to the bottom, which keeps the ticked ones there from then on (the list's [DONE_LAST] line). Closing it
- * (its tick, Back, a tap under it) gives the items as they are now, and whether they keep the ticked at the bottom
- * ([onDone]).
+ * The [lists] of a note (null: closed) to be put in order, in a panel from the top of the page: the items in a row each, to
+ * tick and to move by their handle (with the items under them), and under a list of to-dos Uncheck all and Checked to the
+ * bottom, which keeps the ticked ones there from then on (the list's [DONE_LAST] line). Closing it (its tick, Back, a tap
+ * under it) gives the lists as they are now ([onDone]).
  */
 @Composable
-internal fun ListPanel(list: NoteList?, h: Header, onDone: (NoteList, List<NoteListItem>, Boolean) -> Unit) {
-    // the last one opened, so that it goes away as it came
-    var last by remember { mutableStateOf(list) }
-    if (list != null) last = list
+internal fun ListPanel(lists: List<NoteList>?, h: Header, onDone: (List<ListEdited>) -> Unit) {
+    // the last ones opened, so that it goes away as it came
+    var last by remember { mutableStateOf(lists) }
+    if (lists != null) last = lists
     val shown = last ?: return
-    val edit = remember(shown) { ListPanelEdit(shown) }
+    val edits = remember(shown) { shown.map(::ListPanelEdit) }
     fun done() {
-        list?.let { onDone(it, edit.items(), edit.doneLast) }
+        if (lists != null) onDone(shown.zip(edits) { list, edit -> ListEdited(list, edit.items(), edit.doneLast) })
     }
-    TopPanel(open = list != null, h, onDismiss = ::done) {
+    TopPanel(open = lists != null, h, onDismiss = ::done) {
         Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Icon(if (edit.todos > 0) AppIcons.ListCheck else AppIcons.Bullets, null, tint = h.fg, modifier = Modifier.size(20.dp))
-            Text("List", color = h.fg, fontWeight = FontWeight.SemiBold, fontSize = 17.sp)
-            if (edit.todos > 0) Text("${edit.done}/${edit.todos}", color = h.fg.copy(alpha = 0.7f), fontSize = 15.sp)
-            Box(Modifier.weight(1f))
+            Text("Order", color = h.fg, fontWeight = FontWeight.SemiBold, fontSize = 17.sp, modifier = Modifier.weight(1f))
             RoundIconButton(AppIcons.Check, "Done", ::done, size = 40.dp, iconSize = 18.dp, background = h.strong, tint = h.onStrong)
         }
         Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
-            edit.rows.forEach { row ->
-                androidx.compose.runtime.key(row.id) { ListPanelRow(edit, row, h) }
+            edits.forEachIndexed { i, edit ->
+                key(i) {
+                    if (i > 0) HorizontalDivider(Modifier.padding(vertical = 12.dp), color = h.fg.copy(alpha = 0.18f))
+                    edit.rows.forEach { row -> key(row.id) { ListPanelRow(edit, row, h) } }
+                    if (edit.todos > 0) ListPanelTicked(edit, h)
+                }
             }
         }
-        if (edit.todos > 0) Row(
-            Modifier.fillMaxWidth().padding(top = 10.dp),
+    }
+}
+
+/** What can be done with the ticked items of a list: all left unticked, or kept at the bottom from now on. */
+@Composable
+private fun ListPanelTicked(edit: ListPanelEdit, h: Header) {
+    Row(
+        Modifier.fillMaxWidth().padding(top = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        val can = edit.done > 0
+        Row(
+            Modifier
+                .widthIn(min = 48.dp)
+                .clip(RoundedCornerShape(20.dp))
+                .background(h.fill.copy(alpha = h.fill.alpha * if (can) 1f else 0.4f))
+                .clickable(enabled = can, role = Role.Button) { edit.untickAll() }
+                .padding(horizontal = 14.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            val can = edit.done > 0
-            Row(
-                Modifier
-                    .widthIn(min = 48.dp)
-                    .clip(RoundedCornerShape(20.dp))
-                    .background(h.fill.copy(alpha = h.fill.alpha * if (can) 1f else 0.4f))
-                    .clickable(enabled = can, role = Role.Button) { edit.untickAll() }
-                    .padding(horizontal = 14.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                val alpha = if (can) 1f else 0.4f
-                Icon(AppIcons.Checkbox, null, tint = h.fg.copy(alpha = alpha), modifier = Modifier.size(16.dp))
-                Text("Uncheck all", color = h.fg.copy(alpha = alpha), fontSize = 14.sp)
-            }
-            // the ticked at the bottom, from now on: as a shopping list
-            Row(
-                Modifier
-                    .clip(RoundedCornerShape(20.dp))
-                    .background(if (edit.doneLast) h.strong else h.fill)
-                    .toggleable(value = edit.doneLast, role = Role.Switch) { edit.keepDoneLast(it) }
-                    .padding(horizontal = 14.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                val ink = if (edit.doneLast) h.onStrong else h.fg
-                Icon(AppIcons.ArrowDown, null, tint = ink, modifier = Modifier.size(16.dp))
-                Text("Checked to the bottom", color = ink, fontSize = 14.sp)
-            }
+            val alpha = if (can) 1f else 0.4f
+            Icon(AppIcons.Checkbox, null, tint = h.fg.copy(alpha = alpha), modifier = Modifier.size(16.dp))
+            Text("Uncheck all", color = h.fg.copy(alpha = alpha), fontSize = 14.sp)
+        }
+        // the ticked at the bottom, from now on: as a shopping list
+        Row(
+            Modifier
+                .clip(RoundedCornerShape(20.dp))
+                .background(if (edit.doneLast) h.strong else h.fill)
+                .toggleable(value = edit.doneLast, role = Role.Switch) { edit.keepDoneLast(it) }
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            val ink = if (edit.doneLast) h.onStrong else h.fg
+            Icon(AppIcons.ArrowDown, null, tint = ink, modifier = Modifier.size(16.dp))
+            Text("Checked to the bottom", color = ink, fontSize = 14.sp)
         }
     }
 }

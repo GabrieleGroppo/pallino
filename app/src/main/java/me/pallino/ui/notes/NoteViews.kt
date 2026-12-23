@@ -37,7 +37,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.selected as isSelected
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
@@ -45,21 +44,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import me.pallino.data.Space
 import me.pallino.logic.notes.BlockKind
-import me.pallino.logic.notes.isDiagram
 import me.pallino.logic.notes.References
-import me.pallino.ui.notes.CardFormula
 import me.pallino.ui.notes.NoteCardUi
-import me.pallino.ui.notes.NoteLine
-import me.pallino.ui.notes.calloutLook
-import me.pallino.ui.notes.calloutTitle
 import me.pallino.ui.notes.markdownText
 import me.pallino.ui.notes.quoteLines
 import me.pallino.ui.notes.CardPicture
 import me.pallino.ui.AppIcons
-
-/** Marker colour for ==highlight==; text on it is always dark ([HighlightInk]) so it reads on any background. */
-val HighlightBg = Color(0xFFFFE27A)
-val HighlightInk = Color(0xFF1B1B21)
 
 /** Behind #tags: a translucent shade, so they read on a space colour and on a card alike (lighter on dark cards). */
 val TagBg get() = if (Appearance.dark) Color.White.copy(alpha = 0.14f) else Color.Black.copy(alpha = 0.12f)
@@ -120,15 +110,8 @@ fun NoteCard(
                         // code as it is written, its first lines
                         if (b.kind == BlockKind.Rule) {
                             TitleRule(c.onCard.copy(alpha = 0.18f), Modifier.padding(vertical = 3.dp))
-                        } else if (b.kind == BlockKind.Table) {
-                            // a table's first rows, their cells separated by " · "
-                            NoteLine(markdownText(b.text, refs = refs), c.onCard, fontSize = 13.sp, lineHeight = 18.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
-                        } else if (b.isDiagram) {
-                            CardDiagram(b.text, cardDiagramLook(c.cardBg, c.onCard, c.main)) { CardCode(b.text, c.onCard) }
                         } else if (b.kind == BlockKind.Code) {
                             CardCode(b.text, c.onCard)
-                        } else if (b.kind == BlockKind.Math) {
-                            CardFormula(b.text, c.onCard, 13.sp) { CardCode(b.text, c.onCard) }
                         } else if (b.kind == BlockKind.Image) {
                             CardPicture(b.marker, b.text, c.onCard)
                         } else Row(
@@ -149,26 +132,19 @@ fun NoteCard(
                                 }
                                 BlockKind.Bullet -> Text("•", color = c.onCard, fontSize = 13.sp)
                                 BlockKind.Numbered -> Text(b.marker, color = c.onCard, fontSize = 13.sp)
-                                // a quote's bar; a callout's in its kind's colour
+                                // a quote's bar
                                 BlockKind.Quote -> Box(
                                     Modifier
                                         .width(2.dp)
                                         .fillMaxHeight()
-                                        .background(b.callout?.let { calloutLook(it.kind).first.accent } ?: c.onCard.copy(alpha = 0.45f)),
+                                        .background(c.onCard.copy(alpha = 0.45f)),
                                 )
                                 else -> {}
                             }
-                            NoteLine(
-                                markdownText(
-                                    when {
-                                        b.kind != BlockKind.Quote -> b.text
-                                        b.callout != null -> "**${calloutTitle(b.callout)}:** ${quoteLines(b.text)}"
-                                        else -> quoteLines(b.text)
-                                    },
-                                    refs = refs,
-                                ),
+                            Text(
+                                markdownText(if (b.kind == BlockKind.Quote) quoteLines(b.text) else b.text, refs = refs),
                                 // a first-level heading as big as a list's title: it is what leads a note
-                                c.onCard, fontSize = if (b.kind == BlockKind.H1) 15.sp else 13.sp, lineHeight = if (b.kind == BlockKind.H1) 20.sp else 18.sp,
+                                color = c.onCard, fontSize = if (b.kind == BlockKind.H1) 15.sp else 13.sp, lineHeight = if (b.kind == BlockKind.H1) 20.sp else 18.sp,
                                 fontWeight = if (b.kind == BlockKind.H1 || b.kind == BlockKind.H2 || b.kind == BlockKind.H3) FontWeight.Bold else null,
                                 textDecoration = if (b.done) TextDecoration.LineThrough else null,
                                 maxLines = 3, overflow = TextOverflow.Ellipsis,

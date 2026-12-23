@@ -62,8 +62,12 @@ fun pictureLineAt(text: String, at: Int): PictureLine? {
     return PictureLine(start, end, m.groupValues[2], unescapeCaption(m.groupValues[1]), widthIn(m))
 }
 
-/** The picture at [at] of [text] as a part drawn whole, for its editor (its caption); null when there is none. */
-fun pictureEmbedAt(text: String, at: Int): LiveMarkdown.Embed? = LiveMarkdown.of(text).embeds.firstOrNull { it.kind == LiveMarkdown.EmbedKind.Picture && it.start == at }
+/** [text] with [words] under the picture at [at], on one line. */
+fun withCaption(text: String, at: Int, words: String): String {
+    val p = pictureLineAt(text, at) ?: return text
+    val written = imageLineRe.matchEntire(text.substring(p.start, p.end))!!.groups[1]!!.range
+    return text.replaceRange(p.start + written.first, p.start + written.last + 1, escapeCaption(words.replace('\n', ' ').trim()))
+}
 
 /** [text] with the picture at [at] [width] percent wide. */
 fun withPictureWidth(text: String, at: Int, width: Int): String {

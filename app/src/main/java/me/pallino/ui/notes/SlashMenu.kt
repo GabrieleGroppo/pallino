@@ -51,10 +51,7 @@ private val SlashBlock.icon: ImageVector
         SlashBlock.Todo -> AppIcons.Checkbox
         SlashBlock.Bullet -> AppIcons.Bullets
         SlashBlock.Number -> AppIcons.Numbers
-        SlashBlock.Formula -> AppIcons.Formula
         SlashBlock.Code -> AppIcons.CodeBlock
-        SlashBlock.Table -> AppIcons.Table
-        SlashBlock.Callout -> AppIcons.Info
         SlashBlock.Quote -> AppIcons.Quote
         SlashBlock.Rule -> AppIcons.Rule
     }

@@ -9,8 +9,10 @@ import me.pallino.data.settings.CapturePreferences
 import me.pallino.data.settings.NotesLayout
 import me.pallino.data.settings.NotesPreferences
 import me.pallino.data.settings.SavedNoteFilters
+import me.pallino.data.settings.SavedTaskFilters
 import me.pallino.data.settings.SearchPreferences
 import me.pallino.data.settings.SettingsRepository
+import me.pallino.data.settings.TaskGrouping
 import me.pallino.data.settings.TasksPreferences
 import me.pallino.logic.NoteFilters
 import me.pallino.logic.TaskFilters
@@ -44,11 +46,17 @@ class RoomSettingsRepository(private val data: RoomStore) : SettingsRepository {
         TasksPreferences(
             space = overviewSpace, filters = taskFilters,
             swipeLeft = swipeLeft, reminderLead = reminderLead,
-            initials = initials, navigation = navigation, spaceDots = spaceDots, timelineShowAll = timelineShowAll,
+            initials = initials, navigation = navigation, spaceDots = spaceDots, timelineShowAll = timelineShowAll, grouping = taskGrouping,
+            savedFilters = savedTaskFilters,
         )
     }
 
     override suspend fun setTaskFilters(filters: TaskFilters) = data.edit { taskFilters = filters }
+
+    override suspend fun updateSavedTaskFilters(change: (SavedTaskFilters) -> SavedTaskFilters) =
+        data.edit { savedTaskFilters = change(savedTaskFilters) }
+
+    override suspend fun setTaskGrouping(grouping: TaskGrouping) = data.edit { taskGrouping = grouping }
 
     override suspend fun setTimelineShowAll(enabled: Boolean) = data.edit { timelineShowAll = enabled }
 
@@ -73,7 +81,7 @@ class RoomSettingsRepository(private val data: RoomStore) : SettingsRepository {
         firstName = firstName, lastName = lastName, theme = theme, appTheme = appTheme, noteFont = noteFont,
         swipeLeft = swipeLeft, reminderLead = reminderLead, summaryAt = summaryAt,
         eveningAt = eveningAt, speechLanguage = speechLanguage, keyboardBar = showKeyboardBar,
-        keyboardOnAdd = keyboardOnAdd, addTiles = showAddTiles, shortcutTiles = showShortcutTiles, quickToggles = quickToggleOrder, dayParts = dayParts, pomodoro = pomodoro,
+        keyboardOnAdd = keyboardOnAdd, addTiles = showAddTiles, shortcutTiles = showShortcutTiles, quickToggles = quickToggleOrder, dayParts = dayParts,
         autoBackup = autoBackup, timelineCalendars = timelineCalendars, othersTasks = othersTasks, spaceDots = spaceDots, navigation = navigation, homeSections = homeSections, homeShortcuts = homeShortcuts, pullForPath = pullForPath, currentSpace = space,
         legacyName = legacyName,
     )
@@ -109,7 +117,6 @@ class RoomSettingsRepository(private val data: RoomStore) : SettingsRepository {
         if (after.shortcutTiles != before.shortcutTiles) showShortcutTiles = after.shortcutTiles
         if (after.quickToggles != before.quickToggles) quickToggleOrder = after.quickToggles
         if (after.dayParts != before.dayParts) dayParts = after.dayParts
-        if (after.pomodoro != before.pomodoro) pomodoro = after.pomodoro
         if (after.autoBackup != before.autoBackup) autoBackup = after.autoBackup
         if (after.timelineCalendars != before.timelineCalendars) timelineCalendars = after.timelineCalendars
         if (after.othersTasks != before.othersTasks) othersTasks = after.othersTasks

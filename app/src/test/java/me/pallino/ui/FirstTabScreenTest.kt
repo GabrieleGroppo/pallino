@@ -1,5 +1,17 @@
 package me.pallino.ui
 
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isHeading
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.isRoot
+import me.pallino.ui.pool.onPage
+import me.pallino.ui.tasks.TaskCommands
+import me.pallino.ui.pool.onPoolLine
+import me.pallino.ui.pool.onPool
+import me.pallino.ui.pool.goFromPool
+import me.pallino.ui.pool.PoolViewModel
 import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.onAllNodesWithContentDescription
@@ -13,10 +25,6 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.lifecycle.SavedStateHandle
-import androidx.compose.ui.test.SemanticsMatcher
-import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.isSelectable
-import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ActivityScenario
@@ -25,13 +33,10 @@ import me.pallino.MainActivity
 import me.pallino.PallinoApp
 import me.pallino.data.NavDestination
 import me.pallino.data.NavigationPreferences
-import me.pallino.data.notes.NoteHeader
-import me.pallino.data.notes.NoteRepository
+import me.pallino.data.Task
+import me.pallino.data.tasks.TaskRepository
 import me.pallino.data.store
-import me.pallino.ui.notes.NotesMode
-import me.pallino.ui.notes.NotesViewModel
 import me.pallino.ui.theme.PallinoTheme
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
 import java.io.File
 import org.junit.Assert.assertFalse
@@ -43,19 +48,12 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/** The app, opened after it was closed, starts on the first tab of the bar, from the left; Back ends there. */
+/** The app, opened after it was closed, starts on the pool, whatever the bar was before; Back ends there. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], qualifiers = "w412dp-h915dp")
 class FirstTabScreenTest {
     @get:Rule val rule = createEmptyComposeRule()
     private val app get() = ApplicationProvider.getApplicationContext<PallinoApp>()
-
-    /** The tab [label] of the bar. */
-    private fun tab(label: String): SemanticsMatcher = hasText(label) and isSelectable()
-
-    /** Until the tab [label] is the one shown. */
-    private fun shown(label: String) =
-        rule.waitUntil(10_000) { rule.onAllNodes(tab(label) and isSelected()).fetchSemanticsNodes().isNotEmpty() }
 
     /** Back, as the gesture or the button gives it; true if it left the app. */
     private fun back(scenario: ActivityScenario<MainActivity>): Boolean {
@@ -70,26 +68,26 @@ class FirstTabScreenTest {
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
     @Test fun theMascotStaysUntilTheFirstPageHasItsDataEvenWhenTheListIsEmpty() {
         app.store.firstName = "Ada"
-        app.store.navigation = NavigationPreferences(listOf(NavDestination.Notes, NavDestination.Tasks))
         val c = app.container
-        val headers = MutableSharedFlow<List<NoteHeader>>(replay = 1)
-        val notes = object : NoteRepository by c.notes {
-            override fun observeNoteHeaders() = headers
+        val held = MutableSharedFlow<List<Task>>(replay = 1)
+        val tasks = object : TaskRepository by c.tasks {
+            override fun observeTasks() = held
         }
         ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
             scenario.onActivity { activity ->
-                activity.viewModelStore.put("notes", NotesViewModel(
-                    NotesMode.Notes, notes, c.spaces, c.projects, c.settings, c.trash, c.messages,
-                    c.appScope, SavedStateHandle(), Dispatchers.Default,
+                // in place of the one the app would make
+                activity.viewModelStore.put("androidx.lifecycle.ViewModelProvider.DefaultKey:" + PoolViewModel::class.java.name, PoolViewModel(
+                    tasks, c.notes, c.spaces, c.projects, c.settings, c.today, c.trash, c.messages,
+                    TaskCommands(c.tasks, c.messages), c.appScope, SavedStateHandle(),
                 ))
                 activity.setContent { PallinoTheme { Pallino(open = Open.App) } }
             }
             rule.waitUntil(10_000) {
                 rule.waitForIdle()
-                headers.subscriptionCount.value > 0
+                held.subscriptionCount.value > 0
             }
             rule.onNodeWithContentDescription("Loading Pallino").assertIsDisplayed()
-            rule.onNodeWithText("All spaces").assertDoesNotExist()
+            rule.onNodeWithContentDescription("Profile").assertDoesNotExist()
             System.getenv("PALLINO_SHOTS")?.let { dir ->
                 File(dir).mkdirs()
                 scenario.onActivity { activity ->
@@ -99,63 +97,81 @@ class FirstTabScreenTest {
                     File(dir, "launch.png").outputStream().use { image.compress(Bitmap.CompressFormat.PNG, 100, it) }
                 }
             }
-            assertTrue(headers.tryEmit(emptyList()))
-            shown("Notes")
+            assertTrue(held.tryEmit(emptyList()))
+            rule.onPool()
             rule.onNodeWithContentDescription("Loading Pallino").assertDoesNotExist()
-            rule.onNodeWithContentDescription("Filters").assertIsDisplayed()
+            rule.onNodeWithText("Nothing to do yet").assertIsDisplayed()
         }
     }
 
-    @Test fun itOpensOnHomeTheFirstTabUnlessTheTabsWereMoved() {
+    @Test fun itOpensOnThePoolAndBackEndsThere() {
         app.store.firstName = "Ada"
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-            shown("Home")
-            // another tab: Back goes to the first, and from there leaves the app
-            rule.onNode(tab("Tasks")).performClick()
-            shown("Tasks")
+            // a page beside the tasks: Back goes to them
+            rule.goFromPool("Timeline")
             assertFalse(back(scenario))
-            shown("Home")
+            rule.waitForIdle()
+            // the settings: to the page under one's picture they were opened from, then to the tasks, and from there it leaves the app
+            rule.goFromPool("Profile and settings")
+            rule.waitUntil(10_000) { rule.onAllNodesWithText("Archived notes").fetchSemanticsNodes().isNotEmpty() }
+            assertFalse(back(scenario))
+            rule.waitUntil(10_000) { rule.onAllNodesWithText("Profile and settings").fetchSemanticsNodes().isNotEmpty() }
+            rule.waitForIdle()
+            assertFalse(back(scenario))
+            rule.onPage("Tasks")
+            rule.waitForIdle()
             assertTrue(back(scenario))
         }
     }
 
-    @Test fun withNotesMovedFirstItOpensOnNotesAndBackEndsThere() {
+    /** What is written is the first thing Back takes away, then the filter, then the app. */
+    @Test fun backTakesAwayTheWordsThenTheFilterThenTheApp() {
         app.store.firstName = "Ada"
-        app.store.navigation = NavigationPreferences(
-            listOf(NavDestination.Notes, NavDestination.Focus, NavDestination.Timeline, NavDestination.Tasks),
-        )
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-            shown("Notes")
-            rule.onNode(tab("Tasks")).performClick()
-            shown("Tasks")
+            rule.onPool()
+            rule.onNodeWithContentDescription("Write a task, or find one").performTextInput("Buy milk #groceries")
+            rule.waitUntil(10_000) { rule.onAllNodesWithText("#groceries (new)", substring = true, ignoreCase = true).fetchSemanticsNodes().isNotEmpty() }
+            rule.onNodeWithContentDescription("Add task").performClick()
+            rule.waitUntil(10_000) { rule.onAllNodesWithContentDescription("By project").fetchSemanticsNodes().isNotEmpty() }
+            rule.onNodeWithContentDescription("By project").performClick()
+            val title = hasText("#groceries", ignoreCase = true) and isHeading()
+            rule.waitUntil(10_000) { rule.onAllNodes(title).fetchSemanticsNodes().isNotEmpty() }
+            rule.onNode(title).performClick()
+            fun filtered() = rule.onAllNodesWithContentDescription("Only #groceries", substring = true, ignoreCase = true).fetchSemanticsNodes().isNotEmpty()
+            rule.waitUntil(10_000) { filtered() }
+            rule.onNodeWithContentDescription("Write a task, or find one").performTextInput("eggs")
+            rule.waitUntil(10_000) { rule.onAllNodesWithContentDescription("Clear").fetchSemanticsNodes().isNotEmpty() }
             assertFalse(back(scenario))
-            shown("Notes")
+            rule.waitUntil(10_000) { rule.onAllNodesWithContentDescription("Clear").fetchSemanticsNodes().isEmpty() }
+            assertTrue(filtered())
+            assertFalse(back(scenario))
+            rule.waitUntil(10_000) { !filtered() }
             assertTrue(back(scenario))
         }
     }
 
-    /** Profile isn't a page to stay on: pinned first, the app opens on the one after it. */
-    @Test fun aProfilePinnedFirstIsNotWhereItOpens() {
+    /** The bar arranged before the pool was there doesn't choose where the app opens any more. */
+    @Test fun theTabsMovedBeforeDoNotMoveIt() {
         app.store.firstName = "Ada"
-        app.store.navigation = NavigationPreferences(listOf(NavDestination.Profile, NavDestination.Timeline, NavDestination.Tasks))
-        ActivityScenario.launch(MainActivity::class.java).use {
-            shown("Timeline")
-        }
+        app.store.navigation = NavigationPreferences(listOf(NavDestination.Notes, NavDestination.Focus, NavDestination.Timeline, NavDestination.Tasks))
+        ActivityScenario.launch(MainActivity::class.java).use { rule.onPool() }
     }
 
-    /** A pull down brings the path to the thumb, with the keyboard waiting; Search is one of its places. */
-    @Test fun aPullDownOpensThePathAndSearchIsFromThere() {
+    /** A long pull down leaves only what can't wait; Back is out of it, and nothing else leads there or to a path. */
+    @Test fun aLongPullDownIsFocusAndBackLeavesIt() {
         app.store.firstName = "Ada"
-        ActivityScenario.launch(MainActivity::class.java).use {
-            shown("Home")
-            fun there(what: String) = rule.waitUntil(10_000) { rule.onAllNodesWithContentDescription(what).fetchSemanticsNodes().isNotEmpty() }
-            rule.onAllNodesWithContentDescription("Folder path").assertCountEquals(0)
-            rule.onNodeWithText("Nothing due today.").performTouchInput { swipeDown(startY = center.y, endY = center.y + 900f, durationMillis = 400) }
-            there("Folder path")
-            rule.onNodeWithContentDescription("Folder path").assertIsNotFocused()
-            rule.onNodeWithContentDescription("~/search/").performClick()
-            there("Search notes and tasks")
-            rule.onAllNodesWithContentDescription("Folder path").assertCountEquals(0)
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            rule.onPool()
+            rule.onNodeWithContentDescription("Write a task, or find one").performTextInput("Call the bank today !!!")
+            rule.onNodeWithContentDescription("Add task").performClick()
+            rule.waitUntil(10_000) { rule.onAllNodesWithContentDescription("Done: Call the bank").fetchSemanticsNodes().isNotEmpty() }
+            rule.waitForIdle()
+            rule.onNode(isRoot()).performTouchInput { swipeDown(startY = height * 0.3f, endY = height * 0.3f + 1000f, durationMillis = 500) }
+            rule.waitUntil(10_000) { rule.onAllNodesWithContentDescription("Leave Focus").fetchSemanticsNodes().isNotEmpty() }
+            rule.onNodeWithText("Only what can’t wait").assertIsDisplayed()
+            rule.waitForIdle()
+            assertFalse(back(scenario))
+            rule.onPool()
         }
     }
 }

@@ -1,6 +1,17 @@
 package me.pallino.ui.notes
 
 import android.annotation.SuppressLint
+import androidx.compose.foundation.text.contextmenu.builder.TextContextMenuBuilderScope
+import androidx.compose.foundation.text.contextmenu.builder.item
+import androidx.compose.foundation.text.contextmenu.modifier.appendTextContextMenuComponents
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.AwaitPointerEventScope
+import androidx.compose.ui.input.pointer.PointerInputChange
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import me.pallino.logic.notes.FormatCommand
+import me.pallino.logic.notes.FormatMark
 import me.pallino.logic.notes.caretOffTaskLines
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.AndroidClipboard
@@ -69,9 +80,7 @@ import me.pallino.logic.notes.pictureLineAt
 import me.pallino.logic.notes.withoutPicture
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.Constraints
-import me.pallino.logic.notes.noteLists
 import kotlinx.coroutines.flow.debounce
-import kotlinx.coroutines.flow.collectLatest
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.runtime.derivedStateOf
 import me.pallino.logic.notes.tickedTodo
@@ -113,17 +122,15 @@ internal fun NoteWritingField(
     markdown: MarkdownInk? = null,
     /** Where the page starts while nothing is written yet: the line of this place of the text, at the top. */
     startAt: Int? = null,
-    /**
-     * With [markdown], code, diagrams, formulas and tables drawn whole, opened by a tap in an editor of their own:
-     * what that does. Null: they stay as they are written.
-     */
+    /** With [markdown], the tasks and pictures drawn whole, and what is done with them. Null: they stay as they are written. */
     embeds: EmbedActions? = null,
-    /**
-     * With [markdown], a button beside each list (the to-dos ticked out of all, or a handle) that opens it in a panel of
-     * its own: what that does. Null: no buttons.
-     */
-    lists: ListActions? = null,
+    /** Bold and Italic beside Copy, where words are selected. Null: not offered. */
+    onFormat: ((FormatCommand) -> Unit)? = null,
 ) {
+    // an item of a list being moved: the text with it where the finger has it now, written when it is left there
+    var moving by remember { mutableStateOf<MovingItem?>(null) }
+    @Suppress("NAME_SHADOWING")
+    val value = moving?.value ?: value
     val scroll = rememberScrollState()
     var focused by remember { mutableStateOf(false) }
     // where the text is in the page, how it is laid out, and where the page's room ends in the window: where the cursor
@@ -135,19 +142,17 @@ internal fun NoteWritingField(
     val latest by rememberUpdatedState(value)
     val floating by rememberUpdatedState(floatingTop)
     // the text rendered, the lines with the cursor as they are written
-    val revealed = if (markdown != null && focused) remember(value.text, value.selection) {
+    val revealed = if (markdown != null && focused && moving == null) remember(value.text, value.selection) {
         LiveMarkdown.lineOf(value.text, value.selection.min)..LiveMarkdown.lineOf(value.text, value.selection.max)
     } else null
     val density = LocalDensity.current
     val measurer = rememberTextMeasurer()
-    // the parts drawn whole: their formulas measured a few at a time, the room kept for each
-    val book = if (embeds != null && markdown != null) rememberFormulaBook(markdown.text, textStyle.fontSize) else null
     val lineHeight = with(density) { textStyle.lineHeight.toPx() }
     // the page's width until the text is laid out: the window's, without its margins
     val screenWidth = LocalWindowInfo.current.containerSize.width
     val captionStyle = CaptionStyle
-    val sizes = if (book != null) remember(book, density, lineHeight) {
-        EmbedSizes(book, density, lineHeight, page = screenWidth - with(density) { 40.dp.toPx() }) { words, page ->
+    val sizes = if (embeds != null && markdown != null) remember(density, lineHeight) {
+        EmbedSizes(density, lineHeight, page = screenWidth - with(density) { 40.dp.toPx() }) { words, page ->
             measurer.measure(words, captionStyle, constraints = Constraints(maxWidth = page.toInt().coerceAtLeast(1))).size.height.toFloat()
         }
     } else null
@@ -161,48 +166,18 @@ internal fun NoteWritingField(
     val picked = embeds?.selection?.at
     if (picked != null) LaunchedEffect(picked, value.text) { if (pictureLineAt(value.text, picked)?.start != picked) embeds.selection.at = null }
     val version = sizes?.version ?: 0
-    // the selection: a formula in a line it takes in is written out, the others stay drawn
-    val touching = if (revealed != null) value.selection.min..value.selection.max else null
-    val lastLive = remember { arrayOfNulls<LiveMarkdown>(1) }
     // the text rendered and its layout, the last time they went together: where the parts drawn whole are
     val lastDrawn = remember { arrayOfNulls<Pair<LiveMarkdown, TextLayoutResult>>(1) }
-    // the formula touched, by the rendering of this same text: read again only when it changes, not at each move
-    val touched = remember(value.text, touching) {
-        lastLive[0]?.takeIf { it.text == value.text && touching != null }?.embeds
-            ?.firstOrNull { it.kind == LiveMarkdown.EmbedKind.Formula && touching!!.first < it.end && touching.last > it.start }?.start ?: -1
-    }
-    val live = if (markdown != null) remember(value.text, revealed, version, touched) {
-        LiveMarkdown.of(value.text, revealed, room, touching).also { lastLive[0] = it }
-    } else null
+    val live = if (markdown != null) remember(value.text, revealed, version) { LiveMarkdown.of(value.text, revealed, room) } else null
     val liveNow by rememberUpdatedState(live)
     // the tasks drawn in the text: a tap on one's box ticks it, on the rest opens it
     val tasksNow by rememberUpdatedState(LocalNoteTasks.current)
-    // the lists of the text, and their buttons where the text is laid out
-    val written = if (live != null && lists != null) remember(value.text) { noteLists(value.text) } else emptyList()
-    // the buttons drawn last stay while a key typed has not been laid out yet: they don't blink at each key
-    val lastButtons = remember { arrayOf<List<ListButton>>(emptyList()) }
-    val buttons = if (live != null && lists != null) remember(live, layout, written, measurer, density) {
-        (layout?.let { listButtons(live, it, written, measurer, density) } ?: lastButtons[0]).also { lastButtons[0] = it }
-    } else emptyList()
-    val buttonsNow by rememberUpdatedState(buttons)
-    val listsNow by rememberUpdatedState(lists)
-    // a formula's room: the figure space kept for it, as wide as the formula
-    val keptWidth = remember(textStyle, measurer) { measurer.measure(LiveMarkdown.KEPT.toString(), textStyle).size.width.toFloat().coerceAtLeast(1f) }
-    // in code and formulas, a keyboard that corrects nothing
+    // in code, a keyboard that corrects nothing
     var plain by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         snapshotFlow { if (focused) latest.text to latest.selection.start else null }
             .debounce(PLAIN_PAUSE_MS)
             .collect { at -> plain = at != null && inPlainBlock(at.first, at.second) }
-    }
-    // the formulas not measured yet, the ones in sight first
-    if (sizes != null) LaunchedEffect(sizes) {
-        snapshotFlow { liveNow }.filterNotNull().collectLatest { l ->
-            val near = layout?.takeIf { it.layoutInput.text.text == l.shown }?.let { laid ->
-                l.toWritten(laid.getOffsetForPosition(Offset(0f, scroll.value - top + scroll.viewportSize / 2f)))
-            } ?: 0
-            sizes.measureSome(l, near)
-        }
     }
     LaunchedEffect(scroll) {
         var room = -1
@@ -283,15 +258,110 @@ internal fun NoteWritingField(
         change(latest.copy(selection = TextRange(latest.text.length)))
         runCatching { focusRequester.requestFocus() }
     }
+    val haptic = LocalHapticFeedback.current
+    val openLink = rememberLinkOpener()
+    val onFormatNow by rememberUpdatedState(onFormat)
+
+    /** The item taken by its mark follows the finger, from [down], until it is left where it goes. */
+    suspend fun AwaitPointerEventScope.move(item: MovingItem, down: PointerInputChange) {
+        val before = latest
+        val edge = 56.dp.toPx()
+        var y = down.position.y
+        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+        moving = item
+        try {
+            while (true) {
+                val event = withTimeoutOrNull(FRAME_MS) { awaitPointerEvent(PointerEventPass.Initial) }
+                if (event != null) {
+                    val c = event.changes.firstOrNull { it.id == down.id } ?: return
+                    if (c.isConsumed) return
+                    c.consume()
+                    y = c.position.y
+                    if (!c.pressed) break
+                }
+                // near the top or the bottom of the room, the page goes on under the finger
+                val inRoom = y + top - scroll.value
+                val by = if (inRoom < edge) -edge / 8 else if (inRoom > scroll.viewportSize - edge) edge / 8 else 0f
+                if (by != 0f) y += scroll.dispatchRawDelta(by)
+                val laid = layout ?: continue
+                moving?.follow(y, liveNow ?: continue, laid)?.let {
+                    moving = it
+                    haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                }
+            }
+            val after = moving?.value
+            moving = null
+            if (after != null && after.text != before.text) change(after)
+        } finally {
+            moving = null
+        }
+    }
+
+    /**
+     * The taps the drawing takes before the text does: one on a to-do's box ticks it, and leaves the cursor where it is; one
+     * on a task or a picture opens or selects it; one on a link opens it, while nothing is being written. An item's mark held is
+     * moved. A scroll starting on any of them is left to the page.
+     */
+    fun Modifier.fingers() = pointerInput(markdown != null, sizes) {
+        if (markdown == null) return@pointerInput
+        val gutter = Offset(WritingGutter.toPx(), 0f)
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+            val at = down.position - gutter
+            val l = layout ?: return@awaitEachGesture
+            val shown = liveNow ?: return@awaitEachGesture
+            val pictures = embedsNow?.selection
+            // the handles of the picture selected: dragged, it is made narrower or wider
+            val chosen = pictures?.at?.let { place -> shown.embeds.firstOrNull { it.drawn && it.kind == LiveMarkdown.EmbedKind.Picture && it.start == place } }
+            if (chosen != null && sizes != null) embedRect(shown, l, chosen)?.let { block ->
+                val side = pictureHandleAt(sizes.pictureRect(chosen, block), at, this)
+                if (side != 0) {
+                    down.consume()
+                    val width = dragPictureWidth(down, side, block.width, chosen.width) { sizes.resize(chosen, it) }
+                    if (width != null && width != chosen.width) embedsNow?.resize?.invoke(chosen.start, width)
+                    return@awaitEachGesture
+                }
+            }
+            val todo = todoAt(shown, l, at, this)
+            val item = MovingItem.markAt(latest, shown, l, at, this)
+            if (todo != null || item != null) {
+                down.consume()
+                when (holdOf(down, holds = item != null)) {
+                    Hold.Held -> move(item!!, down)
+                    Hold.Lifted -> if (todo != null) change(latest.copy(text = tickedTodo(latest.text, todo.index))) else {
+                        change(latest.copy(selection = TextRange(item!!.wordsAt)))
+                        runCatching { focusRequester.requestFocus() }
+                    }
+                    Hold.Left -> {}
+                }
+                return@awaitEachGesture
+            }
+            val embed = if (sizes != null) embedAt(shown, l, at, this) else null
+            if (embed == null) {
+                val link = if (focused) null else linkAt(shown, l, at)
+                if (link != null) {
+                    down.consume()
+                    if (holdOf(down, holds = false) == Hold.Lifted) openLink(link)
+                } else if (pictures?.at != null && waitForUpOrCancellation(PointerEventPass.Initial) != null) pictures.at = null // a tap anywhere else leaves the picture
+                return@awaitEachGesture
+            }
+            down.consume()
+            if (holdOf(down, holds = false) != Hold.Lifted) return@awaitEachGesture
+            pictures?.at = embed.start.takeIf { embed.kind == LiveMarkdown.EmbedKind.Picture }
+            val tasks = tasksNow
+            if (embed.kind == LiveMarkdown.EmbedKind.Task && tasks != null) {
+                val box = embedRect(shown, l, embed)?.let { r -> at.x < r.left + TaskBoxReach.toPx() } == true
+                if (box && tasks.doneOf(embed.info) != null) tasks.toggle(embed.info) else tasks.open(embed.info)
+            }
+        }
+    }
     // a tap anywhere in the room the text leaves writes at its end: the text itself takes its own taps first
     Column(
         modifier.onGloballyPositioned { roomBottom = it.boundsInWindow().bottom }
             .pointerInput(Unit) { detectTapGestures { writeAtTheEnd() } }
             .verticalScroll(scroll),
     ) {
-        val coloured = if (live != null && markdown != null) remember(live, markdown, keptWidth) {
-            LiveMarkdownLook(live, revealed, markdown, sizes?.let { s -> { e: LiveMarkdown.Embed -> s.formulaWidth(e)?.div(keptWidth) } })
-        }
+        val coloured = if (live != null && markdown != null) remember(live, markdown) { LiveMarkdownLook(live, revealed, markdown) }
         else remember(marks) {
             if (marks.isEmpty()) VisualTransformation.None else VisualTransformation { text ->
                 TransformedText(
@@ -323,7 +393,8 @@ internal fun NoteWritingField(
             value = value,
             onTextLayout = { layout = it },
             visualTransformation = coloured,
-            onValueChange = { v ->
+            onValueChange = change@{ v ->
+                if (moving != null) return@change
                 // a key that would break a part drawn whole takes it all, or leaves it be
                 val shown = liveNow
                 val kept = shown?.keptWhole(latest.text, v.text, v.selection.start)
@@ -335,7 +406,7 @@ internal fun NoteWritingField(
                         val text = withoutPicture(latest.text, selected)
                         pictures.at = null
                         onValueChange(offTasks(TextFieldValue(text, TextRange(selected.coerceAtMost(text.length)))))
-                        return@BasicTextField
+                        return@change
                     }
                     pictures.at = shown?.takeIf { kept != null && kept.first == latest.text }?.pictureBy(v.selection.start)?.start
                 }
@@ -351,9 +422,16 @@ internal fun NoteWritingField(
                     focused = it.isFocused
                     onFocusChanged(it.isFocused)
                 }
-                .semantics { contentDescription = description },
+                .semantics {
+                    contentDescription = description
+                    // what a finger does by holding an item's mark, for TalkBack: with the item the cursor is on
+                    if (markdown != null) customActions = listOf(false to "Move the list item up", true to "Move the list item down").map { (down, label) ->
+                        CustomAccessibilityAction(label) { MovingItem.at(latest, latest.selection.start)?.step(down)?.let { change(it.value) } != null }
+                    }
+                }
+                .then(if (onFormat != null) Modifier.appendTextContextMenuComponents { if (!latest.selection.collapsed) marks(onFormatNow) } else Modifier),
             decorationBox = { inner ->
-                Box(Modifier.padding(start = WritingGutter)) {
+                Box(Modifier.fingers().padding(start = WritingGutter)) {
                     if (value.text.isEmpty()) Text(placeholder, style = textStyle, color = placeholderColor)
                     // the marks' backgrounds, round, behind their words; what the Markdown draws under its text
                     // the text's whole width, not only its longest line's: a block drawn across it takes its taps
@@ -367,104 +445,29 @@ internal fun NoteWritingField(
                                     if (live != null && markdown != null) {
                                         val drawn = if (l.layoutInput.text.text == live.shown) (live to l).also { lastDrawn[0] = it }
                                         else lastDrawn[0] ?: (live to l)
+                                        moving?.let { m ->
+                                            if (drawn.first.text != m.value.text) return@let
+                                            val top = drawn.second.topOf(drawn.first, m.from)
+                                            val pad = 8.dp.toPx()
+                                            drawRoundRect(
+                                                markdown.text.copy(alpha = 0.1f), Offset(-WritingGutter.toPx() + pad, top),
+                                                Size(size.width + WritingGutter.toPx(), drawn.second.bottomOf(drawn.first, m.to) - top), CornerRadius(pad),
+                                            )
+                                        }
                                         drawLiveMarkdown(drawn.first, drawn.second, markdown)
-                                    }
-                                }
-                            }
-                            // a tap on a to-do's box ticks it, and leaves the cursor where it is; one on a part drawn
-                            // whole opens it (or copies the code, on its corner), where a scroll starting there is left
-                            // to the page
-                            .pointerInput(markdown != null, sizes) {
-                                if (markdown == null) return@pointerInput
-                                awaitEachGesture {
-                                    val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-                                    val l = layout ?: return@awaitEachGesture
-                                    val shown = liveNow ?: return@awaitEachGesture
-                                    // the handles of the picture selected: dragged, it is made narrower or wider
-                                    val chosen = embedsNow?.selection?.at?.let { at ->
-                                        shown.embeds.firstOrNull { it.drawn && it.kind == LiveMarkdown.EmbedKind.Picture && it.start == at }
-                                    }
-                                    if (chosen != null && sizes != null) embedRect(shown, l, chosen, sizes)?.let { block ->
-                                        val side = pictureHandleAt(sizes.pictureRect(chosen, block), down.position, this)
-                                        if (side != 0) {
-                                            down.consume()
-                                            val width = dragPictureWidth(down, side, block.width, chosen.width) { sizes.resize(chosen, it) }
-                                            if (width != null && width != chosen.width) embedsNow?.resize?.invoke(chosen.start, width)
-                                            return@awaitEachGesture
-                                        }
-                                    }
-                                    // a list's button opens its panel
-                                    val listActions = listsNow
-                                    val button = if (listActions != null) listButtonAt(buttonsNow, down.position, this) else null
-                                    if (listActions != null && button != null) {
-                                        down.consume()
-                                        while (true) {
-                                            val event = awaitPointerEvent(PointerEventPass.Initial)
-                                            val c = event.changes.firstOrNull { it.id == down.id } ?: return@awaitEachGesture
-                                            if (!c.pressed) {
-                                                c.consume()
-                                                listActions.open(button.list)
-                                                return@awaitEachGesture
-                                            }
-                                            if ((c.position - down.position).getDistance() > viewConfiguration.touchSlop) return@awaitEachGesture
-                                        }
-                                    }
-                                    val todo = todoAt(shown, l, down.position, this)
-                                    if (todo != null) {
-                                        down.consume()
-                                        val up = waitForUpOrCancellation(PointerEventPass.Initial) ?: return@awaitEachGesture
-                                        up.consume()
-                                        change(latest.copy(text = tickedTodo(latest.text, todo.index)))
-                                        return@awaitEachGesture
-                                    }
-                                    val s = sizes ?: return@awaitEachGesture
-                                    val actions = embeds ?: return@awaitEachGesture
-                                    val found = embedAt(shown, l, down.position, s, this)
-                                    if (found?.first?.kind != LiveMarkdown.EmbedKind.Picture && actions.selection.at != null) {
-                                        // a tap anywhere else leaves the picture; a scroll doesn't
-                                        if (found == null) {
-                                            if (waitForUpOrCancellation(PointerEventPass.Initial) != null) actions.selection.at = null
-                                            return@awaitEachGesture
-                                        }
-                                    }
-                                    val (embed, copy) = found ?: return@awaitEachGesture
-                                    down.consume()
-                                    while (true) {
-                                        val event = awaitPointerEvent(PointerEventPass.Initial)
-                                        val c = event.changes.firstOrNull { it.id == down.id } ?: return@awaitEachGesture
-                                        if (!c.pressed) {
-                                            c.consume()
-                                            if (embed.kind == LiveMarkdown.EmbedKind.Picture) {
-                                                embedsNow?.selection?.at = embed.start
-                                                return@awaitEachGesture
-                                            }
-                                            embedsNow?.selection?.at = null
-                                            if (embed.kind == LiveMarkdown.EmbedKind.Task) {
-                                                val box = embedRect(shown, l, embed, s)?.let { r -> down.position.x < r.left + TaskBoxReach.toPx() } == true
-                                                val tasks = tasksNow
-                                                when {
-                                                    tasks == null -> {}
-                                                    box && tasks.doneOf(embed.info) != null -> tasks.toggle(embed.info)
-                                                    else -> tasks.open(embed.info)
-                                                }
-                                            } else if (copy) actions.copy(embed.source) else actions.open(embed)
-                                            return@awaitEachGesture
-                                        }
-                                        if ((c.position - down.position).getDistance() > viewConfiguration.touchSlop) return@awaitEachGesture
                                     }
                                 }
                             },
                     ) {
                         inner()
                         val l = layout
-                        if (live != null && sizes != null && book != null && embeds != null && l != null) {
+                        if (live != null && sizes != null && embeds != null && l != null) {
                             // a key typed is drawn a frame later: until then the parts drawn whole stay where the last
                             // layout put them, rather than going for a frame and coming back (a blink at each key)
                             val drawn = if (l.layoutInput.text.text == live.shown) (live to l).also { lastDrawn[0] = it }
                             else lastDrawn[0] ?: (live to l)
-                            EmbedLayer(drawn.first, drawn.second, window.first, window.second, sizes, book, embeds)
+                            EmbedLayer(drawn.first, drawn.second, window.first, window.second, sizes, embeds)
                         }
-                        if (lists != null && buttons.isNotEmpty()) ListButtonLayer(buttons, lists.h, lists.open)
                     }
                 }
             },
@@ -501,6 +504,27 @@ private fun DrawScope.drawMark(l: TextLayoutResult, m: TextMark, pad: Float) {
         )
     }
 }
+
+/** The address of the link at [position] of [layout], none past the end of its line. */
+private fun linkAt(live: LiveMarkdown, layout: TextLayoutResult, position: Offset): String? {
+    if (layout.layoutInput.text.text != live.shown || position.y > layout.size.height) return null
+    val line = layout.getLineForVerticalPosition(position.y)
+    if (position.x !in layout.getLineLeft(line)..layout.getLineRight(line)) return null
+    return live.linkAt(live.toWritten(layout.getOffsetForPosition(position)))
+}
+
+/** The styles that can be given to the words selected, in the menu Android shows over them. */
+private fun TextContextMenuBuilderScope.marks(onFormat: ((FormatCommand) -> Unit)?) {
+    listOf(FormatMark.Bold, FormatMark.Italic).forEach { mark ->
+        item(mark, mark.name) {
+            onFormat?.invoke(FormatCommand.Mark(mark))
+            close()
+        }
+    }
+}
+
+/** How often an item held still is looked at again: the page may be scrolling under it. */
+private const val FRAME_MS = 16L
 
 /** How long the cursor stays before the keyboard is told whether it is in code. */
 private const val PLAIN_PAUSE_MS = 150L

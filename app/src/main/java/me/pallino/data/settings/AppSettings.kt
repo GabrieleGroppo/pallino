@@ -21,7 +21,7 @@ data class AppSettings(
     val appTheme: AppTheme = AppTheme.Default,
     /** The typeface of notes. */
     val noteFont: NoteFont = NoteFont.Default,
-    val swipeLeft: SwipeAction = SwipeAction.Snooze,
+    val swipeLeft: SwipeAction = SwipeAction.Off,
     /** Minutes before a task with a time it reminds of it (0 at its time), or null for none. */
     val reminderLead: Int? = 0,
     val summaryAt: LocalTime? = null,
@@ -38,8 +38,6 @@ data class AppSettings(
     val quickToggles: QuickToggleOrder = QuickToggleOrder(),
     /** The times of "tomorrow morning", "this afternoon", "domani sera" in a task with no time written. */
     val dayParts: DayParts = DayParts(),
-    /** How long a pomodoro's focus and its break last (Focus → the tomato). */
-    val pomodoro: PomodoroLengths = PomodoroLengths(),
     val autoBackup: Boolean = true,
     /** The calendars of the phone whose events Timeline shows beside the tasks; none: only the tasks. */
     val timelineCalendars: Set<CalendarId> = emptySet(),

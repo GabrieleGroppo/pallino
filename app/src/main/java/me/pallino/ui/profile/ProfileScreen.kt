@@ -1,8 +1,8 @@
 package me.pallino.ui.profile
 
-import me.pallino.data.Backup
 import me.pallino.data.settings.AppTheme
-import me.pallino.ui.pageSheet
+import me.pallino.ui.appVersion
+import me.pallino.ui.pool.LocalPoolLine
 import me.pallino.ui.common.rememberCollapsingHeaderState
 import me.pallino.ui.common.collapsible
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -17,6 +17,7 @@ import me.pallino.ui.ai.displayName
 import me.pallino.data.settings.DayParts
 import me.pallino.data.settings.DayPart
 import me.pallino.ui.*
+import me.pallino.ui.pool.PageTitle
 import me.pallino.ui.theme.*
 import android.content.Intent
 import android.os.Build
@@ -108,18 +109,19 @@ import kotlinx.coroutines.launch
 import me.pallino.logic.NoteFormat
 import me.pallino.logic.notesZip
 import java.time.LocalDate
+import me.pallino.ui.pool.notesAndTags
 
 /** The profile: name, a few numbers, the settings and the data on this phone. */
 @Composable
 fun ProfileRoute(factory: ViewModelProvider.Factory, toaster: Toaster, onBack: () -> Unit, onOpenAccount: () -> Unit = {},
-    onJoinSpace: () -> Unit = {}, onOpenKeys: () -> Unit = {}) =
+    onJoinSpace: () -> Unit = {}, onOpenArchive: () -> Unit = {}, onOpenTemplates: () -> Unit = {}) =
     // its dialogs (a backup waiting to be confirmed) go when Profile is left
     EntryScope("profile") {
         val viewModel: ProfileViewModel = viewModel(factory = factory)
         val state by viewModel.uiState.collectAsStateWithLifecycle()
         // the page fades in once its data is there, rather than appearing all at once after a blank screen
         AnimatedVisibility(!state.isLoading, enter = fadeIn()) {
-            ProfileScreen(state, viewModel, toaster, onBack, onOpenAccount, onJoinSpace, onOpenKeys)
+            ProfileScreen(state, viewModel, toaster, onBack, onOpenAccount, onJoinSpace, onOpenArchive, onOpenTemplates)
         }
     }
 
@@ -129,8 +131,9 @@ fun ProfileScreen(
     onOpenAccount: () -> Unit = {},
     /** Joining a shared space with an invitation's link (the root of the UI asks for it). */
     onJoinSpace: () -> Unit = {},
-    /** The API keys of the Pallino Cloud account. */
-    onOpenKeys: () -> Unit = {},
+    /** The notes put away, and the ones other notes start from. */
+    onOpenArchive: () -> Unit = {},
+    onOpenTemplates: () -> Unit = {},
 ) {
     val focus = LocalFocusManager.current
     val settings = state.settings
@@ -146,9 +149,8 @@ fun ProfileScreen(
     val exporter = rememberExporter(toaster)
     val open = state.openTasks
     val done = state.doneTasks
-    // "0.15.0+build.123": which APK this is
     val context = LocalContext.current
-    val version = remember { runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: "" }
+    val version = appVersion()
     // the phone's settings can change these while the app is away: read them again when it comes back
     var permissionsSeen by remember { mutableIntStateOf(0) }
     LifecycleResumeEffect(Unit) {
@@ -174,23 +176,18 @@ fun ProfileScreen(
     Column(
         Modifier
             .fillMaxSize()
-            .background(h.bg)
+            .background(Ink.Surface)
             .nestedScroll(collapsing.connection),
     ) {
-        Column(
-            Modifier
-                .statusBarsPadding()
-                .padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            RoundIconButton(AppIcons.Back, "Back", onBack, background = h.fill, tint = h.fg)
-            // the photo, the name and the counts go up as the page scrolls; Back stays
-            Column(Modifier.collapsible(collapsing), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        PageTitle("Profile and settings", onBack, Modifier.statusBarsPadding())
+        Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 4.dp)) {
+            // the photo and the name go up as the page scrolls; Back stays
+            Column(Modifier.collapsible(collapsing)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     Box {
                         Box(
                             Modifier
-                                .size(72.dp)
+                                .size(56.dp)
                                 .clip(CircleShape)
                                 .background(h.strong)
                                 .clickable(onClickLabel = if (ProfilePhoto.image == null) "Add a photo" else "Change or remove the photo") {
@@ -199,7 +196,7 @@ fun ProfileScreen(
                                 .semantics { contentDescription = "Profile photo" },
                             contentAlignment = Alignment.Center,
                         ) {
-                            if (!ProfilePhotoImage(72.dp)) Text(settings.initials, color = h.onStrong, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+                            if (!ProfilePhotoImage(56.dp)) Text(settings.initials, color = h.onStrong, fontSize = 22.sp, fontWeight = FontWeight.Bold)
                         }
                         DropdownMenu(photoMenu, onDismissRequest = { photoMenu = false }) {
                             DropdownMenuItem(text = { Text("Change photo") }, onClick = { photoMenu = false; choosePhoto() })
@@ -213,14 +210,9 @@ fun ProfileScreen(
                             .clip(RoundedCornerShape(12.dp))
                             .clickable(role = Role.Button, onClickLabel = "Open the profile", onClick = onOpenAccount),
                     ) {
-                        Text(settings.firstName, color = h.title, fontSize = 28.sp, fontWeight = FontWeight.Bold)
-                        if (settings.lastName.isNotBlank()) Text(settings.lastName, color = h.title, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                        Text(settings.firstName, color = h.title, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                        if (settings.lastName.isNotBlank()) Text(settings.lastName, color = h.title, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                     }
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Stat("$open", "open", h, Modifier.weight(1f))
-                    Stat("$done", "done", h, Modifier.weight(1f))
-                    Stat("${state.notes}", "notes", h, Modifier.weight(1f))
                 }
             }
         }
@@ -229,7 +221,6 @@ fun ProfileScreen(
             Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                .pageSheet()
                 // outside the scroll: what can be seen ends at the keyboard, and the field being typed in comes into it
                 .imePadding()
                 .verticalScroll(rememberScrollState())
@@ -288,7 +279,7 @@ fun ProfileScreen(
             Spacer(Modifier.height(8.dp))
             Section("Swipe on a task")
             val swipeOptions = SwipeAction.entries.map { it to it.label }
-            OptionsCard("Swipe left", "From right to left; from left to right opens the menu. Pick a day and Deadline open the calendar.", swipeOptions, settings.swipeLeft, wrap = true) { change { s -> s.copy(swipeLeft = it) } }
+            OptionsCard("Swipe left", "From right to left on a task. Off, it opens your notes, as it does beside the tasks; from left to right opens Timeline. Pick a day and Deadline open the calendar.", swipeOptions, settings.swipeLeft, wrap = true) { change { s -> s.copy(swipeLeft = it) } }
 
             Spacer(Modifier.height(8.dp))
             Section("Focus and Timeline")
@@ -312,27 +303,25 @@ fun ProfileScreen(
                 listOf(ThemeMode.System to "System", ThemeMode.Light to "Light", ThemeMode.Dark to "Dark"),
                 settings.theme,
             ) { change { s -> s.copy(theme = it) } }
-            OptionsCard(
-                "Note font",
-                "The title and text of notes, written and read. Theme's: the theme's own (Inter, or iA Writer Quattro in Typewriter). Code is always in JetBrains Mono.",
-                NoteFont.entries.map { it to it.label },
-                settings.noteFont,
-                wrap = true,
-                fontOf = { it.family },
-            ) { change { s -> s.copy(noteFont = it) } }
+            if (notesAndTags) NoteFontCard(settings) { change { s -> s.copy(noteFont = it) } }
 
             Spacer(Modifier.height(8.dp))
-            Section("Navigation")
-            ActionRow(AppIcons.Sliders, "Navigation bar", "Choose up to 5 places, and their order") { showNavigation = true }
-            SettingSwitch(
-                "Pull down for the path",
-                "A pull down at the top of a page opens the path, to go to another folder. Off, only a tap on the path does.",
-                settings.pullForPath,
-            ) { change { s -> s.copy(pullForPath = it) } }
+            // the pool has no bar to arrange, and no path to pull down
+            if (LocalPoolLine.current == null) {
+                Section("Navigation")
+                ActionRow(AppIcons.Sliders, "Navigation bar", "Choose up to 5 places, and their order") { showNavigation = true }
+                SettingSwitch(
+                    "Pull down for the path",
+                    "A pull down at the top of a page opens the path, to go to another folder. Off, only a tap on the path does.",
+                    settings.pullForPath,
+                ) { change { s -> s.copy(pullForPath = it) } }
 
-            Spacer(Modifier.height(8.dp))
-            Section("Add")
-            SettingSwitch(
+                Spacer(Modifier.height(8.dp))
+            }
+            // the pool's line has the keyboard when it is touched, and nothing tidies what is written on it
+            val add = LocalPoolLine.current == null
+            Section(if (add) "Add" else "Times of the day")
+            if (add) SettingSwitch(
                 "Keyboard on Add",
                 "Add opens ready to write a task, with the keyboard up: from the +, and from the New task shortcut and widget.",
                 settings.keyboardOnAdd,
@@ -343,14 +332,14 @@ fun ProfileScreen(
 
             Spacer(Modifier.height(8.dp))
             Section("AI")
-            // one choice for all that AI does: Extract in a note, Tidy on Add, the text of a photo
+            // one choice for all that AI does: the tasks in a note, Tidy on Add, the text of a photo
             OptionsCard(
                 "AI",
                 when (settings.aiMode) {
-                    AiMode.Off -> "Extract reads tasks with the rules of what you write, and Tidy isn't there. Photos are read on this phone."
+                    AiMode.Off -> "Find tasks reads a note with the rules of what you write. Photos are read on this phone."
                     AiMode.OnDevice -> "On this phone, with the model below: the text of notes and tasks stays here."
                     AiMode.Cloud -> "${settings.cloudAi.ui.model} with your own ${settings.cloudAi.ui.name} key: what is read leaves the phone, faster and more careful."
-                } + " What Extract proposes is always reviewed first.",
+                } + " The tasks found are always reviewed first.",
                 listOf(AiMode.Off to "Off", AiMode.OnDevice to "Local", AiMode.Cloud to "Cloud"), settings.aiMode,
             ) { change { s -> s.copy(aiMode = it) } }
             if (settings.aiMode == AiMode.Cloud) CloudAiCard(
@@ -368,13 +357,13 @@ fun ProfileScreen(
                 )
             }
             // Tidy on Add's bar is always there where AI is; this tidies every task as it is saved
-            if (settings.aiMode != AiMode.Off) SettingSwitch(
+            if (add && settings.aiMode != AiMode.Off) SettingSwitch(
                 "Tidy as tasks are saved",
                 "AI tidies each task written on Add once it is saved: “devo ritirare il pane domani alle 7” becomes “Ritira il pane”, tomorrow at 7. What you wrote stays on its page; Undo on the toast puts it back.",
                 settings.tidyOnSave, icon = AppIcons.Sparkle,
             ) { change { s -> s.copy(tidyOnSave = it) } }
             // only for the tasks tidied as they are saved: Tidy on Add shows the AI's reading first, the rules' a tap away
-            if (settings.aiMode != AiMode.Off && settings.tidyOnSave) OptionsCard(
+            if (add && settings.aiMode != AiMode.Off && settings.tidyOnSave) OptionsCard(
                 "When AI and rules disagree",
                 "The reading a task gets as it is saved. With Rules it stays as you wrote it.",
                 listOf(false to "Rules", true to "AI"), settings.tidyAiWins,
@@ -405,9 +394,6 @@ fun ProfileScreen(
             if (cloud is CloudAccount.SignedIn && state.sharingAvailable) {
                 ActionRow(AppIcons.Users, "Join a shared space", "With the link or the QR code of an invitation") { onJoinSpace() }
             }
-            if (cloud is CloudAccount.SignedIn && state.keysAvailable) {
-                ActionRow(AppIcons.Key, "API keys", "For programs that act for you, such as an MCP server") { onOpenKeys() }
-            }
             if (cloud is CloudAccount.SignedIn && state.picturesAvailable) {
                 SettingSwitch("Pictures in advance", "On Wi-Fi, the pictures of notes come before a note shows them", state.picturesInAdvance, icon = AppIcons.Picture) { on ->
                     viewModel.onAction(ProfileAction.PicturesInAdvance(on))
@@ -421,7 +407,7 @@ fun ProfileScreen(
 
             Spacer(Modifier.height(8.dp))
             Section("Data")
-            ActionRow(AppIcons.Export, "Export all notes", "A .zip with one file per note: Markdown for other apps, or Pallino to keep everything") {
+            if (notesAndTags) ActionRow(AppIcons.Export, "Export all notes", "A .zip with one file per note: Markdown for other apps, or Pallino to keep everything") {
                 exportNotes = true
             }
             ActionRow(AppIcons.Export, "Export backup", "One .json file with every task, note and preference") {
@@ -451,9 +437,18 @@ fun ProfileScreen(
             }
 
             Spacer(Modifier.height(8.dp))
+            // where the pool is, what there is of notes besides their page
+            if (!notesAndTags) {
+                Section("Notes")
+                ActionRow(AppIcons.Archive, "Archived notes", if (state.archived == 0) "None" else "${state.archived}, out of the way of the others", onClick = onOpenArchive)
+                if (state.templates > 0) ActionRow(AppIcons.NoteDoc, "Templates", "${state.templates}, to start a note from", onClick = onOpenTemplates)
+                NoteFontCard(settings) { change { s -> s.copy(noteFont = it) } }
+                ActionRow(AppIcons.Export, "Export all notes", "A .zip with one file per note: Markdown for other apps, or Pallino to keep everything") { exportNotes = true }
+                Spacer(Modifier.height(8.dp))
+            }
             // the test tube marks the whole section as experiments, not each card
-            Section("Labs", icon = AppIcons.TestTube)
-            SettingSwitch(
+            if (add) Section("Labs", icon = AppIcons.TestTube)
+            if (add) SettingSwitch(
                 "Space dots (experimental)",
                 "The dots of Add on Tasks, Notes, Focus and Timeline too, at the right edge: a tap or a slide shows another space on every tab. All spaces is in the menu.",
                 settings.spaceDots,
@@ -505,7 +500,7 @@ fun ProfileScreen(
             title = { Text("Export all notes") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FormatChoice("Markdown (.md)", "For other apps: the title and the text, without Pallino's extras (highlight, underline, tags, project).") {
+                    FormatChoice("Markdown (.md)", "For other apps: the title and the text, without Pallino's extras (tags, projects).") {
                         export(NoteFormat.Markdown)
                     }
                     FormatChoice("Pallino (.pallino)", "Everything, to import back: title, project, tags, linked tasks and the text as written.") {
@@ -809,25 +804,24 @@ private fun ActionRow(icon: androidx.compose.ui.graphics.vector.ImageVector, tit
 }
 
 @Composable
-private fun Stat(value: String, label: String, h: Header, modifier: Modifier) {
-    Column(
-        modifier
-            .background(h.fill, RoundedCornerShape(18.dp))
-            .padding(horizontal = 14.dp, vertical = 12.dp),
-    ) {
-        Text(value, color = h.fg, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-        Text(label, color = h.fg.copy(alpha = 0.8f), fontSize = 13.sp)
-    }
-}
-
-@Composable
 private fun Section(text: String, icon: androidx.compose.ui.graphics.vector.ImageVector? = null) {
     Row(
         Modifier.padding(horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Text(text, color = Ink.Text, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+        Text(text, color = Ink.Text, fontSize = 17.sp, fontWeight = FontWeight.Bold)
         icon?.let { Icon(it, null, tint = Ink.Text, modifier = Modifier.size(16.dp)) }
     }
 }
+
+@Composable
+private fun NoteFontCard(settings: AppSettings, onPick: (NoteFont) -> Unit) = OptionsCard(
+    "Note font",
+    "The title and text of notes, written and read. Theme's: the theme's own (Inter, or iA Writer Quattro in Typewriter). Code is always in JetBrains Mono.",
+    NoteFont.entries.map { it to it.label },
+    settings.noteFont,
+    wrap = true,
+    fontOf = { it.family },
+    onPick = onPick,
+)

@@ -1,22 +1,20 @@
 package me.pallino.logic.notes
 
 /**
- * The Markdown notes understand, line by line: # headings (to ######), - or + list, 1. or 1) list, - [ ] to-do,
- * > quote and > [!NOTE] callout, --- rule, ``` code blocks, $$ formulas, | tables |,
- * and in a line **bold**, *italic*, ***both***, _underline_, ___bold and underlined___, ~~strike~~, ==highlight==, `code`, $formulas$, links, plus #tags anywhere in the
- * title or text. Written by hand, no library: Pallino's syntax differs from Markdown in places (_ underlines), and
- * each line keeps its number, which a tap on a to-do changes. docs/MARKDOWN.md has the plan.
+ * The Markdown notes understand, line by line: CommonMark's, and nothing past it but what a list of things to do needs.
+ * # headings (to ######), - or + list, 1. or 1) list, > quote, --- rule, ``` code blocks, pictures, and in a line
+ * **bold**, *italic* or _italic_, ***both***, `code` and links; plus - [ ] to-dos, web addresses as they are and #tags.
+ * What other apps add to it (tables, formulas, diagrams, highlights…) is text as it is written. Written by hand, no
+ * library: each line keeps its number, which a tap on a to-do changes. docs/MARKDOWN.md has the plan.
  *
  * H3 is "###" and the smaller ones, down to "######" (its [Block.level] says which: 0 to 3).
  */
-enum class BlockKind { H1, H2, H3, Todo, Bullet, Numbered, Quote, Paragraph, Code, Math, Rule, Table, Image, Task }
+enum class BlockKind { H1, H2, H3, Todo, Bullet, Numbered, Quote, Paragraph, Code, Rule, Image, Task }
 
 /**
  * [marker] is the number for a numbered item ("3." or "3)"), or a code block's language ("kotlin"). [level] is how far
  * a list item is under the ones above (0 to 3; in a list note 0 or 1), or how deep a quote is (">>" is 1). [line] is
- * where the block starts in the text; a code block's or a quote's [text] is its lines, a formula's its LaTeX, a
- * [table]'s its rows, their cells separated by " · ". A quote that starts with "[!TIP]" is a [callout]. A picture of
- * the note alone on its line ([imageLineRe]) is an Image: its [text] the caption, its [marker] the path ("img/…").
+ * where the block starts in the text; a code block's or a quote's [text] is its lines. A picture of the note alone on its line ([imageLineRe]) is an Image: its [text] the caption, its [marker] the path ("img/…").
  */
 data class Block(
     val kind: BlockKind,
@@ -25,22 +23,11 @@ data class Block(
     val done: Boolean = false,
     val marker: String = "",
     val level: Int = 0,
-    val table: MarkdownTable? = null,
-    val callout: Callout? = null,
     /** A task ([TaskRef], kind Task): its id; [text] the title its line keeps. Whether it is done is the task's. */
     val task: String? = null,
     /** How wide a picture is shown, in percent of the page. */
     val width: Int = 100,
 )
-
-/**
- * A callout, as GitHub and Obsidian write it ("> [!TIP] Its title"): its [kind] ("TIP", any word), its [title] (empty:
- * the kind's name), and whether a tap folds it: '+' open at first, '-' closed, null not foldable.
- */
-data class Callout(val kind: String, val title: String = "", val fold: Char? = null)
-
-/** A callout's kind as a title: "WARNING" is "Warning". */
-internal fun calloutName(kind: String): String = kind.lowercase().replaceFirstChar { it.uppercase() }.replace('-', ' ')
 
 internal val todoLineRe = Regex("^\\s*[-*+] \\[( |x|X)]\\s?(.*)$")
 internal val headingLineRe = Regex("^ {0,3}(#{1,6})\\s+(.*)$")
@@ -63,38 +50,14 @@ internal fun listLevel(line: String): Int {
 }
 
 /**
- * A block between two fences: the lines of the fences ([open], [close]), its language, the fence's indent. A formula
- * ([math]) is one too, and "$$ x $$" has its two fences on one line: what leaves code alone leaves formulas alone.
+ * A block between two fences: the lines of the fences ([open], [close]), its language, the fence's indent.
  */
-internal class Fence(val open: Int, val close: Int, val info: String, val indent: Int, val math: Boolean = false) {
+internal class Fence(val open: Int, val close: Int, val info: String, val indent: Int) {
     operator fun contains(line: Int) = line in open..close
 }
 
 /** ``` or ~~~ (three or more), then the language: "```kotlin". A backtick fence has no backtick after it. */
 private val fenceOpenRe = Regex("""^([ \t]*)(`{3,}|~{3,})[ \t]*([^\s`]*)[^`]*$""")
-
-/** "$$" alone on its line: a formula starts or ends there. */
-private val mathFenceRe = Regex("""^[ \t]*\$\$[ \t]*$""")
-
-/** "$$ x^2 $$", all of its line: a formula of one line. */
-private val mathLineRe = Regex("""^[ \t]*\$\$([^$\\]*(?:\\.[^$\\]*)*)\$\$[ \t]*$""")
-
-/**
- * The formula starting at line [i] of [lines], or null. Like a code block's fence, a "$$" that isn't closed opens
- * nothing unless [openEnded]. All that is between two "$$" is a formula, nothing yet too: its closing "$$" would open
- * another one otherwise, down to the next.
- */
-private fun mathFenceAt(lines: List<String>, i: Int, openEnded: Boolean): Fence? {
-    val line = lines[i]
-    if ("$$" !in line) return null
-    if (mathLineRe.matchEntire(line)?.groupValues?.get(1)?.isNotBlank() == true) return Fence(i, i, "", 0, math = true)
-    if (!mathFenceRe.matches(line)) return null
-    val close = (i + 1 until lines.size).firstOrNull { mathFenceRe.matches(lines[it]) }
-    return when {
-        close == null -> if (openEnded) Fence(i, lines.size, "", 0, math = true) else null
-        else -> Fence(i, close, "", 0, math = true)
-    }
-}
 
 /** Whether [line] closes a fence of [length] or more [mark]s: only them, with spaces or tabs around. */
 private fun closesFence(line: String, mark: Char, length: Int): Boolean {
@@ -108,12 +71,11 @@ private fun closesFence(line: String, mark: Char, length: Int): Boolean {
 }
 
 /**
- * The code block or formula whose fence is line [i] of [lines], or null: up to the next fence of the same mark, at
- * least as long ("$$" for a formula). A fence that isn't closed opens nothing, or with [openEnded] runs to the end.
+ * The code block whose fence is line [i] of [lines], or null: up to the next fence of the same mark, at least as long.
+ * A fence that isn't closed opens nothing, or with [openEnded] runs to the end.
  * Reads [lines] only from [i] to the fence that closes it.
  */
 internal fun fenceAt(lines: List<String>, i: Int, openEnded: Boolean = false): Fence? {
-    mathFenceAt(lines, i, openEnded)?.let { return it }
     val open = fenceOpenRe.matchEntire(lines[i]) ?: return null
     val mark = open.groupValues[2]
     val close = (i + 1 until lines.size).firstOrNull { closesFence(lines[it], mark[0], mark.length) }
@@ -125,7 +87,7 @@ internal fun fenceAt(lines: List<String>, i: Int, openEnded: Boolean = false): F
 }
 
 /**
- * The code blocks and formulas of [lines]: from a fence to the next one of the same mark, at least as long. A fence
+ * The code blocks of [lines]: from a fence to the next one of the same mark, at least as long. A fence
  * that isn't closed opens nothing (with [openEnded], it runs to the end: while the block is being written): the note
  * is saved at every key, and the #tags and to-dos under a fence just typed don't come and go.
  */
@@ -150,7 +112,7 @@ internal fun fencedMask(lines: List<String>, fences: List<Fence>): BooleanArray 
     return mask
 }
 
-/** The lines of code blocks and formulas, their fences too: what reads to-dos, headings and tasks leaves them alone. */
+/** The lines of code blocks, their fences too: what reads to-dos, headings and tasks leaves them alone. */
 internal fun fencedLines(text: String, openEnded: Boolean = false): Set<Int> = MarkdownText.of(text).fencedLineSet(openEnded)
 
 /** "[id]: https://… "title"": what "[words][id]" opens. Only a web address, so that "[note]: words" stays words. */
@@ -173,23 +135,13 @@ internal fun referencesOf(t: MarkdownText): References {
 }
 
 /**
- * The lines of code blocks, tables and link definitions: Extract tasks doesn't make tasks of them, a merge keeps them
- * whole.
+ * The lines of code blocks, link definitions and tables ("| a | b |", drawn elsewhere): Extract tasks doesn't make tasks
+ * of them, a merge keeps them whole.
  */
 internal fun structuredLines(text: String): Set<Int> {
     val t = MarkdownText.of(text)
-    val lines = t.lines
-    val code = t.fencedLineSet()
-    val out = code.toMutableSet()
-    lines.forEachIndexed { i, l -> if (i !in code && isLinkDefinition(l)) out += i }
-    var i = 0
-    while (i < lines.size) {
-        val table = if (i in code) null else tableAt(lines, i)
-        if (table != null) {
-            out += i..table.second
-            i = table.second + 1
-        } else i++
-    }
+    val out = t.fencedLineSet().toMutableSet()
+    t.lines.forEachIndexed { i, l -> if (l.trimStart().startsWith('|') || isLinkDefinition(l)) out += i }
     return out
 }
 
@@ -197,8 +149,8 @@ private const val COMMENT_OPEN = "<!--"
 private const val COMMENT_CLOSE = "-->"
 
 /**
- * [body] without its Markdown comments, each line still where it was, for tappable to-dos. In code and formulas
- * "<!--" is what it is written; a comment between two spaces leaves one.
+ * [body] without its Markdown comments, each line still where it was, for tappable to-dos. In code "<!--"
+ * is what it is written; a comment between two spaces leaves one.
  */
 fun withoutMarkdownComments(body: String): String = if (COMMENT_OPEN !in body) body else MarkdownText.of(body).withoutComments
 
@@ -209,7 +161,7 @@ internal fun commentsRemoved(t: MarkdownText): String {
     val fenced = t.fences()
     val search = if (fenced.isEmpty()) body
     else t.fenced.let { inFence -> lines.mapIndexed { i, l -> if (inFence[i]) " ".repeat(l.length) else l }.joinToString("\n") }
-    // what isn't prose in a line: `code`, a formula, a link, "\<"; read once, a line can hold thousands of comments
+    // what isn't prose in a line: `code`, a link, "\<"; read once, a line can hold thousands of comments
     val opaque = mutableMapOf<Int, List<IntRange>>()
     fun isOpaqueAt(at: Int): Boolean {
         val start = search.lastIndexOf('\n', at) + 1
@@ -280,14 +232,9 @@ private fun nested(blocks: List<Block>, lines: List<String>): List<Block> {
 /** How far in a list item can go in a text note's preview. */
 const val MAX_LEVEL = 3
 
-/** "[!NOTE]" on a quote's first line, then "+" or "-" to fold it and a title: GitHub's alerts, Obsidian's callouts. */
-internal val calloutRe = Regex("""^\[!([\p{L}][\p{L}\p{N}_-]*)]([+-]?)[ \t]*(.*)$""")
-
 /**
  * [blocks] with the lines of a quote, one after the other at the same depth, in one block. A line of text right under
- * a quote is part of it, as in any Markdown ("lazy"): on a phone, after "> [!NOTE]" the words go on the next line
- * without a ">". A quote whose first line is "[!WARNING]" is that callout, without the line; such a line starts a new
- * block wherever it is.
+ * a quote is part of it, as in any Markdown ("lazy").
  */
 private fun quotes(blocks: List<Block>): List<Block> {
     val out = mutableListOf<Block>()
@@ -295,21 +242,12 @@ private fun quotes(blocks: List<Block>): List<Block> {
     for (b in blocks) {
         val prev = out.lastOrNull()
         val next = b.line == lastLine + 1 && prev?.kind == BlockKind.Quote
-        // a "[!TIP]" line starts a callout of its own, even right under another quote
-        val opensCallout = b.kind == BlockKind.Quote && calloutRe.matches(b.text.trim())
-        if (next && !opensCallout && (b.kind == BlockKind.Quote && prev!!.level == b.level || b.kind == BlockKind.Paragraph)) {
+        if (next && (b.kind == BlockKind.Quote && prev!!.level == b.level || b.kind == BlockKind.Paragraph)) {
             out[out.lastIndex] = prev!!.copy(text = prev.text + "\n" + b.text)
         } else out += b
         lastLine = b.line
     }
-    return out.map { b ->
-        val m = if (b.kind == BlockKind.Quote) calloutRe.matchEntire(b.text.substringBefore('\n').trim()) else null
-        if (m == null) b
-        else b.copy(
-            text = b.text.substringAfter('\n', ""),
-            callout = Callout(m.groupValues[1].uppercase(), m.groupValues[3].trim(), m.groupValues[2].firstOrNull()),
-        )
-    }
+    return out
 }
 
 /** [line] without the first [indent] spaces, the fence's: code in a list item keeps only its own indent. */
@@ -331,25 +269,14 @@ internal fun blocksOf(t: MarkdownText, perLine: Boolean): List<Block> {
     while (i < lines.size) {
         val fence = fences[i]
         if (fence != null) {
-            // a one-line formula, as fenceAt found it; should the two patterns ever disagree, its line as written
-            val text = if (fence.open == fence.close) mathLineRe.matchEntire(raw[fence.open])?.groupValues?.get(1)?.trim() ?: raw[fence.open].trim()
-            else (fence.open + 1 until fence.close).joinToString("\n") { outdent(raw[it], fence.indent) }
-            // a formula with nothing in it has nothing to draw: its "$$" as they are written
-            if (fence.math && text.isBlank()) listOf(fence.open, fence.close).forEach { out += Block(BlockKind.Paragraph, raw[it], it) }
-            else out += Block(if (fence.math) BlockKind.Math else BlockKind.Code, text, fence.open, marker = fence.info)
+            val text = (fence.open + 1 until fence.close).joinToString("\n") { outdent(raw[it], fence.indent) }
+            out += Block(BlockKind.Code, text, fence.open, marker = fence.info)
             i = fence.close + 1
             continue
         }
         // what "[words][id]" opens isn't shown
         if (!perLine && isLinkDefinition(lines[i])) {
             i++
-            continue
-        }
-        val table = if (perLine) null else tableAt(lines, i)
-        if (table != null) {
-            val (t, end) = table
-            out += Block(BlockKind.Table, (listOf(t.header) + t.rows).joinToString("\n") { it.joinToString(" · ") }, i, table = t)
-            i = end + 1
             continue
         }
         // a picture's width is in a comment, gone from [lines]

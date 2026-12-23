@@ -4,22 +4,19 @@ import kotlin.math.max
 import kotlin.math.min
 
 /*
- * What the bar over the keyboard does to a note's text, as the web's does (format.ts): marks around words (bold,
- * highlight…), what starts a line (a heading, a to-do…), blocks of their own (a table, a callout…), a link, the indent.
- * Pallino's Markdown (MarkdownInline): *italic*, _underlined_, **bold**, ~~struck~~, ==highlighted==, `code`. Pure: the
- * text and its selection go in, one change comes out.
+ * What a command does to a note's text: marks around words (bold, italic, code), what starts a line (a heading, a
+ * to-do…), blocks of their own (code, a line across), a link, the indent. Pure: the text and its selection go in, one
+ * change comes out.
  */
 
 /** A style around words, and how it is written on each side of them. */
-enum class FormatMark(val sign: String) {
-    Bold("**"), Italic("*"), Underline("_"), Strike("~~"), Highlight("=="), Code("`"),
-}
+enum class FormatMark(val sign: String) { Bold("**"), Italic("*"), Code("`") }
 
 /** What a line is, from what starts it. */
 enum class LineKind { Text, H1, H2, H3, Todo, Bullet, Number, Quote }
 
 /** A block on lines of its own. */
-enum class FormatBlock { Table, Code, Formula, Callout, Rule }
+enum class FormatBlock { Code, Rule }
 
 /** What the bar asks for. */
 sealed interface FormatCommand {
@@ -158,10 +155,7 @@ private fun markedIn(line: String, mark: FormatMark): List<Marked> {
     }
     return when (mark) {
         FormatMark.Bold -> of('*', setOf(2, 3)) + of('_', setOf(2, 3))
-        FormatMark.Italic -> of('*', setOf(1, 3))
-        FormatMark.Underline -> of('_', setOf(1, 3))
-        FormatMark.Strike -> of('~', setOf(2))
-        FormatMark.Highlight -> of('=', setOf(2))
+        FormatMark.Italic -> of('*', setOf(1, 3)) + of('_', setOf(1, 3))
         FormatMark.Code -> of('`', setOf(1))
     }
 }
@@ -405,36 +399,26 @@ fun linkEdit(text: String, from: Int, to: Int): FormatEdit {
 
 /**
  * A block of its own at [line], with the empty lines it needs from the ones around it ([before] and [after], null at the
- * note's ends). An empty line becomes it; the words of others go in a code block, a formula or a callout, and stay over
- * a table or a line. The change counts from the line's start.
+ * note's ends). An empty line becomes it; the words of others go in a code block, and stay over a line across. The
+ * change counts from the line's start.
  */
 fun blockEdit(line: String, before: String?, after: String?, block: FormatBlock): FormatEdit {
     // a list's item with nothing in it yet is empty too
     val empty = '\n' !in line && partsOf(line).words.isBlank()
-    val takes = block == FormatBlock.Code || block == FormatBlock.Formula || block == FormatBlock.Callout
     val words = if (empty) "" else line
     val body: String
     val select: Pair<Int, Int>
     when (block) {
-        FormatBlock.Table -> {
-            body = "| Column | Column |\n| --- | --- |\n|  |  |"
-            select = 2 to 8
-        }
         FormatBlock.Rule -> {
             body = "---\n"
             select = body.length to body.length
         }
-        FormatBlock.Callout -> {
-            body = "> [!NOTE]\n" + words.split('\n').joinToString("\n") { "> $it" }
-            select = body.length to body.length
-        }
-        FormatBlock.Code, FormatBlock.Formula -> {
-            val fence = if (block == FormatBlock.Code) "```" else "$$"
-            body = "$fence\n$words\n$fence"
-            select = fence.length + 1 to fence.length + 1 + words.length
+        FormatBlock.Code -> {
+            body = "```\n$words\n```"
+            select = 4 to 4 + words.length
         }
     }
-    return around(line, before, after, body, select, empty || takes, block == FormatBlock.Rule)
+    return around(line, before, after, body, select, empty || block == FormatBlock.Code, block == FormatBlock.Rule)
 }
 
 /** [body] (a picture's line) as a block of its own at [line], as [blockEdit] puts its blocks; the cursor after it. */
@@ -445,7 +429,7 @@ fun insertBlock(line: String, before: String?, after: String?, body: String): Fo
 
 /** [body] in place of [line], or after it, with the empty lines it needs; [select] counts in it. */
 private fun around(line: String, before: String?, after: String?, body: String, select: Pair<Int, Int>, replaces: Boolean, ended: Boolean): FormatEdit {
-    // a table or a line under the words written: after them, with a line between
+    // a line across under the words written: after them, with a line between
     val lead = if (replaces) (if (before != null && before.isNotBlank()) "\n" else "") else "\n\n"
     val tail = if (after == null) (if (ended) "" else "\n") else if (after.isNotBlank()) "\n" else ""
     val from = if (replaces) 0 else line.length

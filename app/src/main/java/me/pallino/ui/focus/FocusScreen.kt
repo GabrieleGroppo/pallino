@@ -1,6 +1,9 @@
 package me.pallino.ui.focus
 
+import android.text.format.DateFormat
+import androidx.compose.ui.platform.LocalContext
 import me.pallino.ui.common.TopOnNewChoice
+import me.pallino.ui.pool.clockLabel
 import me.pallino.ui.spaces.SpaceRail
 import me.pallino.ui.spaces.SpaceShapes
 import me.pallino.ui.workspace.PathBar
@@ -107,9 +110,10 @@ fun FocusRoute(
     startReview: Boolean = false,
     onReviewStarted: () -> Unit = {},
     workspace: Workspace,
+    onExit: (() -> Unit)? = null,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    FocusScreen(state, viewModel, onNav, onOpenTask, startReview, onReviewStarted, workspace)
+    FocusScreen(state, viewModel, onNav, onOpenTask, startReview, onReviewStarted, workspace, onExit)
 }
 
 @Composable
@@ -122,6 +126,8 @@ fun FocusScreen(
     onReviewStarted: () -> Unit = {},
     /** The path bar at the top; Focus has no +, Add is on Tasks and Notes. */
     workspace: Workspace,
+    /** Leaves Focus, where it is a mode of the tasks and not a page of its own ([FocusMode]). */
+    onExit: (() -> Unit)? = null,
 ) {
     var reviewing by remember { mutableStateOf(false) }
     // the evening summary opens the review straight away
@@ -137,6 +143,8 @@ fun FocusScreen(
     if (state.isLoading) return
     if (reviewing) {
         ReviewDeck(state, viewModel, onExit = { reviewing = false })
+    } else if (onExit != null) {
+        FocusMode(state, viewModel::onAction, onReview = { reviewing = true }, onOpenTask, onExit)
     } else {
         FocusList(state, viewModel::onAction, onReview = { reviewing = true }, onNav = onNav, onOpenTask = onOpenTask, workspace = workspace)
     }
@@ -266,7 +274,7 @@ internal fun FocusRow(n: Int, t: Task, c: Space, now: LocalDateTime, onOpen: () 
                 val day = t.deadline ?: t.day
                 if (day != null) {
                     val late = if (t.deadline != null) t.deadlinePassed(now) else day.isBefore(now.toLocalDate())
-                    val time = if (t.deadline != null) t.deadlineTime else t.time
+                    val time = clockLabel(if (t.deadline != null) t.deadlineTime else t.time, DateFormat.is24HourFormat(LocalContext.current))
                     val tint = if (late) Ink.Danger else Ink.Muted
                     Icon(if (t.deadline != null) AppIcons.Deadline else AppIcons.CalSmall, if (t.deadline != null) "Deadline" else null, tint = tint, modifier = Modifier.padding(start = 7.dp).size(14.dp))
                     Text(
@@ -481,9 +489,10 @@ private fun TaskCard(t: Task, c: Space, r: Ranked, position: Int, total: Int, pl
             Text(t.title, color = h.fg, fontSize = 30.sp, lineHeight = 36.sp, fontWeight = FontWeight.Medium, letterSpacing = (-0.3).sp)
             if (t.desc.isNotEmpty()) Text(t.desc, color = h.fg.copy(alpha = 0.9f), fontSize = 16.sp, lineHeight = 22.sp)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                if (t.time.isNotEmpty()) CardMeta(AppIcons.Clock, t.time, h)
+                val hours24 = DateFormat.is24HourFormat(LocalContext.current)
+                if (t.time.isNotEmpty()) CardMeta(AppIcons.Clock, clockLabel(t.time, hours24), h)
                 t.duration?.let { CardMeta(AppIcons.Hourglass, durationLabel(it), h) }
-                deadlineLabel(t)?.let { CardMeta(AppIcons.Deadline, "Deadline $it", h) }
+                deadlineLabel(t.copy(deadlineTime = clockLabel(t.deadlineTime, hours24)))?.let { CardMeta(AppIcons.Deadline, "Deadline $it", h) }
                 if (t.prio < 4) CardMeta(AppIcons.FlagFilled, prioMarks(t.prio), h)
                 t.tags.forEach { Text("#$it", color = h.fg, fontSize = 14.sp) }
             }

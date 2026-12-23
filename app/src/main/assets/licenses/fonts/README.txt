@@ -11,4 +11,4 @@ Fonts bundled with Pallino (app/src/main/res/font), all under the SIL Open Font 
 - JetBrains Mono (code_jetbrains_mono*.ttf): https://github.com/JetBrains/JetBrainsMono, from google/fonts,
   unmodified.
 
-Each license is in this folder. KaTeX's fonts for math come with their library: ../math/README.txt.
+Each license is in this folder.

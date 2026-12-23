@@ -46,10 +46,10 @@ internal fun Task.deadlinePassed(now: LocalDateTime): Boolean =
 fun durationLabel(minutes: Int) = me.pallino.logic.add.durationLabel(minutes)
 
 /** "Tomorrow, 9:00 AM", "Fri 30 Oct, 6:00 PM", "30 min before", "At its time". */
-fun reminderLabel(r: Reminder, today: LocalDate = LocalDate.now()): String = when (r) {
+fun reminderLabel(r: Reminder, today: LocalDate = LocalDate.now(), hour: (String) -> String = { it }): String = when (r) {
     is Reminder.At -> {
         val date = r.time.toLocalDate()
-        (if (daysFrom(today, date) in 0..1) dayLabel(date, today) else dateLabel(date)) + ", " + formatTime("%d:%02d".format(r.time.hour, r.time.minute))
+        (if (daysFrom(today, date) in 0..1) dayLabel(date, today) else dateLabel(date)) + ", " + hour(formatTime("%d:%02d".format(r.time.hour, r.time.minute)))
     }
     is Reminder.Before -> if (r.minutes == 0) "At its time" else durationLabel(r.minutes) + " before"
 }

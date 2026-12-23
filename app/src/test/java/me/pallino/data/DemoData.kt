@@ -68,11 +68,11 @@ fun demoTasks() = listOf(
 )
 
 fun demoNotes() = listOf(
-    Note(NOTE_THESIS, UNIVERSITY, "Thesis ideas", "- Federated learning on edge devices\n- Privacy budget ==trade-offs==\n- [ ] Ask Prof. Rossi about datasets",
+    Note(NOTE_THESIS, UNIVERSITY, "Thesis ideas", "- Federated learning on edge devices\n- Privacy budget **trade-offs**\n- [ ] Ask Prof. Rossi about datasets",
         pinned = true, tags = listOf("thesis", "research"), projectId = PROJECT_THESIS),
     Note(NOTE_DINNER, ROTARACT, "Charity dinner – menu", "- [x] Taste the starters with the caterer\n- [ ] Choose the vegetarian main\n\nDessert: **tiramisù** or fruit",
         pinned = true, tags = listOf("dinner"), projectId = PROJECT_DINNER),
-    Note(NOTE_PASSPORT, PERSONAL, "Passport renewal", "Book the slot online. Bring ==two photos== and the old passport.", projectId = PROJECT_PAPERWORK),
+    Note(NOTE_PASSPORT, PERSONAL, "Passport renewal", "Book the slot online. Bring **two photos** and the old passport.", projectId = PROJECT_PAPERWORK),
     Note(NOTE_ALGO, UNIVERSITY, "Algorithms – midterm topics", "1. Greedy and dynamic programming\n2. Shortest paths\n3. Max flow", tags = listOf("exam"), projectId = PROJECT_EXAMS),
     Note(NOTE_SPONSORS, ROTARACT, "Sponsors to contact", "- Bakery near the station\n- Bookshop on the main square\n- University bar", tags = listOf("sponsors", "dinner"), projectId = PROJECT_DINNER),
     Note(NOTE_GIFTS, PERSONAL, "Gift ideas for Marta", "- Film camera\n- Cooking class"),

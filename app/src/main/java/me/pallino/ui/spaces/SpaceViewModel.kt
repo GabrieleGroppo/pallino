@@ -99,6 +99,12 @@ data class SpaceUiState(
     /** Another space has this name. */
     fun nameTaken(name: String): Boolean = spaces.any { it.id != space?.id && sameSpaceName(it.name, name) }
 
+    /** The other space with this colour and its shape, by which the two would be taken for one; none once every one is in use. */
+    fun paletteUsedBy(palette: Int): Space? {
+        val others = spaces.filter { it.id != space?.id }
+        return if (others.distinctBy { it.palette }.size >= PALETTE_COUNT) null else others.firstOrNull { it.palette == palette }
+    }
+
     /** Another project of the space has this name ("Charity dinner" and "charity-dinner" are the same). */
     fun projectTaken(name: String, except: ProjectId? = null): Boolean =
         name.isNotBlank() && projects.any { it.project.id != except && sameProjectName(it.project.name, name) }
@@ -180,7 +186,10 @@ class SpaceViewModel(
         appScope.launch {
             when (action) {
                 is SpaceAction.Renamed -> rename(action.name)
-                is SpaceAction.PaletteChanged -> change(space.copy(palette = action.palette))
+                is SpaceAction.PaletteChanged -> when (val other = s.paletteUsedBy(action.palette)) {
+                    null -> change(space.copy(palette = action.palette))
+                    else -> messages.show("${other.name} has this one")
+                }
                 is SpaceAction.PromptChanged -> change((current() ?: space).copy(prompt = action.prompt))
                 is SpaceAction.PersonRemoved -> spaces.removePerson(spaceId, action.name)?.let { r ->
                     messages.show(

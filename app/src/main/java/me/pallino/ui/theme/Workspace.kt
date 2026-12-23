@@ -30,11 +30,11 @@ object WorkspaceInk {
     val SpacesFolder = Color(0xFF438776)
     val FocusFolder = Color(0xFFB9475C)
     val TimelineFolder = Color(0xFF7D5FB2)
-    val PomodoroFolder = Color(0xFFC9503C)
     val HomeFolder = Color(0xFF8A6A4F)
     val SearchFolder = Color(0xFF4F63B5)
     val ProfileFolder = Color(0xFF6C7683)
     val AboutFolder = Color(0xFF3B8A9C)
+    val ConnectionsFolder = Color(0xFF5F7B3C)
 
     /** The path's field inside [space], in its colours; outside of them all, the theme's own. */
     fun path(space: Space?): PathInk =

@@ -5,6 +5,8 @@ import me.pallino.data.settings.HomeSection
 import me.pallino.data.settings.HomeShortcut
 import me.pallino.data.ai.AiStep
 import me.pallino.data.projects.MAX_PROJECTS
+import me.pallino.data.settings.SavedTaskFilters
+import me.pallino.data.settings.TaskGrouping
 import me.pallino.data.spaces.MAX_PEOPLE
 import me.pallino.data.ai.LocalModel
 import me.pallino.data.ai.AiMode
@@ -13,6 +15,8 @@ import me.pallino.data.tasks.TaskStatus
 import me.pallino.logic.DayFilter
 import me.pallino.logic.NO_PRIORITY
 import me.pallino.logic.NoteFilters
+import me.pallino.logic.notes.callsUp
+import me.pallino.logic.notes.withProjectRenamed
 import me.pallino.logic.projects.ProjectIconKeys
 import me.pallino.logic.NoteContent
 import me.pallino.logic.TaskFilters
@@ -33,7 +37,6 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZonedDateTime
 import me.pallino.data.settings.DayParts
-import me.pallino.data.settings.PomodoroLengths
 import me.pallino.data.settings.NoteFont
 import me.pallino.data.settings.NotesLayout
 import me.pallino.data.settings.QuickToggleOrder
@@ -139,12 +142,11 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
     private var tidyOnSaveState = false
     private var tidyAiWinsState = false
     private var dayPartsState = DayParts()
-    private var pomodoroState = PomodoroLengths()
     private var autoBackupState = true
     private var spaceDotsState = false
     private var pullForPathState = true
     private var speechLanguageState = ""
-    private var swipeLeftState = SwipeAction.Snooze
+    private var swipeLeftState = SwipeAction.Off
     private var recentSearchesState: List<String> = emptyList()
     val recentSearches: List<String> get() = recentSearchesState
 
@@ -167,6 +169,7 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
     private var navigationState = NavigationPreferences()
     private var noteFiltersState = NoteFilters()
     private var savedNoteFiltersState = SavedNoteFilters()
+    private var savedTaskFiltersState = SavedTaskFilters()
     private var overviewSpaceState: SpaceId? = null
     private var taskFiltersState = TaskFilters()
 
@@ -322,6 +325,16 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
             persistence?.setSetting("timelineShowAll", v.toString())
         }
 
+    private var taskGroupingState = TaskGrouping.Default
+
+    /** What the list of every task is divided by. */
+    var taskGrouping: TaskGrouping
+        get() = taskGroupingState
+        set(v) {
+            taskGroupingState = v
+            persistence?.setSetting("taskGrouping", v.key)
+        }
+
     private var homeSectionsState: List<HomeSection> = HomeSection.Default
 
     /** What Home shows, from the top. */
@@ -445,14 +458,6 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
             persistence?.setSetting("dayParts", v.encode())
         }
 
-    /** How long a pomodoro's focus and its break last. */
-    var pomodoro: PomodoroLengths
-        get() = pomodoroState
-        set(v) {
-            pomodoroState = v
-            persistence?.setSetting("pomodoro", v.encode())
-        }
-
     /** A backup a day on the phone, the last 7 ([AutoBackup]): on by default. */
     var autoBackup: Boolean
         get() = autoBackupState
@@ -507,6 +512,14 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
             persistence?.setSetting("tasksDay", v.day.name)
             persistence?.setSetting("tasksStatus", v.status?.name.orEmpty())
             persistence?.setSetting("tasksHideDone", v.hideDone.toString())
+        }
+
+    /** The filters kept for the tasks, to apply with a tap. */
+    var savedTaskFilters: SavedTaskFilters
+        get() = savedTaskFiltersState
+        set(v) {
+            savedTaskFiltersState = v
+            persistence?.setSetting("savedTaskFilters", v.encode())
         }
 
     /** The filters of Notes and its archive; templates have their own. */
@@ -707,6 +720,7 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
         themeState = ThemeMode.entries.firstOrNull { it.name.equals(get("theme"), ignoreCase = true) } ?: ThemeMode.System
         notesLayoutState = NotesLayout.read(get("notesLayout"))
         timelineShowAllState = get("timelineShowAll") == "true"
+        taskGroupingState = TaskGrouping.read(get("taskGrouping"))
         timelineCalendarsState = readCalendars(get("timelineCalendars"))
         homeSectionsState = HomeSection.read(get("homeSections"))
         homeShortcutsState = HomeShortcut.read(get("homeShortcuts"))
@@ -723,19 +737,19 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
         aiModeState = AiMode.read(get("aiMode"), get("extractionMode"), get("aiCloudSteps"), tidyOnSaveState)
         tidyAiWinsState = get("tidyAiWins") == "true"
         dayPartsState = DayParts.read(get("dayParts"))
-        pomodoroState = PomodoroLengths.read(get("pomodoro"))
-        swipeLeftState = SwipeAction.entries.firstOrNull { it.name == get("swipeLeft") } ?: SwipeAction.Snooze
+        swipeLeftState = SwipeAction.entries.firstOrNull { it.name == get("swipeLeft") } ?: SwipeAction.Off
         autoBackupState = get("autoBackup") != "false"
         spaceDotsState = get("sharedSpaceNavigation") == "true"
         pullForPathState = get("pullToSearch") != "false"
         speechLanguageState = get("speechLanguage").orEmpty()
-        // "notesKind" and "notesOtherTab", Notes' tabs of notes and bookmarks until bookmarks went, and "notesPin" aren't
-        // read any more
+        // "notesKind" and "notesOtherTab", Notes' tabs of notes and bookmarks until bookmarks went, "notesPin", and
+        // "pomodoro", how long its focus and break lasted, aren't read any more
         noteFiltersState = NoteFilters(
             project = choiceOf(get("notesProject")), tag = choiceOf(get("notesTag")),
             content = NoteContent.entries.firstOrNull { it.name == get("notesContent") } ?: NoteContent.Any,
         )
         savedNoteFiltersState = SavedNoteFilters.read(get("savedNoteFilters"))
+        savedTaskFiltersState = SavedTaskFilters.read(get("savedTaskFilters"))
         overviewSpaceState = get("tasksSpace")?.takeIf { it.isNotEmpty() }?.let(::SpaceId)?.takeIf { spaceOf(it) != null }
         val none = TaskFilters()
         taskFiltersState = TaskFilters(
@@ -792,6 +806,7 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
         put("lowColour", "true")
         put("notesLayout", notesLayoutState.key)
         put("timelineShowAll", timelineShowAllState.toString())
+        put("taskGrouping", taskGroupingState.key)
         put("timelineCalendars", encodeCalendars(timelineCalendarsState))
         put("homeSections", HomeSection.encode(homeSectionsState))
         put("homeShortcuts", HomeShortcut.encode(homeShortcutsState))
@@ -811,7 +826,6 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
         put("tidyOnSave", tidyOnSaveState.toString())
         put("tidyAiWins", tidyAiWinsState.toString())
         put("dayParts", dayPartsState.encode())
-        put("pomodoro", pomodoroState.encode())
         put("swipeLeft", swipeLeftState.name)
         put("autoBackup", autoBackupState.toString())
         put("sharedSpaceNavigation", spaceDotsState.toString())
@@ -820,6 +834,7 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
         put("tasksSpace", overviewSpaceState?.value.orEmpty())
         putAll(noteFilterSettings())
         put("savedNoteFilters", savedNoteFiltersState.encode())
+        put("savedTaskFilters", savedTaskFiltersState.encode())
         putAll(navigationState.settings())
         put("recentSearches", JSONArray(recentSearchesState).toString())
     }
@@ -1162,8 +1177,11 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
     fun renameProject(id: ProjectId, name: String): Boolean {
         val i = projects.indexOfFirst { it.id == id }
         if (i < 0 || name.isBlank() || projectNameTaken(projects[i].space, name, except = id)) return false
-        projects[i] = projects[i].copy(name = name.trim())
+        val old = projects[i]
+        projects[i] = old.copy(name = name.trim())
         saveProjects()
+        // the notes that are in it by a tag stay in it
+        notes.filter { it.space == old.space }.forEach { n -> withProjectRenamed(n, old.name, name).let { if (it != n) updateNote(it) } }
         return true
     }
 
@@ -1396,8 +1414,10 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
     fun commitNote(id: NoteId) {
         val i = notes.indexOfFirst { it.id == id }
         if (i < 0) return
-        val n = withTagsWritten(notes[i])
-        val tags = writtenTags(n.tags, n.title, n.body)
+        val here = projects.filter { it.space == notes[i].space }
+        // the projects a note is in are kept apart from its text
+        val n = withTagsWritten(notes[i]) { callsUp(it, here) }
+        val tags = writtenTags(n.tags, n.title, n.body) { callsUp(it, here) }
         val token = noteProjectToken(n.title + "\n" + n.body)
         val project = token?.let { resolveProject(n.space, it) }
         // a space with no room for it: "&name" stays in the text, so what was written isn't lost and can be tried again
