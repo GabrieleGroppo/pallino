@@ -309,7 +309,7 @@ private fun railStops(state: PoolUiState, ahead: Int): List<RailStop> {
 /** The [page] one is on, where ([title], in the space's colours when it is one) and how much there is ([said]); at the right the user, where their page is. */
 @Composable
 internal fun Top(page: Int, state: PoolUiState, title: String, said: String, modifier: Modifier, onUser: () -> Unit) = Row(
-    modifier.fillMaxWidth().padding(start = 16.dp, end = 10.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+    modifier.fillMaxWidth().padding(start = 24.dp, end = 10.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
 ) {
     PageMark(page, tint = state.space?.ink ?: Ink.Text)
     Column(Modifier.weight(1f)) {

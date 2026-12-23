@@ -6,11 +6,10 @@ le note) sulla stessa riga in basso. Viene dai punti 1, 2, 3, 6 e 7 di *Finding 
 
 ## Com'è
 
-- **Una pagina sola**, senza titolo: in alto un Pallino (quello delle task ha una spunta in testa, la Timeline un
-  orologio, le note una matita), la data (o lo spazio scelto), che cosa c'è oggi in due parole e le iniziali; sotto, le
-  task.
-- **Dove si è**: mentre si passa da una pagina all'altra, sopra la riga compaiono i tre segni, con quello della pagina
-  acceso; un secondo dopo non ci sono più. Con la tastiera aperta il dito non cambia pagina.
+- **Una pagina sola**, senza titolo: in alto la sua icona, la data (o lo spazio scelto), che cosa c'è oggi in due parole e
+  le iniziali; sotto, le task.
+- **Dove si è**: mentre si passa da una pagina all'altra, sopra la riga compaiono le tre icone, con quella della pagina
+  accesa; un secondo dopo non ci sono più. Con la tastiera aperta il dito non cambia pagina.
 - **La lista** ha le task di tutti gli spazi, divise come si vuole: *Day*, *Project*, *Priority* e, se si condivide uno
   spazio, *Person*. Se ne sceglie una alla volta e resta anche al riavvio. Cambiano solo i titoli: le task ci sono sempre
   tutte, e dentro ogni gruppo vanno per data. Done è in fondo, chiuso.
@@ -79,6 +78,8 @@ per il web e per le versioni di prima. Il parser condiviso (`:core`) non è tocc
 - I modelli: chi ne ha li usa e ne aggiunge dalla loro pagina, ma il primo non si può più fare (era *Save as template*).
 - Le statistiche dicono quello che c'è adesso. Per "fatte questa settimana" una task dovrebbe salvare quando è stata
   fatta: è un campo nuovo, anche per il sync.
+- Due spazi con lo stesso colore e la stessa forma: l'app non lo lascia più scegliere, ma possono ancora arrivare così da un
+  account, da uno spazio condiviso o da un backup. Va deciso sul server chi cambia.
 - I webhook, accanto alle chiavi API in *Connections*: prima servono sul server.
 
 ## Dove sta il codice
@@ -86,7 +87,7 @@ per il web e per le versioni di prima. Il parser condiviso (`:core`) non è tocc
 `logic/pool/`: che cosa vuol dire una riga (`PoolLine`), che cosa c'è e dove va (`Pool`), come si divide (`PoolSection`), i
 numeri (`PoolStats`). `ui/pool/`: la lista (`PoolScreen`), la riga (`PoolLineBar`), gli spazi in basso (`SpaceSwitch`), la
 pagina dietro le iniziali (`PoolProfilePage`), quello che la Timeline riceve dalla lista (`PoolBeside`), le
-note a destra (`PoolNotesPage`, con il suo `PoolNotesViewModel`), i Pallini delle pagine (`PagePallino`) e la testa delle
+note a destra (`PoolNotesPage`, con il suo `PoolNotesViewModel`), le icone delle pagine (`PageMarks`) e la testa delle
 altre (`PageTitle`). `ui/notes/NotePage.kt`: una nota. `ui/focus/FocusMode.kt`: Focus. `ui/App.kt` apre il pool per primo.
 
 `LocalPoolLine` dice alle altre pagine che il pool c'è: lì hanno il nome al posto del percorso e non parlano di note né di tag.

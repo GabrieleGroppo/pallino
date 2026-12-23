@@ -1,5 +1,6 @@
 package me.pallino.ui.spaces
 
+import androidx.compose.ui.draw.alpha
 import me.pallino.logic.projects.ProjectIconKeys
 import me.pallino.ui.pool.PageTop
 import me.pallino.ui.pool.SpaceMark
@@ -263,19 +264,26 @@ fun SpaceScreen(state: SpaceUiState, viewModel: SpaceViewModel, onBack: () -> Un
             FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Palettes.forEachIndexed { i, p ->
                     val on = space.palette == i
+                    val other = state.paletteUsedBy(i)
                     Box(
                         Modifier
                             .size(48.dp)
                             .clip(CircleShape)
                             .clickable(enabled = canEdit, role = Role.RadioButton) { act(SpaceAction.PaletteChanged(i)) }
-                            .semantics { contentDescription = if (on) "Colour ${i + 1}, selected" else "Colour ${i + 1}" },
+                            .semantics {
+                                contentDescription = "Colour ${i + 1}" + if (on) ", selected" else if (other != null) ", ${other.name} has it" else ""
+                            },
                         contentAlignment = Alignment.Center,
                     ) {
                         // each colour with its shape: how the space is told on every page
-                        SpaceMark(space.copy(palette = i), 36.dp)
+                        SpaceMark(space.copy(palette = i), 36.dp, Modifier.alpha(if (on || other == null) 1f else 0.25f))
                         if (on) Icon(AppIcons.CheckBold, null, tint = Color.White, modifier = Modifier.size(18.dp))
                     }
                 }
+            }
+            // two that were the same already, or came so with an account or a backup
+            state.paletteUsedBy(space.palette)?.takeIf { canEdit }?.let {
+                Text("${it.name} has the same: choose another to tell them apart.", color = Ink.Muted, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.padding(horizontal = 4.dp))
             }
 
             Spacer(Modifier.height(8.dp))

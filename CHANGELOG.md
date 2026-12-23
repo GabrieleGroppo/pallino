@@ -50,8 +50,8 @@ Tests, docs, refactors and CI get no line.
   project after its `#`, and the hours as the phone shows them.
 - Your notes are at the right of the tasks, with a swipe to the left, the last written first. There the line at the bottom
   writes a note and looks for words in all their text, with the same space and project as the tasks.
-- Tasks, Timeline and Notes each have a Pallino of their own at the top, and while you swipe a small line over the search
-  says which of the three you are on.
+- Tasks, Timeline and Notes each have their icon at the top, and while you swipe the three of them show for a moment over
+  the line, with the one you are on.
 - Today opens the note of the day, as a page of a diary. The notes can be narrowed to the diary, to those with something to
   do, or to a project.
 - A note can be in more than one project: tap them at its top.
@@ -80,6 +80,8 @@ Tests, docs, refactors and CI get no line.
 - With the keyboard open a swipe no longer changes page.
 - Spaces and projects are shown by their icon alone, without the drawing of a folder around it. In Spaces a tap opens the
   page of the space, with its people, its colour and its prompt.
+- Two spaces can't have the same colour and shape: in a space's page the ones in use are faint, and say whose they are. Two
+  that are the same already stay so until you change one.
 - The New task shortcut and widget open the line at the bottom of the tasks, and the app stays open after.
 - The bar over the keyboard has what a note can be written with: headings, lists, bold, italic, code, link, picture, the
   text from a photo, and the rest under its last button.
