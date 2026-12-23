@@ -4,6 +4,7 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import me.pallino.data.withPlainLineEnds
 import me.pallino.logic.notes.fencedLines
+import me.pallino.logic.notes.renumbered
 
 /*
  * What a note's text field does to what is typed or pasted in it: lists going on at Enter, links over selected words,
@@ -54,8 +55,16 @@ private fun plainLineEnds(new: TextFieldValue): TextFieldValue {
     return TextFieldValue(new.text.withPlainLineEnds(), TextRange(place(new.selection.start), place(new.selection.end)))
 }
 
-/** What a note's text field keeps of a change: plain line ends, [linkPasted] and [continueLists]. */
-fun noteTextTyped(old: TextFieldValue, new: TextFieldValue): TextFieldValue = continueLists(old, linkPasted(old, plainLineEnds(new)))
+/** What a note's text field keeps of a change: plain line ends, [linkPasted], [continueLists] and [countedOn]. */
+fun noteTextTyped(old: TextFieldValue, new: TextFieldValue): TextFieldValue =
+    countedOn(old, continueLists(old, linkPasted(old, plainLineEnds(new))))
+
+/** [new] with the numbered lists around what was typed counting on ([renumbered]). */
+private fun countedOn(old: TextFieldValue, new: TextFieldValue): TextFieldValue {
+    if (!new.selection.collapsed) return new
+    val counted = renumbered(old.text, new.text, new.selection.start)
+    return if (counted.text == new.text) new else TextFieldValue(counted.text, TextRange(counted.cursor))
+}
 
 /** What a new note's text starts with on Add: its title, a heading, the cursor after it. */
 const val NEW_NOTE_START = "# "
