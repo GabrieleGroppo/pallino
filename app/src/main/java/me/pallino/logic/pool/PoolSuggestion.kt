@@ -42,7 +42,7 @@ fun Pool.suggestionsFor(line: PoolLine, place: PoolPlace, target: Space?, today:
         val saturday = today.with(TemporalAdjusters.nextOrSame(DayOfWeek.SATURDAY))
         if (saturday > today.plusDays(1)) day("Saturday", "saturday")
     } else if (!line.hasTime) {
-        listOf("9:00", "13:00", "18:00", "21:00").forEach { add(PoolSuggestion(PoolSuggestion.Kind.Time, it, line.withTime(it).replace(AT_TIME, " $1"))) }
+        listOf("9:00", "13:00", "18:00", "21:00").forEach { add(PoolSuggestion(PoolSuggestion.Kind.Time, it, line.withTime(it).hourAlone())) }
     }
     tags.take(MAX_TAGS_OFFERED).forEach(::tag)
     if (line.who == null) people.take(MAX_PEOPLE_OFFERED).forEach { add(PoolSuggestion(PoolSuggestion.Kind.Person, "@$it", line.withPerson(mentionOf(it, people)))) }
@@ -51,6 +51,9 @@ fun Pool.suggestionsFor(line: PoolLine, place: PoolPlace, target: Space?, today:
 
 /** [this] with "@[mention]" in place of the "@" being typed at its end. */
 private fun PoolLine.withPersonTyped(mention: String): String = text.substring(0, text.lastIndexOf('@')) + "@$mention"
+
+/** "tomorrow at 18:00" → "tomorrow 18:00": the hour a tap writes, as short as it is read. */
+internal fun String.hourAlone(): String = replace(AT_TIME, " $1")
 
 private val AT_TIME = Regex(" at (\\d{1,2}:\\d{2})")
 private const val MAX_TYPED = 8

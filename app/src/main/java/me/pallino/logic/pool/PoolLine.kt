@@ -65,6 +65,35 @@ class PoolLine(val text: String, private val now: LocalDateTime, private val day
     fun withPerson(mention: String?): String = edited { withPerson(mention) }
     fun withDuration(token: String): String = "${edited { withDuration(null) }} ~$token".trim()
 
+    private fun again(text: String) = PoolLine(text, now, dayParts)
+
+    /** What is written after each ";". */
+    private val reminderWords: String? by lazy { marks.filter { it.first == TaskMark.Reminder }.joinToString(" ;") { (_, r) -> text.substring(r).trim().removePrefix(";") }.ifEmpty { null } }
+
+    /**
+     * The text changed by [edit], with its place, deadline and reminder after everything else: an hour added behind one of
+     * them would be taken for its own. The last two given here change too.
+     */
+    fun put(
+        deadline: Pair<String, String?>? = parse.deadlineWord?.let { it to parse.deadlineAt }, reminder: String? = reminderWords, edit: PoolLine.() -> String = { text },
+    ): String {
+        val place = parse.location
+        val bare = again(again(edited { withReminder(null) }).edited { withDeadline(null) }).edited { withPlace(null) }
+        var next = again(again(bare).edit())
+        if (place != null) next = again(next.edited { withPlace(place) })
+        if (deadline != null) next = again(next.edited { withDeadline(deadline.first, deadline.second) })
+        return if (reminder != null) next.edited { withReminder(reminder) } else next.text
+    }
+
+    fun withRepeat(phrase: String?): String = edited { withRepeat(phrase) }
+    fun withoutDuration(): String = edited { withDuration(null) }
+
+    /** The text in the project "#[slug]", in place of the one it calls up; null for none. */
+    fun inProject(slug: String?): String {
+        val without = (if (hash != null) text.removeRange(hash.range) else if (name != null) edited { withProject(null) } else text).replace(Regex("\\s+"), " ").trim()
+        return if (slug == null) without else "$without #$slug".trim()
+    }
+
     /** The text with "#[slug]" in place of the "#" being typed at its end ([typing]), or added to it. */
     fun withName(slug: String): String {
         val before = if (typing == null) text.trimEnd() else text.substring(0, text.lastIndexOf('#')).trimEnd()

@@ -231,14 +231,16 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
     val poolPages = rememberPoolPages()
     // the pool opened to write: its line takes the cursor, with the keyboard up
     var writeOnPool by rememberSaveable { mutableStateOf(false) }
+    // or to add a task, on the sheet for it
+    var addOnPool by rememberSaveable { mutableStateOf(false) }
     val gestures = remember { PageGestures() }
 
     fun taskBackStep() = navigation.backFromTask()
 
     /** The pool with its line ready: to write a task, or to find what there is. */
-    fun writeOnPool() {
+    fun writeOnPool(add: Boolean = false) {
         tasksNoteFilter = null
-        writeOnPool = true
+        if (add) addOnPool = true else writeOnPool = true
         poolPages.toTasks()
         screen = Screen.Pool
     }
@@ -290,7 +292,7 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
     fun workspace() = Workspace(
         folders = folders,
         onGo = ::go,
-        onAdd = ::writeOnPool,
+        onAdd = { writeOnPool(add = true) },
         onProfile = { screen = Screen.Profile },
     )
 
@@ -319,7 +321,7 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
         if (open != null) {
             when (open) {
                 Open.App -> Unit
-                Open.NewTask -> writeOnPool()
+                Open.NewTask -> writeOnPool(add = true)
                 is Open.Task -> if (appModel.openTask(open.id)) openTaskFrom(Screen.Pool, open.id)
                 Open.Tasks -> {
                     tasksNoteFilter = null
@@ -471,7 +473,7 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
         } else if (!app.hasUser) WelcomeRoute(WelcomeViewModel.factory(container, BuildConfig.CLOUD_URL), toaster) else ScreenSwitch(screen) { s ->
             when (s) {
                 Screen.Pool -> PoolRoute(
-                    poolModel, poolNotesModel, toaster, writeNow = writeOnPool, onWriting = { writeOnPool = false },
+                    poolModel, poolNotesModel, toaster, writeNow = writeOnPool, addNow = addOnPool, onWriting = { writeOnPool = false; addOnPool = false },
                     onOpenTask = { openTaskFrom(Screen.Pool, it) }, onOpenNote = { openNoteFrom(Screen.Pool, it) }, onGo = ::go, onFocus = { screen = Screen.Focus },
                     onWriteNote = { openNoteFrom(Screen.Pool, it, edit = true) }, pages = poolPages,
                 ) { beside ->

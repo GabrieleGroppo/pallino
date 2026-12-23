@@ -46,6 +46,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -104,12 +105,13 @@ import me.pallino.ui.workspace.ProfileButton
 import kotlinx.coroutines.launch
 
 /**
- * [writeNow]: opened to write (the New task shortcut, the line at the bottom of another page); [onWriting] says it does.
+ * [writeNow]: opened on its line (the one at the bottom of another page); [addNow]: to write a task (the New task shortcut);
+ * [onWriting] says it is done.
  * [timeline] is the page at the left of the tasks, and the notes are at their right; [onFocus] leaves only what can't wait.
  */
 @Composable
 fun PoolRoute(
-    viewModel: PoolViewModel, notesModel: PoolNotesViewModel, toaster: Toaster, writeNow: Boolean, onWriting: () -> Unit, onOpenTask: (TaskId) -> Unit, onOpenNote: (NoteId) -> Unit, onGo: (PathTarget) -> Unit, onFocus: () -> Unit,
+    viewModel: PoolViewModel, notesModel: PoolNotesViewModel, toaster: Toaster, writeNow: Boolean, addNow: Boolean = false, onWriting: () -> Unit, onOpenTask: (TaskId) -> Unit, onOpenNote: (NoteId) -> Unit, onGo: (PathTarget) -> Unit, onFocus: () -> Unit,
     /** A note just made, to write in. */
     onWriteNote: (NoteId) -> Unit = onOpenNote,
     pages: PoolPages = rememberPoolPages(), timeline: @Composable (PoolBeside) -> Unit,
@@ -133,7 +135,7 @@ fun PoolRoute(
             }
         }
     }
-    PoolScreen(state, notes, viewModel.draft, toaster, pages, writeNow, onWriting, viewModel::onAction, onOpenTask, onGo, onFocus, timeline, onOpenNote, onNewNote) { onUser ->
+    PoolScreen(state, notes, viewModel.draft, toaster, pages, writeNow, addNow, onWriting, viewModel::onAction, onOpenTask, onGo, onFocus, timeline, onOpenNote, onNewNote) { onUser ->
         PoolNotesRoute(notesModel, notes, state, pages.notes, onUser, onOpenNote, pages::toTasks, viewModel::onAction)
     }
 }
@@ -145,7 +147,7 @@ fun PoolRoute(
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun PoolScreen(
-    state: PoolUiState, notesFound: PoolNotesUiState, draft: PoolDraft, toaster: Toaster, pages: PoolPages, writeNow: Boolean, onWriting: () -> Unit, onAction: (PoolAction) -> Unit,
+    state: PoolUiState, notesFound: PoolNotesUiState, draft: PoolDraft, toaster: Toaster, pages: PoolPages, writeNow: Boolean, addNow: Boolean, onWriting: () -> Unit, onAction: (PoolAction) -> Unit,
     onOpenTask: (TaskId) -> Unit, onGo: (PathTarget) -> Unit, onFocus: () -> Unit, timeline: @Composable (PoolBeside) -> Unit,
     onOpenNote: (NoteId) -> Unit, onNewNote: () -> Unit, notes: @Composable (onUser: () -> Unit) -> Unit,
 ) {
@@ -170,6 +172,9 @@ fun PoolScreen(
         if (before != null && before != state.place && (state.place.space != null || before.space == null)) pages.list(state.place.space).scrollToItem(0)
     }
     val switch = remember { SpaceSwitch() }
+    // a task is being written, on the sheet for it
+    var adding by rememberSaveable { mutableStateOf(false) }
+    val add = { switch.close(); adding = true }
     var picking by remember { mutableStateOf<Pair<Task, SwipeAction>?>(null) }
     val voice = rememberPoolVoice(
         state.capture.speechLanguage, onProblem = { toaster.show(it) },
@@ -186,6 +191,7 @@ fun PoolScreen(
     )
     val toggle = taskToggle(state, onAction)
     if (writeNow && !state.isLoading) LaunchedEffect(Unit) { focus.requestFocus(); keyboard?.show(); onWriting() }
+    if (addNow && !state.isLoading) LaunchedEffect(Unit) { add(); onWriting() }
     BackHandler(writing || pager.currentPage != PoolPages.TASKS || !state.place.isAll) {
         if (writing) { onAction(PoolAction.Cleared); focusManager.clearFocus() }
         else if (pager.currentPage != PoolPages.TASKS) toTasks()
@@ -215,13 +221,13 @@ fun PoolScreen(
     // a project is a list of tasks: opened from the days, it is there that it shows
     fun opens(to: PoolPlace?) { if (to?.tag != null && pager.currentPage == PoolPages.TIMELINE) toTasks() }
     // the notes found are on their own page: a button goes there, and one there comes back
-    val finding = reading?.finding?.takeIf { writing && !finds }
+    val finding = reading?.finding?.takeIf { writing && !finds && !adding }
     val onUser = { focusManager.clearFocus(); pages.onUser = true }
     // how much of the pages the line is over
     var line by remember { mutableIntStateOf(0) }
     Box(Modifier.fillMaxSize().background(Ink.Surface)) {
         // with the keyboard up a finger that slides is on the words: it changes no page
-        HorizontalPager(pager, Modifier.fillMaxSize().covered(pages.onUser || finding != null), userScrollEnabled = !keyboardUp) { page ->
+        HorizontalPager(pager, Modifier.fillMaxSize().covered(pages.onUser || finding != null || adding), userScrollEnabled = !keyboardUp) { page ->
             when (page) {
                 PoolPages.TIMELINE -> Box(Modifier.leaving { line }) {
                     timeline(PoolBeside(state.place.space, state.tag?.projects?.mapTo(mutableSetOf()) { it.id }) { state.tag?.let { TagChip(it, state, onAction) } })
@@ -234,17 +240,17 @@ fun PoolScreen(
                 ) { s -> PoolList(s, pages.list(s.place.space), row, onUser, onFocus, onAction) { onAction(PoolAction.Written(written(it))); focus.requestFocus() } }
             }
         }
-        Column(Modifier.fillMaxSize().covered(pages.onUser)) {
+        Column(Modifier.fillMaxSize().covered(pages.onUser || adding)) {
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 if (finding != null) Box(Modifier.fillMaxSize().background(Ink.Surface).statusBarsPadding()) {
                     Found(finding, state, if (reading.findsNotes) notesFound.found.orEmpty().size else 0, pages::toNotes, { row(state, it, null) }) { onAction(PoolAction.Went(it)); opens(it) }
                 }
                 if (!writing && !keyboardUp && !switch.open) PageMarks(pager, Modifier.align(Alignment.BottomCenter)) { page -> scope.launch { pager.animateScrollToPage(page) } }
-                if (finds && !writing && !keyboardUp && !switch.open && !voice.on) NewNoteButton(Modifier.align(Alignment.BottomEnd).padding(end = 12.dp, bottom = 8.dp), onNewNote)
-                SpaceColumn(switch, state.spaces, goesTo(state, reading?.named, writing && !finds), none = if (writing && !finds) "Let Pallino choose" else ALL_SPACES) { pickSpace(it, if (finds) "" else draft.line.text, onAction) }
+                if (!writing && !keyboardUp && !switch.open && !voice.on) NewButton(finds, Modifier.align(Alignment.BottomEnd).padding(end = 12.dp, bottom = 8.dp)) { if (finds) onNewNote() else add() }
+                SpaceColumn(switch, state.spaces, goesTo(state, reading?.named, writing && !finds), none = if (writing && !finds) ANY_SPACE else ALL_SPACES) { pickSpace(it, if (finds) "" else draft.line.text, onAction) }
             }
             Column(Modifier.fillMaxWidth().onSizeChanged { line = it.height }.background(Ink.Surface).navigationBarsPadding().imePadding()) {
-                PoolLineBar(state, draft.line, finds, voice, focus, switch) { a ->
+                PoolLineBar(state, draft.line, finds, voice, focus, switch, onTask = add) { a ->
                     if (finds) {
                         // nothing is added from here: Enter opens a place, or is done with the keyboard, and what is pasted is looked for
                         if (a == PoolAction.Entered && reading?.takeIf { it.text == draft.line.text }?.opens == null) return@PoolLineBar focusManager.clearFocus()
@@ -255,6 +261,11 @@ fun PoolScreen(
                 }
             }
         }
+        if (adding && !state.isLoading) NewTaskSheet(state, draft.line, { a ->
+            // the name of a place alone opens it
+            if (a == PoolAction.Entered) reading?.takeIf { it.text == draft.line.text }?.opens?.let { adding = false; opens(it) }
+            onAction(a)
+        }) { focusManager.clearFocus(); adding = false }
         AnimatedVisibility(pages.onUser, enter = slideInHorizontally(tween(USER)) { it }, exit = slideOutHorizontally(tween(USER)) { it }) {
             PoolProfilePage(state, onGo) { pages.onUser = false }
         }
@@ -299,7 +310,7 @@ private fun PoolList(
         onAction(PoolAction.AddedShown)
     }
     PullForFocus(onFocus, Modifier.fillMaxSize().background(tint).statusBarsPadding()) {
-        LazyColumn(Modifier.fillMaxSize().background(Ink.Surface), list, contentPadding = PaddingValues(bottom = 24.dp)) {
+        LazyColumn(Modifier.fillMaxSize().background(Ink.Surface), list, contentPadding = PaddingValues(bottom = 72.dp)) {
             item("top") { Top(PoolPages.TASKS, state, whereOne(state), if (state.isNew) "" else if (state.filters.any) tasksSaid(state.here.toDo) + ", filtered" else state.here.said(), Modifier.background(tint), onUser) }
             if (!state.isNew) item("groupings") { GroupingsRow(state, onAction, Modifier.background(tint)) }
             if (state.isNew) item("new") { FirstTime(onTry) }

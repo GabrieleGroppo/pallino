@@ -64,6 +64,7 @@ object AppIcons {
     val ChevronUp = stroke("M6 15l6-6 6 6", 2.4f)
     val ChevronDown = stroke("M6 9l6 6 6-6", 2.4f)
     /** Something goes down: a list's ticked items, to its bottom. */
+    val ArrowUp = stroke("M12 19V5M6 11l6-6 6 6", 2.4f)
     val ArrowDown = stroke("M12 5v14M6 13l6 6 6-6", 2.4f)
     val ChevronRight = stroke("M9 6l6 6-6 6", 2.4f)
     val ChevronLeft = stroke("M15 6l-6 6 6 6", 2.4f)

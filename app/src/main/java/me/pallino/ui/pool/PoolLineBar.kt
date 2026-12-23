@@ -59,19 +59,20 @@ import me.pallino.ui.theme.container
 import me.pallino.ui.theme.ink
 
 /**
- * The one line at the bottom of the pool: what is written in it is added, found or opened. Over it, while something is
- * written, what it will be ("Tomorrow 18:00 · #Dinner · Personal") and what a tap can add; before that, with the cursor
+ * The one line at the bottom of the pool: what is written in it is found, opened, or made a task. Over it, while something is
+ * written, what it will be ("Tomorrow 18:00 · #Dinner · Personal") and the projects or the people a "#" or "@" being typed may be; before that, with the cursor
  * on it, the spaces. The button of the spaces is beside it, on its own. On the page of notes it only looks for
  * what there is ([finds]): a note is written on its own page.
+ * To make a task of what is written, its button, or Enter, opens where one is ([onTask]).
  */
 @Composable
-internal fun PoolLineBar(state: PoolUiState, line: TextFieldValue, finds: Boolean, voice: PoolVoice, focus: FocusRequester, switch: SpaceSwitch, onAction: (PoolAction) -> Unit) {
+internal fun PoolLineBar(state: PoolUiState, line: TextFieldValue, finds: Boolean, voice: PoolVoice, focus: FocusRequester, switch: SpaceSwitch, onTask: () -> Unit, onAction: (PoolAction) -> Unit) {
     // a key later the reading is still the last one's: shown on, so nothing blinks while typing
     val reading = state.reading?.takeIf { line.text.isNotBlank() }
     val target = reading?.target
     val hours24 = DateFormat.is24HourFormat(LocalContext.current)
     val opens = reading?.opens?.takeIf { reading.text == line.text }
-    val said = if (finds) "Find a note or a task" else "Write a task, or find one"
+    val said = if (finds) "Find a note or a task" else "Write a task, or find anything"
     var focused by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth()) {
         // the spaces come out where these are
@@ -85,12 +86,10 @@ internal fun PoolLineBar(state: PoolUiState, line: TextFieldValue, finds: Boolea
                 )
             }
         }
-        val offered = reading?.suggestions.orEmpty().filter { !finds || it.kind == PoolSuggestion.Kind.Tag }
+        val offered = if (finds) reading?.suggestions.orEmpty().filter { it.kind == PoolSuggestion.Kind.Tag } else typedSuggestions(reading, line.text)
         if (switch.open || voice.on) Unit
         else if (focused && line.text.isEmpty() && state.spaces.size > 1) SpacesRow(state, onAction)
-        else if (offered.isNotEmpty()) LazyRow(
-            Modifier.fillMaxWidth().padding(top = 8.dp), contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) { items(offered, key = { it.kind.name + it.label }) { s -> SuggestionChip(s, state.spaces) { onAction(PoolAction.Suggested(s)) } } }
+        else if (offered.isNotEmpty()) SuggestionsRow(offered, state.spaces, onAction)
         val shape = RoundedCornerShape(28.dp)
         Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = LinePadding), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             // what is looked for goes nowhere: the space is the one shown
@@ -108,7 +107,7 @@ internal fun PoolLineBar(state: PoolUiState, line: TextFieldValue, finds: Boolea
                     voice.heard.ifEmpty { "Listening…" }, color = if (voice.heard.isEmpty()) Ink.Muted else Ink.Text, fontSize = 17.sp, maxLines = 4,
                     modifier = Modifier.weight(1f).padding(vertical = 12.dp).semantics { liveRegion = LiveRegionMode.Polite },
                 ) else LineField(
-                    line, { onAction(PoolAction.Written(it)) }, { onAction(PoolAction.Entered) }, label = said,
+                    line, { onAction(PoolAction.Written(it)) }, { if (finds || opens != null) onAction(PoolAction.Entered) else if (line.text.isNotBlank()) onTask() }, label = said,
                     hint = if (finds) said else state.tag?.let { "Add to #${it.slug}, or find in it" } ?: state.space?.let { "Add to ${it.name}, or find in it" } ?: said,
                     dayParts = state.capture.dayParts,
                     modifier = Modifier.weight(1f).padding(vertical = 12.dp).focusRequester(focus).onFocusChanged { focused = it.isFocused; if (it.isFocused) switch.close() },
@@ -116,26 +115,40 @@ internal fun PoolLineBar(state: PoolUiState, line: TextFieldValue, finds: Boolea
                 if (line.text.isEmpty() || voice.on) LineButton(if (voice.on) AppIcons.Stop else AppIcons.Mic, if (voice.on) "Stop listening" else if (finds) "Say what to find" else "Speak a task", filled = voice.on, onClick = voice::toggle)
                 else {
                     LineButton(AppIcons.Close, "Clear", filled = false) { onAction(PoolAction.Cleared) }
-                    if (opens != null || !finds) LineButton(if (opens != null) AppIcons.ChevronRight else AppIcons.Plus, if (opens != null) "Open" else "Add task", filled = true) { onAction(PoolAction.Entered) }
+                    if (opens != null) LineButton(AppIcons.ChevronRight, "Open", filled = true) { onAction(PoolAction.Entered) }
+                    else if (!finds) LineButton(AppIcons.Plus, "Make it a task", filled = true, onClick = onTask)
                 }
             }
         }
     }
 }
 
+/** A "#" or an "@" being typed at the end: what it may be is offered. */
+private val TYPING = Regex("(?<!\\S)[#@]\\S*$")
+
+internal fun typedSuggestions(reading: PoolReading?, text: String): List<PoolSuggestion> = reading?.suggestions.orEmpty().takeIf { TYPING.containsMatchIn(text) }.orEmpty()
+
+@Composable
+internal fun SuggestionsRow(offered: List<PoolSuggestion>, spaces: List<Space>, onAction: (PoolAction) -> Unit) = LazyRow(
+    Modifier.fillMaxWidth().padding(vertical = 4.dp), contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp),
+) { items(offered, key = { it.kind.name + it.label }) { s -> SuggestionChip(s, spaces) { onAction(PoolAction.Suggested(s)) } } }
+
 /** What goes to a note, or makes one, is squared, as a sheet of paper; the filters and the other controls stay round. */
 internal val NoteShape = RoundedCornerShape(8.dp)
 
-/** Over the line on the page of notes: a new one, on its own page. */
+/** Over the line: a new one of what the page is of. Round for a task, squared for a note. */
 @Composable
-internal fun NewNoteButton(modifier: Modifier = Modifier, onClick: () -> Unit) {
+internal fun NewButton(isNote: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Box(
-        modifier.size(56.dp).shadow(4.dp, NoteShape).background(Ink.Accent).clickable(role = Role.Button, onClick = onClick).semantics { contentDescription = "New note" },
+        modifier.size(56.dp).shadow(4.dp, if (isNote) NoteShape else CircleShape).background(Ink.Accent).clickable(role = Role.Button, onClick = onClick).semantics { contentDescription = if (isNote) "New note" else "New task" },
         contentAlignment = Alignment.Center,
     ) { Icon(AppIcons.Plus, null, tint = Ink.OnAccent, modifier = Modifier.size(24.dp)) }
 }
 
 internal const val ALL_SPACES = "All spaces"
+
+/** No space picked for what is written: its words say. */
+internal const val ANY_SPACE = "Let Pallino choose"
 
 /** Where one is or, with something [written], where it goes: picked, else what the words call for ([reads]). Words only looked for move nothing. */
 internal fun goesTo(state: PoolUiState, reads: Space?, written: Boolean): Space? = if (!written) state.space else state.spaces.firstOrNull { it.id == state.picked } ?: reads ?: state.space
@@ -156,7 +169,7 @@ private fun SpacesRow(state: PoolUiState, onAction: (PoolAction) -> Unit) = Lazy
 }
 
 @Composable
-private fun LineButton(icon: ImageVector, label: String, filled: Boolean, onClick: () -> Unit) {
+internal fun LineButton(icon: ImageVector, label: String, filled: Boolean, onClick: () -> Unit) {
     Box(Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onClick).semantics { contentDescription = label }, contentAlignment = Alignment.Center) {
         Box(Modifier.size(42.dp).background(if (filled) Ink.Accent else Color.Transparent, CircleShape), contentAlignment = Alignment.Center) {
             Icon(icon, null, tint = if (filled) Ink.OnAccent else Ink.Muted, modifier = Modifier.size(if (filled) 22.dp else 19.dp))

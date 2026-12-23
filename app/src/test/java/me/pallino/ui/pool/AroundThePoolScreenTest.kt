@@ -147,12 +147,12 @@ class AroundThePoolScreenTest {
         rule.waitUntil(10_000) { rule.onAllNodesWithText("open task", substring = true).fetchSemanticsNodes().isNotEmpty() }
         rule.onNode(hasText("Spaces") and isHeading()).assertIsDisplayed()
         isTasksOnly()
-        rule.onAllNodesWithText("Write a task, or find one").assertCountEquals(0)
+        rule.onAllNodesWithText("Write a task, or find anything").assertCountEquals(0)
         rule.onNodeWithText("New space").assertIsDisplayed()
         app.shot("13-spaces")
         rule.onAllNodesWithText("University", substring = true).onFirst().performClick()
         shows("Colour and shape")
-        rule.onAllNodesWithText("Write a task, or find one").assertCountEquals(0)
+        rule.onAllNodesWithText("Write a task, or find anything").assertCountEquals(0)
         app.shot("13-space")
         rule.onNodeWithContentDescription("Back").performClick()
         rule.waitUntil(10_000) { rule.onAllNodes(hasText("Spaces") and isHeading()).fetchSemanticsNodes().isNotEmpty() }

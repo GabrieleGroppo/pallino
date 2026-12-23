@@ -40,10 +40,15 @@ Tests, docs, refactors and CI get no line.
 
 ### Added
 
+- The + on the page of the tasks opens a sheet over the keyboard to write one, with chips for all it can have: date, time,
+  priority, project, person, reminder, deadline, duration and repeat. A tap opens a small menu on the chip, with the
+  keyboard still up, so no sign has to be known; a chip then says what is chosen. The arrow adds the task and the sheet
+  stays for another. The New task shortcut and widget open it too.
+- What is written on the line at the bottom is looked for, and its + or Enter opens that sheet with the words in it.
 - The + on the page of the notes opens a new one on the whole screen to write in. Left empty, it is not kept.
 - What is written on the line at the bottom is looked for among tasks and notes: a button goes to the ones on the other page.
-- One line at the bottom writes a task, finds the ones there are already and opens a project or a space. While you write it
-  says what the task will be and where it goes, and proposes days, people and projects to tap.
+- One line at the bottom finds the tasks there are already, opens a project or a space, and starts a new task. While you
+  write it says what the task will be and where it goes, and proposes the projects or people a "#" or "@" may be.
 - The list of tasks is divided by day, project, priority or person, as you choose, and stays so. By project, the ones with
   most to do come first, and a tap on the name of one shows only its tasks.
 - Filters, at the right of the chips over the tasks and the notes, opens from the bottom: tasks by when they are, priority,

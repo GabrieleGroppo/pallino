@@ -1,6 +1,7 @@
 package me.pallino.ui.capture
 
-import me.pallino.ui.pool.onPoolLine
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
@@ -21,8 +22,10 @@ class NewTaskScreenTest {
     @get:Rule val rule = createEmptyComposeRule()
     private val app get() = ApplicationProvider.getApplicationContext<PallinoApp>()
 
-    @Test fun theLineIsReadyToWriteTheTask() {
+    @Test fun theSheetIsReadyToWriteTheTask() {
         app.store.firstName = "Ada"
-        ActivityScenario.launch<MainActivity>(NewTask.intent(app)).use { rule.onPoolLine() }
+        ActivityScenario.launch<MainActivity>(NewTask.intent(app)).use {
+            rule.waitUntil(10_000) { rule.onAllNodes(hasContentDescription("The new task") and isFocused()).fetchSemanticsNodes().isNotEmpty() }
+        }
     }
 }
