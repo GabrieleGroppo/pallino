@@ -45,6 +45,7 @@ import me.pallino.logic.projectSlug
 import me.pallino.ui.AppIcons
 import me.pallino.ui.fadeScrollEdges
 import me.pallino.ui.pool.SpaceMark
+import me.pallino.ui.pool.TopButton
 import me.pallino.ui.theme.Ink
 import me.pallino.ui.theme.container
 import me.pallino.ui.theme.ink
@@ -59,13 +60,13 @@ internal class NoteMenuItem(val label: String, val icon: ImageVector, val danger
 internal fun NoteTop(
     space: Space, projects: List<Project>, inProjects: List<Project>, archived: Boolean, locked: Boolean, menu: () -> List<NoteMenuItem>,
     onBack: () -> Unit, onProject: (ProjectId) -> Unit, onNewProject: () -> Unit, onLock: () -> Unit, onMenu: () -> Unit,
-) = Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-    TopIcon(AppIcons.Back, "Back", onBack)
+) = Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+    TopButton(AppIcons.Back, "Back", onBack)
     Box(Modifier.weight(1f)) { NoteProjects(space, projects, inProjects, archived, onProject, onNewProject) }
-    TopIcon(if (locked) AppIcons.Lock else AppIcons.Unlock, "Locked", onLock, if (locked) "On" else "Off", strong = locked)
+    TopButton(if (locked) AppIcons.Lock else AppIcons.Unlock, "Locked", onLock, on = locked, state = if (locked) "On" else "Off")
     Box {
         var open by remember { mutableStateOf(false) }
-        TopIcon(AppIcons.More, "More", { onMenu(); open = true })
+        TopButton(AppIcons.More, "More", { onMenu(); open = true })
         DropdownMenu(open, { open = false }, containerColor = Ink.Elevated, shape = RoundedCornerShape(16.dp)) {
             menu().forEach { m ->
                 if (m.apart) HorizontalDivider(color = Ink.Line)
@@ -77,14 +78,6 @@ internal fun NoteTop(
             }
         }
     }
-}
-
-@Composable
-private fun TopIcon(icon: ImageVector, label: String, onClick: () -> Unit, state: String? = null, strong: Boolean = false) = Box(
-    Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onClick).semantics { contentDescription = label; if (state != null) stateDescription = state },
-    contentAlignment = Alignment.Center,
-) {
-    Icon(icon, null, tint = if (strong) Ink.Text else Ink.Muted, modifier = Modifier.size(22.dp))
 }
 
 /** The projects a note is in, each a "#" in the space's colours: a tap has all of the space's, to put it in one more or take it off. */

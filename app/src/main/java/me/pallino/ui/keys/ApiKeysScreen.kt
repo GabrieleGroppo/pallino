@@ -1,7 +1,6 @@
 package me.pallino.ui.keys
 
 import androidx.compose.ui.semantics.heading
-import me.pallino.ui.pageSheet
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -69,10 +68,10 @@ import me.pallino.data.keys.KeyOffer
 import me.pallino.ui.AppIcons
 import me.pallino.ui.FilterChoices
 import me.pallino.ui.Pill
-import me.pallino.ui.RoundIconButton
 import me.pallino.ui.common.EntryScope
 import me.pallino.ui.common.HoldPageGestures
 import me.pallino.ui.common.LocalMessages
+import me.pallino.ui.pool.PageTitle
 import me.pallino.ui.theme.Ink
 import me.pallino.ui.theme.NeutralHeader
 
@@ -92,21 +91,15 @@ fun ApiKeysScreen(state: ApiKeysUiState, onAction: (ApiKeysAction) -> Unit, onBa
     val h = NeutralHeader
     val editor = state.editor
     BackHandler(enabled = editor != null) { onAction(ApiKeysAction.EditorClosed) }
-    Column(Modifier.fillMaxSize().background(h.bg)) {
-        Row(
-            Modifier.statusBarsPadding().fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
+    Column(Modifier.fillMaxSize().background(Ink.Surface)) {
+        PageTitle(
+            when {
+                editor == null -> "Connections"
+                editor.isNew -> "New key"
+                else -> "Key"
+            },
+            { if (editor != null) onAction(ApiKeysAction.EditorClosed) else onBack() }, Modifier.statusBarsPadding(),
         ) {
-            RoundIconButton(AppIcons.Back, "Back", { if (editor != null) onAction(ApiKeysAction.EditorClosed) else onBack() }, background = h.fill, tint = h.fg)
-            Text(
-                when {
-                    editor == null -> "Connections"
-                    editor.isNew -> "New key"
-                    else -> "Key"
-                },
-                color = h.title, fontSize = 28.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f),
-            )
             when {
                 editor != null -> Pill(
                     onClick = if (editor.canSave) ({ onAction(ApiKeysAction.Save) }) else null,
@@ -124,7 +117,6 @@ fun ApiKeysScreen(state: ApiKeysUiState, onAction: (ApiKeysAction) -> Unit, onBa
             Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                .pageSheet()
                 .imePadding()
                 .verticalScroll(rememberScrollState())
                 .navigationBarsPadding()

@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -33,7 +32,6 @@ import me.pallino.data.SpaceId
 import me.pallino.ui.AppIcons
 import me.pallino.ui.BottomNav
 import me.pallino.ui.NavTab
-import me.pallino.ui.RoundIconButton
 import me.pallino.ui.common.DragHandle
 import me.pallino.ui.common.ReorderableColumn
 import me.pallino.ui.menu.MenuSpace
@@ -46,15 +44,14 @@ import me.pallino.ui.workspace.FolderGlyph
 import me.pallino.ui.workspace.PathBar
 import me.pallino.ui.workspace.PathTarget
 import me.pallino.ui.workspace.Workspace
-import me.pallino.ui.workspace.WorkspaceSection
 import me.pallino.ui.pool.notesAndTags
 
 /** The room between two spaces of the list. */
 private val Gap = 10.dp
 
 /**
- * Spaces, ~/spaces in the path: every space with what it holds. A tap opens it in Tasks, the gear its settings; the
- * handle at the right drags it to another place ([onMove], the order of the folders and of the dots on Add), as do the
+ * Spaces, ~/spaces in the path: every space with what it holds. A tap opens its page (its people, its colour and prompt);
+ * the handle at the right drags it to another place ([onMove], the order of the folders and of the dots on Add), as do the
  * Move up and Move down actions of a screen reader.
  */
 @Composable
@@ -75,10 +72,7 @@ fun SpacesScreen(
             Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(Gap)) {
                 ReorderableColumn(spaces.map { it.space.id }, onMove, gap = Gap) { id, modifier, handle ->
                     byId[id]?.let { s ->
-                        SpaceRow(
-                            s, modifier, onOpen = { workspace.onGo(PathTarget.Overview(WorkspaceSection.Tasks, id)) },
-                            onSettings = { onOpenSettings(id) }, handle,
-                        )
+                        SpaceRow(s, modifier, onOpen = { onOpenSettings(id) }, handle)
                     }
                 }
                 NewSpaceRow(onNewSpace)
@@ -112,9 +106,9 @@ private fun NewSpaceRow(onClick: () -> Unit) {
     }
 }
 
-/** A space of the list: its shape, name and what it holds, its settings, and the handle to drag it by. */
+/** A space of the list: its shape, name and what it holds, and the handle to drag it by. */
 @Composable
-private fun SpaceRow(s: MenuSpace, modifier: Modifier, onOpen: () -> Unit, onSettings: () -> Unit, handle: Modifier) {
+private fun SpaceRow(s: MenuSpace, modifier: Modifier, onOpen: () -> Unit, handle: Modifier) {
     val shape = RoundedCornerShape(12.dp)
     val tasks = s.count.tasks
     val notes = s.count.notes
@@ -129,7 +123,7 @@ private fun SpaceRow(s: MenuSpace, modifier: Modifier, onOpen: () -> Unit, onSet
         Row(
             Modifier
                 .weight(1f)
-                .clickable(role = Role.Button, onClickLabel = "Open ${s.space.name} in Tasks", onClick = onOpen)
+                .clickable(role = Role.Button, onClickLabel = "Open ${s.space.name}", onClick = onOpen)
                 .heightIn(min = 64.dp)
                 .padding(start = 12.dp, top = 10.dp, bottom = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -145,7 +139,6 @@ private fun SpaceRow(s: MenuSpace, modifier: Modifier, onOpen: () -> Unit, onSet
                 )
             }
         }
-        RoundIconButton(AppIcons.Settings, "${s.space.name} settings", onSettings, size = 44.dp, iconSize = 20.dp, background = androidx.compose.ui.graphics.Color.Transparent, tint = Ink.Muted)
         DragHandle(s.space.name, handle)
     }
 }

@@ -3,7 +3,6 @@ package me.pallino.ui.profile
 import me.pallino.data.settings.AppTheme
 import me.pallino.ui.appVersion
 import me.pallino.ui.pool.LocalPoolLine
-import me.pallino.ui.pageSheet
 import me.pallino.ui.common.rememberCollapsingHeaderState
 import me.pallino.ui.common.collapsible
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -18,6 +17,7 @@ import me.pallino.ui.ai.displayName
 import me.pallino.data.settings.DayParts
 import me.pallino.data.settings.DayPart
 import me.pallino.ui.*
+import me.pallino.ui.pool.PageTitle
 import me.pallino.ui.theme.*
 import android.content.Intent
 import android.os.Build
@@ -176,23 +176,18 @@ fun ProfileScreen(
     Column(
         Modifier
             .fillMaxSize()
-            .background(h.bg)
+            .background(Ink.Surface)
             .nestedScroll(collapsing.connection),
     ) {
-        Column(
-            Modifier
-                .statusBarsPadding()
-                .padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            RoundIconButton(AppIcons.Back, "Back", onBack, background = h.fill, tint = h.fg)
-            // the photo, the name and the counts go up as the page scrolls; Back stays
-            Column(Modifier.collapsible(collapsing), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        PageTitle("Profile and settings", onBack, Modifier.statusBarsPadding())
+        Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 4.dp)) {
+            // the photo and the name go up as the page scrolls; Back stays
+            Column(Modifier.collapsible(collapsing)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     Box {
                         Box(
                             Modifier
-                                .size(72.dp)
+                                .size(56.dp)
                                 .clip(CircleShape)
                                 .background(h.strong)
                                 .clickable(onClickLabel = if (ProfilePhoto.image == null) "Add a photo" else "Change or remove the photo") {
@@ -201,7 +196,7 @@ fun ProfileScreen(
                                 .semantics { contentDescription = "Profile photo" },
                             contentAlignment = Alignment.Center,
                         ) {
-                            if (!ProfilePhotoImage(72.dp)) Text(settings.initials, color = h.onStrong, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+                            if (!ProfilePhotoImage(56.dp)) Text(settings.initials, color = h.onStrong, fontSize = 22.sp, fontWeight = FontWeight.Bold)
                         }
                         DropdownMenu(photoMenu, onDismissRequest = { photoMenu = false }) {
                             DropdownMenuItem(text = { Text("Change photo") }, onClick = { photoMenu = false; choosePhoto() })
@@ -215,14 +210,9 @@ fun ProfileScreen(
                             .clip(RoundedCornerShape(12.dp))
                             .clickable(role = Role.Button, onClickLabel = "Open the profile", onClick = onOpenAccount),
                     ) {
-                        Text(settings.firstName, color = h.title, fontSize = 28.sp, fontWeight = FontWeight.Bold)
-                        if (settings.lastName.isNotBlank()) Text(settings.lastName, color = h.title, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                        Text(settings.firstName, color = h.title, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                        if (settings.lastName.isNotBlank()) Text(settings.lastName, color = h.title, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                     }
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Stat("$open", "open", h, Modifier.weight(1f))
-                    Stat("$done", "done", h, Modifier.weight(1f))
-                    if (notesAndTags) Stat("${state.notes}", "notes", h, Modifier.weight(1f))
                 }
             }
         }
@@ -231,7 +221,6 @@ fun ProfileScreen(
             Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                .pageSheet()
                 // outside the scroll: what can be seen ends at the keyboard, and the field being typed in comes into it
                 .imePadding()
                 .verticalScroll(rememberScrollState())
@@ -815,25 +804,13 @@ private fun ActionRow(icon: androidx.compose.ui.graphics.vector.ImageVector, tit
 }
 
 @Composable
-private fun Stat(value: String, label: String, h: Header, modifier: Modifier) {
-    Column(
-        modifier
-            .background(h.fill, RoundedCornerShape(18.dp))
-            .padding(horizontal = 14.dp, vertical = 12.dp),
-    ) {
-        Text(value, color = h.fg, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-        Text(label, color = h.fg.copy(alpha = 0.8f), fontSize = 13.sp)
-    }
-}
-
-@Composable
 private fun Section(text: String, icon: androidx.compose.ui.graphics.vector.ImageVector? = null) {
     Row(
         Modifier.padding(horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Text(text, color = Ink.Text, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+        Text(text, color = Ink.Text, fontSize = 17.sp, fontWeight = FontWeight.Bold)
         icon?.let { Icon(it, null, tint = Ink.Text, modifier = Modifier.size(16.dp)) }
     }
 }

@@ -37,7 +37,6 @@ import me.pallino.logic.pool.SpaceShare
 import me.pallino.ui.AppIcons
 import me.pallino.ui.PallinoLogo
 import me.pallino.ui.PallinoWordmark
-import me.pallino.ui.RoundIconButton
 import me.pallino.ui.appVersion
 import me.pallino.ui.theme.Brand
 import me.pallino.ui.theme.Ink
@@ -63,7 +62,7 @@ internal fun PoolProfilePage(state: PoolUiState, onGo: (PathTarget) -> Unit, onC
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            RoundIconButton(AppIcons.ChevronLeft, "Back to the tasks", onClose, size = 48.dp, iconSize = 22.dp, background = Ink.Chip, tint = Ink.Text)
+            TopButton(AppIcons.Back, "Back to the tasks", onClose)
             PallinoLogo()
             PallinoWordmark(color = Ink.Wordmark, dotColor = Brand.Beige)
         }

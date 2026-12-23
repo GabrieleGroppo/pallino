@@ -1,10 +1,8 @@
 package me.pallino.ui.account
 
-import me.pallino.ui.pageSheet
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
@@ -12,7 +10,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.OutlinedTextField
@@ -22,9 +19,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
@@ -32,11 +27,10 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import me.pallino.ui.AppIcons
 import me.pallino.ui.Pill
-import me.pallino.ui.RoundIconButton
 import me.pallino.ui.common.EntryScope
 import me.pallino.ui.common.HoldPageGestures
+import me.pallino.ui.pool.PageTitle
 import me.pallino.ui.theme.Ink
 import me.pallino.ui.theme.NeutralHeader
 
@@ -55,14 +49,8 @@ fun AccountScreen(state: AccountUiState, viewModel: AccountViewModel, onBack: ()
     var last by remember(state.lastName) { mutableStateOf(state.lastName) }
     val changed = first.trim() != state.firstName || last.trim() != state.lastName
     HoldPageGestures(changed)
-    Column(Modifier.fillMaxSize().background(h.bg)) {
-        Row(
-            Modifier.statusBarsPadding().fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            RoundIconButton(AppIcons.Back, "Back", onBack, background = h.fill, tint = h.fg)
-            Text("Profile", color = h.title, fontSize = 28.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+    Column(Modifier.fillMaxSize().background(Ink.Surface)) {
+        PageTitle("Profile", onBack, Modifier.statusBarsPadding()) {
             if (changed) {
                 Pill(
                     onClick = if (first.isNotBlank()) ({ viewModel.onAction(AccountAction.NameSaved(first, last)) }) else null,
@@ -74,7 +62,6 @@ fun AccountScreen(state: AccountUiState, viewModel: AccountViewModel, onBack: ()
             Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                .pageSheet()
                 // outside the scroll: what can be seen ends at the keyboard, and the field being typed in comes into it
                 .imePadding()
                 .verticalScroll(rememberScrollState())

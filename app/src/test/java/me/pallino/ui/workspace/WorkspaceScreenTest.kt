@@ -122,8 +122,9 @@ class WorkspaceScreenTest {
 
     @Test fun aSpaceIsMovedByItsHandleOrByAScreenReadersActions() {
         val moves = mutableListOf<Pair<Int, Int>>()
+        val opened = mutableListOf<SpaceId>()
         rule.setContent {
-            PallinoTheme { SpacesScreen(workspace, NavigationPreferences(), {}, { a, b -> moves += a to b }, {}, {}) }
+            PallinoTheme { SpacesScreen(workspace, NavigationPreferences(), {}, { a, b -> moves += a to b }, { opened += it }, {}) }
         }
         val first = rule.onNode(hasCustomAction("Move down") and !hasCustomAction("Move up")).fetchSemanticsNode()
         rule.runOnIdle { first.config[SemanticsActions.CustomActions].first { it.label == "Move down" }.action() }
@@ -137,9 +138,9 @@ class WorkspaceScreenTest {
         }
         rule.waitForIdle()
         assertEquals(listOf(0 to 1), moves)
-        // a tap opens the space in Tasks
+        // a tap opens the space's own page
         rule.onNodeWithText("Personal", substring = true).performClick()
-        assertEquals(listOf<PathTarget>(PathTarget.Overview(WorkspaceSection.Tasks, PERSONAL)), went)
+        assertEquals(listOf(PERSONAL), opened)
     }
 
     @Test fun aDraggedSpaceGoesPastOthersInOneGestureWithoutPullingThePageDownAndCanBeDraggedAgain() {

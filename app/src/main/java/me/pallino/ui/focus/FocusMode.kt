@@ -29,8 +29,8 @@ import me.pallino.logic.cannotWait
 import me.pallino.logic.firstDay
 import me.pallino.logic.projectSlug
 import me.pallino.ui.AppIcons
-import me.pallino.ui.RoundIconButton
 import me.pallino.ui.pool.PoolRow
+import me.pallino.ui.pool.TopButton
 import me.pallino.ui.pool.whenOf
 import me.pallino.ui.theme.Ink
 import me.pallino.ui.theme.WorkspaceInk
@@ -52,7 +52,7 @@ internal fun FocusMode(state: FocusUiState, onAction: (FocusAction) -> Unit, onR
     Column(Modifier.fillMaxSize().background(Ink.NeutralContainer).statusBarsPadding().navigationBarsPadding()) {
         Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp, top = 16.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             PallinoCard(state.pallino, WorkspaceInk.header, forToday = state.todayQueue.size, onReview = onReview, Modifier.weight(1f))
-            RoundIconButton(AppIcons.Close, "Leave Focus", onExit, size = 48.dp, iconSize = 22.dp, background = Ink.Surface, tint = Ink.Text)
+            TopButton(AppIcons.Close, "Leave Focus", onExit)
         }
         LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(bottom = 32.dp)) {
             item("said") {

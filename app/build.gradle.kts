@@ -51,9 +51,7 @@ android {
 
     defaultConfig {
         // The Android identity and Firebase registration share the Pallino package name.
-        // only on this branch: the pool installs beside Pallino, as "Pallino pool", with data of its own. To go with
-        // res/values/strings.xml's app_name before the branch is merged
-        applicationId = "$pallinoApplicationId.pool"
+        applicationId = pallinoApplicationId
         minSdk = 26
         targetSdk = 36
         versionCode = 36

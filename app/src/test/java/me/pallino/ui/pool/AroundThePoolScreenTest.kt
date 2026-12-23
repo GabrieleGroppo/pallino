@@ -143,6 +143,12 @@ class AroundThePoolScreenTest {
         rule.onNode(hasText("Spaces") and isHeading()).assertIsDisplayed()
         isTasksOnly()
         app.shot("13-spaces")
+        rule.onAllNodesWithText("University", substring = true).onFirst().performClick()
+        shows("Colour and shape")
+        app.shot("13-space")
+        rule.onNodeWithContentDescription("Back").performClick()
+        rule.waitUntil(10_000) { rule.onAllNodes(hasText("Spaces") and isHeading()).fetchSemanticsNodes().isNotEmpty() }
+        rule.waitForIdle()
         rule.onNodeWithContentDescription("Back").performClick()
         shows("Profile and settings")
     }
@@ -156,6 +162,9 @@ class AroundThePoolScreenTest {
         rule.waitUntil(10_000) { rule.onAllNodesWithContentDescription("Edit", substring = true).fetchSemanticsNodes().isNotEmpty() }
         isTasksOnly()
         app.shot("14-details")
+        rule.onNodeWithContentDescription("Edit task").performClick()
+        shows("Assigned to")
+        app.shot("14-edit")
     }
 
     @Test fun theSettingsHaveWhatThereIsOfNotesAndNothingOfPagesNoLongerThere() = withTheDemo { app ->
@@ -163,6 +172,12 @@ class AroundThePoolScreenTest {
         shows("Archived notes")
         listOf("Open notes", "Navigation bar", "Keyboard on Add", "Labs", "Developers", "API keys").forEach { rule.onAllNodesWithText(it).assertCountEquals(0) }
         app.shot("15-settings")
+        rule.onNodeWithText("Ada", substring = true).performClick()
+        shows("First name")
+        app.shot("15-account")
+        rule.onNodeWithContentDescription("Back").performClick()
+        shows("Archived notes")
+        rule.waitForIdle()
         rule.onNodeWithText("Archived notes").performScrollTo()
         app.shot("16-settings-notes")
     }
