@@ -75,6 +75,49 @@ Preferences and the trash stay on each phone.
    the text's layout and the formulas' measuring), no format or data change, about 4–5 files and their tests. Best
    before pictures are drawn in Live.
 
+## Finding things faster, still to decide
+
+Brainstorming of 2026-12-23, in the order proposed.
+
+The path stays, since it says where one is; what is slow is getting to a task. The first two are wanted, the others are
+ideas still to decide. All of them are for the web too.
+
+1. **One field that finds everything.** The path bar looks like a search, but its field looks only through the folders
+   (`matching` in `ui/workspace/WorkspacePaths.kt`): a task's words answer "No folder by that name", and Search is a
+   tile away since 0.30.0. The same field finds folders, tasks and notes (`logic/search/Search.kt`, which doesn't read a
+   task's project yet).
+2. **Tasks and notes out of the path.** The path says where (`~ / University / Thesis`), the bottom bar says what. The
+   open folder is already one for Tasks and Notes (`showInOverviews`), and the sheet opened from Home would list each
+   folder once instead of twice. To decide: whether Home shows only the open folder (proposed: yes), Focus and Timeline
+   staying on `~`; what switches between Tasks and Notes on the web's desktop, which has no bottom bar. The web's
+   addresses can stay as they are.
+3. **Projects and tags become one thing** (idea). Two systems do nearly the same job. Instead of turning projects into
+   tags, a task or a note can be in several projects, and `#tag` goes. A project keeps its id, name and icon, so
+   renaming one changes one record: a `&project` is taken out of a note's text, while a `#tag` stays written in it. A
+   space stays a partition: no link between the projects of two spaces, and everyone in it sees them all, as today.
+   - *Path:* a row of filters. `~ / University / Thesis / Exams` is what is in both, the same from either one.
+   - *Sign:* `&` stays, with no migration and no conflict. `*` is Markdown's (italic, bold, lists) in notes. No
+     setting for it: the parser, the guide and the exports would have to follow it, on the phone and on the web.
+   - *Data (expand, migrate, contract):* `project_id` stays the first project; the others go in `data`, which the
+     server keeps without reading and earlier apps send back untouched (`DATA.md` in pallino-cloud). To write down there:
+     ids of deleted projects, or of another space, count as absent, and what an earlier app's change of `project_id`
+     does to the others. The API keys see the first one only, until the server knows the rest.
+   - *Existing tags are never deleted:* in notes they stay written in the text; a task's become projects of its space,
+     so the limit of 10 has to go up. Dropping `#tag` is Breaking (promise 4 of the semver skill).
+   - *To decide:* the name (project, or label), and the limits per space and per task.
+4. **Tasks starts higher, folders come first** (idea). One row over the list, the views as one chip (`All ▾`) and then
+   the folders, in place of two rows. In the sheet the user's folders first, with their counts, and Pallino's places
+   under them. On the web's desktop a side panel of folders that folds away, beside the path.
+5. **A task done several times** (idea). `Buy bread x3`: each tap fills a slice of its dot, and the third completes it.
+   Not `for 3` / `per 3`, which is also a dinner for three. It is a new field in `data`; "latest wins" on a whole
+   task loses one of two taps made offline on two phones. Several weekdays (`every Monday and Thursday`) are another
+   thing, a wider `Recurrence`, which has one unit and one interval today.
+6. **Add notices the same task** (idea). A title that an open task of the space already has offers *Add to that one* or
+   *A new one*; it never merges by itself, and a task is still its id.
+7. **Add suggests the project** (idea), from the tasks written before, without AI: one tap accepts it. Never by itself
+   into a shared space. Tidy can do that today: it is given every space (`logic/tasks/TidyTask.kt`), so with *Tidy as
+   tasks are saved* on and AI winning, a private task can end up where others see it. To fix first, on its own.
+
 ## Product, order to choose
 
 - **Add reads too much into what is written.** The parser takes the word after *in* or *at* for a place
