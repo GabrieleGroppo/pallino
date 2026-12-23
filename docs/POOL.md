@@ -40,8 +40,10 @@ le note) sulla stessa riga in basso. Viene dai punti 1, 2, 3, 6 e 7 di *Finding 
   progetti, restano alla loro ora ma sbiadite, perché quel tempo non è libero. Le righe parlano come nella lista: casella
   nella forma dello spazio, `#progetto`, ore nel formato del telefono.
 - **A destra** (il dito verso sinistra) ci sono le note, fatte come le task: per quando sono state scritte, l'ultima per
-  prima, con la forma dello spazio, la prima riga, il `#progetto` e un'occhiata al resto. Lì la riga in basso scrive una nota
-  e cerca nel testo intero delle note; lo spazio e il progetto scelti sono gli stessi. Un testo incollato è una nota sola, com'è.
+  prima, con la forma dello spazio, la prima riga, il `#progetto` e un'occhiata al resto. Lì la riga in basso
+  cerca soltanto, nel testo intero delle note; lo spazio e il progetto scelti sono gli stessi. Il + ne apre una vuota a
+  tutto schermo, e se resta vuota non si tiene. Quello che si cerca si cerca anche fra le task (e al contrario): un bottone
+  porta all'altra pagina. Ciò che porta a una nota ha gli angoli squadrati. Una riga lunga fra le task può diventare una nota.
   In alto *Today* apre la nota del giorno (si chiama con la sua data, `2026-12-23`, ed è una sola), poi i filtri: *To do*,
   *Diary*, un progetto. Archivio e modelli sono nel Profilo.
 - **Una nota** è il suo testo, da scrivere dove si legge: niente titolo sopra (il nome serve solo negli elenchi) e niente

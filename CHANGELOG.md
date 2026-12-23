@@ -40,6 +40,9 @@ Tests, docs, refactors and CI get no line.
 
 ### Added
 
+- The + on the page of the notes opens a new one on the whole screen to write in. Left empty, it is not kept. A long line
+  written as a task can become a note with a tap.
+- What is written on the line at the bottom is looked for among tasks and notes: a button goes to the ones on the other page.
 - One line at the bottom writes a task, finds the ones there are already and opens a project or a space. While you write it
   says what the task will be and where it goes, and proposes days, people and projects to tap.
 - The list of tasks is divided by day, project, priority or person, as you choose, and stays so. By project, the ones with
@@ -54,7 +57,7 @@ Tests, docs, refactors and CI get no line.
 - Timeline and Focus have the rows of the list: the box in the shape of its space, on the line of the day in Timeline, the
   project after its `#`, and the hours as the phone shows them.
 - Your notes are at the right of the tasks, with a swipe to the left, the last written first. There the line at the bottom
-  writes a note and looks for words in all their text, with the same space and project as the tasks.
+  looks for words in all their text, with the same space and project as the tasks.
 - Tasks, Timeline and Notes each have their icon at the top, and while you swipe the three of them show for a moment over
   the line, with the one you are on.
 - Today opens the note of the day, as a page of a diary. The notes can be narrowed to the diary, to those with something to

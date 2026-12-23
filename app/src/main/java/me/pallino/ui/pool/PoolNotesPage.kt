@@ -34,7 +34,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
 import me.pallino.data.NoteId
 import me.pallino.data.Space
@@ -49,29 +48,23 @@ import me.pallino.ui.theme.ink
 
 /** The notes at the right of the tasks, of the space and project chosen in the [pool], and what its line looks for in them. */
 @Composable
-internal fun PoolNotesRoute(viewModel: PoolNotesViewModel, pool: PoolUiState, list: LazyListState, onUser: () -> Unit, onOpen: (NoteId) -> Unit, onAction: (PoolAction) -> Unit) {
-    val state by viewModel.uiState.collectAsStateWithLifecycle()
-    LaunchedEffect(pool.place, pool.tag) { viewModel.onAction(PoolNotesAction.Narrowed(pool.place.space, pool.tag?.projects?.mapTo(mutableSetOf()) { it.id })) }
-    val reading = pool.reading?.takeIf { it.isNote }
-    LaunchedEffect(reading) { viewModel.onAction(if (reading == null) PoolNotesAction.Left else PoolNotesAction.LookedFor(reading.finding.words, reading.projects)) }
+internal fun PoolNotesRoute(viewModel: PoolNotesViewModel, state: PoolNotesUiState, pool: PoolUiState, list: LazyListState, onUser: () -> Unit, onOpen: (NoteId) -> Unit, onTasks: () -> Unit, onAction: (PoolAction) -> Unit) {
     val scope = rememberCoroutineScope()
-    if (!state.isLoading && !pool.isLoading) PoolNotesPage(state, pool, list, onUser, onOpen, onAction, viewModel::onAction) {
+    if (!state.isLoading && !pool.isLoading) PoolNotesPage(state, pool, list, onUser, onOpen, onTasks, onAction, viewModel::onAction) {
         scope.launch { viewModel.dayNote()?.let(onOpen) }
     }
 }
 
 @Composable
-private fun PoolNotesPage(state: PoolNotesUiState, pool: PoolUiState, list: LazyListState, onUser: () -> Unit, onOpen: (NoteId) -> Unit, onAction: (PoolAction) -> Unit, onNotes: (PoolNotesAction) -> Unit, onDay: () -> Unit) {
+private fun PoolNotesPage(state: PoolNotesUiState, pool: PoolUiState, list: LazyListState, onUser: () -> Unit, onOpen: (NoteId) -> Unit, onTasks: () -> Unit, onAction: (PoolAction) -> Unit, onNotes: (PoolNotesAction) -> Unit, onDay: () -> Unit) {
     val row: @Composable (PoolNoteUi) -> Unit = { n -> pool.spaces.firstOrNull { it.id == n.space }?.let { PoolNoteRow(n, it, state.words, named = pool.tag == null || state.found != null) { onOpen(n.id) } } }
-    state.found?.let { return FoundNotes(it, state, row) }
-    // the note just written is the first one
-    LaunchedEffect(pool.addedNote) { if (pool.addedNote != null) { list.animateScrollToItem(0); onAction(PoolAction.AddedShown) } }
+    state.found?.let { return FoundNotes(it, state, pool.reading?.finding?.takeIf { f -> f.kind != PoolFinding.Kind.Near }?.tasks.orEmpty().size, onTasks, row) }
     val tint = pool.space?.bg ?: Ink.Surface
-    LazyColumn(Modifier.fillMaxSize().background(tint).statusBarsPadding().background(Ink.Surface), list, contentPadding = PaddingValues(bottom = 24.dp)) {
+    LazyColumn(Modifier.fillMaxSize().background(tint).statusBarsPadding().background(Ink.Surface), list, contentPadding = PaddingValues(bottom = 72.dp)) {
         item("top") { Top(PoolPages.NOTES, pool, whereOne(pool), notesSaid(state.count), Modifier.background(tint), onUser) }
         item("filters") { NoteChips(state, pool, Modifier.background(tint), onAction, onNotes, onDay) }
         if (state.count == 0 && state.filters.any) item("none") { NothingFiltered("No note is like that here.") { onNotes(PoolNotesAction.FiltersPut(NoteFilters())) } }
-        else if (state.count == 0) item("none") { Quiet("What you write below is a note.") }
+        else if (state.count == 0) item("none") { Quiet("Nothing here yet. + starts a note.") }
         state.sections.forEach { s ->
             stickyHeader(s.at.toString()) { SectionLine(s.at.label(state.today)) { NotesCount(s.notes.size) } }
             items(s.notes, key = { it.id.value }) { row(it) }
@@ -85,7 +78,7 @@ private fun NoteChips(state: PoolNotesUiState, pool: PoolUiState, modifier: Modi
     var filtering by rememberSaveable { mutableStateOf(false) }
     ChipsRow(modifier, filtered = state.filters.any, onFilters = { filtering = true }) {
         item("today") {
-            Chip("Today", onDay, background = Ink.Accent, ink = Ink.OnAccent, said = "Today’s note") { Icon(AppIcons.Edit, null, tint = Ink.OnAccent, modifier = Modifier.size(16.dp)) }
+            Chip("Today", onDay, background = Ink.Accent, ink = Ink.OnAccent, said = "Today’s note", shape = NoteShape) { Icon(AppIcons.Edit, null, tint = Ink.OnAccent, modifier = Modifier.size(16.dp)) }
         }
         pool.tag?.let { t -> item("tag") { TagChip(t, pool, onAction, counted = false) } }
         items(state.kinds, key = { it.name }) { f ->
@@ -100,10 +93,11 @@ private fun NoteChips(state: PoolNotesUiState, pool: PoolUiState, modifier: Modi
 }
 
 @Composable
-private fun FoundNotes(found: List<PoolNoteUi>, state: PoolNotesUiState, row: @Composable (PoolNoteUi) -> Unit) {
+private fun FoundNotes(found: List<PoolNoteUi>, state: PoolNotesUiState, tasks: Int, onTasks: () -> Unit, row: @Composable (PoolNoteUi) -> Unit) {
     val list = rememberLazyListState()
     LaunchedEffect(state.words, state.kind) { list.scrollToItem(0) }
-    LazyColumn(Modifier.fillMaxSize().background(Ink.Surface).statusBarsPadding(), list, contentPadding = PaddingValues(top = 12.dp, bottom = 24.dp)) {
+    LazyColumn(Modifier.fillMaxSize().background(Ink.Surface).statusBarsPadding(), list, contentPadding = PaddingValues(top = 12.dp, bottom = 72.dp)) {
+        if (tasks > 0) item("tasks") { PlaceRow({ Icon(AppIcons.TaskCircle, null, tint = Ink.Muted, modifier = Modifier.size(24.dp)) }, "Look at " + tasksSaid(tasks), null, onClick = onTasks) }
         item("said") {
             FoundHead(
                 when (state.kind) {

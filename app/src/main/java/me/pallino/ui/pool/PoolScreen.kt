@@ -50,6 +50,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.layout.layout
@@ -109,11 +110,31 @@ import kotlinx.coroutines.launch
 @Composable
 fun PoolRoute(
     viewModel: PoolViewModel, notesModel: PoolNotesViewModel, toaster: Toaster, writeNow: Boolean, onWriting: () -> Unit, onOpenTask: (TaskId) -> Unit, onOpenNote: (NoteId) -> Unit, onGo: (PathTarget) -> Unit, onFocus: () -> Unit,
+    /** A note just made, to write in. */
+    onWriteNote: (NoteId) -> Unit = onOpenNote,
     pages: PoolPages = rememberPoolPages(), timeline: @Composable (PoolBeside) -> Unit,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    PoolScreen(state, viewModel.draft, toaster, pages, writeNow, onWriting, viewModel::onAction, onOpenTask, onGo, onFocus, timeline, onOpenNote) { onUser ->
-        PoolNotesRoute(notesModel, state, pages.notes, onUser, onOpenNote, viewModel::onAction)
+    // the line looks for notes from any page, so they are followed here and not on theirs
+    val notes by notesModel.uiState.collectAsStateWithLifecycle()
+    LaunchedEffect(state.place, state.tag) { notesModel.onAction(PoolNotesAction.Narrowed(state.place.space, state.tag?.projects?.mapTo(mutableSetOf()) { it.id })) }
+    val reading = state.reading?.takeIf { it.findsNotes }
+    LaunchedEffect(reading?.noteWords, reading?.projects) { notesModel.onAction(if (reading == null) PoolNotesAction.Left else PoolNotesAction.LookedFor(reading.noteWords, reading.projects)) }
+    val scope = rememberCoroutineScope()
+    var making by remember { mutableStateOf(false) }
+    val onNewNote: (String) -> Unit = { text ->
+        if (!making) {
+            making = true
+            scope.launch {
+                try {
+                    // the last written is the first: seen there on the way back
+                    viewModel.newNote(text)?.let { pages.notes.requestScrollToItem(0); onWriteNote(it) }
+                } finally { making = false }
+            }
+        }
+    }
+    PoolScreen(state, notes, viewModel.draft, toaster, pages, writeNow, onWriting, viewModel::onAction, onOpenTask, onGo, onFocus, timeline, onOpenNote, onNewNote) { onUser ->
+        PoolNotesRoute(notesModel, notes, state, pages.notes, onUser, onOpenNote, pages::toTasks, viewModel::onAction)
     }
 }
 
@@ -124,9 +145,9 @@ fun PoolRoute(
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun PoolScreen(
-    state: PoolUiState, draft: PoolDraft, toaster: Toaster, pages: PoolPages, writeNow: Boolean, onWriting: () -> Unit, onAction: (PoolAction) -> Unit,
+    state: PoolUiState, notesFound: PoolNotesUiState, draft: PoolDraft, toaster: Toaster, pages: PoolPages, writeNow: Boolean, onWriting: () -> Unit, onAction: (PoolAction) -> Unit,
     onOpenTask: (TaskId) -> Unit, onGo: (PathTarget) -> Unit, onFocus: () -> Unit, timeline: @Composable (PoolBeside) -> Unit,
-    onOpenNote: (NoteId) -> Unit, notes: @Composable (onUser: () -> Unit) -> Unit,
+    onOpenNote: (NoteId) -> Unit, onNewNote: (text: String) -> Unit, notes: @Composable (onUser: () -> Unit) -> Unit,
 ) {
     val today = LocalToday.current
     val hours24 = DateFormat.is24HourFormat(LocalContext.current)
@@ -138,7 +159,8 @@ fun PoolScreen(
     val toTasks: () -> Unit = { scope.launch { pager.animateScrollToPage(PoolPages.TASKS) } }
     val writing = draft.line.text.isNotBlank()
     val keyboardUp = WindowInsets.isImeVisible
-    LaunchedEffect(pager) { snapshotFlow { pager.currentPage == PoolPages.NOTES }.collect { draft.isNote = it } }
+    // on the page of notes the line only looks for what there is
+    val finds = pager.currentPage == PoolPages.NOTES
     // another place is seen from its top; the same one, come back to, as it was left
     LaunchedEffect(state.isLoading, state.place) {
         if (state.isLoading) return@LaunchedEffect
@@ -152,7 +174,7 @@ fun PoolScreen(
     val voice = rememberPoolVoice(
         state.capture.speechLanguage, onProblem = { toaster.show(it) },
         onHeard = { said ->
-            if (draft.isNote) return@rememberPoolVoice onAction(PoolAction.Written(written(appendSpoken(draft.line.text, said))))
+            if (pager.currentPage == PoolPages.NOTES) return@rememberPoolVoice onAction(PoolAction.Written(written(appendSpoken(draft.line.text, said))))
             // "progetto tesi" is heard as &tesi, which is a "#" here
             val heard = spokenTasks(said).map { fromSpeech(it, state.tags.flatMap(PoolTag::projects).map(Project::name)).replace(" &", " #") }
             when {
@@ -192,8 +214,8 @@ fun PoolScreen(
     val reading = state.reading
     // a project is a list of tasks: opened from the days, it is there that it shows
     fun opens(to: PoolPlace?) { if (to?.tag != null && pager.currentPage == PoolPages.TIMELINE) toTasks() }
-    // the notes found are on their own page
-    val finding = reading?.finding?.takeIf { writing && !reading.isNote }
+    // the notes found are on their own page: a button goes there, and one there comes back
+    val finding = reading?.finding?.takeIf { writing && !finds }
     val onUser = { focusManager.clearFocus(); pages.onUser = true }
     // how much of the pages the line is over
     var line by remember { mutableIntStateOf(0) }
@@ -215,13 +237,22 @@ fun PoolScreen(
         Column(Modifier.fillMaxSize().covered(pages.onUser)) {
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 if (finding != null) Box(Modifier.fillMaxSize().background(Ink.Surface).statusBarsPadding()) {
-                    Found(finding, state, { row(state, it, null) }) { onAction(PoolAction.Went(it)); opens(it) }
+                    Found(finding, state, if (reading.findsNotes) notesFound.found.orEmpty().size else 0, pages::toNotes, { row(state, it, null) }) { onAction(PoolAction.Went(it)); opens(it) }
                 }
                 if (!writing && !keyboardUp && !switch.open) PageMarks(pager, Modifier.align(Alignment.BottomCenter)) { page -> scope.launch { pager.animateScrollToPage(page) } }
-                SpaceColumn(switch, state.spaces, goesTo(state, reading?.target?.space, writing), none = if (writing) "Let Pallino choose" else ALL_SPACES) { pickSpace(it, draft.line.text, onAction) }
+                val over = Modifier.align(Alignment.BottomEnd).padding(end = 12.dp, bottom = 8.dp)
+                if (switch.open || voice.on) Unit
+                else if (finds && !writing && !keyboardUp) NoteButton(null, over) { onNewNote("") }
+                else if (!finds && draft.line.text.length > LONG_TASK) NoteButton("Looks like a note", over) { focusManager.clearFocus(); onNewNote(draft.line.text) }
+                SpaceColumn(switch, state.spaces, goesTo(state, reading?.target?.space, writing && !finds), none = if (writing && !finds) "Let Pallino choose" else ALL_SPACES) { pickSpace(it, if (finds) "" else draft.line.text, onAction) }
             }
             Column(Modifier.fillMaxWidth().onSizeChanged { line = it.height }.background(Ink.Surface).navigationBarsPadding().imePadding()) {
-                PoolLineBar(state, draft.line, draft.isNote, voice, focus, switch) { a ->
+                PoolLineBar(state, draft.line, finds, voice, focus, switch) { a ->
+                    if (finds) {
+                        // nothing is added from here: Enter opens a place, or is done with the keyboard, and what is pasted is looked for
+                        if (a == PoolAction.Entered && reading?.takeIf { it.text == draft.line.text }?.opens == null) return@PoolLineBar focusManager.clearFocus()
+                        if (a is PoolAction.Written && '\n' in a.value.text) return@PoolLineBar onAction(PoolAction.Written(written(a.value.text.split('\n').filter { it.isNotBlank() }.joinToString(" "))))
+                    }
                     if (a == PoolAction.Entered) opens(reading?.takeIf { it.text == draft.line.text }?.opens)
                     onAction(a)
                 }
@@ -413,11 +444,16 @@ private fun FirstTime(onTry: (String) -> Unit) {
 
 /** What there is already like the line being written: places to open, and tasks. */
 @Composable
-private fun Found(f: PoolFinding, state: PoolUiState, row: @Composable (Task) -> Unit, onGo: (PoolPlace) -> Unit) {
+private fun Found(
+    f: PoolFinding, state: PoolUiState,
+    /** How many notes have the same words, to look at on their page. */
+    notes: Int, onNotes: () -> Unit,
+    row: @Composable (Task) -> Unit, onGo: (PoolPlace) -> Unit,
+) {
     val list = rememberLazyListState()
     // other words, another list: from its top
     LaunchedEffect(f.words, f.kind) { list.scrollToItem(0) }
-    LazyColumn(Modifier.fillMaxSize(), list, contentPadding = PaddingValues(top = 12.dp, bottom = 24.dp)) {
+    LazyColumn(Modifier.fillMaxSize(), list, contentPadding = PaddingValues(top = 12.dp, bottom = 72.dp)) {
         items(f.spaces, key = { "space " + it.id.value }) { s ->
             PlaceRow({ SpaceMark(s, 26.dp) }, s.name, state.sections.sumOf { x -> if (x.isDone) 0 else x.tasks.count { it.space == s.id } }.takeIf { state.place.isAll }) { onGo(PoolPlace(s.id)) }
         }
@@ -429,8 +465,9 @@ private fun Found(f: PoolFinding, state: PoolUiState, row: @Composable (Task) ->
             PoolFinding.Kind.Here -> listOfNotNull("$todo to do".takeIf { todo > 0 }, "${f.tasks.size - todo} done".takeIf { todo < f.tasks.size }).joinToString(", ")
             PoolFinding.Kind.Elsewhere -> "Not here, but elsewhere"
             PoolFinding.Kind.Near -> "Something like it is already here"
-            PoolFinding.Kind.Nothing -> if (f.words.isEmpty() || f.tags.isNotEmpty() || f.spaces.isNotEmpty()) null else "Nothing like it yet"
+            PoolFinding.Kind.Nothing -> if (notes > 0 || f.words.isEmpty() || f.tags.isNotEmpty() || f.spaces.isNotEmpty()) null else "Nothing like it yet"
         }
+        if (notes > 0) item("notes") { PlaceRow({ Icon(AppIcons.NoteDoc, null, tint = Ink.Muted, modifier = Modifier.size(24.dp)) }, "Look at " + notesSaid(notes), null, NoteShape, onNotes) }
         if (said != null) item("said") { FoundHead(said) }
         items(f.tasks, key = { it.id.value }) { row(it) }
     }
@@ -442,9 +479,9 @@ internal fun FoundHead(text: String) = Text(
 )
 
 @Composable
-private fun PlaceRow(mark: @Composable () -> Unit, name: String, open: Int?, onClick: () -> Unit) {
+internal fun PlaceRow(mark: @Composable () -> Unit, name: String, open: Int?, shape: Shape = RoundedCornerShape(18.dp), onClick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 3.dp).clip(RoundedCornerShape(18.dp)).background(Ink.Chip).clickable(role = Role.Button, onClickLabel = "Open", onClick = onClick)
+        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 3.dp).clip(shape).background(Ink.Chip).clickable(role = Role.Button, onClickLabel = "Open", onClick = onClick)
             .heightIn(min = 56.dp).padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {

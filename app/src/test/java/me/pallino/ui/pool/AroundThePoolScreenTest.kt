@@ -116,16 +116,16 @@ class AroundThePoolScreenTest {
         rule.waitUntil(10_000) { rule.onAllNodesWithContentDescription("Done: ", substring = true).fetchSemanticsNodes().isNotEmpty() }
         // from the middle of the page: the finger is on a task
         rule.onNode(isRoot()).performTouchInput { swipe(Offset(width * 0.8f, height * 0.5f), Offset(width * 0.05f, height * 0.5f), 250) }
-        rule.waitUntil(10_000) { rule.onAllNodesWithContentDescription("Write a note, or find one").fetchSemanticsNodes().isNotEmpty() }
+        rule.waitUntil(10_000) { rule.onAllNodesWithContentDescription("Find a note or a task").fetchSemanticsNodes().isNotEmpty() }
         rule.waitUntil(10_000) { rule.onAllNodes(hasText("Federated learning", substring = true) and hasClickAction()).fetchSemanticsNodes().isNotEmpty() }
         rule.waitForIdle()
         app.shot("19-notes-demo")
         rule.onAllNodes(hasText("Federated learning", substring = true) and hasClickAction()).onFirst().performClick()
-        rule.waitUntil(10_000) { rule.onAllNodesWithContentDescription("Write a note, or find one").fetchSemanticsNodes().isEmpty() }
+        rule.waitUntil(10_000) { rule.onAllNodesWithContentDescription("Find a note or a task").fetchSemanticsNodes().isEmpty() }
         rule.waitForIdle()
         app.shot("19-note-open")
         app.onActivity { it.onBackPressedDispatcher.onBackPressed() }
-        rule.waitUntil(10_000) { rule.onAllNodesWithContentDescription("Write a note, or find one").fetchSemanticsNodes().isNotEmpty() }
+        rule.waitUntil(10_000) { rule.onAllNodesWithContentDescription("Find a note or a task").fetchSemanticsNodes().isNotEmpty() }
         rule.waitForIdle()
         app.onActivity { it.onBackPressedDispatcher.onBackPressed() }
         rule.onPool()

@@ -12,8 +12,6 @@ import androidx.compose.ui.text.input.TextFieldValue
 class PoolDraft {
     /** The line at the bottom. */
     var line by mutableStateOf(TextFieldValue(""))
-    /** What is on it is a note, as it is written on their page; else a task. */
-    var isNote by mutableStateOf(false)
     /** The open task, as the line it could be written in. */
     var edit by mutableStateOf(TextFieldValue(""))
 }

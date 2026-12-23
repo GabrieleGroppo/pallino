@@ -30,6 +30,8 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
+import me.pallino.logic.autoTitle
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -54,14 +56,32 @@ class NoteViewModelTest {
 
     private fun TestScope.model(
         notes: NoteRepository, tasks: FakeTaskRepository = FakeTaskRepository(), compute: TestDispatcher, settings: FakeSettingsRepository = FakeSettingsRepository(),
-        projects: FakeProjectRepository = FakeProjectRepository(),
+        projects: FakeProjectRepository = FakeProjectRepository(), isNew: Boolean = false,
     ): NoteViewModel {
         val model = NoteViewModel(dinner.id, notes, tasks, FakeSpaceRepository(listOf(Space("Personal", id = PERSONAL), Space("University", id = UNIVERSITY))),
             projects, settings, FakeTrashRepository(), Messages(backgroundScope), backgroundScope,
-            ExtractNoteTasks(settings, tasks, null, Clock.systemUTC()), compute)
+            ExtractNoteTasks(settings, tasks, null, Clock.systemUTC()), compute, isNew = isNew)
         store.put("note", model)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { model.uiState.collect {} }
         return model
+    }
+
+    @Test fun aNewNoteLeftEmptyIsNotKept() = runTest {
+        /** What is left of a note opened empty, with [written] in it as the page closes. */
+        suspend fun left(isNew: Boolean, written: String?): String? {
+            val notes = FakeNoteRepository(listOf(dinner.copy(title = autoTitle(""), body = "")))
+            val model = model(notes, compute = StandardTestDispatcher(testScheduler), isNew = isNew)
+            runCurrent()
+            if (written != null) model.onAction(NoteAction.Edited(written))
+            store.clear()
+            runCurrent()
+            return notes.getNote(dinner.id)?.body
+        }
+        assertNull(left(isNew = true, written = null))
+        // written a moment before leaving, and not saved yet
+        assertEquals("Milk", left(isNew = true, written = "Milk"))
+        // one there was already is the user's, empty or not
+        assertEquals("", left(isNew = false, written = null))
     }
 
     @Test fun tenKeysInARowAreOneSave() = runTest {

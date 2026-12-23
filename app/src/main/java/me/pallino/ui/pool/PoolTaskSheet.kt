@@ -20,6 +20,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -141,7 +142,7 @@ private fun PoolTaskSheet(
                 (1..3).forEach { p -> Choice(prioLabel(p), t.prio == p) { onAction(PoolAction.PrioritySet(p)) } }
                 Choice("None", t.prio !in 1..3) { onAction(PoolAction.PrioritySet(4)) }
             }
-            if (onOpenNote != null) TextButton(onOpenNote) {
+            if (onOpenNote != null) TextButton(onOpenNote, Modifier.heightIn(min = 48.dp), shape = NoteShape, colors = ButtonDefaults.textButtonColors(containerColor = Ink.Chip)) {
                 Icon(AppIcons.NoteDoc, null, tint = Ink.Muted, modifier = Modifier.size(18.dp))
                 Text("Open note", color = Ink.Text, fontSize = 16.sp, modifier = Modifier.padding(start = 8.dp))
             }

@@ -19,6 +19,7 @@ import me.pallino.logic.pool.PoolTime
 import me.pallino.ui.common.Messages
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -143,32 +144,17 @@ class PoolViewModelTest {
         assertTrue(project in s.projects.projects.value)
     }
 
-    @Test fun onTheNotesWhatIsWrittenIsANoteAndUndoTakesItBack() = runTest {
-        val s = PoolSample()
-        open(s)
-        model.draft.isNote = true
-        add("Hotels near the river #lisbon")
-        val note = s.notes.notes.value.first()
-        val lisbon = s.projects.projects.value.last()
-        assertEquals(listOf("Hotels near the river", lisbon.id, s.home.id), listOf(note.body, note.projectId, note.space))
-        assertEquals("Added · #Lisbon · Personal", messages.current.value?.text)
-        assertEquals(note.id, state.addedNote)
-        assertTrue(s.tasks.tasks.value.none { "Hotels" in it.title })
-        undo()
-        assertEquals(3, s.notes.notes.value.size)
-        assertTrue(lisbon !in s.projects.projects.value)
-    }
-
-    @Test fun aTextPastedOnTheNotesIsOneNoteAsItIs() = runTest {
+    @Test fun aNewNoteIsWhereOneIsAndTakesWhatWasOnTheLine() = runTest {
         val s = PoolSample()
         open(s)
         on(PoolAction.Went(PoolPlace(s.uni.id, "thesis")))
-        model.draft.isNote = true
-        val text = "# Colours\n\n- the bars are #fff\n    - the lines tomorrow"
-        write(text)
-        val note = s.notes.notes.value.first()
-        assertEquals(listOf(text, s.thesis.id, s.uni.id), listOf(note.body, note.projectId, note.space))
-        assertEquals(listOf(s.thesis, s.dinner, s.house, s.books), s.projects.projects.value) // no project "fff"
+        val empty = async { model.newNote() }.also { settle() }.await()
+        s.notes.notes.value.first { it.id == empty }.let { assertEquals(listOf("", s.thesis.id, s.uni.id), listOf(it.body, it.projectId, it.space)) }
+        on(PoolAction.Went(PoolPlace()))
+        write("Hotels near the river #lisbon")
+        val begun = async { model.newNote(model.draft.line.text) }.also { settle() }.await()
+        val lisbon = s.projects.projects.value.last()
+        s.notes.notes.value.first { it.id == begun }.let { assertEquals(listOf("Hotels near the river", lisbon.id, s.home.id), listOf(it.body, it.projectId, it.space)) }
         assertEquals("", model.draft.line.text)
         assertEquals(13, s.tasks.tasks.value.size)
     }
