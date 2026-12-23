@@ -123,7 +123,7 @@ data class PoolUiState(
     val swipeLeft: SwipeAction = SwipeAction.Snooze,
     val capture: CapturePreferences = CapturePreferences(),
     val initials: String = "",
-    val today: LocalDate = LocalDate.EPOCH,
+    val today: LocalDate = LocalDate.ofEpochDay(0),
     /** The task just written, for the list to go to it. */
     val added: TaskId? = null,
     /** A tag's note just made, to open. */
