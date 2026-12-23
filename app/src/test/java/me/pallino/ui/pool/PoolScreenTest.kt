@@ -417,7 +417,8 @@ class PoolScreenTest {
         shot("search-note")
         rule.onNodeWithContentDescription("Clear").performClick()
         shows("3 notes")
-        // what is on that line is only looked for
+        // what is on that line is only looked for, and no task is spoken from there
+        rule.onAllNodesWithContentDescription("Speak tasks").assertCountEquals(0)
         noteLine.performTextInput(phrase)
         until { model.uiState.value.reading?.text == phrase }
         rule.onAllNodesWithContentDescription("Add task").assertCountEquals(0)
@@ -538,6 +539,24 @@ class PoolScreenTest {
         rule.onNodeWithContentDescription("Add task").performClick()
         until { s.tasks.tasks.value.any { it.title == "Buy balloons" } }
         assertEquals(s.club.id, s.task("Buy balloons").space)
+    }
+
+    @Test fun whatIsSaidIsShownBeforeItIsAdded() {
+        val s = PoolSample()
+        show(s)
+        rule.onNodeWithContentDescription("Speak tasks").assertIsDisplayed()
+        shot("41-speak-button")
+        model.onAction(PoolAction.Said("Water the plants tomorrow, then call Anna, then fix the intro project thesis urgent"))
+        until { model.spoken.value?.reading == false }
+        rule.waitForIdle()
+        rule.onNodeWithText("3 tasks").assertIsDisplayed()
+        shot("42-spoken")
+        rule.onNodeWithContentDescription("Leave out Call Anna").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithContentDescription("Add 2 tasks").performClick()
+        until { s.tasks.tasks.value.any { it.title == "Fix the intro" } }
+        assertEquals(1, s.task("Fix the intro").prio)
+        rule.onAllNodesWithContentDescription("Close what was said").assertCountEquals(0)
     }
 
     @Test fun whatIsWrittenIsLookedForToo() {

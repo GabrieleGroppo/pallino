@@ -63,10 +63,11 @@ import me.pallino.ui.theme.ink
  * written, what it will be ("Tomorrow 18:00 · #Dinner · Personal") and the projects or the people a "#" or "@" being typed may be; before that, with the cursor
  * on it, the spaces. The button of the spaces is beside it, on its own. On the page of notes it only looks for
  * what there is ([finds]): a note is written on its own page.
+ * At its right, where tasks are and until something is written, the button to speak tasks instead ([onSpeak]).
  * To make a task of what is written, its button, or Enter, opens where one is ([onTask]).
  */
 @Composable
-internal fun PoolLineBar(state: PoolUiState, line: TextFieldValue, finds: Boolean, voice: PoolVoice, focus: FocusRequester, switch: SpaceSwitch, onTask: () -> Unit, onAction: (PoolAction) -> Unit) {
+internal fun PoolLineBar(state: PoolUiState, line: TextFieldValue, finds: Boolean, focus: FocusRequester, switch: SpaceSwitch, onTask: () -> Unit, onSpeak: () -> Unit, onAction: (PoolAction) -> Unit) {
     // a key later the reading is still the last one's: shown on, so nothing blinks while typing
     val reading = state.reading?.takeIf { line.text.isNotBlank() }
     val target = reading?.target
@@ -87,7 +88,7 @@ internal fun PoolLineBar(state: PoolUiState, line: TextFieldValue, finds: Boolea
             }
         }
         val offered = if (finds) reading?.suggestions.orEmpty().filter { it.kind == PoolSuggestion.Kind.Tag } else typedSuggestions(reading, line.text)
-        if (switch.open || voice.on) Unit
+        if (switch.open) Unit
         else if (focused && line.text.isEmpty() && state.spaces.size > 1) SpacesRow(state, onAction)
         else if (offered.isNotEmpty()) SuggestionsRow(offered, state.spaces, onAction)
         val shape = RoundedCornerShape(28.dp)
@@ -103,22 +104,19 @@ internal fun PoolLineBar(state: PoolUiState, line: TextFieldValue, finds: Boolea
                     .clickable(remember { MutableInteractionSource() }, indication = null) { focus.requestFocus() }.heightIn(min = 56.dp).padding(start = 18.dp, end = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                if (voice.on) Text(
-                    voice.heard.ifEmpty { "Listening…" }, color = if (voice.heard.isEmpty()) Ink.Muted else Ink.Text, fontSize = 17.sp, maxLines = 4,
-                    modifier = Modifier.weight(1f).padding(vertical = 12.dp).semantics { liveRegion = LiveRegionMode.Polite },
-                ) else LineField(
+                LineField(
                     line, { onAction(PoolAction.Written(it)) }, { if (finds || opens != null) onAction(PoolAction.Entered) else if (line.text.isNotBlank()) onTask() }, label = said,
-                    hint = if (finds) said else state.tag?.let { "Add to #${it.slug}, or find in it" } ?: state.space?.let { "Add to ${it.name}, or find in it" } ?: said,
+                    hint = if (finds) said else state.tag?.let { "Write or find in #${it.slug}" } ?: state.space?.let { "Write or find in ${it.name}" } ?: "Write, or find anything",
                     dayParts = state.capture.dayParts,
                     modifier = Modifier.weight(1f).padding(vertical = 12.dp).focusRequester(focus).onFocusChanged { focused = it.isFocused; if (it.isFocused) switch.close() },
                 )
-                if (line.text.isEmpty() || voice.on) LineButton(if (voice.on) AppIcons.Stop else AppIcons.Mic, if (voice.on) "Stop listening" else if (finds) "Say what to find" else "Speak a task", filled = voice.on, onClick = voice::toggle)
-                else {
+                if (line.text.isNotEmpty()) {
                     LineButton(AppIcons.Close, "Clear", filled = false) { onAction(PoolAction.Cleared) }
                     if (opens != null) LineButton(AppIcons.ChevronRight, "Open", filled = true) { onAction(PoolAction.Entered) }
                     else if (!finds) LineButton(AppIcons.Plus, "Make it a task", filled = true, onClick = onTask)
                 }
             }
+            if (line.text.isEmpty() && !finds) SpeakButton(onSpeak)
         }
     }
 }
@@ -132,6 +130,15 @@ internal fun typedSuggestions(reading: PoolReading?, text: String): List<PoolSug
 internal fun SuggestionsRow(offered: List<PoolSuggestion>, spaces: List<Space>, onAction: (PoolAction) -> Unit) = LazyRow(
     Modifier.fillMaxWidth().padding(vertical = 4.dp), contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp),
 ) { items(offered, key = { it.kind.name + it.label }) { s -> SuggestionChip(s, spaces) { onAction(PoolAction.Suggested(s)) } } }
+
+/** Speaks tasks instead of writing them: Pallino's own dots, as a sound. */
+@Composable
+private fun SpeakButton(onClick: () -> Unit) {
+    Box(
+        Modifier.size(56.dp).clip(CircleShape).background(Ink.Elevated).border(1.5.dp, Ink.Outline, CircleShape).clickable(role = Role.Button, onClick = onClick).semantics { contentDescription = "Speak tasks" },
+        contentAlignment = Alignment.Center,
+    ) { VoiceDots(Ink.Accent, Modifier.size(32.dp)) }
+}
 
 /** What goes to a note, or makes one, is squared, as a sheet of paper; the filters and the other controls stay round. */
 internal val NoteShape = RoundedCornerShape(8.dp)

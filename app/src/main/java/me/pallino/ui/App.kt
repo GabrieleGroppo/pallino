@@ -595,8 +595,8 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
         CelebrationLayer(container.celebrations, stage)
 
         // on Focus it goes above the bottom bar: at the top it would cover Pallino's face; on the pool, by the
-        // line it is about, unless the next task is being written there
-        val low = screen == Screen.Focus || (screen == Screen.Pool && poolModel.draft.line.text.isBlank())
+        // line it is about, unless the next task is being written there or on its sheet
+        val low = screen == Screen.Focus || (screen == Screen.Pool && poolModel.draft.line.text.isBlank() && !poolModel.draft.adding)
         AnimatedVisibility(
             visible = toaster.message != null,
             enter = fadeIn(),

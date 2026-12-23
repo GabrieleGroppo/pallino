@@ -44,6 +44,9 @@ Tests, docs, refactors and CI get no line.
   priority, project, person, reminder, deadline, duration and repeat. A tap opens a small menu on the chip, with the
   keyboard still up, so no sign has to be known; a chip then says what is chosen. The arrow adds the task and the sheet
   stays for another. The New task shortcut and widget open it too.
+- Speak your tasks, with the dots beside the line of the tasks and of Timeline: say all you have to do in one go, and the AI chosen in Profile
+  finds each task with its day, time, priority, project and person. You see them before they are added, leave out the
+  wrong ones or say more. With AI off, or when it can't be reached, they are read by the rules, one to a sentence.
 - What is written on the line at the bottom is looked for, and its + or Enter opens that sheet with the words in it.
 - The + on the page of the notes opens a new one on the whole screen to write in. Left empty, it is not kept.
 - What is written on the line at the bottom is looked for among tasks and notes: a button goes to the ones on the other page.
