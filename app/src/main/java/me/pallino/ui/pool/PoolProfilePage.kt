@@ -38,7 +38,7 @@ import me.pallino.ui.AppIcons
 import me.pallino.ui.PallinoLogo
 import me.pallino.ui.PallinoWordmark
 import me.pallino.ui.RoundIconButton
-import me.pallino.ui.theme.Appearance
+import me.pallino.ui.appVersion
 import me.pallino.ui.theme.Brand
 import me.pallino.ui.theme.Ink
 import me.pallino.ui.theme.container
@@ -46,10 +46,12 @@ import me.pallino.ui.theme.main
 import me.pallino.ui.workspace.PathTarget
 import me.pallino.ui.workspace.PlaceTile
 
-/** What there is to set up. */
-private val PLACES = listOf(
+/** What there is to set up, and which Pallino this is. */
+@Composable
+private fun places() = listOf(
     Triple("Spaces and people", "Who you share with", PathTarget.Spaces),
     Triple("Profile and settings", "Account, backup, looks", PathTarget.Profile),
+    Triple("About", "Version ${appVersion()}", PathTarget.About),
 )
 
 /** The user's page, which opens from their picture: the tasks in numbers, and what there is to set up. */
@@ -62,13 +64,13 @@ internal fun PoolProfilePage(state: PoolUiState, onGo: (PathTarget) -> Unit, onC
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             RoundIconButton(AppIcons.ChevronLeft, "Back to the tasks", onClose, size = 48.dp, iconSize = 22.dp, background = Ink.Chip, tint = Ink.Text)
             PallinoLogo()
-            PallinoWordmark(color = if (Appearance.dark) Color.White else Brand.Brown)
+            PallinoWordmark(color = Ink.Wordmark, dotColor = Brand.Beige)
         }
         Numbers(state.stats)
         // one space says no more than the numbers do
         if (state.stats.spaces.size > 1) Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { state.stats.spaces.forEach { Share(it) } }
         Column {
-            PLACES.forEach { (name, what, target) ->
+            places().forEach { (name, what, target) ->
                 Row(
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable(role = Role.Button) { onGo(target) }.heightIn(min = 64.dp).padding(horizontal = 4.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp),

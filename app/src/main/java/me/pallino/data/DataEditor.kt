@@ -143,7 +143,7 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
     private var spaceDotsState = false
     private var pullForPathState = true
     private var speechLanguageState = ""
-    private var swipeLeftState = SwipeAction.Snooze
+    private var swipeLeftState = SwipeAction.Off
     private var recentSearchesState: List<String> = emptyList()
     val recentSearches: List<String> get() = recentSearchesState
 
@@ -725,7 +725,7 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
         aiModeState = AiMode.read(get("aiMode"), get("extractionMode"), get("aiCloudSteps"), tidyOnSaveState)
         tidyAiWinsState = get("tidyAiWins") == "true"
         dayPartsState = DayParts.read(get("dayParts"))
-        swipeLeftState = SwipeAction.entries.firstOrNull { it.name == get("swipeLeft") } ?: SwipeAction.Snooze
+        swipeLeftState = SwipeAction.entries.firstOrNull { it.name == get("swipeLeft") } ?: SwipeAction.Off
         autoBackupState = get("autoBackup") != "false"
         spaceDotsState = get("sharedSpaceNavigation") == "true"
         pullForPathState = get("pullToSearch") != "false"

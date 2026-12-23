@@ -64,10 +64,11 @@ internal class PoolSample(empty: Boolean = false) {
         task("Check the figures", uni, parent = "t0", project = thesis),
         task("Rewrite the opening", uni, parent = "t0", project = thesis, done = true),
     ))
+    private fun at(daysAgo: Long) = now.minusDays(daysAgo).toInstant(ZoneOffset.UTC)
     val notes = FakeNoteRepository(if (empty) emptyList() else listOf(
-        Note(NoteId("n1"), uni.id, "Thesis", "The advisor wants chapter 3 before Christmas, with the new figures.", projectId = thesis.id),
-        Note(NoteId("n2"), uni.id, "Sources", "Ginzburg, Levi, Calvino.", projectId = thesis.id),
-        Note(NoteId("n3"), home.id, "Boiler", "The plumber's number is on the boiler itself."),
+        Note(NoteId("n1"), uni.id, "Thesis", "The advisor wants chapter 3 before Christmas, with the new figures.\n\nThe tables go in the appendix.", projectId = thesis.id, createdAt = at(0)),
+        Note(NoteId("n2"), uni.id, "Sources", "Ginzburg, Levi, Calvino.\n\n- [x] Levi\n- [ ] Calvino", projectId = thesis.id, createdAt = at(1)),
+        Note(NoteId("n3"), home.id, "Boiler", "The plumber's number is on the boiler itself.", createdAt = at(40)),
     ))
     val spaces = FakeSpaceRepository(if (empty) listOf(home) else listOf(home, uni, club))
     val projects = FakeProjectRepository(if (empty) emptyList() else listOf(thesis, dinner, house, books))
@@ -84,6 +85,8 @@ internal class PoolSample(empty: Boolean = false) {
         tasks, notes, spaces, projects, settings, FakeTodayRepository(today, now), trash, messages,
         TaskCommands(tasks, messages, clock, celebrations), scope, saved, clock, dispatcher,
     )
+
+    fun notesModel(dispatcher: CoroutineDispatcher = Dispatchers.Default) = PoolNotesViewModel(notes, projects, FakeTodayRepository(today, now), ZoneOffset.UTC, dispatcher)
 
     fun task(title: String): Task = tasks.tasks.value.single { it.title == title }
 }

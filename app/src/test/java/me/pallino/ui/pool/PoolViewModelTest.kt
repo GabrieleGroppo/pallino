@@ -103,6 +103,36 @@ class PoolViewModelTest {
         assertTrue(project in s.projects.projects.value)
     }
 
+    @Test fun onTheNotesWhatIsWrittenIsANoteAndUndoTakesItBack() = runTest {
+        val s = PoolSample()
+        open(s)
+        model.draft.isNote = true
+        add("Hotels near the river #lisbon")
+        val note = s.notes.notes.value.first()
+        val lisbon = s.projects.projects.value.last()
+        assertEquals(listOf("Hotels near the river", lisbon.id, s.home.id), listOf(note.body, note.projectId, note.space))
+        assertEquals("Added · #Lisbon · Personal", messages.current.value?.text)
+        assertEquals(note.id, state.addedNote)
+        assertTrue(s.tasks.tasks.value.none { "Hotels" in it.title })
+        undo()
+        assertEquals(3, s.notes.notes.value.size)
+        assertTrue(lisbon !in s.projects.projects.value)
+    }
+
+    @Test fun aTextPastedOnTheNotesIsOneNoteAsItIs() = runTest {
+        val s = PoolSample()
+        open(s)
+        on(PoolAction.Went(PoolPlace(s.uni.id, "thesis")))
+        model.draft.isNote = true
+        val text = "# Colours\n\n- the bars are #fff\n    - the lines tomorrow"
+        write(text)
+        val note = s.notes.notes.value.first()
+        assertEquals(listOf(text, s.thesis.id, s.uni.id), listOf(note.body, note.projectId, note.space))
+        assertEquals(listOf(s.thesis, s.dinner, s.house, s.books), s.projects.projects.value) // no project "fff"
+        assertEquals("", model.draft.line.text)
+        assertEquals(13, s.tasks.tasks.value.size)
+    }
+
     @Test fun aHashtagAloneShowsWhatIsUnderItAndWhatIsWrittenThenGoesThere() = runTest {
         val s = PoolSample()
         open(s)

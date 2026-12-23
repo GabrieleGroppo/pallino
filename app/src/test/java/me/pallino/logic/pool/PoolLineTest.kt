@@ -128,4 +128,12 @@ class PoolLineTest {
         assertEquals(t.copy(prio = 1), after)
         assertFalse(after.desc.isEmpty())
     }
+
+    @Test fun theWordsOfANoteAreAllButItsProject() {
+        fun words(text: String) = PoolLine(text, LocalDateTime.of(2026, 12, 23, 9, 0)).words
+        assertEquals("Ask about the cover tomorrow at 18", words("Ask about the cover #thesis tomorrow at 18"))
+        assertEquals("Call Anna !!", words("Call Anna !! &thesis"))
+        assertEquals("", words("#thesis"))
+        assertEquals("Room #12, then #two", words("Room #12, #one then #two"))
+    }
 }

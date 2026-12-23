@@ -1,10 +1,12 @@
 package me.pallino.ui.pool
 
+import java.time.YearMonth
 import me.pallino.data.ME
 import me.pallino.data.Task
 import me.pallino.data.settings.TaskGrouping
 import me.pallino.logic.dateLabel
 import me.pallino.logic.firstDay
+import me.pallino.logic.pool.NoteWhen
 import me.pallino.logic.pool.PoolGroup
 import me.pallino.logic.pool.PoolSection
 import me.pallino.logic.pool.PoolStats
@@ -39,9 +41,27 @@ private fun PoolGroup.When.label(today: LocalDate): String = when (time) {
     PoolTime.Tomorrow -> "Tomorrow"
     PoolTime.ThisWeek -> "This week"
     PoolTime.NextWeek -> "Next week"
-    PoolTime.Month -> month?.let { if (it.year == today.year) it.month.getDisplayName(TextStyle.FULL, Locale.ENGLISH) else it.format(MONTH_YEAR) }.orEmpty()
+    PoolTime.Month -> month?.label(today).orEmpty()
     PoolTime.NoDate -> "No date"
     PoolTime.Done -> "Done"
+}
+
+/** "February", "January 2027" once the year is another. */
+private fun YearMonth.label(today: LocalDate): String = if (year == today.year) month.getDisplayName(TextStyle.FULL, Locale.ENGLISH) else format(MONTH_YEAR)
+
+/** When the notes of a section were written. */
+internal fun NoteWhen.label(today: LocalDate): String = when (time) {
+    NoteWhen.Time.Today -> "Today"
+    NoteWhen.Time.Yesterday -> "Yesterday"
+    NoteWhen.Time.ThisWeek -> "This week"
+    NoteWhen.Time.Month -> month?.label(today).orEmpty()
+    NoteWhen.Time.Unknown -> "Before"
+}
+
+internal fun notesSaid(count: Int): String = when (count) {
+    0 -> "No notes"
+    1 -> "1 note"
+    else -> "$count notes"
 }
 
 internal fun TaskGrouping.label(): String = when (this) {
@@ -88,10 +108,17 @@ internal fun previewOf(t: Task, target: PoolTarget, today: LocalDate, hours24: B
     t.recurrence?.label,
     t.deadline?.let { "by " + dayOf(it, today) + if (t.deadlineTime.isEmpty()) "" else " " + clockLabel(t.deadlineTime, hours24) },
     prioMarks(t.prio).ifEmpty { null },
-    target.name?.let { "#" + projectSlug(it) + if (target.fresh) " (new)" else "" },
+    target.projectSaid(),
     t.who.takeIf { it.isNotEmpty() && it != ME }?.let { "for $it" },
-    target.space.name.takeIf { manySpaces || target.space.people.isNotEmpty() }?.let { it + withPeople(target.space.people.map { p -> p.name }) },
+    target.spaceSaid(manySpaces),
 ).joinToString(" · ")
+
+/** Where the note being written goes: "#Dinner · Rotaract, with Luca and Marta". */
+internal fun previewOf(target: PoolTarget, manySpaces: Boolean): String = listOfNotNull(target.projectSaid(), target.spaceSaid(manySpaces)).joinToString(" · ")
+
+private fun PoolTarget.projectSaid(): String? = name?.let { "#" + projectSlug(it) + if (fresh) " (new)" else "" }
+
+private fun PoolTarget.spaceSaid(manySpaces: Boolean): String? = space.name.takeIf { manySpaces || space.people.isNotEmpty() }?.let { it + withPeople(space.people.map { p -> p.name }) }
 
 /** ", with Luca and Marta": who else sees what goes there. */
 internal fun withPeople(names: List<String>): String = when (names.size) {

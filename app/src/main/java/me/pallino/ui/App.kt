@@ -4,6 +4,7 @@ import me.pallino.logic.pool.PoolPlace
 import me.pallino.logic.pool.tagKey
 import me.pallino.ui.pool.LocalPoolLine
 import me.pallino.ui.pool.PoolAction
+import me.pallino.ui.pool.PoolNotesViewModel
 import me.pallino.ui.pool.PoolRoute
 import me.pallino.ui.pool.PoolViewModel
 import me.pallino.ui.pool.rememberPoolPages
@@ -245,6 +246,7 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
     val folders by sideMenuModel.uiState.collectAsStateWithLifecycle()
     val homeModel: HomeViewModel = viewModel(factory = HomeViewModel.factory(container))
     val poolModel: PoolViewModel = viewModel(factory = PoolViewModel.factory(container))
+    val poolNotesModel: PoolNotesViewModel = viewModel(factory = PoolNotesViewModel.factory(container))
     val poolPages = rememberPoolPages()
     // the pool opened to write: its line takes the cursor, with the keyboard up
     var writeOnPool by rememberSaveable { mutableStateOf(false) }
@@ -568,8 +570,8 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
                     },
                 )
                 Screen.Pool -> PoolRoute(
-                    poolModel, toaster, writeNow = writeOnPool, onWriting = { writeOnPool = false },
-                    onOpenTask = { openTaskFrom(Screen.Pool, it) }, onGo = ::go, onFocus = { screen = Screen.Focus }, pages = poolPages,
+                    poolModel, poolNotesModel, toaster, writeNow = writeOnPool, onWriting = { writeOnPool = false },
+                    onOpenTask = { openTaskFrom(Screen.Pool, it) }, onOpenNote = { openNoteFrom(Screen.Pool, it) }, onGo = ::go, onFocus = { screen = Screen.Focus }, pages = poolPages,
                 ) { beside ->
                     TimelineRoute(timelineModel, onNav = ::nav, onOpenTask = { openTaskFrom(Screen.Pool, it) }, workspace = workspace(Screen.Pool), beside = beside)
                 }

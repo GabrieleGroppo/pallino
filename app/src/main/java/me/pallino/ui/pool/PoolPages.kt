@@ -26,6 +26,9 @@ class PoolPages internal constructor(internal val pager: PagerState, private val
     /** How far down the list of everything is, or that of [space]. */
     internal fun list(space: SpaceId?): LazyListState = if (space == null) everything else spaces.getOrPut(space) { LazyListState() }
 
+    /** How far down the notes are. */
+    internal val notes = LazyListState()
+
     /** The user's page is over the others: it opens from their picture, and no finger comes across it. */
     internal var onUser by user
 
@@ -39,11 +42,12 @@ class PoolPages internal constructor(internal val pager: PagerState, private val
         pager.requestScrollToPage(page)
     }
 
-    /** The tasks, with the days at their left. */
+    /** The tasks, with the days at their left and the notes at their right. */
     internal companion object {
         const val TIMELINE = 0
         const val TASKS = 1
-        const val COUNT = 2
+        const val NOTES = 2
+        const val COUNT = 3
     }
 }
 

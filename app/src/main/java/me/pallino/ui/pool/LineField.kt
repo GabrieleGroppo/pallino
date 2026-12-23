@@ -25,6 +25,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.sp
 import me.pallino.data.settings.DayParts
+import me.pallino.logic.add.TaskMark
 import me.pallino.logic.pool.PoolLine
 import me.pallino.ui.LocalClock
 import me.pallino.ui.capture.taskTextMarks
@@ -36,10 +37,14 @@ import java.time.LocalDateTime
 internal fun LineField(
     value: TextFieldValue, onChange: (TextFieldValue) -> Unit, onDone: () -> Unit, label: String, hint: String, dayParts: DayParts,
     modifier: Modifier = Modifier, size: TextUnit = 17.sp, maxLines: Int = 4,
+    /** Of what is written only the project counts. */
+    isNote: Boolean = false,
 ) {
     val clock = LocalClock.current
     val ink = Ink.Text
-    val marks = remember(value.text, dayParts, ink) { taskTextMarks(PoolLine(value.text, LocalDateTime.now(clock), dayParts).marks, ink) }
+    val marks = remember(value.text, dayParts, ink, isNote) {
+        taskTextMarks(PoolLine(value.text, LocalDateTime.now(clock), dayParts).marks.filter { (mark) -> !isNote || mark == TaskMark.Tag || mark == TaskMark.Project }, ink)
+    }
     BasicTextField(
         value, onChange, modifier.semantics { contentDescription = label },
         textStyle = TextStyle(color = ink, fontSize = size, lineHeight = size * 1.4f),

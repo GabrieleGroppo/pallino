@@ -39,7 +39,7 @@ data class NotesPreferences(
 data class TasksPreferences(
     val space: SpaceId? = null,
     val filters: TaskFilters = TaskFilters(),
-    val swipeLeft: SwipeAction = SwipeAction.Snooze,
+    val swipeLeft: SwipeAction = SwipeAction.Off,
     val reminderLead: Int? = 0,
     val initials: String = "",
     val navigation: NavigationPreferences = NavigationPreferences(),

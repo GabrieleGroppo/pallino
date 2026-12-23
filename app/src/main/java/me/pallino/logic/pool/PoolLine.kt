@@ -30,6 +30,9 @@ class PoolLine(val text: String, private val now: LocalDateTime, private val day
     /** The words left for the title, or "" when there is none: "#thesis" alone, or "tomorrow". */
     val title: String = parse.toTask(SpaceId("")).title.replace(NUMBER_SIGN, '#').let { if (it == UNTITLED && !text.contains(UNTITLED, true)) "" else it }
 
+    /** All that is written but its project: a note's text. */
+    val words: String = name?.let { Regex("(?<!\\S)[#&]" + Regex.escape(it) + "(?![\\p{L}\\p{N}_-])\\s*").replaceFirst(text, "") }.let { it ?: text }.trim()
+
     /** Who it is for, as written after "@"; null for nobody said. */
     val who: String? = parse.who
     val hasDay: Boolean get() = parse.dateSet

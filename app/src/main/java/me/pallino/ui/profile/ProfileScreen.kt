@@ -1,6 +1,7 @@
 package me.pallino.ui.profile
 
 import me.pallino.data.settings.AppTheme
+import me.pallino.ui.appVersion
 import me.pallino.ui.pool.LocalPoolLine
 import me.pallino.ui.pageSheet
 import me.pallino.ui.common.rememberCollapsingHeaderState
@@ -149,9 +150,8 @@ fun ProfileScreen(
     val exporter = rememberExporter(toaster)
     val open = state.openTasks
     val done = state.doneTasks
-    // "0.15.0+build.123": which APK this is
     val context = LocalContext.current
-    val version = remember { runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: "" }
+    val version = appVersion()
     // the phone's settings can change these while the app is away: read them again when it comes back
     var permissionsSeen by remember { mutableIntStateOf(0) }
     LifecycleResumeEffect(Unit) {
@@ -291,7 +291,7 @@ fun ProfileScreen(
             Spacer(Modifier.height(8.dp))
             Section("Swipe on a task")
             val swipeOptions = SwipeAction.entries.map { it to it.label }
-            OptionsCard("Swipe left", "From right to left; from left to right opens Timeline. Pick a day and Deadline open the calendar.", swipeOptions, settings.swipeLeft, wrap = true) { change { s -> s.copy(swipeLeft = it) } }
+            OptionsCard("Swipe left", "From right to left on a task. Off, it opens your notes, as it does beside the tasks; from left to right opens Timeline. Pick a day and Deadline open the calendar.", swipeOptions, settings.swipeLeft, wrap = true) { change { s -> s.copy(swipeLeft = it) } }
 
             Spacer(Modifier.height(8.dp))
             Section("Focus and Timeline")

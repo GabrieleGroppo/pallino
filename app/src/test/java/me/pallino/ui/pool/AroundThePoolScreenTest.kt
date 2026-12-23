@@ -2,12 +2,14 @@ package me.pallino.ui.pool
 
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.hasTextExactly
 import androidx.compose.ui.test.isHeading
+import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
@@ -16,6 +18,8 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import kotlinx.coroutines.runBlocking
@@ -88,11 +92,38 @@ class AroundThePoolScreenTest {
         rule.onPool()
     }
 
+    @Test fun aNoteOpensFromTheNotesBesideTheTasksAndGivesThemBack() = withTheDemo { app ->
+        rule.onPool()
+        rule.waitUntil(10_000) { rule.onAllNodesWithContentDescription("Done: ", substring = true).fetchSemanticsNodes().isNotEmpty() }
+        // from the middle of the page: the finger is on a task
+        rule.onNode(isRoot()).performTouchInput { swipe(Offset(width * 0.8f, height * 0.5f), Offset(width * 0.05f, height * 0.5f), 250) }
+        rule.waitUntil(10_000) { rule.onAllNodesWithContentDescription("Write a note, or find one").fetchSemanticsNodes().isNotEmpty() }
+        rule.waitUntil(10_000) { rule.onAllNodes(hasText("Federated learning", substring = true) and hasClickAction()).fetchSemanticsNodes().isNotEmpty() }
+        rule.waitForIdle()
+        app.shot("19-notes-demo")
+        rule.onAllNodes(hasText("Federated learning", substring = true) and hasClickAction()).onFirst().performClick()
+        rule.waitUntil(10_000) { rule.onAllNodesWithContentDescription("Write a note, or find one").fetchSemanticsNodes().isEmpty() }
+        rule.waitForIdle()
+        app.shot("19-note-open")
+        app.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        rule.waitUntil(10_000) { rule.onAllNodesWithContentDescription("Write a note, or find one").fetchSemanticsNodes().isNotEmpty() }
+        rule.waitForIdle()
+        app.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        rule.onPool()
+    }
+
     @Test fun theSpacesHaveANameAtTheTopAndSpeakOfTasksOnly() = withTheDemo { app ->
         rule.onPool()
         rule.onNodeWithContentDescription("Profile").performClick()
         shows("Spaces and people")
         isTasksOnly()
+        // which Pallino it is, over the page
+        rule.onNodeWithText("About").performScrollTo().performClick()
+        shows("Your data on this device")
+        rule.onAllNodesWithText("Version ", substring = true).onFirst().assertExists()
+        app.shot("20-about")
+        rule.onNodeWithText("Done").performClick()
+        rule.waitUntil(10_000) { rule.onAllNodesWithText("Your data on this device").fetchSemanticsNodes().isEmpty() }
         rule.onNodeWithText("Spaces and people").performClick()
         rule.waitUntil(10_000) { rule.onAllNodesWithText("open task", substring = true).fetchSemanticsNodes().isNotEmpty() }
         rule.onNode(hasText("Spaces") and isHeading()).assertIsDisplayed()

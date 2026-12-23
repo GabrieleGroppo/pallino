@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModelStore
+import me.pallino.data.NoteId
 import me.pallino.data.TaskId
 import me.pallino.data.settings.TaskGrouping
 import me.pallino.ui.LocalClock
@@ -81,14 +82,16 @@ class PoolScreenTest {
     private lateinit var model: PoolViewModel
     private val went = mutableListOf<PathTarget>()
     private val tasks = mutableListOf<TaskId>()
+    private val notes = mutableListOf<NoteId>()
     private var focused = 0
 
     private fun show(s: PoolSample, fontScale: Float = 1f) {
         model = s.model(scope, Messages(scope)).also { models.put("pool", it) }
+        val notesModel = s.notesModel().also { models.put("notes", it) }
         rule.setContent {
             view = LocalView.current
             CompositionLocalProvider(LocalClock provides s.clock, LocalToday provides s.today, LocalDensity provides Density(LocalDensity.current.density, fontScale)) {
-                PallinoTheme { PoolRoute(model, Toaster(), writeNow = false, onWriting = {}, onOpenTask = { tasks += it }, onGo = { went += it }, onFocus = { focused++ }) { at ->
+                PallinoTheme { PoolRoute(model, notesModel, Toaster(), writeNow = false, onWriting = {}, onOpenTask = { tasks += it }, onOpenNote = { notes += it }, onGo = { went += it }, onFocus = { focused++ }) { at ->
                     Column(Modifier.padding(top = 60.dp)) {
                         Text("The days of ${at.space?.value ?: "all"}${if (at.projects != null) ", one project" else ""}")
                         at.chosen()
@@ -284,9 +287,6 @@ class PoolScreenTest {
         rule.onNodeWithText("The days of all").assertIsDisplayed()
         swipe(right = false)
         rule.onNodeWithText("Overdue").assertIsDisplayed()
-        // at the right there is nothing to go to
-        swipe(right = false)
-        rule.onNodeWithText("Overdue").assertIsDisplayed()
         // also while one is about to write
         line.performClick()
         rule.onNodeWithContentDescription("Profile").performClick()
@@ -299,7 +299,8 @@ class PoolScreenTest {
         rule.onAllNodesWithContentDescription("Write a task, or find one").assertCountEquals(0)
         shot("4-profile")
         rule.onNodeWithText("Spaces and people").performClick()
-        assertEquals(listOf<PathTarget>(PathTarget.Spaces), went)
+        rule.onNodeWithText("About").performScrollTo().performClick()
+        assertEquals(listOf(PathTarget.Spaces, PathTarget.About), went)
         rule.onNodeWithContentDescription("Back to the tasks").performClick()
         rule.waitForIdle()
         rule.onNodeWithText("Overdue").assertIsDisplayed()
@@ -309,6 +310,58 @@ class PoolScreenTest {
         rule.onNodeWithText("Profile and settings").assertIsDisplayed()
         back()
         rule.onAllNodesWithText("Profile and settings").assertCountEquals(0)
+        line.assertIsDisplayed()
+    }
+
+    private val noteLine get() = rule.onNodeWithContentDescription("Write a note, or find one")
+    private fun shows(text: String) = until { rule.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty() }
+
+    @Test fun theNotesAreAtTheRightFromAnywhereAlsoFromATask() {
+        val s = PoolSample()
+        show(s)
+        rule.onNodeWithText("Finish chapter 3").performTouchInput { swipe(center, Offset(center.x - 260.dp.toPx(), center.y), 250) }
+        rule.waitForIdle()
+        shows("3 notes")
+        rule.onNodeWithText("Wednesday 23 December").assertIsDisplayed() // the top is that of the tasks
+        listOf("Today", "Yesterday", "November").forEach { rule.onNode(hasText(it) and isHeading()).assertIsDisplayed() }
+        shot("17-notes")
+        rule.onNodeWithText("The plumber's number is on the boiler itself.").performClick()
+        assertEquals(listOf(NoteId("n3")), notes)
+        // the space chosen is that of the tasks too
+        space("All spaces").performClick()
+        rule.onNodeWithText("University").performClick()
+        inSpace("University")
+        shows("2 notes")
+        rule.onAllNodesWithText("The plumber's number is on the boiler itself.").assertCountEquals(0)
+        shot("17-notes-space")
+        back()
+        rule.onNodeWithText("Finish chapter 3").assertIsDisplayed()
+        rule.onAllNodesWithText("Pay the electricity bill").assertCountEquals(0)
+    }
+
+    @Test fun onTheNotesTheSameLineWritesAndFindsThem() {
+        val s = PoolSample()
+        show(s)
+        swipe(right = false)
+        shows("3 notes")
+        // a word far down in the text
+        noteLine.performTextInput("appendix")
+        until { rule.onAllNodesWithText("The plumber's number is on the boiler itself.").fetchSemanticsNodes().isEmpty() }
+        rule.onNodeWithText("The tables go in the appendix.").assertIsDisplayed()
+        rule.onAllNodesWithText("Tomorrow").assertCountEquals(0) // a note has no day to propose
+        shot("18-notes-finding")
+        rule.onNodeWithContentDescription("Clear").performClick()
+        shows("3 notes")
+        noteLine.performTextInput("Ask about the cover tomorrow #thesis")
+        shows("#Thesis · University")
+        shot("18-notes-writing")
+        noteLine.performImeAction()
+        until { s.notes.notes.value.any { it.body == "Ask about the cover tomorrow" } }
+        shows("4 notes")
+        assertEquals(s.thesis.id, s.notes.notes.value.first().projectId)
+        assertTrue(s.tasks.tasks.value.none { "cover" in it.title })
+        // back on the tasks, it writes tasks
+        swipe(right = true)
         line.assertIsDisplayed()
     }
 

@@ -26,7 +26,7 @@ Tests, docs, refactors and CI get no line.
   `&thesis`, which still works. It is only for projects: tags are no longer shown nor written. Projects, tags and notes
   saved stay as they are.
 - The app opens on one list with every task, in place of Home, Tasks and Search, and the bottom bar is gone, with the path
-  at the top of the other pages. Notes are opened from Profile.
+  at the top of the other pages. The archive and the templates are opened from Profile.
 
 ### Added
 
@@ -40,8 +40,10 @@ Tests, docs, refactors and CI get no line.
   counts in both: in Timeline the other timed tasks stay faint.
 - Timeline and Focus have the rows of the list: the box in the shape of its space, on the line of the day in Timeline, the
   project after its `#`, and the hours as the phone shows them.
-- Your initials open your tasks in numbers, how much is done in each space, and the way to spaces, people and
-  Profile.
+- Your notes are at the right of the tasks, with a swipe to the left, the last written first. There the line at the bottom
+  writes a note and looks for words in all their text, with the same space and project as the tasks.
+- Your initials open your tasks in numbers, how much is done in each space, and the way to spaces, people,
+  Profile and About, with the version.
 - Pull the list down for long to be in Focus: only what is urgent, late or for today, until you close it.
 - A list pasted on the line is a task for each of its lines.
 - Dates can be written with the month's name, before or after the day: `5 gennaio`, `January 5th`; hours as `at 18`.
@@ -57,6 +59,8 @@ Tests, docs, refactors and CI get no line.
 ### Changed
 
 - Tasks from every space are in one list by time, each with its box in the shape and colour of its space.
+- A swipe to the left on a task no longer snoozes it, unless you had chosen what it does: it goes to the notes. Swipe left
+  in Profile turns it on again.
 - Spaces and projects are shown by their icon alone, without the drawing of a folder around it.
 - The New task shortcut and widget open the line at the bottom of the tasks, and the app stays open after.
 - A note has the whole screen when nothing is being written: its project is at the top, by the back arrow, and Extract

@@ -58,23 +58,26 @@ import me.pallino.ui.theme.ink
 /**
  * The one line at the bottom of the pool: what is written in it is added, found or opened. Over it, while something is
  * written, what it will be ("Tomorrow 18:00 · #Dinner · Personal") and what a tap can add; before that, with the cursor
- * on it, the spaces. The button of the spaces is beside it, on its own.
+ * on it, the spaces. The button of the spaces is beside it, on its own. On the page of notes what it writes and finds is a note
+ * ([isNote]).
  */
 @Composable
-internal fun PoolLineBar(state: PoolUiState, line: TextFieldValue, voice: PoolVoice, focus: FocusRequester, switch: SpaceSwitch, onAction: (PoolAction) -> Unit) {
+internal fun PoolLineBar(state: PoolUiState, line: TextFieldValue, isNote: Boolean, voice: PoolVoice, focus: FocusRequester, switch: SpaceSwitch, onAction: (PoolAction) -> Unit) {
     // a key later the reading is still the last one's: shown on, so nothing blinks while typing
     val reading = state.reading?.takeIf { line.text.isNotBlank() }
     val target = reading?.target
     val hours24 = DateFormat.is24HourFormat(LocalContext.current)
     val opens = reading?.opens?.takeIf { reading.text == line.text }
+    val said = if (isNote) "Write a note, or find one" else "Write a task, or find one"
     var focused by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth()) {
         // the spaces come out where these are
-        if (!switch.open && target != null && opens == null) reading.task?.let { t ->
+        val will = if (switch.open || target == null || opens != null) "" else reading.task?.let { previewOf(it, target, LocalToday.current, hours24, state.spaces.size > 1).ifEmpty { "No date" } } ?: previewOf(target, state.spaces.size > 1)
+        if (target != null && will.isNotEmpty()) {
             Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 16.dp, top = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 SpaceMark(target.space, 12.dp)
                 Text(
-                    previewOf(t, target, LocalToday.current, hours24, state.spaces.size > 1).ifEmpty { "No date" }, color = Ink.Muted, fontSize = 14.sp, fontWeight = FontWeight.Medium,
+                    will, color = Ink.Muted, fontSize = 14.sp, fontWeight = FontWeight.Medium,
                     maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                 )
             }
@@ -100,15 +103,15 @@ internal fun PoolLineBar(state: PoolUiState, line: TextFieldValue, voice: PoolVo
                     voice.heard.ifEmpty { "Listening…" }, color = if (voice.heard.isEmpty()) Ink.Muted else Ink.Text, fontSize = 17.sp, maxLines = 4,
                     modifier = Modifier.weight(1f).padding(vertical = 12.dp).semantics { liveRegion = LiveRegionMode.Polite },
                 ) else LineField(
-                    line, { onAction(PoolAction.Written(it)) }, { onAction(PoolAction.Entered) }, label = "Write a task, or find one",
-                    hint = state.tag?.let { "Add to #${it.slug}, or find in it" } ?: state.space?.let { "Add to ${it.name}, or find in it" } ?: "Write a task, or find one",
-                    dayParts = state.capture.dayParts,
+                    line, { onAction(PoolAction.Written(it)) }, { onAction(PoolAction.Entered) }, label = said,
+                    hint = state.tag?.let { "Add to #${it.slug}, or find in it" } ?: state.space?.let { "Add to ${it.name}, or find in it" } ?: said,
+                    dayParts = state.capture.dayParts, isNote = isNote,
                     modifier = Modifier.weight(1f).padding(vertical = 12.dp).focusRequester(focus).onFocusChanged { focused = it.isFocused; if (it.isFocused) switch.close() },
                 )
-                if (line.text.isEmpty() || voice.on) LineButton(if (voice.on) AppIcons.Stop else AppIcons.Mic, if (voice.on) "Stop listening" else "Speak a task", filled = voice.on, onClick = voice::toggle)
+                if (line.text.isEmpty() || voice.on) LineButton(if (voice.on) AppIcons.Stop else AppIcons.Mic, if (voice.on) "Stop listening" else if (isNote) "Speak a note" else "Speak a task", filled = voice.on, onClick = voice::toggle)
                 else {
                     LineButton(AppIcons.Close, "Clear", filled = false) { onAction(PoolAction.Cleared) }
-                    LineButton(if (opens != null) AppIcons.ChevronRight else AppIcons.Plus, if (opens != null) "Open" else "Add task", filled = true) { onAction(PoolAction.Entered) }
+                    LineButton(if (opens != null) AppIcons.ChevronRight else AppIcons.Plus, if (opens != null) "Open" else if (isNote) "Add note" else "Add task", filled = true) { onAction(PoolAction.Entered) }
                 }
             }
         }

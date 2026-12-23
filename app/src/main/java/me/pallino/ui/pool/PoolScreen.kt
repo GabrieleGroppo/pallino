@@ -42,6 +42,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -64,6 +65,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import me.pallino.data.NoteId
 import me.pallino.data.Project
 import me.pallino.data.Space
 import me.pallino.data.SwipeAction
@@ -97,25 +99,28 @@ import kotlinx.coroutines.launch
 
 /**
  * [writeNow]: opened to write (the New task shortcut, the line at the bottom of another page); [onWriting] says it does.
- * [timeline] is the page at the left of the tasks; [onFocus] leaves only what can't wait.
+ * [timeline] is the page at the left of the tasks, and the notes are at their right; [onFocus] leaves only what can't wait.
  */
 @Composable
 fun PoolRoute(
-    viewModel: PoolViewModel, toaster: Toaster, writeNow: Boolean, onWriting: () -> Unit, onOpenTask: (TaskId) -> Unit, onGo: (PathTarget) -> Unit, onFocus: () -> Unit,
+    viewModel: PoolViewModel, notesModel: PoolNotesViewModel, toaster: Toaster, writeNow: Boolean, onWriting: () -> Unit, onOpenTask: (TaskId) -> Unit, onOpenNote: (NoteId) -> Unit, onGo: (PathTarget) -> Unit, onFocus: () -> Unit,
     pages: PoolPages = rememberPoolPages(), timeline: @Composable (PoolBeside) -> Unit,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    PoolScreen(state, viewModel.draft, toaster, pages, writeNow, onWriting, viewModel::onAction, onOpenTask, onGo, onFocus, timeline)
+    PoolScreen(state, viewModel.draft, toaster, pages, writeNow, onWriting, viewModel::onAction, onOpenTask, onGo, onFocus, timeline) { onUser ->
+        PoolNotesRoute(notesModel, state, pages.notes, onUser, onOpenNote, viewModel::onAction)
+    }
 }
 
 /**
- * The tasks, with the days at their left, and the line under both: it stays where it is from one to the other, with the
- * space chosen on it. The user's page comes over all of it.
+ * The tasks, with the days at their left and the notes at their right, and the line under all of them: it stays where it is
+ * from one to the other, with the space chosen on it. The user's page comes over all of it.
  */
 @Composable
 fun PoolScreen(
     state: PoolUiState, draft: PoolDraft, toaster: Toaster, pages: PoolPages, writeNow: Boolean, onWriting: () -> Unit, onAction: (PoolAction) -> Unit,
     onOpenTask: (TaskId) -> Unit, onGo: (PathTarget) -> Unit, onFocus: () -> Unit, timeline: @Composable (PoolBeside) -> Unit,
+    notes: @Composable (onUser: () -> Unit) -> Unit,
 ) {
     val today = LocalToday.current
     val hours24 = DateFormat.is24HourFormat(LocalContext.current)
@@ -126,11 +131,13 @@ fun PoolScreen(
     val pager = pages.pager
     val toTasks: () -> Unit = { scope.launch { pager.animateScrollToPage(PoolPages.TASKS) } }
     val writing = draft.line.text.isNotBlank()
+    LaunchedEffect(pager) { snapshotFlow { pager.currentPage == PoolPages.NOTES }.collect { draft.isNote = it } }
     // another place is seen from its top; the same one, come back to, as it was left
     LaunchedEffect(state.isLoading, state.place) {
         if (state.isLoading) return@LaunchedEffect
         val before = pages.shown
         pages.shown = state.place
+        if (before != null && before != state.place) pages.notes.scrollToItem(0)
         if (before != null && before != state.place && (state.place.space != null || before.space == null)) pages.list(state.place.space).scrollToItem(0)
     }
     val switch = remember { SpaceSwitch() }
@@ -139,6 +146,7 @@ fun PoolScreen(
     val voice = rememberPoolVoice(
         state.capture.speechLanguage, onProblem = { toaster.show(it) },
         onHeard = { said ->
+            if (draft.isNote) return@rememberPoolVoice onAction(PoolAction.Written(written(appendSpoken(draft.line.text, said))))
             // "progetto tesi" is heard as &tesi, which is a "#" here
             val heard = spokenTasks(said).map { fromSpeech(it, state.tags.flatMap(PoolTag::projects).map(Project::name)).replace(" &", " #") }
             when {
@@ -180,31 +188,35 @@ fun PoolScreen(
     }
     val reading = state.reading
     // a project is a list of tasks: opened from the days, it is there that it shows
-    fun opens(to: PoolPlace?) { if (to?.tag != null) toTasks() }
+    fun opens(to: PoolPlace?) { if (to?.tag != null && pager.currentPage == PoolPages.TIMELINE) toTasks() }
+    // the notes found are on their own page
+    val finding = reading?.finding?.takeIf { writing && !reading.isNote }
+    val onUser = { focusManager.clearFocus(); pages.onUser = true }
     // how much of the pages the line is over
     var line by remember { mutableIntStateOf(0) }
     Box(Modifier.fillMaxSize().background(Ink.Surface)) {
-        HorizontalPager(pager, Modifier.fillMaxSize().covered(pages.onUser || writing && reading != null)) { page ->
+        HorizontalPager(pager, Modifier.fillMaxSize().covered(pages.onUser || finding != null)) { page ->
             when (page) {
                 PoolPages.TIMELINE -> Box(Modifier.leaving { line }) {
                     timeline(PoolBeside(state.place.space, state.tag?.projects?.mapTo(mutableSetOf()) { it.id }, toTasks) { state.tag?.let { TagChip(it, state, onAction) } })
                 }
+                PoolPages.NOTES -> Box(Modifier.leaving { line }) { notes(onUser) }
                 // another space is the same page with other tasks: nothing moves
                 else -> if (!state.isLoading) AnimatedContent(
                     state, Modifier.leaving { line }, contentKey = { it.place.space }, label = "space",
                     transitionSpec = { fadeIn(tween(SWITCH)) togetherWith fadeOut(tween(SWITCH)) },
-                ) { s -> PoolList(s, pages.list(s.place.space), row, { focusManager.clearFocus(); pages.onUser = true }, onFocus, onAction) { onAction(PoolAction.Written(written(it))); focus.requestFocus() } }
+                ) { s -> PoolList(s, pages.list(s.place.space), row, onUser, onFocus, onAction) { onAction(PoolAction.Written(written(it))); focus.requestFocus() } }
             }
         }
         Column(Modifier.fillMaxSize().covered(pages.onUser)) {
             Box(Modifier.weight(1f).fillMaxWidth()) {
-                if (writing && reading != null) Box(Modifier.fillMaxSize().background(Ink.Surface).statusBarsPadding()) {
-                    Found(reading.finding, state, { row(state, it, null) }) { onAction(PoolAction.Went(it)); opens(it) }
+                if (finding != null) Box(Modifier.fillMaxSize().background(Ink.Surface).statusBarsPadding()) {
+                    Found(finding, state, { row(state, it, null) }) { onAction(PoolAction.Went(it)); opens(it) }
                 }
                 SpaceColumn(switch, state.spaces, goesTo(state, reading?.target?.space, writing), none = if (writing) "Let Pallino choose" else ALL_SPACES) { pickSpace(it, draft.line.text, onAction) }
             }
             Column(Modifier.fillMaxWidth().onSizeChanged { line = it.height }.background(Ink.Surface).navigationBarsPadding().imePadding()) {
-                PoolLineBar(state, draft.line, voice, focus, switch) { a ->
+                PoolLineBar(state, draft.line, draft.isNote, voice, focus, switch) { a ->
                     if (a == PoolAction.Entered) opens(reading?.takeIf { it.text == draft.line.text }?.opens)
                     onAction(a)
                 }
@@ -263,7 +275,7 @@ private fun PoolList(
     }
     PullForFocus(onFocus, Modifier.fillMaxSize().background(tint).statusBarsPadding()) {
         LazyColumn(Modifier.fillMaxSize().background(Ink.Surface), list, contentPadding = PaddingValues(bottom = 24.dp)) {
-            item("top") { Top(state, Modifier.background(tint), onUser) }
+            item("top") { Top(state, whereOne(state), if (state.isNew) "" else state.here.said(), Modifier.background(tint), onUser) }
             if (!state.isNew) item("groupings") { GroupingsRow(state, onAction, Modifier.background(tint)) }
             if (state.isNew) item("new") { FirstTime(onTry) }
             else if (state.sections.all { it.isDone }) item("clear") { Quiet(if (state.done > 0) "All done here." else "Nothing to do here.") }
@@ -300,23 +312,26 @@ private fun railStops(state: PoolUiState, ahead: Int): List<RailStop> {
     return state.sections.map { s -> RailStop(s.label(state.today), row, 1 + shownRows(s, state)).also { row += it.rows } }
 }
 
-/** The day, or the space chosen, and how much there is to do now; at the right the user, where their page is. */
+/** Where one is ([title], in the space's colours when it is one) and how much there is ([said]); at the right the user, where their page is. */
 @Composable
-private fun Top(state: PoolUiState, modifier: Modifier, onUser: () -> Unit) = Row(
+internal fun Top(state: PoolUiState, title: String, said: String, modifier: Modifier, onUser: () -> Unit) = Row(
     modifier.fillMaxWidth().padding(start = 24.dp, end = 10.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically,
 ) {
     Column(Modifier.weight(1f)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             state.space?.let { SpaceMark(it, 15.dp) }
             Text(
-                state.space?.name ?: LocalToday.current.format(DAY), color = state.space?.ink ?: Ink.Text, fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.Bold,
+                title, color = state.space?.ink ?: Ink.Text, fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.Bold,
                 maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.semantics { heading() },
             )
         }
-        if (!state.isNew) Text(state.here.said(), color = Ink.Muted, fontSize = 14.sp, lineHeight = 18.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (said.isNotEmpty()) Text(said, color = Ink.Muted, fontSize = 14.sp, lineHeight = 18.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
     ProfileButton(state.initials, onUser, action = "Open")
 }
+
+/** The name of the space chosen, or today: the same over the tasks and the notes. */
+internal fun whereOne(state: PoolUiState): String = state.space?.name ?: state.today.format(DAY)
 
 private val DAY = DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.ENGLISH)
 
@@ -333,12 +348,12 @@ private fun GroupingsRow(state: PoolUiState, onAction: (PoolAction) -> Unit, mod
 
 /** The project everything is narrowed to: a tap leaves it. */
 @Composable
-private fun TagChip(tag: PoolTag, state: PoolUiState, onAction: (PoolAction) -> Unit) {
-    val open = tag.openIn(state.place.space)
+internal fun TagChip(tag: PoolTag, state: PoolUiState, onAction: (PoolAction) -> Unit, counted: Boolean = true) {
+    val open = if (counted) tag.openIn(state.place.space) else 0
     val space = state.spaceOf(tag)
     Chip(
         "#" + tag.slug, { onAction(PoolAction.Went(state.place.copy(tag = null))) }, background = space?.container ?: Ink.NeutralContainer, ink = space?.ink ?: Ink.Text,
-        count = open, said = "Only #${tag.slug}, $open to do. Show everything", end = AppIcons.Close,
+        count = open, said = "Only #${tag.slug}${if (counted) ", $open to do" else ""}. Show everything", end = AppIcons.Close,
     )
 }
 
@@ -358,31 +373,17 @@ private fun SectionHead(s: PoolSection, state: PoolUiState, onAction: (PoolActio
         tag != null -> state.spaceOf(tag)?.takeIf { state.spaces.size > 1 }?.ink ?: Ink.Text
         else -> Ink.Text
     }
-    Row(
-        Modifier.fillMaxWidth().background(Ink.Surface)
-            .then(
-                if (s.isDone) Modifier.clickable(role = Role.Button) { onAction(PoolAction.DoneShown) }.semantics { stateDescription = if (state.showDone) "Shown" else "Hidden" }
-                else if (tag != null) Modifier.clickable(role = Role.Button, onClickLabel = "Show only its tasks") { onAction(PoolAction.Went(state.place.copy(tag = tag.key))) }
-                else Modifier,
-            )
-            .padding(start = 24.dp, end = 16.dp, top = 16.dp, bottom = 6.dp).semantics(mergeDescendants = true) { heading() },
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(
-                s.label(today), color = ink, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f, fill = false).alignByBaseline(),
-            )
-            s.date(today)?.let { Text(it, color = Ink.Muted, fontSize = 14.sp, maxLines = 1, modifier = Modifier.alignByBaseline()) }
-            val leads = if (tag != null) AppIcons.ChevronRight else if (!s.isDone) null else if (state.showDone) AppIcons.ChevronUp else AppIcons.ChevronDown
-            if (leads != null) Icon(leads, null, tint = Ink.Muted, modifier = Modifier.align(Alignment.CenterVertically).size(18.dp))
-        }
-        TasksLeft(s.tasks.size, if (ink == Ink.Text) Ink.Muted else ink, done = s.isDone)
-    }
+    SectionLine(
+        s.label(today),
+        if (s.isDone) Modifier.clickable(role = Role.Button) { onAction(PoolAction.DoneShown) }.semantics { stateDescription = if (state.showDone) "Shown" else "Hidden" }
+        else if (tag != null) Modifier.clickable(role = Role.Button, onClickLabel = "Show only its tasks") { onAction(PoolAction.Went(state.place.copy(tag = tag.key))) }
+        else Modifier,
+        ink, s.date(today), leads = if (tag != null) AppIcons.ChevronRight else if (!s.isDone) null else if (state.showDone) AppIcons.ChevronUp else AppIcons.ChevronDown,
+    ) { TasksLeft(s.tasks.size, if (ink == Ink.Text) Ink.Muted else ink, done = s.isDone) }
 }
 
 @Composable
-private fun Quiet(text: String) = Text(text, color = Ink.Muted, fontSize = 16.sp, modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 28.dp, bottom = 12.dp))
+internal fun Quiet(text: String) = Text(text, color = Ink.Muted, fontSize = 16.sp, modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 28.dp, bottom = 12.dp))
 
 /** The first tasks one could write: tapped, they are on the line to change. They show how a day, a person and a "#" are said. */
 private val EXAMPLES = listOf("Call grandma tomorrow at 18", "Buy milk #groceries", "Dentist 12 January at 9:30", "Water the plants every week")
@@ -427,7 +428,7 @@ private fun Found(f: PoolFinding, state: PoolUiState, row: @Composable (Task) ->
 }
 
 @Composable
-private fun FoundHead(text: String) = Text(
+internal fun FoundHead(text: String) = Text(
     text, color = Ink.Muted, fontSize = 15.sp, fontWeight = FontWeight.Medium, modifier = Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 12.dp, bottom = 6.dp).semantics { heading() },
 )
 

@@ -21,12 +21,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.FirstBaseline
 import androidx.compose.ui.layout.LastBaseline
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.text
@@ -86,13 +88,35 @@ internal fun TaskBox(task: Task, space: Space, onToggle: () -> Unit) {
 
 /** How many tasks a section has, at the end of its title and in its colour. */
 @Composable
-internal fun TasksLeft(count: Int, ink: Color, done: Boolean = false) = Row(
-    // read after the title, as one
-    Modifier.clearAndSetSemantics { text = AnnotatedString("$count ${if (done) "done" else "to do"}") },
-    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
-) {
+internal fun TasksLeft(count: Int, ink: Color, done: Boolean = false) = Count(count, "$count ${if (done) "done" else "to do"}", ink) {
     if (done) Icon(AppIcons.Check, null, tint = ink, modifier = Modifier.size(15.dp)) else Box(Modifier.size(11.dp).border(2.dp, ink, CircleShape))
+}
+
+/** And how many notes. */
+@Composable
+internal fun NotesCount(count: Int) = Count(count, notesSaid(count), Ink.Muted) { Icon(AppIcons.NoteDoc, null, tint = Ink.Muted, modifier = Modifier.size(15.dp)) }
+
+@Composable
+private fun Count(count: Int, said: String, ink: Color, mark: @Composable () -> Unit) = Row(
+    // read after the title, as one
+    Modifier.clearAndSetSemantics { text = AnnotatedString(said) }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
+) {
+    mark()
     Text("$count", color = ink, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+}
+
+/** The title of a section of a list: what its rows have in common, its [date] if it is one, what a tap does ([leads]) and how many they are ([left]). */
+@Composable
+internal fun SectionLine(title: String, modifier: Modifier = Modifier, ink: Color = Ink.Text, date: String? = null, leads: ImageVector? = null, left: @Composable () -> Unit) = Row(
+    Modifier.fillMaxWidth().background(Ink.Surface).then(modifier).padding(start = 24.dp, end = 16.dp, top = 16.dp, bottom = 6.dp).semantics(mergeDescendants = true) { heading() },
+    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+) {
+    Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(title, color = ink, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false).alignByBaseline())
+        if (date != null) Text(date, color = Ink.Muted, fontSize = 14.sp, maxLines = 1, modifier = Modifier.alignByBaseline())
+        if (leads != null) Icon(leads, null, tint = Ink.Muted, modifier = Modifier.align(Alignment.CenterVertically).size(18.dp))
+    }
+    left()
 }
 
 /** Where the first line of a row has its middle: half the box to tick, which is as tall as a finger. */
@@ -150,7 +174,7 @@ internal fun PoolRow(
 
 /** [title] with [details] at the end of its line, or under it when they don't both fit on one. */
 @Composable
-private fun TitleAndDetails(modifier: Modifier, title: @Composable () -> Unit, details: @Composable () -> Unit) = Layout({ title(); details() }, modifier) { (t, d), constraints ->
+internal fun TitleAndDetails(modifier: Modifier, title: @Composable () -> Unit, details: @Composable () -> Unit) = Layout({ title(); details() }, modifier) { (t, d), constraints ->
     val width = constraints.maxWidth
     val gap = 12.dp.roundToPx()
     val room = Constraints(maxWidth = width)
