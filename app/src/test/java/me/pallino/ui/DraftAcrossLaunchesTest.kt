@@ -1,6 +1,6 @@
 package me.pallino.ui
 
-import me.pallino.data.TASKS_FIRST
+import me.pallino.ui.pool.goFromPool
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -30,15 +30,15 @@ class DraftAcrossLaunchesTest {
     private val drafts get() = app.container.drafts!!
     private val left = CaptureDraft(isNote = true, title = "Unfinished", body = "Words left behind")
 
-    /** The + over Tasks, where the app opens. */
+    /** The + over Notes. */
     private fun openAdd() {
+        rule.goFromPool("Notes")
         rule.waitUntil(10_000) { rule.onAllNodesWithContentDescription("Add").fetchSemanticsNodes().isNotEmpty() }
         rule.onNodeWithContentDescription("Add").performClick()
     }
 
     @Test fun addOpensWithTheNoteLeftOnIt() {
         app.store.firstName = "Ada"
-        app.store.navigation = TASKS_FIRST
         runBlocking { drafts.write(left) }
         ActivityScenario.launch(MainActivity::class.java).use {
             openAdd()
@@ -49,7 +49,6 @@ class DraftAcrossLaunchesTest {
 
     @Test fun erasingTheDataTakesTheDraftWithIt() {
         app.store.firstName = "Ada"
-        app.store.navigation = TASKS_FIRST
         runBlocking { drafts.write(left) }
         ActivityScenario.launch(MainActivity::class.java).use {
             openAdd()

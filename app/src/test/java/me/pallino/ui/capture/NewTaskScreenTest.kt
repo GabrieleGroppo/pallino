@@ -1,7 +1,10 @@
 package me.pallino.ui.capture
 
-import androidx.compose.ui.test.hasSetTextAction
-import androidx.compose.ui.test.isFocused
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import me.pallino.ui.pool.onPoolLine
+import me.pallino.ui.pool.goFromPool
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.test.core.app.ActivityScenario
@@ -25,22 +28,22 @@ class NewTaskScreenTest {
     @get:Rule val rule = createEmptyComposeRule()
     private val app get() = ApplicationProvider.getApplicationContext<PallinoApp>()
 
-    private fun shows(text: String) = rule.waitUntil(10_000) { rule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
-
-    @Test fun addOpensForATaskReadyToWrite() {
+    @Test fun theLineIsReadyToWriteTheTask() {
         app.store.firstName = "Ada"
-        ActivityScenario.launch<MainActivity>(NewTask.intent(app)).use {
-            shows("What needs doing?")
-            rule.waitUntil(10_000) { rule.onAllNodes(hasSetTextAction() and isFocused()).fetchSemanticsNodes().isNotEmpty() }
-        }
+        ActivityScenario.launch<MainActivity>(NewTask.intent(app)).use { rule.onPoolLine() }
     }
 
     @Test fun aNoteBeingWrittenStaysAsItIs() {
         app.store.firstName = "Ada"
-        runBlocking { app.container.drafts!!.write(CaptureDraft(isNote = true, title = "Unfinished", body = "Words left behind")) }
+        val left = CaptureDraft(isNote = true, title = "Unfinished", body = "Words left behind")
+        runBlocking { app.container.drafts!!.write(left) }
         ActivityScenario.launch<MainActivity>(NewTask.intent(app)).use {
+            rule.onPoolLine()
+            rule.goFromPool("Notes")
+            rule.waitUntil(10_000) { rule.onAllNodesWithContentDescription("Add").fetchSemanticsNodes().isNotEmpty() }
+            rule.onNodeWithContentDescription("Add").performClick()
             // the title an earlier version kept apart leads the text, as notes have none any more
-            shows("# Unfinished\n\nWords left behind")
+            rule.waitUntil(10_000) { rule.onAllNodesWithText("# Unfinished\n\nWords left behind").fetchSemanticsNodes().isNotEmpty() }
         }
     }
 }

@@ -93,7 +93,7 @@ Without the release key the APK is signed with the debug key. Builds, tests, rel
 
 The project docs are in Italian:
 
-- [FEATURES.md](docs/FEATURES.md): every feature, screen by screen.
+- [FEATURES.md](docs/FEATURES.md): every feature, screen by screen. [POOL.md](docs/POOL.md): the simpler Pallino this branch tries out.
 - [DEVELOPMENT.md](docs/DEVELOPMENT.md): building, testing, branches, versions, releases, CI and signing.
 - [MVVM.md](docs/MVVM.md): architecture and database. [SYNC.md](docs/SYNC.md): Pallino Cloud and self-hosting.
 - [MARKDOWN.md](docs/MARKDOWN.md), [FORMULAS.md](docs/FORMULAS.md), [DIAGRAMS.md](docs/DIAGRAMS.md),

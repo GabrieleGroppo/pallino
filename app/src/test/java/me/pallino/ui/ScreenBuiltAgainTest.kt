@@ -1,5 +1,6 @@
 package me.pallino.ui
 
+import me.pallino.ui.pool.goFromPool
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
@@ -31,8 +32,7 @@ class ScreenBuiltAgainTest {
         store.firstName = "Ada"
         store.addNote(Note(NoteId.new(), store.space, "A note", "Its words"))
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-            shows("Notes")
-            rule.onNodeWithText("Notes").performClick()
+            rule.goFromPool("Notes")
             described("A note")
             rule.onNodeWithContentDescription("A note").performClick()
             // its page: the card shows its words too, as a note has no title over them

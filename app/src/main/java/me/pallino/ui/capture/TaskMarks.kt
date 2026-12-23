@@ -25,5 +25,8 @@ private fun TaskMark.hue(): Color = when (this) {
  * What [parse] reads in a task, as the field shows it while it is typed: each in its colour, mixed with the [text]'s
  * so it reads on any background, on a faint one of its own.
  */
-internal fun taskTextMarks(parse: TaskParse, text: Color): List<TextMark> =
-    parse.marks.map { (mark, range) -> TextMark(range, lerp(mark.hue(), text, 0.38f), mark.hue().copy(alpha = 0.18f)) }
+internal fun taskTextMarks(parse: TaskParse, text: Color): List<TextMark> = taskTextMarks(parse.marks, text)
+
+/** The same for [marks] read another way (the pool's line). */
+internal fun taskTextMarks(marks: List<Pair<TaskMark, IntRange>>, text: Color): List<TextMark> =
+    marks.map { (mark, range) -> TextMark(range, lerp(mark.hue(), text, 0.38f), mark.hue().copy(alpha = 0.18f)) }

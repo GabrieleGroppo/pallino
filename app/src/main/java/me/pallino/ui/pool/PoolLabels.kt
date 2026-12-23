@@ -1,0 +1,78 @@
+package me.pallino.ui.pool
+
+import me.pallino.data.ME
+import me.pallino.data.Task
+import me.pallino.logic.dateLabel
+import me.pallino.logic.firstDay
+import me.pallino.logic.pool.PoolSection
+import me.pallino.logic.pool.PoolTarget
+import me.pallino.logic.pool.PoolTime
+import me.pallino.logic.prioMarks
+import me.pallino.logic.projectSlug
+import me.pallino.logic.timeOf
+import me.pallino.logic.timeWordFor
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.time.format.TextStyle
+import java.util.Locale
+
+private val MONTH_YEAR = DateTimeFormatter.ofPattern("MMMM yyyy", Locale.ENGLISH)
+private val YEAR_DAY = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH)
+
+/** What a section is called: "Today", "This week", "February", "January 2027" once the year is another. */
+internal fun PoolSection.label(today: LocalDate): String = when (time) {
+    PoolTime.Overdue -> "Overdue"
+    PoolTime.Today -> "Today"
+    PoolTime.Tomorrow -> "Tomorrow"
+    PoolTime.ThisWeek -> "This week"
+    PoolTime.NextWeek -> "Next week"
+    PoolTime.Month -> month?.let { if (it.year == today.year) it.month.getDisplayName(TextStyle.FULL, Locale.ENGLISH) else it.format(MONTH_YEAR) }.orEmpty()
+    PoolTime.NoDate -> "No date"
+    PoolTime.Done -> "Done"
+}
+
+/** The date of the sections that are one day. */
+internal fun PoolSection.date(today: LocalDate): String? = when (time) {
+    PoolTime.Today -> dateLabel(today)
+    PoolTime.Tomorrow -> dateLabel(today.plusDays(1))
+    else -> null
+}
+
+/** [time] ("6:00 PM") as the phone shows the hour: "18:00" when it goes to 24. */
+internal fun clockLabel(time: String, hours24: Boolean): String = if (hours24) timeOf(time)?.let(::timeWordFor) ?: time else time
+
+/** The day of [t] in a list: "Today", "Tomorrow", "Yesterday", "Fri 8 Jan", "8 Jan 2028". */
+internal fun dayOf(day: LocalDate, today: LocalDate): String = when (day) {
+    today -> "Today"
+    today.plusDays(1) -> "Tomorrow"
+    today.minusDays(1) -> "Yesterday"
+    else -> if (day.year == today.year || day in today..today.plusMonths(6)) dateLabel(day) else day.format(YEAR_DAY)
+}
+
+/** When [t] is: its day unless the list says it ([withDay]), and its hour; a deadline alone is "by". */
+internal fun whenOf(t: Task, today: LocalDate, hours24: Boolean, withDay: Boolean = true): String {
+    val day = t.firstDay() ?: return clockLabel(t.time, hours24)
+    val due = t.day == null || day != t.day
+    val hour = clockLabel(if (due) t.deadlineTime else t.time, hours24)
+    val said = listOfNotNull(dayOf(day, today).takeIf { withDay }, hour.ifEmpty { null }).joinToString(" ")
+    return if (due) listOfNotNull("by".takeIf { withDay || hour.isNotEmpty() }, said.ifEmpty { null }).joinToString(" ").ifEmpty { "due" } else said
+}
+
+/** What the line being written will be: "Tomorrow 18:00 · !! · #Dinner · Rotaract, with Luca and Marta". */
+internal fun previewOf(t: Task, target: PoolTarget, today: LocalDate, hours24: Boolean, manySpaces: Boolean): String = listOfNotNull(
+    whenOf(t.copy(deadline = null), today, hours24).ifEmpty { null },
+    t.recurrence?.label,
+    t.deadline?.let { "by " + dayOf(it, today) + if (t.deadlineTime.isEmpty()) "" else " " + clockLabel(t.deadlineTime, hours24) },
+    prioMarks(t.prio).ifEmpty { null },
+    target.name?.let { "#" + projectSlug(it) + if (target.fresh) " (new)" else "" },
+    t.who.takeIf { it.isNotEmpty() && it != ME }?.let { "for $it" },
+    target.space.name.takeIf { manySpaces || target.space.people.isNotEmpty() }?.let { it + withPeople(target.space.people.map { p -> p.name }) },
+).joinToString(" · ")
+
+/** ", with Luca and Marta": who else sees what goes there. */
+internal fun withPeople(names: List<String>): String = when (names.size) {
+    0 -> ""
+    1 -> ", with ${names[0]}"
+    2 -> ", with ${names[0]} and ${names[1]}"
+    else -> ", with ${names[0]} and ${names.size - 1} more"
+}

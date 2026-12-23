@@ -22,9 +22,19 @@ Tests, docs, refactors and CI get no line.
 
 - The Pomodoro is gone, with its page, its notifications and the lengths of its focus and break. Tasks and notes stay as
   they are.
+- In the line at the bottom of the tasks `#` calls up a project, and makes it if it isn't there: `#thesis` where it was
+  `&thesis`, which still works. After the first, the others are tags. Projects, tags and notes saved stay as they are.
+- The app opens on one list with every task, in place of Home, Tasks and Search, and the bottom bar is gone.
 
 ### Added
 
+- One line at the bottom writes a task, finds what there is already and opens a project or a space. While you write it
+  says what the task will be and where it goes, and proposes days, people and projects to tap.
+- A project's page has its note at the top, or the way to write one.
+- A list pasted on the line is a task for each of its lines.
+- Dates can be written with the month's name, before or after the day: `5 gennaio`, `January 5th`; hours as `at 18`.
+- A task opens over the list as the line it could be written in, to change by writing, with its day, person and space a
+  tap away.
 - Pictures in a note can be made narrower, as on the web: tap one while you write and drag a handle on its side, or use
   the bar that takes the place of the formatting one, with its width, its caption, the whole screen and Delete (with
   Undo). The width is the same on the web, in the preview and in print. On Add too, before the note is saved.
@@ -34,6 +44,9 @@ Tests, docs, refactors and CI get no line.
 
 ### Changed
 
+- Tasks from every space are in one list by time, each with its box in the shape and colour of its space. Notes, Timeline,
+  Focus, spaces and Profile are behind the button at the top.
+- The New task shortcut and widget open the line at the bottom of the tasks, and the app stays open after.
 - A note has the whole screen when nothing is being written: its project is at the top, by the back arrow, and Extract
   tasks, Merge and its tasks are in the ⋯ menu.
 - The formatting bar has the web's order; Table and what is less used are under its last button.

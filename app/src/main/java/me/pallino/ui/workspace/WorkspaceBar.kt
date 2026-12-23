@@ -242,13 +242,13 @@ internal fun PlaceTile(place: PathTarget, size: Dp = PlaceTile) {
 
 /** The user's photo, or their initials: Profile, from Home. */
 @Composable
-fun ProfileButton(initials: String, onClick: () -> Unit) {
+fun ProfileButton(initials: String, onClick: () -> Unit, description: String = "Profile", action: String = "Open Profile") {
     Box(
         Modifier
             .size(48.dp)
             .clip(CircleShape)
-            .clickable(role = Role.Button, onClickLabel = "Open Profile", onClick = onClick)
-            .semantics { contentDescription = "Profile" },
+            .clickable(role = Role.Button, onClickLabel = action, onClick = onClick)
+            .semantics { contentDescription = description },
         contentAlignment = Alignment.Center,
     ) {
         Box(Modifier.size(38.dp).background(Ink.NeutralContainer, CircleShape), contentAlignment = Alignment.Center) {

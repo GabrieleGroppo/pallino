@@ -1,6 +1,6 @@
 package me.pallino.ui.capture
 
-import me.pallino.data.TASKS_FIRST
+import me.pallino.ui.pool.goFromPool
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.assertWidthIsAtLeast
@@ -32,8 +32,9 @@ import org.robolectric.annotation.Config
 class CaptureSpaceSwitcherTest {
     @get:Rule val rule = createComposeRule()
 
-    /** The + over Tasks, where the app opens. */
+    /** The + over Notes, for a note. */
     private fun openAdd() {
+        rule.goFromPool("Notes")
         rule.waitUntil(5_000) { rule.onAllNodesWithContentDescription("Add").fetchSemanticsNodes().isNotEmpty() }
         rule.onNodeWithContentDescription("Add").performClick()
     }
@@ -41,7 +42,6 @@ class CaptureSpaceSwitcherTest {
     @Test fun aLongSpaceNameLeavesTheModesTheirRoom() {
         val app: PallinoApp = ApplicationProvider.getApplicationContext()
         app.store.completeOnboarding("Ada", "")
-        app.store.navigation = TASKS_FIRST
         val name = "A space with a very long name that cannot fit on one line of the screen"
         val space = app.store.addSpace(name, 0)
         app.store.space = space
@@ -51,23 +51,22 @@ class CaptureSpaceSwitcherTest {
         openAdd()
         rule.waitUntil(5_000) { rule.onAllNodesWithContentDescription(switcher).fetchSemanticsNodes().isNotEmpty() }
 
-        rule.onNodeWithContentDescription("Note").assertWidthIsAtLeast(40.dp)
+        rule.onNodeWithContentDescription("Note, selected").assertWidthIsAtLeast(40.dp)
         val pillEnd = rule.onNodeWithContentDescription(switcher).getBoundsInRoot().right
-        val modesStart = rule.onNodeWithContentDescription("Task, selected").getBoundsInRoot().left
+        val modesStart = rule.onNodeWithContentDescription("Task").getBoundsInRoot().left
         assertTrue("the space switcher ($pillEnd) runs into the modes ($modesStart)", pillEnd <= modesStart)
     }
 
     @Test fun theSpacePillIsAsTallAsTheModesAndInLineWithThem() {
         val app: PallinoApp = ApplicationProvider.getApplicationContext()
         app.store.completeOnboarding("Ada", "")
-        app.store.navigation = TASKS_FIRST
         rule.setContent { Pallino(open = Open.App) }
         val switcher = "Switch space. Current: Personal"
         openAdd()
         rule.waitUntil(5_000) { rule.onAllNodesWithContentDescription(switcher).fetchSemanticsNodes().isNotEmpty() }
 
         val pill = rule.onNodeWithContentDescription(switcher).getBoundsInRoot()
-        val mode = rule.onNodeWithContentDescription("Task, selected").getBoundsInRoot()
+        val mode = rule.onNodeWithContentDescription("Note, selected").getBoundsInRoot()
         assertEquals(pill.top.value, mode.top.value, 0.5f)
         assertEquals(pill.bottom.value, mode.bottom.value, 0.5f)
     }
@@ -75,7 +74,6 @@ class CaptureSpaceSwitcherTest {
     @Test fun tappingTheSpaceOpensTheSpacesToPickFrom() {
         val app: PallinoApp = ApplicationProvider.getApplicationContext()
         app.store.completeOnboarding("Ada", "")
-        app.store.navigation = TASKS_FIRST
         app.store.addSpace("Work", 0)
         rule.setContent { Pallino(open = Open.App) }
         openAdd()

@@ -1,0 +1,191 @@
+package me.pallino.logic.pool
+
+import me.pallino.data.Note
+import me.pallino.data.NoteId
+import me.pallino.data.Person
+import me.pallino.data.Project
+import me.pallino.data.ProjectId
+import me.pallino.data.Space
+import me.pallino.data.SpaceId
+import me.pallino.data.Task
+import me.pallino.data.TaskId
+import me.pallino.logic.notes.noteHeader
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.YearMonth
+
+class PoolTest {
+    private val now = LocalDateTime.of(2026, 12, 23, 9, 0)
+    private val today: LocalDate = now.toLocalDate()
+    private val uni = SpaceId("uni")
+    private val home = SpaceId("home")
+    private val club = SpaceId("club")
+    private val spaces = listOf(
+        Space("Club", 2, id = club, people = listOf(Person("Luca"), Person("Marta"))), Space("University", 0, id = uni), Space("Personal", 1, id = home),
+    )
+    private val thesis = Project(ProjectId("p1"), uni, "Thesis")
+    private val dinner = Project(ProjectId("p2"), club, "Charity dinner")
+    private val dinnerHome = Project(ProjectId("p3"), home, "Charity dinner")
+    private var n = 0
+    private fun task(title: String, space: SpaceId = home, day: LocalDate? = null, project: Project? = null, tags: List<String> = emptyList(), done: Boolean = false) =
+        Task(TaskId("t${n++}"), space, title, day = day, projectId = project?.id, tags = tags, done = done)
+
+    private val tasks = listOf(
+        task("Finish the chapter", uni, today, thesis),
+        task("Print the poster", uni, project = thesis, tags = listOf("exam")),
+        task("Book the room", club, today.plusDays(1), dinner),
+        task("Buy a present", home, project = dinnerHome),
+        task("Call the plumber", home, today.minusDays(2)),
+        task("Old thing", home, tags = listOf("gone"), done = true),
+    )
+    private val pool = Pool(spaces, listOf(thesis, dinner, dinnerHome), tasks, firstName = "Ada")
+    private fun line(text: String) = PoolLine(text, now)
+    private fun target(text: String, place: PoolPlace = PoolPlace(), picked: SpaceId? = null) = pool.targetOf(line(text), place, picked)!!
+
+    @Test fun projectsOfOneNameAreOneTagAndPlainTagsAreTagsToo() {
+        val t = pool.tags.associateBy { it.key }
+        assertEquals(setOf("thesis", "charitydinner", "exam"), t.keys)
+        assertEquals(listOf(club, home), t.getValue("charitydinner").spaces)
+        assertEquals(2, t.getValue("charitydinner").openIn(null))
+        assertEquals(1, t.getValue("charitydinner").openIn(home))
+        assertEquals("Charity-dinner", t.getValue("charitydinner").slug)
+    }
+
+    @Test fun aTagCountsWhatItsPageLists() {
+        val sub = task("Draw the figures", uni, project = thesis).copy(parentId = tasks[0].id)
+        val counted = Pool(spaces, listOf(thesis), tasks + sub, firstName = "Ada")
+        assertEquals(2, counted.tag("thesis")!!.openIn(null))
+        assertEquals(2, counted.tasksIn(PoolPlace(tag = "thesis")).size)
+    }
+
+    @Test fun aTaskIsUnderItsProjectAndItsTags() {
+        assertEquals(listOf("Print the poster"), pool.tasksIn(PoolPlace(tag = "exam")).map { it.title })
+        assertEquals(2, pool.tasksIn(PoolPlace(tag = "thesis")).size)
+        assertEquals(1, pool.tasksIn(PoolPlace(home, "charitydinner")).size)
+    }
+
+    @Test fun aLineGoesWhereItsTagIs() {
+        assertEquals(uni, target("Read #thesis").space.id)
+        assertEquals("Thesis", target("Read #thesis").name)
+        assertFalse(target("Read #thesis").fresh)
+        // a tag in more than one space goes to a private one: never by chance where others see it
+        assertEquals(home, target("Wine #charity-dinner").space.id)
+        // unless one is there, or says so
+        assertEquals(club, target("Wine #charity-dinner", PoolPlace(club)).space.id)
+        assertEquals(club, target("Wine #charity-dinner", picked = club).space.id)
+        // a tag that isn't used where one is goes to its own space
+        assertEquals(uni, target("Read #thesis", PoolPlace(home)).space.id)
+    }
+
+    @Test fun withNothingSaidItGoesToAPrivateSpace() {
+        assertEquals(uni, target("Buy milk").space.id)
+        assertEquals(home, pool.targetOf(line("Buy milk"), PoolPlace(), usual = home)!!.space.id)
+        assertEquals(uni, pool.targetOf(line("Buy milk"), PoolPlace(), usual = club)!!.space.id)
+        assertEquals(club, target("Buy milk", PoolPlace(club)).space.id)
+        assertNull(target("Buy milk").name)
+    }
+
+    @Test fun aNewTagIsFreshAndAPersonSaysTheSpace() {
+        assertTrue(target("Skis #winter").fresh)
+        assertEquals("winter", target("Skis #winter").name)
+        assertEquals(club, target("Poster @luca").space.id)
+        // the user is in every space
+        assertEquals(uni, target("Poster @ada").space.id)
+    }
+
+    @Test fun aSpaceCanBeNamedAfterTheHashToo() {
+        val t = target("Buy milk #personal #winter")
+        assertEquals(home, t.space.id)
+        assertEquals("winter", t.name)
+        assertEquals(PoolPlace(home), pool.placeNamed(line("#personal")))
+    }
+
+    @Test fun onATagPageALineIsAboutIt() {
+        val t = target("Buy glasses", PoolPlace(tag = "thesis"))
+        assertEquals(uni, t.space.id)
+        assertEquals("Thesis", t.name)
+    }
+
+    @Test fun aNameAloneOpensItsPlace() {
+        assertEquals(PoolPlace(tag = "thesis"), pool.placeNamed(line("#thesis")))
+        assertEquals(PoolPlace(tag = "charitydinner"), pool.placeNamed(line("charity dinner")))
+        assertEquals(PoolPlace(uni), pool.placeNamed(line("university")))
+        assertNull(pool.placeNamed(line("thesis tomorrow")))
+        assertNull(pool.placeNamed(line("Call the thesis office")))
+    }
+
+    @Test fun whatIsWrittenIsLookedForWhereOneIsThenElsewhere() {
+        assertEquals(PoolFinding.Kind.Here, pool.find(line("plumb"), PoolPlace()).kind)
+        val elsewhere = pool.find(line("plumber"), PoolPlace(uni))
+        assertEquals(PoolFinding.Kind.Elsewhere, elsewhere.kind)
+        assertEquals(listOf("Call the plumber"), elsewhere.tasks.map { it.title })
+        assertEquals(PoolFinding.Kind.Near, pool.find(line("ask plumber again"), PoolPlace()).kind)
+        assertEquals(PoolFinding.Kind.Nothing, pool.find(line("Skis"), PoolPlace()).kind)
+        // the space and the tag are words of a task too; accents and capitals don't matter
+        assertEquals(1, pool.find(line("chàpter university"), PoolPlace()).tasks.size)
+        assertEquals(listOf("thesis"), pool.find(line("the"), PoolPlace()).tags.map { it.key })
+        assertEquals(listOf("University"), pool.find(line("uni"), PoolPlace()).spaces.map { it.name })
+    }
+
+    @Test fun aDayAloneShowsWhatIsOnIt() {
+        assertEquals(listOf("Book the room"), pool.find(line("tomorrow"), PoolPlace()).tasks.map { it.title })
+    }
+
+    @Test fun notesAreFoundByTheirWords() {
+        val note = Note(NoteId("n"), uni, "Meeting", "Bring the plumber's bill")
+        assertEquals(listOf("Meeting"), pool.find(line("plumber"), PoolPlace(), listOf(note)).notes.map { it.title })
+    }
+
+    @Test fun theNoteOfATagIsTheOneCalledLikeIt() {
+        val notes = listOf(
+            Note(NoteId("a"), uni, "Chapter two", "…", projectId = thesis.id), Note(NoteId("b"), uni, "Thesis", "The plan", projectId = thesis.id),
+            Note(NoteId("c"), home, "Other", "…"),
+        ).map { noteHeader(it) }
+        val p = Pool(spaces, listOf(thesis), tasks, notes)
+        assertEquals(listOf("Thesis", "Chapter two"), p.notesOf("thesis", uni).map { it.title })
+        assertTrue(p.notesOf("thesis", home).isEmpty())
+    }
+
+    @Test fun aSubtaskIsWithItsTaskUnlessItHasItsOwnDay() {
+        val parent = task("Move house")
+        val same = task("Boxes").copy(parentId = parent.id)
+        val own = task("Van", day = today).copy(parentId = parent.id)
+        val p = Pool(spaces, emptyList(), listOf(parent, same, own))
+        assertEquals(listOf("Move house", "Van"), p.tasksIn(PoolPlace()).map { it.title })
+        assertEquals(listOf("Boxes", "Van"), p.subtasksOf(parent.id).map { it.title })
+    }
+
+    @Test fun theListIsByTime() {
+        val list = listOf(
+            task("done", done = true), task("none"), task("feb", day = LocalDate.of(2027, 2, 1)), task("next", day = today.plusDays(8)),
+            task("sunday", day = today.plusDays(4)), task("later today", day = today).copy(time = "6:00 PM"), task("urgent today", day = today).copy(prio = 1),
+            task("early today", day = today).copy(time = "9:00 AM"), task("late", day = today.minusDays(1)),
+            task("due", day = null).copy(deadline = today.plusDays(1)),
+        )
+        val s = poolSections(list, today)
+        assertEquals(
+            listOf(PoolTime.Overdue, PoolTime.Today, PoolTime.Tomorrow, PoolTime.ThisWeek, PoolTime.NextWeek, PoolTime.Month, PoolTime.NoDate, PoolTime.Done),
+            s.map { it.time },
+        )
+        assertEquals(listOf("early today", "later today", "urgent today"), s[1].tasks.map { it.title })
+        assertEquals(listOf("due"), s[2].tasks.map { it.title })
+        assertEquals(YearMonth.of(2027, 2), s[5].month)
+    }
+
+    @Test fun suggestionsFollowWhatIsWritten() {
+        fun labels(text: String, place: PoolPlace = PoolPlace()) = line(text).let { l -> pool.suggestionsFor(l, place, pool.targetOf(l, place)?.space, today).map { it.label } }
+        assertEquals(listOf("Today", "Tomorrow", "Saturday"), labels("Finish the chapter").take(3))
+        assertEquals("#Thesis", labels("Finish the chapter")[3])
+        assertEquals(listOf("9:00", "13:00"), labels("Print tomorrow").take(2))
+        assertEquals(listOf("#Charity-dinner"), labels("Wine #cha"))
+        assertTrue("@Luca" in labels("Poster", PoolPlace(club)))
+        assertEquals(listOf("@Marta"), labels("Poster @ma", PoolPlace(club)))
+        val time = line("Print tomorrow").let { pool.suggestionsFor(it, PoolPlace(), null, today).first { s -> s.label == "18:00" } }
+        assertEquals("Print tomorrow 18:00", time.line)
+    }
+}

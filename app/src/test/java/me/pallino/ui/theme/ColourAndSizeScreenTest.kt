@@ -1,8 +1,9 @@
 package me.pallino.ui.theme
 
+import me.pallino.ui.pool.onPool
+import me.pallino.ui.pool.goFromPool
 import me.pallino.ui.hasClickLabel
 import me.pallino.ui.notePageShown
-import me.pallino.data.TASKS_FIRST
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import androidx.compose.ui.test.assertCountEquals
@@ -58,7 +59,6 @@ class ColourAndSizeScreenTest {
         runBlocking { app.awaitOpen() }
         demoStore(RoomPersistence(app.database))
         app.store.apply {
-            navigation = TASKS_FIRST
             firstName = "Gabriele"
             lastName = "Groppo"
             selectSpaceScope(UNIVERSITY)
@@ -107,14 +107,16 @@ class ColourAndSizeScreenTest {
     /** As Profile does it: the screens hear of it. */
     private fun choose(change: (AppSettings) -> AppSettings) = runBlocking { app.container.settings.updateSettings(change) }
 
-    /** Tasks of University is up: its folders are shown, Exams among them. */
-    private fun onTasks() = rule.waitUntil(10_000) { rule.onAllNodesWithContentDescription("Folder Exams", substring = true).fetchSemanticsNodes().isNotEmpty() }
+    /** Notes of University is up: its folders are shown, Exams among them. */
+    private fun onNotes() {
+        rule.goFromPool("Notes")
+        rule.waitUntil(10_000) { rule.onAllNodesWithContentDescription("Folder University, ", substring = true).fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithContentDescription("Folder University, ", substring = true).performClick()
+        rule.waitUntil(10_000) { rule.onAllNodesWithContentDescription("Folder Exams", substring = true).fetchSemanticsNodes().isNotEmpty() }
+    }
 
     @Test fun profileChoosesDraculaAtTheEndOfTheThemesRow() = withTheApp {
-        onTasks()
-        rule.onNodeWithContentDescription("Home").performClick()
-        described("Profile")
-        rule.onNodeWithContentDescription("Profile").performClick()
+        rule.goFromPool("Profile and settings")
         // the last of the row, reached by scrolling it sideways
         pickTheme("Dracula")
         saved { it.appTheme == AppTheme.Dracula }
@@ -122,10 +124,7 @@ class ColourAndSizeScreenTest {
     }
 
     @Test fun profileHasNoChoiceOfColourOrSizeAndNoFireworks() = withTheApp {
-        onTasks()
-        rule.onNodeWithContentDescription("Home").performClick()
-        described("Profile")
-        rule.onNodeWithContentDescription("Profile").performClick()
+        rule.goFromPool("Profile and settings")
         shows("Typewriter")
         listOf("Fireworks", "Extra high", "Size").forEach { rule.onAllNodesWithText(it, substring = true).assertCountEquals(0) }
         pickTheme("Typewriter")
@@ -138,25 +137,25 @@ class ColourAndSizeScreenTest {
         saved { it.appTheme == AppTheme.Pallino }
     }
 
-    @Test fun aFolderOpensItsProjectInTasksAndNotes() = withTheApp {
-        onTasks()
-        // the path is the page's title; the navigation bar alone says "Tasks"
-        rule.onAllNodesWithText("University").onFirst().assertExists()
-        rule.onAllNodesWithText("Tasks").assertCountEquals(1)
-        rule.onNodeWithContentDescription("Folder Exams", substring = true).performClick()
-        until { rule.onAllNodes(hasText("Exams") and isHeading()).fetchSemanticsNodes().size == 1 } // in the path, which is the title
+    @Test fun aProjectIsAHashtagInTheTasksAndAFolderInNotes() = withTheApp {
+        rule.onPool()
+        rule.onNodeWithContentDescription("#Exams, ", substring = true).performScrollTo().performClick()
+        until { rule.onAllNodes(hasText("#Exams") and isHeading()).fetchSemanticsNodes().size == 1 }
         shot("4_project")
-        rule.onNodeWithText("Notes").performClick()
+        rule.onNodeWithContentDescription("Back").performClick()
+        onNotes()
+        // the path is the page's title
+        rule.onAllNodesWithText("University").onFirst().assertExists()
+        rule.onNodeWithContentDescription("Folder Exams", substring = true).performClick()
         described("Algorithms – midterm topics")
-        rule.onAllNodes(hasText("Exams") and isHeading()).assertCountEquals(1)
+        until { rule.onAllNodes(hasText("Exams") and isHeading()).fetchSemanticsNodes().size == 1 } // the folder is open
         shot("5_notes_project")
     }
 
     @Test fun notesShowAsAListUnlessCardsAreChosenFromTheMoreMenu() = withTheApp {
-        onTasks()
         app.store.addNote(Note(NoteId(""), UNIVERSITY, "Library", "Return the library books\n\n#reading"))
         app.store.addNote(Note(NoteId(""), UNIVERSITY, "Lab", "Meet the research group in the lab to plan next month's experiments and order supplies.\n\n#research"))
-        rule.onNodeWithText("Notes").performClick()
+        onNotes()
         described("Thesis ideas")
         described("Lab")
         // from the folders to every note of the space
@@ -186,6 +185,8 @@ class ColourAndSizeScreenTest {
         rule.onNodeWithContentDescription("More: import, templates, archive").performClick()
         rule.onNodeWithText("Show as grid").performClick()
         saved { it.notesLayout == NotesLayout.Grid }
+        // saved first, drawn after: until the two cards are on one row
+        until { listOf("Lab", "Library").map { rule.onNodeWithContentDescription(it).fetchSemanticsNode().boundsInRoot.top }.distinct().size == 1 }
         rule.onAllNodesWithText("Today").assertCountEquals(2)
         rule.onAllNodesWithText("Pinned").assertCountEquals(0)
         rule.onAllNodesWithText("Others").assertCountEquals(0)
@@ -221,7 +222,7 @@ class ColourAndSizeScreenTest {
     }
 
     @Test fun thePathsFieldTakesTheColourOfTheSpaceItIsIn() = withTheApp {
-        onTasks()
+        onNotes()
         val university = app.store.spaces.first { it.id == UNIVERSITY }
         for (theme in listOf(AppTheme.Dracula, AppTheme.Pallino)) {
             choose { it.copy(appTheme = theme) }
@@ -232,15 +233,15 @@ class ColourAndSizeScreenTest {
             shot("path_${theme.name.lowercase()}")
         }
         // out of the spaces, the theme's own
-        rule.onNodeWithText("tasks").performClick()
+        rule.onNodeWithText("notes").performClick()
         rule.waitUntil(10_000) { rule.onAllNodesWithContentDescription("Folder University, ", substring = true).fetchSemanticsNodes().isNotEmpty() }
         assertEquals(Integer.toHexString(Ink.Chip.toArgb()), Integer.toHexString(field()))
     }
 
     @Test fun tasksNotesAndANote() = withTheApp { scenario ->
-        onTasks()
+        rule.onPool()
         shot("1_tasks")
-        rule.onNodeWithText("Notes").performClick()
+        onNotes()
         described("Thesis ideas")
         shot("2_notes")
         rule.onNodeWithContentDescription("Thesis ideas").performClick()

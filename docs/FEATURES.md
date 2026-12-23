@@ -3,6 +3,9 @@
 La guida completa delle funzioni dell'app Android, schermata per schermata. Il [README](../README.md) ne è il riassunto;
 cosa manca è in [BACKLOG.md](BACKLOG.md) e [BETA.md](BETA.md).
 
+> Su questo branch l'app si apre sul **pool**, una lista e una riga al posto di Home, Tasks e Search: è descritto in
+> [POOL.md](POOL.md). Le pagine qui sotto restano dove quel documento non dice altro.
+
 
 **Capture**
 - Campo task con riconoscimento del linguaggio naturale (in inglese e in italiano):

@@ -2,6 +2,7 @@ package me.pallino.ui.profile
 
 import me.pallino.data.Backup
 import me.pallino.data.settings.AppTheme
+import me.pallino.ui.pool.LocalPoolLine
 import me.pallino.ui.pageSheet
 import me.pallino.ui.common.rememberCollapsingHeaderState
 import me.pallino.ui.common.collapsible
@@ -323,7 +324,8 @@ fun ProfileScreen(
 
             Spacer(Modifier.height(8.dp))
             Section("Navigation")
-            ActionRow(AppIcons.Sliders, "Navigation bar", "Choose up to 5 places, and their order") { showNavigation = true }
+            // the pool's line is there in place of the bar: nothing to arrange
+            if (LocalPoolLine.current == null) ActionRow(AppIcons.Sliders, "Navigation bar", "Choose up to 5 places, and their order") { showNavigation = true }
             SettingSwitch(
                 "Pull down for the path",
                 "A pull down at the top of a page opens the path, to go to another folder. Off, only a tap on the path does.",

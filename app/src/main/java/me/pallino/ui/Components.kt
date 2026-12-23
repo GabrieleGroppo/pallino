@@ -1,5 +1,7 @@
 package me.pallino.ui
 
+import me.pallino.ui.pool.LocalPoolLine
+import me.pallino.ui.pool.PoolLineButton
 import me.pallino.ui.theme.*
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.border
@@ -189,6 +191,8 @@ fun BottomNav(
     /** A tap on the place shown: up to the start of the page, and from there out of the folder it is in. */
     onAgain: () -> Unit = {},
 ) {
+    // where there is the pool, its line is what is at the bottom of every page
+    LocalPoolLine.current?.let { return PoolLineButton(it, modifier) }
     // Phones: the tabs share the width, icon over label. Wider screens (tablets, foldables open): grouped in the
     // middle, icon beside label, as Material asks of the short bar.
     val wide = LocalConfiguration.current.screenWidthDp >= 600
