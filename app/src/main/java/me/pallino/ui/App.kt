@@ -18,8 +18,6 @@ import me.pallino.ui.capture.CaptureRoute
 import me.pallino.ui.capture.CaptureViewModel
 import me.pallino.ui.focus.FocusRoute
 import me.pallino.ui.focus.FocusViewModel
-import me.pallino.ui.focus.PomodoroRoute
-import me.pallino.ui.focus.PomodoroViewModel
 import me.pallino.ui.timeline.TimelineRoute
 import me.pallino.ui.timeline.TimelineViewModel
 import me.pallino.BuildConfig
@@ -151,7 +149,7 @@ import me.pallino.ui.notes.PictureFiles
 import me.pallino.ui.notes.LocalPictureFiles
 import me.pallino.ui.notes.LocalDiagrams
 
-enum class Screen { Capture, Search, Home, Spaces, Focus, Pomodoro, Timeline, Tasks, Notes, Archive, Templates, Note, Task, Profile, Account, Space, Keys }
+enum class Screen { Capture, Search, Home, Spaces, Focus, Timeline, Tasks, Notes, Archive, Templates, Note, Task, Profile, Account, Space, Keys }
 
 /** The page of a tab of the bar. */
 private fun screenOf(tab: NavTab) = when (tab) {
@@ -198,14 +196,13 @@ class Toaster {
 
 /**
  * Where a notification sends the app: a task's page (a reminder), Tasks (the morning), Focus's review (the evening),
- * the Pomodoro page (a focus or a break that ended); or Add for a task, from the launcher's New task shortcut or widget.
+ * or Add for a task, from the launcher's New task shortcut or widget.
  */
 sealed interface Open {
     data object App : Open
     data class Task(val id: TaskId) : Open
     data object Tasks : Open
     data object Review : Open
-    data object Pomodoro : Open
     data object NewTask : Open
 }
 
@@ -236,7 +233,6 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
     val captureModel: CaptureViewModel = viewModel(factory = CaptureViewModel.factory(container))
     val capture = captureModel.draft
     val focusModel: FocusViewModel = viewModel(factory = FocusViewModel.factory(container))
-    val pomodoroModel: PomodoroViewModel? = if (container.pomodoro != null) viewModel(factory = PomodoroViewModel.factory(container)) else null
     val timelineModel: TimelineViewModel = viewModel(factory = TimelineViewModel.factory(container))
     val toaster = remember { Toaster() }
     val navigation = appModel.navigation
@@ -358,10 +354,6 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
             PathTarget.About -> about = true
             // over the page it is opened from, which Back returns to
             PathTarget.Search -> openSearch()
-            PathTarget.Pomodoro -> if (pomodoroModel != null) {
-                navigation.pomodoroBack = screen
-                screen = Screen.Pomodoro
-            }
             is PathTarget.Overview -> {
                 // Focus and Timeline are free, for now: opening them leaves the folders of Tasks and Notes as they are
                 if (target.section.hasFolders) sideMenuModel.onAction(SideMenuAction.Picked(target.space, target.project))
@@ -425,7 +417,6 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
                     reviewNow = true
                     screen = Screen.Focus
                 }
-                Open.Pomodoro -> if (pomodoroModel != null) screen = Screen.Pomodoro
             }
         }
         // Subscribe only to the initial destination. Its StateFlow keeps this first result for the route,
@@ -437,7 +428,6 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
                 Screen.Focus -> focusModel.uiState.first { !it.isLoading }
                 Screen.Timeline -> timelineModel.uiState.first { !it.isLoading }
                 Screen.Capture -> captureModel.uiState.first { !it.isLoading }
-                Screen.Pomodoro -> pomodoroModel?.uiState?.first { !it.isLoading }
                 else -> Unit
             }
             launching = false
@@ -522,7 +512,6 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
             Screen.Account, Screen.Keys -> screen = Screen.Profile
             Screen.Spaces -> screen = Screen.Home
             Screen.Archive, Screen.Templates -> screen = Screen.Notes
-            Screen.Pomodoro -> screen = navigation.pomodoroBack
             else -> screen = navigation.home
         }
     }
@@ -681,7 +670,6 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
                     onOpenTask = { openTaskFrom(Screen.Focus, it) },
                     workspace = workspace(Screen.Focus),
                 )
-                Screen.Pomodoro -> if (pomodoroModel != null) PomodoroRoute(pomodoroModel, onBack = { screen = navigation.pomodoroBack })
                 Screen.Timeline -> TimelineRoute(
                     viewModel = timelineModel,
                     onNav = ::nav,

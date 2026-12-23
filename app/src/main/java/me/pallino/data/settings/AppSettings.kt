@@ -38,8 +38,6 @@ data class AppSettings(
     val quickToggles: QuickToggleOrder = QuickToggleOrder(),
     /** The times of "tomorrow morning", "this afternoon", "domani sera" in a task with no time written. */
     val dayParts: DayParts = DayParts(),
-    /** How long a pomodoro's focus and its break last (Focus → the tomato). */
-    val pomodoro: PomodoroLengths = PomodoroLengths(),
     val autoBackup: Boolean = true,
     /** The calendars of the phone whose events Timeline shows beside the tasks; none: only the tasks. */
     val timelineCalendars: Set<CalendarId> = emptySet(),

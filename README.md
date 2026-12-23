@@ -51,7 +51,7 @@ Pallino 0.30.0 on a Pixel 10a emulator (Android 17), light **Material You** them
   task with day, time, priority, tag, project and duration. Notes too, with checklists.
 - **Folders**: a path at the top (`~ / tasks / University`), as in a file manager, and a Home with what you choose to see.
 - **Tasks**: by day, with subtasks, recurrences, deadlines, reminders, people to assign them to, filters and swipes.
-- **Focus**: your tasks ranked by importance, following each space's prompt, with *Review today* and a Pomodoro.
+- **Focus**: your tasks ranked by importance, following each space's prompt, with *Review today*.
 - **Timeline**: the day and the week, alongside the phone's calendars.
 - **Notes**: Markdown with a live preview, checklists, formulas, diagrams, images, templates, archive and trash.
 - **Shared spaces**: invite people to a space with a link or a QR code, and assign them tasks.

@@ -88,7 +88,6 @@
         </receiver>
         <receiver android:name=".notify.AlarmReceiver" android:exported="false" />
         <receiver android:name=".notify.ReminderActionReceiver" android:exported="false" />
-        <receiver android:name=".notify.PomodoroAlarmReceiver" android:exported="false" />
         <!-- system broadcasts only (all protected): exported so the system can deliver them -->
         <receiver android:name=".notify.RescheduleReceiver" android:exported="true">
             <intent-filter>

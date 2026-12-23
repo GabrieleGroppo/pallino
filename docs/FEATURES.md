@@ -229,18 +229,6 @@ Profilo → *Focus and Timeline* → **Tasks assigned to others** le fa vedere d
 come prima); in uno spazio che un altro account condivide con te restano fuori comunque. Tasks e Search le mostrano
 sempre, con i loro filtri.
 
-**Pomodoro** (il pomodoro in alto a destra in Focus): un timer per lavorare a blocchi. Toccandolo si apre la sua
-pagina, con un anello che si svuota col tempo che resta; sotto, la durata del **Focus** (a passi di 5 minuti, da 5 a
-180; 25 se non la cambi) e della **Break** (a passi di 1 minuto, da 1 a 60; 5 se non la cambi), che si cambiano con − e
-+ quando nessun pomodoro è in corso. *Start* fa partire il focus; finito il focus parte da sola la pausa, finita la
-pausa il pomodoro è concluso e la pagina è pronta per il prossimo. Mentre è in corso: **Pause**/*Resume*, **Skip**
-(durante il focus fa partire subito la pausa, durante la pausa chiude il pomodoro) e **Stop**. Va avanti anche ad app
-chiusa: una notifica (canale *Pomodoro*) suona alla fine del focus ("Time for a break", con il conto alla rovescia della
-pausa) e alla fine della pausa ("Break over"); toccandola si apre la pagina del pomodoro. Come i promemoria, suona al
-minuto con gli allarmi esatti; senza, o con le notifiche spente, la pagina lo dice e *Allow* apre l'impostazione. Mentre
-un pomodoro è in corso, il pomodoro in Focus mostra il tempo che resta. Le durate sono preferenze (vanno nei backup); il
-pomodoro in corso resta sul telefono (non va nei backup né in Pallino Cloud).
-
 **Timeline** (sperimentale) mostra la giornata di tutti gli spazi, qualunque cartella sia aperta in Tasks e Notes.
 In alto **Anytime**: le task del giorno senza ora e, oggi, quelle rimaste indietro (*Overdue*, con il loro giorno) e quelle
 senza giorno la cui scadenza è oggi o è passata; prima le rimaste indietro, poi le scadenze, poi le altre per priorità,
@@ -670,7 +658,7 @@ Se la scheda è vuota, si apre comunque appena termina la lettura.
 è (`~ / tasks / University / Thesis`), nel colore dello spazio aperto (grigia fuori dagli spazi), e fa da titolo. Toccando una
 cartella del percorso ci si va; toccando il resto della barra, o **tirando giù** in cima a una pagina, si apre dal basso il
 pannello delle cartelle, con un campo per trovarle per nome (la tastiera compare solo toccandolo). Prima i posti di Pallino
-(`~`, `~/tasks`, `~/notes`, `~/focus`, `~/timeline`, `~/pomodoro`, `~/spaces`, `~/search`, `~/profile`, `~/about`), poi le tue
+(`~`, `~/tasks`, `~/notes`, `~/focus`, `~/timeline`, `~/spaces`, `~/search`, `~/profile`, `~/about`), poi le tue
 cartelle: gli spazi con i loro progetti. Da Tasks e da Notes si vedono solo le loro. Se il percorso non ci sta, le prime
 cartelle diventano la loro icona. Un trascinamento che ha fatto scorrere la pagina non conta, e il gesto è fermo con un
 foglio aperto, mentre si scrive (salvo su Add, dove la bozza resta), nella review di Focus e dove uscire perderebbe ciò che

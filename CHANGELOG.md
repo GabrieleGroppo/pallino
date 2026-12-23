@@ -18,6 +18,11 @@ Tests, docs, refactors and CI get no line.
 
 ## [Unreleased]
 
+### Breaking
+
+- The Pomodoro is gone, with its page, its notifications and the lengths of its focus and break. Tasks and notes stay as
+  they are.
+
 ### Added
 
 - Pictures in a note can be made narrower, as on the web: tap one while you write and drag a handle on its side, or use

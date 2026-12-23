@@ -73,7 +73,7 @@ class RoomSettingsRepository(private val data: RoomStore) : SettingsRepository {
         firstName = firstName, lastName = lastName, theme = theme, appTheme = appTheme, noteFont = noteFont,
         swipeLeft = swipeLeft, reminderLead = reminderLead, summaryAt = summaryAt,
         eveningAt = eveningAt, speechLanguage = speechLanguage, keyboardBar = showKeyboardBar,
-        keyboardOnAdd = keyboardOnAdd, addTiles = showAddTiles, shortcutTiles = showShortcutTiles, quickToggles = quickToggleOrder, dayParts = dayParts, pomodoro = pomodoro,
+        keyboardOnAdd = keyboardOnAdd, addTiles = showAddTiles, shortcutTiles = showShortcutTiles, quickToggles = quickToggleOrder, dayParts = dayParts,
         autoBackup = autoBackup, timelineCalendars = timelineCalendars, othersTasks = othersTasks, spaceDots = spaceDots, navigation = navigation, homeSections = homeSections, homeShortcuts = homeShortcuts, pullForPath = pullForPath, currentSpace = space,
         legacyName = legacyName,
     )
@@ -109,7 +109,6 @@ class RoomSettingsRepository(private val data: RoomStore) : SettingsRepository {
         if (after.shortcutTiles != before.shortcutTiles) showShortcutTiles = after.shortcutTiles
         if (after.quickToggles != before.quickToggles) quickToggleOrder = after.quickToggles
         if (after.dayParts != before.dayParts) dayParts = after.dayParts
-        if (after.pomodoro != before.pomodoro) pomodoro = after.pomodoro
         if (after.autoBackup != before.autoBackup) autoBackup = after.autoBackup
         if (after.timelineCalendars != before.timelineCalendars) timelineCalendars = after.timelineCalendars
         if (after.othersTasks != before.othersTasks) othersTasks = after.othersTasks
