@@ -5,6 +5,9 @@ import kotlinx.coroutines.awaitAll
 import me.pallino.data.Note
 import me.pallino.data.NoteId
 import me.pallino.data.NoteType
+import me.pallino.data.settings.SavedNoteFilter
+import me.pallino.logic.NoteContent
+import me.pallino.logic.NoteFilters
 import me.pallino.logic.pool.NoteWhen
 import me.pallino.logic.pool.PoolFinding
 import kotlinx.coroutines.Dispatchers
@@ -16,6 +19,7 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import me.pallino.ui.common.Messages
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -24,12 +28,14 @@ import org.junit.Test
 class PoolNotesViewModelTest {
     private val s = PoolSample()
     private lateinit var model: PoolNotesViewModel
+    private lateinit var messages: Messages
     private val state get() = model.uiState.value
 
     private fun TestScope.open() {
         val dispatcher = StandardTestDispatcher(testScheduler)
         Dispatchers.setMain(dispatcher)
-        model = s.notesModel(dispatcher)
+        messages = Messages(backgroundScope)
+        model = s.notesModel(messages, dispatcher)
         backgroundScope.launch { model.uiState.collect {} }
         runCurrent()
     }
@@ -83,7 +89,7 @@ class PoolNotesViewModelTest {
     @Test fun theyAreNarrowedToWhatIsToDoOrToTheDiaryOnlyWhereThereIsSome() = runTest {
         s.notes.notes.value += Note(NoteId("day"), s.home.id, "2026-10-01", "- [x] rested\nA quiet one.")
         open()
-        assertEquals(NoteFilter.entries, state.filters)
+        assertEquals(NoteFilter.entries, state.kinds)
         assertEquals(setOf(s.thesis.id), state.projects)
         on(PoolNotesAction.Filtered(NoteFilter.ToDo))
         assertEquals(listOf("n2"), state.sections.flatMap { ids(it.notes)!! })
@@ -101,6 +107,27 @@ class PoolNotesViewModelTest {
         // tapped again, all of them
         on(PoolNotesAction.Filtered(NoteFilter.Diary))
         assertEquals(null to 4, state.filter to state.count)
+    }
+
+    @Test fun theFiltersKeptInEarlierVersionsAreThereAndMoreCanBe() = runTest {
+        // one with a tag, from when tags could be chosen
+        s.settings.updateSavedNoteFilters { it.with(SavedNoteFilter("Shopping", NoteFilters(tag = "shopping"), id = "1")) }
+        s.notes.notes.value += Note(NoteId("list"), s.home.id, "List", "- [ ] milk #shopping")
+        open()
+        on(PoolNotesAction.FiltersPut(state.savedFilters.single().filters))
+        assertEquals(listOf("list"), state.sections.flatMap { ids(it.notes)!! })
+        on(PoolNotesAction.FiltersPut(NoteFilters(content = NoteContent.NoChecklist)))
+        assertEquals(listOf("n1", "n3"), state.sections.flatMap { ids(it.notes)!! })
+        on(PoolNotesAction.FilterKept("Only words"))
+        assertEquals(listOf("Shopping", "Only words"), state.savedFilters.map { it.name })
+        on(PoolNotesAction.FilterDeleted("1"))
+        assertEquals(listOf("Only words"), state.savedFilters.map { it.name })
+        messages.act(messages.current.value!!.id)
+        runCurrent()
+        assertEquals(listOf("Shopping", "Only words"), state.savedFilters.map { it.name })
+        // nothing there with them on: it isn't as if there were no notes
+        on(PoolNotesAction.FiltersPut(NoteFilters(content = NoteContent.Done)))
+        assertEquals(0 to true, state.count to state.filters.any)
     }
 
     @Test fun theNoteOfTodayIsMadeOnceAndNeverWhereOthersWouldSeeIt() = runTest {

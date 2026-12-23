@@ -5,6 +5,7 @@ import me.pallino.data.settings.HomeSection
 import me.pallino.data.settings.HomeShortcut
 import me.pallino.data.ai.AiStep
 import me.pallino.data.projects.MAX_PROJECTS
+import me.pallino.data.settings.SavedTaskFilters
 import me.pallino.data.settings.TaskGrouping
 import me.pallino.data.spaces.MAX_PEOPLE
 import me.pallino.data.ai.LocalModel
@@ -168,6 +169,7 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
     private var navigationState = NavigationPreferences()
     private var noteFiltersState = NoteFilters()
     private var savedNoteFiltersState = SavedNoteFilters()
+    private var savedTaskFiltersState = SavedTaskFilters()
     private var overviewSpaceState: SpaceId? = null
     private var taskFiltersState = TaskFilters()
 
@@ -512,6 +514,14 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
             persistence?.setSetting("tasksHideDone", v.hideDone.toString())
         }
 
+    /** The filters kept for the tasks, to apply with a tap. */
+    var savedTaskFilters: SavedTaskFilters
+        get() = savedTaskFiltersState
+        set(v) {
+            savedTaskFiltersState = v
+            persistence?.setSetting("savedTaskFilters", v.encode())
+        }
+
     /** The filters of Notes and its archive; templates have their own. */
     var noteFilters: NoteFilters
         get() = noteFiltersState
@@ -739,6 +749,7 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
             content = NoteContent.entries.firstOrNull { it.name == get("notesContent") } ?: NoteContent.Any,
         )
         savedNoteFiltersState = SavedNoteFilters.read(get("savedNoteFilters"))
+        savedTaskFiltersState = SavedTaskFilters.read(get("savedTaskFilters"))
         overviewSpaceState = get("tasksSpace")?.takeIf { it.isNotEmpty() }?.let(::SpaceId)?.takeIf { spaceOf(it) != null }
         val none = TaskFilters()
         taskFiltersState = TaskFilters(
@@ -823,6 +834,7 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
         put("tasksSpace", overviewSpaceState?.value.orEmpty())
         putAll(noteFilterSettings())
         put("savedNoteFilters", savedNoteFiltersState.encode())
+        put("savedTaskFilters", savedTaskFiltersState.encode())
         putAll(navigationState.settings())
         put("recentSearches", JSONArray(recentSearchesState).toString())
     }

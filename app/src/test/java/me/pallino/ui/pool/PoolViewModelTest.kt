@@ -11,6 +11,8 @@ import me.pallino.data.RepeatUnit
 import me.pallino.data.Task
 import me.pallino.data.TaskId
 import me.pallino.data.settings.TaskGrouping
+import me.pallino.logic.DayFilter
+import me.pallino.logic.TaskFilters
 import me.pallino.logic.pool.PoolFinding
 import me.pallino.logic.pool.PoolPlace
 import me.pallino.logic.pool.PoolTime
@@ -79,6 +81,44 @@ class PoolViewModelTest {
         undo()
         assertTrue(s.tasks.tasks.value.none { it.title == "Print the cover" })
         assertTrue(s.thesis in s.projects.projects.value)
+    }
+
+    @Test fun theListHasOnlyWhatTheFiltersLetThroughAndSaysWhenANewTaskIsnt() = runTest {
+        val s = PoolSample()
+        open(s)
+        on(PoolAction.Filtered(TaskFilters(prio = 1)))
+        assertEquals(listOf("Finish chapter 3"), state.sections.flatMap { it.tasks }.map(Task::title))
+        assertEquals(1, state.here.toDo)
+        // the user's page still counts everything
+        assertEquals(10, state.stats.toDo)
+        add("Water the plants")
+        assertEquals("Added · Personal · Hidden by the filters", messages.current.value?.text)
+        add("Call the bank !!!")
+        assertEquals("Added · Personal", messages.current.value?.text)
+        // a subtask let through without its task has its own row
+        s.tasks.tasks.value = s.tasks.tasks.value.map { if (it.title == "Check the figures") it.copy(prio = 2) else it }
+        on(PoolAction.Filtered(TaskFilters(prio = 2)))
+        assertEquals(setOf("Check the figures", "Send the invitations"), state.sections.flatMap { it.tasks }.map(Task::title).toSet())
+        assertEquals(listOf("Luca", "Marta"), state.people)
+        on(PoolAction.Went(PoolPlace(s.uni.id)))
+        assertEquals(emptyList<String>() to 1, state.people to state.here.toDo)
+        on(PoolAction.Filtered(TaskFilters()))
+        assertEquals(3, state.sections.filter { !it.isDone }.flatMap { it.tasks }.size + 1)
+    }
+
+    @Test fun aFilterIsKeptUnderANameRenamedAndTakenBackAfterItIsDeleted() = runTest {
+        open(PoolSample())
+        on(PoolAction.Filtered(TaskFilters(day = DayFilter.Overdue)))
+        on(PoolAction.FilterKept("Late"))
+        val late = state.savedFilters.single()
+        assertEquals("Late" to TaskFilters(day = DayFilter.Overdue), late.name to late.filters)
+        on(PoolAction.FilterRenamed(late.id, "Behind"))
+        assertEquals("Behind", state.savedFilters.single().name)
+        on(PoolAction.FilterDeleted(late.id))
+        assertEquals(emptyList<Any>(), state.savedFilters)
+        assertEquals("“Behind” deleted", messages.current.value?.text)
+        undo()
+        assertEquals(listOf("Behind"), state.savedFilters.map { it.name })
     }
 
     @Test fun aNewHashtagMakesItsProjectWhichGoesWithTheUndo() = runTest {

@@ -49,6 +49,8 @@ data class TasksPreferences(
     val timelineShowAll: Boolean = false,
     /** What the list of every task is divided by. */
     val grouping: TaskGrouping = TaskGrouping.Default,
+    /** The filters the user kept for it, to apply with a tap. */
+    val savedFilters: SavedTaskFilters = SavedTaskFilters(),
 )
 
 /** What Add needs: the space being written to ([currentSpace]), the quick toggles shown, the language of dictation and who the user is. */
@@ -94,6 +96,9 @@ interface SettingsRepository {
     fun observeTasksPreferences(): Flow<TasksPreferences>
 
     suspend fun setTaskFilters(filters: TaskFilters)
+
+    /** Applies [change] to the filters kept for the tasks as they are now. */
+    suspend fun updateSavedTaskFilters(change: (SavedTaskFilters) -> SavedTaskFilters)
 
     /** Divides the list of every task by [grouping], now and from here on. */
     suspend fun setTaskGrouping(grouping: TaskGrouping)

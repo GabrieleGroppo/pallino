@@ -16,6 +16,12 @@ le note) sulla stessa riga in basso. Viene dai punti 1, 2, 3, 6 e 7 di *Finding 
   - *Day*: Overdue, Today, Tomorrow, This week, Next week, i mesi, No date;
   - *Project*: per primi quelli con più da fare, in fondo le task senza progetto. Il titolo di un progetto mostra solo le
     sue task, per data; il suo nome in alto, con la ×, torna a tutte. Quello che si scrive intanto va sotto di lui.
+- **I filtri** si aprono dal basso, dal tondo a destra dei gruppi (e dei filtri delle note), sotto le iniziali: *When*,
+  *Priority*, *Status* e, se si condivide uno spazio, *Who*; per le note che cosa c'è da fare dentro. La lista dietro cambia
+  subito e un secondo tocco toglie. *Keep this filter* tiene la scelta con un nome: da lì in poi è in cima al foglio, sotto
+  *Yours*, e tenendola premuta si rinomina o si elimina (con Undo). Fuori dal foglio non c'è altro che il tondo, pieno
+  finché un filtro è acceso. Al riavvio si riparte senza filtri accesi; quelli tenuti restano, anche nei backup. Una task
+  appena scritta che i filtri nascondono lo dice.
 - Ogni riga ha la casella nella forma e nel colore del suo spazio. Lo swipe su una task è spento, perché il dito
   verso sinistra porta alle note; si riaccende dal Profilo, e allora alle note si va da fuori dalle righe. Se la lista è lunga, il bordo destro si trascina dall'inizio alla fine.
 - **La riga in basso** scrive, trova e apre:
@@ -67,7 +73,8 @@ le note) sulla stessa riga in basso. Viene dai punti 1, 2, 3, 6 e 7 di *Finding 
 
 Database, backup, file `.pallino` e protocollo di sync sono quelli di Pallino: una task fatta qui è una task normale anche
 per il web e per le versioni di prima. Il parser condiviso (`:core`) non è toccato: il pool ne rilegge il risultato in
-`logic/pool/PoolLine.kt`. Come è divisa la lista è una preferenza in più (`taskGrouping`), che le altre versioni ignorano.
+`logic/pool/PoolLine.kt`. Come è divisa la lista è una preferenza in più (`taskGrouping`), e i filtri tenuti per le task
+un'altra (`savedTaskFilters`): le altre versioni le ignorano.
 
 ## Che cosa manca
 

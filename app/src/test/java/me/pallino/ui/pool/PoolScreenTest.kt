@@ -20,6 +20,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasClickAction
@@ -30,9 +31,11 @@ import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -40,6 +43,7 @@ import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
 import androidx.compose.ui.unit.Density
@@ -88,8 +92,9 @@ class PoolScreenTest {
     private var focused = 0
 
     private fun show(s: PoolSample, fontScale: Float = 1f) {
-        model = s.model(scope, Messages(scope)).also { models.put("pool", it) }
-        val notesModel = s.notesModel().also { models.put("notes", it) }
+        val messages = Messages(scope)
+        model = s.model(scope, messages).also { models.put("pool", it) }
+        val notesModel = s.notesModel(messages).also { models.put("notes", it) }
         rule.setContent {
             view = LocalView.current
             CompositionLocalProvider(LocalClock provides s.clock, LocalToday provides s.today, LocalDensity provides Density(LocalDensity.current.density, fontScale)) {
@@ -362,6 +367,15 @@ class PoolScreenTest {
         rule.onNodeWithText("Wednesday 23 December").assertIsDisplayed() // the top is that of the tasks
         listOf("Today", "Yesterday", "November").forEach { rule.onNode(hasText(it) and isHeading()).assertIsDisplayed() }
         shot("17-notes")
+        rule.onAllNodesWithContentDescription("Filters").onLast().performClick()
+        rule.onNodeWithText("With unchecked items").performClick()
+        shows("Show 1 note")
+        shot("23-filters-notes")
+        rule.onNodeWithText("All items checked").performClick()
+        shows("Show 0 notes")
+        rule.onNodeWithText("Show 0 notes").performClick()
+        rule.onNodeWithText("Take the filters off").performClick()
+        shows("3 notes")
         rule.onNodeWithText("The plumber's number is on the boiler itself.").performClick()
         assertEquals(listOf(NoteId("n3")), notes)
         // the space chosen is that of the tasks too
@@ -468,6 +482,43 @@ class PoolScreenTest {
         assertTrue(!s.task("Finish chapter 3").done)
         rule.onNodeWithContentDescription("Done: Call the plumber about the boiler").performClick()
         until { s.task("Call the plumber about the boiler").done }
+    }
+
+    @Test fun theListIsNarrowedFromTheSheetOfFiltersWhichKeepsTheOnesOneNames() {
+        val s = PoolSample()
+        show(s)
+        rule.onNodeWithContentDescription("Filters").performClick()
+        rule.onNodeWithText("With a deadline").assertIsDisplayed()
+        rule.onNodeWithText("Next 7 days").performClick()
+        rule.onNodeWithText("Marta").performClick()
+        until { model.uiState.value.sections.isEmpty() }
+        rule.onNodeWithText("Show 0 tasks").assertIsDisplayed()
+        // what is on, tapped, is off
+        rule.onNodeWithContentDescription("Marta, chosen").performClick()
+        rule.onNodeWithText("Luca").performClick()
+        until { model.uiState.value.sections.singleOrNull()?.tasks?.singleOrNull()?.title == "Book the hall" }
+        shot("23-filters")
+        rule.onNodeWithText("Keep this filter").performClick()
+        rule.onNodeWithContentDescription("The filter's name").assertTextEquals("Next 7 days · Luca")
+        rule.onNodeWithContentDescription("The filter's name").performTextReplacement("Luca's week")
+        shot("23-filters-name")
+        rule.onNodeWithText("Keep").performClick()
+        until { model.uiState.value.savedFilters.singleOrNull()?.name == "Luca's week" }
+        rule.onNodeWithContentDescription("Filter Luca's week").assertIsSelected()
+        rule.onNodeWithText("Keep this filter").assertDoesNotExist()
+        shot("23-filters-kept")
+        rule.onNodeWithText("Show 1 task").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("Finish chapter 3").assertDoesNotExist()
+        rule.onNodeWithText("1 task, filtered").assertIsDisplayed()
+        shot("23-filtered")
+        // tapped again it is off, held it can go
+        rule.onNodeWithContentDescription("Filters").performClick()
+        rule.onNodeWithContentDescription("Filter Luca's week").performClick()
+        until { !model.uiState.value.filters.any }
+        rule.onNodeWithContentDescription("Filter Luca's week").performTouchInput { longClick() }
+        rule.onNodeWithText("Delete").performClick()
+        until { model.uiState.value.savedFilters.isEmpty() }
     }
 
     @Test fun aFirstTimeSaysHowToBegin() {

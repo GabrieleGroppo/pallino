@@ -166,7 +166,7 @@ internal fun daysOffered(today: LocalDate): List<Pair<String, LocalDate>> = buil
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Choices(label: String, content: @Composable () -> Unit) {
+internal fun Choices(label: String, content: @Composable () -> Unit) {
     Column {
         Text(label, color = Ink.Muted, fontSize = 14.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(start = 4.dp).semantics { heading() })
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { content() }
@@ -174,5 +174,5 @@ private fun Choices(label: String, content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun Choice(label: String, on: Boolean, onClick: () -> Unit) =
+internal fun Choice(label: String, on: Boolean, onClick: () -> Unit) =
     Chip(label, onClick, background = if (on) Ink.Accent else Ink.Chip, ink = if (on) Ink.OnAccent else Ink.Text, said = if (on) "$label, chosen" else label)

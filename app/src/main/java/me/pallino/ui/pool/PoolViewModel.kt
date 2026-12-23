@@ -18,6 +18,7 @@ import me.pallino.data.SpaceId
 import me.pallino.data.SwipeAction
 import me.pallino.data.Task
 import me.pallino.data.TaskId
+import me.pallino.data.settings.SavedTaskFilter
 import me.pallino.data.settings.TaskGrouping
 import me.pallino.data.notes.NoteRepository
 import me.pallino.data.projects.AddProjectResult
@@ -30,6 +31,7 @@ import me.pallino.data.spaces.SpaceRepository
 import me.pallino.data.tasks.TaskRepository
 import me.pallino.data.time.TodayRepository
 import me.pallino.data.trash.TrashRepository
+import me.pallino.logic.TaskFilters
 import me.pallino.logic.buildNote
 import me.pallino.logic.dayLabel
 import me.pallino.logic.firstDay
@@ -110,6 +112,11 @@ data class PoolUiState(
     /** What the list is divided by, and what else it can be here. */
     val grouping: TaskGrouping = TaskGrouping.Default,
     val groupings: List<TaskGrouping> = emptyList(),
+    /** What the list is narrowed to besides its space and project, while the app is open, and what of it the user kept. */
+    val filters: TaskFilters = TaskFilters(),
+    val savedFilters: List<SavedTaskFilter> = emptyList(),
+    /** Who else the tasks here can be for. */
+    val people: List<String> = emptyList(),
     /** The tasks done are listed too, under their header. */
     val showDone: Boolean = false,
     /** What each task is under, after its "#". */
@@ -153,6 +160,14 @@ sealed interface PoolAction {
 
     data class Went(val place: PoolPlace) : PoolAction
     data class GroupedBy(val grouping: TaskGrouping) : PoolAction
+    /** The filters changed from what they are when it gets there, so that one tap after another loses nothing. */
+    data class Filtered(val change: (TaskFilters) -> TaskFilters) : PoolAction {
+        constructor(filters: TaskFilters) : this({ filters })
+    }
+    /** Keeps the filters there are now as [name], in the place of the ones with that name. */
+    data class FilterKept(val name: String) : PoolAction
+    data class FilterRenamed(val id: String, val name: String) : PoolAction
+    data class FilterDeleted(val id: String) : PoolAction
     data object DoneShown : PoolAction
     data class Toggled(val id: TaskId) : PoolAction
     /** A task and what is under it, done together. */
@@ -210,7 +225,7 @@ class PoolViewModel(
     /** The one place where a task's sheet starts from: the line it was opened as, read at one moment. */
     private data class Opened(val id: TaskId, val before: PoolLine, val at: LocalDateTime, val dayParts: DayParts)
 
-    private data class Page(val showDone: Boolean = false, val picked: SpaceId? = null, val opened: Opened? = null, val added: TaskId? = null, val addedNote: NoteId? = null)
+    private data class Page(val showDone: Boolean = false, val picked: SpaceId? = null, val opened: Opened? = null, val added: TaskId? = null, val addedNote: NoteId? = null, val filters: TaskFilters = TaskFilters())
 
     private val page = MutableStateFlow(Page())
 
@@ -229,12 +244,12 @@ class PoolViewModel(
         if (d == null || t.isBlank()) null else readingOf(d, t, isNote, d.pool.stillThere(at), picked)
     }.flowOn(dispatcher)
 
-    private val shown = combine(data, place) { d, at -> d?.let { shownOf(it, it.pool.stillThere(at)) } }.flowOn(dispatcher)
+    private val shown = combine(data, place, page.map { it.filters }.distinctUntilChanged()) { d, at, f -> d?.let { shownOf(it, it.pool.stillThere(at), f) } }.flowOn(dispatcher)
 
     val uiState: StateFlow<PoolUiState> = combine(shown, reading, page, data) { s, r, p, d ->
         if (s == null || d == null) PoolUiState()
         else s.copy(
-            showDone = p.showDone, reading = r, picked = p.picked, added = p.added, addedNote = p.addedNote,
+            filters = p.filters, showDone = p.showDone, reading = r, picked = p.picked, added = p.added, addedNote = p.addedNote,
             opened = p.opened?.let { o -> d.pool.tasks.firstOrNull { it.id == o.id } }?.let { t ->
                 d.pool.space(t.space)?.let { PoolTask(t, it, d.pool.subtasksOf(t.id)) }
             },
@@ -243,18 +258,25 @@ class PoolViewModel(
 
     private fun now() = LocalDateTime.now(clock)
 
-    private fun shownOf(d: Data, at: PoolPlace): PoolUiState {
+    /** Whether [t] is among what [filters] let through; what is done is with the others, under Done. */
+    private fun passes(t: Task, filters: TaskFilters, today: LocalDate) = filters.copy(hideDone = false).matches(t, today, now())
+
+    private fun shownOf(d: Data, at: PoolPlace, filters: TaskFilters): PoolUiState {
         val pool = d.pool
-        val tag = pool.tag(at.tag)
+        // a subtask let through without its task has a row of its own
+        val here = if (filters.any) Pool(pool.spaces, pool.projects, pool.tasks.filter { passes(it, filters, d.today) }) else pool
+        val tag = here.tag(at.tag)
         val groupings = pool.groupingsIn(at)
         // the one chosen says nothing here: a project has no projects in it
         val grouping = d.prefs.grouping.takeIf { it in groupings } ?: TaskGrouping.Default
         return PoolUiState(
             isLoading = false, place = at, spaces = pool.spaces, tag = tag, tags = pool.tagsIn(at),
-            sections = pool.sections(at, grouping, d.today), grouping = grouping, groupings = groupings,
+            sections = here.sections(at, grouping, d.today), grouping = grouping, groupings = groupings,
+            savedFilters = d.prefs.savedFilters.all,
+            people = (pool.spaces.filter { at.space == null || it.id == at.space }.flatMap { s -> s.people.map { it.name } } + listOfNotNull(filters.who?.takeIf { it != ME && it.isNotEmpty() })).distinct(),
             names = buildMap { pool.tasks.forEach { t -> pool.nameOf(t)?.let { put(t.id, projectSlug(it)) } } },
             progress = pool.tasks.filter { it.parentId != null }.groupBy { it.parentId!! }.mapValues { (_, l) -> l.count { it.done } to l.size },
-            isNew = pool.tasks.isEmpty(), swipeLeft = d.prefs.swipeLeft, capture = d.capture, initials = d.prefs.initials, today = d.today, stats = pool.stats(d.today), here = pool.stats(d.today, at),
+            isNew = pool.tasks.isEmpty(), swipeLeft = d.prefs.swipeLeft, capture = d.capture, initials = d.prefs.initials, today = d.today, stats = pool.stats(d.today), here = here.stats(d.today, at),
         )
     }
 
@@ -292,6 +314,19 @@ class PoolViewModel(
             is PoolAction.Heard -> change { d -> addAll(d, action.texts) }
             is PoolAction.Went -> go(action.place)
             is PoolAction.GroupedBy -> viewModelScope.launch { settings.setTaskGrouping(action.grouping) }
+            is PoolAction.Filtered -> page.value = page.value.copy(filters = action.change(page.value.filters))
+            is PoolAction.FilterKept -> page.value.filters.let { now -> viewModelScope.launch { settings.updateSavedTaskFilters { it.with(SavedTaskFilter(action.name, now)) } } }
+            is PoolAction.FilterRenamed -> viewModelScope.launch {
+                settings.updateSavedTaskFilters { kept -> kept.all.firstOrNull { it.id == action.id }?.let { kept.with(it.copy(name = action.name)) } ?: kept }
+            }
+            is PoolAction.FilterDeleted -> appScope.launch {
+                var gone: IndexedValue<SavedTaskFilter>? = null
+                settings.updateSavedTaskFilters { kept ->
+                    gone = kept.all.withIndex().firstOrNull { it.value.id == action.id }
+                    kept.without(action.id)
+                }
+                gone?.let { (at, filter) -> messages.show("“${filter.name}” deleted", "Undo") { settings.updateSavedTaskFilters { it.with(filter, at) } } }
+            }
             PoolAction.DoneShown -> page.value = page.value.copy(showDone = !page.value.showDone)
             PoolAction.AddedShown -> page.value = page.value.copy(added = null, addedNote = null)
             is PoolAction.Toggled -> tick(action.id, tree = false)
@@ -375,7 +410,9 @@ class PoolViewModel(
             clear()
             val (task, project, noRoom) = add(d, line, at, picked) ?: return@change
             page.value = page.value.copy(added = task.id)
-            messages.show(if (noRoom) NO_ROOM else addedSaid(d, task.firstDay(), project, task.space), "Undo") { takeBack(listOf(task), listOfNotNull(freshIn(d, project))) }
+            // it is there, only not in what one is looking at
+            val hidden = page.value.filters.let { it.any && !passes(task, it, d.today) }
+            messages.show(if (noRoom) NO_ROOM else addedSaid(d, task.firstDay(), project, task.space) + if (hidden) " · Hidden by the filters" else "", "Undo") { takeBack(listOf(task), listOfNotNull(freshIn(d, project))) }
         }
     }
 

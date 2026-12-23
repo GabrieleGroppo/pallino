@@ -4,6 +4,7 @@ import android.text.format.DateFormat
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -158,10 +159,12 @@ private fun SuggestionChip(s: PoolSuggestion, spaces: List<Space>, onClick: () -
 internal fun Chip(
     label: String, onClick: () -> Unit, background: Color = Ink.Chip, ink: Color = Ink.Text, count: Int? = null, on: Boolean = false, said: String? = null, chosen: Boolean? = null,
     /** The icon after the words: what a tap does, when it isn't to choose. */
-    end: ImageVector? = null, mark: @Composable (() -> Unit)? = null,
+    end: ImageVector? = null,
+    /** What holding it does, said as [holdSaid]. */
+    onHold: (() -> Unit)? = null, holdSaid: String? = null, mark: @Composable (() -> Unit)? = null,
 ) {
     Box(
-        Modifier.heightIn(min = 48.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onClick)
+        Modifier.heightIn(min = 48.dp).clip(CircleShape).combinedClickable(role = Role.Button, onLongClickLabel = holdSaid, onLongClick = onHold, onClick = onClick)
             .semantics(mergeDescendants = true) { if (said != null) contentDescription = said; if (chosen != null) selected = chosen },
         contentAlignment = Alignment.Center,
     ) {

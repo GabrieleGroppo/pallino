@@ -9,6 +9,7 @@ import me.pallino.data.settings.CapturePreferences
 import me.pallino.data.settings.NotesLayout
 import me.pallino.data.settings.NotesPreferences
 import me.pallino.data.settings.SavedNoteFilters
+import me.pallino.data.settings.SavedTaskFilters
 import me.pallino.data.settings.SearchPreferences
 import me.pallino.data.settings.SettingsRepository
 import me.pallino.data.settings.TaskGrouping
@@ -46,10 +47,14 @@ class RoomSettingsRepository(private val data: RoomStore) : SettingsRepository {
             space = overviewSpace, filters = taskFilters,
             swipeLeft = swipeLeft, reminderLead = reminderLead,
             initials = initials, navigation = navigation, spaceDots = spaceDots, timelineShowAll = timelineShowAll, grouping = taskGrouping,
+            savedFilters = savedTaskFilters,
         )
     }
 
     override suspend fun setTaskFilters(filters: TaskFilters) = data.edit { taskFilters = filters }
+
+    override suspend fun updateSavedTaskFilters(change: (SavedTaskFilters) -> SavedTaskFilters) =
+        data.edit { savedTaskFilters = change(savedTaskFilters) }
 
     override suspend fun setTaskGrouping(grouping: TaskGrouping) = data.edit { taskGrouping = grouping }
 

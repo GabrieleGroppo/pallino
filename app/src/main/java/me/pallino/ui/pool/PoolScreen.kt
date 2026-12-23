@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -44,6 +45,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -74,6 +76,7 @@ import me.pallino.data.Space
 import me.pallino.data.SwipeAction
 import me.pallino.data.Task
 import me.pallino.data.TaskId
+import me.pallino.logic.TaskFilters
 import me.pallino.logic.appendSpoken
 import me.pallino.logic.firstDay
 import me.pallino.logic.fromSpeech
@@ -269,9 +272,10 @@ private fun PoolList(
     }
     PullForFocus(onFocus, Modifier.fillMaxSize().background(tint).statusBarsPadding()) {
         LazyColumn(Modifier.fillMaxSize().background(Ink.Surface), list, contentPadding = PaddingValues(bottom = 24.dp)) {
-            item("top") { Top(PoolPages.TASKS, state, whereOne(state), if (state.isNew) "" else state.here.said(), Modifier.background(tint), onUser) }
+            item("top") { Top(PoolPages.TASKS, state, whereOne(state), if (state.isNew) "" else if (state.filters.any) tasksSaid(state.here.toDo) + ", filtered" else state.here.said(), Modifier.background(tint), onUser) }
             if (!state.isNew) item("groupings") { GroupingsRow(state, onAction, Modifier.background(tint)) }
             if (state.isNew) item("new") { FirstTime(onTry) }
+            else if (state.filters.any && state.sections.isEmpty()) item("clear") { NothingFiltered("No task is like that here.") { onAction(PoolAction.Filtered(TaskFilters())) } }
             else if (state.sections.all { it.isDone }) item("clear") { Quiet(if (state.done > 0) "All done here." else "Nothing to do here.") }
             state.sections.forEach { s ->
                 stickyHeader(s.key) { SectionHead(s, state, onAction) }
@@ -332,14 +336,24 @@ private val DAY = DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.ENGLISH)
 
 /** What the list can be divided by, the one it is standing out; before them the project it is narrowed to, which a tap leaves. */
 @Composable
-private fun GroupingsRow(state: PoolUiState, onAction: (PoolAction) -> Unit, modifier: Modifier) =
-    LazyRow(modifier.fillMaxWidth(), contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+private fun GroupingsRow(state: PoolUiState, onAction: (PoolAction) -> Unit, modifier: Modifier) {
+    var filtering by rememberSaveable { mutableStateOf(false) }
+    ChipsRow(modifier, filtered = state.filters.any, onFilters = { filtering = true }) {
         state.tag?.let { t -> item("tag") { TagChip(t, state, onAction) } }
         items(state.groupings, key = { it.key }) { g ->
             val on = g == state.grouping
             Chip(g.label(), { onAction(PoolAction.GroupedBy(g)) }, background = if (on) Ink.Accent else Ink.Chip, ink = if (on) Ink.OnAccent else Ink.Text, said = "By ${g.label().lowercase()}", chosen = on)
         }
     }
+    if (filtering) TaskFilterSheet(state, onAction) { filtering = false }
+}
+
+/** The chips over a list, which scroll, and at their right the way to its filters, under the user's picture. */
+@Composable
+internal fun ChipsRow(modifier: Modifier, filtered: Boolean, onFilters: () -> Unit, chips: LazyListScope.() -> Unit) = Row(modifier.fillMaxWidth().padding(end = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+    LazyRow(Modifier.weight(1f), contentPadding = PaddingValues(start = 16.dp, end = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), content = chips)
+    FilterButton(filtered, onFilters)
+}
 
 /** The project everything is narrowed to: a tap leaves it. */
 @Composable

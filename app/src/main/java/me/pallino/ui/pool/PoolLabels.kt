@@ -78,6 +78,9 @@ internal fun TaskGrouping.label(): String = when (this) {
 internal fun PoolStats.said(): String =
     listOfNotNull("$overdue overdue".takeIf { overdue > 0 }, "$today today".takeIf { today > 0 }).joinToString(", ").ifEmpty { "Nothing for today" }
 
+/** "1 task", "3 tasks". */
+internal fun tasksSaid(count: Int) = if (count == 1) "1 task" else "$count tasks"
+
 /** The date of the sections that are one day. */
 internal fun PoolSection.date(today: LocalDate): String? = when (time) {
     PoolTime.Today -> dateLabel(today)

@@ -42,6 +42,9 @@ Tests, docs, refactors and CI get no line.
   says what the task will be and where it goes, and proposes days, people and projects to tap.
 - The list of tasks is divided by day, project, priority or person, as you choose, and stays so. By project, the ones with
   most to do come first, and a tap on the name of one shows only its tasks.
+- Filters, at the right of the chips over the tasks and the notes, opens from the bottom: tasks by when they are, priority,
+  status and person, notes by what is to do in them. Keep the ones you use often under a name: they are at the top of the
+  same sheet, where holding one renames or deletes it. The filters you had kept for the notes are there.
 - The spaces are behind the round button beside the line: hold it, slide to one and let go, or tap it twice to be back in
   all of them. With the cursor on the line they are in a row over it. The list then has only the tasks of that space.
 - Timeline is at the left of the tasks, with a swipe to the right, over the same line. The space or project you choose
