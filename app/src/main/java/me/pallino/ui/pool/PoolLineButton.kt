@@ -15,6 +15,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -31,6 +32,9 @@ import me.pallino.ui.theme.Ink
  * of the navigation bar, so there is one thing at the bottom everywhere. Null on a screen on its own, which keeps the bar.
  */
 val LocalPoolLine = staticCompositionLocalOf<(() -> Unit)?> { null }
+
+/** Whether the pages speak of notes and tags: not where the pool is, which is tasks and projects only. What there is of them stays as it is. */
+internal val notesAndTags: Boolean @Composable @ReadOnlyComposable get() = LocalPoolLine.current == null
 
 /** The pool's line as the other pages show it, as tall as the navigation bar it takes the place of. */
 @Composable

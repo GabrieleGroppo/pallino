@@ -29,51 +29,35 @@ class Pool(
     /** Others see what is in it, so nothing goes there unless the user says so. */
     private fun shared(id: SpaceId) = spaceById[id]?.people?.isNotEmpty() == true
 
-    /** What calls [task] up: the key of its project, then those of its tags. */
-    fun keysOf(task: Task): List<String> =
-        (listOfNotNull(task.projectId?.let { projectById[it]?.name }) + task.tags).map(::tagKey).distinct()
+    /** What calls [task] up after "#": its project, by its key. */
+    fun keyOf(task: Task): String? = nameOf(task)?.let(::tagKey)
 
-    /** The name [task] is shown under after "#": its project's, or else its first tag. */
-    fun nameOf(task: Task): String? = task.projectId?.let { projectById[it]?.name } ?: task.tags.firstOrNull()
+    /** The name [task] is shown under after "#": its project's. */
+    fun nameOf(task: Task): String? = task.projectId?.let { projectById[it]?.name }
 
-    /**
-     * What "#" can call up, the ones with most to do first; the projects with nothing left follow, but
-     * not the tags of tasks all done.
-     */
+    /** What "#" can call up, the projects, those with most to do first: those of one name are one, whatever space they are in. */
     val tags: List<PoolTag> by lazy {
-        class Making(val name: String) {
-            val projects = mutableListOf<Project>()
-            val spaces = mutableSetOf<SpaceId>()
-            val open = mutableMapOf<SpaceId, Int>()
-        }
-        val making = LinkedHashMap<String, Making>()
-        projects.forEach { p -> making.getOrPut(tagKey(p.name)) { Making(p.name) }.let { it.projects += p; it.spaces += p.space } }
-        tasks.filter { !it.done }.forEach { t ->
-            t.tags.forEach { making.getOrPut(tagKey(it)) { Making(it) } }
-            keysOf(t).forEach { key ->
-                making[key]?.let {
-                    it.spaces += t.space
-                    if (onItsOwn(t) { parent -> key in keysOf(parent) }) it.open[t.space] = (it.open[t.space] ?: 0) + 1
-                }
-            }
-        }
         val order = spaces.map { it.id }
-        making.map { (key, m) -> PoolTag(key, m.name, m.projects, order.filter { it in m.spaces }, m.open) }.sortedByDescending { it.openIn(null) }
+        val open = tasks.filter { t -> !t.done && t.projectId in projectById && onItsOwn(t) { keyOf(it) == keyOf(t) } }.groupBy(::keyOf)
+        projects.groupBy { tagKey(it.name) }.map { (key, same) ->
+            val homes = same.map { it.space }
+            PoolTag(key, same.first().name, same, order.filter { it in homes }, open[key].orEmpty().groupingBy { it.space }.eachCount())
+        }.sortedByDescending { it.openIn(null) }
     }
     private val tagByKey by lazy { tags.associateBy { it.key } }
 
     fun tag(key: String?): PoolTag? = key?.let { tagByKey[it] }
 
-    /** The tags to filter [place] by: those of its space, always in the same order, the one chosen among them. */
+    /** The projects to filter [place] by, those with most to do there first; the one chosen is among them. */
     fun tagsIn(place: PoolPlace): List<PoolTag> =
         tags.filter { place.space == null || place.space in it.spaces }.sortedByDescending { it.openIn(place.space) }
 
-    /** [place] if it is still there, or as much of it as is: a space deleted, or a tag with nothing left, has nothing to show. */
+    /** [place] if it is still there, or as much of it as is: a space or a project deleted has nothing to show. */
     fun stillThere(place: PoolPlace): PoolPlace = place.space?.takeIf { it in spaceById }.let { space ->
         PoolPlace(space, place.tag?.takeIf { key -> tagByKey[key]?.let { space == null || space in it.spaces } == true })
     }
 
-    private fun has(place: PoolPlace, t: Task) = (place.space == null || t.space == place.space) && (place.tag == null || place.tag in keysOf(t))
+    private fun has(place: PoolPlace, t: Task) = (place.space == null || t.space == place.space) && (place.tag == null || place.tag == keyOf(t))
 
     /** The tasks of [place] as its list shows them: a subtask is with its task, unless it has a day of its own. */
     fun tasksIn(place: PoolPlace): List<Task> = tasks.filter { t -> has(place, t) && onItsOwn(t) { has(place, it) } }
@@ -87,21 +71,19 @@ class Pool(
     }
 
     /**
-     * Where [line] goes. The space the user [picked]; or one named after "#"; or the only one the person it is for is in;
-     * or the one shown, if the tag is used there or nowhere; or the tag's own, a private one first. With nothing to say,
-     * [usual] or the first private one: never by chance where others would see it.
+     * Where [line] goes. The space the user [picked]; or the only one the person it is for is in; or the one shown, if the
+     * project is there or nowhere; or the project's own, a private one first. With nothing to say, [usual] or the first
+     * private one: never by chance where others would see it.
      */
     fun targetOf(line: PoolLine, place: PoolPlace, picked: SpaceId? = null, usual: SpaceId? = null): PoolTarget? {
-        val named = line.name?.takeIf { tagKey(it) !in tagByKey }?.let { n -> spaces.firstOrNull { tagKey(it.name) == tagKey(n) } }
-        val names = if (named != null) line.names.drop(1) else line.names
-        val tag = names.firstOrNull()?.let { tagByKey[tagKey(it)] } ?: if (names.isEmpty()) tag(place.tag) else null
+        val tag = tag(line.name?.let(::tagKey) ?: place.tag)
         val homes = tag?.spaces.orEmpty()
-        val space = picked ?: named?.id ?: line.who?.let(::onlySpaceOf)
+        val space = picked ?: line.who?.let(::onlySpaceOf)
             ?: place.space?.takeIf { homes.isEmpty() || it in homes }
             ?: homes.firstOrNull { !shared(it) } ?: homes.firstOrNull()
             ?: usual?.takeIf { it in spaceById && !shared(it) } ?: spaces.firstOrNull { !shared(it.id) }?.id ?: spaces.firstOrNull()?.id
         return space?.let(spaceById::get)?.let { s ->
-            PoolTarget(s, tag?.projectIn(s.id)?.name ?: tag?.name ?: names.firstOrNull(), fresh = names.isNotEmpty() && tag == null, tags = names.drop(1))
+            PoolTarget(s, tag?.projectIn(s.id)?.name ?: tag?.name ?: line.name, fresh = line.name != null && tag == null)
         }
     }
 
@@ -109,42 +91,43 @@ class Pool(
     private fun onlySpaceOf(who: String): SpaceId? =
         spaces.filter { s -> personFor(s, firstName, who).let { p -> p != ME && s.people.any { it.name == p } } }.singleOrNull()?.id
 
-    /** Only a tag or a space is written: Enter opens it instead of adding a task called like it. */
+    /** Only a project or a space is written: Enter opens it instead of adding a task called like it. */
     fun placeNamed(line: PoolLine): PoolPlace? {
         if (line.hasDay || line.hasPriority || line.hasDuration || line.who != null) return null
-        val key = tagKey(if (line.title.isEmpty()) line.names.singleOrNull() ?: return null else line.title.takeIf { line.names.isEmpty() } ?: return null)
-        val space = spaces.firstOrNull { tagKey(it.name) == key }
-        return if (key in tagByKey) PoolPlace(tag = key) else space?.let { PoolPlace(it.id) }
+        val named = line.name
+        if (named != null && line.title.isNotEmpty()) return null
+        val key = tagKey(named ?: line.title.ifEmpty { return null })
+        if (key in tagByKey) return PoolPlace(tag = key)
+        return if (named != null) null else spaces.firstOrNull { tagKey(it.name) == key }?.let { PoolPlace(it.id) }
     }
 
     /** What is looked for in a task: worked out once, and kept while the user goes on typing. */
-    private class Words(val all: List<String>, val title: List<String>, val keys: List<String>)
+    private class Words(val all: List<String>, val title: List<String>)
     private val words by lazy {
         tasks.associate { t ->
             val title = wordsOf(t.title)
-            val keys = keysOf(t)
             val around = listOfNotNull(spaceById[t.space]?.name, nameOf(t), t.who.takeIf { it != ME })
-            t.id to Words(title + around.flatMap(::wordsOf) + t.tags.flatMap(::wordsOf) + wordsOf(t.desc), title, keys)
+            t.id to Words(title + around.flatMap(::wordsOf) + wordsOf(t.desc), title)
         }
     }
 
     /** The tasks there are already like [line], first in [place], then anywhere, and the places called like it. */
     fun find(line: PoolLine, place: PoolPlace): PoolFinding {
         val asked = wordsOf(line.title)
-        val names = line.names.map(::tagKey)
+        val name = line.name?.let(::tagKey)
         val who = line.who?.let(::personKey)
-        val day = if (asked.isEmpty() && names.isEmpty() && who == null && line.hasDay) line.task(SpaceId("")).day else null
-        if (asked.isEmpty() && names.isEmpty() && who == null && day == null) return PoolFinding()
+        val day = if (asked.isEmpty() && name == null && who == null && line.hasDay) line.task(SpaceId("")).day else null
+        if (asked.isEmpty() && name == null && who == null && day == null) return PoolFinding()
         fun hit(t: Task): Boolean {
             val w = words.getValue(t.id)
-            return names.all { n -> w.keys.any { it.startsWith(n) } || spaceById[t.space]?.let { tagKey(it.name).startsWith(n) } == true } &&
+            return (name == null || keyOf(t)?.startsWith(name) == true) &&
                 (who == null || isFor(t, who)) && (day == null || (!t.done && t.firstDay() == day)) &&
                 asked.all { a -> w.all.any { it.startsWith(a) } }
         }
         val all = tasks.filter(::hit)
         val here = if (place.isAll) all else all.filter { has(place, it) }
-        val near = if (all.isEmpty() && asked.size > 1) near(asked, names) else emptyList()
-        val only = asked.singleOrNull()?.takeIf { names.isEmpty() } ?: names.singleOrNull()?.takeIf { asked.isEmpty() }
+        val near = if (all.isEmpty() && asked.size > 1) near(asked, name) else emptyList()
+        val only = asked.singleOrNull()?.takeIf { name == null } ?: name?.takeIf { asked.isEmpty() }
         val kind = when {
             here.isNotEmpty() -> PoolFinding.Kind.Here
             all.isNotEmpty() -> PoolFinding.Kind.Elsewhere
@@ -154,7 +137,7 @@ class Pool(
         return PoolFinding(
             kind, here.ifEmpty { all }.ifEmpty { near }.sortedWith(compareBy({ it.done }, { t -> asked.count { a -> words.getValue(t.id).title.none { it.startsWith(a) } } })),
             tags = if (only == null) emptyList() else tags.filter { it.key != place.tag && it.key.startsWith(only) }.take(MAX_PLACES),
-            spaces = if (only == null) emptyList() else spaces.filter { it.id != place.space && tagKey(it.name).startsWith(only) }.take(MAX_PLACES),
+            spaces = if (only == null || name != null) emptyList() else spaces.filter { it.id != place.space && tagKey(it.name).startsWith(only) }.take(MAX_PLACES),
             words = asked,
         )
     }
@@ -163,28 +146,28 @@ class Pool(
         if (t.who == ME) who == "me" || who == "io" || (firstName.isNotBlank() && personKey(firstName).startsWith(who)) else personKey(t.who).startsWith(who) && t.who.isNotEmpty()
 
     /** The tasks with the most of [asked], a word few of them have counting more: "call the plumber again" finds the plumber. */
-    private fun near(asked: List<String>, names: List<String>): List<Task> {
+    private fun near(asked: List<String>, name: String?): List<Task> {
         val telling = asked.filter { it.length > 3 || it.all(Char::isDigit) }.distinct()
         if (telling.isEmpty()) return emptyList()
         val having = telling.associateWith { w -> tasks.count { w in words.getValue(it.id).title } }
         return tasks.map { t ->
             val w = words.getValue(t.id)
-            t to telling.filter { it in w.title }.sumOf { if (having.getValue(it) <= FEW) 2 else 1 } * 2 + (if (names.any { it in w.keys }) 1 else 0)
+            t to telling.filter { it in w.title }.sumOf { if (having.getValue(it) <= FEW) 2 else 1 } * 2 + (if (name != null && name == keyOf(t)) 1 else 0)
         }.filter { it.second >= NEAR_ENOUGH }.sortedWith(compareBy({ it.first.done }, { -it.second })).take(MAX_NEAR).map { it.first }
     }
 
     /**
-     * The tags [line] may be about, the likeliest first: the ones being typed after "#"; or the ones of the tasks with
+     * The projects [line] may be about, the likeliest first: the ones being typed after "#"; or the ones of the tasks with
      * its words, then the most used, when it has none yet.
      */
     fun tagsFor(line: PoolLine, place: PoolPlace, picked: SpaceId? = null): List<PoolTag> {
         line.typing?.let { typed -> return tags.filter { it.key.startsWith(projectKeyOrEmpty(typed)) && it.key != projectKeyOrEmpty(typed) } }
-        if (line.names.isNotEmpty() || place.tag != null || line.title.isEmpty()) return emptyList()
+        if (line.name != null || place.tag != null || line.title.isEmpty()) return emptyList()
         val asked = wordsOf(line.title).filter { it.length > 3 }
         val score = mutableMapOf<String, Int>()
         if (asked.isNotEmpty()) tasks.forEach { t ->
             val n = words.getValue(t.id).title.let { title -> asked.count { a -> title.any { it.startsWith(a) } } }
-            if (n > 0) keysOf(t).forEach { score[it] = (score[it] ?: 0) + n }
+            if (n > 0) keyOf(t)?.let { score[it] = (score[it] ?: 0) + n }
         }
         val at = picked ?: place.space
         return tags.filter { at == null || at in it.spaces }.sortedByDescending { score[it.key] ?: 0 }

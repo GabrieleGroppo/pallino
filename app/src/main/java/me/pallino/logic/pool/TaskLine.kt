@@ -37,7 +37,6 @@ fun lineOf(task: Task, project: String?, mention: String?, today: LocalDate): St
     task.duration?.let { add("~" + durationToken(it)) }
     prioMarks(task.prio).takeIf { it.isNotEmpty() }?.let(::add)
     project?.let { add("#" + projectSlug(it)) }
-    task.tags.forEach { add("#$it") }
     if (task.who.isNotEmpty() && task.who != ME && mention != null) add("@$mention")
     // last: a time after it would be its own
     task.deadline?.let { add("by " + plainDayWord(it, today) + (timeOf(task.deadlineTime)?.let { t -> " " + timeWordFor(t) } ?: "")) }
@@ -45,7 +44,7 @@ fun lineOf(task: Task, project: String?, mention: String?, today: LocalDate): St
 
 /**
  * [this] with what changed in its line, from [before] to [after]: only what reads differently is touched, so whatever
- * the line didn't say, or said in its own way, stays. The project, the tags and the person are looked up by who asks.
+ * the line didn't say, or said in its own way, stays. The project and the person are looked up by who asks.
  */
 fun Task.changed(before: PoolLine, after: PoolLine): Task {
     val a = before.task(space)

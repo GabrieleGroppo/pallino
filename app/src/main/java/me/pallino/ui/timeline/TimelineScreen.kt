@@ -94,17 +94,20 @@ import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.util.Locale
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.text.style.TextOverflow
 
 /** Timeline ([TimelineViewModel]); the lifecycle boundary. */
 @Composable
-fun TimelineRoute(viewModel: TimelineViewModel, onNav: (NavTab) -> Unit, onOpenTask: (TaskId) -> Unit = {}, workspace: Workspace) {
+fun TimelineRoute(viewModel: TimelineViewModel, onNav: (NavTab) -> Unit, onOpenTask: (TaskId) -> Unit = {}, workspace: Workspace, onTasks: (() -> Unit)? = null) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     // the phone's settings may have let Pallino read the calendars, or stopped it, while it was away
     LifecycleResumeEffect(Unit) {
         viewModel.onAction(TimelineAction.Resumed)
         onPauseOrDispose {}
     }
-    TimelineScreen(state, viewModel::onAction, onNav, onOpenTask, workspace)
+    TimelineScreen(state, viewModel::onAction, onNav, onOpenTask, workspace, onTasks)
 }
 
 /** Width of the times on the left, and of the track the tasks hang on. */
@@ -129,6 +132,8 @@ fun TimelineScreen(
     onOpenTask: (TaskId) -> Unit = {},
     /** The path bar at the top; as Focus, Timeline has no +. */
     workspace: Workspace,
+    /** Back to the tasks, where it is the page beside them: the month is at the top then, in place of the path. */
+    onTasks: (() -> Unit)? = null,
 ) {
     val selectedSpace = state.space
     val projectName = if (state.inbox) LOOSE_FOLDER else state.project?.name
@@ -144,10 +149,10 @@ fun TimelineScreen(
     Box(Modifier.fillMaxSize().background(WorkspaceInk.Page)) {
         Column(Modifier.fillMaxSize().nestedScroll(collapsing.connection)) {
             val planned = plan.plannedMinutes.takeIf { it > 0 }?.let { "${durationLabel(it)} planned" }.orEmpty()
-            PathBar(workspace, crumbs(WorkspaceSection.Timeline, selectedSpace, state.project, state.inbox))
+            if (onTasks == null) PathBar(workspace, crumbs(WorkspaceSection.Timeline, selectedSpace, state.project, state.inbox)) else MonthBar(day, planned, onTasks)
             // what is planned and the eye go up as the day scrolls; the week stays
             val eye = selectedSpace != null || state.showingAll
-            if (planned.isNotEmpty() || eye) Row(
+            if (onTasks == null && (planned.isNotEmpty() || eye)) Row(
                 Modifier.collapsible(collapsing).fillMaxWidth().heightIn(min = 52.dp).padding(start = 20.dp, end = 16.dp, top = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -245,6 +250,19 @@ fun TimelineScreen(
             SpaceRail(state.spaces.values.toList(), selectedSpace?.id, { onAction(TimelineAction.SpacePicked(it)) }, Modifier.align(Alignment.CenterEnd))
         }
     }
+}
+
+private val month = DateTimeFormatter.ofPattern("LLLL yyyy", Locale.ENGLISH)
+
+/** The month of the week shown, what is planned on the [day], and the way back to the tasks. */
+@Composable
+private fun MonthBar(day: LocalDate, planned: String, onTasks: () -> Unit) = Row(
+    Modifier.fillMaxWidth().statusBarsPadding().padding(start = 20.dp, end = 10.dp, top = 8.dp).heightIn(min = 48.dp),
+    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
+) {
+    Text(day.format(month), color = Ink.Text, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.semantics { heading() })
+    Text(planned, color = Ink.Muted, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+    RoundIconButton(AppIcons.ChevronRight, "Back to the tasks", onTasks, size = 48.dp, iconSize = 22.dp, background = Ink.Chip, tint = Ink.Text)
 }
 
 private val clock = DateTimeFormatter.ofPattern("h:mm a", Locale.ENGLISH)

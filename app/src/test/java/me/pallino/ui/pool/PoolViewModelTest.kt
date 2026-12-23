@@ -2,7 +2,10 @@ package me.pallino.ui.pool
 
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.lifecycle.ViewModelStore
+import me.pallino.data.projects.MAX_PROJECTS
 import me.pallino.data.ME
+import me.pallino.data.Project
+import me.pallino.data.ProjectId
 import me.pallino.data.Recurrence
 import me.pallino.data.RepeatUnit
 import me.pallino.data.Task
@@ -22,6 +25,7 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import me.pallino.ui.spaces.PROJECTS_FULL
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -84,7 +88,7 @@ class PoolViewModelTest {
         assertEquals("lisbon", s.projects.projects.value.last().name.lowercase())
         assertEquals(s.projects.projects.value.last().id, s.task("Look for flights").projectId)
         undo()
-        assertEquals(listOf(s.thesis, s.dinner), s.projects.projects.value)
+        assertEquals(listOf(s.thesis, s.dinner, s.house, s.books), s.projects.projects.value)
     }
 
     @Test fun aProjectMadeByALineStaysIfSomethingElseIsInIt() = runTest {
@@ -182,6 +186,28 @@ class PoolViewModelTest {
         assertEquals(s.today.plusDays(1) to "9:30 AM", s.task("Dentist").let { it.day to it.time })
         on(PoolAction.DaySet(null))
         assertNull(s.task("Dentist").day)
+    }
+
+    @Test fun theTagsOfBeforeAreNotShownAndStayOnTheTask() = runTest {
+        val s = PoolSample()
+        open(s)
+        assertTrue(state.tags.none { it.key == "xmas" })
+        val id = s.task("Buy the last presents").id
+        assertNull(state.names[id])
+        on(PoolAction.Opened(id))
+        assertFalse("#" in model.draft.edit.text)
+        on(PoolAction.Edited(written(model.draft.edit.text + " #house")))
+        on(PoolAction.Closed)
+        assertEquals(s.house.id to listOf("xmas"), s.task("Buy the last presents").let { it.projectId to it.tags })
+    }
+
+    @Test fun withNoRoomForAProjectTheTaskIsSavedAndSaysSo() = runTest {
+        val s = PoolSample()
+        s.projects.projects.value += List(MAX_PROJECTS) { Project(ProjectId("p$it"), s.home.id, "Project $it") }
+        open(s)
+        add("Look for flights #lisbon")
+        assertNull(s.task("Look for flights").projectId)
+        assertEquals("$PROJECTS_FULL. Saved without it", messages.current.value?.text)
     }
 
     @Test fun aPriorityPickedIsWrittenOnTheLineAndSaved() = runTest {

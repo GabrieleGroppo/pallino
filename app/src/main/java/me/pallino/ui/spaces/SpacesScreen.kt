@@ -47,6 +47,7 @@ import me.pallino.ui.workspace.PathBar
 import me.pallino.ui.workspace.PathTarget
 import me.pallino.ui.workspace.Workspace
 import me.pallino.ui.workspace.WorkspaceSection
+import me.pallino.ui.pool.notesAndTags
 
 /** The room between two spaces of the list. */
 private val Gap = 10.dp
@@ -111,7 +112,7 @@ private fun NewSpaceRow(onClick: () -> Unit) {
     }
 }
 
-/** A space of the list: its folder, name and what it holds, its settings, and the handle to drag it by. */
+/** A space of the list: its shape, name and what it holds, its settings, and the handle to drag it by. */
 @Composable
 private fun SpaceRow(s: MenuSpace, modifier: Modifier, onOpen: () -> Unit, onSettings: () -> Unit, handle: Modifier) {
     val shape = RoundedCornerShape(12.dp)
@@ -138,7 +139,7 @@ private fun SpaceRow(s: MenuSpace, modifier: Modifier, onOpen: () -> Unit, onSet
             Column(Modifier.weight(1f)) {
                 Text(s.space.name, color = Ink.Text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(
-                    "$tasks open ${if (tasks == 1) "task" else "tasks"} · $notes ${if (notes == 1) "note" else "notes"}" +
+                    "$tasks open ${if (tasks == 1) "task" else "tasks"}" + (if (notesAndTags) " · $notes ${if (notes == 1) "note" else "notes"}" else "") +
                         if (s.projects.isNotEmpty()) " · ${s.projects.size} proj." else "",
                     color = Ink.Muted, fontSize = 12.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )

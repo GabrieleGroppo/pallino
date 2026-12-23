@@ -28,29 +28,40 @@ class PoolTest {
     private val thesis = Project(ProjectId("p1"), uni, "Thesis")
     private val dinner = Project(ProjectId("p2"), club, "Charity dinner")
     private val dinnerHome = Project(ProjectId("p3"), home, "Charity dinner")
+    private val exam = Project(ProjectId("p4"), uni, "Exam")
     private var n = 0
     private fun task(title: String, space: SpaceId = home, day: LocalDate? = null, project: Project? = null, tags: List<String> = emptyList(), done: Boolean = false) =
         Task(TaskId("t${n++}"), space, title, day = day, projectId = project?.id, tags = tags, done = done)
 
     private val tasks = listOf(
         task("Finish the chapter", uni, today, thesis),
-        task("Print the poster", uni, project = thesis, tags = listOf("exam")),
+        task("Print the poster", uni, project = thesis, tags = listOf("urgent")),
         task("Book the room", club, today.plusDays(1), dinner),
         task("Buy a present", home, project = dinnerHome),
         task("Call the plumber", home, today.minusDays(2)),
         task("Old thing", home, tags = listOf("gone"), done = true),
     )
-    private val pool = Pool(spaces, listOf(thesis, dinner, dinnerHome), tasks, firstName = "Ada")
+    private val pool = Pool(spaces, listOf(exam, thesis, dinner, dinnerHome), tasks, firstName = "Ada")
     private fun line(text: String) = PoolLine(text, now)
     private fun target(text: String, place: PoolPlace = PoolPlace(), picked: SpaceId? = null) = pool.targetOf(line(text), place, picked)!!
 
-    @Test fun projectsOfOneNameAreOneTagAndPlainTagsAreTagsToo() {
+    @Test fun theHashtagsAreTheProjectsAndThoseOfOneNameAreOne() {
         val t = pool.tags.associateBy { it.key }
+        // the tags of before, and the ones of tasks all done, are not among them
         assertEquals(setOf("thesis", "charitydinner", "exam"), t.keys)
         assertEquals(listOf(club, home), t.getValue("charitydinner").spaces)
         assertEquals(2, t.getValue("charitydinner").openIn(null))
         assertEquals(1, t.getValue("charitydinner").openIn(home))
         assertEquals("Charity-dinner", t.getValue("charitydinner").slug)
+    }
+
+    @Test fun theProjectWithMostToDoIsFirstThereWhereOneIs() {
+        fun order(tasks: List<Task>, place: PoolPlace = PoolPlace()) = Pool(spaces, listOf(exam, thesis, dinner, dinnerHome), tasks).tagsIn(place).map { it.key }
+        val studying = tasks + List(3) { task("Exercise $it", uni, project = exam) }
+        assertEquals(listOf("exam", "thesis", "charitydinner"), order(studying))
+        // done, they give way
+        assertEquals("exam", order(studying.map { if (it.projectId == exam.id) it.copy(done = true) else it }).last())
+        assertEquals(listOf("exam", "thesis"), order(studying, PoolPlace(uni)))
     }
 
     @Test fun aTagCountsWhatItsPageLists() {
@@ -60,10 +71,10 @@ class PoolTest {
         assertEquals(2, counted.tasksIn(PoolPlace(tag = "thesis")).size)
     }
 
-    @Test fun aTaskIsUnderItsProjectAndItsTags() {
-        assertEquals(listOf("Print the poster"), pool.tasksIn(PoolPlace(tag = "exam")).map { it.title })
+    @Test fun aTaskIsUnderItsProjectOnly() {
         assertEquals(2, pool.tasksIn(PoolPlace(tag = "thesis")).size)
         assertEquals(1, pool.tasksIn(PoolPlace(home, "charitydinner")).size)
+        assertTrue(pool.tasksIn(PoolPlace(tag = "urgent")).isEmpty())
     }
 
     @Test fun aLineGoesWhereItsTagIs() {
@@ -95,11 +106,12 @@ class PoolTest {
         assertEquals(uni, target("Poster @ada").space.id)
     }
 
-    @Test fun aSpaceCanBeNamedAfterTheHashToo() {
-        val t = target("Buy milk #personal #winter")
-        assertEquals(home, t.space.id)
-        assertEquals("winter", t.name)
-        assertEquals(PoolPlace(home), pool.placeNamed(line("#personal")))
+    @Test fun aHashIsAProjectEvenCalledLikeASpace() {
+        val t = target("Buy milk #personal")
+        assertEquals("personal" to true, t.name to t.fresh)
+        assertNull(pool.placeNamed(line("#personal")))
+        // its name alone, without the sign, opens it
+        assertEquals(PoolPlace(home), pool.placeNamed(line("personal")))
     }
 
     @Test fun onATagPageALineIsAboutIt() {
@@ -139,11 +151,11 @@ class PoolTest {
         assertEquals(listOf("Club" to "0/1", "University" to "0/2", "Personal" to "1/3"), s.spaces.map { it.space.name to "${it.done}/${it.all}" })
     }
 
-    @Test fun theTagChosenStaysAmongTheOthersUntilNothingIsUnderIt() {
+    @Test fun theProjectChosenStaysAmongTheOthers() {
         assertEquals(pool.tagsIn(PoolPlace()), pool.tagsIn(PoolPlace(tag = "thesis")))
         assertEquals(setOf("thesis", "exam"), pool.tagsIn(PoolPlace(uni)).map { it.key }.toSet())
         assertEquals(PoolPlace(uni, "exam"), pool.stillThere(PoolPlace(uni, "exam")))
-        // all done, or of another space: there is no such chip to take the filter off
+        // gone, or of another space: there is no such chip to take the filter off
         assertEquals(PoolPlace(), pool.stillThere(PoolPlace(tag = "gone")))
         assertEquals(PoolPlace(home), pool.stillThere(PoolPlace(home, "thesis")))
     }

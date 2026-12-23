@@ -85,7 +85,7 @@ class FirstTabScreenTest {
                 held.subscriptionCount.value > 0
             }
             rule.onNodeWithContentDescription("Loading Pallino").assertIsDisplayed()
-            rule.onNodeWithContentDescription("Profile and more").assertDoesNotExist()
+            rule.onNodeWithContentDescription("Profile").assertDoesNotExist()
             System.getenv("PALLINO_SHOTS")?.let { dir ->
                 File(dir).mkdirs()
                 scenario.onActivity { activity ->
@@ -105,10 +105,13 @@ class FirstTabScreenTest {
     @Test fun itOpensOnThePoolAndBackEndsThere() {
         app.store.firstName = "Ada"
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-            // another page: Back goes to the page it was opened from, beside the tasks, then to them, and from there leaves the app
+            // a page beside the tasks: Back goes to them
             rule.goFromPool("Timeline")
-            rule.waitUntil(10_000) { rule.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().isEmpty() }
-            rule.waitUntil(10_000) { rule.onAllNodesWithContentDescription("Back to the tasks").fetchSemanticsNodes().isEmpty() }
+            assertFalse(back(scenario))
+            rule.waitForIdle()
+            // one opened from there: to it, then to the tasks, and from there it leaves the app
+            rule.goFromPool("Profile and settings")
+            rule.waitUntil(10_000) { rule.onAllNodesWithText("Open notes").fetchSemanticsNodes().isNotEmpty() }
             assertFalse(back(scenario))
             rule.waitUntil(10_000) { rule.onAllNodesWithContentDescription("Back to the tasks").fetchSemanticsNodes().isNotEmpty() }
             assertFalse(back(scenario))
@@ -148,20 +151,21 @@ class FirstTabScreenTest {
         ActivityScenario.launch(MainActivity::class.java).use { rule.onPool() }
     }
 
-    /** A pull down brings the path to the thumb, with the keyboard waiting; Search, one of its places, is the pool's line. */
-    @Test fun aPullDownOpensThePathAndSearchIsFromThere() {
+    /** A long pull down leaves only what can't wait; Back is out of it, and nothing else leads there or to a path. */
+    @Test fun aLongPullDownIsFocusAndBackLeavesIt() {
         app.store.firstName = "Ada"
-        ActivityScenario.launch(MainActivity::class.java).use {
-            rule.goFromPool("Notes")
-            fun there(what: String) = rule.waitUntil(10_000) { rule.onAllNodesWithContentDescription(what).fetchSemanticsNodes().isNotEmpty() }
-            there("Add")
-            rule.onAllNodesWithContentDescription("Folder path").assertCountEquals(0)
-            rule.onNode(isRoot()).performTouchInput { swipeDown(startY = height * 0.45f, endY = height * 0.45f + 900f, durationMillis = 400) }
-            there("Folder path")
-            rule.onNodeWithContentDescription("Folder path").assertIsNotFocused()
-            rule.onNodeWithContentDescription("~/search/").performClick()
-            rule.onPoolLine()
-            rule.onAllNodesWithContentDescription("Folder path").assertCountEquals(0)
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            rule.onPool()
+            rule.onNodeWithContentDescription("Write a task, or find one").performTextInput("Call the bank today !!!")
+            rule.onNodeWithContentDescription("Add task").performClick()
+            rule.waitUntil(10_000) { rule.onAllNodesWithContentDescription("Done: Call the bank").fetchSemanticsNodes().isNotEmpty() }
+            rule.waitForIdle()
+            rule.onNode(isRoot()).performTouchInput { swipeDown(startY = height * 0.3f, endY = height * 0.3f + 1000f, durationMillis = 500) }
+            rule.waitUntil(10_000) { rule.onAllNodesWithContentDescription("Leave Focus").fetchSemanticsNodes().isNotEmpty() }
+            rule.onNodeWithText("Only what can’t wait").assertIsDisplayed()
+            rule.waitForIdle()
+            assertFalse(back(scenario))
+            rule.onPool()
         }
     }
 }

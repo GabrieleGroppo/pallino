@@ -7,6 +7,4 @@ data class PoolTarget(
     val space: Space,
     val name: String? = null,
     val fresh: Boolean = false,
-    /** The names written after the first: plain tags. */
-    val tags: List<String> = emptyList(),
 )

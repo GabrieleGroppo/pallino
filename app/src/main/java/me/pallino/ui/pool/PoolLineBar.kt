@@ -53,7 +53,6 @@ import me.pallino.logic.pool.slug
 import me.pallino.ui.AppIcons
 import me.pallino.ui.LocalToday
 import me.pallino.ui.theme.Ink
-import me.pallino.ui.theme.main
 import me.pallino.ui.theme.container
 import me.pallino.ui.theme.ink
 

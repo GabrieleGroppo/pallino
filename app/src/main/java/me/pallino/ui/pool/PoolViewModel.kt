@@ -16,7 +16,6 @@ import me.pallino.data.SpaceId
 import me.pallino.data.SwipeAction
 import me.pallino.data.Task
 import me.pallino.data.TaskId
-import me.pallino.data.capTags
 import me.pallino.logic.isYours
 import me.pallino.data.notes.NoteRepository
 import me.pallino.data.projects.AddProjectResult
@@ -57,6 +56,7 @@ import me.pallino.logic.tasks.descendantsOf
 import me.pallino.ui.common.Celebrations
 import me.pallino.ui.common.Messages
 import me.pallino.ui.spaces.PEOPLE_FULL
+import me.pallino.ui.spaces.PROJECTS_FULL
 import me.pallino.ui.tasks.TaskCommands
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -346,34 +346,38 @@ class PoolViewModel(
             if (line.title.isEmpty()) return@change
             val picked = page.value.picked
             clear()
-            val (task, project) = add(d, line, at, picked) ?: return@change
+            val (task, project, noRoom) = add(d, line, at, picked) ?: return@change
             page.value = page.value.copy(added = task.id)
             val where = listOfNotNull(
-                task.firstDay()?.let { dayLabel(it, d.today) }, (project?.name ?: task.tags.firstOrNull())?.let { "#" + projectSlug(it) }, d.pool.space(task.space)?.name?.takeIf { d.pool.spaces.size > 1 },
+                task.firstDay()?.let { dayLabel(it, d.today) }, project?.name?.let { "#" + projectSlug(it) }, d.pool.space(task.space)?.name?.takeIf { d.pool.spaces.size > 1 },
             )
-            messages.show((listOf("Added") + where).joinToString(" · "), "Undo") { takeBack(listOf(task), listOfNotNull(project.takeIf { d.pool.projects.none { p -> p.id == project?.id } })) }
+            val said = if (noRoom) "$PROJECTS_FULL. Saved without it" else (listOf("Added") + where).joinToString(" · ")
+            messages.show(said, "Undo") { takeBack(listOf(task), listOfNotNull(project.takeIf { d.pool.projects.none { p -> p.id == project?.id } })) }
         }
     }
 
     private fun here(d: Data) = d.pool.stillThere(PoolPlace(saved.get<String>(SPACE)?.let(::SpaceId), saved[TAG]))
 
-    private suspend fun add(d: Data, line: PoolLine, at: PoolPlace, picked: SpaceId?): Pair<Task, Project?>? {
+    /** A task added, in its [project]; [noRoom]: the space can't have one more, so it is in none. */
+    private data class Added(val task: Task, val project: Project?, val noRoom: Boolean)
+
+    private suspend fun add(d: Data, line: PoolLine, at: PoolPlace, picked: SpaceId?): Added? {
         val target = d.pool.targetOf(line, at, picked, d.capture.currentSpace) ?: return null
         val written = line.task(target.space.id)
-        val (project, tags) = called(target.space.id, listOfNotNull(target.name) + target.tags)
-        val task = written.copy(projectId = project?.id, tags = tags, who = personFor(target.space, d.capture.firstName, written.who).ifEmpty { ME })
+        val project = target.name?.let { called(target.space.id, it) }
+        val task = written.copy(projectId = project?.id, who = personFor(target.space, d.capture.firstName, written.who).ifEmpty { ME })
         val saved = tasks.add(task)
         if (saved.who.isEmpty()) messages.show("$PEOPLE_FULL. Saved for nobody")
-        return saved to project
+        return Added(saved, project, noRoom = target.name != null && project == null)
     }
 
     private suspend fun addAll(d: Data, texts: List<String>) {
         val at = here(d)
         val added = texts.map { PoolLine(it, now(), d.capture.dayParts) }.filter { it.title.isNotEmpty() }.mapNotNull { add(d, it, at, null) }
         if (added.isEmpty()) return
-        page.value = page.value.copy(added = added.first().first.id)
-        val fresh = added.mapNotNull { it.second }.distinct().filter { p -> d.pool.projects.none { it.id == p.id } }
-        messages.show(if (added.size == 1) "Added “${added.single().first.title}”" else "${added.size} tasks added", "Undo") { takeBack(added.map { it.first }, fresh) }
+        page.value = page.value.copy(added = added.first().task.id)
+        val fresh = added.mapNotNull { it.project }.distinct().filter { p -> d.pool.projects.none { it.id == p.id } }
+        messages.show(if (added.size == 1) "Added “${added.single().task.title}”" else "${added.size} tasks added", "Undo") { takeBack(added.map { it.task }, fresh) }
     }
 
     /** What was just added goes, with the [projects] made for it when nothing else is in them. */
@@ -383,17 +387,8 @@ class PoolViewModel(
         projects.filter { it.id !in used }.forEach { this.projects.delete(it.id) }
     }
 
-    /**
-     * The [names] called up in [space]: the first is a project, made if it isn't there; the others are tags. With no room
-     * for a new project the first is a tag too: it is called up with "#" all the same.
-     */
-    private suspend fun called(space: SpaceId, names: List<String>): Pair<Project?, List<String>> {
-        val first = names.firstOrNull() ?: return null to emptyList()
-        return when (val result = projects.resolve(space, projectSlug(first))) {
-            is AddProjectResult.Added -> result.project to capTags(names.drop(1))
-            AddProjectResult.Full -> null to capTags(names)
-        }
-    }
+    /** The project called [name] in [space], made if it isn't there; null when there is no room for a new one. */
+    private suspend fun called(space: SpaceId, name: String): Project? = (projects.resolve(space, projectSlug(name)) as? AddProjectResult.Added)?.project
 
     // ---------- the list ----------
 
@@ -439,9 +434,10 @@ class PoolViewModel(
         val d = data.value ?: return
         val t = tasks.getTask(o.id) ?: return
         var edited = t.changed(o.before, after)
-        if (after.names.map(::tagKey) != o.before.names.map(::tagKey)) {
-            val (project, tags) = called(t.space, after.names)
-            edited = edited.copy(projectId = project?.id, tags = tags)
+        if (after.name?.let(::tagKey) != o.before.name?.let(::tagKey)) {
+            val project = after.name?.let { called(t.space, it) }
+            // no room for a new one: it stays where it was
+            if (after.name != null && project == null) messages.show(PROJECTS_FULL) else edited = edited.copy(projectId = project?.id)
         }
         if (after.who != o.before.who) edited = edited.copy(who = d.pool.space(t.space)?.let { personFor(it, d.capture.firstName, after.who.orEmpty()) }.orEmpty().ifEmpty { ME })
         if (edited != t) tasks.update(edited)

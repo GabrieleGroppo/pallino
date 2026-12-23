@@ -4,7 +4,9 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.view.View
 import android.view.inspector.WindowInspector
+import androidx.compose.material3.Text
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -13,7 +15,10 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.filterToOne
 import androidx.compose.ui.test.hasAnyDescendant
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasContentDescriptionExactly
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
@@ -30,8 +35,11 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModelStore
 import me.pallino.data.TaskId
 import me.pallino.ui.LocalClock
@@ -70,13 +78,14 @@ class PoolScreenTest {
     private lateinit var model: PoolViewModel
     private val went = mutableListOf<PathTarget>()
     private val tasks = mutableListOf<TaskId>()
+    private var focused = 0
 
     private fun show(s: PoolSample, fontScale: Float = 1f) {
         model = s.model(scope, Messages(scope)).also { models.put("pool", it) }
         rule.setContent {
             view = LocalView.current
             CompositionLocalProvider(LocalClock provides s.clock, LocalToday provides s.today, LocalDensity provides Density(LocalDensity.current.density, fontScale)) {
-                PallinoTheme { PoolRoute(model, Toaster(), writeNow = false, onWriting = {}, onOpenTask = { tasks += it }, onGo = { went += it }) }
+                PallinoTheme { PoolRoute(model, Toaster(), writeNow = false, onWriting = {}, onOpenTask = { tasks += it }, onGo = { went += it }, onFocus = { focused++ }) { Text("The days") } }
             }
         }
         until { !model.uiState.value.isLoading }
@@ -140,18 +149,65 @@ class PoolScreenTest {
         rule.onNodeWithText("Finish chapter 3").assertIsDisplayed()
     }
 
-    @Test fun aFingerGoingRightShowsPallinoAndTheRest() {
-        show(PoolSample())
-        rule.onNode(isRoot()).performTouchInput { swipeRight(startX = width * 0.3f, endX = width * 0.95f, durationMillis = 250) }
+    private fun swipe(right: Boolean) {
+        rule.onNode(isRoot()).performTouchInput {
+            val (from, to) = if (right) 0.3f to 0.95f else 0.7f to 0.05f
+            // on the title of a section: a task has a swipe of its own
+            swipe(Offset(width * from, height * 0.145f), Offset(width * to, height * 0.145f), 250)
+        }
         rule.waitForIdle()
+    }
+
+    @Test fun theDaysAreAtTheLeftAndTheUserAtTheRight() {
+        show(PoolSample())
+        swipe(right = true)
+        rule.onNodeWithText("The days").assertIsDisplayed()
+        swipe(right = false)
+        rule.onNodeWithText("Overdue").assertIsDisplayed()
+        swipe(right = false)
         rule.onNodeWithContentDescription("Pallino, worried").assertIsDisplayed()
         rule.onNodeWithContentDescription("University, 1 of 3 done").assertIsDisplayed()
-        shot("4-side")
-        rule.onNodeWithText("Timeline").performClick()
-        assertEquals(listOf<PathTarget>(PathTarget.Overview(WorkspaceSection.Timeline)), went)
+        // nothing speaks of notes
+        rule.onAllNodesWithText("note", substring = true, ignoreCase = true).assertCountEquals(0)
+        shot("4-profile")
+        rule.onNodeWithText("Spaces and people").performClick()
+        assertEquals(listOf<PathTarget>(PathTarget.Spaces), went)
         rule.onNodeWithContentDescription("Back to the tasks").performClick()
         rule.waitForIdle()
         rule.onNodeWithText("Overdue").assertIsDisplayed()
+        // the user's is behind their picture too
+        rule.onNodeWithContentDescription("Profile").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("Profile and settings").assertIsDisplayed()
+    }
+
+    @Test fun pulledDownForLongTheListLeavesOnlyWhatCannotWait() {
+        show(PoolSample())
+        fun pull(by: Dp) = rule.onNodeWithText("Finish chapter 3").performTouchInput { down(center); repeat(10) { moveBy(Offset(0f, by.toPx() / 10)) } }
+        pull(120.dp)
+        rule.waitForIdle()
+        shot("10-pull")
+        rule.onNodeWithText("Finish chapter 3").performTouchInput { up() }
+        rule.waitForIdle()
+        assertEquals(0, focused) // short of it, nothing
+        pull(230.dp)
+        rule.waitForIdle()
+        assertEquals(1, focused)
+        rule.onNodeWithText("Finish chapter 3").performTouchInput { up() }
+        rule.waitForIdle()
+        // the button does the same
+        rule.onAllNodesWithText("Focus").filterToOne(hasClickAction()).performClick()
+        assertEquals(2, focused)
+    }
+
+    @Test fun theProjectWithMostToDoGoesFirst() {
+        show(PoolSample())
+        fun first() = rule.onAllNodes(hasContentDescription(" to do", substring = true) and hasClickAction()).fetchSemanticsNodes().minBy { it.boundsInRoot.left }.config[SemanticsProperties.ContentDescription]
+        assertEquals(listOf("#Thesis, 2 to do"), first())
+        rule.onNodeWithContentDescription("Done: Print the poster").performClick()
+        until { model.uiState.value.tags.first().key != "thesis" }
+        rule.waitForIdle()
+        assertEquals(listOf("#Charity-dinner, 2 to do"), first())
     }
 
     @Test fun aSpacesPageStaysWhereItIsUnderAFingerGoingRight() {

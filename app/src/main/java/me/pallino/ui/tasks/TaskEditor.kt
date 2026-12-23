@@ -88,6 +88,7 @@ import me.pallino.ui.Pill
 import me.pallino.ui.LocalToday
 import me.pallino.ui.DayPickerDialog
 import me.pallino.ui.AppIcons
+import me.pallino.ui.pool.notesAndTags
 
 // compiled once, not at every call
 private val TAG_WORD = Regex("[\\p{L}\\p{N}_-]+")
@@ -346,7 +347,7 @@ fun TaskEditor(
 
             // more than three: only the first ones are kept
             val tooManyTags = tagList.size > MAX_TAGS
-            OutlinedTextField(
+            if (notesAndTags) OutlinedTextField(
                 value = tags, onValueChange = { tags = it }, label = { Text("Tags") }, placeholder = { Text("#exam #thesis") },
                 colors = fieldColors, modifier = Modifier.fillMaxWidth(), singleLine = true, isError = tooManyTags,
                 supportingText = if (tooManyTags) ({ Text("$MAX_TAGS tags at most: the first ones are kept") }) else null,

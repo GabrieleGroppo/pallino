@@ -51,7 +51,6 @@ import me.pallino.ui.tasks.TasksViewModel
 import me.pallino.ui.search.SearchViewModel
 import me.pallino.ui.common.LocalPageGestures
 import me.pallino.ui.common.PageGestures
-import me.pallino.ui.common.pullDown
 import me.pallino.ui.menu.PallinoInfoSheet
 import me.pallino.ui.menu.SideMenuAction
 import me.pallino.ui.menu.SideMenuViewModel
@@ -60,7 +59,6 @@ import me.pallino.ui.spaces.SPACES_FULL
 import me.pallino.ui.spaces.SpacesScreen
 import me.pallino.ui.home.HomeRoute
 import me.pallino.ui.home.HomeViewModel
-import me.pallino.ui.workspace.GoToFolderSheet
 import me.pallino.ui.workspace.PathTarget
 import me.pallino.ui.workspace.Workspace
 import me.pallino.ui.workspace.WorkspaceSection
@@ -68,12 +66,7 @@ import me.pallino.data.spaces.MAX_SPACES
 import me.pallino.data.ProjectId
 import me.pallino.logic.NO_PROJECT
 import me.pallino.ui.theme.*
-import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.foundation.layout.isImeVisible
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import android.Manifest
 import android.app.Activity
 import android.content.Intent
@@ -136,7 +129,6 @@ import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
 import me.pallino.PallinoApp
 import me.pallino.data.Note
-import me.pallino.data.NoteType
 import me.pallino.data.NoteId
 import me.pallino.data.TaskId
 import me.pallino.notify.Notifier
@@ -145,7 +137,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.rememberCoroutineScope
-import java.time.LocalDateTime
 import me.pallino.ui.common.LocalMessages
 import me.pallino.ui.common.CelebrationLayer
 import me.pallino.ui.common.CelebrationStage
@@ -157,27 +148,25 @@ import me.pallino.ui.notes.PictureFiles
 import me.pallino.ui.notes.LocalPictureFiles
 import me.pallino.ui.notes.LocalDiagrams
 
-enum class Screen { Pool, Capture, Search, Home, Spaces, Focus, Timeline, Tasks, Notes, Archive, Templates, Note, Task, Profile, Account, Space, Keys }
+enum class Screen { Pool, Capture, Search, Home, Spaces, Focus, Tasks, Notes, Archive, Templates, Note, Task, Profile, Account, Space, Keys }
 
-/** The page of a tab of the bar: the pool is Home, Tasks and Search in one. */
+/** The page of a tab of the bar: the pool is Home, Tasks and Search in one, with Timeline beside. */
 private fun screenOf(tab: NavTab) = when (tab) {
-    NavTab.Home, NavTab.Tasks -> Screen.Pool
+    NavTab.Home, NavTab.Tasks, NavTab.Timeline -> Screen.Pool
     NavTab.Focus -> Screen.Focus
-    NavTab.Timeline -> Screen.Timeline
     NavTab.Notes -> Screen.Notes
     NavTab.Spaces -> Screen.Spaces
     NavTab.Profile -> Screen.Profile
 }
 
 /** The pages of folders, with the path bar at the top, on the page's light colour. */
-private val WORKSPACE_SCREENS = setOf(Screen.Home, Screen.Spaces, Screen.Tasks, Screen.Notes, Screen.Focus, Screen.Timeline)
+private val WORKSPACE_SCREENS = setOf(Screen.Home, Screen.Spaces, Screen.Tasks, Screen.Notes, Screen.Focus)
 
 /** The page of an overview of the path. */
 private fun screenOf(section: WorkspaceSection) = when (section) {
-    WorkspaceSection.Tasks -> Screen.Pool
+    WorkspaceSection.Tasks, WorkspaceSection.Timeline -> Screen.Pool
     WorkspaceSection.Notes -> Screen.Notes
     WorkspaceSection.Focus -> Screen.Focus
-    WorkspaceSection.Timeline -> Screen.Timeline
 }
 
 /** Shows a short confirmation at the top of the screen, like the design's toast, with an [action] such as Undo. */
@@ -273,6 +262,7 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
 
     fun nav(tab: NavTab) {
         tasksNoteFilter = null
+        if (tab == NavTab.Timeline) poolPages.toTimeline() else if (screenOf(tab) == Screen.Pool) poolPages.toTasks()
         screen = screenOf(tab)
     }
 
@@ -353,7 +343,8 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
                     poolPages.toTasks()
                     val project = folders.spaces.flatMap { it.projects }.firstOrNull { it.project.id.value == target.project }?.project
                     poolModel.onAction(PoolAction.Went(PoolPlace(target.space, project?.let { tagKey(it.name) })))
-                } else if (target.section.hasFolders) sideMenuModel.onAction(SideMenuAction.Picked(target.space, target.project))
+                } else if (target.section == WorkspaceSection.Timeline) poolPages.toTimeline()
+                else if (target.section.hasFolders) sideMenuModel.onAction(SideMenuAction.Picked(target.space, target.project))
                 screen = screenOf(target.section)
             }
         }
@@ -363,13 +354,6 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
         openSpace = id
         screen = Screen.Space
     }
-
-    // the path pulled down, over any page
-    var choosingFolder by rememberSaveable { mutableStateOf(false) }
-    if (choosingFolder) GoToFolderSheet(
-        folders, from = when (screen) { Screen.Tasks -> WorkspaceSection.Tasks; Screen.Notes -> WorkspaceSection.Notes; else -> null },
-        onGo = { choosingFolder = false; go(it) }, onDismiss = { choosingFolder = false },
-    )
 
     /** What a page of folders does with its path bar, Profile and the +. */
     fun workspace(from: Screen) = Workspace(
@@ -408,6 +392,7 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
                 is Open.Task -> if (appModel.openTask(open.id)) openTaskFrom(Screen.Pool, open.id)
                 Open.Tasks -> {
                     tasksNoteFilter = null
+                    poolPages.toTasks()
                     screen = Screen.Pool
                 }
                 Open.Review -> {
@@ -424,7 +409,6 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
                 Screen.Tasks -> tasksModel.uiState.first { !it.isLoading }
                 Screen.Notes -> notesModel.uiState.first { !it.isLoading }
                 Screen.Focus -> focusModel.uiState.first { !it.isLoading }
-                Screen.Timeline -> timelineModel.uiState.first { !it.isLoading }
                 Screen.Capture -> captureModel.uiState.first { !it.isLoading }
                 else -> Unit
             }
@@ -560,12 +544,7 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
                         .semantics { contentDescription = "Loading Pallino" },
                 )
             }
-        } else if (!app.hasUser) WelcomeRoute(WelcomeViewModel.factory(container, BuildConfig.CLOUD_URL), toaster) else PullForPath(
-            // not on a note's page: pulling down there is going back up the text, or writing; nowhere when turned off in Profile
-            // nor on the pool, which has every place on it already
-            on = app.pullForPath && !gestures.held && screen != Screen.Note && screen != Screen.Pool, typingToo = screen == Screen.Capture,
-            onPull = { choosingFolder = true },
-        ) { ScreenSwitch(screen) { s ->
+        } else if (!app.hasUser) WelcomeRoute(WelcomeViewModel.factory(container, BuildConfig.CLOUD_URL), toaster) else ScreenSwitch(screen) { s ->
             when (s) {
                 Screen.Capture -> CaptureRoute(
                     viewModel = captureModel,
@@ -590,8 +569,10 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
                 )
                 Screen.Pool -> PoolRoute(
                     poolModel, toaster, writeNow = writeOnPool, onWriting = { writeOnPool = false },
-                    onOpenTask = { openTaskFrom(Screen.Pool, it) }, onGo = ::go, pages = poolPages,
-                )
+                    onOpenTask = { openTaskFrom(Screen.Pool, it) }, onGo = ::go, onFocus = { screen = Screen.Focus }, pages = poolPages,
+                ) { toTasks ->
+                    TimelineRoute(timelineModel, onNav = ::nav, onOpenTask = { openTaskFrom(Screen.Pool, it) }, workspace = workspace(Screen.Pool), onTasks = toTasks)
+                }
                 Screen.Home -> HomeRoute(
                     homeModel, focusModel, workspace(Screen.Home), onNav = ::nav,
                     onReview = { reviewNow = true; screen = Screen.Focus },
@@ -652,6 +633,7 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
                     onBack = { screen = navigation.home },
                     onOpenAccount = { screen = Screen.Account },
                     onOpenKeys = { screen = Screen.Keys },
+                    onOpenNotes = { go(PathTarget.Overview(WorkspaceSection.Notes)) },
                 )
                 Screen.Account -> AccountRoute(
                     factory = AccountViewModel.factory(container),
@@ -673,12 +655,7 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
                     onNav = ::nav,
                     onOpenTask = { openTaskFrom(Screen.Focus, it) },
                     workspace = workspace(Screen.Focus),
-                )
-                Screen.Timeline -> TimelineRoute(
-                    viewModel = timelineModel,
-                    onNav = ::nav,
-                    onOpenTask = { openTaskFrom(Screen.Timeline, it) },
-                    workspace = workspace(Screen.Timeline),
+                    onExit = { screen = Screen.Pool },
                 )
                 Screen.Notes -> NotesRoute(
                     notesModel, onNav = ::nav, onOpenNote = { openNoteFrom(Screen.Notes, it) },
@@ -721,7 +698,7 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
                     },
                 )
             }
-        } }
+        }
 
         // confetti and rockets for the tasks done, over every screen and under the toast with its Undo
         CelebrationLayer(container.celebrations, stage)
@@ -739,24 +716,6 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
         }
     }
     }
-}
-
-/**
- * The screens, where a pull down at the top of any page opens the path while [on], to go to another folder with the thumb:
- * with a tick, once it has gone far enough ([onPull]). Not while typing, which a slip would interrupt, unless [typingToo]
- * (Add, whose draft waits).
- */
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun PullForPath(on: Boolean, typingToo: Boolean, onPull: () -> Unit, content: @Composable () -> Unit) {
-    val haptic = LocalHapticFeedback.current
-    val typing = WindowInsets.isImeVisible && !typingToo
-    Box(
-        Modifier.fillMaxSize().pullDown(enabled = on && !typing) {
-            haptic.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
-        onPull()
-        },
-    ) { content() }
 }
 
 /**

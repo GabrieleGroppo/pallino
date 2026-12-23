@@ -10,12 +10,12 @@ import java.time.LocalDate
 import java.time.temporal.TemporalAdjusters
 
 /** Something to add to the line with a tap: what it says, and the [line] it makes. */
-data class PoolSuggestion(val kind: Kind, val label: String, val line: String, /** The space of a tag used in one only: its colour. */ val space: SpaceId? = null) {
+data class PoolSuggestion(val kind: Kind, val label: String, val line: String, /** The space of a project that is in one only: its colour. */ val space: SpaceId? = null) {
     enum class Kind { Tag, Person, Day, Time, Priority }
 }
 
 /**
- * What a tap can add to [line], so the signs are there to be used and don't have to be known: the tags it may be about,
+ * What a tap can add to [line], so the signs are there to be used and don't have to be known: the projects it may be about,
  * the people of the space it goes to, a day, then an hour, then its priority.
  */
 fun Pool.suggestionsFor(line: PoolLine, place: PoolPlace, target: Space?, today: LocalDate, picked: SpaceId? = null): List<PoolSuggestion> = buildList {
@@ -33,7 +33,7 @@ fun Pool.suggestionsFor(line: PoolLine, place: PoolPlace, target: Space?, today:
             .forEach { add(PoolSuggestion(PoolSuggestion.Kind.Person, "@$it", line.withPersonTyped(mentionOf(it, people)))) }
         return@buildList
     }
-    if (line.title.isEmpty() && line.names.isEmpty()) return@buildList
+    if (line.title.isEmpty() && line.name == null) return@buildList
     if (!line.hasDay) {
         fun day(label: String, word: String) = add(PoolSuggestion(PoolSuggestion.Kind.Day, label, line.withDay(word)))
         day("Today", "today")

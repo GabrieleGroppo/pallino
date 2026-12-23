@@ -107,9 +107,10 @@ fun FocusRoute(
     startReview: Boolean = false,
     onReviewStarted: () -> Unit = {},
     workspace: Workspace,
+    onExit: (() -> Unit)? = null,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    FocusScreen(state, viewModel, onNav, onOpenTask, startReview, onReviewStarted, workspace)
+    FocusScreen(state, viewModel, onNav, onOpenTask, startReview, onReviewStarted, workspace, onExit)
 }
 
 @Composable
@@ -122,6 +123,8 @@ fun FocusScreen(
     onReviewStarted: () -> Unit = {},
     /** The path bar at the top; Focus has no +, Add is on Tasks and Notes. */
     workspace: Workspace,
+    /** Leaves Focus, where it is a mode of the tasks and not a page of its own ([FocusMode]). */
+    onExit: (() -> Unit)? = null,
 ) {
     var reviewing by remember { mutableStateOf(false) }
     // the evening summary opens the review straight away
@@ -137,6 +140,8 @@ fun FocusScreen(
     if (state.isLoading) return
     if (reviewing) {
         ReviewDeck(state, viewModel, onExit = { reviewing = false })
+    } else if (onExit != null) {
+        FocusMode(state, viewModel::onAction, onReview = { reviewing = true }, onOpenTask, onExit)
     } else {
         FocusList(state, viewModel::onAction, onReview = { reviewing = true }, onNav = onNav, onOpenTask = onOpenTask, workspace = workspace)
     }
@@ -231,7 +236,7 @@ private fun FocusList(
  * red when it has gone. The rest of why it is there is on its page.
  */
 @Composable
-internal fun FocusRow(n: Int, t: Task, c: Space, now: LocalDateTime, onOpen: () -> Unit, onToggle: () -> Unit) {
+internal fun FocusRow(n: Int, t: Task, c: Space, now: LocalDateTime, onOpen: () -> Unit, partOf: String? = null, onToggle: () -> Unit) {
     val inProgress = t.statusAt(now) == TaskStatus.InProgress
     Row(verticalAlignment = Alignment.Top) {
         Text(
@@ -258,6 +263,7 @@ internal fun FocusRow(n: Int, t: Task, c: Space, now: LocalDateTime, onOpen: () 
             Text(t.title, color = Ink.Text, fontSize = 16.sp, lineHeight = 22.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                 Icon(SpaceShapes.of(c.palette).fill, c.name, tint = c.main, modifier = Modifier.size(15.dp))
+                if (partOf != null) Text(partOf, color = Ink.Muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                 if (t.prio in 1..3) {
                     Icon(AppIcons.FlagFilled, null, tint = Ink.Muted, modifier = Modifier.padding(start = 7.dp).size(13.dp))
                     Text(prioMarks(t.prio), color = Ink.Muted, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.semantics { contentDescription = prioLabel(t.prio) })

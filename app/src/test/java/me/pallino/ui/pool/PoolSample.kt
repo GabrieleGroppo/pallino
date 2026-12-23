@@ -39,6 +39,8 @@ internal class PoolSample(empty: Boolean = false) {
     val club = Space("Rotaract", 2, id = SpaceId("club"), people = listOf(Person("Luca"), Person("Marta")))
     val thesis = Project(ProjectId("thesis"), uni.id, "Thesis")
     val dinner = Project(ProjectId("dinner"), club.id, "Charity dinner")
+    val house = Project(ProjectId("house"), home.id, "house")
+    val books = Project(ProjectId("books"), home.id, "books")
     private var n = 0
     private fun task(
         title: String, space: Space, inDays: Long? = null, time: String = "", project: Project? = null, tags: List<String> = emptyList(), prio: Int = 4, who: String = me.pallino.data.ME,
@@ -49,15 +51,15 @@ internal class PoolSample(empty: Boolean = false) {
 
     val tasks = FakeTaskRepository(if (empty) emptyList() else listOf(
         task("Finish chapter 3", uni, 0, "3:00 PM", thesis, prio = 1), // t0
-        task("Pay the electricity bill", home, -1, tags = listOf("house")),
-        task("Call the plumber about the boiler", home, 0, "11:30 AM", tags = listOf("house")),
+        task("Pay the electricity bill", home, -1, project = house),
+        task("Call the plumber about the boiler", home, 0, "11:30 AM", house),
         task("Book the hall", club, 1, project = dinner, who = "Luca"),
         task("Send the invitations", club, 1, "6:00 PM", dinner, prio = 2),
-        task("Buy the last presents", home, 1), // t5
+        task("Buy the last presents", home, 1, tags = listOf("xmas")), // t5, with a tag of before
         task("Print the poster", uni, 6, project = thesis),
         task("Dentist", home, 20, "9:30 AM"),
         task("Learn to make fresh pasta", home),
-        task("Read Ginzburg", home, tags = listOf("books")),
+        task("Read Ginzburg", home, project = books),
         task("Choose the sources", uni, project = thesis, done = true), // t10
         task("Check the figures", uni, parent = "t0", project = thesis),
         task("Rewrite the opening", uni, parent = "t0", project = thesis, done = true),
@@ -68,7 +70,7 @@ internal class PoolSample(empty: Boolean = false) {
         Note(NoteId("n3"), home.id, "Boiler", "The plumber's number is on the boiler itself."),
     ))
     val spaces = FakeSpaceRepository(if (empty) listOf(home) else listOf(home, uni, club))
-    val projects = FakeProjectRepository(if (empty) emptyList() else listOf(thesis, dinner))
+    val projects = FakeProjectRepository(if (empty) emptyList() else listOf(thesis, dinner, house, books))
     val settings = FakeSettingsRepository().apply {
         capturePreferences.value = capturePreferences.value.copy(currentSpace = home.id, firstName = "Ada")
         tasksPreferences.value = tasksPreferences.value.copy(initials = "AL")

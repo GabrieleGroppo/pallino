@@ -18,35 +18,39 @@ class PoolLineTest {
     private fun line(text: String) = PoolLine(text, now)
     private fun task(text: String): Task = line(text).task(SpaceId("s"))
 
-    @Test fun theFirstHashIsTheProjectAndTheOthersAreTags() {
+    @Test fun theHashIsTheProjectAndASecondOneStaysWritten() {
         val l = line("Book the table #dinner tomorrow at 8pm #friends !!")
-        assertEquals("Book the table", l.title)
-        assertEquals(listOf("dinner", "friends"), l.names)
+        assertEquals("Book the table #friends", l.title)
+        assertEquals("dinner", l.name)
         val t = l.task(SpaceId("s"))
-        assertEquals(listOf("friends"), t.tags)
+        assertTrue(t.tags.isEmpty())
         assertEquals(LocalDate.of(2026, 12, 24), t.day)
         assertEquals("8:00 PM", t.time)
         assertEquals(2, t.prio)
     }
 
     @Test fun theOldSignForAProjectStillWorks() {
-        assertEquals(listOf("thesis", "exam"), line("Read &thesis #exam").names)
-        assertEquals(listOf("thesis"), line("Read &thesis #Thesis").names)
+        assertEquals("thesis", line("Read &thesis").name)
+        assertEquals("thesis" to "Read #exam", line("Read &thesis #exam").let { it.name to it.title })
     }
 
-    @Test fun accentsAreLettersOfATag() {
-        val l = line("Iscrizione #università #caffè-bar")
-        assertEquals(listOf("università", "caffè-bar"), l.names)
-        assertEquals("Iscrizione", l.title)
+    @Test fun accentsAreLettersOfAName() {
+        assertEquals("università" to "Iscrizione", line("Iscrizione #università").let { it.name to it.title })
+        assertEquals("caffè-bar", line("Colazione #caffè-bar").name)
     }
 
-    @Test fun aNumberSignAndAnAddressAreNotTags() {
+    @Test fun onlyTheFirstHashIsOfferedNamesAsItIsTyped() {
+        assertEquals("the", line("Read #the").typing)
+        assertEquals(null, line("Read #thesis #ex").typing)
+    }
+
+    @Test fun aNumberSignAndAnAddressAreNotProjects() {
         assertEquals("Ticket #12", line("Ticket #12").title)
-        assertTrue(line("Ticket #12").names.isEmpty())
-        assertTrue(line("Read example.com/page#intro").names.isEmpty())
+        assertEquals(null, line("Ticket #12").name)
+        assertEquals(null, line("Read example.com/page#intro").name)
     }
 
-    @Test fun aTagAloneLeavesNoTitle() {
+    @Test fun aProjectAloneLeavesNoTitle() {
         assertEquals("", line("#thesis").title)
         assertEquals("", line("tomorrow").title)
         assertEquals("", line("  ").title)
@@ -101,9 +105,9 @@ class PoolLineTest {
     }
 
     @Test fun aTaskBecomesALineThatReadsTheSame() {
-        val t = task("Book the table saturday 20:00 ~1h30 !! #dinner #friends by 5 jan").copy(who = "Luca")
+        val t = task("Book the table saturday 20:00 ~1h30 !! #dinner by 5 jan").copy(who = "Luca")
         val l = lineOf(t, "Dinner", "Luca", now.toLocalDate())
-        assertEquals("Book the table saturday 20:00 ~1h30 !! #Dinner #friends @Luca by 5 Jan", l)
+        assertEquals("Book the table saturday 20:00 ~1h30 !! #Dinner @Luca by 5 Jan", l)
         val again = task(l)
         assertEquals(t.copy(who = "Luca"), again)
         assertEquals(Duration.ofMinutes(90), again.duration)

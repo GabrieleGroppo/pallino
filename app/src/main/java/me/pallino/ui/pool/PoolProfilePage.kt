@@ -43,27 +43,23 @@ import me.pallino.ui.theme.main
 import me.pallino.ui.workspace.PathTarget
 import me.pallino.ui.workspace.PlaceTile
 import me.pallino.ui.theme.WorkspaceInk
-import me.pallino.ui.workspace.WorkspaceSection
 
-/** The few other pages there are, by name. */
+/** What there is to set up. */
 private val PLACES = listOf(
-    Triple("Timeline", "Your days, with the calendar", PathTarget.Overview(WorkspaceSection.Timeline)),
-    Triple("Focus", "What matters today", PathTarget.Overview(WorkspaceSection.Focus)),
     Triple("Spaces and people", "Who you share with", PathTarget.Spaces),
-    Triple("Notes", "Everything you wrote", PathTarget.Overview(WorkspaceSection.Notes)),
-    Triple("Profile and settings", "Backup, account, looks", PathTarget.Profile),
+    Triple("Profile and settings", "Account, backup, looks", PathTarget.Profile),
 )
 
-/** The page at the left of the list: Pallino and how it feels, the tasks in numbers, and the way to everything else. */
+/** The page at the right of the tasks, the user's: Pallino and how it feels, the tasks in numbers, and what there is to set up. */
 @Composable
-internal fun PoolSidePage(state: PoolUiState, onGo: (PathTarget) -> Unit, onClose: () -> Unit) {
+internal fun PoolProfilePage(state: PoolUiState, onGo: (PathTarget) -> Unit, onClose: () -> Unit) {
     Column(
         Modifier.fillMaxSize().background(Ink.Surface).statusBarsPadding().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            RoundIconButton(AppIcons.ChevronLeft, "Back to the tasks", onClose, size = 48.dp, iconSize = 22.dp, background = Ink.Chip, tint = Ink.Text)
             PallinoCard(state.pallino, WorkspaceInk.header, forToday = 0, onReview = {}, Modifier.weight(1f))
-            RoundIconButton(AppIcons.ChevronRight, "Back to the tasks", onClose, size = 48.dp, iconSize = 22.dp, background = Ink.Chip, tint = Ink.Text)
         }
         Numbers(state.stats)
         // one space says no more than the numbers do

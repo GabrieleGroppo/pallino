@@ -92,6 +92,7 @@ import me.pallino.logic.notes.parseBlocks
 import me.pallino.logic.plainText
 import me.pallino.logic.rank
 import kotlin.math.max
+import me.pallino.ui.pool.notesAndTags
 
 /** Overview of one task: its details, its subtasks (with the path up to the top-level task) and its note. */
 /** A task's page, with its own [TaskViewModel] while it is open ([EntryScope]). */
@@ -254,7 +255,7 @@ fun TaskScreen(
             if (reminders.isNotEmpty()) Detail(AppIcons.Bell, "Reminders", reminders.joinToString(" · ") { reminderLabel(it) })
             if (t.prio < 4) Detail(AppIcons.FlagFilled, "Priority", prioLabel(t.prio))
             project?.let { Detail(ProjectIcons.of(it), "Project", it.name) }
-            if (t.tags.isNotEmpty()) Detail(AppIcons.Tag, "Tags", t.tags.joinToString("  ") { "#$it" })
+            if (t.tags.isNotEmpty() && notesAndTags) Detail(AppIcons.Tag, "Tags", t.tags.joinToString("  ") { "#$it" })
             if (t.who.isNotEmpty()) Detail(AppIcons.Person, "Assigned to", listOfNotNull(whoLabel(t.who), c.people.firstOrNull { it.name == t.who }?.role?.ifBlank { null }).joinToString(" · "))
             if (t.location.isNotEmpty()) Detail(AppIcons.Place, "Location", t.location)
             // what was written on Add, before AI tidied it (a task from a note keeps its words for Extract)
@@ -372,57 +373,59 @@ fun TaskScreen(
             }
 
             // the note this task belongs to: the link lives on the task only
-            Spacer(Modifier.height(12.dp))
-            Row(Modifier.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("Note", color = Ink.Text, fontSize = 14.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            if (notesAndTags) {
+                Spacer(Modifier.height(12.dp))
+                Row(Modifier.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Note", color = Ink.Text, fontSize = 14.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                    if (note != null) {
+                        Text(
+                            "Change", color = c.ink, fontSize = 14.sp, fontWeight = FontWeight.Medium,
+                            modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button) { picking = true }.padding(8.dp),
+                        )
+                        Text(
+                            "Remove", color = c.ink, fontSize = 14.sp, fontWeight = FontWeight.Medium,
+                            modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button) { onAction(TaskAction.NoteDetached) }.padding(8.dp),
+                        )
+                    }
+                }
                 if (note != null) {
-                    Text(
-                        "Change", color = c.ink, fontSize = 14.sp, fontWeight = FontWeight.Medium,
-                        modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button) { picking = true }.padding(8.dp),
-                    )
-                    Text(
-                        "Remove", color = c.ink, fontSize = 14.sp, fontWeight = FontWeight.Medium,
-                        modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button) { onAction(TaskAction.NoteDetached) }.padding(8.dp),
-                    )
-                }
-            }
-            if (note != null) {
-                val nc = state.spaces.firstOrNull { it.id == note.space } ?: c
-                Row(
-                    Modifier
-                        .padding(top = 2.dp)
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(18.dp))
-                        .background(nc.cardBg)
-                        .clickable(onClickLabel = "Open note") { onOpenNote(note.id) }
-                        .padding(14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    Box(Modifier.size(40.dp).background(Ink.Surface, CircleShape), contentAlignment = Alignment.Center) {
-                        Icon(AppIcons.Link, null, tint = nc.ink, modifier = Modifier.size(20.dp))
+                    val nc = state.spaces.firstOrNull { it.id == note.space } ?: c
+                    Row(
+                        Modifier
+                            .padding(top = 2.dp)
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(18.dp))
+                            .background(nc.cardBg)
+                            .clickable(onClickLabel = "Open note") { onOpenNote(note.id) }
+                            .padding(14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Box(Modifier.size(40.dp).background(Ink.Surface, CircleShape), contentAlignment = Alignment.Center) {
+                            Icon(AppIcons.Link, null, tint = nc.ink, modifier = Modifier.size(20.dp))
+                        }
+                        Column(Modifier.weight(1f)) {
+                            Text(note.title, color = nc.onCard, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                            Text("This task belongs to this note", color = nc.onCard.copy(alpha = 0.85f), fontSize = 13.sp, lineHeight = 18.sp)
+                        }
+                        // the back arrow, pointing forward
+                        Icon(AppIcons.Back, null, tint = nc.onCard, modifier = Modifier.size(18.dp).graphicsLayer { scaleX = -1f })
                     }
-                    Column(Modifier.weight(1f)) {
-                        Text(note.title, color = nc.onCard, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                        Text("This task belongs to this note", color = nc.onCard.copy(alpha = 0.85f), fontSize = 13.sp, lineHeight = 18.sp)
+                } else {
+                    Row(
+                        Modifier
+                            .padding(top = 2.dp)
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(18.dp))
+                            .background(Ink.Chip)
+                            .clickable(role = Role.Button) { picking = true }
+                            .padding(14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Icon(AppIcons.Link, null, tint = Ink.Text, modifier = Modifier.size(20.dp))
+                        Text("Attach to a note", color = Ink.Text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
                     }
-                    // the back arrow, pointing forward
-                    Icon(AppIcons.Back, null, tint = nc.onCard, modifier = Modifier.size(18.dp).graphicsLayer { scaleX = -1f })
-                }
-            } else {
-                Row(
-                    Modifier
-                        .padding(top = 2.dp)
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(18.dp))
-                        .background(Ink.Chip)
-                        .clickable(role = Role.Button) { picking = true }
-                        .padding(14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    Icon(AppIcons.Link, null, tint = Ink.Text, modifier = Modifier.size(20.dp))
-                    Text("Attach to a note", color = Ink.Text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
                 }
             }
 

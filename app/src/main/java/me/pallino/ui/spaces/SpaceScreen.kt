@@ -84,6 +84,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import kotlinx.coroutines.launch
 import me.pallino.logic.spaceGuide
+import me.pallino.ui.pool.notesAndTags
 
 /** The index that opens [SpaceScreen] on a new space, not created until its Create button. */
 
@@ -237,7 +238,7 @@ fun SpaceScreen(state: SpaceUiState, viewModel: SpaceViewModel, onBack: () -> Un
                     Text("A new space: name it, pick its colour, then Create.", color = h.fg.copy(alpha = 0.85f), fontSize = 14.sp)
                 } else {
                     Text(
-                        "$tasks open tasks · $notes " + (if (notes == 1) "note" else "notes") + " · ${projects.size} " + (if (projects.size == 1) "project" else "projects"),
+                        "$tasks open tasks" + (if (notesAndTags) " · $notes " + (if (notes == 1) "note" else "notes") else "") + " · ${projects.size} " + (if (projects.size == 1) "project" else "projects"),
                         color = h.fg.copy(alpha = 0.85f), fontSize = 14.sp,
                     )
                 }
@@ -348,7 +349,7 @@ fun SpaceScreen(state: SpaceUiState, viewModel: SpaceViewModel, onBack: () -> Un
             Spacer(Modifier.height(8.dp))
             SectionTitle("Projects")
             if (projects.isEmpty()) {
-                Text("Group tasks and notes of this space. A project has no subprojects.", color = Ink.Muted, fontSize = 14.sp, modifier = Modifier.padding(horizontal = 4.dp))
+                Text((if (notesAndTags) "Group tasks and notes of this space." else "Group the tasks of this space: # calls one up.") + " A project has no subprojects.", color = Ink.Muted, fontSize = 14.sp, modifier = Modifier.padding(horizontal = 4.dp))
             }
             projects.forEach { row ->
                 val p = row.project
@@ -369,7 +370,7 @@ fun SpaceScreen(state: SpaceUiState, viewModel: SpaceViewModel, onBack: () -> Un
                     }
                     Column(Modifier.weight(1f)) {
                         Text(p.name, color = Ink.Text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
-                        Text("$pt open tasks · $pn " + if (pn == 1) "note" else "notes", color = Ink.Muted, fontSize = 13.sp)
+                        Text("$pt open tasks" + if (notesAndTags) " · $pn " + (if (pn == 1) "note" else "notes") else "", color = Ink.Muted, fontSize = 13.sp)
                     }
                     RoundIconButton(AppIcons.Trash, "Delete project ${p.name}", { removing = p }, background = Color.Transparent, tint = Ink.Muted)
                 }

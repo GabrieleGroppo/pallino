@@ -24,16 +24,20 @@ class PoolPages internal constructor(internal val pager: PagerState, private val
     /** The tasks are what is shown, whatever page was. */
     fun toTasks() = pager.requestScrollToPage(TASKS)
 
+    fun toTimeline() = pager.requestScrollToPage(TIMELINE)
+
+    /** The tasks, with the days at their left and the user at their right. */
     internal companion object {
-        /** The page with Pallino, the numbers and the way to the rest; and the tasks, at its right. */
-        const val SIDE = 0
+        const val TIMELINE = 0
         const val TASKS = 1
+        const val PROFILE = 2
+        const val COUNT = 3
     }
 }
 
 @Composable
 fun rememberPoolPages(): PoolPages {
-    val pager = rememberPagerState(PoolPages.TASKS) { 2 }
+    val pager = rememberPagerState(PoolPages.TASKS) { PoolPages.COUNT }
     val everything = rememberLazyListState()
     return remember(pager, everything) { PoolPages(pager, everything) }
 }

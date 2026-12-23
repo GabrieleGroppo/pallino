@@ -1,6 +1,5 @@
 package me.pallino.ui.profile
 
-import me.pallino.data.Backup
 import me.pallino.data.settings.AppTheme
 import me.pallino.ui.pool.LocalPoolLine
 import me.pallino.ui.pageSheet
@@ -109,18 +108,19 @@ import kotlinx.coroutines.launch
 import me.pallino.logic.NoteFormat
 import me.pallino.logic.notesZip
 import java.time.LocalDate
+import me.pallino.ui.pool.notesAndTags
 
 /** The profile: name, a few numbers, the settings and the data on this phone. */
 @Composable
 fun ProfileRoute(factory: ViewModelProvider.Factory, toaster: Toaster, onBack: () -> Unit, onOpenAccount: () -> Unit = {},
-    onJoinSpace: () -> Unit = {}, onOpenKeys: () -> Unit = {}) =
+    onJoinSpace: () -> Unit = {}, onOpenKeys: () -> Unit = {}, onOpenNotes: () -> Unit = {}) =
     // its dialogs (a backup waiting to be confirmed) go when Profile is left
     EntryScope("profile") {
         val viewModel: ProfileViewModel = viewModel(factory = factory)
         val state by viewModel.uiState.collectAsStateWithLifecycle()
         // the page fades in once its data is there, rather than appearing all at once after a blank screen
         AnimatedVisibility(!state.isLoading, enter = fadeIn()) {
-            ProfileScreen(state, viewModel, toaster, onBack, onOpenAccount, onJoinSpace, onOpenKeys)
+            ProfileScreen(state, viewModel, toaster, onBack, onOpenAccount, onJoinSpace, onOpenKeys, onOpenNotes)
         }
     }
 
@@ -132,6 +132,8 @@ fun ProfileScreen(
     onJoinSpace: () -> Unit = {},
     /** The API keys of the Pallino Cloud account. */
     onOpenKeys: () -> Unit = {},
+    /** The notes, which only this page leads to where the pool is. */
+    onOpenNotes: () -> Unit = {},
 ) {
     val focus = LocalFocusManager.current
     val settings = state.settings
@@ -221,7 +223,7 @@ fun ProfileScreen(
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Stat("$open", "open", h, Modifier.weight(1f))
                     Stat("$done", "done", h, Modifier.weight(1f))
-                    Stat("${state.notes}", "notes", h, Modifier.weight(1f))
+                    if (notesAndTags) Stat("${state.notes}", "notes", h, Modifier.weight(1f))
                 }
             }
         }
@@ -289,7 +291,7 @@ fun ProfileScreen(
             Spacer(Modifier.height(8.dp))
             Section("Swipe on a task")
             val swipeOptions = SwipeAction.entries.map { it to it.label }
-            OptionsCard("Swipe left", "From right to left; from left to right opens the menu. Pick a day and Deadline open the calendar.", swipeOptions, settings.swipeLeft, wrap = true) { change { s -> s.copy(swipeLeft = it) } }
+            OptionsCard("Swipe left", "From right to left; from left to right opens Timeline. Pick a day and Deadline open the calendar.", swipeOptions, settings.swipeLeft, wrap = true) { change { s -> s.copy(swipeLeft = it) } }
 
             Spacer(Modifier.height(8.dp))
             Section("Focus and Timeline")
@@ -313,26 +315,21 @@ fun ProfileScreen(
                 listOf(ThemeMode.System to "System", ThemeMode.Light to "Light", ThemeMode.Dark to "Dark"),
                 settings.theme,
             ) { change { s -> s.copy(theme = it) } }
-            OptionsCard(
-                "Note font",
-                "The title and text of notes, written and read. Theme's: the theme's own (Inter, or iA Writer Quattro in Typewriter). Code is always in JetBrains Mono.",
-                NoteFont.entries.map { it to it.label },
-                settings.noteFont,
-                wrap = true,
-                fontOf = { it.family },
-            ) { change { s -> s.copy(noteFont = it) } }
+            if (notesAndTags) NoteFontCard(settings) { change { s -> s.copy(noteFont = it) } }
 
             Spacer(Modifier.height(8.dp))
-            Section("Navigation")
-            // the pool's line is there in place of the bar: nothing to arrange
-            if (LocalPoolLine.current == null) ActionRow(AppIcons.Sliders, "Navigation bar", "Choose up to 5 places, and their order") { showNavigation = true }
-            SettingSwitch(
-                "Pull down for the path",
-                "A pull down at the top of a page opens the path, to go to another folder. Off, only a tap on the path does.",
-                settings.pullForPath,
-            ) { change { s -> s.copy(pullForPath = it) } }
+            // the pool has no bar to arrange, and no path to pull down
+            if (LocalPoolLine.current == null) {
+                Section("Navigation")
+                ActionRow(AppIcons.Sliders, "Navigation bar", "Choose up to 5 places, and their order") { showNavigation = true }
+                SettingSwitch(
+                    "Pull down for the path",
+                    "A pull down at the top of a page opens the path, to go to another folder. Off, only a tap on the path does.",
+                    settings.pullForPath,
+                ) { change { s -> s.copy(pullForPath = it) } }
 
-            Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(8.dp))
+            }
             Section("Add")
             SettingSwitch(
                 "Keyboard on Add",
@@ -423,7 +420,7 @@ fun ProfileScreen(
 
             Spacer(Modifier.height(8.dp))
             Section("Data")
-            ActionRow(AppIcons.Export, "Export all notes", "A .zip with one file per note: Markdown for other apps, or Pallino to keep everything") {
+            if (notesAndTags) ActionRow(AppIcons.Export, "Export all notes", "A .zip with one file per note: Markdown for other apps, or Pallino to keep everything") {
                 exportNotes = true
             }
             ActionRow(AppIcons.Export, "Export backup", "One .json file with every task, note and preference") {
@@ -453,6 +450,14 @@ fun ProfileScreen(
             }
 
             Spacer(Modifier.height(8.dp))
+            // where the pool is this is all there is of notes: they are kept, apart from the tasks
+            if (!notesAndTags) {
+                Section("Notes")
+                ActionRow(AppIcons.NoteDoc, "Open notes", "${state.notes} " + (if (state.notes == 1) "note" else "notes") + ", kept apart from your tasks for now", onClick = onOpenNotes)
+                NoteFontCard(settings) { change { s -> s.copy(noteFont = it) } }
+                ActionRow(AppIcons.Export, "Export all notes", "A .zip with one file per note: Markdown for other apps, or Pallino to keep everything") { exportNotes = true }
+                Spacer(Modifier.height(8.dp))
+            }
             // the test tube marks the whole section as experiments, not each card
             Section("Labs", icon = AppIcons.TestTube)
             SettingSwitch(
@@ -833,3 +838,14 @@ private fun Section(text: String, icon: androidx.compose.ui.graphics.vector.Imag
         icon?.let { Icon(it, null, tint = Ink.Text, modifier = Modifier.size(16.dp)) }
     }
 }
+
+@Composable
+private fun NoteFontCard(settings: AppSettings, onPick: (NoteFont) -> Unit) = OptionsCard(
+    "Note font",
+    "The title and text of notes, written and read. Theme's: the theme's own (Inter, or iA Writer Quattro in Typewriter). Code is always in JetBrains Mono.",
+    NoteFont.entries.map { it to it.label },
+    settings.noteFont,
+    wrap = true,
+    fontOf = { it.family },
+    onPick = onPick,
+)
