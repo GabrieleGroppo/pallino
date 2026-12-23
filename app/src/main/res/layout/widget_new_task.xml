@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The New task widget: its icon, centred in however many cells it is given; a tap opens Add for a task. -->
+<!-- The New task widget: its icon, centred in however many cells it is given; a tap opens the line to write a task on. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_new_task"
     android:layout_width="match_parent"
