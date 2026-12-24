@@ -8,7 +8,7 @@ Il prossimo passo proposto riguarda le task nelle note. Sul web Kotlin/JS rimane
 
 Il [modulo Kotlin Multiplatform](../core/README.md) compila lo stesso parser per Android tramite JVM e per il browser tramite Kotlin/JS. Android lo usa direttamente. Nel client Svelte, TypeScript è il predefinito e **Core → Kotlin/JS** attiva il modulo per la scheda. **Compare** esegue entrambi solo su richiesta. Il [contratto di Add](../core/contracts/add.json) raccoglie 19 casi confrontati su Android e sui due parser web.
 
-Il client web usa l'ultima esportazione. Una modifica Kotlin raggiunge il browser dopo una nuova esportazione e una nuova build web. Il target iOS è ancora da configurare. Per ora bastano i repository esistenti, con il modulo in `pallino`, Svelte in `pallino-web` e il server in `pallino-cloud`.
+Dal 24 dicembre 2026 il client web è in `web/`, nello stesso repository del modulo, e lo compila dal sorgente: una modifica Kotlin raggiunge il browser con la build web successiva, senza esportazioni da copiare. Il server resta in `pallino-cloud`. Il target iOS è ancora da configurare.
 
 ## Checkpoint della fase 1 · 18 dicembre 2026
 

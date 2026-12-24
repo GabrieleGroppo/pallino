@@ -1,6 +1,7 @@
 # Sviluppare Pallino
 
-Come si compila, si prova e si pubblica l'app Android. L'architettura è in [MVVM.md](MVVM.md), la sincronizzazione in
+Come si compila, si prova e si pubblica l'app Android. Pallino Web è nello stesso repository, in
+[`web/`](../web/README.md), e usa le regole comuni di [`core/`](../core/README.md). L'architettura è in [MVVM.md](MVVM.md), la sincronizzazione in
 [SYNC.md](SYNC.md), le prestazioni in [PERFORMANCE.md](PERFORMANCE.md).
 
 ## Compilare e provare
@@ -57,7 +58,8 @@ segreti finiti nei commit (gitleaks) e compila l'APK firmato; test e lint li fa 
 questi passi fallisce non si pubblica niente. Su `main`, che riceve solo i merge di release e hotfix, pubblica l'APK in una **Release** "vX.Y.Z" del
 repository, pubblica, con la sezione di quella versione del CHANGELOG come note. Si
 ferma se `versionName` non è `X.Y.Z` o se quel tag è già su un altro commit, cioè una release senza versione nuova.
-Restano le ultime 5 Release, ma i tag `v*` restano tutti. Su `dev` pubblica una prerelease "dev build N".
+Restano le ultime 5 Release, ma i tag `v*` restano tutti. Su `dev` pubblica una prerelease "dev build N". Un push che
+tocca solo `web/` non compila né pubblica un APK: di Pallino Web si occupa `.github/workflows/web.yml`.
 Dal telefono, da github.com loggato: *Releases → Latest* (`/releases/latest`) e si scarica
 `pallino-<versione>-build<N>.apk`. Si installa sopra la versione precedente e tiene i dati. Sugli altri branch
 l'APK è solo un artifact della run.

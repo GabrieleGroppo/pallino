@@ -957,10 +957,9 @@ prima e dopo il lavoro sulle note senza testo; tre esecuzioni per condizione, va
 
 ## Differenze dal piano
 
-- **Repository**: il piano mette `web/` accanto ad `app/` nel repository Android; qui è un repository suo
-  (`pallino-web`), con la stessa struttura (`src/lib/data`, `logic`, `ui`). Lo schema di Room è copiato in
-  `schema/room/`; il job `room-schema` della CI lo confronta con quello dell'app quando ha un token di lettura
-  (`PALLINO_APP_TOKEN`).
+- **Repository**: fino al 24 dicembre 2026 il web è stato un repository suo (`pallino-web`); ora è in `web/` accanto ad
+  `app/`, come dice il piano, con la sua storia. Lo schema di Room è ancora copiato in `schema/room/`, e la CI
+  (`web.yml`) lo confronta con quello dell'app.
 - **Logica**. Il [core Kotlin/JS condiviso con Android](CORE-KOTLIN.md) copre Add, le ricorrenze nel
   calendario, il completamento, le serie, gli orari dei promemoria e le scadenze nella lista delle task.
   Si sceglie in Add per la scheda corrente. TypeScript rimane il predefinito e gestisce filtri, note
@@ -1122,7 +1121,7 @@ con `WEB_DIR` (branch `ccr-70a9ec08-i5pknj` di pallino-cloud), anche per le imma
 - **Stessa origine**: la CSP resta `connect-src 'self'` (più Google AI Studio e Mistral, per Tidy: «Tidy»); il server è l'origine della pagina, che pallino-cloud serve con
   `WEB_DIR`. Nessun CORS, nessun cookie.
 - **Sulla macchina della release**: la build arriva nell'immagine `ghcr.io/gabrielegroppo/pallino-web:sha-<commit>`,
-  pubblicata dalla CI da `main` (README, «Immagine»). Lo stack della release di pallino-cloud la mette in un volume
+  pubblicata dalla CI da `dev` (README, «Immagine»). Lo stack della release di pallino-cloud la mette in un volume
   prima dell'API e la serve da lì; la versione è quella che il suo `deploy/compose.yaml` nomina.
 
 ### Prove

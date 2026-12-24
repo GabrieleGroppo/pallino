@@ -1,6 +1,6 @@
 # Add, ricorrenze, abitudini, promemoria e scadenze con il core Kotlin
 
-Il modulo `:core` del repository `pallino` contiene il parser di Add, le regole per ricorrenze, abitudini, promemoria e scadenze e, dal 21 dicembre 2026, l’API di Mistral per l’AI nel cloud. Android usa la build JVM, il web la build Kotlin/JS: dal 20 dicembre 2026 è l'**unico motore** del web per queste parti, e il vecchio codice TypeScript (parser, ricorrenze, promemoria, il selettore per scheda e **Compare**) non c'è più. La cartella `core/` contiene il modulo generato, i tipi, i casi di prova, la licenza e un [manifest](../core/manifest.json) con la revisione sorgente e le impronte SHA-256 dei file.
+Il modulo [`:core`](../../core/README.md) di questo repository contiene il parser di Add, le regole per ricorrenze, abitudini, promemoria e scadenze e, dal 21 dicembre 2026, l’API di Mistral per l’AI nel cloud. Android usa la build JVM, il web la build Kotlin/JS: dal 20 dicembre 2026 è l'**unico motore** del web per queste parti, e il vecchio codice TypeScript (parser, ricorrenze, promemoria, il selettore per scheda e **Compare**) non c'è più. Il web lo compila dal sorgente: `npm run core` lo fa con Gradle in `../core/build/web` (modulo, tipi e casi di prova) e il codice lo importa come `$core`. Di generato non c’è niente nel repository.
 
 Restano in TypeScript ciò che il core non copre ancora: **Tidy** (il protocollo, il confronto fra le letture e Gemini), l'interfaccia Svelte, le primitive di calendario, la risoluzione di persone e progetti, la persistenza e la sincronizzazione. I **luoghi** non ci sono più, né qui né in Android: una frase che il parser condiviso legge ancora come luogo resta nel titolo.
 
@@ -45,20 +45,13 @@ npx playwright test tests/core-perf.spec.ts --project=chromium
 npx playwright test tests/reminders-perf.spec.ts
 ```
 
-Per i test browser occorrono Chromium e Firefox di Playwright. La build normale usa l’ultima esportazione verificata in `core/dist`. Il comando `npm run build:core` esegue `./gradlew :core:exportAdd` nel progetto `../pallino` e copia tutti gli artefatti. Dopo l’aggiornamento esegui le verifiche e ricompila il sito. Per un percorso diverso puoi usare uno dei comandi seguenti.
+Per i test browser occorrono Chromium e Firefox di Playwright. `npm run core` esegue `./gradlew :core:exportAdd`, e lo eseguono prima di tutto `dev`, `check`, `test` e `build`: se il Kotlin non è cambiato Gradle non fa niente. Serve un JDK, non l’SDK Android. Con `PALLINO_CORE_READY=1` si usa il core già compilato, come fanno l’immagine e la CI, che lo compila e prova una volta sola.
 
-```sh
-PALLINO_ROOT=/percorso/pallino npm run build:core
-PALLINO_CORE_EXPORT=/percorso/pallino/core/build/web npm run build:core
-```
-
-La seconda opzione riceve una build già pronta. Imposta anche `PALLINO_CORE_REVISION` con il commit che l’ha prodotta se lo conosci. Quando il codice del modulo ha modifiche locali o manca la revisione di una build fornita, il manifest registra `null`. Per l’integrazione esporta da un commit pulito. `npm run check:core`, eseguito anche da `npm run build`, controlla i sei file rispetto al manifest senza accesso al repository Android. Vedi [core/LICENSE](../core/LICENSE) per il codice condiviso e [LICENSE](../LICENSE) per il progetto web.
-
-Il controllo SHA-256 verifica i file distribuiti insieme. Due compilazioni dello stesso commit possono dare impronte diverse per `add.mjs`. Nella verifica del 18 dicembre 2026 variava l’ordine delle interfacce nei metadati di sei classi delle collezioni Kotlin. Entrambe le esportazioni hanno superato i 96 test di `TaskCore` e `TaskLanguage`.
+Due compilazioni dello stesso commit possono dare impronte diverse per `add.mjs`: varia l’ordine delle interfacce nei metadati di sei classi delle collezioni Kotlin, e nient’altro (visto il 18 e il 24 dicembre 2026).
 
 ## Checkpoint dei promemoria · 19 dicembre 2026
 
-Il [contratto dei promemoria](../core/contracts/reminders.json) contiene 22 casi comuni a TypeScript, Kotlin/JS e Android. I sei file esportati provengono da `pallino` al commit `44e064f`. Lo schema resta allineato a Room 16.
+Il [contratto dei promemoria](../../core/contracts/reminders.json) contiene 22 casi comuni a TypeScript, Kotlin/JS e Android. I sei file esportati provengono da `pallino` al commit `44e064f`. Lo schema resta allineato a Room 16.
 
 | Prova | Risultato atteso |
 |---|---|
@@ -91,7 +84,7 @@ Con gli orari già calcolati i tempi sono simili. Il ricalcolo completo ha un co
 
 ## Checkpoint delle ricorrenze · 18 dicembre 2026
 
-Il [contratto delle ricorrenze](../core/contracts/recurrence.json) aggiunge 22 casi con risultati attesi. La revisione sorgente è registrata nel [manifest](../core/manifest.json). Il comando `npm run test:recurrence` esegue le prove di calendario, calcolo e persistenza nel database SQLite in memoria.
+Il [contratto delle ricorrenze](../../core/contracts/recurrence.json) aggiunge 22 casi con risultati attesi. Il comando `npm run test:recurrence` esegue le prove di calendario, calcolo e persistenza nel database SQLite in memoria.
 
 | Prova | Risultato da verificare |
 |---|---|

@@ -87,6 +87,9 @@ You need JDK 25 and the Android SDK:
 Without the release key the APK is signed with the debug key. Builds, tests, releases and CI are described in
 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
 
+Pallino Web is in [`web/`](web/README.md) (in Italian): a PWA in Svelte that shares with the Android app the rules
+written in Kotlin in [`core/`](core/README.md).
+
 ## Documentation
 
 - [pallino.me/docs](https://pallino.me/docs): the basics, on the website.
