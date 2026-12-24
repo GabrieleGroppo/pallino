@@ -16,10 +16,10 @@ import (
 
 // The permission table, row by row.
 func TestCan(t *testing.T) {
-	all := []Action{ActContent, ActSeeMembers, ActSpaceMeta, ActInvite, ActRemoveMember, ActDeleteSpace, ActLeave, ActRenameSelf, ActRenameOthers}
+	all := []Action{ActContent, ActSeeMembers, ActSpaceMeta, ActLook, ActInvite, ActRemoveMember, ActDeleteSpace, ActLeave, ActRenameSelf, ActRenameOthers}
 	allowed := map[string]map[Action]bool{
 		RoleOwner:  {ActContent: true, ActSeeMembers: true, ActSpaceMeta: true, ActInvite: true, ActRemoveMember: true, ActDeleteSpace: true, ActRenameSelf: true, ActRenameOthers: true},
-		RoleMember: {ActContent: true, ActSeeMembers: true, ActLeave: true, ActRenameSelf: true},
+		RoleMember: {ActContent: true, ActSeeMembers: true, ActLook: true, ActLeave: true, ActRenameSelf: true},
 		"viewer":   {},
 		"":         {},
 	}
@@ -29,6 +29,19 @@ func TestCan(t *testing.T) {
 				t.Errorf("Can(%q, %d) = %v, want %v", role, action, got, can[action])
 			}
 		}
+	}
+}
+
+// Which looks a client can send: one of the eight palettes, 0 included, and the time it was chosen.
+func TestLookValid(t *testing.T) {
+	at := time.Date(2026, 12, 23, 18, 0, 0, 0, time.UTC)
+	for palette := -1; palette <= 8; palette++ {
+		if got, want := (Look{Palette: palette, UpdatedAt: at}).Valid(), palette >= 0 && palette <= 7; got != want {
+			t.Errorf("palette %d: valid %v, want %v", palette, got, want)
+		}
+	}
+	if (Look{Palette: 3}).Valid() {
+		t.Error("a look with no time is valid")
 	}
 }
 

@@ -20,7 +20,8 @@ http:
             "name": "Bruno local space",
             "palette": 3,
             "prompt": "Only on the phone",
-            "updated_at": "2026-01-01T12:00:00Z"
+            "updated_at": "2026-01-01T12:00:00Z",
+            "look": { "palette": 5, "updated_at": "2026-01-01T12:00:00Z" }
           },
           {
             "id": "{{space_id}}",
@@ -50,6 +51,11 @@ runtime:
       test("Lo space solo locale viene caricato", function () { expect(ids).to.include(bru.getVar("local_space_id")); });
       test("Una modifica precedente all'eliminazione non lo riporta", function () { expect(ids).to.not.include(bru.getVar("space_id")); });
       test("Resta la traccia dell'eliminazione", function () { expect(body.deleted.map(function (d) { return d.id; })).to.include(bru.getVar("space_id")); });
+      test("L'owner vede la palette dello space: il suo look è ignorato", function () {
+        var local = body.spaces.find(function (s) { return s.id === bru.getVar("local_space_id"); });
+        expect(local.palette).to.equal(3);
+        expect(local.look).to.equal(null);
+      });
       test("Nessun ID rifiutato", function () { expect(body.rejected).to.have.lengthOf(0); });
 settings:
   encodeUrl: true

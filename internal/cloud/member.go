@@ -18,6 +18,9 @@ const (
 	ActSeeMembers
 	// ActSpaceMeta: change name, palette and prompt.
 	ActSpaceMeta
+	// ActLook: choose the space's icon and colour for oneself alone. The owner can't: its choice is the space's
+	// own palette, ActSpaceMeta.
+	ActLook
 	// ActInvite: create, list and revoke invitations.
 	ActInvite
 	// ActRemoveMember: take another member out.
@@ -36,9 +39,9 @@ const (
 func Can(role string, a Action) bool {
 	switch role {
 	case RoleOwner:
-		return a != ActLeave
+		return a != ActLeave && a != ActLook
 	case RoleMember:
-		return a == ActContent || a == ActSeeMembers || a == ActLeave || a == ActRenameSelf
+		return a == ActContent || a == ActSeeMembers || a == ActLook || a == ActLeave || a == ActRenameSelf
 	}
 	return false
 }

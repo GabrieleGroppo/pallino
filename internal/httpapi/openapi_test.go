@@ -108,7 +108,7 @@ func TestOpenAPIHasTheFieldsOfTheDTOs(t *testing.T) {
 	requests := map[string]any{
 		"RegisterRequest": registerRequest{}, "LoginRequest": loginRequest{}, "ProfileRequest": profileRequest{}, "PasswordRequest": passwordRequest{},
 		"DeleteAccountRequest": deleteAccountRequest{}, "RefreshRequest": refreshRequest{}, "SpaceCreate": spaceInput{}, "SpaceUpdate": spaceInput{},
-		"SpaceState": syncSpaceDTO{}, "SpacesSyncRequest": syncRequestDTO{}, "InvitationTokenRequest": invitationTokenRequest{},
+		"SpaceState": syncSpaceDTO{}, "SpaceLookInput": lookInput{}, "SpacesSyncRequest": syncRequestDTO{}, "InvitationTokenRequest": invitationTokenRequest{},
 		"InvitationAcceptRequest": invitationAcceptRequest{}, "MemberNameRequest": memberNameRequest{}, "BlobRef": blobRefDTO{}, "ProjectInput": projectInput{},
 		"NoteTextInput": noteTextInput{}, "NoteInput": noteInput{}, "TaskInput": taskInput{}, "DeletionInput": deletionInput{}, "SyncRequest": roundRequest{},
 		"KeyGrant": keyGrantDTO{}, "KeyCreateRequest": createKeyRequest{}, "KeyUpdateRequest": updateKeyRequest{}, "AgentProjectCreate": agentProjectRequest{},
@@ -119,7 +119,7 @@ func TestOpenAPIHasTheFieldsOfTheDTOs(t *testing.T) {
 	unread := map[string]string{"SpaceCreate": "version", "AgentProjectCreate": "revision"}
 	answers := map[string]any{
 		"Limits": limitsDTO{}, "SyncCapabilities": syncCapabilitiesDTO{}, "AgentCapabilities": agentCapabilitiesDTO{}, "Capabilities": capabilitiesDTO{},
-		"User": userDTO{}, "Tokens": tokensDTO{}, "Login": loginResponseDTO{}, "SpaceMember": spaceMemberDTO{}, "Space": spaceDTO{}, "SpaceTombstone": tombstoneDTO{},
+		"User": userDTO{}, "Tokens": tokensDTO{}, "Login": loginResponseDTO{}, "SpaceMember": spaceMemberDTO{}, "Space": spaceDTO{}, "SpaceLook": lookDTO{}, "SpaceTombstone": tombstoneDTO{},
 		"SpacesSync": syncResponseDTO{}, "InvitationCreated": invitationCreatedDTO{}, "Invitation": invitationDTO{}, "InvitationOwner": previewOwnerDTO{},
 		"InvitationPreview": invitationPreviewDTO{}, "Member": memberDTO{}, "Project": projectDTO{}, "NoteText": noteTextDTO{}, "Note": noteDTO{}, "Task": taskDTO{},
 		"Deletion": deletionDTO{}, "Outcome": roundOutcomeDTO{}, "SyncResponse": roundResponse{}, "VersionAuthor": versionAuthorDTO{}, "NoteVersion": noteVersionDTO{},

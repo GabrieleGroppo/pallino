@@ -53,7 +53,8 @@ l'ambiente Local: crea un account con username ed email casuali, esegue login
 tramite username e refresh, crea uno space, lo legge nell'elenco, lo modifica
 con la versione attesa, lo elimina e verifica il `404`. **Sync Spaces** carica uno
 space presente solo sul client e verifica che una modifica precedente
-all'eliminazione non riporti lo space eliminato. Infine chiude la sessione
+all'eliminazione non riporti lo space eliminato, e che il `look` dell'owner sia
+ignorato (la sua scelta è la `palette` dello space). Infine chiude la sessione
 owner. L'account di test e lo space caricato rimangono.
 
 ```sh

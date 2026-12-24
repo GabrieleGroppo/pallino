@@ -152,5 +152,8 @@ Sul filo `who` è una di tre cose:
 
 ## Che cosa non viaggia
 
+L'icona e il colore che ciascuno dà a uno space viaggiano, ma non in `data`: sono il `look` dello space, di un account
+solo ([API.md](API.md#icona-e-colore-di-ciascuno)).
+
 Restano per dispositivo, e nessun client li mette in `data`: ordine manuale, cestino, preferenze, orari degli
 space, bozza di Add, chiavi AI, luoghi, persone senza account dello space, ricerche recenti, colonne derivate.
