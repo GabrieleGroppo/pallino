@@ -186,7 +186,7 @@ class DayPlanTest {
             task(9, "Coincident", time = "2:00 PM"),
             task(10, "Meet", time = "2:00 PM").copy(projectId = thesis),
         )
-        val plan = planDay(tasks, today, at(7), sid(0), project = thesis.value)
+        val plan = planDay(tasks, today, at(7), sid(0), projects = setOf(thesis))
         assertEquals(listOf("Read"), plan.anytime.map { it.title })
         assertEquals(listOf("Lecture", "Call", "Coincident"), plan.blocks.filter { it.elsewhere && it.overlaps }.map { it.task.title })
         assertEquals(listOf("Early", "After"), plan.blocks.filter { it.elsewhere && !it.overlaps }.map { it.task.title })

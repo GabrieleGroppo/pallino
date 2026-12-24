@@ -10,9 +10,8 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.time.LocalDate
 
-/** What the quick toggles on Add write in a task's text: the same shortcuts as typed, read back by [TaskParse]. */
+/** What a choice writes in a task's text: the same shortcuts as typed, read back by [TaskParse]. */
 class TaskTogglesTest {
     private val text = "Call the notary tomorrow at 5pm by friday !!! #docs"
 
@@ -58,18 +57,6 @@ class TaskTogglesTest {
         assertEquals("Every weekday", TaskParse(TaskParse("Stand-up").withRepeat("every weekday")).recurrence?.label)
     }
 
-    @Test fun tagsAreAddedOnceAndTakenOut() {
-        val p = TaskParse("Buy milk #shop")
-        assertEquals("Buy milk #shop #home", p.withTag("home"))
-        assertEquals("Buy milk #shop", p.withTag("SHOP"))
-        assertEquals("Buy milk", p.withoutTag("Shop"))
-        // past the three a task keeps, a tag is still written, and can be taken out
-        val many = TaskParse("Plan #a #b #c #d")
-        assertEquals(listOf("a", "b", "c"), many.tags)
-        assertEquals(listOf("a", "b", "c", "d"), many.tagsWritten)
-        assertEquals("Plan #a #b #c", many.withoutTag("d"))
-    }
-
     @Test fun thePersonAndThePlaceAreReplaced() {
         val p = TaskParse("Call the notary @luca")
         assertEquals("Call the notary @Anna", p.withPerson("Anna"))
@@ -86,29 +73,9 @@ class TaskTogglesTest {
         assertEquals("Office", TaskParse("Meet at 5pm at office").locVal)
     }
 
-    @Test fun aPickedDayIsWrittenAsAWordTheParserReads() {
-        val today = LocalDate.of(2026, 11, 5)
-        assertEquals("today", dateWordFor(today, today))
-        assertEquals("tomorrow", dateWordFor(today.plusDays(1), today))
-        assertEquals("25/12", dateWordFor(LocalDate.of(2026, 12, 25), today))
-        assertEquals(50, dayOffset("25/12", today))
+    @Test fun aPickedTimeIsWrittenAsAWordTheParserReads() {
         assertEquals("9:05", timeWordFor(java.time.LocalTime.of(9, 5)))
         assertEquals("21:00", timeWordFor(java.time.LocalTime.of(21, 0)))
-    }
-
-    @Test fun oneDayIsPickedThoughTomorrowIsAFriday() {
-        val thursday = LocalDate.of(2026, 11, 5)
-        val words = listOf("today", "tomorrow", "fri", "next week")
-        assertEquals(2, dayChoice("friday", words, thursday))
-        assertEquals(2, dayChoice("Fri", words, thursday))
-        assertEquals(1, dayChoice("tomorrow", words, thursday))
-        assertEquals(2, dayChoice("venerdì", words, thursday))
-        assertEquals(2, dayChoice("venerdi", words, thursday))
-        // written otherwise: the first that falls on that day
-        assertEquals(1, dayChoice("6/11", words, thursday))
-        assertEquals(1, dayChoice("domani", words, thursday))
-        assertEquals(-1, dayChoice("sat", words, thursday))
-        assertEquals(-1, dayChoice(null, words, thursday))
     }
 
     @Test fun aMentionIsTheFirstNameUnlessSomeoneElseHasIt() {

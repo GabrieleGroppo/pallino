@@ -59,7 +59,7 @@ class ColourAndSizeScreenTest {
         app.store.apply {
             firstName = "Gabriele"
             lastName = "Groppo"
-            selectSpaceScope(UNIVERSITY)
+            space = UNIVERSITY
         }
         ActivityScenario.launch(MainActivity::class.java).use {
             scenario = it

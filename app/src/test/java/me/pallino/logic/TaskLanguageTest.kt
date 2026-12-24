@@ -27,8 +27,6 @@ class TaskLanguageTest {
         assertNull(email.who)
         assertEquals("Email a@b.com about invoice", email.toTask(sid(0)).title)
         assertEquals("anna", TaskParse("Write to a@b.com @anna").who)
-        assertNull(personTokenAtCursor("Write to a@b", 12))
-        assertEquals("an", personTokenAtCursor("Write to @an", 12))
     }
 
     @Test
@@ -106,9 +104,6 @@ class TaskLanguageTest {
         assertNull(TaskParse("Tom & Jerry").projectToken)
         assertNull(TaskParse("Fish &amp; chips").projectToken)
         assertEquals("Book the venue tomorrow &Thesis", p.withProject("Thesis"))
-        assertEquals("cha", projectTokenAtCursor("Book &cha", 9))
-        assertEquals("", projectTokenAtCursor("Book &", 6))
-        assertNull(projectTokenAtCursor("Book &cha now", 13))
         assertEquals("Charity dinner", projectNameFrom("charity-dinner"))
     }
 
@@ -122,9 +117,6 @@ class TaskLanguageTest {
         // without the list, only one word is taken
         assertEquals("Main", TaskParse("Return the books at the main library").locVal)
         assertEquals("Home", TaskParse("Water plants at home", places).locVal)
-        assertEquals("li", placeAtCursor("Return the books at the li", 26))
-        assertNull(placeAtCursor("Return the books", 16))
-        assertEquals("", placeAtCursor("Meet at ", 8))
     }
 
     @Test

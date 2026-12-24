@@ -88,7 +88,7 @@ internal class PoolSample(empty: Boolean = false) {
         TaskCommands(tasks, messages, clock, celebrations), ReadSpokenTasks(ExtractNoteTasks(settings, tasks, null, clock, spaces), clock), scope, saved, clock, dispatcher,
     )
 
-    fun notesModel(messages: Messages, dispatcher: CoroutineDispatcher = Dispatchers.Default) = PoolNotesViewModel(notes, projects, spaces, settings, FakeTodayRepository(today, now), messages, ZoneOffset.UTC, dispatcher)
+    fun notesModel(messages: Messages, dispatcher: CoroutineDispatcher = Dispatchers.Default) = PoolNotesViewModel(notes, projects, settings, FakeTodayRepository(today, now), messages, ZoneOffset.UTC, dispatcher)
 
     fun task(title: String): Task = tasks.tasks.value.single { it.title == title }
 }

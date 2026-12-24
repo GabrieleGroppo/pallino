@@ -63,14 +63,6 @@ data class TaskFilters(
     val any: Boolean get() = this != TaskFilters()
 
     /**
-     * The filters for another space: a project or a person belong to the space they were picked in, so they go back
-     * to any; "no project", you and nobody stay. On All ([toAll]) the projects aren't shown to be picked, so "no
-     * project" goes back to any too, or it would hide tasks with no chip to undo it.
-     */
-    fun forOtherSpace(toAll: Boolean = false): TaskFilters =
-        copy(project = project.takeIf { it == NO_PROJECT && !toAll }, who = who.takeIf { it == null || it == ME || it.isEmpty() })
-
-    /**
      * The filters as they apply where [projects] (ids) and [people] are the ones there: a project or a person that
      * isn't (deleted, renamed, or saved for a space no longer shown) counts as any.
      */

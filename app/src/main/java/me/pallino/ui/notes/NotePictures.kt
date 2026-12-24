@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -32,7 +31,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -105,22 +103,6 @@ internal fun NotePicture(
         }
     }
     if (open && file != null) PictureViewer(file, caption) { open = false }
-}
-
-/** A picture on a card: its thumbnail, cut to a band, so cards stay short and never read the whole picture. */
-@Composable
-internal fun CardPicture(path: String, caption: String, color: Color) {
-    val files = LocalPictureFiles.current
-    val file = remember(files, path) { files?.thumbnail?.invoke(pictureName(path)) }
-    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        AsyncImage(
-            model = file,
-            contentDescription = caption.ifBlank { "Picture" },
-            contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxWidth().heightIn(max = 140.dp).aspectRatio(4f / 3f).clip(RoundedCornerShape(8.dp)).background(color.copy(alpha = 0.06f)),
-        )
-        if (caption.isNotBlank()) Text(caption, color = color.copy(alpha = 0.8f), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-    }
 }
 
 /**

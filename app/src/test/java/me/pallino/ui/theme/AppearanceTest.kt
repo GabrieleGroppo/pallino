@@ -64,15 +64,12 @@ class AppearanceTest {
     fun eachThemeHasItsTypefacesAndNotesFollowItUnlessAnotherIsChosen() {
         Appearance.noteFont = NoteFont.Theme
         Appearance.appTheme = AppTheme.Typewriter
-        assertEquals(QuattroFamily, UiFamily)
         assertEquals(QuattroFamily, DisplayFamily)
         assertEquals(QuattroFamily, NoteFamily)
         Appearance.appTheme = AppTheme.Pallino
-        assertEquals(InterFamily, UiFamily)
         assertEquals(LiterataFamily, DisplayFamily)
         assertEquals(InterFamily, NoteFamily)
         Appearance.appTheme = AppTheme.Dracula
-        assertEquals(InterFamily, UiFamily)
         assertEquals(CodeFamily, DisplayFamily)
         assertEquals(InterFamily, NoteFamily)
         Appearance.noteFont = NoteFont.Literata
@@ -98,14 +95,12 @@ class AppearanceTest {
     }
 
     @Test
-    fun headersAndCardsAreNeutralWithTheSpacesColourOnTheMainButtons() {
+    fun headersAreNeutralWithTheSpacesColourOnTheMainButtons() {
         val s = Space("S", 3)
         assertEquals(Ink.Backdrop, s.header.bg)
         assertEquals(Ink.Text, s.header.fg)
         assertEquals(s.main, s.header.strong)
         assertEquals(Ink.Backdrop, NeutralHeader.bg)
-        assertEquals(Ink.Chip, s.cardBg)
-        assertEquals(Ink.Text, s.onCard)
     }
 
     @Test

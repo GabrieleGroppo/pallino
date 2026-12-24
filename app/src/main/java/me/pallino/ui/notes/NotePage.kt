@@ -37,10 +37,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextRange
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -66,7 +63,6 @@ import me.pallino.logic.notes.FormatCommand
 import me.pallino.logic.notes.LiveMarkdown
 import me.pallino.logic.notes.NoteList
 import me.pallino.logic.notes.PictureLine
-import me.pallino.logic.notes.dayOfNote
 import me.pallino.logic.notes.formatState
 import me.pallino.logic.notes.formatText
 import me.pallino.logic.notes.insertPhotoText
@@ -79,7 +75,6 @@ import me.pallino.logic.notes.withPictureWidth
 import me.pallino.logic.notes.withoutPicture
 import me.pallino.logic.notes.withoutRef
 import me.pallino.ui.AppIcons
-import me.pallino.ui.LocalToday
 import me.pallino.ui.Toaster
 import me.pallino.ui.common.EntryScope
 import me.pallino.ui.common.LocalMessages
@@ -347,13 +342,6 @@ fun NoteDetailScreen(
                     showingTasks = true
                 }),
             )
-            // the note of a day has it over its text, as a page of a diary
-            if (dayOfNote(note.title) != null) {
-                Text(
-                    noteName(note.title, LocalToday.current), color = c.ink, fontSize = 22.sp, lineHeight = 28.sp, fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 10.dp).semantics { heading() },
-                )
-            }
             Column(
                 // the note goes on to the bottom of the screen, under the system's bar
                 Modifier.fillMaxWidth().weight(1f).then(if (writing) Modifier else Modifier.imePadding()).padding(start = 20.dp, end = 20.dp, top = 10.dp),

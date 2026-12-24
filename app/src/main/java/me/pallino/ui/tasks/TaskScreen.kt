@@ -3,7 +3,6 @@ package me.pallino.ui.tasks
 import android.text.format.DateFormat
 import androidx.compose.ui.platform.LocalContext
 import me.pallino.logic.projectSlug
-import me.pallino.ui.notes.noteName
 import me.pallino.ui.pool.PageTop
 import me.pallino.ui.pool.TaskBox
 import me.pallino.ui.pool.TopButton
@@ -55,7 +54,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -68,8 +66,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import me.pallino.data.whoLabel
 import me.pallino.data.Reminder
-import me.pallino.data.NoteId
-import me.pallino.data.Note
 import me.pallino.data.Space
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -89,25 +85,21 @@ import me.pallino.logic.whenLabel
 import me.pallino.logic.prioLabel
 import me.pallino.logic.prioMarks
 import me.pallino.logic.reminderLabel
-import me.pallino.logic.notes.parseBlocks
-import me.pallino.logic.plainText
 import me.pallino.logic.rank
 import kotlin.math.max
-import me.pallino.ui.pool.notesAndTags
 
-/** Overview of one task: its details, its subtasks (with the path up to the top-level task) and its note. */
+/** Overview of one task: its details, its subtasks (with the path up to the top-level task). */
 /** A task's page, with its own [TaskViewModel] while it is open ([EntryScope]). */
 @Composable
 fun TaskRoute(
     factory: ViewModelProvider.Factory,
     taskId: TaskId,
     onBack: () -> Unit,
-    onOpenNote: (NoteId) -> Unit,
     onOpenTask: (TaskId) -> Unit = {},
 ) = EntryScope("task:${taskId.value}") {
     val viewModel: TaskViewModel = viewModel(factory = factory)
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    TaskScreen(state, viewModel::onAction, onBack, onOpenNote, onOpenTask)
+    TaskScreen(state, viewModel::onAction, onBack, onOpenTask)
 }
 
 @Composable
@@ -115,7 +107,6 @@ fun TaskScreen(
     state: TaskUiState,
     onAction: (TaskAction) -> Unit,
     onBack: () -> Unit,
-    onOpenNote: (NoteId) -> Unit,
     onOpenTask: (TaskId) -> Unit = {},
 ) {
     if (state.isLoading) return
@@ -128,8 +119,6 @@ fun TaskScreen(
     val taskId = t.id
     val tasks = state.tasks
     val byId = remember(tasks) { tasks.associateBy { it.id } }
-    val note = state.notes.firstOrNull { it.id == t.noteId }
-    var picking by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf(false) }
     var confirmComplete by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
@@ -234,10 +223,9 @@ fun TaskScreen(
             if (reminders.isNotEmpty()) Detail(AppIcons.Bell, "Reminders", reminders.joinToString(" · ") { reminderLabel(it, today) { time -> clockLabel(time, hours24) } })
             if (t.prio < 4) Detail(AppIcons.FlagFilled, "Priority", prioLabel(t.prio))
             project?.let { Detail(ProjectIcons.of(it), "Project", it.name) }
-            if (t.tags.isNotEmpty() && notesAndTags) Detail(AppIcons.Tag, "Tags", t.tags.joinToString("  ") { "#$it" })
             if (t.who.isNotEmpty()) Detail(AppIcons.Person, "Assigned to", listOfNotNull(whoLabel(t.who), c.people.firstOrNull { it.name == t.who }?.role?.ifBlank { null }).joinToString(" · "))
             if (t.location.isNotEmpty()) Detail(AppIcons.Place, "Location", t.location)
-            // what was written on Add, before AI tidied it (a task from a note keeps its words for Extract)
+            // what was written, before AI tidied it (a task from a note keeps its words for Extract)
             if (t.noteId == null && t.source.isNotBlank() && t.source != t.title) Detail(AppIcons.Sparkle, "Written as", "“${t.source}”")
             if (reasons.isNotEmpty()) Detail(AppIcons.Sparkle, "Why it ranks where it does", reasons.joinToString(" · "))
 
@@ -335,63 +323,6 @@ fun TaskScreen(
                 )
             }
 
-            // the note this task belongs to: the link lives on the task only
-            if (notesAndTags) {
-                Spacer(Modifier.height(12.dp))
-                Row(Modifier.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("Note", color = Ink.Text, fontSize = 17.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                    if (note != null) {
-                        Text(
-                            "Change", color = c.ink, fontSize = 14.sp, fontWeight = FontWeight.Medium,
-                            modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button) { picking = true }.padding(8.dp),
-                        )
-                        Text(
-                            "Remove", color = c.ink, fontSize = 14.sp, fontWeight = FontWeight.Medium,
-                            modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button) { onAction(TaskAction.NoteDetached) }.padding(8.dp),
-                        )
-                    }
-                }
-                if (note != null) {
-                    val nc = state.spaces.firstOrNull { it.id == note.space } ?: c
-                    Row(
-                        Modifier
-                            .padding(top = 2.dp)
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(18.dp))
-                            .background(nc.cardBg)
-                            .clickable(onClickLabel = "Open note") { onOpenNote(note.id) }
-                            .padding(14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        Box(Modifier.size(40.dp).background(Ink.Surface, CircleShape), contentAlignment = Alignment.Center) {
-                            Icon(AppIcons.Link, null, tint = nc.ink, modifier = Modifier.size(20.dp))
-                        }
-                        Column(Modifier.weight(1f)) {
-                            Text(noteName(note.title, LocalToday.current), color = nc.onCard, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                            Text("This task belongs to this note", color = nc.onCard.copy(alpha = 0.85f), fontSize = 13.sp, lineHeight = 18.sp)
-                        }
-                        // the back arrow, pointing forward
-                        Icon(AppIcons.Back, null, tint = nc.onCard, modifier = Modifier.size(18.dp).graphicsLayer { scaleX = -1f })
-                    }
-                } else {
-                    Row(
-                        Modifier
-                            .padding(top = 2.dp)
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(18.dp))
-                            .background(Ink.Chip)
-                            .clickable(role = Role.Button) { picking = true }
-                            .padding(14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        Icon(AppIcons.Link, null, tint = Ink.Text, modifier = Modifier.size(20.dp))
-                        Text("Attach to a note", color = Ink.Text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
-                    }
-                }
-            }
-
             Spacer(Modifier.height(16.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 ActionPill(AppIcons.Check, if (t.done) "Not done" else "Done", Ink.Accent, Ink.OnAccent) { toggleDone() }
@@ -463,18 +394,6 @@ fun TaskScreen(
             onDismiss = { taskPicker = null },
         )
     }
-    if (picking) {
-        NotePicker(
-            notes = state.notes,
-            space = c,
-            current = t.noteId,
-            onPick = { id ->
-                onAction(TaskAction.NotePicked(id))
-                picking = false
-            },
-            onDismiss = { picking = false },
-        )
-    }
     }
 }
 
@@ -488,60 +407,6 @@ fun CompleteParentDialog(t: Task, openSubtasks: Int, onAll: () -> Unit, onOnlyTh
         confirmButton = { TextButton(onClick = onAll) { Text("Complete all") } },
         dismissButton = { TextButton(onClick = onOnlyThis) { Text("Only this") } },
     )
-}
-
-/** The notes of the task's space, to attach the task to one; archived ones only if it is attached to it already. */
-@Composable
-private fun NotePicker(notes: List<Note>, space: Space, current: NoteId?, onPick: (NoteId) -> Unit, onDismiss: () -> Unit) {
-    val c = space
-    val notes = notes.filter { !it.isTemplate && it.space == space.id && (!it.archived || it.id == current) }
-    BackHandler(onBack = onDismiss)
-    Box(Modifier.fillMaxSize()) {
-        Box(
-            Modifier
-                .fillMaxSize()
-                .background(Color(0x7314141B))
-                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onDismiss),
-        )
-        Column(
-            Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
-                .background(Ink.Elevated)
-                .navigationBarsPadding()
-                .padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Box(Modifier.align(Alignment.CenterHorizontally).size(width = 32.dp, height = 4.dp).background(Ink.Handle, RoundedCornerShape(2.dp)))
-            Text("Attach to a note", color = Ink.Text, fontSize = 22.sp, fontWeight = FontWeight.Medium)
-            Text("Notes in ${c.name}", color = Ink.Muted, fontSize = 14.sp)
-            if (notes.isEmpty()) Text("No notes in this space yet.", color = Ink.Text, fontSize = 15.sp, modifier = Modifier.padding(vertical = 16.dp))
-            Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                notes.forEach { n ->
-                    val on = n.id == current
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(if (on) c.container else Ink.Chip)
-                            .clickable(role = Role.RadioButton) { onPick(n.id) }
-                            .padding(14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        Icon(AppIcons.NoteDoc, null, tint = c.ink, modifier = Modifier.size(20.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text(n.title, color = Ink.Text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
-                            val first = parseBlocks(n.body).firstOrNull { it.text.isNotBlank() }?.text?.let(::plainText)
-                            if (first != null) Text(first, color = Ink.Muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-                        if (on) Icon(AppIcons.Check, null, tint = c.ink, modifier = Modifier.size(18.dp))
-                    }
-                }
-            }
-        }
-    }
 }
 
 /** A row that starts an action: "Attach a task as subtask". */

@@ -35,15 +35,3 @@ fun mentionOf(name: String, people: List<String>): String {
     val shared = people.count { personKey(it.trim().substringBefore(' ')) == personKey(first) } > 1
     return word(if (shared || first.isEmpty()) name else first)
 }
-
-/**
- * Who an "@…" being typed may be, [part] being what follows "@" so far: you first ([ME], for "me", "io" or your
- * [firstName]), then the [people] whose name, or a word of it, starts with it. Each with what to write after "@" for
- * them ([mentionOf]).
- */
-fun personSuggestions(part: String, people: List<String>, firstName: String): List<Pair<String, String>> {
-    val key = personKey(part)
-    val you = key.isEmpty() || "me".startsWith(key) || "io".startsWith(key) || (firstName.isNotBlank() && personKey(firstName).startsWith(key))
-    val them = people.filter { name -> personKey(name).startsWith(key) || name.split(' ').any { personKey(it).startsWith(key) } }
-    return listOfNotNull(if (you) ME to "me" else null) + them.map { it to mentionOf(it, people) }
-}

@@ -58,9 +58,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -86,22 +84,10 @@ import me.pallino.logic.prioMarks
 import me.pallino.logic.tasks.statusAt
 import me.pallino.logic.timeline.TimelineItem
 import me.pallino.ui.AppIcons
-import me.pallino.ui.BottomNav
-import me.pallino.ui.NavTab
-import me.pallino.ui.RoundIconButton
-import me.pallino.ui.common.rememberCollapsingHeaderState
 import me.pallino.ui.common.TopOnNewChoice
-import me.pallino.ui.common.collapsible
-import me.pallino.ui.workspace.PathBar
-import me.pallino.ui.theme.WorkspaceInk
-import me.pallino.ui.workspace.Workspace
-import me.pallino.ui.workspace.WorkspaceSection
-import me.pallino.ui.workspace.crumbs
-import me.pallino.ui.workspace.LOOSE_FOLDER
-import me.pallino.ui.spaces.SpaceRail
 import me.pallino.ui.theme.Ink
+import me.pallino.ui.theme.PageHeader
 import me.pallino.ui.theme.container
-import me.pallino.ui.theme.header
 import me.pallino.ui.theme.ink
 import me.pallino.ui.theme.main
 import kotlinx.coroutines.launch
@@ -117,15 +103,15 @@ import androidx.compose.ui.text.style.TextOverflow
 
 /** Timeline ([TimelineViewModel]); the lifecycle boundary. */
 @Composable
-fun TimelineRoute(viewModel: TimelineViewModel, onNav: (NavTab) -> Unit, onOpenTask: (TaskId) -> Unit = {}, workspace: Workspace, beside: PoolBeside? = null) {
+fun TimelineRoute(viewModel: TimelineViewModel, onOpenTask: (TaskId) -> Unit = {}, beside: PoolBeside) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     // the phone's settings may have let Pallino read the calendars, or stopped it, while it was away
     LifecycleResumeEffect(Unit) {
         viewModel.onAction(TimelineAction.Resumed)
         onPauseOrDispose {}
     }
-    if (beside != null) LaunchedEffect(beside.space, beside.projects) { viewModel.onAction(TimelineAction.Narrowed(beside.space, beside.projects)) }
-    TimelineScreen(state, viewModel::onAction, onNav, onOpenTask, workspace, beside)
+    LaunchedEffect(beside.space, beside.projects) { viewModel.onAction(TimelineAction.Narrowed(beside.space, beside.projects)) }
+    TimelineScreen(state, viewModel::onAction, onOpenTask, beside)
 }
 
 /** Width of the times on the left, and of the track the tasks hang on. */
@@ -144,60 +130,38 @@ private val MomentHeight = 40.dp
 private val ShortestBlock = 52.dp
 private val LongestBlock = 220.dp
 
-/** Under the path bar: what is planned, the week, then the day. */
+/** The month with what is planned, the week, then the day. */
 @Composable
 fun TimelineScreen(
     state: TimelineUiState,
     onAction: (TimelineAction) -> Unit,
-    onNav: (NavTab) -> Unit,
     onOpenTask: (TaskId) -> Unit = {},
-    /** The path bar at the top; as Focus, Timeline has no +. */
-    workspace: Workspace,
-    /** The tasks, where it is the page beside them: the month is at the top then, in place of the path, and their line under it. */
-    beside: PoolBeside? = null,
+    /** What is chosen in the tasks, which it is the page beside; their line is under it too. */
+    beside: PoolBeside,
 ) {
     val selectedSpace = state.space
-    val projectName = if (state.inbox) LOOSE_FOLDER else state.project?.name
-    val h = WorkspaceInk.header
+    val h = PageHeader
     val plan = state.plan
     val day = plan.day
     val scroll = rememberScrollState()
     val again = rememberCoroutineScope()
     val days = rememberDayPickerState(day)
-    TopOnNewChoice(Triple(selectedSpace?.id, state.project?.id, state.inbox)) { scroll.scrollTo(0) }
-    val collapsing = rememberCollapsingHeaderState()
+    TopOnNewChoice(selectedSpace?.id to state.project?.id) { scroll.scrollTo(0) }
     val context = LocalContext.current
     val hours = Hours(DateFormat.is24HourFormat(context))
     val toToday = {
         again.launch { days.showDaysOf(state.today) }
         onAction(TimelineAction.DayPicked(state.today))
     }
-    CompositionLocalProvider(LocalHours provides hours) { Box(Modifier.fillMaxSize().background(WorkspaceInk.Page)) {
-        Column(Modifier.fillMaxSize().nestedScroll(collapsing.connection)) {
+    CompositionLocalProvider(LocalHours provides hours) {
+        Column(Modifier.fillMaxSize().background(Ink.Surface)) {
             val planned = plan.plannedMinutes.takeIf { it > 0 }?.let { "${durationLabel(it)} planned" }.orEmpty()
-            if (beside == null) PathBar(workspace, crumbs(WorkspaceSection.Timeline, selectedSpace, state.project, state.inbox)) else MonthBar(day, planned, toToday, beside)
-            // what is planned and the eye go up as the day scrolls; the week stays
-            val eye = selectedSpace != null || state.showingAll
-            if (beside == null && (planned.isNotEmpty() || eye)) Row(
-                Modifier.collapsible(collapsing).fillMaxWidth().heightIn(min = 52.dp).padding(start = 20.dp, end = 16.dp, top = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                if (planned.isNotEmpty()) Icon(AppIcons.Hourglass, null, tint = WorkspaceInk.TimelineFolder, modifier = Modifier.size(18.dp))
-                Text(planned, color = Ink.Muted, fontSize = 15.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
-                if (eye) RoundIconButton(
-                    AppIcons.Eye, if (state.showingAll) "Restore menu selection" else "Show all spaces on Timeline",
-                    onClick = { onAction(TimelineAction.ShowAll(!state.showingAll)) },
-                    modifier = Modifier.semantics { selected = state.showingAll },
-                    size = 40.dp, iconSize = 22.dp, background = if (state.showingAll) h.strong else Color.Transparent,
-                    tint = if (state.showingAll) h.onStrong else h.fg,
-                )
-            }
+            MonthBar(day, planned, toToday, beside)
             Column(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 8.dp)) {
                 // the week of the day shown, and the month under its handle
                 DayPicker(days, day, state.today, state::openOn, h) { onAction(TimelineAction.DayPicked(it)) }
             }
-            Box(Modifier.fillMaxWidth().height(1.dp).background(WorkspaceInk.Line))
+            Box(Modifier.fillMaxWidth().height(1.dp).background(Ink.Line))
 
             Column(
                 Modifier
@@ -208,7 +172,7 @@ fun TimelineScreen(
             ) {
                 fun space(t: Task) = state.spaces[t.space] ?: Space("", 7, id = t.space)
                 if (plan.isEmpty) {
-                    val place = projectName ?: selectedSpace?.name
+                    val place = state.project?.name ?: selectedSpace?.name
                     val nothing = if (place == null) "Nothing to do on this day." else "Nothing to do in $place on this day."
                     // With other blocks or events below, there is nothing to explain.
                     val alone = plan.timed.isEmpty() && plan.allDay.isEmpty()
@@ -223,7 +187,7 @@ fun TimelineScreen(
                     plan.allDay.forEach { e -> AllDayRow(e, day, state) { openEvent(context, e) } }
                 }
                 if (plan.anytime.isNotEmpty()) {
-                    var expanded by rememberSaveable(day, selectedSpace?.id, state.project?.id, state.inbox) { mutableStateOf(false) }
+                    var expanded by rememberSaveable(day, selectedSpace?.id, state.project?.id) { mutableStateOf(false) }
                     SectionTitle("Anytime", left = plan.anytime.count { !it.done }, expanded = expanded) { expanded = !expanded }
                     if (expanded) plan.anytime.forEach { t ->
                         AnytimeRow(t, space(t), state, onOpen = { onOpenTask(t.id) }) { onAction(TimelineAction.Toggled(t.id)) }
@@ -254,26 +218,8 @@ fun TimelineScreen(
                     )
                 }
             }
-
-            if (beside == null) Box(Modifier.fillMaxWidth().height(1.dp).background(WorkspaceInk.Line))
-            if (beside == null) BottomNav(
-                preferences = state.navigation,
-                selected = NavTab.Timeline,
-                activeBg = selectedSpace?.container ?: Ink.NeutralContainer,
-                activeFg = selectedSpace?.ink ?: Ink.Text,
-                onSelect = onNav,
-                modifier = Modifier.fillMaxWidth(),
-                // to the top, and from there to today, also from a week or a month where its circle isn't in sight
-                onAgain = {
-                    if (scroll.canScrollBackward) again.launch { collapsing.show(); scroll.animateScrollTo(0) }
-                    else toToday()
-                },
-            )
         }
-        if (state.spaceDots) {
-            SpaceRail(state.spaces.values.toList(), selectedSpace?.id, { onAction(TimelineAction.SpacePicked(it)) }, Modifier.align(Alignment.CenterEnd))
-        }
-    } }
+    }
 }
 
 private val month = DateTimeFormatter.ofPattern("LLLL yyyy", Locale.ENGLISH)

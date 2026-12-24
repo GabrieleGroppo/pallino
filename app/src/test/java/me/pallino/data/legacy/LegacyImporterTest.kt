@@ -3,7 +3,6 @@ package me.pallino.data.legacy
 import me.pallino.data.editor
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
-import me.pallino.data.DataEditor
 import me.pallino.data.Backup
 import me.pallino.data.HabitProgress
 import me.pallino.data.ME
@@ -125,7 +124,6 @@ class LegacyImporterTest {
         // the preferences that named a space by position name it by id
         assertEquals("Ada", s.firstName)
         assertEquals(rotaract.id, s.space)
-        assertNull(s.overviewSpace) // Tasks' then: Notes had its own
         assertNull(s.settingsSnapshot()["spaceOpening"]) // the space schedules (Labs) are gone
         // the trash comes too, and putting it back puts the step back under its parent, in Rotaract
         val entry = s.trash.single()

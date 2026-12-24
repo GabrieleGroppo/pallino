@@ -10,7 +10,7 @@ import me.pallino.logic.add.formatTime
 import java.time.Duration
 import java.time.LocalDateTime
 
-/** Android's existing Add API over one shared reading of the text. */
+/** What a task written in words says, over the reading of the text shared with the web. */
 class TaskParse(
     src: String,
     /** Places known by name, which the shared reading takes: Pallino keeps none, its shared cases have some. */
@@ -29,18 +29,12 @@ class TaskParse(
     val dateSet = parsed.dateSet
     val dateWord = parsed.dateWord
     val time = parsed.time
-    val dateVal = parsed.dateVal
     val prio = parsed.prio
-    val prioVal = parsed.prioVal
     val projectToken = parsed.projectToken
     val tags = parsed.tags
-    val tagsWritten = parsed.tagsWritten
-    val tagVal = parsed.tagVal
     val who = parsed.who
-    val whoVal = parsed.whoVal
     val deadlineSet = parsed.deadlineSet
     val deadlineWord = parsed.deadlineWord
-    val deadlineVal = parsed.deadlineVal
     val deadlineAt = parsed.deadlineAt
     val location = parsed.location
     val locVal = parsed.locVal
@@ -56,8 +50,6 @@ class TaskParse(
     fun withDeadline(day: String?, time: String? = null) = parsed.withDeadline(day, time)
     fun withReminder(token: String?) = parsed.withReminder(token)
     fun withRepeat(phrase: String?) = parsed.withRepeat(phrase)
-    fun withTag(tag: String) = parsed.withTag(tag)
-    fun withoutTag(tag: String) = parsed.withoutTag(tag)
     fun withPerson(mention: String?) = parsed.withPerson(mention)
     fun withPlace(place: String?) = parsed.withPlace(place)
 

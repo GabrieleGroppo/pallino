@@ -52,9 +52,6 @@ fun speechChoices(phone: List<Locale>, offline: List<String> = emptyList(), onli
     return out.distinct()
 }
 
-/** The languages that can be picked for dictation, in order, as language codes ("en", "it"). */
-fun speechLanguages(choices: List<SpeechChoice>): List<String> = choices.map { it.language }.distinct()
-
 /** The languages dictation can be in, as codes: the phone's, then English and Italian (Pallino reads both). */
 fun dictationLanguages(phone: List<Locale>): List<String> =
     (phone.map { it.language }.filter { it.isNotEmpty() } + listOf("en", "it")).distinct()

@@ -22,10 +22,4 @@ object ProjectIcons {
 
     /** [project]'s icon; the folder without a project too. */
     fun of(project: Project?): ImageVector = of(project?.icon)
-
-    /** The icon to draw on a folder: the plain folder every project starts with would be one inside another. */
-    fun onFolder(key: String?): ImageVector? = of(key).takeIf { it != AppIcons.Folder }
-
-    /** Whether [key] has an icon of its own. */
-    fun knows(key: String): Boolean = key in byKey
 }

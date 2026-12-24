@@ -95,8 +95,6 @@ class TaskFiltersTest {
         assertEquals(listOf(tid(2), tid(4)), matching(all.copy(status = TaskStatus.Todo)))
         assertEquals(listOf(tid(1), tid(2), tid(3), tid(4)), matching(TaskFilters()))
         assertTrue(TaskFilters(status = TaskStatus.Todo).any)
-        // not tied to a space
-        assertEquals(TaskFilters(status = TaskStatus.InProgress), TaskFilters(status = TaskStatus.InProgress).forOtherSpace())
     }
 
     @Test
@@ -104,20 +102,6 @@ class TaskFiltersTest {
         assertEquals(listOf(tid(2), tid(3), tid(6)), ids(TaskFilters(project = NO_PROJECT, who = "", hideDone = true)))
         assertEquals(listOf(tid(2)), ids(TaskFilters(project = NO_PROJECT, day = DayFilter.Overdue)))
         assertEquals(listOf(tid(1), tid(2), tid(3), tid(4), tid(6)), ids(TaskFilters(hideDone = true)))
-    }
-
-    @Test
-    fun aProjectOrAPersonStayInTheirSpace() {
-        val f = TaskFilters(project = "thesis", who = "Luca", prio = 1, day = DayFilter.Today, hideDone = true)
-        assertEquals(TaskFilters(prio = 1, day = DayFilter.Today, hideDone = true), f.forOtherSpace())
-        val g = TaskFilters(project = NO_PROJECT, who = "")
-        assertEquals(g, g.forOtherSpace())
-        assertEquals(TaskFilters(who = ME), TaskFilters(who = ME).forOtherSpace())
-    }
-
-    @Test
-    fun noProjectGoesBackToAnyOnAllWhereNoProjectCanBePicked() {
-        assertEquals(TaskFilters(who = ""), TaskFilters(project = NO_PROJECT, who = "").forOtherSpace(toAll = true))
     }
 
     @Test
