@@ -341,7 +341,7 @@
 		}
 		/* while something is being written, the keyboard has the bottom */
 		:global(.frame:has(main input:not([type='checkbox']):focus, main textarea:focus) > .bottom),
-		:global(.frame:has(main input:not([type='checkbox']):focus, main textarea:focus) .new) {
+		:global(.frame:has(main input:not([type='checkbox']):focus, main textarea:focus) .round-new) {
 			display: none;
 		}
 		.banner {

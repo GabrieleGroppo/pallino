@@ -222,6 +222,7 @@
 	/* they share the width there is, down to what a card can be read in: then the board scrolls */
 	.column {
 		flex: 1 0 224px;
+		min-width: 224px;
 		max-width: 440px;
 		min-height: 0;
 		display: flex;

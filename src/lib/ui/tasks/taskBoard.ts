@@ -87,6 +87,8 @@ function columnsOf(input: BoardInputs, present: Map<string, unknown>): Column[] 
 			return [1, 2, 3, 4].map((p) => column(`!${p}`, prioName(p), prioMarks(p), (t) => ({ ...t, prio: p })));
 		case 'day': {
 			const nextWeek = mondayOf(today) + 7;
+			// a Monday, always
+			const from = (day: LocalDate) => `from ${dateLabel(day).replace(/^\S+ /, '')}`;
 			const on = (key: string, label: string, day: LocalDate | null, sub = '') =>
 				column(key, label, day == null ? '' : plainDayWord(day, today), (t) => (day == null && t.recurrence ? null : plannedOn(t, day, today)), sub);
 			const all = [
@@ -94,8 +96,8 @@ function columnsOf(input: BoardInputs, present: Map<string, unknown>): Column[] 
 				on('today', 'Today', today, dateLabel(today)),
 				on('tomorrow', 'Tomorrow', today + 1, dateLabel(today + 1)),
 				column('thisWeek', 'This week', null, null),
-				on('nextWeek', 'Next week', nextWeek > today + 1 ? nextWeek : nextWeek + 1, `from ${dateLabel(nextWeek)}`),
-				on('later', 'Later', nextWeek + 7, `from ${dateLabel(nextWeek + 7)}`),
+				on('nextWeek', 'Next week', nextWeek > today + 1 ? nextWeek : nextWeek + 1, from(nextWeek)),
+				on('later', 'Later', nextWeek + 7, from(nextWeek + 7)),
 				on('noDate', 'No date', null)
 			];
 			// nothing can be put in the past, or on one of several days: a column only when something is there

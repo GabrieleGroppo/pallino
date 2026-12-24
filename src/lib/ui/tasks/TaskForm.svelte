@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onDestroy } from 'svelte';
+	import { onDestroy, untrack } from 'svelte';
 	import type { NoteId, ProjectId, SpaceId, TaskId } from '$lib/data/ids';
 	import type { NoteHeader } from '$lib/data/notes/Note';
 	import { personKey } from '$lib/data/spaces/Space';
@@ -30,7 +30,12 @@
 	const { app, vm, tasks, toast } = shell();
 	// svelte-ignore state_referenced_locally (a form is of one task: another one is another form)
 	const edit = new TaskEdit(app, vm, toast, t.id);
-	$effect.pre(() => edit.show(t));
+	$effect.pre(() => {
+		// its project's name and its person's are of the pool, its day is said from today
+		void [vm.pool, vm.today];
+		const now = t;
+		untrack(() => edit.show(now));
+	});
 	onDestroy(() => void edit.keepLine());
 
 	const pool = $derived(vm.pool);

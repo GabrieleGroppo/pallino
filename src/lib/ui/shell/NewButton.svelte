@@ -8,12 +8,12 @@
 	const { line, newNote } = shell();
 </script>
 
-<button class="new" class:note={section === 'notes'} aria-label={section === 'notes' ? 'New note' : 'New task'} onclick={() => (section === 'notes' ? newNote() : line.open())}>
+<button class="round-new" class:note={section === 'notes'} aria-label={section === 'notes' ? 'New note' : 'New task'} onclick={() => (section === 'notes' ? newNote() : line.open())}>
 	<Icon name="plus" size={25} strokeWidth={2.3} />
 </button>
 
 <style>
-	.new {
+	.round-new {
 		position: absolute;
 		right: 16px;
 		bottom: 16px;

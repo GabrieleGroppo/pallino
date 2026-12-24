@@ -157,13 +157,13 @@
 	.chips {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 7px;
+		gap: 6px;
 		outline: none;
 	}
 	.chip,
 	.picker {
 		height: 34px;
-		padding: 0 13px 0 11px;
+		padding: 0 11px 0 9px;
 		border: 0;
 		border-radius: 999px;
 		background: var(--chip);
@@ -172,7 +172,7 @@
 		font-weight: 500;
 		display: flex;
 		align-items: center;
-		gap: 7px;
+		gap: 6px;
 		flex: none;
 		white-space: nowrap;
 	}
@@ -203,19 +203,10 @@
 		font-size: 14px;
 	}
 	@media (max-width: 860px) {
-		.chips {
-			flex-wrap: nowrap;
-			overflow-x: auto;
-			scrollbar-width: none;
-			margin: 0 -20px;
-			padding: 3px 20px;
-			overscroll-behavior-x: contain;
-		}
 		.chip,
 		.picker {
-			height: 42px;
-			padding: 0 16px 0 13px;
-			font-size: 15px;
+			height: 38px;
+			padding: 0 14px 0 11px;
 		}
 	}
 </style>
