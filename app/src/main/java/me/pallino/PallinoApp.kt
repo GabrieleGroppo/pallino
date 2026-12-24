@@ -4,7 +4,6 @@ import me.pallino.data.calendar.local.PhoneCalendarRepository
 import me.pallino.data.capture.local.FileCaptureDraftRepository
 import me.pallino.data.notes.local.FileNoteCursorRepository
 import me.pallino.data.notes.local.FileNoteModeRepository
-import me.pallino.data.spaces.local.FileFoldedSpacesRepository
 import me.pallino.background.AttachmentCleanupWorker
 import me.pallino.background.OldWorkers
 import me.pallino.data.attachments.local.LocalAttachmentRepository
@@ -120,7 +119,6 @@ open class PallinoApp : Application(), androidx.work.Configuration.Provider {
         AppContainer(data, account, models, ai, CheckedAiKeyRepository(aiVaults, aiApis), contentSync = contentSync, sharing = sharing, noteVersions = versions, scheduler = syncScheduler, push = push, network = NetworkMonitor(this).changes(), drafts = FileCaptureDraftRepository(File(noBackupFilesDir, "add-draft.json")),
             noteCursors = FileNoteCursorRepository(File(noBackupFilesDir, "note-cursors.json")),
             noteModes = FileNoteModeRepository(File(noBackupFilesDir, "note-modes.json")),
-            foldedSpaces = FileFoldedSpacesRepository(File(noBackupFilesDir, "menu-folded-spaces.json")),
             attachments = attachments, blobs = blobs, blobScheduler = blobScheduler, keys = keys,
             calendars = PhoneCalendarRepository(this)).also { c ->
             // before any work is queued again: what was queued under the old package's names

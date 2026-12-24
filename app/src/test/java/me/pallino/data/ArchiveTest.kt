@@ -2,7 +2,6 @@ package me.pallino.data
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
-import me.pallino.logic.mergeNotes
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -52,14 +51,5 @@ class ArchiveTest {
     fun aNoteFromAnOlderBackupIsntArchived() {
         val old = JSONObject("{\"id\":\"n-1\",\"space\":0,\"title\":\"Old\",\"body\":\"text\",\"pinned\":true,\"tags\":[],\"projectId\":null}")
         assertFalse(Backup.noteFrom(old).archived)
-    }
-
-    @Test
-    fun aMergedNoteStaysWhereTheKeptOneIs() {
-        val s = demoStore()
-        val menu = s.note(NOTE_DINNER)!!
-        val ideas = s.note(NOTE_DINNER_IDEAS)!!.copy(archived = true)
-        assertFalse(mergeNotes(menu, ideas).archived)
-        assertTrue(mergeNotes(ideas, menu).archived)
     }
 }

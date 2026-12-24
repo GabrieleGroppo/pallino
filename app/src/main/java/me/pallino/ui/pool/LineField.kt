@@ -25,32 +25,29 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.sp
 import me.pallino.data.settings.DayParts
-import me.pallino.logic.add.TaskMark
 import me.pallino.logic.pool.PoolLine
 import me.pallino.ui.LocalClock
 import me.pallino.ui.capture.taskTextMarks
 import me.pallino.ui.theme.Ink
 import java.time.LocalDateTime
 
-/** A task written as one line, what is read in it coloured as it is typed. Enter is [onDone]. */
+/** A task written as one line, what is read in it coloured as it is typed. Enter, which the keyboard shows as [enter], is [onEnter]. */
 @Composable
 internal fun LineField(
-    value: TextFieldValue, onChange: (TextFieldValue) -> Unit, onDone: () -> Unit, label: String, hint: String, dayParts: DayParts,
-    modifier: Modifier = Modifier, size: TextUnit = 17.sp, maxLines: Int = 4,
-    /** Of what is written only the project counts. */
-    isNote: Boolean = false,
+    value: TextFieldValue, onChange: (TextFieldValue) -> Unit, onEnter: () -> Unit, label: String, hint: String, dayParts: DayParts,
+    modifier: Modifier = Modifier, size: TextUnit = 17.sp, maxLines: Int = 4, enter: ImeAction = ImeAction.Done,
 ) {
     val clock = LocalClock.current
     val ink = Ink.Text
-    val marks = remember(value.text, dayParts, ink, isNote) {
-        taskTextMarks(PoolLine(value.text, LocalDateTime.now(clock), dayParts).marks.filter { (mark) -> !isNote || mark == TaskMark.Tag || mark == TaskMark.Project }, ink)
+    val marks = remember(value.text, dayParts, ink) {
+        taskTextMarks(PoolLine(value.text, LocalDateTime.now(clock), dayParts).marks, ink)
     }
     BasicTextField(
         value, onChange, modifier.semantics { contentDescription = label },
         textStyle = TextStyle(color = ink, fontSize = size, lineHeight = size * 1.4f),
         cursorBrush = SolidColor(ink), maxLines = maxLines,
-        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
-        keyboardActions = KeyboardActions(onDone = { onDone() }),
+        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = enter),
+        keyboardActions = KeyboardActions { onEnter() },
         visualTransformation = remember(marks) {
             VisualTransformation { t ->
                 val spans = marks.filter { it.range.last < t.length }.map { m -> AnnotatedString.Range(SpanStyle(color = m.colour, background = m.background), m.range.first, m.range.last + 1) }

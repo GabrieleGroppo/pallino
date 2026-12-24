@@ -78,7 +78,6 @@ import me.pallino.ui.sharing.InviteDialog
 import me.pallino.data.qualifiedProjectName
 import me.pallino.ui.*
 import me.pallino.ui.common.EntryScope
-import me.pallino.ui.common.HoldPageGestures
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -86,7 +85,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import kotlinx.coroutines.launch
 import me.pallino.logic.spaceGuide
-import me.pallino.ui.pool.notesAndTags
 
 /** The index that opens [SpaceScreen] on a new space, not created until its Create button. */
 
@@ -111,7 +109,6 @@ fun SpaceScreen(state: SpaceUiState, viewModel: SpaceViewModel, onBack: () -> Un
     val index = state.space?.id ?: NEW_SPACE
     // a new space is a draft until Create: leaving the page without it makes nothing
     val isNew = state.isNew
-    HoldPageGestures(isNew)
     val space = state.space
     val scope = rememberCoroutineScope()
     fun act(action: SpaceAction) = viewModel.onAction(action)
@@ -235,7 +232,7 @@ fun SpaceScreen(state: SpaceUiState, viewModel: SpaceViewModel, onBack: () -> Un
                     Text("A new space: name it, pick its colour, then Create.", color = Ink.Muted, fontSize = 14.sp)
                 } else {
                     Text(
-                        "$tasks open tasks" + (if (notesAndTags) " · $notes " + (if (notes == 1) "note" else "notes") else "") + " · ${projects.size} " + (if (projects.size == 1) "project" else "projects"),
+                        "$tasks open tasks" + " · ${projects.size} " + (if (projects.size == 1) "project" else "projects"),
                         color = Ink.Muted, fontSize = 14.sp,
                     )
                 }
@@ -262,30 +259,24 @@ fun SpaceScreen(state: SpaceUiState, viewModel: SpaceViewModel, onBack: () -> Un
             }
             SectionTitle("Colour and shape")
             FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Palettes.forEachIndexed { i, p ->
+                Palettes.indices.forEach { i ->
                     val on = space.palette == i
                     val other = state.paletteUsedBy(i)
                     Box(
                         Modifier
                             .size(48.dp)
                             .clip(CircleShape)
-                            .clickable(enabled = canEdit, role = Role.RadioButton) { act(SpaceAction.PaletteChanged(i)) }
+                            .clickable(enabled = canEdit && other == null, role = Role.RadioButton) { act(SpaceAction.PaletteChanged(i)) }
                             .semantics {
                                 contentDescription = "Colour ${i + 1}" + if (on) ", selected" else if (other != null) ", ${other.name} has it" else ""
                             },
                         contentAlignment = Alignment.Center,
                     ) {
                         // each colour with its shape: how the space is told on every page
-                        SpaceMark(space.copy(palette = i), 36.dp, Modifier.alpha(if (on || other == null) 1f else 0.25f))
-                        if (on) Icon(AppIcons.CheckBold, null, tint = Color.White, modifier = Modifier.size(18.dp))
+                        SpaceMark(space.copy(palette = i), 36.dp, Modifier.alpha(if (on || other == null) 1f else 0.25f), checked = on)
                     }
                 }
             }
-            // two that were the same already, or came so with an account or a backup
-            state.paletteUsedBy(space.palette)?.takeIf { canEdit }?.let {
-                Text("${it.name} has the same: choose another to tell them apart.", color = Ink.Muted, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.padding(horizontal = 4.dp))
-            }
-
             Spacer(Modifier.height(8.dp))
             SectionTitle("Prompt")
             Text(
@@ -336,7 +327,7 @@ fun SpaceScreen(state: SpaceUiState, viewModel: SpaceViewModel, onBack: () -> Un
                 }
             }
             Text(
-                "Focus reads the prompt on the phone, by matching words; Tidy gives it to the AI as written.",
+                "Focus reads the prompt on the phone, by matching words.",
                 color = Ink.Faint, fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.padding(horizontal = 4.dp),
             )
 
@@ -352,12 +343,10 @@ fun SpaceScreen(state: SpaceUiState, viewModel: SpaceViewModel, onBack: () -> Un
             Spacer(Modifier.height(8.dp))
             SectionTitle("Projects")
             if (projects.isEmpty()) {
-                Text((if (notesAndTags) "Group tasks and notes of this space." else "Group the tasks of this space: # calls one up.") + " A project has no subprojects.", color = Ink.Muted, fontSize = 14.sp, modifier = Modifier.padding(horizontal = 4.dp))
+                Text("Group the tasks of this space: # calls one up. A project has no subprojects.", color = Ink.Muted, fontSize = 14.sp, modifier = Modifier.padding(horizontal = 4.dp))
             }
             projects.forEach { row ->
                 val p = row.project
-                val pt = row.openTasks
-                val pn = row.notes
                 Row(
                     Modifier
                         .fillMaxWidth()
@@ -373,7 +362,7 @@ fun SpaceScreen(state: SpaceUiState, viewModel: SpaceViewModel, onBack: () -> Un
                     }
                     Column(Modifier.weight(1f)) {
                         Text(p.name, color = Ink.Text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
-                        Text("$pt open tasks" + if (notesAndTags) " · $pn " + (if (pn == 1) "note" else "notes") else "", color = Ink.Muted, fontSize = 13.sp)
+                        Text("${row.openTasks} open tasks", color = Ink.Muted, fontSize = 13.sp)
                     }
                     RoundIconButton(AppIcons.Trash, "Delete project ${p.name}", { removing = p }, background = Color.Transparent, tint = Ink.Muted)
                 }

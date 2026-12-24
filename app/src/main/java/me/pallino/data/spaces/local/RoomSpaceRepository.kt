@@ -1,6 +1,6 @@
 package me.pallino.data.spaces.local
 
-import me.pallino.data.DataEditor
+import me.pallino.data.spaces.withDistinctPalettes
 import me.pallino.data.local.RoomStore
 import me.pallino.data.RemovedPerson
 import me.pallino.data.Space
@@ -12,8 +12,8 @@ import kotlinx.coroutines.flow.Flow
 
 /** [SpaceRepository] on the spaces the [RoomStore] keeps. */
 class RoomSpaceRepository(private val data: RoomStore) : SpaceRepository {
-    override fun observeSpaces(): Flow<List<Space>> = data.observe { spaces.toList() }
-    override suspend fun getSpaces(): List<Space> = data.get { spaces.toList() }
+    override fun observeSpaces(): Flow<List<Space>> = data.observe { spaces.withDistinctPalettes() }
+    override suspend fun getSpaces(): List<Space> = data.get { spaces.withDistinctPalettes() }
     // counted in the same transaction as the add, so two at once can't make a sixth
     override suspend fun add(name: String, palette: Int) = data.edit {
         if (spaces.size >= MAX_SPACES) AddSpaceResult.Full else AddSpaceResult.Added(addSpace(name, palette))

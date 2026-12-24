@@ -117,14 +117,11 @@ data class Task(
     val habit: HabitProgress = HabitProgress(),
     /**
      * The words it was made from, as they were then: of its note, when it was extracted (extracting the note again
-     * leaves the task as it is while those words are still there); as written on Add, when AI tidied it (shown on
-     * its page). Empty otherwise, or for one extracted before Pallino kept them.
+     * leaves the task as it is while those words are still there); as written, when an earlier version's AI
+     * tidied it (shown on its page). Empty otherwise, or for one extracted before Pallino kept them.
      */
     val source: String = "",
 )
-
-/** A task and its subtasks; subtasks can't have their own. */
-const val MAX_TASK_LEVELS = 2
 
 /** The longest a task can take ([Task.duration]), in minutes: a day. Longer is no block of a day. */
 const val MAX_DURATION_MINUTES = me.pallino.data.tasks.MAX_DURATION_MINUTES
@@ -239,4 +236,3 @@ interface Persistence {
         // nothing to keep it in: the trash lives in memory only
     }
 }
-

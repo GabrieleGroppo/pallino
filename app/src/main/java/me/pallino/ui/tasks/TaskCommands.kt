@@ -15,7 +15,7 @@ import java.time.LocalDateTime
 import java.time.temporal.ChronoUnit
 
 /**
- * What ticking, snoozing and rescheduling a task do wherever tasks are listed (Tasks, a task's page, Focus), with
+ * What ticking, snoozing and rescheduling a task do wherever tasks are listed (the pool, a task's page), with
  * their toasts and Undo. Used by those screens' ViewModels.
  */
 class TaskCommands(

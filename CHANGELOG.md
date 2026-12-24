@@ -25,9 +25,14 @@ Tests, docs, refactors and CI get no line.
 - Notes are simpler, as CommonMark with to-do boxes. Tables, formulas, Mermaid diagrams, callouts, underline, highlight
   and strikethrough are no longer drawn: what is written stays in the note as it is, and the web still draws it. `_x_` is
   italic, as everywhere else, where it was underline.
-- Gone from a note's menu: Merge, Rename, Save as template, Add to Home and the export of a single note as `.pallino`.
-  Templates saved, and the export of every note and of the backups, stay where they were.
-- A note has no more Edit and Preview: it is written where it is read. The lock keeps it from being changed.
+- Gone from a note's menu: Merge, Rename, Add to Home and the export of a single note as `.pallino`. The export of every
+  note and of the backups stays where it was.
+- The archive and the templates of the notes are gone for now, with their pages, Archive and Save as template. The notes
+  archived and the templates saved stay as they are, on the phone, in the backups and on Pallino Cloud: they are not among
+  the other notes, but looking for their words finds them, and one archived can be taken out from its menu.
+- A note has no more Edit and Preview. The lock prevents typing while keeping the same layout and scroll position.
+- Make task links tasks to the note and leaves the selected lines intact. Existing task blocks still work.
+  Copying a block now pastes a plain checklist item.
 - The page to add a task or a note is gone, and with it the dots of the spaces, the quick toggles and the AI that tidied
   tasks as they were saved. A draft left there is now a note.
 - The Pomodoro is gone, with its page, its notifications and the lengths of its focus and break. Tasks and notes stay as
@@ -36,29 +41,39 @@ Tests, docs, refactors and CI get no line.
   `&thesis`, which still works. It is only for projects: tags are no longer shown nor written. Projects, tags and notes
   saved stay as they are.
 - The app opens on one list with every task, in place of Home, Tasks and Search, and the bottom bar is gone, with the path
-  at the top of the other pages. The archive and the templates are opened from Profile.
+  at the top of the other pages.
 
 ### Added
 
-- One line at the bottom writes a task, finds the ones there are already and opens a project or a space. While you write it
-  says what the task will be and where it goes, and proposes days, people and projects to tap.
+- The + on the page of the tasks opens a sheet over the keyboard to write one, with chips for all it can have: date, time,
+  priority, project, person, reminder, deadline, duration and repeat. A tap opens a small menu on the chip, with the
+  keyboard still up, so no sign has to be known; a chip then says what is chosen. The arrow adds the task and the sheet
+  stays for another. The New task shortcut and widget open it too.
+- Speak your tasks, with the dots beside the line of the tasks and of Timeline: say all you have to do in one go, and the AI chosen in Profile
+  finds each task with its day, time, priority, project and person. You see them before they are added, leave out the
+  wrong ones or say more. With AI off, or when it can't be reached, they are read by the rules, one to a sentence.
+- What is written on the line at the bottom is looked for, and its + opens that sheet with the words in it. Enter, a lens on
+  the keyboard, makes no task: it puts the keyboard away and leaves what was found.
+- The + on the page of the notes opens a new one on the whole screen to write in. Left empty, it is not kept.
+- What is written on the line at the bottom is looked for among tasks and notes: a button goes to the ones on the other page.
+- One line at the bottom finds the tasks there are already, opens a project or a space, and starts a new task. While you
+  write it says what the task will be and where it goes, and proposes the projects or people a "#" or "@" may be.
 - The list of tasks is divided by day, project, priority or person, as you choose, and stays so. By project, the ones with
   most to do come first, and a tap on the name of one shows only its tasks.
 - Filters, at the right of the chips over the tasks and the notes, opens from the bottom: tasks by when they are, priority,
   status and person, notes by what is to do in them. Keep the ones you use often under a name: they are at the top of the
   same sheet, where holding one renames or deletes it. The filters you had kept for the notes are there.
 - The spaces are behind the round button beside the line: hold it, slide to one and let go, or tap it twice to be back in
-  all of them. With the cursor on the line they are in a row over it. The list then has only the tasks of that space.
+  all of them. The list then has only the tasks of that space.
 - Timeline is at the left of the tasks, with a swipe to the right, over the same line. The space or project you choose
   counts in both: in Timeline the other timed tasks stay faint.
 - Timeline and Focus have the rows of the list: the box in the shape of its space, on the line of the day in Timeline, the
   project after its `#`, and the hours as the phone shows them.
 - Your notes are at the right of the tasks, with a swipe to the left, the last written first. There the line at the bottom
-  writes a note and looks for words in all their text, with the same space and project as the tasks.
+  looks for words in all their text, with the same space and project as the tasks.
 - Tasks, Timeline and Notes each have their icon at the top, and while you swipe the three of them show for a moment over
   the line, with the one you are on.
-- Today opens the note of the day, as a page of a diary. The notes can be narrowed to the diary, to those with something to
-  do, or to a project.
+- The notes can be narrowed to a project, from the top of their page.
 - A note can be in more than one project: tap them at its top.
 - Order the lists, in a note's menu, has each of its lists to be dragged in order, ticked, and cleared of its ticks.
 - Your initials open your tasks in numbers, how much is done in each space, and the way to spaces, people, Profile,
@@ -67,7 +82,8 @@ Tests, docs, refactors and CI get no line.
 - A list pasted on the line is a task for each of its lines.
 - Dates can be written with the month's name, before or after the day: `5 gennaio`, `January 5th`; hours as `at 18`.
 - A task opens over the list as the line it could be written in, to change by writing, with its day, person and
-  priority a tap away; its space is in Details. A task in a note opens the same way, and can be taken off the note there.
+  priority a tap away. Its space is in Details. Open note takes you to its linked note.
+- The number at the top of a note counts open tasks. Tap it to see all linked tasks, add one, tick it, edit it or unlink it.
 - Pictures in a note can be made narrower, as on the web: tap one while you write and drag a handle on its side, or use
   the bar that takes the place of the formatting one, with its width, its caption, the whole screen and Delete (with
   Undo). The width is the same on the web and in print.
@@ -83,10 +99,12 @@ Tests, docs, refactors and CI get no line.
 - A swipe to the left on a task no longer snoozes it, unless you had chosen what it does: it goes to the notes. Swipe left
   in Profile turns it on again.
 - With the keyboard open a swipe no longer changes page.
+- Anytime starts collapsed in Timeline so scheduled tasks stay visible. Tap the heading to show or hide unscheduled tasks.
+- Spaces and people has more room for the list. The shortcut to the task search bar is gone from this settings page.
 - Spaces and projects are shown by their icon alone, without the drawing of a folder around it. In Spaces a tap opens the
   page of the space, with its people, its colour and its prompt.
-- Two spaces can't have the same colour and shape: in a space's page the ones in use are faint, and say whose they are. Two
-  that are the same already stay so until you change one.
+- Each space has a distinct colour, including spaces from backups and shared accounts. Colours in use are disabled.
+  Magenta has a twelve-tooth wheel inspired by Rotaract. Teal has the rounded pentagon.
 - The New task shortcut and widget open the line at the bottom of the tasks, and the app stays open after.
 - The bar over the keyboard has what a note can be written with: headings, lists, bold, italic, code, link, picture, the
   text from a photo, and the rest under its last button.

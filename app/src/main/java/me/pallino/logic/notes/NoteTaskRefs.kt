@@ -3,7 +3,7 @@ package me.pallino.logic.notes
 import me.pallino.data.TaskId
 
 /*
- * A task in a note: a block of its own, never part of a list, written as a line that holds the task's id and nothing
+ * A task embedded by an older version of Pallino: a block of its own, never part of a list, written as a line that holds the task's id and nothing
  * else, "[[ts:<id>|Call Marco]]", and
  * drawn as the task itself (its box, title, date). The task is what it shows: done or not, its title, its day are the
  * task's. The title after "|" is a copy the task keeps up to date when it is renamed, never read back: it is there so
@@ -45,14 +45,6 @@ fun refTitle(title: String): String =
 /** The line of task [id], titled [title]. */
 fun taskRefLine(id: TaskId, title: String): String = "$TASK_REF_OPEN${id.value}|${refTitle(title)}]]"
 
-/** [body] with [line] replaced by [with]. */
-private fun replaceLine(body: String, line: Int, with: String): String {
-    val lines = body.split('\n').toMutableList()
-    if (line !in lines.indices) return body
-    lines[line] = with
-    return lines.joinToString("\n")
-}
-
 /** The to-do task line [ref] stands for: "- [ ] title", ticked when [done]. */
 fun todoLine(ref: TaskRef, done: Boolean): String = "- [${if (done) "x" else " "}] ${ref.title}"
 
@@ -93,15 +85,10 @@ fun withRefUnlinked(body: String, id: TaskId, done: Boolean): String {
     return lines.joinToString("\n")
 }
 
-/**
- * A line a task can be made from: its number, its [indent], its [words] without a list's mark or box, and whether it
- * was ticked ([done]).
- */
-data class TaskLine(val line: Int, val indent: String, val words: String, val done: Boolean)
+/** A line stripped of Markdown list markers, with its original text for subsequent extraction. */
+data class TaskLine(val words: String, val done: Boolean = false, val source: String = "")
 
-private val emptyItemRe = Regex("""^[ \t]*(?:[-*+]|\d{1,9}[.)])(?:[ \t]+\[[ xX]])?[ \t]*$""")
-
-private val anyItemRe = Regex("""^([ \t]*)(?:[-*+]|\d{1,9}[.)])(?:[ \t]+\[([ xX])])?[ \t]+(.*)$""")
+private val anyItemRe = Regex("""^[ \t]*(?:[-*+]|\d{1,9}[.)])(?:[ \t]+\[([ xX])])?[ \t]+(.*)$""")
 
 /**
  * The lines from [fromLine] to [toLine] of [body] that tasks can be made from: to-dos, list items and lines of
@@ -116,20 +103,10 @@ fun taskLinesIn(body: String, fromLine: Int, toLine: Int): List<TaskLine> {
         if (headingLineRe.matches(l) || ruleLineRe.matches(l) || quoteLineRe.matches(l) || imageLineRe.matches(l)) return@mapNotNull null
         val item = anyItemRe.matchEntire(l)
         if (item != null) {
-            val words = item.groupValues[3].trim()
-            if (words.isEmpty()) null else TaskLine(i, item.groupValues[1], words, item.groupValues[2].isNotBlank())
-        } else TaskLine(i, l.takeWhile { it == ' ' || it == '\t' }, l.trim(), false)
+            val words = item.groupValues[2].trim()
+            if (words.isEmpty()) null else TaskLine(words, item.groupValues[1].isNotBlank(), l.trim())
+        } else TaskLine(l.trim(), source = l.trim())
     }
-}
-
-/**
- * [body] with each line of [made] (a line's number → its task's id and title) as that task's block: a line of its own,
- * out of the list it was in, which goes on around it.
- */
-fun withTaskLines(body: String, lines: List<TaskLine>, made: Map<Int, Pair<TaskId, String>>): String {
-    var out = body
-    lines.forEach { l -> made[l.line]?.let { (id, title) -> out = replaceLine(out, l.line, taskRefLine(id, title)) } }
-    return out
 }
 
 private val refInLineRe = Regex("""\[\[ts:[0-9A-Za-z_-]+\|(.*?)]]""")
@@ -151,24 +128,6 @@ fun refsAsTodosIn(piece: String, done: (TaskId) -> Boolean?): String {
                 .replace(refInLineRe) { m -> m.groupValues[1] }
                 .replace(refOpenRe, "")
         }
-    }
-}
-
-/**
- * [body] with the block of task [id], titled [title], on the line of place [at]: that line when it is empty (or a
- * list's item with nothing written), else a line of its own under it. The text, and the place right after the block.
- */
-fun withTaskBlockAt(body: String, at: Int, id: TaskId, title: String): Pair<String, Int> {
-    val a = at.coerceIn(0, body.length)
-    val start = body.lastIndexOf('\n', a - 1) + 1
-    val end = body.indexOf('\n', a).let { if (it < 0) body.length else it }
-    val line = body.substring(start, end)
-    val block = taskRefLine(id, title)
-    // an empty line, or a list's item with nothing written yet ("- ", "- [ ] "): the block takes it
-    return if (line.isBlank() || emptyItemRe.matches(line)) body.replaceRange(start, end, block) to start + block.length
-    else {
-        val gap = if (body.isEmpty()) "" else "\n"
-        body.substring(0, end) + gap + block + body.substring(end) to end + gap.length + block.length
     }
 }
 

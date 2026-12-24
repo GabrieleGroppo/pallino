@@ -2,7 +2,6 @@ package me.pallino.logic
 
 import me.pallino.data.settings.DayParts
 import me.pallino.data.Note
-import me.pallino.data.withPlainLineEnds
 import me.pallino.data.NoteId
 import me.pallino.data.SpaceId
 import me.pallino.data.NoteType
@@ -31,10 +30,8 @@ private val RUN_OF_BLANKS = Regex("[ \\t]{2,}")
 private val BLANK_LINES = Regex("\n{3,}")
 private val SPACES = Regex("\\s+")
 
-
 /** Plain text of a line for a task title: no Markdown marks, a link's words. */
 fun plainText(s: String) = inlinePlainText(s).trim()
-
 
 /** Version 0.5 linked to-dos with a "^12" at the end of the line; this takes those markers out. */
 fun stripLinkMarkers(body: String): String = body.split('\n').joinToString("\n") { it.replace(LINK_MARKER, "") }
@@ -168,13 +165,12 @@ fun stripTags(text: String): String = text.split('\n').zip(replaceInProse(text, 
 /** A list item with nothing in it: "- ", "- [ ]". */
 private val emptyItemRe = Regex("^\\s*[-*+]( \\[[ xX]])?\\s*$")
 
-/** What the note uses, for the feedback chips. */
+/** The to-dos of a note, and how many are open. */
 class NoteStats(body: String) {
     // a "- [ ]" or a "# " in a code block is code
     private val lines = MarkdownText.of(body).let { t -> t.lines.filterIndexed { i, _ -> !t.fenced[i] } }
     val todos = lines.count { todoLineRe.matches(it) }
     val todosOpen = lines.count { todoLineRe.matches(it) && it.contains("[ ]") }
-    val hasHeading = lines.any { headingLineRe.matches(it) }
 }
 
 /** Flips "- [ ]" ↔ "- [x]" on one line of the body. */
@@ -185,7 +181,6 @@ fun toggleTodoLine(body: String, line: Int): String {
     ls[line] = ls[line].replaceRange(m.range, if (m.groupValues[1] == " ") "[x]" else "[ ]")
     return ls.joinToString("\n")
 }
-
 
 /** How long a title taken from the note's text can be. */
 const val TITLE_CHARS = 25

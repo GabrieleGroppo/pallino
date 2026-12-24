@@ -105,7 +105,7 @@ private val DraculaLight = Neutrals(
 /** The app's own text (not notes) in the theme. */
 val AppTheme.uiFamily: FontFamily get() = style.uiFamily
 
-/** The big titles of the overviews and of the welcome screen in the theme. */
+/** The big titles of the pages and of the welcome screen in the theme. */
 val AppTheme.displayFamily: FontFamily get() = style.displayFamily
 
 /** Notes in the theme, unless another typeface is chosen for them. */

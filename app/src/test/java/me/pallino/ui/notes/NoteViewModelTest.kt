@@ -30,6 +30,8 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
+import me.pallino.logic.autoTitle
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -54,14 +56,32 @@ class NoteViewModelTest {
 
     private fun TestScope.model(
         notes: NoteRepository, tasks: FakeTaskRepository = FakeTaskRepository(), compute: TestDispatcher, settings: FakeSettingsRepository = FakeSettingsRepository(),
-        projects: FakeProjectRepository = FakeProjectRepository(),
+        projects: FakeProjectRepository = FakeProjectRepository(), isNew: Boolean = false,
     ): NoteViewModel {
         val model = NoteViewModel(dinner.id, notes, tasks, FakeSpaceRepository(listOf(Space("Personal", id = PERSONAL), Space("University", id = UNIVERSITY))),
             projects, settings, FakeTrashRepository(), Messages(backgroundScope), backgroundScope,
-            ExtractNoteTasks(settings, tasks, null, Clock.systemUTC()), compute)
+            ExtractNoteTasks(settings, tasks, null, Clock.systemUTC()), compute, isNew = isNew)
         store.put("note", model)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { model.uiState.collect {} }
         return model
+    }
+
+    @Test fun aNewNoteLeftEmptyIsNotKept() = runTest {
+        /** What is left of a note opened empty, with [written] in it as the page closes. */
+        suspend fun left(isNew: Boolean, written: String?): String? {
+            val notes = FakeNoteRepository(listOf(dinner.copy(title = autoTitle(""), body = "")))
+            val model = model(notes, compute = StandardTestDispatcher(testScheduler), isNew = isNew)
+            runCurrent()
+            if (written != null) model.onAction(NoteAction.Edited(written))
+            store.clear()
+            runCurrent()
+            return notes.getNote(dinner.id)?.body
+        }
+        assertNull(left(isNew = true, written = null))
+        // written a moment before leaving, and not saved yet
+        assertEquals("Milk", left(isNew = true, written = "Milk"))
+        // one there was already is the user's, empty or not
+        assertEquals("", left(isNew = false, written = null))
     }
 
     @Test fun tenKeysInARowAreOneSave() = runTest {
@@ -134,23 +154,28 @@ class NoteViewModelTest {
         assertEquals("Written right before Back", notes.notes.value.single().body)
     }
 
-    @Test fun linesMadeTasksAreTheNotesBlocksInItsSpaceWithItsTags() = runTest {
+    @Test fun selectedLinesStayIntactAndLinkedTasksFollowTheNote() = runTest {
         val tasks = FakeTaskRepository()
-        val tagged = dinner.copy(tags = listOf("party"))
-        val model = model(FakeNoteRepository(listOf(tagged)), tasks, StandardTestDispatcher(testScheduler))
+        val notes = FakeNoteRepository(listOf(dinner.copy(projectId = party.id)))
+        val model = model(notes, tasks, StandardTestDispatcher(testScheduler), projects = FakeProjectRepository(listOf(party)))
         runCurrent()
-        val text = "Menu\n- [ ] book the caterer\n- dessert"
-        val made = model.makeTasks(text, 1, 2)!!
-        val all = tasks.getTasks().associateBy { it.title }
-        assertEquals(setOf("Book the caterer", "Dessert"), all.keys)
-        assertTrue(all.values.all { it.noteId == dinner.id && it.space == PERSONAL && "party" in it.tags })
-        // the lines are the tasks' blocks, in the order they were written
-        val inOrder = listOf("Book the caterer", "Dessert").map { all.getValue(it) }
-        assertEquals("Menu\n" + inOrder.joinToString("\n") { "[[ts:${it.id.value}|${it.title}]]" }, made)
-        // a heading, or nothing: no task
-        assertEquals(null, model.makeTasks("# Menu", 0, 0))
+        val text = "Menu #summer\n- [ ] book the caterer\n- [x] dessert"
+        model.onAction(NoteAction.Edited(text))
+        model.makeTasks(text, 1, 2)
+        model.makeTasks("# Menu", 0, 0)
+        runCurrent()
+        val all = model.uiState.value.linkedTasks
+        assertEquals(listOf("Book the caterer", "Dessert"), all.map { it.title })
+        assertEquals(listOf(false, true), all.map { it.done })
+        assertTrue(all.all { it.noteId == dinner.id && it.space == PERSONAL && it.projectId == party.id && "summer" in it.tags })
+        assertEquals("- [ ] book the caterer", all.first().source)
+        assertTrue(model.addLinkedTask("order flowers"))
+        model.onAction(NoteAction.DetachTask(all.first().id))
+        runCurrent()
+        assertEquals(listOf("Order flowers", "Dessert"), model.uiState.value.linkedTasks.map { it.title })
+        assertEquals(null, tasks.getTask(all.first().id)!!.noteId)
+        assertEquals(text, notes.getNote(dinner.id)!!.body)
     }
-
 
     private val party = Project(ProjectId("party"), PERSONAL, "Party")
     private val house = Project(ProjectId("house"), PERSONAL, "New house")

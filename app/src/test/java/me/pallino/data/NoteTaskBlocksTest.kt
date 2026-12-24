@@ -66,18 +66,17 @@ class NoteTaskBlocksTest {
         assertEquals("- [x] Gone", s.note(n.id)!!.body)
     }
 
-    @Test fun aTaskMadeOnAddForANoteIsItsAndABlockWhereTheCursorWas() {
+    @Test fun linkingATaskLeavesTheChecklistIndependentAndSkipsDuplicates() {
         val s = editor()
-        val n = s.addNote(buildNote(sid(0), "Plan", "# Plan\nintro\n\nend").copy(tags = listOf("trip")))
-        val t = s.addTask(Task(TaskId.new(), sid(0), "Book hotel", tags = listOf("money")))
-        // the cursor on the empty line: the block takes it
-        s.addTaskBlock(n.id, "# Plan\nintro\n".length, t.id)
-        assertTrue(s.note(n.id)!!.body.startsWith("# Plan\nintro\n[[ts:${t.id.value}|Book hotel]]\nend"))
-        assertEquals(n.id, s.task(t.id)!!.noteId)
-        assertEquals(listOf("money", "trip"), s.task(t.id)!!.tags)
-        // on a line with words: under it
-        val u = s.addTask(Task(TaskId.new(), sid(0), "Pack"))
-        s.addTaskBlock(n.id, 3, u.id)
-        assertEquals("# Plan\n[[ts:${u.id.value}|Pack]]\nintro", s.note(n.id)!!.body.split('\n').take(3).joinToString("\n"))
+        val n = s.addNote(buildNote(sid(0), "Plan", "- [ ] Book hotel"))
+        val task = Task(TaskId.new(), sid(0), "Book hotel", noteId = n.id)
+        fun make() = s.addProposed(listOf(me.pallino.data.tasks.Proposed(task)), listOf(0), n.projectId, n)
+        val linked = make().single()
+        assertTrue(make().isEmpty())
+        assertEquals(n.id, linked.noteId)
+        s.setDone(linked.id)
+        assertEquals(n.body, s.note(n.id)!!.body)
+        s.deleteTask(linked.id)
+        assertEquals(n.body, s.note(n.id)!!.body)
     }
 }

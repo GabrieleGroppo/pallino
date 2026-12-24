@@ -2,15 +2,11 @@ package me.pallino.data.ai.remote
 
 import me.pallino.data.ai.AiEngine
 import me.pallino.data.ai.AiExtraction
-import me.pallino.data.ai.AiTidy
 import me.pallino.data.ai.CloudAi
 import me.pallino.data.ai.PhotoReading
 import me.pallino.data.ai.PhotoTextProtocol
 import me.pallino.data.ai.TaskExtractionProtocol
 import me.pallino.data.ai.TaskExtractionRequest
-import me.pallino.data.ai.TaskReading
-import me.pallino.data.ai.TaskTidyProtocol
-import me.pallino.data.ai.TaskTidyRequest
 import me.pallino.data.remote.HttpRequest
 import me.pallino.data.remote.HttpResponse
 import me.pallino.data.remote.HttpTransport
@@ -46,11 +42,6 @@ class MistralAiProviderTest {
     private val tasks = """{"version":2,"tasks":[{"title":"Chiamare Luca","evidence":"Devo chiamare Luca domani alle 18","description":null,""" +
         """"day":"2026-11-03","time":"18:00","deadline":null,"deadlineTime":null,"priority":null,"tags":[],"assignee":null,""" +
         """"location":null,"reminders":[],"recurrence":null,"parent":null}]}"""
-    private val task = TaskTidyRequest(
-        "devo ritirare il pane domani alle 7", TaskReading("Devo ritirare il pane", day = LocalDate.of(2026, 12, 11), time = LocalTime.of(7, 0)),
-        LocalDate.of(2026, 12, 10).atTime(10, 49), ZoneId.of("Europe/Rome"),
-    )
-
     private fun choice(content: Any, finish: String = "stop") = HttpResponse(200, JSONObject().put("object", "chat.completion").put("choices", JSONArray().put(
         JSONObject().put("index", 0).put("message", JSONObject().put("role", "assistant").put("content", content)).put("finish_reason", finish),
     )).toString())
@@ -81,7 +72,6 @@ class MistralAiProviderTest {
         assertEquals(TaskExtractionProtocol.Full.input(note), messages.getJSONObject(1).getString("content"))
         // JSON mode is refused when the prompt doesn't name JSON
         assertTrue(TaskExtractionProtocol.Full.SYSTEM.contains("JSON"))
-        assertTrue(TaskTidyProtocol.SYSTEM.contains("JSON"))
     }
 
     @Test fun anAnswerInChunksIsReadWithoutItsThoughts() = runTest {
@@ -97,14 +87,6 @@ class MistralAiProviderTest {
             choice(tasks.replace("Devo chiamare Luca domani alle 18", "Invented quote")),
         )
         answers.forEach { answer -> assertEquals(answer.body, AiExtraction.InvalidResponse, provider(Mistral { answer }).extractTasks(mistral, note)) }
-    }
-
-    @Test fun aTaskIsTidied() = runTest {
-        val service = Mistral {
-            choice("""{"version":2,"title":"Ritira il pane","day":"2026-12-11","time":"07:00","deadline":null,"deadlineTime":null,"priority":null,"location":null,"space":null,"project":null}""")
-        }
-        assertEquals("Ritira il pane", (provider(service).tidyTask(mistral, task) as AiTidy.Success).reading.title)
-        assertEquals(TaskTidyProtocol.input(task), JSONObject(service.requests.single().body!!).getJSONArray("messages").getJSONObject(1).getString("content"))
     }
 
     @Test fun aPhotoGoesAsAJpegAndItsTextComesBack() = runTest {
@@ -138,8 +120,6 @@ class MistralAiProviderTest {
         )
         cases.forEach { (answer, expected) -> assertEquals(answer.body, expected, provider(Mistral { answer }).extractTasks(mistral, note)) }
         assertEquals(AiExtraction.Offline, provider(Mistral { throw IOException("no route") }).extractTasks(mistral, note))
-        assertEquals(AiTidy.KeyRejected, provider(Mistral { HttpResponse(401, "{}") }).tidyTask(mistral, task))
-        assertEquals(AiTidy.NoCredit, provider(Mistral { HttpResponse(402, "{}") }).tidyTask(mistral, task))
         assertEquals(PhotoReading.NoCredit, provider(Mistral { HttpResponse(402, "{}") }).readPhoto(mistral, "p"))
         assertEquals(PhotoReading.RateLimited, provider(Mistral { HttpResponse(429, "{}") }).readPhoto(mistral, "p"))
     }
@@ -147,11 +127,9 @@ class MistralAiProviderTest {
     @Test fun nothingLeavesThePhoneWithoutAKeyOrForAnotherService() = runTest {
         val service = Mistral { choice(tasks) }
         assertEquals(AiExtraction.KeyMissing, provider(service, key = null).extractTasks(mistral, note))
-        assertEquals(AiTidy.KeyMissing, provider(service, key = null).tidyTask(mistral, task))
         assertEquals(PhotoReading.KeyMissing, provider(service, key = null).readPhoto(mistral, "p"))
         val google = AiEngine.Cloud(CloudAi.Google)
         assertEquals(AiExtraction.Unavailable, provider(service).extractTasks(google, note))
-        assertEquals(AiTidy.Unavailable, provider(service).tidyTask(google, task))
         assertEquals(PhotoReading.Unavailable, provider(service).readPhoto(google, "p"))
         assertTrue(service.requests.isEmpty())
     }

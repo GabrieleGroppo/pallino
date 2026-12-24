@@ -37,6 +37,10 @@ class NoteListsTest {
         assertEquals("- first\n  more of it\n- second", text.substring(list.start, list.end))
     }
 
+    /** [items] with the one at [index], and those under it, a step [down] or up, as it is dragged on the list's panel. */
+    private fun movedItem(items: List<NoteListItem>, index: Int, down: Boolean) =
+        listMove(items.map { it.depth }, index, down)?.let { reordered(items, it.order) }
+
     @Test fun anItemMovesWithTheItemsUnderIt() {
         val items = noteLists("- a\n  - a1\n  - a2\n- b\n- c").single().items
         val down = movedItem(items, 0, down = true)!!

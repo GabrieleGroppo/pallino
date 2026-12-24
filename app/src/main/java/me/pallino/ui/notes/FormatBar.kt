@@ -64,7 +64,7 @@ private class Choice(
 /**
  * The bar over the keyboard while a note is written: what Markdown would be written by hand, by a tap, as the web's bar
  * has it. The text keeps the focus and the keyboard stays up: the bar's buttons don't take it, and its lists open in a
- * popup that isn't focusable, as Add's do. What the cursor is in ([state]) is lit. It scrolls sideways when it doesn't
+ * popup that isn't focusable. What the cursor is in ([state]) is lit. It scrolls sideways when it doesn't
  * fit.
  */
 @Composable
@@ -82,22 +82,8 @@ internal fun FormatBar(
     /** The text of a photo, where a note can have it; null where it can't. */
     onPhotoText: (() -> Unit)? = null,
     readingPhoto: Boolean = false,
-    /** Buttons of the page before the formatting ones (Add's Project), as a group of their own. */
-    leading: (@Composable RowScope.() -> Unit)? = null,
-    /** The tags and the date, in More: they open their choices above the bar. */
-    onTags: (() -> Unit)? = null,
-    onDate: (() -> Unit)? = null,
-    /** The templates, at the end of the bar ([templateOpen] while their choices are). */
-    onTemplate: (() -> Unit)? = null,
-    templateOpen: Boolean = false,
-    /**
-     * Tasks, in More (none where a note's lines can't be tasks, a template): a new one for the note on Add
-     * ([onNewTask]), one there is already ([onAttachTask]), the lines selected or the cursor's made tasks ([onTask]);
-     * each written where the cursor is.
-     */
+    /** Make linked tasks from the selected lines or the current line. */
     onTask: (() -> Unit)? = null,
-    onNewTask: (() -> Unit)? = null,
-    onAttachTask: (() -> Unit)? = null,
 ) {
     var open by remember { mutableStateOf<FormatList?>(null) }
     // not focusable, the lists don't get Back: it closes them here, before it leaves the note
@@ -127,13 +113,7 @@ internal fun FormatBar(
             Choice("Line", AppIcons.Rule, "---", run = run(FormatCommand.Block(FormatBlock.Rule))),
             Choice("Code block", AppIcons.CodeBlock, "```", run = run(FormatCommand.Block(FormatBlock.Code))),
         ) + listOfNotNull(
-            // the note's tasks, blocks of their own: a new one on Add first, one there is already, lines made tasks
-            onNewTask?.let { new -> Choice("New task", AppIcons.Plus, divided = true) { open = null; new() } },
-            onAttachTask?.let { attach -> Choice("Attach task", AppIcons.Link) { open = null; attach() } },
-            onTask?.let { task -> Choice("Make task", AppIcons.TaskCircle) { open = null; task() } },
-        ) + listOfNotNull(
-            onTags?.let { tags -> Choice("Tags", AppIcons.Tag, divided = true) { open = null; tags() } },
-            onDate?.let { date -> Choice("Date", AppIcons.CalSmall, divided = onTags == null) { open = null; date() } },
+            onTask?.let { task -> Choice("Make task", AppIcons.TaskCircle, divided = true) { open = null; task() } },
         ) + listOf(
             Choice("Undo", AppIcons.Undo, enabled = canUndo, divided = true) {
                 open = null
@@ -173,7 +153,6 @@ internal fun FormatBar(
     }
 
     EditorBar(h, "Formatting", modifier) {
-        leading?.let { Group(it) }
         Group {
             Many(FormatList.Heading, "Heading", AppIcons.Heading)
             Many(FormatList.Lists, "Lists", AppIcons.Bullets)
@@ -197,14 +176,6 @@ internal fun FormatBar(
                 if (readingPhoto) CircularProgressIndicator(Modifier.size(24.dp), color = h.fg, strokeWidth = 2.dp)
             }
             Many(FormatList.More, "More formatting", AppIcons.More)
-        }
-        onTemplate?.let { template ->
-            Group {
-                BarButton(AppIcons.Template, "Template", h, open = templateOpen) {
-                    open = null
-                    template()
-                }
-            }
         }
     }
 }
@@ -277,7 +248,7 @@ internal fun BarButton(
     }
 }
 
-/** A choice in a list, as Add's menus have them: the one the cursor is in, bold and ticked; how it is written, faint. */
+/** A choice in a list: the one the cursor is in, bold and ticked; how it is written, faint. */
 @Composable
 private fun ChoiceItem(c: Choice) {
     DropdownMenuItem(

@@ -36,7 +36,6 @@ import me.pallino.data.transfer.TransferRepository
 import me.pallino.data.transfer.local.RoomTransferRepository
 import me.pallino.data.trash.TrashRepository
 import me.pallino.data.trash.local.RoomTrashRepository
-import me.pallino.logic.search.ObserveSearchData
 import me.pallino.ui.common.Celebrations
 import me.pallino.ui.common.Messages
 import kotlinx.coroutines.CoroutineScope
@@ -66,14 +65,12 @@ class AppContainer(
     scheduler: SyncScheduler? = null,
     push: PushRegistrar? = null,
     network: kotlinx.coroutines.flow.Flow<Unit>? = null,
-    /** What Add has written and not saved; none in tests that don't need it. */
+    /** What was left on Add by a version that had it; none in tests that don't need it. */
     val drafts: CaptureDraftRepository? = null,
     /** Where the cursor was left in each note, on this phone; none in tests that don't need it. */
     val noteCursors: me.pallino.data.notes.NoteCursorRepository? = null,
     /** How each note's page shows it (locked, Live or Markdown), on this phone; none in tests that don't need it. */
     val noteModes: me.pallino.data.notes.NoteModeRepository? = null,
-    /** The spaces folded away in the side menu, on this phone; none in tests that don't need them (none stays folded). */
-    val foldedSpaces: me.pallino.data.spaces.FoldedSpacesRepository? = null,
     /** The pictures of the notes, in the app's files; none in tests that don't need them. */
     val attachments: me.pallino.data.attachments.AttachmentRepository? = null,
     /** The pictures of the notes on Pallino Cloud; none in tests that don't need them. */
@@ -106,10 +103,7 @@ class AppContainer(
     val extractNoteTasks = ExtractNoteTasks(settings, tasks, ai, clock, spaces)
     val readPhotoText = ReadPhotoText(settings, ai)
 
-    /** Tidies the tasks written on Add with AI (Tidy), on the phone or in the cloud as the user chose. */
-    val tidyTask = me.pallino.logic.tasks.TidyTask(settings, ai, clock, localModels, aiKeys, spaces, projects)
 
-    val observeSearchData = ObserveSearchData(tasks, notes, spaces, settings, today)
 
     /** Which tasks of others Focus and Timeline leave out. */
     val observeOthersTasks = me.pallino.logic.tasks.ObserveOthersTasks(spaces, sharing, settings)

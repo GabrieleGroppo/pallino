@@ -9,7 +9,7 @@ import me.pallino.logic.projectKey
 import java.time.LocalDateTime
 
 /**
- * What is written in the pool's one line, read: Add's own reading ([TaskParse]) where "#" calls up a project, as "&"
+ * What is written in the pool's one line, read: the shared reading ([TaskParse]) where "#" calls up a project, as "&"
  * does. A task is in one project: another "#" after the first stays in the title, as it is written. Which of the user's
  * projects it is, and where the task goes, is up to [Pool]. Offsets are those of [text].
  */
@@ -52,7 +52,7 @@ class PoolLine(val text: String, private val now: LocalDateTime, private val day
     /** The task written, in [space]: with no project yet. */
     fun task(space: SpaceId): Task = parse.toTask(space).copy(title = title, tags = emptyList())
 
-    /** The text changed by Add's own way of editing it, with the words of the days it doesn't know put back. */
+    /** The text changed by [TaskParse]'s way of editing it, with the words of the days it doesn't know put back. */
     private fun edited(edit: TaskParse.() -> String): String =
         reworded.second.fold(TaskParse(reworded.first, now = now, dayParts = dayParts).edit()) { t, r ->
             Regex("(?<!\\S)" + Regex.escape(r.short) + "(?!\\S)").replaceFirst(t, Regex.escapeReplacement(text.substring(r.range)))
@@ -64,6 +64,35 @@ class PoolLine(val text: String, private val now: LocalDateTime, private val day
     fun withPriority(priority: Int?): String = edited { withPrio(priority) }
     fun withPerson(mention: String?): String = edited { withPerson(mention) }
     fun withDuration(token: String): String = "${edited { withDuration(null) }} ~$token".trim()
+
+    private fun again(text: String) = PoolLine(text, now, dayParts)
+
+    /** What is written after each ";". */
+    private val reminderWords: String? by lazy { marks.filter { it.first == TaskMark.Reminder }.joinToString(" ;") { (_, r) -> text.substring(r).trim().removePrefix(";") }.ifEmpty { null } }
+
+    /**
+     * The text changed by [edit], with its place, deadline and reminder after everything else: an hour added behind one of
+     * them would be taken for its own. The last two given here change too.
+     */
+    fun put(
+        deadline: Pair<String, String?>? = parse.deadlineWord?.let { it to parse.deadlineAt }, reminder: String? = reminderWords, edit: PoolLine.() -> String = { text },
+    ): String {
+        val place = parse.location
+        val bare = again(again(edited { withReminder(null) }).edited { withDeadline(null) }).edited { withPlace(null) }
+        var next = again(again(bare).edit())
+        if (place != null) next = again(next.edited { withPlace(place) })
+        if (deadline != null) next = again(next.edited { withDeadline(deadline.first, deadline.second) })
+        return if (reminder != null) next.edited { withReminder(reminder) } else next.text
+    }
+
+    fun withRepeat(phrase: String?): String = edited { withRepeat(phrase) }
+    fun withoutDuration(): String = edited { withDuration(null) }
+
+    /** The text in the project "#[slug]", in place of the one it calls up; null for none. */
+    fun inProject(slug: String?): String {
+        val without = (if (hash != null) text.removeRange(hash.range) else if (name != null) edited { withProject(null) } else text).replace(Regex("\\s+"), " ").trim()
+        return if (slug == null) without else "$without #$slug".trim()
+    }
 
     /** The text with "#[slug]" in place of the "#" being typed at its end ([typing]), or added to it. */
     fun withName(slug: String): String {

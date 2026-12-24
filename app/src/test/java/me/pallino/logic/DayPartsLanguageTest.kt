@@ -33,7 +33,6 @@ class DayPartsLanguageTest {
         // another day, and a date
         assertEquals(today.plusDays(2) to "9:00 PM", task("Cena venerdì sera").let { it.day to it.time })
         assertEquals(today.plusDays(9) to "10:00 AM", task("Dentist 6/11 morning").let { it.day to it.time })
-        assertEquals("Tomorrow · 10:00", TaskParse("Call Bob tomorrow morning", now = now).dateVal)
     }
 
     @Test fun theTimesAreTheOnesSetInProfile() {

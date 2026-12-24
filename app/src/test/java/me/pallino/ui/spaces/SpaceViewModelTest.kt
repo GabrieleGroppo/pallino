@@ -56,7 +56,7 @@ class SpaceViewModelTest {
         assertEquals(1, state.notes)
         assertFalse(state.isEmpty)
         assertEquals(mapOf("Anna" to 1), state.openByPerson)
-        assertEquals(ProjectRow(Project(ProjectId("p"), UNIVERSITY, "Thesis"), openTasks = 0, notes = 1), state.projects.single())
+        assertEquals(ProjectRow(Project(ProjectId("p"), UNIVERSITY, "Thesis"), openTasks = 0), state.projects.single())
         assertEquals(listOf(tid(1)), state.top.map { it.task.id })
         assertTrue(state.nameTaken("personal"))
         assertTrue(state.projectTaken("thesis"))
@@ -109,10 +109,10 @@ class SpaceViewModelTest {
         assertEquals("Personal has this one", messages.current.value?.text)
     }
 
-    @Test fun withEveryColourInUseOneCanBeSharedAgain() {
+    @Test fun evenAfterALargeRestoreAColourIsNeverShared() {
         val all = List(PALETTE_COUNT) { Space("Space $it", palette = it) }
         val mine = Space("Mine", palette = 0)
-        assertNull(SpaceUiState(space = mine, spaces = all + mine).paletteUsedBy(3))
+        assertEquals("Space 3", SpaceUiState(space = mine, spaces = all + mine).paletteUsedBy(3)?.name)
         assertEquals("Space 3", SpaceUiState(space = mine, spaces = all.drop(1) + mine).paletteUsedBy(3)?.name)
     }
 

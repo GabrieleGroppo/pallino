@@ -15,17 +15,19 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasAnyDescendant
-import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescriptionExactly
 import androidx.compose.ui.test.hasScrollToNodeAction
+import androidx.compose.ui.test.hasImeAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.isRoot
@@ -38,6 +40,7 @@ import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollTo
@@ -46,6 +49,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -58,7 +62,6 @@ import me.pallino.ui.LocalToday
 import me.pallino.ui.Toaster
 import me.pallino.ui.common.Messages
 import me.pallino.ui.theme.PallinoTheme
-import me.pallino.ui.workspace.PathTarget
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -86,7 +89,7 @@ class PoolScreenTest {
 
     private lateinit var view: View
     private lateinit var model: PoolViewModel
-    private val went = mutableListOf<PathTarget>()
+    private val went = mutableListOf<UserPlace>()
     private val tasks = mutableListOf<TaskId>()
     private val notes = mutableListOf<NoteId>()
     private var focused = 0
@@ -98,7 +101,7 @@ class PoolScreenTest {
         rule.setContent {
             view = LocalView.current
             CompositionLocalProvider(LocalClock provides s.clock, LocalToday provides s.today, LocalDensity provides Density(LocalDensity.current.density, fontScale)) {
-                PallinoTheme { PoolRoute(model, notesModel, Toaster(), writeNow = false, onWriting = {}, onOpenTask = { tasks += it }, onOpenNote = { notes += it }, onGo = { went += it }, onFocus = { focused++ }) { at ->
+                PallinoTheme { PoolRoute(model, notesModel, Toaster(), onWriting = {}, onOpenTask = { tasks += it }, onOpenNote = { notes += it }, onGo = { went += it }, onFocus = { focused++ }) { at ->
                     Column(Modifier.padding(top = 60.dp)) {
                         Text("The days of ${at.space?.value ?: "all"}${if (at.projects != null) ", one project" else ""}")
                         at.chosen()
@@ -128,7 +131,7 @@ class PoolScreenTest {
     /** Waits for [what], letting what the models post to the main thread arrive. */
     private fun until(what: () -> Boolean) = rule.waitUntil(10_000) { rule.waitForIdle(); what() }
 
-    private val line get() = rule.onNodeWithContentDescription("Write a task, or find one")
+    private val line get() = rule.onNodeWithContentDescription("Write a task, or find anything")
     private fun write(text: String) {
         line.performTextInput(text)
         until { model.uiState.value.reading?.text == text }
@@ -207,7 +210,7 @@ class PoolScreenTest {
         // written there, it goes to that space, and the days are there again
         write("Buy balloons")
         rule.onAllNodesWithText("The days", substring = true).assertCountEquals(0) // under what is found like it
-        line.performImeAction()
+        rule.addFromLine()
         until { s.tasks.tasks.value.any { it.title == "Buy balloons" } }
         until { rule.onAllNodesWithText("The days", substring = true).fetchSemanticsNodes().isNotEmpty() }
         assertEquals(s.club.id, s.task("Buy balloons").space)
@@ -286,30 +289,31 @@ class PoolScreenTest {
         rule.onNodeWithText("Personal").assertIsDisplayed()
         space("All spaces").performClick()
         rule.onAllNodesWithText("Personal").assertCountEquals(0)
-        // or until one writes: then they are in the row over the line, and only there
+        // or until one writes
         space("All spaces").performClick()
         line.performClick()
         rule.waitForIdle()
-        rule.onAllNodesWithText("Personal").assertCountEquals(1)
+        rule.onAllNodesWithText("Personal").assertCountEquals(0)
     }
 
-    @Test fun withTheCursorOnTheLineTheSpacesAreOverItThenWhereItGoes() {
+    @Test fun withTheCursorOnTheLineNothingIsOverItAndTheButtonSaysWhereItGoes() {
         val s = PoolSample()
         show(s)
-        rule.onAllNodesWithText("University").assertCountEquals(0)
-        line.performClick()
-        rule.onNodeWithText("University").assertIsNotSelected().performClick()
+        space("All spaces").performClick()
+        rule.onNodeWithText("University").performClick()
         inSpace("University")
-        rule.onNode(hasText("University") and hasClickAction()).assertIsSelected()
+        line.performClick()
+        rule.onNodeWithContentDescription("Write a task, or find anything").assertIsFocused()
+        // the spaces are only behind their button
+        listOf("Personal", "Rotaract").forEach { rule.onAllNodesWithText(it).assertCountEquals(0) }
         shot("5-cursor")
-        // the cursor is still there to write; now the button says where, and changes it without losing the words
-        rule.onNodeWithContentDescription("Write a task, or find one").assertIsFocused()
+        // it says where, and changes it without losing the words
         write("Return the books")
         rule.onNodeWithContentDescription("Goes in University").performClick()
         rule.onNodeWithText("Personal").performClick()
         until { model.uiState.value.picked == s.home.id }
         assertEquals("Return the books", model.draft.line.text)
-        line.performImeAction()
+        rule.addFromLine()
         until { s.tasks.tasks.value.any { it.title == "Return the books" } }
         assertEquals(s.home.id, s.task("Return the books").space)
     }
@@ -338,11 +342,11 @@ class PoolScreenTest {
         rule.onNodeWithContentDescription("University, 1 of 3 done").assertIsDisplayed()
         // nothing speaks of notes, nor is there anything to write on
         rule.onAllNodesWithText("note", substring = true, ignoreCase = true).assertCountEquals(0)
-        rule.onAllNodesWithContentDescription("Write a task, or find one").assertCountEquals(0)
+        rule.onAllNodesWithContentDescription("Write a task, or find anything").assertCountEquals(0)
         shot("4-profile")
         rule.onNodeWithText("Spaces and people").performClick()
         rule.onNodeWithText("About").performScrollTo().performClick()
-        assertEquals(listOf(PathTarget.Spaces, PathTarget.About), went)
+        assertEquals(listOf(UserPlace.Spaces, UserPlace.About), went)
         rule.onNodeWithContentDescription("Back to the tasks").performClick()
         rule.waitForIdle()
         rule.onNodeWithText("Overdue").assertIsDisplayed()
@@ -355,7 +359,7 @@ class PoolScreenTest {
         line.assertIsDisplayed()
     }
 
-    private val noteLine get() = rule.onNodeWithContentDescription("Write a note, or find one")
+    private val noteLine get() = rule.onNodeWithContentDescription("Find a note or a task")
     private fun shows(text: String) = until { rule.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty() }
 
     @Test fun theNotesAreAtTheRightFromAnywhereAlsoFromATask() {
@@ -390,7 +394,45 @@ class PoolScreenTest {
         rule.onAllNodesWithText("Pay the electricity bill").assertCountEquals(0)
     }
 
-    @Test fun onTheNotesTheSameLineWritesAndFindsThem() {
+    @Test fun thePageDecidesWhatTheSameQueryFindsAndSaves() {
+        val s = PoolSample()
+        show(s)
+        val phrase = "Call Ada today #thesis"
+        write("boiler")
+        shows("Call the plumber about the boiler")
+        rule.onAllNodesWithText("Boiler").assertCountEquals(0)
+        shot("search-task")
+        rule.onNodeWithContentDescription("Clear").performClick()
+        write(phrase)
+        shows("#Thesis")
+        shot("input-task")
+        rule.addFromLine()
+        shows("Call Ada")
+        assertEquals(s.today, s.task("Call Ada").day)
+        assertEquals(s.thesis.id, s.task("Call Ada").projectId)
+        shot("saved-task")
+        swipe(right = false)
+        shows("3 notes")
+        noteLine.performTextInput("boiler")
+        shows("The plumber's number is on the boiler itself.")
+        until { rule.onAllNodesWithText("Ginzburg", substring = true).fetchSemanticsNodes().isEmpty() }
+        rule.onAllNodesWithText("Call the plumber about the boiler").assertCountEquals(0)
+        shot("search-note")
+        rule.onNodeWithContentDescription("Clear").performClick()
+        shows("3 notes")
+        // what is on that line is only looked for, and no task is spoken from there
+        rule.onAllNodesWithContentDescription("Speak tasks").assertCountEquals(0)
+        noteLine.performTextInput(phrase)
+        until { model.uiState.value.reading?.text == phrase }
+        rule.onAllNodesWithContentDescription("Add task").assertCountEquals(0)
+        noteLine.performImeAction()
+        rule.waitForIdle()
+        assertEquals(3, s.notes.notes.value.size)
+        assertEquals(1, s.tasks.tasks.value.count { it.title == "Call Ada" })
+        shot("saved-note")
+    }
+
+    @Test fun onTheNotesTheLineFindsAndAButtonMakesOne() {
         val s = PoolSample()
         show(s)
         swipe(right = false)
@@ -403,14 +445,10 @@ class PoolScreenTest {
         shot("18-notes-finding")
         rule.onNodeWithContentDescription("Clear").performClick()
         shows("3 notes")
-        noteLine.performTextInput("Ask about the cover tomorrow #thesis")
-        shows("#Thesis · University")
-        shot("18-notes-writing")
-        noteLine.performImeAction()
-        until { s.notes.notes.value.any { it.body == "Ask about the cover tomorrow" } }
-        shows("4 notes")
-        assertEquals(s.thesis.id, s.notes.notes.value.first().projectId)
-        assertTrue(s.tasks.tasks.value.none { "cover" in it.title })
+        rule.onNodeWithContentDescription("New note").performClick()
+        until { notes.isNotEmpty() }
+        assertEquals("", s.notes.notes.value.first { it.id == notes.single() }.body)
+        shot("18-notes-new")
         // back on the tasks, it writes tasks
         swipe(right = true)
         line.assertIsDisplayed()
@@ -438,22 +476,119 @@ class PoolScreenTest {
         write("Buy candles tomorrow at 18 !! #charity-dinner")
         rule.onNodeWithText("#Charity-dinner · Rotaract, with Luca and Marta", substring = true).assertIsDisplayed()
         shot("5-writing")
-        line.performImeAction()
+        rule.addFromLine()
         until { s.tasks.tasks.value.any { it.title == "Buy candles" } }
         until { rule.onAllNodesWithText("Buy candles").fetchSemanticsNodes().isNotEmpty() }
         assertEquals(s.dinner.id, s.task("Buy candles").projectId)
+    }
+
+    @Test fun whatIsLookedForAmongTheTasksIsFoundInTheNotesTooAndBack() {
+        show(PoolSample())
+        write("boiler")
+        until { rule.onAllNodesWithText("Look at 1 note").fetchSemanticsNodes().isNotEmpty() }
+        shot("32-look-at-notes")
+        rule.onNodeWithText("Look at 1 note").performClick()
+        until { rule.onAllNodesWithText("Look at 1 task").fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithText("The plumber's number is on the boiler itself.").assertIsDisplayed()
+        shot("33-look-at-tasks")
+        rule.onNodeWithText("Look at 1 task").performClick()
+        until { rule.onAllNodesWithText("Look at 1 note").fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithText("Call the plumber about the boiler").assertIsDisplayed()
+    }
+
+    @Test fun theLineOpensTheSheetWithItsWordsAndAllATaskCanHave() {
+        val s = PoolSample()
+        show(s)
+        write("Send the draft")
+        // the line only finds, until one asks for a task: Enter is a search, which puts the keyboard away with the words still there
+        line.assert(hasImeAction(ImeAction.Search)).performImeAction()
+        rule.waitForIdle()
+        line.assertIsNotFocused()
+        assertEquals("Send the draft", model.draft.line.text)
+        rule.onAllNodesWithContentDescription("Date: none").assertCountEquals(0)
+        rule.onNodeWithContentDescription("Make it a task").performClick()
+        rule.waitForIdle()
+        fun tap(chip: String) {
+            rule.onNodeWithContentDescription("All a task can have").performScrollToNode(hasContentDescription(chip))
+            rule.onNodeWithContentDescription(chip).performClick(); rule.waitForIdle()
+        }
+        fun choose(label: String) { rule.onAllNodesWithText(label).onLast().performClick(); rule.waitForIdle() }
+        tap("Date: none")
+        choose("Tomorrow")
+        rule.onNodeWithContentDescription("Date: Tomorrow").assertExists()
+        tap("Priority: none")
+        choose("!! High")
+        tap("Duration: none")
+        choose("1 h")
+        shot("40-task-chips")
+        // taken away again, from the same place
+        tap("Priority: !! High")
+        choose("None")
+        assertEquals("Send the draft tomorrow ~1h", model.draft.line.text)
+        rule.onNodeWithContentDescription("Add task").performClick()
+        until { s.tasks.tasks.value.any { it.title == "Send the draft" } }
+        val t = s.task("Send the draft")
+        assertEquals(listOf(s.today.plusDays(1), 60L, 4), listOf(t.day, t.duration?.toMinutes(), t.prio))
+        // it stays for another, and what is left there is on the line
+        rule.onNodeWithContentDescription("The new task").performTextInput("Another")
+        rule.onNodeWithContentDescription("Close the new task").performClick()
+        until { rule.onAllNodesWithContentDescription("Make it a task").fetchSemanticsNodes().isNotEmpty() }
+        assertEquals("Another", model.draft.line.text)
+        rule.onNodeWithContentDescription("Clear").performClick()
+        rule.waitForIdle()
+        // the + opens it empty, in the space one is in or the one picked there
+        rule.onNodeWithContentDescription("New task").performClick()
+        rule.onNodeWithContentDescription("The new task").performTextInput("Buy balloons")
+        until { model.uiState.value.reading?.text == "Buy balloons" }
+        rule.onNodeWithContentDescription("Goes in", substring = true).performClick()
+        rule.onAllNodesWithText("Rotaract").onLast().performClick()
+        rule.waitForIdle()
+        rule.onNodeWithContentDescription("Add task").performClick()
+        until { s.tasks.tasks.value.any { it.title == "Buy balloons" } }
+        assertEquals(s.club.id, s.task("Buy balloons").space)
+    }
+
+    @Test fun whatIsSaidIsShownBeforeItIsAdded() {
+        val s = PoolSample()
+        show(s)
+        rule.onNodeWithContentDescription("Speak tasks").assertIsDisplayed()
+        shot("41-speak-button")
+        model.onAction(PoolAction.Said("Water the plants tomorrow, then call Anna, then fix the intro project thesis urgent"))
+        until { model.spoken.value?.reading == false }
+        rule.waitForIdle()
+        rule.onNodeWithText("3 tasks").assertIsDisplayed()
+        shot("42-spoken")
+        rule.onNodeWithContentDescription("Leave out Call Anna").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithContentDescription("Add 2 tasks").performClick()
+        until { s.tasks.tasks.value.any { it.title == "Fix the intro" } }
+        assertEquals(1, s.task("Fix the intro").prio)
+        rule.onAllNodesWithContentDescription("Close what was said").assertCountEquals(0)
     }
 
     @Test fun whatIsWrittenIsLookedForToo() {
         show(PoolSample())
         write("boiler")
         until { model.uiState.value.reading?.finding?.tasks?.isNotEmpty() == true }
-        rule.onAllNodesWithText("Boiler").assertCountEquals(0) // a note's: they are in Notes only
+        until { rule.onAllNodesWithText("Look at 1 note").fetchSemanticsNodes().isNotEmpty() }
         rule.onNodeWithText("Call the plumber about the boiler").assertIsDisplayed()
         shot("6-finding")
         rule.onNodeWithContentDescription("Clear").performClick()
         until { model.uiState.value.reading == null }
         rule.onNodeWithText("Overdue").assertIsDisplayed()
+    }
+
+    @Test fun aLinkedTaskOpensItsNoteFromTheList() {
+        val s = PoolSample()
+        val title = "Call the plumber about the boiler"
+        val id = NoteId("n3")
+        s.tasks.tasks.value = s.tasks.tasks.value.map { if (it.title == title) it.copy(noteId = id) else it }
+        show(s)
+        rule.onNodeWithText(title).performClick()
+        until { model.uiState.value.opened != null }
+        rule.onNodeWithText("Open note").performScrollTo().performClick()
+        assertEquals(listOf(id), notes)
+        until { model.uiState.value.opened == null }
     }
 
     @Test fun aTaskOpensOverTheListAndItsDayIsATap() {

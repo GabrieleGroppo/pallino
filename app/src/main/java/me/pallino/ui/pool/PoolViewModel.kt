@@ -18,14 +18,17 @@ import me.pallino.data.SpaceId
 import me.pallino.data.SwipeAction
 import me.pallino.data.Task
 import me.pallino.data.TaskId
-import me.pallino.data.settings.SavedTaskFilter
-import me.pallino.data.settings.TaskGrouping
+import me.pallino.data.ai.AiEngine
+import me.pallino.data.ai.AiExtraction
+import me.pallino.data.ai.AiStep
 import me.pallino.data.notes.NoteRepository
 import me.pallino.data.projects.AddProjectResult
 import me.pallino.data.projects.ProjectRepository
 import me.pallino.data.settings.CapturePreferences
 import me.pallino.data.settings.DayParts
+import me.pallino.data.settings.SavedTaskFilter
 import me.pallino.data.settings.SettingsRepository
+import me.pallino.data.settings.TaskGrouping
 import me.pallino.data.settings.TasksPreferences
 import me.pallino.data.spaces.SpaceRepository
 import me.pallino.data.tasks.TaskRepository
@@ -47,14 +50,19 @@ import me.pallino.logic.pool.PoolStats
 import me.pallino.logic.pool.PoolSuggestion
 import me.pallino.logic.pool.PoolTag
 import me.pallino.logic.pool.PoolTarget
+import me.pallino.logic.pool.ReadSpokenTasks
+import me.pallino.logic.pool.SpokenTask
+import me.pallino.logic.pool.SpokenTasks
+import me.pallino.logic.pool.and
 import me.pallino.logic.pool.changed
+import me.pallino.logic.pool.groupingsIn
 import me.pallino.logic.pool.lineOf
 import me.pallino.logic.pool.plainDayWord
-import me.pallino.logic.pool.groupingsIn
 import me.pallino.logic.pool.sections
 import me.pallino.logic.pool.stats
 import me.pallino.logic.pool.suggestionsFor
 import me.pallino.logic.pool.tagKey
+import me.pallino.logic.pool.without
 import me.pallino.logic.pool.wordsOf
 import me.pallino.logic.projectSlug
 import me.pallino.logic.tasks.descendantsOf
@@ -62,12 +70,17 @@ import me.pallino.ui.common.Messages
 import me.pallino.ui.spaces.PEOPLE_FULL
 import me.pallino.ui.spaces.PROJECTS_FULL
 import me.pallino.ui.tasks.TaskCommands
+import java.time.Clock
+import java.time.LocalDate
+import java.time.LocalDateTime
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
@@ -77,9 +90,6 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import java.time.Clock
-import java.time.LocalDate
-import java.time.LocalDateTime
 
 /** What the line being written is and does, as of [text]: a key later it is another. */
 data class PoolReading(
@@ -91,10 +101,20 @@ data class PoolReading(
     val opens: PoolPlace? = null,
     val finding: PoolFinding = PoolFinding(),
     val suggestions: List<PoolSuggestion> = emptyList(),
-    /** It is a note: there is no task in it, and what is found are the notes' own. */
-    val isNote: Boolean = false,
-    /** The projects its "#" may be, for a note; null without one. */
+    /** The space its "#" or "@" calls for; null when the words name none, and the task only goes where it usually would. */
+    val named: Space? = null,
+    /** What the notes are looked for by: the words, and the projects its "#" may be (null without one). */
+    val noteWords: List<String> = emptyList(),
     val projects: Set<ProjectId>? = null,
+) {
+    /** A person, or a priority, looks for tasks only: it would find every note. */
+    val findsNotes: Boolean get() = noteWords.isNotEmpty() || projects != null
+}
+
+/** What was said and the [tasks] found in it, not added yet; [reading]: the last words are being read, [inCloud] by the AI there. */
+data class Spoken(
+    val said: String, val tasks: List<SpokenTask> = emptyList(), val reading: Boolean = false, val inCloud: Boolean = false,
+    val byAi: Boolean = false, val problem: AiExtraction? = null,
 )
 
 /** The task whose sheet is open, as it is now. */
@@ -136,7 +156,6 @@ data class PoolUiState(
     val today: LocalDate = LocalDate.ofEpochDay(0),
     /** The task just written, for the list to go to it. */
     val added: TaskId? = null,
-    val addedNote: NoteId? = null,
     /** All the tasks in numbers, for the user's page. */
     val stats: PoolStats = PoolStats(),
     /** What is shown of them, in numbers. */
@@ -155,8 +174,13 @@ sealed interface PoolAction {
     data class Suggested(val suggestion: PoolSuggestion) : PoolAction
     /** Where the line goes, picked; null leaves it to what is written. */
     data class LineSpacePicked(val space: SpaceId?) : PoolAction
-    /** Tasks heard by voice, or pasted one to a line: each added as if it had been written. */
-    data class Heard(val texts: List<String>) : PoolAction
+    /** Heard by voice: the tasks in it are found, after the ones found before ([Spoken]). */
+    data class Said(val words: String) : PoolAction
+    /** One of them is left out, by its place. */
+    data class SpokenDropped(val index: Int) : PoolAction
+    /** The ones left are added. */
+    data object SpokenAdded : PoolAction
+    data object SpokenClosed : PoolAction
 
     data class Went(val place: PoolPlace) : PoolAction
     data class GroupedBy(val grouping: TaskGrouping) : PoolAction
@@ -174,7 +198,7 @@ sealed interface PoolAction {
     data class TreeCompleted(val id: TaskId) : PoolAction
     data class Swiped(val id: TaskId, val action: SwipeAction) : PoolAction
     data class DatePicked(val id: TaskId, val date: LocalDate, val isDay: Boolean) : PoolAction
-    /** The list has gone to the task or the note just written ([PoolUiState.added]). */
+    /** The list has gone to the task just written ([PoolUiState.added]). */
     data object AddedShown : PoolAction
 
     data class Opened(val id: TaskId) : PoolAction
@@ -203,6 +227,7 @@ class PoolViewModel(
     private val trash: TrashRepository,
     private val messages: Messages,
     private val commands: TaskCommands,
+    private val readSpoken: ReadSpokenTasks,
     /** The app's: a deletion ends even if the page is left. */
     private val appScope: CoroutineScope,
     private val saved: SavedStateHandle,
@@ -225,7 +250,7 @@ class PoolViewModel(
     /** The one place where a task's sheet starts from: the line it was opened as, read at one moment. */
     private data class Opened(val id: TaskId, val before: PoolLine, val at: LocalDateTime, val dayParts: DayParts)
 
-    private data class Page(val showDone: Boolean = false, val picked: SpaceId? = null, val opened: Opened? = null, val added: TaskId? = null, val addedNote: NoteId? = null, val filters: TaskFilters = TaskFilters())
+    private data class Page(val showDone: Boolean = false, val picked: SpaceId? = null, val opened: Opened? = null, val added: TaskId? = null, val filters: TaskFilters = TaskFilters())
 
     private val page = MutableStateFlow(Page())
 
@@ -238,10 +263,10 @@ class PoolViewModel(
             Data(Pool(s, p, t, capture.firstName), capture, prefs, day)
         }.flowOn(dispatcher).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
-    private val text = snapshotFlow { draft.line.text to draft.isNote }.distinctUntilChanged()
+    private val text = snapshotFlow { draft.line.text }.distinctUntilChanged()
 
-    private val reading = combine(data, text, place, page.map { it.picked }.distinctUntilChanged()) { d, (t, isNote), at, picked ->
-        if (d == null || t.isBlank()) null else readingOf(d, t, isNote, d.pool.stillThere(at), picked)
+    private val reading = combine(data, text, place, page.map { it.picked }.distinctUntilChanged()) { d, t, at, picked ->
+        if (d == null || t.isBlank()) null else readingOf(d, t, d.pool.stillThere(at), picked)
     }.flowOn(dispatcher)
 
     private val shown = combine(data, place, page.map { it.filters }.distinctUntilChanged()) { d, at, f -> d?.let { shownOf(it, it.pool.stillThere(at), f) } }.flowOn(dispatcher)
@@ -249,7 +274,7 @@ class PoolViewModel(
     val uiState: StateFlow<PoolUiState> = combine(shown, reading, page, data) { s, r, p, d ->
         if (s == null || d == null) PoolUiState()
         else s.copy(
-            filters = p.filters, showDone = p.showDone, reading = r, picked = p.picked, added = p.added, addedNote = p.addedNote,
+            filters = p.filters, showDone = p.showDone, reading = r, picked = p.picked, added = p.added,
             opened = p.opened?.let { o -> d.pool.tasks.firstOrNull { it.id == o.id } }?.let { t ->
                 d.pool.space(t.space)?.let { PoolTask(t, it, d.pool.subtasksOf(t.id)) }
             },
@@ -280,20 +305,17 @@ class PoolViewModel(
         )
     }
 
-    private fun readingOf(d: Data, text: String, isNote: Boolean, at: PoolPlace, picked: SpaceId?): PoolReading {
+    private fun readingOf(d: Data, text: String, at: PoolPlace, picked: SpaceId?): PoolReading {
         val line = PoolLine(text, now(), d.capture.dayParts)
         val target = d.pool.targetOf(line, at, picked, d.capture.currentSpace)
         val opens = d.pool.placeNamed(line)?.takeIf { it != at }
-        if (isNote) return PoolReading(
-            text, target?.takeIf { line.words.isNotEmpty() }, opens = opens, finding = PoolFinding(words = wordsOf(line.words)),
-            suggestions = d.pool.suggestionsFor(line, at, target?.space, d.today, picked).filter { it.kind == PoolSuggestion.Kind.Tag }, isNote = true,
-            projects = line.name?.let(::tagKey)?.let { key -> d.pool.projects.filter { tagKey(it.name).startsWith(key) }.mapTo(mutableSetOf()) { it.id } },
-        )
+        val named = line.name?.let(::tagKey)?.let { key -> d.pool.projects.filter { tagKey(it.name).startsWith(key) }.mapTo(mutableSetOf()) { it.id } }
         val adds = target?.takeIf { line.title.isNotEmpty() }
         return PoolReading(
             text, adds, adds?.let { t -> line.task(t.space.id).let { it.copy(who = personFor(t.space, d.capture.firstName, it.who)) } },
             opens,
             d.pool.find(line, at), d.pool.suggestionsFor(line, at, target?.space, d.today, picked),
+            named = target?.space?.takeIf { line.name != null || line.who != null }, noteWords = wordsOf(line.words), projects = named,
         )
     }
 
@@ -311,7 +333,10 @@ class PoolViewModel(
             PoolAction.Cleared -> clear()
             is PoolAction.Suggested -> draft.line = written(action.suggestion.line + " ")
             is PoolAction.LineSpacePicked -> page.value = page.value.copy(picked = action.space)
-            is PoolAction.Heard -> change { d -> addAll(d, action.texts) }
+            is PoolAction.Said -> said(action.words)
+            is PoolAction.SpokenDropped -> heard.value = heard.value?.let { it.copy(tasks = it.tasks.without(action.index)) }?.takeIf { it.tasks.isNotEmpty() }
+            PoolAction.SpokenAdded -> addSpoken()
+            PoolAction.SpokenClosed -> { listening?.cancel(); heard.value = null }
             is PoolAction.Went -> go(action.place)
             is PoolAction.GroupedBy -> viewModelScope.launch { settings.setTaskGrouping(action.grouping) }
             is PoolAction.Filtered -> page.value = page.value.copy(filters = action.change(page.value.filters))
@@ -328,7 +353,7 @@ class PoolViewModel(
                 gone?.let { (at, filter) -> messages.show("“${filter.name}” deleted", "Undo") { settings.updateSavedTaskFilters { it.with(filter, at) } } }
             }
             PoolAction.DoneShown -> page.value = page.value.copy(showDone = !page.value.showDone)
-            PoolAction.AddedShown -> page.value = page.value.copy(added = null, addedNote = null)
+            PoolAction.AddedShown -> page.value = page.value.copy(added = null)
             is PoolAction.Toggled -> tick(action.id, tree = false)
             is PoolAction.TreeCompleted -> tick(action.id, tree = true)
             is PoolAction.Swiped -> change { d ->
@@ -375,8 +400,7 @@ class PoolViewModel(
         val lines = value.text.split('\n').filter { it.isNotBlank() }
         when {
             '\n' !in value.text -> draft.line = value
-            // a text pasted is a note as it is, and a list of tasks one to a line
-            lines.size > 1 && draft.isNote -> { draft.line = value; enter() }
+            // a text pasted is a list of tasks, one to a line
             lines.size > 1 -> { clear(); change { d -> addAll(d, lines) } }
             // Enter on a keyboard that has no "Done"
             else -> { draft.line = written(lines.firstOrNull().orEmpty()); enter() }
@@ -401,7 +425,6 @@ class PoolViewModel(
         change { d ->
             // tapped twice: it is added already
             if (draft.line.text != text) return@change
-            if (draft.isNote) return@change addNote(d, text)
             val line = PoolLine(text, now(), d.capture.dayParts)
             val at = here(d)
             d.pool.placeNamed(line)?.takeIf { it != at }?.let { return@change go(it) }
@@ -424,23 +447,13 @@ class PoolViewModel(
     /** [project], if it was made for what was just written. */
     private fun freshIn(d: Data, project: Project?): Project? = project?.takeIf { d.pool.projects.none { p -> p.id == it.id } }
 
-    /** What is written on the page of notes. A "#" in a text pasted calls nothing up: it is kept as it is, where one is. */
-    private suspend fun addNote(d: Data, text: String) {
-        val pasted = '\n' in text
-        val line = PoolLine(if (pasted) "" else text, now(), d.capture.dayParts)
-        val at = here(d)
-        d.pool.placeNamed(line)?.takeIf { it != at }?.let { return go(it) }
-        val words = if (pasted) text.trim('\n') else line.words
-        if (words.isBlank()) return
-        val target = d.pool.targetOf(line, at, page.value.picked, d.capture.currentSpace) ?: return
-        clear()
+    /** An empty note to write on its own page, in the space and the project shown. Null with no space to put it in. */
+    suspend fun newNote(): NoteId? = writing.withLock {
+        val d = data.first { it != null }!!
+        val target = d.pool.targetOf(PoolLine("", now(), d.capture.dayParts), here(d), usual = d.capture.currentSpace) ?: return@withLock null
         val project = target.name?.let { called(target.space.id, it) }
-        val note = notes.add(buildNote(target.space.id, "", words).copy(projectId = project?.id))
-        page.value = page.value.copy(addedNote = note.id)
-        messages.show(if (target.name != null && project == null) NO_ROOM else addedSaid(d, null, project, note.space), "Undo") {
-            notes.delete(note.id)
-            takeBack(emptyList(), listOfNotNull(freshIn(d, project)))
-        }
+        if (target.name != null && project == null) messages.show(NO_ROOM)
+        notes.add(buildNote(target.space.id, "", "").copy(projectId = project?.id)).id
     }
 
     private fun here(d: Data) = d.pool.stillThere(PoolPlace(saved.get<String>(SPACE)?.let(::SpaceId), saved[TAG]))
@@ -450,7 +463,10 @@ class PoolViewModel(
 
     private suspend fun add(d: Data, line: PoolLine, at: PoolPlace, picked: SpaceId?): Added? {
         val target = d.pool.targetOf(line, at, picked, d.capture.currentSpace) ?: return null
-        val written = line.task(target.space.id)
+        return add(d, target, line.task(target.space.id))
+    }
+
+    private suspend fun add(d: Data, target: PoolTarget, written: Task): Added {
         val project = target.name?.let { called(target.space.id, it) }
         val task = written.copy(projectId = project?.id, who = personFor(target.space, d.capture.firstName, written.who).ifEmpty { ME })
         val saved = tasks.add(task)
@@ -461,10 +477,52 @@ class PoolViewModel(
     private suspend fun addAll(d: Data, texts: List<String>) {
         val at = here(d)
         val added = texts.map { PoolLine(it, now(), d.capture.dayParts) }.filter { it.title.isNotEmpty() }.mapNotNull { add(d, it, at, null) }
+        sayAdded(d, added)
+    }
+
+    private fun sayAdded(d: Data, added: List<Added>) {
         if (added.isEmpty()) return
         page.value = page.value.copy(added = added.first().task.id)
         val fresh = added.mapNotNull { it.project }.distinct().filter { p -> d.pool.projects.none { it.id == p.id } }
         messages.show(if (added.size == 1) "Added “${added.single().task.title}”" else "${added.size} tasks added", "Undo") { takeBack(added.map { it.task }, fresh) }
+    }
+
+    // ---------- spoken ----------
+
+    private val heard = MutableStateFlow<Spoken?>(null)
+
+    /** The tasks spoken, before they are added; null when none are. */
+    val spoken: StateFlow<Spoken?> = heard.asStateFlow()
+    private var listening: Job? = null
+
+    private fun said(words: String) {
+        listening?.cancel()
+        val before = heard.value?.tasks.orEmpty()
+        heard.value = Spoken(words, before, reading = true)
+        listening = viewModelScope.launch {
+            val d = data.first { it != null }!!
+            heard.value = heard.value?.copy(inCloud = settings.getSettings().aiEngine(AiStep.TaskExtraction) is AiEngine.Cloud)
+            val space = d.pool.targetOf(PoolLine("", now(), d.capture.dayParts), here(d), usual = d.capture.currentSpace)?.space?.id
+            val found = if (space == null) SpokenTasks(emptyList()) else readSpoken(words, space, d.pool.projects.map { it.name }, d.capture.dayParts)
+            heard.value = Spoken(words, before.and(found.tasks), byAi = found.byAi, problem = found.problem)
+        }
+    }
+
+    private fun addSpoken() {
+        val all = heard.value?.takeIf { !it.reading }?.tasks ?: return
+        heard.value = null
+        change { d ->
+            val at = here(d)
+            val added = mutableListOf<Added>()
+            all.forEach { t ->
+                val over = t.parent?.let(added::getOrNull)
+                // where it goes is said as on the line, by its "#" and "@"; what is under a task goes with it
+                val anchor = PoolLine(listOfNotNull(t.name?.let { "#" + projectSlug(it) }, t.task.who.takeIf { it.isNotEmpty() }?.let { "@" + it.substringBefore(' ') }).joinToString(" "), now(), d.capture.dayParts)
+                val target = if (over != null) d.pool.space(over.task.space)?.let { PoolTarget(it, over.project?.name, fresh = false) } else d.pool.targetOf(anchor, at, null, d.capture.currentSpace)
+                added += add(d, target ?: return@change, t.task.copy(space = target.space.id, parentId = over?.task?.id))
+            }
+            sayAdded(d, added)
+        }
     }
 
     /** What was just added goes, with the [projects] made for it when nothing else is in them. */
@@ -551,6 +609,7 @@ class PoolViewModel(
                 PoolViewModel(
                     container.tasks, container.notes, container.spaces, container.projects, container.settings, container.today,
                     container.trash, container.messages, TaskCommands(container.tasks, container.messages, container.clock, container.celebrations),
+                    ReadSpokenTasks(container.extractNoteTasks, container.clock),
                     container.appScope, createSavedStateHandle(), container.clock,
                     leftOnAdd = container.drafts?.let { LeftOnAdd(it, container.notes, container.spaces, container.settings) },
                 )

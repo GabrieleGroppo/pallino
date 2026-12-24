@@ -16,7 +16,6 @@ import java.time.LocalDateTime
 import java.time.LocalTime
 
 private val REMINDER = Regex(REMINDER_RE)
-private val REMINDER_AT_CURSOR = Regex("(?<!\\S);([\\p{L}\\p{N}:]*)$")
 
 val MORNING: LocalTime = LocalTime.MIN.plusMinutes(me.pallino.logic.add.MORNING.toLong())
 val DAY_PARTS: Map<String, LocalTime> = me.pallino.logic.add.DAY_PARTS.mapValues { LocalTime.MIN.plusMinutes(it.value.toLong()) }
@@ -57,10 +56,6 @@ fun reminderLabel(r: Reminder, today: LocalDate = LocalDate.now(), hour: (String
 /** The reminder that [token], typed right after ";", already is as a whole (";22:0" isn't one yet), or null. */
 fun reminderTyped(token: String, now: LocalDateTime = LocalDateTime.now()): Reminder? =
     REMINDER.matchEntire(";" + token.lowercase())?.let { parseReminder(it.groupValues[1], now) }
-
-/** A reminder being typed after ";" right before the cursor: what follows ";" so far, or null. */
-fun reminderTokenAtCursor(text: String, cursor: Int): String? =
-    REMINDER_AT_CURSOR.find(text.substring(0, cursor.coerceIn(0, text.length)))?.groupValues?.get(1)
 
 /**
  * What the bar above the keyboard offers after ";" (a label, and what to write), filtered by what is typed.

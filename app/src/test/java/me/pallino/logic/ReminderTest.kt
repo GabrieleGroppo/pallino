@@ -2,7 +2,6 @@ package me.pallino.logic
 
 import me.pallino.data.sid
 import me.pallino.data.tid
-import me.pallino.data.inDays
 import me.pallino.data.ME
 import me.pallino.data.Reminder
 import me.pallino.data.Task
@@ -104,19 +103,12 @@ class ReminderTest {
     }
 
     @Test
-    fun theBarAboveTheKeyboard() {
-        assertEquals("", reminderTokenAtCursor("Call Luca ;", 11))
-        assertEquals("tom", reminderTokenAtCursor("Call Luca ;tom", 14))
-        assertNull(reminderTokenAtCursor("Call Luca ;tomorrow morning", 27)) // done typing: a space came
-        assertNull(reminderTokenAtCursor("a;b", 3))
+    fun whatIsOfferedForAReminder() {
         val all = reminderSuggestions("", hasDate = true, now = LocalTime.of(10, 0)).map { it.second }
         assertEquals(listOf("10m", "1h", "1d", "evening", "tomorrow morning", "tomorrow evening"), all)
         assertEquals(listOf("tomorrow morning", "tomorrow evening"), reminderSuggestions("tom", hasDate = false).map { it.second })
         // no date: nothing to count back from
         assertTrue(reminderSuggestions("", hasDate = false).none { it.second == "10m" })
-        // "at" right after ";fri" is the reminder's time, not a place
-        assertTrue(inReminderAtCursor("Call Luca ;fri at ", 18))
-        assertTrue(!inReminderAtCursor("Call ;tomorrow about the dinner at ", 35))
     }
 
     @Test

@@ -62,16 +62,10 @@ class NoteTaskRefsTest {
         val lines = taskLinesIn(body, 0, 12)
         assertEquals(
             listOf(
-                TaskLine(1, "", "call Marco friday", false), TaskLine(2, "  ", "book", true),
-                TaskLine(4, "", "pay", false), TaskLine(6, "", "plain words", false),
+                TaskLine("call Marco friday", false, "- [ ] call Marco friday"), TaskLine("book", true, "- [x] book"),
+                TaskLine("pay", false, "1. pay"), TaskLine("plain words", false, "plain words"),
             ),
             lines,
-        )
-        // out of their list, a sub-item too
-        val made = mapOf(1 to (a to "Call Marco"), 2 to (b to "Book"))
-        assertEquals(
-            "# Plan\n[[ts:a1|Call Marco]]\n[[ts:b2|Book]]\n\n1. pay",
-            withTaskLines(body, lines, made).split('\n').take(5).joinToString("\n"),
         )
     }
 
@@ -120,15 +114,6 @@ class NoteTaskRefsTest {
         // Enter after it is only a new line
         val enter = text.substring(0, e.end) + "\n" + text.substring(e.end)
         assertNull(live.keptWhole(text, enter, e.end + 1))
-    }
-
-    @Test
-    fun aBlockMadeOnAddTakesAnEmptyLineOrGoesUnderOne() {
-        assertEquals("a\n[[ts:a1|T]]\nb" to 13, withTaskBlockAt("a\n- [ ] \nb", 4, a, "T"))
-        assertEquals("a\n[[ts:a1|T]]\nb" to 13, withTaskBlockAt("a\n\nb", 2, a, "T"))
-        // under a list's item: out of the list, not in it
-        assertEquals("  - x\n[[ts:a1|T]]" to 17, withTaskBlockAt("  - x", 1, a, "T"))
-        assertEquals("[[ts:a1|T]]" to 11, withTaskBlockAt("", 0, a, "T"))
     }
 
     @Test

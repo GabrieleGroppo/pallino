@@ -29,7 +29,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import me.pallino.ui.Pill
 import me.pallino.ui.common.EntryScope
-import me.pallino.ui.common.HoldPageGestures
 import me.pallino.ui.pool.PageTitle
 import me.pallino.ui.theme.Ink
 import me.pallino.ui.theme.NeutralHeader
@@ -48,7 +47,6 @@ fun AccountScreen(state: AccountUiState, viewModel: AccountViewModel, onBack: ()
     var first by remember(state.firstName) { mutableStateOf(state.firstName) }
     var last by remember(state.lastName) { mutableStateOf(state.lastName) }
     val changed = first.trim() != state.firstName || last.trim() != state.lastName
-    HoldPageGestures(changed)
     Column(Modifier.fillMaxSize().background(Ink.Surface)) {
         PageTitle("Profile", onBack, Modifier.statusBarsPadding()) {
             if (changed) {

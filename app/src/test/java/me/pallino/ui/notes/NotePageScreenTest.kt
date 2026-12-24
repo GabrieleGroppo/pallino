@@ -20,6 +20,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextInputSelection
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.unit.dp
 import me.pallino.data.Note
 import me.pallino.data.NoteId
 import me.pallino.data.TestData
@@ -48,22 +49,23 @@ class NotePageScreenTest {
     private val data = TestData()
     private var wentBack = false
 
-    private fun open(body: String, title: String = "Trip"): NoteId {
-        val note = data.store.addNote(Note(NoteId.new(), data.store.spaces.first().id, title, body))
+    private fun open(body: String): NoteId {
+        val note = data.store.addNote(Note(NoteId.new(), data.store.spaces.first().id, "Trip", body))
         rule.setContent { NoteDetailScreen(data, note.id, Toaster(), onBack = { wentBack = true }) }
         rule.waitForIdle()
         return note.id
     }
 
-    @Test fun overTheTextThereAreOnlyItsProjectsItsLockAndAShortMenu() {
+    @Test fun theNoteHasProjectsLinkedTasksALockAndAShortMenu() {
         open("Buy milk\n\n- one\n- two")
         listOf("Formatting", "AI: extract tasks, merge", "Bold").forEach { rule.onAllNodesWithContentDescription(it).assertCountEquals(0) }
+        rule.onNodeWithContentDescription("Linked tasks").assertIsDisplayed()
         // its name isn't on its page: it is what a list calls it
         rule.onAllNodesWithText("Trip").assertCountEquals(0)
         rule.onNodeWithContentDescription("Projects: none", substring = true).assertIsDisplayed()
         rule.onNodeWithContentDescription("More").performClick()
-        listOf("Order the lists", "Find tasks in it", "Share", "Print or PDF", "Archive", "Delete").forEach { rule.onNodeWithText(it).assertExists() }
-        listOf("Rename", "Undo", "Add a picture", "Merge", "Save as template").forEach { rule.onAllNodesWithText(it, substring = true).assertCountEquals(0) }
+        listOf("Order the lists", "Find tasks in it", "Share", "Print or PDF", "Delete").forEach { rule.onNodeWithText(it).assertExists() }
+        listOf("Rename", "Undo", "Add a picture", "Merge", "Save as template", "rchive").forEach { rule.onAllNodesWithText(it, substring = true).assertCountEquals(0) }
         rule.onAllNodesWithText("allino", substring = true).assertCountEquals(0)
         rule.onNodeWithText("Delete").performClick()
         assertTrue(wentBack)
@@ -85,11 +87,19 @@ class NotePageScreenTest {
     @Test fun lockedItIsReadAndItsBoxesAreStillTicked() {
         val id = open("Shopping\n\n- [ ] milk")
         rule.lockNote()
-        rule.onAllNodesWithContentDescription("Note").assertCountEquals(0)
+        val field = rule.onNodeWithContentDescription("Note")
+        field.assertIsDisplayed()
+        assertTrue(SemanticsActions.SetText !in field.fetchSemanticsNode().config)
+        val bounds = field.fetchSemanticsNode().boundsInRoot
+        field.performTouchInput { click(Offset(28.dp.toPx() - bounds.left, height * 5f / 6)) }
+        rule.waitForIdle()
+        rule.waitUntil(5_000) { data.store.note(id)!!.body == "Shopping\n\n- [x] milk" }
+        field.performClick()
+        rule.onAllNodesWithContentDescription("Formatting").assertCountEquals(0)
         rule.onNodeWithContentDescription("More").performClick()
         rule.onAllNodesWithText("Order the lists").assertCountEquals(0)
         rule.onNodeWithText("Find tasks in it").assertExists()
-        assertEquals("Shopping\n\n- [ ] milk", data.store.note(id)!!.body)
+        assertEquals("Shopping\n\n- [x] milk", data.store.note(id)!!.body)
     }
 
     @Test fun anItemOfAListIsMovedInTheText() {
@@ -105,11 +115,6 @@ class NotePageScreenTest {
         assertEquals("Shopping\n\n- eggs\n- milk\n- bread", written())
         rule.runOnIdle { act("Move the list item down") }
         assertEquals("Shopping\n\n- milk\n- eggs\n- bread", written())
-    }
-
-    @Test fun theNoteOfADayHasItsDateOverIt() {
-        open("A quiet one.", title = "2020-02-29")
-        rule.onNodeWithText("Saturday 29 February 2020").assertIsDisplayed()
     }
 
     @Test fun aPictureTappedIsMadeNarrowerAndDeletedWithUndo() {

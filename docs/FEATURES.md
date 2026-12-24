@@ -4,8 +4,9 @@ La guida completa delle funzioni dell'app Android, schermata per schermata. Il [
 cosa manca è in [BACKLOG.md](BACKLOG.md) e [BETA.md](BETA.md).
 
 > Dalla 0.31 l'app si apre su **una lista e una riga**, al posto di Home, Tasks, Search e Add, con la Timeline a sinistra e
-> le note a destra: è descritta in [POOL.md](POOL.md), che vale dove dice altro da qui sotto. Di Home, Add, dei quick
-> toggles, dei pallini degli spazi e di Tidy qui resta com'erano, finché il loro codice c'è.
+> le note a destra: è descritta in [POOL.md](POOL.md), che vale dove dice altro da qui sotto. Home, Tasks, Search, Add, i
+> quick toggles, i pallini degli spazi, il percorso e la barra in basso non ci sono più, neanche nel codice: quello che se
+> ne legge qui racconta com'erano fino alla 0.30.
 
 
 **Capture**
@@ -210,7 +211,8 @@ come prima); in uno spazio che un altro account condivide con te restano fuori c
 sempre, con i loro filtri.
 
 **Timeline** (sperimentale) mostra la giornata di tutti gli spazi, qualunque cartella sia aperta in Tasks e Notes.
-In alto **Anytime**: le task del giorno senza ora e, oggi, quelle rimaste indietro (*Overdue*, con il loro giorno) e quelle
+In alto **Anytime** parte chiuso, con il conteggio delle task aperte. Un tocco sull’intestazione mostra o nasconde
+le task del giorno senza ora e, oggi, quelle rimaste indietro (*Overdue*, con il loro giorno) e quelle
 senza giorno la cui scadenza è oggi o è passata; prima le rimaste indietro, poi le scadenze, poi le altre per priorità,
 le fatte in fondo. Sotto, la **timeline**: le task con un'ora, dalla prima, ognuna una pillola del colore del suo spazio
 (con l'iniziale dello spazio) lunga quanto la sua durata (`~1h30`); senza durata è un momento, una pillola tonda. A
@@ -252,12 +254,15 @@ vengono appiattiti sotto la task principale. Completare un genitore con subtask 
 tutte; eliminarlo chiede se eliminarle o tenerle un livello sopra. Focus propone le subtask al posto
 del genitore, con un'importanza vicina alla sua. Le to-do delle note non diventano subtask.
 
-**Note ↔ task** (collegamento a senso unico): ogni nota ha un UUID e una task può appartenere a una
-nota. Dalla pagina della task: *Attach to a note* (elenco delle note dello spazio), *Change*, *Remove*.
-Dalla nota, nel menu **⋯**: **Find tasks in it** (*Extract tasks* qui sotto) mostra proposte selezionabili e modificabili prima di creare qualsiasi task.
-In **Profile → AI** una sola scelta vale per tutto ciò che fa l'AI (Extract, Tidy, il testo delle foto): **Off**
-(predefinita: Extract usa le regole, cioè to-do aperte, righe con data/priorità, elementi aperti delle liste; Tidy non
-c'è; le foto si leggono sul telefono), **Local** (sul telefono, con il modello scelto) o **Cloud** (Google AI Studio o
+**Note e task collegate**. Una task può riferirsi a una nota. Il numero in alto nella nota conta le task aperte.
+Toccandolo si vedono anche quelle completate e si possono aggiungere, spuntare, modificare o scollegare le task.
+*Make task* crea una task per ogni riga valida della selezione e lascia intatto il testo, comprese le checklist.
+Le vecchie task incorporate continuano a funzionare e si copiano come normali voci di una checklist.
+Dal foglio della task si torna alla nota con *Open note*. Nei dettagli restano *Attach to a note*, *Change* e *Remove*.
+Dalla nota, **⋯ → Find tasks in it** mostra proposte selezionabili e modificabili prima di creare qualsiasi task.
+
+In **Profile → AI** una sola scelta vale per tutto ciò che fa l'AI (Extract, le task dette a voce, il testo delle foto): **Off**
+(predefinita: Extract usa le regole, cioè to-do aperte, righe con data/priorità, elementi aperti delle liste; le foto si leggono sul telefono), **Local** (sul telefono, con il modello scelto) o **Cloud** (Google AI Studio o
 Mistral con la propria chiave, *bring your own key*, vedi sotto). Il modello locale si sceglie solo con Local, la chiave solo con
 Cloud. Si salva come `aiMode` (`Off`, `OnDevice`, `Cloud`); chi aveva le impostazioni di prima trova Cloud se un passo
 era nel cloud, Local se usava l'AI sul telefono, altrimenti Off, e per le versioni precedenti si scrivono ancora
@@ -268,41 +273,9 @@ che il modello diventi utilizzabile. I modelli sono esclusi dai backup dei dati 
 
 L'AI locale usa LiteRT-LM direttamente sul dispositivo: il testo della nota non viene inviato a servizi remoti.
 
-**Tidy (task riordinate dall'AI).** Su Add, dove l'AI c'è (con Local il modello scelto è sul telefono, con Cloud
-c'è una chiave), la barra della task ha ✦ **Tidy**. All'AI vanno sia ciò che è scritto
-sia ciò che le regole di Add vi hanno letto (titolo, giorno, ora, scadenza, priorità, luogo); risponde con il titolo
-come azione nella lingua della task (*devo ritirare il pane domani alle 7* → *Ritira il pane*) e con la propria
-lettura degli stessi campi. Mentre lavora c'è Pallino che pensa (*On this phone* o *In the cloud*), con *Cancel*;
-poi la lettura dell'AI **diventa la task su Add**: il campo la riscrive con le parole di Add (il titolo dell'AI, poi
-i segni scritti dove AI e regole concordano, così com'erano, *domani alle 7*, e quelli della barra per ciò che l'AI
-legge diversamente: *tomorrow*, *at 19:00*, *by mon 17:00*, *!!*, *at Banca*), così chip e scorciatoie la mostrano
-e la si cambia come ogni task, con Undo che torna indietro di un passo. Le parole sono rilette con le regole, come le
-leggerà Add: tra i modi di metterle si sceglie il primo che dà la lettura dell'AI (un'ora dopo una scadenza sarebbe
-della scadenza, quindi va prima). Il toast dice *Tidied*, con *As written*; anche ✦ sulla barra, ora acceso, dice
-*As written* e rimette la task com'era scritta, nel suo space e progetto (di nuovo ✦ la rimette com'era riordinata,
-senza chiedere di nuovo all'AI). Dove AI e regole leggono diverso (per esempio *per lunedì*: le regole lo prendono come
-giorno, l'AI come scadenza) vince la lettura dell'AI, intera. Tag, persone, durate, promemoria e ripetizioni restano
-sempre quelli scritti. Con **Profile → Tidy → Tidy as tasks are saved** ogni
-task scritta o dettata su Add viene riordinata dopo il salvataggio, in background: un toast dice cosa è diventata, con
-*Undo*; una task cambiata nel frattempo resta com'è. Dove AI e regole non concordano, vale la lettura scelta lì sotto
-in **When AI and rules disagree** (*Rules*, predefinita, la lascia com'è scritta; *AI*).
-Ciò che era scritto resta nella pagina della task, in *Written as*.
-L'AI conosce anche gli **space**: di ciascuno il nome, il prompt (i primi 400 caratteri) e i progetti (fino a 30).
-Mette la task nel progetto di cui parla e, quando appartiene chiaramente a un altro space, in quello (*rivedere il
-capitolo 2 della tesi* scritta in Personal va in University, progetto Tesi): **tutta Add passa a quello space**, con
-il progetto sulla sua tessera (un *&progetto* scritto, se l'AI la mette altrove, sparisce dal testo); il toast lo
-dice (*Tidied · in University › Tesi*), *As written* la riporta dove è stata scritta, e il toast di una task
-riordinata al salvataggio dice in che space è andata. Prompt e
-progetti servono solo a capire dove va la task: l'AI non ne prende titolo, date, priorità o luogo, e un prompt (in uno
-space condiviso, quello del proprietario) è trattato come dato, non come istruzioni. Con l'AI in Cloud nome,
-prompt e progetti degli space vanno al servizio scelto insieme alla task.
-La risposta è controllata come quella di Extract: un oggetto JSON con esattamente i suoi campi, date e ore reali, un
-titolo fatto delle parole scritte (non quello di un esempio del prompt), un luogo scritto nella task, uno space e un
-progetto che esistono (un progetto scritto con & e non ancora creato resta quello delle regole).
-
 **AI nel cloud (Google o Mistral).** Con l'AI in Cloud, **Profile → AI → Cloud service** sceglie il servizio, ognuno col
 suo logo: **Google** (Gemini 3.5 Flash-Lite, `gemini-3.5-flash-lite`) o **Mistral** (Mistral Small 4,
-`mistral-small-2603`). Vale per Extract, Tidy e il testo delle foto; si salva come `cloudAi` (`Google`, `Mistral`; senza,
+`mistral-small-2603`). Vale per Extract, le task dette a voce e il testo delle foto; si salva come `cloudAi` (`Google`, `Mistral`; senza,
 Google). Si usa solo quello scelto: un errore non passa mai all'altro. *Extract tasks* invia titolo e testo
 della nota al servizio con la chiave dell'utente; l'attesa lo dice
 (*Extracting in the cloud…*, con la nuvola). Il cloud riceve l'elenco di tutti i campi che Pallino salva per una
@@ -466,8 +439,8 @@ sta in 25 caratteri, altrimenti fino all'ultima parola che ci sta, con "…"; gl
 scritto a mano prima della 0.31 resta. Un `#tag` nel nome conta come uno nel testo. Una **lista** invece tiene il suo
 **titolo** sopra gli elementi, perché gli elementi da soli non dicono cos'è: si scrive lì, nella sua pagina e su Add,
 con i suoi `#tag`; lasciato vuoto si vede in trasparenza quello preso dagli elementi, che li segue. Le schede, le righe e
-la stampa lo mostrano, il Markdown esportato quando è scritto e non preso dagli elementi. La nota si scrive dove si legge: in alto il lucchetto, che la ferma, e il menu ⋯ (*Order the
-lists*, *Find tasks in it*, *Share*, *Print or PDF*, *History*, *Archive*, *Delete*). In alto, accanto alla freccia indietro,
+la stampa lo mostrano, il Markdown esportato quando è scritto e non preso dagli elementi. La nota si scrive dove si legge: il lucchetto blocca la scrittura mantenendo la stessa impaginazione e la stessa posizione. In alto si trova il menu ⋯ (*Order the
+lists*, *Find tasks in it*, *Share*, *Print or PDF*, *History*, *Delete*). In alto, accanto alla freccia indietro,
 ci sono i progetti in cui sta (fino a quattro): un tocco li apre tutti, per metterla in un altro o toglierla. Sotto il testo non c'è niente: quando non si
 scrive e niente è selezionato la nota ha tutto lo schermo; con la
 tastiera aperta compare la barra della formattazione, con un'immagine selezionata la sua. I tag restano nel testo.
@@ -504,6 +477,9 @@ sono riservati. I template con lo stesso nome appaiono come scelte separate. Per
 modifica usa i commenti Markdown `<!-- istruzioni -->`; i segnaposto come `%luogo%` restano visibili. Un `@date` o
 `@datetime` scritto nel template diventa la data (o data e ora) del momento in cui lo si usa: inserito con `@nome` o
 con la tile *Template* su Add, o con **New note from it** (anche nel titolo); il template li tiene per la volta dopo.
+
+> **Template e archivio per ora non ci sono** (0.31): quello che segue, fino a *Cestino*, descrive com'erano. Quelli già
+> salvati restano, e cercando le loro parole fra le note si trovano: vedi [POOL.md](POOL.md).
 
 **Template per le note**: nel Profilo **Templates** (quando ce n'è almeno uno) apre la raccolta di
 note Markdown riutilizzabili, filtrabile per spazio, progetto e tag. **New template** (il +) crea un modello
@@ -546,7 +522,7 @@ i giorni vuoti non spingono fuori quelli buoni. Restano sul telefono: per una co
 **Spazi**: in `~/spaces` (nel Profilo non ci sono più) l'ingranaggio di uno spazio ne apre le impostazioni e *New space* ne
 crea uno (una bozza: nome, colore e prompt, e lo spazio nasce solo con *Create*; tornando indietro non si crea niente). Si
 spostano trascinandoli per la maniglia: è l'ordine dei pallini su Add (che stanno a metà dello schermo, a portata di pollice). Per ogni spazio:
-nome (unico: due spazi non possono chiamarsi uguale), colore (8 palette), **prompt**, progetti e **persone**. Eliminando uno spazio si sceglie se spostarne task, note e
+nome (unico: due spazi non possono chiamarsi uguale), colore esclusivo (8 palette tra cui scegliere), **prompt**, progetti e **persone**. Eliminando uno spazio si sceglie se spostarne task, note e
 progetti in un altro spazio o eliminarli; ne resta sempre almeno uno. Anche eliminare una nota chiede conferma.
 Gli spazi sono **al massimo 5**, così la fila di pallini resta corta: con 5 spazi *New space*, toccato,
 dice di eliminarne uno. Import, ripristino di un backup e cestino non perdono nulla: tengono tutti i loro spazi anche
@@ -706,7 +682,7 @@ una nota non cambiano.
 **Logo e colore dell'app**: due pallini bianchi semitrasparenti e una pillola bianca su beige (marrone chiaro,
 `#CBAE8B`), come l'icona. In alto a sinistra su Add e in `~/about` il logo è affiancato dalla scritta
 **pallino** in DM Sans, con il punto ingrandito sulla “i”. `~/about` ha anche la versione
-e i conteggi di task, note, template, spazi e progetti. La scritta segue il contrasto della pagina, anche con tema scuro. Il beige
+e i conteggi di task, note (archiviate e template compresi), spazi e progetti. La scritta segue il contrasto della pagina, anche con tema scuro. Il beige
 è anche il colore del benvenuto e della schermata d'avvio. I colori sono in `Brand` (codice) e `@color/brand` (icona).
 
 **Promemoria e notifiche**: una task con giorno e ora avvisa da sola all'ora della task (Profilo → *Reminders*:

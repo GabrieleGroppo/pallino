@@ -1,5 +1,7 @@
 package me.pallino.ui.pool
 
+import me.pallino.logic.notes.ExtractNoteTasks
+import me.pallino.logic.pool.ReadSpokenTasks
 import androidx.lifecycle.SavedStateHandle
 import me.pallino.data.FakeNoteRepository
 import me.pallino.data.FakeProjectRepository
@@ -83,10 +85,10 @@ internal class PoolSample(empty: Boolean = false) {
 
     fun model(scope: CoroutineScope, messages: Messages, dispatcher: CoroutineDispatcher = Dispatchers.Default) = PoolViewModel(
         tasks, notes, spaces, projects, settings, FakeTodayRepository(today, now), trash, messages,
-        TaskCommands(tasks, messages, clock, celebrations), scope, saved, clock, dispatcher,
+        TaskCommands(tasks, messages, clock, celebrations), ReadSpokenTasks(ExtractNoteTasks(settings, tasks, null, clock, spaces), clock), scope, saved, clock, dispatcher,
     )
 
-    fun notesModel(messages: Messages, dispatcher: CoroutineDispatcher = Dispatchers.Default) = PoolNotesViewModel(notes, projects, spaces, settings, FakeTodayRepository(today, now), messages, ZoneOffset.UTC, dispatcher)
+    fun notesModel(messages: Messages, dispatcher: CoroutineDispatcher = Dispatchers.Default) = PoolNotesViewModel(notes, projects, settings, FakeTodayRepository(today, now), messages, ZoneOffset.UTC, dispatcher)
 
     fun task(title: String): Task = tasks.tasks.value.single { it.title == title }
 }

@@ -19,6 +19,7 @@ import me.pallino.logic.pool.PoolTime
 import me.pallino.ui.common.Messages
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -143,33 +144,22 @@ class PoolViewModelTest {
         assertTrue(project in s.projects.projects.value)
     }
 
-    @Test fun onTheNotesWhatIsWrittenIsANoteAndUndoTakesItBack() = runTest {
+    @Test fun onlyAProjectOrAPersonCallsForASpace() = runTest {
         val s = PoolSample()
         open(s)
-        model.draft.isNote = true
-        add("Hotels near the river #lisbon")
-        val note = s.notes.notes.value.first()
-        val lisbon = s.projects.projects.value.last()
-        assertEquals(listOf("Hotels near the river", lisbon.id, s.home.id), listOf(note.body, note.projectId, note.space))
-        assertEquals("Added · #Lisbon · Personal", messages.current.value?.text)
-        assertEquals(note.id, state.addedNote)
-        assertTrue(s.tasks.tasks.value.none { "Hotels" in it.title })
-        undo()
-        assertEquals(3, s.notes.notes.value.size)
-        assertTrue(lisbon !in s.projects.projects.value)
+        write("boiler")
+        assertNull(state.reading?.named) // only looked for: it goes where it usually would, and nothing says otherwise
+        assertTrue(state.reading?.target != null)
+        write("boiler #thesis")
+        assertEquals(s.uni.id, state.reading?.named?.id)
     }
 
-    @Test fun aTextPastedOnTheNotesIsOneNoteAsItIs() = runTest {
+    @Test fun aNewNoteIsEmptyAndWhereOneIs() = runTest {
         val s = PoolSample()
         open(s)
         on(PoolAction.Went(PoolPlace(s.uni.id, "thesis")))
-        model.draft.isNote = true
-        val text = "# Colours\n\n- the bars are #fff\n    - the lines tomorrow"
-        write(text)
-        val note = s.notes.notes.value.first()
-        assertEquals(listOf(text, s.thesis.id, s.uni.id), listOf(note.body, note.projectId, note.space))
-        assertEquals(listOf(s.thesis, s.dinner, s.house, s.books), s.projects.projects.value) // no project "fff"
-        assertEquals("", model.draft.line.text)
+        val empty = async { model.newNote() }.also { settle() }.await()
+        s.notes.notes.value.first { it.id == empty }.let { assertEquals(listOf("", s.thesis.id, s.uni.id), listOf(it.body, it.projectId, it.space)) }
         assertEquals(13, s.tasks.tasks.value.size)
     }
 
@@ -352,11 +342,20 @@ class PoolViewModelTest {
         assertEquals(0, state.stats.overdue)
     }
 
-    @Test fun whatIsHeardIsAdded() = runTest {
+    @Test fun whatIsSaidIsLookedAtThenAdded() = runTest {
         val s = PoolSample()
         open(s)
-        on(PoolAction.Heard(listOf("Water the plants tomorrow", "Call Anna")))
+        on(PoolAction.Said("Water the plants tomorrow, then call Anna, then write the notes project thesis"))
+        assertEquals(3, model.spoken.value!!.tasks.size)
+        assertEquals(0, s.tasks.tasks.value.count { it.title == "Call Anna" })
+        on(PoolAction.SpokenDropped(1))
+        // more is said: what was left out stays out
+        on(PoolAction.Said("Buy balloons assign to Marta"))
+        on(PoolAction.SpokenAdded)
+        assertEquals(null, model.spoken.value)
         assertEquals(s.today.plusDays(1), s.task("Water the plants").day)
-        s.task("Call Anna")
+        assertEquals(s.thesis.id, s.task("Write the notes").projectId)
+        assertEquals(listOf(s.club.id, "Marta"), s.task("Buy balloons").let { listOf(it.space, it.who) })
+        assertEquals(0, s.tasks.tasks.value.count { it.title == "Call Anna" })
     }
 }
