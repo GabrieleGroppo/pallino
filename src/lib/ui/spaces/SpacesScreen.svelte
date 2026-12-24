@@ -37,6 +37,12 @@
 	let editing = $state<{ space: SpaceId; person: Person } | null>(null);
 
 	async function save(space: Space, patch: Partial<Space>): Promise<boolean> {
+		// someone else's space: its colour and shape are for this account alone
+		if (patch.palette != null && sharedOf(space.id)?.role === 'member') {
+			const ok = await vm.setLook(space.id, patch.palette);
+			if (!ok) toast('It wasn’t saved');
+			return ok;
+		}
 		const ok = await vm.update({ ...space, ...patch });
 		if (!ok) toast(patch.name?.trim() === '' ? 'A space needs a name' : patch.name != null ? 'Another space has that name' : 'It wasn’t saved');
 		return ok;
@@ -169,7 +175,7 @@
 				others={s.spaces.filter((x) => x.id !== space.id)}
 				projects={projectsOf(space.id)}
 				locked={member}
-				look={member ? 'theirs' : 'free'}
+				look={!member ? 'free' : sharedOf(space.id)?.ownLook ? 'mine' : 'theirs'}
 				only={s.spaces.length === 1}
 				onsave={(patch) => save(space, patch)}
 				ondelete={() => (deleting = space)}

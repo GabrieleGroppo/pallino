@@ -14,7 +14,7 @@
 	const places = $derived([
 		{ href: spacesHref(), icon: 'layers', label: 'Spaces and people', what: 'Who you share with' },
 		{ href: '/profile', icon: 'person', label: 'Profile and settings', what: 'Account, backup, looks' },
-		{ href: '/connections', icon: 'key', label: 'Connections', what: 'API keys for other programs' },
+		{ href: '/connections', icon: 'link', label: 'Connections', what: 'API keys for other programs' },
 		{ href: '/about', icon: 'info', label: 'About', what: `Version ${__APP_VERSION__}` }
 	]);
 </script>

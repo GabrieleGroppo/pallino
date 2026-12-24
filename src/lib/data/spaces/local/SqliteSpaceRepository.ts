@@ -4,6 +4,7 @@ import type { LocalStore } from '$lib/data/local/LocalStore';
 import { taskHints } from '$lib/data/local/LocalStore';
 import { deleteNote, deleteTask } from '$lib/data/local/codecs';
 import type { Statement } from '$lib/data/local/protocol';
+import { LOOKS, SPACE_LOOKS } from '$lib/data/sync/local/syncKeys';
 import { MAX_SPACES, PALETTE_COUNT, freeSpaceName, personKey, sameSpaceName, type Person, type Space } from '../Space';
 import { sameProjectName } from '$lib/data/projects/Project';
 import { availablePalette, withDistinctPalettes } from '../spacePalettes';
@@ -67,6 +68,25 @@ export class SqliteSpaceRepository implements SpaceRepository {
 		const metadata = spaces[i].name !== next.name || spaces[i].palette !== next.palette || spaces[i].prompt !== next.prompt;
 		if (metadata && (await this.sharedWithYou(space.id))) return false;
 		await this.store.write(spaceStatements(next, i));
+		return true;
+	}
+
+	async setLook(id: SpaceId, palette: number): Promise<boolean> {
+		const spaces = await this.store.spaces.current();
+		const taken = withDistinctPalettes(spaces).some((s) => s.id !== id && s.palette === palette);
+		if (!spaces.some((s) => s.id === id) || taken || !(palette >= 0 && palette < PALETTE_COUNT) || !(await this.sharedWithYou(id))) return false;
+		const { rows } = await this.store.db.query('SELECT 1 FROM meta WHERE key = ? AND value = ?', [SPACE_LOOKS, '1']);
+		if (rows.length === 0) return false;
+		// the change of the space's row marks it to go (syncMarks.ts), with the look kept beside it
+		await this.store.write([
+			{ sql: 'UPDATE spaces SET palette = ? WHERE id = ?', bind: [palette, id] },
+			{ sql: 'UPDATE space_sync SET pending = 1 WHERE space_id = ?', bind: [id] },
+			{
+				sql: `INSERT INTO meta (key, value) VALUES (?1, json_object(?2, json(?3)))
+				 ON CONFLICT(key) DO UPDATE SET value = json_set(value, '$."' || ?2 || '"', json(?3))`,
+				bind: [LOOKS, id, JSON.stringify({ palette, at: new Date().toISOString(), pending: true })]
+			}
+		]);
 		return true;
 	}
 

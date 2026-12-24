@@ -85,7 +85,7 @@
 		<div class="field">
 			<span class="label">Colour and shape</span>
 			<LookPicker value={space.palette} {others} disabled={look === 'theirs'} onpick={(palette) => void onsave({ palette })} />
-			{#if look === 'mine'}<p class="help">Only you see your choice.</p>{:else if look === 'theirs'}<p class="help">Its owner chooses it.</p>{/if}
+			{#if look === 'mine'}<p class="help">Only you see your choice.</p>{:else if look === 'theirs'}<p class="help">Its owner chooses it: your Pallino Cloud doesn’t let everyone choose their own yet.</p>{/if}
 		</div>
 	</div>
 

@@ -58,7 +58,7 @@
 	<div class="sharing">
 		<span class="label">Shared</span>
 		{#if shared.role === 'member'}
-			<span class="faint">Owned by @{shared.owner ?? '…'} · you can add and change its content, its name and colour are the owner's</span>
+			<span class="faint">Owned by @{shared.owner ?? '…'} · only they can rename it</span>
 			<button class="small" onclick={() => (confirmLeave = true)}>Leave</button>
 		{:else}
 			<span class="faint">{others.length === 0 ? 'Only you' : `With ${others.map((m) => m.name).join(', ')}`}</span>

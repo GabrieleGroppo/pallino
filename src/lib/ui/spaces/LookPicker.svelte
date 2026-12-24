@@ -45,14 +45,12 @@
 
 <style>
 	.looks {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 6px;
+		display: grid;
+		grid-template-columns: repeat(8, minmax(0, 48px));
 		margin-left: -8px;
 		outline: none;
 	}
 	button {
-		width: 48px;
 		height: 48px;
 		border: 0;
 		padding: 0;

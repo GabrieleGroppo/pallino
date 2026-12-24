@@ -12,6 +12,11 @@ export interface SpaceRepository {
 	add(name: string, palette: number): Promise<AddSpaceResult>;
 	/** Saves a change; a name that is empty or another space's isn't taken (false). */
 	update(space: Space): Promise<boolean>;
+	/**
+	 * Gives a space another account shares with this one the colour and shape this account sees it with: nobody else's
+	 * change. False when it isn't one, its server doesn't keep looks, or another space here has that one.
+	 */
+	setLook(id: SpaceId, palette: number): Promise<boolean>;
 	move(from: number, to: number): Promise<void>;
 	/**
 	 * Removes a space into the trash; the last space can't go. With [moveTo] its tasks, notes and projects go to that

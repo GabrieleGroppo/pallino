@@ -101,6 +101,12 @@ export interface RemoteProject {
 	icon: string | null;
 }
 
+/** The colour and shape an account gave, for itself, to a space another one shares with it. */
+export interface SpaceLook {
+	palette: number;
+	updatedAt: string;
+}
+
 /** A space here as the sync sends it. */
 export interface LocalSpace {
 	id: string;
@@ -113,6 +119,8 @@ export interface LocalSpace {
 	empty: boolean;
 	/** Changed here since the account last had it (or never sent). */
 	pending: boolean;
+	/** The look chosen here for a space shared with this account, while the account hasn't got it. */
+	look?: SpaceLook | null;
 }
 
 /** A space deleted here that the account had; [pending] until the account has heard of it. */
@@ -145,9 +153,12 @@ export interface RemoteSharing {
 export interface RemoteSpace {
 	id: string;
 	name: string;
+	/** As this account sees it: with its own [look], if it chose one. */
 	palette: number;
 	prompt: string;
 	updatedAt: string;
+	/** What this account chose for itself; null when it never did, undefined from a server without looks. */
+	look?: SpaceLook | null;
 	/** This account is its owner: one shared by another account is the owner's to rename. */
 	owned: boolean;
 	sharing: RemoteSharing | null;

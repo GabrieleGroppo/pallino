@@ -45,7 +45,8 @@ export class SpacesViewModel {
 			})
 		);
 		void app.cloud.capabilities().then((c) => {
-			on = c?.sharing === true;
+			// out of reach of the server, as it last said
+			on = c?.sharing !== false;
 			if (on) set({ shared: sharing });
 		});
 	}
@@ -56,6 +57,11 @@ export class SpacesViewModel {
 
 	update(space: Space) {
 		return this.app.spaces.update(space);
+	}
+
+	/** The colour and shape of a space someone else shares, for this account alone. */
+	setLook(id: SpaceId, palette: number) {
+		return this.app.spaces.setLook(id, palette);
 	}
 
 	move(from: number, to: number) {

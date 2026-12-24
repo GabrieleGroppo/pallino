@@ -86,6 +86,19 @@ describe('the answer', () => {
 		expect(d.projects.map((p) => p.icon)).toEqual([null, null, '', 'school']);
 	});
 
+	it('the look of a shared space goes only when there is one, and comes as none, unknown or chosen', () => {
+		const s = { id: 'x', name: 'Casa', palette: 2, prompt: '', remoteId: 'r', updatedAt: 'u', empty: false, pending: true };
+		const plain = { id: 'r', name: 'Casa', palette: 2, prompt: '', updated_at: 'u' };
+		expect(requestBody({ since: 0, spaces: [s] }).spaces).toEqual([plain]);
+		expect(requestBody({ since: 0, spaces: [{ ...s, look: null }] }).spaces).toEqual([plain]);
+		expect(requestBody({ since: 0, spaces: [{ ...s, look: { palette: 5, updatedAt: 'l' } }] }).spaces).toEqual([
+			{ ...plain, look: { palette: 5, updated_at: 'l' } }
+		]);
+		const looks = (...all: object[]) =>
+			deltaOf({ revision: 1, next_since: 1, spaces: { spaces: all.map((l) => ({ ...plain, role: 'member', ...l })) } }).spaces.spaces.map((x) => x.look);
+		expect(looks({}, { look: null }, { look: { palette: 5, updated_at: 'l' } })).toEqual([undefined, null, { palette: 5, updatedAt: 'l' }]);
+	});
+
 	it('capabilities: protocol 1 without sync, the limits announced otherwise', () => {
 		expect(capabilitiesOf({}).protocol).toBe(1);
 		const c = capabilitiesOf({ sync: { protocol: 2, kinds: ['project', 'note', 'task'], sharing: true, versions: true, blobs: false, limits: { writes: 100 } } });
@@ -93,5 +106,7 @@ describe('the answer', () => {
 		expect(c.projectIcons).toBe(false);
 		expect(capabilitiesOf({ sync: { protocol: 2, project_icons: true } }).projectIcons).toBe(true);
 		expect(capabilitiesOf({}).projectIcons).toBe(false);
+		expect(c.spaceLooks).toBe(false);
+		expect(capabilitiesOf({ sync: { protocol: 2, space_looks: true } }).spaceLooks).toBe(true);
 	});
 });
