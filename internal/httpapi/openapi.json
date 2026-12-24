@@ -463,7 +463,7 @@
         "tags": ["Space"],
         "operationId": "syncSpaces",
         "summary": "Sincronizza i soli space",
-        "description": "Per i client che non sincronizzano contenuti: chi usa `POST /v1/sync` manda gli space lì. Body fino a 1 MiB.\n\nUno space che il server non ha mai visto viene creato con l'ID del client; uno esistente viene sostituito solo se chi lo manda è l'owner e l'ha modificato dopo il server.",
+        "description": "Per i client che non sincronizzano contenuti: chi usa `POST /v1/sync` manda gli space lì. Body fino a 1 MiB.\n\nUno space che il server non ha mai visto viene creato con l'ID del client; uno esistente viene sostituito solo se chi lo manda è l'owner e l'ha modificato dopo il server. Di ciò che manda un membro conta solo `look`, l'icona e il colore che ha scelto per sé.",
         "requestBody": {
           "required": true,
           "content": {
@@ -1939,9 +1939,14 @@
             "description": "L'icona di un progetto viaggia con lui (`icon`). Un server che non lo dice rifiuta `icon`.",
             "example": true
           },
+          "space_looks": {
+            "type": "boolean",
+            "description": "L'icona e il colore che un membro sceglie per sé viaggiano con lo space (`look`). Un server che non lo dice rifiuta `look`.",
+            "example": true
+          },
           "limits": {"$ref": "#/components/schemas/Limits"}
         },
-        "required": ["protocol", "kinds", "sharing", "versions", "blobs", "project_icons", "limits"]
+        "required": ["protocol", "kinds", "sharing", "versions", "blobs", "project_icons", "space_looks", "limits"]
       },
       "AgentCapabilities": {
         "type": "object",
@@ -2115,7 +2120,7 @@
             "maxLength": 100,
             "example": "Casa"
           },
-          "palette": {"type": "integer", "description": "Il colore, 0–7.", "minimum": 0, "maximum": 7, "example": 2},
+          "palette": {"type": "integer", "description": "L'icona e il colore, 0–7.", "minimum": 0, "maximum": 7, "example": 2},
           "prompt": {"type": "string", "description": "Al massimo 10.000 caratteri.", "maxLength": 10000, "example": ""}
         },
         "required": ["name"],
@@ -2131,7 +2136,7 @@
             "maxLength": 100,
             "example": "Casa"
           },
-          "palette": {"type": "integer", "description": "Il colore, 0–7.", "minimum": 0, "maximum": 7, "example": 2},
+          "palette": {"type": "integer", "description": "L'icona e il colore, 0–7.", "minimum": 0, "maximum": 7, "example": 2},
           "prompt": {
             "type": "string",
             "description": "Al massimo 10.000 caratteri. Omesso, viene svuotato.",
@@ -2147,6 +2152,39 @@
           }
         },
         "required": ["name", "version"],
+        "additionalProperties": false
+      },
+      "SpaceLook": {
+        "type": "object",
+        "nullable": true,
+        "description": "L'icona e il colore che chi chiama ha scelto per sé, e che `palette` riporta: nessun altro li vede. `null` per l'owner, la cui scelta è la `palette` dello space, e per un membro che non ha mai scelto.",
+        "properties": {
+          "palette": {
+            "type": "integer",
+            "description": "L'icona e il colore, 0–7.",
+            "minimum": 0,
+            "maximum": 7,
+            "example": 5
+          },
+          "updated_at": {"type": "string", "format": "date-time", "description": "Quando li ha scelti."}
+        },
+        "required": ["palette", "updated_at"]
+      },
+      "SpaceLookInput": {
+        "type": "object",
+        "nullable": true,
+        "description": "L'icona e il colore scelti per sé da un membro: vince la scelta più recente. Assente o `null` non dice nulla; dall'owner è ignorato. Solo a un server con `sync.space_looks`.",
+        "properties": {
+          "palette": {
+            "type": "integer",
+            "description": "L'icona e il colore, 0–7.",
+            "minimum": 0,
+            "maximum": 7,
+            "example": 5
+          },
+          "updated_at": {"type": "string", "format": "date-time", "description": "Quando li ha scelti, sul suo dispositivo."}
+        },
+        "required": ["palette", "updated_at"],
         "additionalProperties": false
       },
       "SpaceMember": {
@@ -2168,7 +2206,14 @@
         "properties": {
           "id": {"type": "string", "format": "uuid"},
           "name": {"type": "string", "example": "Casa"},
-          "palette": {"type": "integer", "description": "Il colore, 0–7.", "minimum": 0, "maximum": 7, "example": 2},
+          "palette": {
+            "type": "integer",
+            "description": "L'icona e il colore, 0–7, come li vede chi chiama: quelli del suo `look`, altrimenti quelli dello space.",
+            "minimum": 0,
+            "maximum": 7,
+            "example": 2
+          },
+          "look": {"$ref": "#/components/schemas/SpaceLook"},
           "prompt": {"type": "string", "example": ""},
           "version": {
             "type": "integer",
@@ -2190,6 +2235,7 @@
           "id",
           "name",
           "palette",
+          "look",
           "prompt",
           "version",
           "role",
@@ -2210,9 +2256,10 @@
             "maxLength": 100,
             "example": "Casa"
           },
-          "palette": {"type": "integer", "description": "Il colore, 0–7.", "minimum": 0, "maximum": 7, "example": 2},
+          "palette": {"type": "integer", "description": "L'icona e il colore, 0–7.", "minimum": 0, "maximum": 7, "example": 2},
           "prompt": {"type": "string", "description": "Al massimo 10.000 caratteri.", "maxLength": 10000, "example": ""},
-          "updated_at": {"type": "string", "format": "date-time", "description": "Quando il client l'ha modificato."}
+          "updated_at": {"type": "string", "format": "date-time", "description": "Quando il client l'ha modificato."},
+          "look": {"$ref": "#/components/schemas/SpaceLookInput"}
         },
         "required": ["id", "name", "updated_at"],
         "additionalProperties": false
@@ -2335,7 +2382,7 @@
         "properties": {
           "space_id": {"type": "string", "format": "uuid"},
           "space_name": {"type": "string", "example": "Casa"},
-          "palette": {"type": "integer", "description": "Il colore, 0–7.", "minimum": 0, "maximum": 7, "example": 2},
+          "palette": {"type": "integer", "description": "L'icona e il colore, 0–7.", "minimum": 0, "maximum": 7, "example": 2},
           "owner": {"$ref": "#/components/schemas/InvitationOwner"},
           "members": {"type": "integer", "description": "Quanti sono; mai chi sono.", "example": 2},
           "expires_at": {"type": "string", "format": "date-time"},

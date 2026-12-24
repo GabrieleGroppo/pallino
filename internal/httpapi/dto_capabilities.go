@@ -31,8 +31,11 @@ type syncCapabilitiesDTO struct {
 	Versions bool     `json:"versions"`
 	Blobs    bool     `json:"blobs"`
 	// ProjectIcons is true: a project's icon travels with it (migration 016). An earlier server refuses `icon`.
-	ProjectIcons bool      `json:"project_icons"`
-	Limits       limitsDTO `json:"limits"`
+	ProjectIcons bool `json:"project_icons"`
+	// SpaceLooks is true: a member's own icon and colour for a space travel with it (migration 017). An earlier
+	// server refuses `look`.
+	SpaceLooks bool      `json:"space_looks"`
+	Limits     limitsDTO `json:"limits"`
 }
 
 // limitsDTO is cloud.Limits as it travels. Sizes are bytes, lengths are Unicode code points.

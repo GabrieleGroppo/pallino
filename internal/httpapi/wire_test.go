@@ -13,6 +13,13 @@ type spaceJSON struct {
 	Role         string    `json:"role"`
 	MembershipID string    `json:"membership_id"`
 	UpdatedAt    time.Time `json:"updated_at"`
+	Look         *lookJSON `json:"look"`
+}
+
+// lookJSON is the icon and colour a member chose for themselves, both ways.
+type lookJSON struct {
+	Palette   int       `json:"palette"`
+	UpdatedAt time.Time `json:"updated_at"`
 }
 type syncSpaceJSON struct {
 	ID        string    `json:"id"`
@@ -20,6 +27,8 @@ type syncSpaceJSON struct {
 	Palette   int       `json:"palette"`
 	Prompt    string    `json:"prompt"`
 	UpdatedAt time.Time `json:"updated_at"`
+	// Look is left out when nil: what a client from before looks sends.
+	Look *lookJSON `json:"look,omitempty"`
 }
 type tombstoneJSON struct {
 	ID        string    `json:"id"`

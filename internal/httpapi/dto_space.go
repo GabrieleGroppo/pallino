@@ -27,6 +27,22 @@ type spaceDTO struct {
 	// Owner is the owner's username; Members everyone in the space, owner first, then by joining time.
 	Owner   string           `json:"owner"`
 	Members []spaceMemberDTO `json:"members"`
+	// Look is what the caller chose for themselves, and what palette then says; null for the owner and for a member
+	// who never chose.
+	Look *lookDTO `json:"look"`
+}
+
+// lookDTO is the icon and colour a member gave a space for themselves (cloud.Look).
+type lookDTO struct {
+	Palette   int       `json:"palette"`
+	UpdatedAt time.Time `json:"updated_at"`
+}
+
+// lookInput is a lookDTO from a client. The palette is a pointer to tell 0 from a palette left out, which is
+// refused: it would be a choice nobody made.
+type lookInput struct {
+	Palette   *int      `json:"palette"`
+	UpdatedAt time.Time `json:"updated_at"`
 }
 
 // syncSpaceDTO is a client's copy of a space in POST /v1/spaces/sync.
@@ -36,6 +52,9 @@ type syncSpaceDTO struct {
 	Palette   int       `json:"palette"`
 	Prompt    string    `json:"prompt"`
 	UpdatedAt time.Time `json:"updated_at"`
+	// Look is absent or null when there is nothing to say about it. A client sends it only to a server that
+	// announces sync.space_looks: an earlier one refuses a field it does not know.
+	Look *lookInput `json:"look"`
 }
 
 // tombstoneDTO is a space gone for the caller. In answers reason is "deleted", "removed" or "left"; in a request
@@ -63,7 +82,11 @@ func spaceFrom(s cloud.Space) spaceDTO {
 	for _, m := range s.Members {
 		members = append(members, spaceMemberDTO{m.ID, m.Name, m.Role})
 	}
-	return spaceDTO{s.ID, s.Name, s.Palette, s.Prompt, s.Version, s.Role, s.MembershipID, s.UpdatedAt.UTC(), s.Owner, members}
+	var look *lookDTO
+	if s.Look != nil {
+		look = &lookDTO{s.Look.Palette, s.Look.UpdatedAt.UTC()}
+	}
+	return spaceDTO{s.ID, s.Name, s.Palette, s.Prompt, s.Version, s.Role, s.MembershipID, s.UpdatedAt.UTC(), s.Owner, members, look}
 }
 
 func spacesFrom(list []cloud.Space) []spaceDTO {
@@ -77,7 +100,14 @@ func spacesFrom(list []cloud.Space) []spaceDTO {
 func (r syncRequestDTO) states() ([]cloud.SpaceState, []cloud.Tombstone) {
 	spaces := make([]cloud.SpaceState, 0, len(r.Spaces))
 	for _, s := range r.Spaces {
-		spaces = append(spaces, cloud.SpaceState{ID: s.ID, Name: s.Name, Palette: s.Palette, Prompt: s.Prompt, UpdatedAt: s.UpdatedAt})
+		state := cloud.SpaceState{ID: s.ID, Name: s.Name, Palette: s.Palette, Prompt: s.Prompt, UpdatedAt: s.UpdatedAt}
+		if s.Look != nil {
+			state.Look = &cloud.Look{Palette: -1, UpdatedAt: s.Look.UpdatedAt}
+			if s.Look.Palette != nil {
+				state.Look.Palette = *s.Look.Palette
+			}
+		}
+		spaces = append(spaces, state)
 	}
 	deleted := make([]cloud.Tombstone, 0, len(r.Deleted))
 	for _, d := range r.Deleted {
