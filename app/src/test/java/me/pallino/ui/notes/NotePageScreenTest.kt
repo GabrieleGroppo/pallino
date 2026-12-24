@@ -1,5 +1,6 @@
 package me.pallino.ui.notes
 
+import android.os.Looper
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -35,7 +36,9 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import java.util.concurrent.TimeUnit
 
 /** A note's page: all for its text when nothing is selected, its pictures made narrower in it, "/" for its blocks. */
 @RunWith(RobolectricTestRunner::class)
@@ -96,6 +99,8 @@ class NotePageScreenTest {
         rule.waitUntil(5_000) { "from the phone" in written() }
         field.performTextInput("?")
         assertEquals("First, from the phone\n\nSecond!?", written())
+        // the pause after which it is saved doesn't pass by itself here
+        shadowOf(Looper.getMainLooper()).idleFor(SAVE_PAUSE_MS * 2, TimeUnit.MILLISECONDS)
         rule.waitUntil(5_000) { data.store.note(id)!!.body == "First, from the phone\n\nSecond!?" }
     }
 
