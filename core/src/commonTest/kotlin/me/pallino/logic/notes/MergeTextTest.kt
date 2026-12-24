@@ -1,12 +1,14 @@
 package me.pallino.logic.notes
 
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
-import org.junit.Test
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.measureTime
 
 private const val NOTE = "# Trip\n\nBook the hotel.\n\n- [ ] tickets\n- [ ] passport\n\nCall Anna."
 
-/** Two texts written from the same one, joined: the same cases as the web's (mergeText.test.ts). */
+/** Two texts written from the same one, joined. */
 class MergeTextTest {
     @Test
     fun theOnlySideThatChangedIsTaken() {
@@ -57,6 +59,11 @@ class MergeTextTest {
     }
 
     @Test
+    fun theLineBreaksOfWindowsAndOfOldMacsAreTheEditorsOnes() {
+        assertEquals("a\nb!\nc?", mergeText("a\r\nb\r\nc", "a\nb!\nc", "a\rb\rc?"))
+    }
+
+    @Test
     fun whatIsChangedStaysWhenTheOtherTookItOut() {
         assertEquals("a\nb, changed\nc", mergeText("a\nb\nc", "a\nc", "a\nb, changed\nc"))
         assertEquals("a\nb, changed\nc", mergeText("a\nb\nc", "a\nb, changed\nc", "a\nc"))
@@ -79,11 +86,11 @@ class MergeTextTest {
             val mine = side("mine")
             val theirs = side("theirs")
             val merged = mergeText(base.joinToString("\n"), mine.joinToString("\n"), theirs.joinToString("\n")).split('\n')
-            (mine + theirs).filter { it.isNotEmpty() && !it.startsWith("line") }.forEach { l -> assertEquals("$round: $l", 1, merged.count { it == l }) }
+            (mine + theirs).filter { it.isNotEmpty() && !it.startsWith("line") }.forEach { l -> assertEquals(1, merged.count { it == l }, "$round: $l") }
             base.forEach { l ->
                 val kept = merged.count { it == l }
-                assertTrue("$round: $l", kept <= 1)
-                if (l in mine && l in theirs) assertEquals("$round: $l", 1, kept)
+                assertTrue(kept <= 1, "$round: $l")
+                if (l in mine && l in theirs) assertEquals(1, kept, "$round: $l")
             }
         }
     }
@@ -93,12 +100,13 @@ class MergeTextTest {
         val base = List(20_000) { "line $it of a long note" }
         val mine = base.mapIndexed { i, l -> if (i % 50 == 0) "$l, mine" else l }
         val theirs = base.mapIndexed { i, l -> if (i % 50 == 25) "$l, theirs" else l }
-        val from = System.nanoTime()
-        val merged = mergeText(base.joinToString("\n"), mine.joinToString("\n"), theirs.joinToString("\n")).split('\n')
-        assertEquals(400, merged.count { it.endsWith("mine") })
-        assertEquals(400, merged.count { it.endsWith("theirs") })
-        mergeText(base.joinToString("\n"), List(20_000) { "another $it" }.joinToString("\n"), mine.joinToString("\n"))
-        assertTrue((System.nanoTime() - from) / 1_000_000 < 6000)
+        val took = measureTime {
+            val merged = mergeText(base.joinToString("\n"), mine.joinToString("\n"), theirs.joinToString("\n")).split('\n')
+            assertEquals(400, merged.count { it.endsWith("mine") })
+            assertEquals(400, merged.count { it.endsWith("theirs") })
+            mergeText(base.joinToString("\n"), List(20_000) { "another $it" }.joinToString("\n"), mine.joinToString("\n"))
+        }
+        assertTrue(took < 6.seconds, "$took")
     }
 
     @Test
@@ -116,8 +124,8 @@ class MergeTextTest {
             val a = text()
             val b = text()
             val changes = textChanges(a, b)
-            assertEquals("$a → $b", b, changes.asReversed().fold(a) { t, c -> t.replaceRange(c.from, c.to, c.insert) })
-            changes.zipWithNext { x, y -> assertTrue("$a → $b", y.from >= x.to) }
+            assertEquals(b, changes.asReversed().fold(a) { t, c -> t.replaceRange(c.from, c.to, c.insert) }, "$a → $b")
+            changes.zipWithNext { x, y -> assertTrue(y.from >= x.to, "$a → $b") }
         }
     }
 

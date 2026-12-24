@@ -4,8 +4,8 @@ import kotlin.math.max
 import kotlin.math.min
 
 /*
- * Two texts that started from the same one, joined, as on the web (mergeText.ts): what was written here and what came
- * meanwhile from elsewhere (the account, a widget), as Git joins two branches. Line by line first; on the lines both
+ * Two texts that started from the same one, joined: what was written here and what came meanwhile from elsewhere (the
+ * account, a widget, another tab), as Git joins two branches. Line by line first; on the lines both
  * changed, word by word; where both changed the same words, both texts stay, one after the other: nothing written is
  * ever lost. Pure.
  */
@@ -173,7 +173,9 @@ private fun bothLines(base: List<String>, mine: List<String>, theirs: List<Strin
     return words?.joinToString("")?.split('\n') ?: both
 }
 
-private val LINE_BREAKS = Regex("\r\n?|\n")
+/** The lines of [text]: the editor writes "\n" alone, whatever the text came with. */
+private fun linesOf(text: String): List<String> =
+    (if ('\r' in text) text.replace("\r\n", "\n").replace('\r', '\n') else text).split('\n')
 
 /**
  * [mine] and [theirs], both written from [base], as one text with what each changed. Where both wrote in the same place
@@ -182,8 +184,7 @@ private val LINE_BREAKS = Regex("\r\n?|\n")
 fun mergeText(base: String, mine: String, theirs: String): String {
     if (mine == theirs || theirs == base) return mine
     if (mine == base) return theirs
-    // the editor writes "\n" alone, whatever the text came with
-    return join(base.split(LINE_BREAKS), mine.split(LINE_BREAKS), theirs.split(LINE_BREAKS), ::bothLines)!!.joinToString("\n")
+    return join(linesOf(base), linesOf(mine), linesOf(theirs), ::bothLines)!!.joinToString("\n")
 }
 
 /** [from]..[to] of a text replaced by [insert]. */

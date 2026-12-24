@@ -1,9 +1,9 @@
 package me.pallino.logic.sharing
 
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertThrows
-import org.junit.Assert.assertTrue
-import org.junit.Test
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertTrue
 
 /**
  * The QR codes of invitations. The fixture is what another encoder (python-qrcode 8.2, byte mode, level M, mask 2)
@@ -24,7 +24,7 @@ class QrCodeTest {
         assertEquals(1, QrCode.of("a".repeat(14)).version)
         assertEquals(2, QrCode.of("a".repeat(15)).version)
         assertEquals(40, QrCode.of("a".repeat(QrCode.MAX_BYTES)).version)
-        assertThrows(IllegalArgumentException::class.java) { QrCode.of("a".repeat(QrCode.MAX_BYTES + 1)) }
+        assertFailsWith<IllegalArgumentException> { QrCode.of("a".repeat(QrCode.MAX_BYTES + 1)) }
         // bytes, not characters: "€" is three
         assertEquals(QrCode.of("aaa".repeat(5)).version, QrCode.of("€".repeat(5)).version)
     }
