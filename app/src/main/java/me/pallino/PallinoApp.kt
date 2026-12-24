@@ -13,10 +13,9 @@ import me.pallino.data.blobs.remote.CloudBlobRepository
 import me.pallino.data.blobs.remote.HttpBlobApi
 import me.pallino.data.remote.UrlConnectionByteTransport
 import java.io.File
-import me.pallino.data.ai.local.LiteRtAiProvider
 import me.pallino.data.ai.local.MlKitAiProvider
 import me.pallino.data.ai.local.PhotoJpeg
-import me.pallino.data.ai.local.FileLocalModelRepository
+import me.pallino.data.ai.local.OldModels
 import me.pallino.data.ai.local.KeystoreAiKeyVault
 import me.pallino.data.ai.CloudAi
 import me.pallino.data.ai.remote.CheckedAiKeyRepository
@@ -104,19 +103,17 @@ open class PallinoApp : Application(), androidx.work.Configuration.Provider {
         val attachments = LocalAttachmentRepository(this, data)
         val blobScheduler = WorkBlobScheduler(this)
         val blobs = CloudBlobRepository(session, HttpBlobApi(UrlConnectionByteTransport()), RoomBlobStore(data), attachments, capabilities, blobScheduler)
-        val models = FileLocalModelRepository(File(noBackupFilesDir, "ai-models"))
         val aiVaults = CloudAi.entries.associateWith { KeystoreAiKeyVault(this, it) }
         // a model answering a long note takes longer than Pallino Cloud
         val aiTransport = UrlConnectionTransport(timeoutMs = 90_000)
         val aiApis = mapOf(CloudAi.Google to GeminiApi(aiTransport), CloudAi.Mistral to MistralApi(aiTransport))
         val photoJpeg = PhotoJpeg(this)
-        // photos on the phone go to ML Kit (Play builds), not to the language model
+        // on the phone only photos are read, by ML Kit (Play builds)
         val ai = RoutingAiProvider(
-            onDevice = LiteRtAiProvider(models),
+            onDevice = MlKitAiProvider(this),
             cloud = aiApis.mapValues { (service, api) -> CloudAiProvider(service, aiVaults.getValue(service), api) { uri -> photoJpeg(uri) } },
-            photosOnDevice = MlKitAiProvider(this),
         )
-        AppContainer(data, account, models, ai, CheckedAiKeyRepository(aiVaults, aiApis), contentSync = contentSync, sharing = sharing, noteVersions = versions, scheduler = syncScheduler, push = push, network = NetworkMonitor(this).changes(), drafts = FileCaptureDraftRepository(File(noBackupFilesDir, "add-draft.json")),
+        AppContainer(data, account, ai, CheckedAiKeyRepository(aiVaults, aiApis), contentSync = contentSync, sharing = sharing, noteVersions = versions, scheduler = syncScheduler, push = push, network = NetworkMonitor(this).changes(), drafts = FileCaptureDraftRepository(File(noBackupFilesDir, "add-draft.json")),
             noteCursors = FileNoteCursorRepository(File(noBackupFilesDir, "note-cursors.json")),
             noteModes = FileNoteModeRepository(File(noBackupFilesDir, "note-modes.json")),
             attachments = attachments, blobs = blobs, blobScheduler = blobScheduler, keys = keys,
@@ -129,6 +126,7 @@ open class PallinoApp : Application(), androidx.work.Configuration.Provider {
             c.keepPictures?.start()
             // notes saved before version 8: what their text gives, worked out once, in the background
             c.appScope.launch { data.deriveOldNotes() }
+            c.appScope.launch(Dispatchers.IO) { OldModels.forget(noBackupFilesDir) }
             // pictures nothing shows any more, once a day
             AttachmentCleanupWorker.schedule(this)
         }

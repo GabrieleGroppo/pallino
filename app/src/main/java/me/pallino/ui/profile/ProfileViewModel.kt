@@ -2,12 +2,8 @@ package me.pallino.ui.profile
 
 import me.pallino.data.ai.AiKeyRepository
 import me.pallino.data.ai.CloudAi
-import me.pallino.data.ai.LocalModel
 import me.pallino.data.ai.SaveAiKeyResult
 import me.pallino.data.ai.SavedAiKey
-import me.pallino.data.ai.LocalModelRepository
-import me.pallino.data.ai.ModelState
-import kotlinx.coroutines.Job
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
@@ -87,7 +83,6 @@ data class ProfileUiState(
     val picturesInAdvance: Boolean = false,
     /** The server offered for signing in (the development one in debug builds). */
     val defaultServer: String = "",
-    val models: Map<LocalModel, ModelState> = emptyMap(),
     /** The services of AI in the cloud with a key saved. */
     val aiKeys: Map<CloudAi, SavedAiKey> = emptyMap(),
     /** This build reads the phone's calendars, for Timeline. */
@@ -109,12 +104,9 @@ sealed interface ProfileAction {
     data class TrashRestored(val id: Long) : ProfileAction
     data object TrashEmptied : ProfileAction
     data object EraseAll : ProfileAction
-    /** Pallino Cloud turned off: signed out here and on the server; the profile stays on the phone. */
-    data class DownloadModel(val model: LocalModel) : ProfileAction
-    data class CancelModel(val model: LocalModel) : ProfileAction
-    data class RemoveModel(val model: LocalModel) : ProfileAction
     data class AiKeyRemoved(val service: CloudAi) : ProfileAction
     data class PicturesInAdvance(val on: Boolean) : ProfileAction
+    /** Pallino Cloud turned off: signed out here and on the server; the profile stays on the phone. */
     data object CloudTurnedOff : ProfileAction
     /** Timeline shows the events of [calendar], or stops. */
     data class CalendarShown(val calendar: CalendarId, val shown: Boolean) : ProfileAction
@@ -136,7 +128,6 @@ class ProfileViewModel(
     private val account: AccountRepository,
     private val syncProfile: SyncProfile,
     private val defaultServer: String,
-    private val models: LocalModelRepository? = null,
     private val aiKeys: AiKeyRepository? = null,
     private val deleteCloudAccount: DeleteCloudAccount = DeleteCloudAccount(account, null),
     private val eraseThisPhone: EraseThisPhone = EraseThisPhone(account, transfer),
@@ -153,9 +144,6 @@ class ProfileViewModel(
     /** The phone's calendars, for Timeline; none in tests that don't need them. */
     private val calendars: CalendarRepository? = null,
 ) : ViewModel() {
-    private val modelJobs = mutableMapOf<LocalModel, Job>()
-    private val modelStates = models?.states ?: MutableStateFlow(emptyMap<LocalModel, ModelState>())
-    init { viewModelScope.launch { models?.refresh() } }
     private val pending = MutableStateFlow<PendingBackup?>(null)
     private var latest = Lists()
 
@@ -166,8 +154,8 @@ class ProfileViewModel(
 
     private val lists = combine(tasks.observeTasks(), notes.observeNotes(), spaces.observeSpaces(), projects.observeProjects(), ::Lists)
 
-    /** What isn't the user's data: the account and the AI, combined to keep the outer combine within five flows. */
-    private data class Services(val cloud: CloudAccount, val models: Map<LocalModel, ModelState>, val aiKeys: Map<CloudAi, SavedAiKey>,
+    /** What isn't the user's data: the account and the keys of the AI, combined to keep the outer combine within five flows. */
+    private data class Services(val cloud: CloudAccount, val aiKeys: Map<CloudAi, SavedAiKey>,
         val refused: List<RefusedProject>, val offers: Offers)
 
     /** What the server offers: sharing, the pictures and whether they come in advance, API keys. */
@@ -177,7 +165,7 @@ class ProfileViewModel(
     private val offers = combine(sharing?.observeAvailable() ?: flowOf(false), blobs?.observeAvailable() ?: flowOf(false),
         blobs?.observePrefetch() ?: flowOf(false), keys?.observeOffer()?.map { it != null } ?: flowOf(false), ::Offers)
 
-    private val services = combine(account.observeAccount(), modelStates, aiKeys?.observeKeys() ?: flowOf(emptyMap()),
+    private val services = combine(account.observeAccount(), aiKeys?.observeKeys() ?: flowOf(emptyMap()),
         sync?.observeRefused() ?: flowOf(emptyList()), offers, ::Services)
 
     /** What is on this phone besides the data: the Trash, a backup waiting, the calendars. */
@@ -187,7 +175,7 @@ class ProfileViewModel(
         calendars?.observeCalendars() ?: flowOf(emptyList()), ::Local)
 
     val uiState: StateFlow<ProfileUiState> = combine(lists, settings.observeSettings(), local, services) { l, s, here, services ->
-        val (cloud, modelStates, savedKeys, refused, offered) = services
+        val (cloud, savedKeys, refused, offered) = services
         val t = here.trash
         val p = here.pending
         latest = l
@@ -196,7 +184,7 @@ class ProfileViewModel(
             openTasks = l.tasks.count { !it.done }, doneTasks = l.tasks.count { it.done }, notes = l.notes.size,
             trash = t, pendingBackup = p, cloud = cloud, refused = if (cloud is CloudAccount.SignedIn) refused else emptyList(),
             sharingAvailable = offered.sharing, picturesAvailable = offered.pictures, picturesInAdvance = offered.picturesInAdvance,
-            defaultServer = defaultServer, models = modelStates, aiKeys = savedKeys,
+            defaultServer = defaultServer, aiKeys = savedKeys,
             calendarsAvailable = calendars != null, calendarAccess = here.calendarAccess, phoneCalendars = here.calendars,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ProfileUiState(defaultServer = defaultServer))
@@ -210,13 +198,6 @@ class ProfileViewModel(
         }
         scope.launch {
             when (action) {
-                is ProfileAction.DownloadModel -> {
-                    if (modelJobs[action.model]?.isActive != true) {
-                        modelJobs[action.model] = viewModelScope.launch { models?.download(action.model) }
-                    }
-                }
-                is ProfileAction.CancelModel -> modelJobs[action.model]?.cancel()
-                is ProfileAction.RemoveModel -> models?.remove(action.model)
                 is ProfileAction.AiKeyRemoved -> {
                     aiKeys?.remove(action.service)
                     messages.show("${action.service.ui.keyName} removed")
@@ -334,7 +315,7 @@ class ProfileViewModel(
                 ProfileViewModel(
                     container.tasks, container.notes, container.spaces, container.projects, container.trash,
                     container.settings, container.transfer, container.messages, container.appScope, container.account,
-                    container.syncProfile, defaultServer, container.localModels, container.aiKeys, container.deleteCloudAccount,
+                    container.syncProfile, defaultServer, container.aiKeys, container.deleteCloudAccount,
                     container.eraseThisPhone, container.attachments, container.sync, container.sharing, container.blobs, container.keys,
                     container.calendars,
                 )

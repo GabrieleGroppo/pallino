@@ -18,6 +18,13 @@ Tests, docs, refactors and CI get no line.
 
 ## [Unreleased]
 
+### Breaking
+
+- The AI on the phone is gone, with its models (Gemma and Qwen): it was slow, and took most of the app's size, now about 5
+  MB instead of 56. If you used *Local*, AI is now off: *Find tasks* reads your notes with the rules, and nothing goes to
+  the cloud unless you choose it in Profile. The models downloaded are deleted, up to 3.2 GB. Dictation stays as it was,
+  and the text of photos is still read on the phone.
+
 ### Added
 
 - The top of a note moves it to another space or project. Its linked tasks go with it to the new space, and Undo brings

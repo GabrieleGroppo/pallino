@@ -15,7 +15,7 @@ private val BLANK_RUNS = Regex("\n{3,}")
  */
 class ReadPhotoText(private val settings: SettingsRepository, private val ai: AiProvider?) {
     /** Where a photo goes now: the phone, or the cloud. With AI off it is read on the phone. */
-    suspend fun engine(): AiEngine = settings.getSettings().let { it.aiEngine(AiStep.PhotoText) ?: AiEngine.OnDevice(it.localModel) }
+    suspend fun engine(): AiEngine = settings.getSettings().aiEngine(AiStep.PhotoText) ?: AiEngine.OnDevice
 
     suspend operator fun invoke(photo: String): PhotoReading = when (val read = ai?.readPhoto(engine(), photo) ?: PhotoReading.Unavailable) {
         is PhotoReading.Read -> photoNoteText(read.text).let { if (it.isEmpty()) PhotoReading.NoText else PhotoReading.Read(it) }

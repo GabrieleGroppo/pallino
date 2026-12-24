@@ -17,26 +17,18 @@ class RoutingAiProviderTest {
     }
 
     private val note = TaskExtractionRequest("note", LocalDate.of(2026, 11, 2).atTime(9, 0), ZoneId.of("Europe/Rome"))
-    private val onPhone = AiEngine.OnDevice(LocalModel.Qwen3Small)
 
-    @Test fun eachStepGoesOnlyToTheEngineAskedFor() = runTest {
-        val local = Engine(AiExtraction.Success(emptyList()))
+    @Test fun aFailureOfTheCloudStaysOneAndNothingLooksForTasksOnThePhone() = runTest {
+        val photos = Reader("phone")
         val cloud = Engine(AiExtraction.KeyMissing)
-        val ai = RoutingAiProvider(local, mapOf(CloudAi.Google to cloud))
-        assertEquals(AiExtraction.Success(emptyList()), ai.extractTasks(onPhone, note))
-        assertEquals(listOf<AiEngine>(onPhone), local.asked)
-        assertTrue(cloud.asked.isEmpty())
-        // a cloud failure stays a failure: the note isn't moved to the phone, nor the other way round
+        val ai = RoutingAiProvider(photos, mapOf(CloudAi.Google to cloud))
         assertEquals(AiExtraction.KeyMissing, ai.extractTasks(AiEngine.Cloud(CloudAi.Google), note))
-        assertEquals(listOf<AiEngine>(onPhone), local.asked)
         assertEquals(listOf<AiEngine>(AiEngine.Cloud(CloudAi.Google)), cloud.asked)
-    }
-
-    @Test fun aMissingEngineIsUnavailable() = runTest {
-        val local = Engine(AiExtraction.Failed)
-        assertEquals(AiExtraction.Unavailable, RoutingAiProvider(local, cloud = emptyMap()).extractTasks(AiEngine.Cloud(CloudAi.Google), note))
-        assertEquals(AiExtraction.Unavailable, RoutingAiProvider(onDevice = null, cloud = mapOf(CloudAi.Google to local)).extractTasks(onPhone, note))
-        assertTrue(local.asked.isEmpty())
+        assertEquals(AiExtraction.Unavailable, ai.extractTasks(AiEngine.OnDevice, note))
+        assertEquals(1, cloud.asked.size)
+        // a service there is no engine for
+        assertEquals(AiExtraction.Unavailable, ai.extractTasks(AiEngine.Cloud(CloudAi.Mistral), note))
+        assertEquals(1, cloud.asked.size)
     }
 
     /** Reads photos as [name]; counts where it was asked. */
@@ -46,19 +38,18 @@ class RoutingAiProviderTest {
         override suspend fun readPhoto(engine: AiEngine, photo: String): PhotoReading = PhotoReading.Read(name).also { asked += engine }
     }
 
-    @Test fun aPhotoOnThePhoneGoesToItsReaderNotToTheModelAndToTheCloudOnlyWhenAsked() = runTest {
-        val model = Reader("model")
+    @Test fun aPhotoGoesToTheCloudOnlyWhenAsked() = runTest {
         val cloud = Reader("cloud")
         val photos = Reader("phone")
-        val ai = RoutingAiProvider(model, mapOf(CloudAi.Google to cloud), photosOnDevice = photos)
-        assertEquals(PhotoReading.Read("phone"), ai.readPhoto(onPhone, "content://p"))
+        val ai = RoutingAiProvider(photos, mapOf(CloudAi.Google to cloud))
+        assertEquals(PhotoReading.Read("phone"), ai.readPhoto(AiEngine.OnDevice, "content://p"))
+        assertTrue(cloud.asked.isEmpty())
         assertEquals(PhotoReading.Read("cloud"), ai.readPhoto(AiEngine.Cloud(CloudAi.Google), "content://p"))
-        assertTrue(model.asked.isEmpty())
-        assertEquals(listOf<AiEngine>(onPhone), photos.asked)
+        assertEquals(listOf<AiEngine>(AiEngine.OnDevice), photos.asked)
         assertEquals(listOf<AiEngine>(AiEngine.Cloud(CloudAi.Google)), cloud.asked)
         // nothing that reads photos where the step runs
-        assertEquals(PhotoReading.Unavailable, RoutingAiProvider(model, cloud = emptyMap(), photosOnDevice = null).readPhoto(AiEngine.Cloud(CloudAi.Google), "p"))
-        assertEquals(PhotoReading.Unavailable, RoutingAiProvider(Engine(AiExtraction.Failed), mapOf(CloudAi.Google to cloud)).readPhoto(onPhone, "p"))
+        assertEquals(PhotoReading.Unavailable, RoutingAiProvider(photos, cloud = emptyMap()).readPhoto(AiEngine.Cloud(CloudAi.Google), "p"))
+        assertEquals(PhotoReading.Unavailable, RoutingAiProvider(onDevice = null, cloud = mapOf(CloudAi.Google to cloud)).readPhoto(AiEngine.OnDevice, "p"))
     }
 
     @Test fun eachServiceOfTheCloudIsAskedOnlyWhenItIsTheOnePicked() = runTest {

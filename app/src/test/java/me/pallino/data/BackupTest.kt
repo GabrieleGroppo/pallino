@@ -132,8 +132,8 @@ class BackupTest {
         val reopened = editor(db())
         assertEquals("Lovelace", reopened.lastName)
         assertEquals(demoTasks().size to demoNotes().size, reopened.tasks.size to reopened.notes.size)
-        // Tidy on every task meant AI was on
-        assertEquals(me.pallino.data.ai.AiMode.read(null, then["extractionMode"], then["aiCloudSteps"], tidyOnSave = true), reopened.aiMode)
+        // Tidy on every task was the AI on the phone, which is gone too
+        assertEquals(me.pallino.data.ai.AiMode.Off, reopened.aiMode)
     }
 
     /** Each task as "space · title < parent · note · project", to compare stores whatever their ids. */

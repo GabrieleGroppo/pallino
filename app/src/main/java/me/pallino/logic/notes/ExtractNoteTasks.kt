@@ -65,7 +65,7 @@ class ExtractNoteTasks(
                     val match = linked.match(candidate.title, candidate.evidence)
                     if (match == null && !seen.add(key(candidate.title))) return@forEachIndexed
                     // A single explicit date in the exact source quote can be checked deterministically.
-                    // This corrects small models confusing today/tomorrow without changing which actions AI found.
+                    // This corrects a model confusing today/tomorrow without changing which actions AI found.
                     val parsed = TaskParse(candidate.evidence, now = now, dayParts = preferences.dayParts)
                     val singleDate = dateMention.findAll(candidate.evidence).count() == 1
                     val grounded = if (singleDate) parsed.toTask(note.space) else null

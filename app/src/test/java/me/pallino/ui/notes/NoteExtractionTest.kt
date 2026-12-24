@@ -101,7 +101,7 @@ class NoteExtractionTest {
                 try { awaitCancellation() } finally { cancelled = true }
             }
         }
-        val settings = FakeSettingsRepository().apply { this.settings.value = AppSettings(aiMode = AiMode.OnDevice) }
+        val settings = FakeSettingsRepository().apply { this.settings.value = AppSettings(aiMode = AiMode.Cloud) }
         val tasks = FakeTaskRepository()
         val model = model(FakeNoteRepository(listOf(note)), tasks, settings, provider)
         model.onAction(NoteAction.ExtractTasks); runCurrent()
@@ -127,16 +127,14 @@ class NoteExtractionTest {
         assertTrue(model.uiState.value.extractingInCloud)
         model.dismissExtraction(); runCurrent()
         assertFalse(model.uiState.value.extractingInCloud)
-        // on the phone, or with the rules, it isn't the cloud
-        settings.settings.value = settings.settings.value.copy(aiMode = AiMode.OnDevice)
-        model.onAction(NoteAction.ExtractTasks); runCurrent()
-        assertTrue(model.uiState.value.extracting)
+        // with the rules it isn't the cloud
+        model.onAction(NoteAction.ExtractWithRules); runCurrent()
         assertFalse(model.uiState.value.extractingInCloud)
-        model.dismissExtraction(); runCurrent()
+        assertEquals(2, model.uiState.value.candidates!!.size)
     }
 
-    @Test fun missingModelIsRecoverableWithExplicitRules() = runTest {
-        val settings = FakeSettingsRepository().apply { this.settings.value = AppSettings(aiMode = AiMode.OnDevice) }
+    @Test fun aProblemOfTheAiIsRecoverableWithExplicitRules() = runTest {
+        val settings = FakeSettingsRepository().apply { this.settings.value = AppSettings(aiMode = AiMode.Cloud) }
         val model = model(FakeNoteRepository(listOf(note)), FakeTaskRepository(), settings)
         model.onAction(NoteAction.ExtractTasks); runCurrent()
         assertEquals(AiExtraction.Unavailable, model.uiState.value.extractionProblem)

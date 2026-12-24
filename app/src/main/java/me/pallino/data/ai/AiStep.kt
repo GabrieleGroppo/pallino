@@ -1,8 +1,8 @@
 package me.pallino.data.ai
 
 /**
- * A step of AI processing. All of them run where Profile's AI choice says ([AiMode]): on the phone, or with their own
- * key on the [CloudAi] picked. A new AI function adds its step here and its function to [AiProvider].
+ * A step of AI processing. All of them run where Profile's AI choice says ([AiMode]): with the user's own key on
+ * the [CloudAi] picked, or without AI. A new AI function adds its step here and its function to [AiProvider].
  */
 enum class AiStep {
     TaskExtraction,

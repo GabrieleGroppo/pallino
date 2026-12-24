@@ -4,7 +4,6 @@ import me.pallino.data.capture.CaptureDraftRepository
 import java.time.Clock
 import me.pallino.logic.notes.ExtractNoteTasks
 import me.pallino.logic.notes.ReadPhotoText
-import me.pallino.data.ai.LocalModelRepository
 import me.pallino.data.ai.AiKeyRepository
 import me.pallino.data.ai.AiProvider
 import me.pallino.data.account.AccountRepository
@@ -50,8 +49,7 @@ import kotlinx.coroutines.SupervisorJob
 class AppContainer(
     data: RoomStore,
     val account: AccountRepository,
-    val localModels: LocalModelRepository? = null,
-    /** Every AI step, on the phone or in the cloud as the user chose (see RoutingAiProvider). */
+    /** Every AI step, where the user chose (see RoutingAiProvider). */
     val ai: AiProvider? = null,
     /** The user's own keys for AI in the cloud, for the steps they delegate to it. */
     val aiKeys: AiKeyRepository? = null,

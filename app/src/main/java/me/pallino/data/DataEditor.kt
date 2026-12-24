@@ -8,7 +8,6 @@ import me.pallino.data.projects.MAX_PROJECTS
 import me.pallino.data.settings.SavedTaskFilters
 import me.pallino.data.settings.TaskGrouping
 import me.pallino.data.spaces.MAX_PEOPLE
-import me.pallino.data.ai.LocalModel
 import me.pallino.data.ai.AiMode
 import me.pallino.data.ai.CloudAi
 import me.pallino.logic.notes.NotePlaces
@@ -122,7 +121,6 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
     private var summaryAtState: LocalTime? = null
     private var eveningAtState: LocalTime? = null
     private var aiModeState = AiMode.Off
-    private var localModelState = LocalModel.Gemma4E2B
     private var cloudAiState = CloudAi.Google
     private var dayPartsState = DayParts()
     private var autoBackupState = true
@@ -259,7 +257,7 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
             persistence?.setSetting("evening", v?.toString() ?: "off")
         }
 
-    /** AI off, on the phone or in the cloud; the local model and the cloud's service selected in Profile. */
+    /** AI off or in the cloud, and the cloud's service selected in Profile. */
     var aiMode: AiMode
         get() = aiModeState
         set(value) {
@@ -269,9 +267,6 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
             persistence?.setSetting("extractionMode", if (value == AiMode.Off) "Rules" else "Ai")
             persistence?.setSetting("aiCloudSteps", if (value == AiMode.Cloud) encodeAiSteps(AiStep.entries.toSet()) else "")
         }
-    var localModel: LocalModel
-        get() = localModelState
-        set(value) { localModelState = value; persistence?.setSetting("localModel", value.name) }
     var cloudAi: CloudAi
         get() = cloudAiState
         set(value) { cloudAiState = value; persistence?.setSetting("cloudAi", value.name) }
@@ -496,16 +491,16 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
         reminderLeadState = get("reminderLead").let { if (it == "off") null else it?.toIntOrNull() ?: 0 }
         summaryAtState = get("summary")?.let { runCatching { LocalTime.parse(it) }.getOrNull() }
         eveningAtState = get("evening")?.let { runCatching { LocalTime.parse(it) }.getOrNull() }
-        localModelState = LocalModel.entries.firstOrNull { it.name == get("localModel") } ?: LocalModel.Gemma4E2B
         cloudAiState = CloudAi.read(get("cloudAi"))
-        // one choice since 0.x: before it, read from the extraction mode and the steps sent to the cloud
-        aiModeState = AiMode.read(get("aiMode"), get("extractionMode"), get("aiCloudSteps"), tidyOnSave = get("tidyOnSave") == "true")
+        // one choice since 0.x: before it, read from the steps sent to the cloud
+        aiModeState = AiMode.read(get("aiMode"), get("aiCloudSteps"))
         dayPartsState = DayParts.read(get("dayParts"))
         swipeLeftState = SwipeAction.entries.firstOrNull { it.name == get("swipeLeft") } ?: SwipeAction.Off
         autoBackupState = get("autoBackup") != "false"
         speechLanguageState = get("speechLanguage").orEmpty()
         // what the pages before 0.31 were left with isn't read any more, though a backup may still have it: the bar at the
-        // bottom, Home, the tiles of Add, the folder and filters of each list, the last searches, Tidy, "pomodoro"
+        // bottom, Home, the tiles of Add, the folder and filters of each list, the last searches, Tidy, "pomodoro"; nor is
+        // "localModel", the model of the AI on the phone until 0.31
         savedNoteFiltersState = SavedNoteFilters.read(get("savedNoteFilters"))
         savedTaskFiltersState = SavedTaskFilters.read(get("savedTaskFilters"))
     }
@@ -548,7 +543,6 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
         put("aiMode", aiModeState.name)
         // as earlier versions read it, for a backup restored there
         put("extractionMode", if (aiModeState == AiMode.Off) "Rules" else "Ai")
-        put("localModel", localModelState.name)
         put("cloudAi", cloudAiState.name)
         put("aiCloudSteps", if (aiModeState == AiMode.Cloud) encodeAiSteps(AiStep.entries.toSet()) else "")
         put("dayParts", dayPartsState.encode())

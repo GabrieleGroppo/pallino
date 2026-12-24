@@ -265,16 +265,11 @@ Dal foglio della task si torna alla nota con *Open note*. Nei dettagli restano *
 Dalla nota, **⋯ → Find tasks in it** mostra proposte selezionabili e modificabili prima di creare qualsiasi task.
 
 In **Profile → AI** una sola scelta vale per tutto ciò che fa l'AI (Extract, le task dette a voce, il testo delle foto): **Off**
-(predefinita: Extract usa le regole, cioè to-do aperte, righe con data/priorità, elementi aperti delle liste; le foto si leggono sul telefono), **Local** (sul telefono, con il modello scelto) o **Cloud** (Google AI Studio o
-Mistral con la propria chiave, *bring your own key*, vedi sotto). Il modello locale si sceglie solo con Local, la chiave solo con
-Cloud. Si salva come `aiMode` (`Off`, `OnDevice`, `Cloud`); chi aveva le impostazioni di prima trova Cloud se un passo
-era nel cloud, Local se usava l'AI sul telefono, altrimenti Off, e per le versioni precedenti si scrivono ancora
-`extractionMode` e `aiCloudSteps`. Sul telefono si usa **Gemma 4 E2B** (scelta iniziale,
-2,59 GB) o **Qwen3 0.6B** (614 MB). Ogni modello si scarica su richiesta, con avanzamento e annullamento, e si può
-rimuovere; entrambi possono restare sul dispositivo. Il download verifica dimensione e SHA-256 prima
-che il modello diventi utilizzabile. I modelli sono esclusi dai backup dei dati e da quelli Android.
-
-L'AI locale usa LiteRT-LM direttamente sul dispositivo: il testo della nota non viene inviato a servizi remoti.
+(predefinita: Extract usa le regole, cioè to-do aperte, righe con data/priorità, elementi aperti delle liste; le foto si leggono sul telefono) o **Cloud** (Google AI Studio o
+Mistral con la propria chiave, *bring your own key*, vedi sotto). Si salva come `aiMode` (`Off`, `Cloud`); chi aveva le
+impostazioni di prima trova Cloud se un passo era nel cloud, altrimenti Off, e per le versioni precedenti si scrivono ancora
+`extractionMode` e `aiCloudSteps`. L'AI sul telefono (*Local*, con Gemma o Qwen) non c'è più dalla 0.32: chi la usava trova
+Off, mai Cloud, e i modelli scaricati si cancellano al primo avvio. Il perché è in [AI.md](AI.md).
 
 **AI nel cloud (Google o Mistral).** Con l'AI in Cloud, **Profile → AI → Cloud service** sceglie il servizio, ognuno col
 suo logo: **Google** (Gemini 3.5 Flash-Lite, `gemini-3.5-flash-lite`) o **Mistral** (Mistral Small 4,
@@ -287,7 +282,7 @@ ora, priorità, tag, persona, luogo, promemoria e ripetizione, oltre al sottotas
 solo se la nota lo dice per quella task, mai per ipotesi; con la nota arrivano data, ora, fuso, gli orari di
 mattina/pomeriggio/sera e le persone dello spazio. Pallino controlla la risposta: formato di ogni
 campo, estratto presente nella nota, e scarta persone, luoghi e tag che nella nota non ci sono. Le proposte mostrano tutto ciò che verrebbe salvato, da rivedere prima di creare
-le task. I modelli sul telefono, piccoli, restano al protocollo breve (titolo, date, sottotask). Le task estratte
+le task. Le task estratte
 da una nota, con le regole o con l'AI, prendono i tag della nota dopo i propri (al massimo tre): gli #hashtag
 restano nel testo della nota, quindi arrivano con il testo inviato. Ogni servizio ha la sua chiave, creata su
 aistudio.google.com o console.mistral.ai e inserita in **Profile → AI**: Pallino la prova con il servizio (senza inviare note) e la salva solo se accettata, cifrata
@@ -320,16 +315,10 @@ restano quelli della task, le date relative si leggono dal giorno dell'estrazion
 non viene toccata. Le task fatte, e quelle estratte prima che Pallino ricordasse le parole, si riconoscono solo dal titolo.
 Se la nota cambia, occorre estrarre di nuovo prima del salvataggio; la nota originale resta intatta.
 
-L'AI locale accetta fino a **6000 byte UTF-8**, titolo incluso, senza troncamento silenzioso, e propone al massimo
-30 azioni. Modello assente, runtime indisponibile, input troppo lungo e risposta non valida lasciano
-scegliere fra gestione modelli, nuovo tentativo e uso esplicito delle regole. Una sola estrazione alla volta;
-inizializzazione e inferenza fuori dal thread UI, modello rilasciato alla fine o all'annullamento (l'avvio
-nativo già in corso deve prima ritornare). Sui telefoni si tenta GPU, poi CPU se l'inizializzazione GPU
-fallisce; gli emulatori usano CPU per evitare problemi dei driver grafici virtuali. Il contesto in memoria
-è dimensionato sull'input, con riserva per istruzioni e risposta. Lo stato di attesa mostra la mascotte con cinque pallini che escono dalla testa: piccoli vettori animati
+L'AI propone al massimo 30 azioni. Una nota troppo lunga o una risposta non valida lasciano scegliere fra un nuovo
+tentativo e l'uso esplicito delle regole. Una sola estrazione alla volta. Lo stato di attesa mostra la mascotte con cinque pallini che escono dalla testa: piccoli vettori animati
 nativamente, senza sequenze di bitmap né ricomposizione Compose a ogni fotogramma. L'animazione si ferma
 quando termina l'attesa o l'app passa in secondo piano e rispetta la disattivazione delle animazioni di Android.
-Qualità, memoria e tempi dei due modelli sul Pixel 10a restano da misurare su hardware reale.
 Le to-do della nota restano testo: non si sincronizzano con le task. L'unione di note simili (*Merge*) non c'è più (0.31).
 
 **Modifica delle task**: dalla pagina della task, *Edit* apre il modulo con titolo, descrizione,

@@ -334,7 +334,7 @@ sincronizzati"); il backend corrispondente è sul branch `feature/space-sync` di
 2. Contratti dei repository come test astratti eseguiti da Room e dai fake.
 3. Chiavi esterne (migrazione alla versione 2) e verifica delle regole di backup Android sul dispositivo.
 4. Altre funzioni AI (Focus, prompt degli spazi) come nuovi `AiStep`; misurare la qualità di Gemini 3.5 Flash-Lite
-   sul corpus di `LOCAL_AI.md` con una chiave reale.
+   sul corpus di `AI.md` con una chiave reale.
 5. Spostare in pacchetti di dominio i file UI ancora piatti (`ui/TaskEditor.kt`, `ui/NoteViews.kt`, …) quando si
    toccano; `continueLists` (`logic/NoteLanguage.kt`) verso la UI dell'editor.
 
@@ -468,6 +468,11 @@ Riferimenti: [data layer](https://developer.android.com/topic/architecture/data-
 
 ## Estrazione di task con AI locale (2 novembre 2026)
 
+**Tolta nella 0.32** (25 dicembre 2026; i motivi in [AI.md](AI.md)). Non ci sono più `LocalModel`, `FileLocalModelRepository`,
+`LiteRtAiProvider` e la versione 1 di `TaskExtractionProtocol`, dove è rimasta solo quella che era `Full`. `AiMode` è `Off` o
+`Cloud`, e un `OnDevice` salvato si legge `Off`. `AiEngine.OnDevice` è solo per il testo delle foto. Restano validi i punti su
+`ExtractNoteTasks`, `Proposed` e l'attesa; il resto è la storia.
+
 - `data/ai/AiProvider` espone solo modelli applicativi ed esiti distinti (successo, modello assente,
   runtime indisponibile, input troppo lungo, risposta non valida, errore). SDK LiteRT-LM 0.19.0,
   prompt v1 e JSON grezzo restano in `data/ai/local`, collegati in `AppContainer`.
@@ -492,8 +497,8 @@ Riferimenti: [data layer](https://developer.android.com/topic/architecture/data-
   di XML sorgente). Animazione Android nativa, nessun ciclo di ricomposizione Compose o bitmap per
   fotogramma; stop all'uscita/pausa e rispetto delle animazioni disabilitate nel sistema.
 
-Verifica e limiti effettivi: suite completa, prove dispositivo e dati di test sono riportati in
-[LOCAL_AI.md](LOCAL_AI.md). L'emulatore non certifica prestazioni e qualità su hardware reale; Gemma
+Verifica e limiti effettivi: suite completa, prove dispositivo e dati di test sono riassunti in
+[AI.md](AI.md). L'emulatore non certifica prestazioni e qualità su hardware reale; Gemma
 è lasciato alla prova del proprietario, che ha chiesto di non procedere col suo download sul telefono.
 
 ## AI nel cloud con la chiave dell'utente (2 novembre 2026)

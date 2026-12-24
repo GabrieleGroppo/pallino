@@ -108,7 +108,6 @@ private fun detailsOf(spoken: SpokenTask, today: LocalDate, hours24: Boolean): S
 /** Why the AI didn't read it, if it didn't. */
 private fun howRead(spoken: Spoken): String? = when (spoken.problem) {
     null -> if (spoken.byAi) null else "Read without AI, one task per sentence. You can turn it on in Profile → AI."
-    AiExtraction.ModelMissing -> "Read without AI: its model is not downloaded. Get it in Profile → AI."
     AiExtraction.KeyMissing, AiExtraction.KeyRejected -> "Read without AI: check your key in Profile → AI."
     AiExtraction.NoCredit, AiExtraction.RateLimited -> "Read without AI: your key has no requests left for now."
     AiExtraction.Offline -> "Read without AI: it can't be reached now."

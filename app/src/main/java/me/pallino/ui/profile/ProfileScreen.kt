@@ -5,14 +5,11 @@ import me.pallino.ui.appVersion
 import me.pallino.ui.common.rememberCollapsingHeaderState
 import me.pallino.ui.common.collapsible
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import me.pallino.ui.ai.LocalModelsCard
-import me.pallino.data.ai.LocalModel
 import me.pallino.data.ai.AiMode
 import me.pallino.ui.ai.AiKeyDialog
 import me.pallino.data.ai.CloudAi
 import me.pallino.ui.ai.CloudAiCard
 import me.pallino.ui.ai.ui
-import me.pallino.ui.ai.displayName
 import me.pallino.data.settings.DayParts
 import me.pallino.data.settings.DayPart
 import me.pallino.ui.*
@@ -309,25 +306,14 @@ fun ProfileScreen(
                 "AI",
                 when (settings.aiMode) {
                     AiMode.Off -> "Find tasks reads a note with the rules of what you write. Photos are read on this phone."
-                    AiMode.OnDevice -> "On this phone, with the model below: the text of notes and tasks stays here."
-                    AiMode.Cloud -> "${settings.cloudAi.ui.model} with your own ${settings.cloudAi.ui.name} key: what is read leaves the phone, faster and more careful."
+                    AiMode.Cloud -> "${settings.cloudAi.ui.model} with your own ${settings.cloudAi.ui.name} key: it understands more than the rules, and what it reads leaves the phone."
                 } + " The tasks found are always reviewed first.",
-                listOf(AiMode.Off to "Off", AiMode.OnDevice to "Local", AiMode.Cloud to "Cloud"), settings.aiMode,
+                listOf(AiMode.Off to "Off", AiMode.Cloud to "Cloud"), settings.aiMode,
             ) { change { s -> s.copy(aiMode = it) } }
             if (settings.aiMode == AiMode.Cloud) CloudAiCard(
                 settings.cloudAi, state.aiKeys,
                 onPick = { change { s -> s.copy(cloudAi = it) } }, onKey = { editingKeyOf = it },
             )
-            if (settings.aiMode == AiMode.OnDevice) {
-                OptionsCard("Local model", "Only the selected model is loaded. Note text stays on this device.",
-                    LocalModel.entries.map { it to it.displayName() }, settings.localModel,
-                ) { change { s -> s.copy(localModel = it) } }
-                LocalModelsCard(state.models,
-                    onDownload = { viewModel.onAction(ProfileAction.DownloadModel(it)) },
-                    onCancel = { viewModel.onAction(ProfileAction.CancelModel(it)) },
-                    onRemove = { viewModel.onAction(ProfileAction.RemoveModel(it)) },
-                )
-            }
 
             Spacer(Modifier.height(8.dp))
             Section("Pallino Cloud")
