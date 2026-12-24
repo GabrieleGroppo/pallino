@@ -98,41 +98,41 @@ window.STRINGS = {
   // Web app section (“On every screen”): a desktop screenshot (web-*.webp, 2200×1375) and the installed PWA on a
   // phone (pwa-*.webp, 1080×2424) for each tab.
   web: {
-    home: {
-      desktop: 'web-home', phone: 'pwa-home',
-      caption: 'Your folders, today’s tasks and recent notes, all on one page.',
-      desktopAlt: 'Web app · Home with folders, today’s tasks and recent notes',
-      phoneAlt: 'Web app on a phone · Home with today’s tasks and what is coming up'
-    },
     tasks: {
       desktop: 'web-tasks', phone: 'pwa-tasks',
-      caption: 'Your days in a list, with space folders and a task open right over it.',
-      desktopAlt: 'Web app · tasks by day with space folders, and a task open in a panel',
-      phoneAlt: 'Web app on a phone · tasks by day with space folders and Overdue'
+      caption: 'Your days in a list, and the task you open right beside it.',
+      desktopAlt: 'Web app · tasks by day, with a task open beside the list',
+      phoneAlt: 'Web app on a phone · tasks by day'
+    },
+    board: {
+      desktop: 'web-board', phone: 'pwa-board',
+      caption: 'The same tasks as a board: by status, day, project, priority or person.',
+      desktopAlt: 'Web app · tasks on a board, a column for each project',
+      phoneAlt: 'Web app on a phone · tasks divided by project'
     },
     add: {
       desktop: 'web-add', phone: 'pwa-add',
-      caption: 'One line is enough: dates, priority, project and tags are read as you type.',
+      caption: 'One line is enough: date, time, priority, project and duration are read as you type.',
       desktopAlt: 'Web app · a task written in one line, with what Pallino understood',
       phoneAlt: 'Web app on a phone · a task written in one line, with what Pallino understood'
     },
     notes: {
       desktop: 'web-notes', phone: 'pwa-notes',
-      caption: 'Spaces as folders, and the notes you touched last right underneath.',
-      desktopAlt: 'Web app · space folders and recent notes',
-      phoneAlt: 'Web app on a phone · space folders and recent notes'
+      caption: 'The notes you wrote last come first, with their projects one tap away.',
+      desktopAlt: 'Web app · the notes, the last written first',
+      phoneAlt: 'Web app on a phone · the notes, the last written first'
     },
     note: {
       desktop: 'web-note', phone: 'pwa-note',
-      caption: 'A full page for your note, with linked tasks, formulas, tables, callouts and an outline.',
-      desktopAlt: 'Web app · a full-page note with a linked task, callout, formula, table and outline',
-      phoneAlt: 'Web app on a phone · a note with a linked task, callout and formula'
+      caption: 'A note opens beside the others, with its Markdown drawn as you write.',
+      desktopAlt: 'Web app · a note with headings, code, lists and a quote, open beside the others',
+      phoneAlt: 'Web app on a phone · a note with headings, code and a list'
     },
     spaces: {
       desktop: 'web-space', phone: 'pwa-space',
-      caption: 'Open a space and its projects become folders, with its colour in the path bar.',
-      desktopAlt: 'Web app · a space with its project folders and tasks',
-      phoneAlt: 'Web app on a phone · a space with its path bar in its own colour, projects and tasks'
+      caption: 'Choose a space, and both tasks and notes are only its own.',
+      desktopAlt: 'Web app · the tasks of a space, with its projects in the sidebar',
+      phoneAlt: 'Web app on a phone · the tasks of a space'
     },
     dark: {
       desktop: 'web-dark', phone: 'pwa-dark',

@@ -94,41 +94,41 @@ window.STRINGS = {
 
   // Web app section: a desktop screenshot (web-*.webp, 2200×1375) and the installed PWA on a phone (pwa-*.webp).
   web: {
-    home: {
-      desktop: 'web-home', phone: 'pwa-home',
-      caption: 'Le tue cartelle, le task di oggi e le note recenti, tutto in una pagina.',
-      desktopAlt: 'Web app · Home con cartelle, task di oggi e note recenti',
-      phoneAlt: 'Web app sul telefono · Home con le task di oggi e quelle in arrivo'
-    },
     tasks: {
       desktop: 'web-tasks', phone: 'pwa-tasks',
-      caption: 'Le tue giornate in una lista, con le cartelle degli spazi e una task aperta proprio sopra.',
-      desktopAlt: 'Web app · task per giorno con cartelle degli spazi e una task aperta nel pannello',
-      phoneAlt: 'Web app sul telefono · task per giorno con cartelle degli spazi e In ritardo'
+      caption: 'Le tue giornate in un elenco, e la task che apri subito accanto.',
+      desktopAlt: 'Web app · task per giorno, con una task aperta accanto all’elenco',
+      phoneAlt: 'Web app sul telefono · task per giorno'
+    },
+    board: {
+      desktop: 'web-board', phone: 'pwa-board',
+      caption: 'Le stesse task in una board: per stato, giorno, progetto, priorità o persona.',
+      desktopAlt: 'Web app · le task in una board, una colonna per progetto',
+      phoneAlt: 'Web app sul telefono · le task divise per progetto'
     },
     add: {
       desktop: 'web-add', phone: 'pwa-add',
-      caption: 'Basta una riga: date, priorità, progetto e tag si leggono mentre scrivi.',
+      caption: 'Basta una riga: data, ora, priorità, progetto e durata si leggono mentre scrivi.',
       desktopAlt: 'Web app · una task scritta in una riga, con quello che Pallino ha capito',
       phoneAlt: 'Web app sul telefono · una task scritta in una riga, con quello che Pallino ha capito'
     },
     notes: {
       desktop: 'web-notes', phone: 'pwa-notes',
-      caption: 'Gli spazi come cartelle, e subito sotto le ultime note modificate.',
-      desktopAlt: 'Web app · cartelle degli spazi e note recenti',
-      phoneAlt: 'Web app sul telefono · cartelle degli spazi e note recenti'
+      caption: 'Prima le ultime note che hai scritto, con i loro progetti a un tocco.',
+      desktopAlt: 'Web app · le note, prima le ultime scritte',
+      phoneAlt: 'Web app sul telefono · le note, prima le ultime scritte'
     },
     note: {
       desktop: 'web-note', phone: 'pwa-note',
-      caption: 'Una pagina intera per la tua nota, con task collegate, formule, tabelle, callout e indice.',
-      desktopAlt: 'Web app · una nota a pagina intera con task collegata, callout, formula, tabella e indice',
-      phoneAlt: 'Web app sul telefono · una nota con task collegata, callout e formula'
+      caption: 'Una nota si apre accanto alle altre, con il Markdown disegnato mentre scrivi.',
+      desktopAlt: 'Web app · una nota con titoli, codice, elenchi e una citazione, aperta accanto alle altre',
+      phoneAlt: 'Web app sul telefono · una nota con titoli, codice e un elenco'
     },
     spaces: {
       desktop: 'web-space', phone: 'pwa-space',
-      caption: 'Apri uno spazio e i suoi progetti diventano cartelle, con il suo colore nella barra del percorso.',
-      desktopAlt: 'Web app · uno spazio con le cartelle dei progetti e le sue task',
-      phoneAlt: 'Web app sul telefono · uno spazio con la barra del percorso nel suo colore, progetti e task'
+      caption: 'Scegli uno spazio, e task e note sono solo le sue.',
+      desktopAlt: 'Web app · le task di uno spazio, con i suoi progetti nella barra laterale',
+      phoneAlt: 'Web app sul telefono · le task di uno spazio'
     },
     dark: {
       desktop: 'web-dark', phone: 'pwa-dark',
