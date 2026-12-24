@@ -1191,9 +1191,15 @@ const theme = EditorView.baseTheme({
 		borderRadius: '0.27em',
 		cursor: 'pointer'
 	},
-	'.cm-live-box.done': {
-		background:
-			"currentColor url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 12.5l4 4 8-9' fill='none' stroke='white' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E\") center / 100% no-repeat"
+	'.cm-live-box.done': { background: 'currentColor' },
+	// the tick is the page's colour, whatever the theme: on a dark page the box is light
+	'.cm-live-box.done::after': {
+		content: '""',
+		display: 'block',
+		height: '100%',
+		background: 'var(--surface)',
+		mask:
+			"url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 12.5l4 4 8-9' fill='none' stroke='white' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E\") center / 100% no-repeat"
 	},
 	'.cm-live-copy': {
 		position: 'absolute',

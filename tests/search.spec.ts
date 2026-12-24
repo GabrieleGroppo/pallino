@@ -33,6 +33,15 @@ test('finds tasks, notes and projects as it is written; the arrows and Enter ope
 	await expect(page).not.toHaveURL(/task=/);
 });
 
+test('says a piece of the note as it reads, with the words found in it', async ({ page }) => {
+	await start(page);
+	await openSearch(page);
+	await field(page).pressSequentially('photos');
+	const note = search(page).getByRole('list', { name: 'Notes found' }).getByRole('listitem').filter({ hasText: 'Passport renewal' });
+	await expect(note).toContainText('Bring two photos and the old passport');
+	await expect(note.locator('mark')).toHaveText('photos');
+});
+
 test('only looks: Enter on words of nothing makes nothing', async ({ page }) => {
 	await start(page);
 	const before = await page.getByRole('listbox', { name: 'Tasks' }).getByRole('option').count();

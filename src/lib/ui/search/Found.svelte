@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import type { NoteHit } from '$lib/logic/search/Search';
+	import { plainText } from '$lib/logic/notes/NoteLanguage';
 	import { mentionOf } from '$lib/logic/pool/people';
 	import { openIn, type PoolPlace } from '$lib/logic/pool/Pool';
 	import { tagKey } from '$lib/logic/pool/PoolLine';
@@ -22,6 +23,8 @@
 	const { app, vm, search, tasks, notesList } = shell();
 	const f = $derived(search.found);
 	const FEW = 6;
+	/** A piece of a note as it reads, without its marks (one can be cut in two). */
+	const excerpt = (text: string) => plainText(text).replaceAll('**', '');
 	const MOST_NOTES = 200;
 	let allTasks = $state(false);
 	let allNotes = $state(false);
@@ -115,7 +118,7 @@
 						{#if space}<SpaceIcon {space} size={16} />{/if}
 						<span class="words">
 							<span class="title"><Marked text={n.title} words={f.words} /></span>
-							{#if n.snippet}<span class="snippet"><Marked text={n.snippet.text} words={f.words} /></span>{/if}
+							{#if n.snippet}<span class="snippet"><Marked text={excerpt(n.snippet.text)} words={f.words} /></span>{/if}
 						</span>
 					</a>
 				</div>
@@ -266,7 +269,7 @@
 	}
 	@media (max-width: 860px) {
 		.found {
-			padding: 6px 4px calc(24px + var(--safe-bottom));
+			padding: 6px 10px calc(24px + var(--safe-bottom)) 6px;
 			border-top: 0;
 			scrollbar-width: none;
 		}

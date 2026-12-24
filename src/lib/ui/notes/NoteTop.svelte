@@ -131,7 +131,7 @@
 		color: var(--text);
 	}
 	.round.on {
-		background: var(--container);
+		background: var(--tint);
 		color: var(--ink);
 	}
 	.projects {
@@ -154,7 +154,7 @@
 	.tag {
 		padding: 4px 11px;
 		border-radius: 999px;
-		background: var(--container);
+		background: var(--tint);
 		color: var(--ink);
 		font-size: 14px;
 		font-weight: 500;
