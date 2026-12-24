@@ -19,6 +19,8 @@ Tests, docs, refactors and CI get no line.
 
 ## [Unreleased]
 
+## [0.23.0] - 2026-12-24
+
 ### Added
 
 - Everyone in a space gives it the icon and colour they like, those who were invited too, and nobody else sees their
