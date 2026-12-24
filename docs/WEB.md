@@ -5,10 +5,11 @@
 **Questa sezione dice com'è l'app oggi; quelle sotto sono la storia di come ci è arrivata.** Dove si contraddicono vale
 questa: Home, Timeline, calendario, Focus, Pomodoro, Go to folder, Tidy, template, archivio, formule, Mermaid, callout,
 tabelle nelle celle e colori del codice, di cui sotto si parla ancora, non ci sono più. La versione che li aveva è al tag
-`markino-base` (`d8620af`): da lì parte Markino.
+`markino-base` (`3297f62`): da lì parte Markino. Questo lavoro parte dal tag `path` (`d8620af`), l'ultima versione con il
+percorso.
 
-Il riferimento è Android `dev` (`d819a13`, con dentro `feature/new-task-sheet`). Quello che Android non ha è stato tolto; il disegno è lo
-stesso, disposto per il computer.
+Il riferimento è Android `dev` (`d819a13`, con dentro `feature/new-task-sheet`). Quello che Android non ha è stato tolto;
+il disegno è lo stesso, disposto per il computer.
 
 ### Le pagine
 
@@ -56,18 +57,19 @@ di ciò che c'era scritto cambia. Un progetto rinominato cambia il suo `#tag` ne
   andava nel passare ogni valore da SQLite alla pagina, non nel leggerli.
 - `Pool.only` restringe il pool senza rifarlo; ogni sezione lavora una volta per valore e non per task.
 - `VirtualLines` disegna prima solo ciò che si vede, e il resto dopo che la pagina è apparsa.
-- La ricerca si prepara a pezzi mentre si apre (`SearchViewModel.prepare`), così la prima lettera non aspetta.
+- La ricerca si prepara a pezzi quando la pagina non ha altro da fare (`SearchViewModel.prepare`), così la prima lettera
+  non aspetta.
 
-Chromium, CPU 4× più lenta, in questo contenitore, le ultime due esecuzioni:
+Chromium, CPU 4× più lenta, in questo contenitore, le ultime esecuzioni:
 
 | Cosa | Soglia | Misura |
 | :--- | :--- | :--- |
-| 10.000 task: apertura fino alla lista | < 1 s | 0,69–0,74 s ✓ |
-| Divise in altro modo, filtrate | < 100 ms, nessun long task > 50 ms | 55–61 e 46 ms, 0 ✓ |
+| 10.000 task: apertura fino alla lista | < 1 s | 0,64–0,74 s ✓ |
+| Divise in altro modo, filtrate | < 100 ms, nessun long task > 50 ms | 50–61 e 42–46 ms, 0 ✓ |
 | Board: dalla lista, altre colonne, una scheda lasciata | < 100, < 100, < 200 ms | 54–57, 48–62, 145–153 ms ✓ |
-| Archivio realistico: apertura su Notes | < 1 s | 0,94–1,07 s ✗ (al limite) |
-| Un tasto nella ricerca | < 100 ms | 72–80 ms ✓ |
-| Ritorno dalla nota all'elenco | < 100 ms | 49–54 ms ✓ |
+| Archivio realistico: apertura su Notes | < 1 s | 0,86–0,91 s ✓ |
+| Un tasto nella ricerca | < 100 ms | 96–104 ms ✗ (al limite) |
+| Ritorno dalla nota all'elenco | < 100 ms | 48–52 ms ✓ |
 | Scrivere nella nota da 150 KB: long task | ≤ 50 ms | 0–69 ms ✗ (solo i primissimi tasti; poi circa 25 ms) |
 | Nota da 150 KB: primi blocchi, long task all'apertura | < 500 ms, ≤ 50 ms | 498–516 ms ✗, 154–162 ms ✗ |
 | JavaScript iniziale | < 200 KB | 187,0 KB ✓ |

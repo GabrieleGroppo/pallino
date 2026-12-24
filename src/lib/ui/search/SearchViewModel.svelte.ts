@@ -33,17 +33,26 @@ export class SearchViewModel {
 		private readonly vm: ShellViewModel
 	) {}
 
-	/** What the first letter would wait for (reading a line for the first time, the words of every task), done a bit at a time as the search opens. */
-	prepare(): () => void {
+	private steps = 0;
+
+	/**
+	 * What the first letter would wait for (reading a line for the first time, the words of every task), done a bit at a
+	 * time when the page has nothing else to do; what is done already takes no time.
+	 */
+	prepare() {
+		const run = ++this.steps;
 		const { pool, settings } = this.vm;
-		const steps = [() => void new PoolLine('a', this.app.clock.now(), settings.dayParts), () => void clockOf('1:00 PM')];
+		const first = [() => void new PoolLine('a', this.app.clock.now(), settings.dayParts), () => void clockOf('1:00 PM')];
 		let at: number | null = 0;
-		let timer = setTimeout(function step() {
-			const first = steps.shift();
-			if (first) first();
-			else at = pool.readWords(at!, 6);
-			if (at != null) timer = setTimeout(step);
-		}, 60);
-		return () => clearTimeout(timer);
+		const step = () => {
+			if (run !== this.steps) return;
+			const next = first.shift();
+			if (next) next();
+			else at = pool.readWords(at!, 8);
+			if (at != null) whenIdle(step);
+		};
+		whenIdle(step);
 	}
 }
+
+const whenIdle = (step: () => void) => ('requestIdleCallback' in window ? requestIdleCallback(step, { timeout: 500 }) : setTimeout(step, 20));

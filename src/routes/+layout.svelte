@@ -119,6 +119,7 @@
 		const [narrow, wanted] = [phone.current, add.open || searching];
 		void (wanted ? Promise.resolve() : idle).then(() => {
 			void import('$lib/ui/search/Search.svelte').then((m) => (Search = m.default));
+			search.prepare();
 			if (narrow) void import('$lib/ui/add/AddSheet.svelte').then((m) => (AddSheet = m.default));
 			else void import('$lib/ui/add/AddDialog.svelte').then((m) => (AddDialog = m.default));
 		});
