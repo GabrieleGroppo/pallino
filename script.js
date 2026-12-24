@@ -70,8 +70,6 @@ function selectSpace(key) {
   document.querySelectorAll('.space-task-label').forEach(el => { el.textContent = space.task; });
   document.querySelectorAll('.space-proj-label').forEach(el => { el.textContent = space.project; });
   document.querySelectorAll('.space-proj-chip').forEach(el => { el.textContent = space.project; });
-  document.querySelectorAll('.space-tag-label').forEach(el => { el.textContent = space.tag; });
-  document.querySelectorAll('.space-tag-chip').forEach(el => { el.textContent = space.tag; });
   applySpaceShots();
 }
 swatches.forEach(swatch => {

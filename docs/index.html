@@ -71,9 +71,12 @@
   </ul>
   <p>No account is needed: what you write stays on the device, and works offline. To try Pallino with some data, choose <i>Restore a backup or the demo</i> on first launch.</p>
 
+  <h2>One list and one line</h2>
+  <p>The Android app opens on <b>one list</b> with every task, divided by day, project, priority or person, as you choose. The <b>line</b> at the bottom finds what is there, opens a project or a space, and starts a new task. Timeline is a swipe to the right, your notes a swipe to the left.</p>
+
   <h2>Write a task</h2>
-  <p>In <b>Add</b>, write it as you would say it, in English or in Italian. For example:</p>
-  <p><code>Send the draft tomorrow at 10:00 !! #thesis &amp;Thesis ~1h</code></p>
+  <p>Press <b>+</b> (or write on the line and press Enter) and say it as you would, in English or in Italian. For example:</p>
+  <p><code>Send the draft tomorrow at 10:00 !! #Thesis ~1h</code></p>
   <div class="table"><table>
     <thead><tr><th>You write</th><th>Pallino reads</th></tr></thead>
     <tbody>
@@ -81,29 +84,30 @@
       <tr><td><code>by Friday</code></td><td>A deadline</td></tr>
       <tr><td><code>every Monday</code></td><td>A task that repeats</td></tr>
       <tr><td><code>!!!</code> <code>!!</code> <code>!</code></td><td>Urgent, high or medium priority</td></tr>
-      <tr><td><code>#thesis</code></td><td>A tag</td></tr>
-      <tr><td><code>&amp;Thesis</code></td><td>A project</td></tr>
+      <tr><td><code>#Thesis</code></td><td>A project</td></tr>
       <tr><td><code>@Luca</code></td><td>The person it is for</td></tr>
       <tr><td><code>~1h30</code></td><td>How long it takes</td></tr>
       <tr><td><code>;tomorrow</code></td><td>A reminder</td></tr>
     </tbody>
   </table></div>
+  <p>No symbol is compulsory: the chips under the field write them for you. You can also <b>speak</b> your tasks, all in one go: Pallino shows what it found before adding it.</p>
+  <p class="muted">The web app is laid out differently: there, you write in Add, <code>#</code> is a tag and <code>&amp;</code> a project.</p>
 
   <h2>Spaces</h2>
   <p>A space keeps together the tasks, notes and projects of one part of your life, in its own colour: University, Personal, your club. Each space has a <b>prompt</b> that says what matters there (“the thesis comes first”), which Focus follows.</p>
 
   <h2>Tasks, Focus and Timeline</h2>
   <ul>
-    <li><b>Tasks</b> lists everything by day, with an Inbox for tasks without a date, subtasks, recurrences, deadlines, reminders and filters.</li>
-    <li><b>Focus</b> ranks your tasks by importance, date, deadline and the space’s prompt, and says why. <i>Review today</i> goes through the day one task at a time, and there is a Pomodoro timer.</li>
+    <li><b>Tasks</b> has subtasks, recurrences, deadlines and reminders, and filters for when, priority, status and person that you can keep under a name. The button beside the line shows one space at a time.</li>
+    <li><b>Focus</b>: pull the list down for long. Only what is urgent, late or for today stays, ranked also by the space’s prompt. <i>Review today</i> goes through the day one task at a time.</li>
     <li><b>Timeline</b> shows the day and the week, with your tasks next to the events of the phone’s calendars.</li>
   </ul>
 
   <h2>Notes</h2>
-  <p>Notes are Markdown with a live preview: headings, lists, <code>- [ ]</code> to-dos, <code>**bold**</code>, <code>==highlights==</code>, tables, code, <code>$formulas$</code>, Mermaid diagrams and <code>&gt; [!TIP]</code> callouts. Lists and bookmarks are in Notes too, along with templates, an archive, the trash and each note’s History. Tasks can be extracted from a note or a photo, with rules or with optional AI, on the device or with your own key.</p>
+  <p>Notes are plain Markdown, written where you read it, and can be linked to projects and tasks. <i>Today</i> opens the note of the day. A lock keeps a note from being changed; each note also has its History. Tasks can be found in a note, and text read from a photo, with rules or with optional AI, on the device or with your own key.</p>
 
   <h2>Themes</h2>
-  <p>Pallino, Typewriter, Material You, Fireworks and Dracula, each light and dark, with a choice of fonts for your notes. They are in Profile.</p>
+  <p>Pallino, Typewriter, Material You and Dracula, each light and dark, with a choice of fonts for your notes. They are in Profile and settings, behind your initials.</p>
 
   <h2>Your data</h2>
   <p>Pallino makes automatic backups. From Profile you can export everything as a <code>.json</code> backup and import it again, export notes as Markdown (<code>.md</code>) or <code>.pallino</code> files, and print or save any note as PDF.</p>
@@ -112,7 +116,7 @@
   <p>An optional account that keeps tasks, notes, projects and spaces in step across your devices. With it you can share a space by inviting people with a link, or with a QR code from Android, and assign them tasks. The self-hostable server, to run Pallino Cloud on your own machine, will be released as open source in the coming weeks.</p>
 
   <h2>Shortcuts</h2>
-  <p>In the web app on a computer, press <kbd>?</kbd> to see them all. <kbd>N</kbd> adds, <kbd>S</kbd> chooses the space, <kbd>Ctrl K</kbd> searches.</p>
+  <p>On Android, the <i>New task</i> shortcut and widget open a new task from the home screen. In the web app on a computer, press <kbd>?</kbd> to see the keyboard shortcuts: <kbd>N</kbd> adds, <kbd>S</kbd> chooses the space, <kbd>Ctrl K</kbd> searches.</p>
 
   <h2>Open source</h2>
   <p>The Android app is free software under the <a href="https://github.com/GabrieleGroppo/pallino/blob/main/LICENSE">GNU AGPL v3 or later</a>. The code, the documentation and every release are on <a href="https://github.com/GabrieleGroppo/pallino">GitHub</a>:</p>

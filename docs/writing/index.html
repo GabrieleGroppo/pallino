@@ -57,11 +57,11 @@
 <nav class="tabs" aria-label="Docs"><a href="../">Guide</a><a href="../writing/" aria-current=page>Writing</a><a href="../api/">API</a></nav>
 <main>
   <h1>Writing in Pallino</h1>
-  <p class="muted">What Add understands in a task, and the Markdown you can use in notes.</p>
+  <p class="muted">What Pallino for Android understands in a task, and the Markdown you can use in notes.</p>
 
-  <h2 id="add">Add: a task in one sentence</h2>
-  <p>Write as you would say it, in English or Italian. The chips under the field light up as Pallino reads each part; whatever it doesn’t recognise stays in the title.</p>
-  <p><code>Study graphs tomorrow at 18:00 !! #exam &amp;Exams ~1h ;tomorrow morning</code></p>
+  <h2 id="add">A task in one sentence</h2>
+  <p>Press <b>+</b>, or write on the line and press Enter, and say it as you would, in English or Italian. Each part is marked as Pallino reads it; whatever it doesn’t recognise stays in the title.</p>
+  <p><code>Study graphs tomorrow at 18:00 !! #Exams ~1h ;tomorrow morning</code></p>
 
   <h3>When</h3>
   <div class="table"><table>
@@ -70,7 +70,8 @@
       <tr><td><code>today</code> <code>tomorrow</code></td><td><code>oggi</code> <code>domani</code> <code>dopodomani</code></td><td>The day</td></tr>
       <tr><td><code>friday</code> <code>next monday</code></td><td><code>venerdì</code> <code>lunedì prossimo</code> <code>la prossima settimana</code></td><td>A weekday; “next” is the one after today</td></tr>
       <tr><td><code>5pm</code> <code>at 17:30</code></td><td><code>alle 17</code> <code>alle ore 18.30</code> <code>alle 5 di pomeriggio</code></td><td>The time; in Italian an hour from 1 to 6 alone is in the afternoon</td></tr>
-      <tr><td><code>tomorrow morning</code> <code>friday afternoon</code> <code>tonight</code></td><td><code>domani mattina</code> <code>venerdì pomeriggio</code> <code>stasera</code></td><td>A part of the day: 10:00, 16:00 or 21:00 by default (Profile → Add)</td></tr>
+      <tr><td><code>tomorrow morning</code> <code>friday afternoon</code> <code>tonight</code></td><td><code>domani mattina</code> <code>venerdì pomeriggio</code> <code>stasera</code></td><td>A part of the day: 10:00, 16:00 or 21:00 by default (Profile and settings → Times of the day)</td></tr>
+      <tr><td><code>5 january</code> <code>January 5th</code></td><td><code>5 gennaio</code></td><td>A date, with the month’s name</td></tr>
     </tbody>
   </table></div>
 
@@ -78,7 +79,7 @@
   <div class="table"><table>
     <thead><tr><th>You write</th><th>Means</th></tr></thead>
     <tbody>
-      <tr><td><code>by friday</code> <code>by fri 5pm</code> <code>entro venerdì</code> <code>scadenza lunedì ore 18.30</code></td><td>A deadline: by when, not when. Focus brings the task up as it gets close. With only a deadline the task stays in the Inbox.</td></tr>
+      <tr><td><code>by friday</code> <code>by fri 5pm</code> <code>entro venerdì</code> <code>scadenza lunedì ore 18.30</code></td><td>A deadline: by when, not when. Focus brings the task up as it gets close. With only a deadline the task has no date.</td></tr>
       <tr><td><code>every day</code> <code>every monday</code> <code>ogni lunedì sera</code></td><td>A task that repeats (a habit, with its streak)</td></tr>
       <tr><td><code>;tomorrow morning</code> <code>;stasera</code> <code>;venerdì alle 18</code></td><td>A reminder, besides the one at the task’s time</td></tr>
     </tbody>
@@ -89,36 +90,32 @@
     <thead><tr><th>You write</th><th>Means</th></tr></thead>
     <tbody>
       <tr><td><code>!!!</code> <code>!!</code> <code>!</code></td><td>Urgent, high or medium priority</td></tr>
-      <tr><td><code>#exam</code></td><td>A tag</td></tr>
-      <tr><td><code>&amp;Exams</code></td><td>A project of the space; a new name creates it when you save</td></tr>
+      <tr><td><code>#Exams</code></td><td>The project; a new name creates it when you save. <code>&amp;Exams</code> works too</td></tr>
       <tr><td><code>@Luca</code> <code>@me</code></td><td>Who it is for: you, or one of the space’s people</td></tr>
-      <tr><td><code>at Campus</code> <code>in biblioteca</code></td><td>A known place (Profile → Known locations)</td></tr>
+      <tr><td><code>at library</code></td><td>Where</td></tr>
       <tr><td><code>~15m</code> <code>~1h30</code> <code>~2 ore</code></td><td>How long it takes, never when</td></tr>
     </tbody>
   </table></div>
-  <p>A time or day that doesn’t exist (<code>25:00</code>, <code>31/02</code>) stays in the title. Add also writes notes and bookmarks: choose them with the buttons at the top, and swipe the dots on the right to change space.</p>
+  <p>A time or day that doesn’t exist (<code>25:00</code>, <code>31/02</code>) stays in the title. A list pasted on the line makes a task for each of its lines.</p>
+  <p class="muted">In the web app’s Add, <code>#</code> is a tag and <code>&amp;</code> a project.</p>
 
   <h2 id="markdown">Markdown in notes</h2>
-  <p>Notes are plain Markdown. <b>Live</b> shows it rendered as you write, <b>Markdown</b> shows it as written, <b>Preview</b> is read only. Everything stays text you can export as <code>.md</code>.</p>
+  <p>Notes are plain Markdown, drawn as you write: there is no separate preview. The lock keeps a note from being changed. Everything stays text you can export as <code>.md</code>.</p>
   <div class="table"><table>
     <thead><tr><th>You write</th><th>You get</th></tr></thead>
     <tbody>
       <tr><td><code># Title</code> … <code>######</code></td><td>Headings</td></tr>
-      <tr><td><code>**bold**</code> <code>*italic*</code> <code>~~struck~~</code> <code>==highlight==</code> <code>`code`</code></td><td>Inline styles; <code>_text_</code> is underlined</td></tr>
-      <tr><td><code>- item</code> <code>1. item</code> <code>- [ ] to-do</code></td><td>Lists and to-dos you can tick; lists get a button to sort and move items</td></tr>
-      <tr><td><code>&gt; quote</code> <code>&gt; [!TIP] Title</code></td><td>Quotes and callouts: NOTE, TIP, IMPORTANT, WARNING, CAUTION (<code>[!TIP]-</code> starts closed)</td></tr>
-      <tr><td><code>[text](https://…)</code> <code>https://…</code></td><td>Links; paste a link on selected words to make one</td></tr>
-      <tr><td><code>| A | B |</code> then <code>|---|--:|</code></td><td>Tables, as on GitHub</td></tr>
-      <tr><td><code>$x^2$</code> <code>$$…$$</code></td><td>LaTeX formulas; prices like “$5” stay text, <code>\$</code> is a dollar</td></tr>
-      <tr><td><code>```mermaid</code></td><td>Diagrams, drawn on the device without network</td></tr>
-      <tr><td><code>```kotlin</code></td><td>Code blocks</td></tr>
+      <tr><td><code>**bold**</code> <code>*italic*</code> <code>_italic_</code> <code>`code`</code></td><td>Inline styles</td></tr>
+      <tr><td><code>- item</code> <code>1. item</code> <code>- [ ] to-do</code></td><td>Lists and to-dos you can tick; <i>Order the lists</i>, in the note’s menu, drags them into order</td></tr>
+      <tr><td><code>&gt; quote</code></td><td>Quotes</td></tr>
+      <tr><td><code>[text](https://…)</code> <code>https://…</code></td><td>Links</td></tr>
+      <tr><td><code>```</code></td><td>Code blocks</td></tr>
       <tr><td><code>---</code></td><td>A line</td></tr>
-      <tr><td><code>![caption](image)</code></td><td>Pictures (add them from the note’s toolbar on Android)</td></tr>
-      <tr><td><code>#tag</code> <code>&amp;Project</code></td><td>Tags and the note’s project</td></tr>
+      <tr><td><code>![caption](image)</code></td><td>Pictures (add them from the bar over the keyboard)</td></tr>
       <tr><td><code>&lt;!-- comment --&gt;</code></td><td>Hidden text</td></tr>
     </tbody>
   </table></div>
-  <p>In a note, <code>@date</code> and <code>@datetime</code> insert today’s date. Templates (Notes → ⋯ → Templates) start a note from a saved one.</p>
+  <p>The <b>web app</b> also draws tables, formulas, Mermaid diagrams, callouts, highlights and strikethrough. Android keeps their text as written. With a keyboard attached to the phone, <code>/</code> opens the blocks, today’s date among them.</p>
 </main>
 <footer>
   <a href="../../">pallino.me</a>

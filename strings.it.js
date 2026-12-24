@@ -19,23 +19,23 @@ window.STRINGS = {
   // Space palettes mirror Pallino's Colors.kt (main, container, background, dark ink).
   spaces: {
     blue: {
-      name: 'Università', task: 'Mandare la bozza', project: '&Tesi', tag: '#tesi',
+      name: 'Università', task: 'Mandare la bozza', project: '#Tesi',
       main: '#2f5fd0', container: '#dce6fb', bg: '#f4f7fe', ink: '#14307a'
     },
     orange: {
-      name: 'Personale', task: 'Rinnovare il passaporto', project: '&Casa', tag: '#personale',
+      name: 'Personale', task: 'Rinnovare il passaporto', project: '#Casa',
       main: '#b25400', container: '#fde5cf', bg: '#fff8f2', ink: '#5e2c00'
     },
     pink: {
-      name: 'Rotaract', task: 'Prenotare la sala', project: '&Cena', tag: '#cena',
+      name: 'Rotaract', task: 'Prenotare la sala', project: '#Cena',
       main: '#b3135f', container: '#fadcea', bg: '#fef6fa', ink: '#670a37'
     },
     green: {
-      name: 'Progetti', task: 'Pianificare il viaggio', project: '&Viaggio', tag: '#idee',
+      name: 'Progetti', task: 'Pianificare il viaggio', project: '#Viaggio',
       main: '#1b7f3b', container: '#d5f0dc', bg: '#f3fbf5', ink: '#0b4220'
     },
     purple: {
-      name: 'Idee', task: 'Fare lo schema degli appunti', project: '&Studio', tag: '#ricerca',
+      name: 'Idee', task: 'Fare lo schema degli appunti', project: '#Studio',
       main: '#6a3fc8', container: '#e6ddfa', bg: '#f8f5fe', ink: '#341a73'
     }
   },
@@ -43,52 +43,52 @@ window.STRINGS = {
   // Interactive showcase (the four tabs in "Inside the app").
   screens: {
     capture: {
-      number: '01 / Add',
+      number: '01 / Scrivi',
       title: 'Un pensiero?<br>Prendilo al volo.',
-      description: 'Task o nota: scegli come fermare quello che hai in testa. Scrivi come parli o detta una task, e lascia che le idee continuino ad arrivare.',
+      description: 'Premi + e scrivila, oppure tocca i chip: data, ora, priorità, progetto, persona, promemoria. Il riquadro resta aperto per la prossima.',
       points: [
-        'Riconosce giorni, orari, scadenze e durata mentre scrivi',
-        'Progetti (&), tag (#) e promemoria (;) in una sola frase',
-        'Cambi spazio con un tocco o scorrendo i pallini'
+        'Legge giorni, orari, scadenze e durata mentre scrivi',
+        'Progetti (#), persone (@) e promemoria (;) in una sola frase',
+        'Nessun simbolo da imparare: ogni chip lo scrive per te'
       ],
       image: 'add',
-      caption: 'Add · giorno, ora, priorità, tag, progetto e durata riconosciuti mentre scrivi'
+      caption: 'Nuova task · giorno, ora, priorità, progetto e durata letti mentre scrivi'
     },
     tasks: {
       number: '02 / Tasks',
-      title: 'Le tue task.<br>Giorni, progetti e sottotask.',
-      description: 'Un’Inbox per le idee senza data, poi oggi e i giorni che arrivano. Ogni task ha il colore del suo spazio, la sua scadenza e le sue sottotask, rientrate sotto la principale.',
+      title: 'Una lista.<br>Una riga.',
+      description: 'Tutte le task di tutti gli spazi, sotto i titoli che scegli. La riga in basso trova quello che c’è e inizia quello che manca.',
       points: [
-        'Raggruppate per giorno, con cartelle degli spazi, In ritardo e Inbox senza data',
-        'Due livelli di sottotask con l’avanzamento (es. 0/3)',
-        'Filtri per spazio, priorità, progetto, scadenza o stato'
+        'Per giorno, progetto, priorità o persona',
+        'Ogni task nel colore e nella forma del suo spazio, con le sottotask contate (es. 0/3)',
+        'Filtri per quando, priorità, stato e persona, da tenere con un nome'
       ],
       image: 'tasks',
-      caption: 'Tasks · per giorno, con cartelle degli spazi, Inbox e sottotask'
+      caption: 'Tasks · tutti gli spazi in una lista, per giorno'
     },
     notes: {
       number: '03 / Notes',
       title: 'Idee sparse.<br>Finalmente insieme.',
-      description: 'Le idee per la tesi, il menù della cena, i documenti da rinnovare. Tieni le note nei loro spazi colorati e ritrovale subito con cartelle e tag.',
+      description: 'A uno swipe dalle task. Le note sono elencate come loro, l’ultima scritta per prima, con i colori e i progetti che già usi.',
       points: [
-        'Scrivi in Markdown: formule, tabelle, callout e checklist',
-        'Organizza con spazi colorati, progetti come cartelle e tag',
-        'Estrai le task dalle note con regole o con l’AI, locale o cloud'
+        'Markdown semplice, scritto dove si legge, con checklist e immagini',
+        'Una pagina per ogni giorno, a un tocco con Today',
+        'Collega le task a una nota e vedile dalla sua testata'
       ],
       image: 'notes',
-      caption: 'Notes · cartelle degli spazi e note recenti, con evidenziazioni, checklist e tag'
+      caption: 'Notes · l’ultima scritta per prima, con spazio e progetto'
     },
     focus: {
       number: '04 / Focus',
       title: 'Trova il tuo ritmo.<br>Il resto può aspettare.',
-      description: 'Quando tutto sembra importante, Focus ti aiuta a scegliere. Le task sono divise in Adesso, Subito dopo e Più tardi, con il motivo di ogni scelta.',
+      description: 'Quando tutto sembra importante, tira giù la lista a lungo. Resta solo quello che è urgente, scaduto o di oggi, finché non chiudi.',
       points: [
-        'Priorità, scadenze, data e prompt dello spazio in una sola vista',
-        'Tocca una task per vedere perché si trova in quella posizione',
+        'In ordine per priorità, scadenze, data e prompt di ogni spazio',
+        'Le sottotask dicono di quale task fanno parte',
         'Rivedi la giornata una task alla volta: fatta, domani, salta o scarta'
       ],
       image: 'focus',
-      caption: 'Focus · task in ordine di importanza, con Review today'
+      caption: 'Focus · solo ciò che non può aspettare, con Review today'
     }
   },
 
