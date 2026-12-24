@@ -2,6 +2,7 @@ package me.pallino.ui.pool
 
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.staggeredgrid.LazyStaggeredGridState
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.Composable
@@ -27,7 +28,7 @@ class PoolPages internal constructor(internal val pager: PagerState, private val
     internal fun list(space: SpaceId?): LazyListState = if (space == null) everything else spaces.getOrPut(space) { LazyListState() }
 
     /** How far down the notes are. */
-    internal val notes = LazyListState()
+    internal val notes = LazyStaggeredGridState()
 
     /** The user's page is over the others: it opens from their picture, and no finger comes across it. */
     internal var onUser by user

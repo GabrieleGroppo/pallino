@@ -436,7 +436,8 @@ niente dentro un progetto, che la pagina dice già), fuori dagli spazi lo spazio
 **Le note non hanno titolo**: una nota è il suo testo, nella sua pagina, su Add, nelle schede e
 nelle righe; un primo `# titolo` del testo apre la scheda un po' più grande, come il titolo di prima. Quello che
 era il titolo è il **nome** della nota, che non si vede sopra il testo: è il nome del file quando la si salva, e come la
-chiamano la ricerca, le task collegate, l'unione e i template (`@nome`). Quando la nota nasce il nome è preso dal testo
+chiamano la ricerca, le task collegate, l'unione e i template (`@nome`). Dalla 0.32 un nome che il testo non dice, scritto a
+mano, sta sopra la scheda della nota ([POOL.md](POOL.md)). Quando la nota nasce il nome è preso dal testo
 come prima il titolo: il primo `# titolo`, intero; senza, la prima riga (senza Markdown, #tag e &progetto), intera se
 sta in 25 caratteri, altrimenti fino all'ultima parola che ci sta, con "…"; gli elementi di una lista; "New note" se non c'è testo. Un nome preso dal testo **segue il testo**, comunque si modifichi la nota; quello
 scritto a mano prima della 0.31 resta. Un `#tag` nel nome conta come uno nel testo. Una **lista** invece tiene il suo

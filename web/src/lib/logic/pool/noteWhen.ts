@@ -1,7 +1,7 @@
 import { mondayOf, type LocalDate } from '$lib/logic/time';
 import { monthOf } from './sections';
 
-/* Port of logic/pool/NoteWhen.kt. */
+/* What the list of the notes is divided by; the Android app, which had the same, shows cards with their day. */
 
 /** When notes were last written: what they are divided by. [month] is only of those before this week. */
 export interface NoteWhen {
