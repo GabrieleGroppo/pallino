@@ -136,7 +136,7 @@ test.describe('The handle of a block', () => {
 		await openNewNote(page, 'x');
 		await setNote(page, `${quote}\n\nEnd`);
 		await lockNote(page);
-		await page.getByText('after').hover();
+		await page.locator('.cm-content').getByText('after').hover();
 		await expect(page.locator('.cm-moveHandle')).toHaveCount(0);
 	});
 });
