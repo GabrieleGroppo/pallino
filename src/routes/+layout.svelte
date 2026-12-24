@@ -65,7 +65,18 @@
 	const tasks = new TaskActions(container, vm, toast);
 	let tasksList: TasksViewModel | null = null;
 	let notesList: NotesViewModel | null = null;
+	/**
+	 * [make], as the frame's own: made while a screen is drawn, a model would be of that screen, and once it is left Svelte
+	 * works out its values no more (the list stayed as it was until the page was loaded again).
+	 */
+	const roots: (() => void)[] = [];
+	function lasting<T>(make: () => T): T {
+		let made!: T;
+		roots.push($effect.root(() => void (made = make())));
+		return made;
+	}
 	onDestroy(() => {
+		roots.forEach((stop) => stop());
 		vm.dispose();
 		notesList?.dispose();
 		stopReminders();
@@ -138,8 +149,8 @@
 		add,
 		search,
 		tasks,
-		tasksList: () => (tasksList ??= new TasksViewModel(container, vm)),
-		notesList: () => (notesList ??= new NotesViewModel(container, vm)),
+		tasksList: () => (tasksList ??= lasting(() => new TasksViewModel(container, vm))),
+		notesList: () => (notesList ??= lasting(() => new NotesViewModel(container, vm))),
 		openAdd: (words) => void openAdd(words),
 		openSearch,
 		openNewSpace: () => (newSpaceOpen = true),

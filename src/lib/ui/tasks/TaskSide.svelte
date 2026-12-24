@@ -4,30 +4,52 @@
 	import Dialog from '$lib/ui/components/Dialog.svelte';
 	import { phone } from '$lib/ui/phone.svelte';
 	import TaskForm from './TaskForm.svelte';
+	import type { TaskOpens } from './taskView.svelte';
 
-	/** The task open: beside the page on a wide window, a sheet over it on a phone. */
-	let { task, onclose, onopen }: { task: Task | null; onclose: () => void; onopen: (id: TaskId) => void } = $props();
+	/**
+	 * The task open: on a wide window at the side of the page ([beside]) or in the middle, over it, as its button chooses
+	 * ([onplace]); what is under it stays where it is. On a phone, a sheet.
+	 */
+	let {
+		task,
+		beside,
+		room,
+		onplace,
+		onclose,
+		onopen
+	}: { task: Task | null; beside: boolean; /** The side of the page is free. */ room: boolean; onplace: (at: TaskOpens) => void; onclose: () => void; onopen: (id: TaskId) => void } = $props();
+
+	const place = $derived(phone.current ? undefined : { beside, onplace });
 </script>
 
-{#if phone.current}
-	<Dialog open={task != null} label="Task" {onclose}>
-		{#if task}{#key task.id}<TaskForm {task} {onclose} {onopen} />{/key}{/if}
+{#if phone.current || !beside}
+	<Dialog open={task != null} label="Task" {onclose} radius={20} calm>
+		{#if task}{#key task.id}<TaskForm {task} {place} {onclose} {onopen} />{/key}{/if}
 	</Dialog>
 {:else if task}
-	<aside class="side" aria-label="Task">
-		{#key task.id}<TaskForm {task} {onclose} {onopen} />{/key}
+	<aside class="side" class:over={!room} aria-label="Task">
+		{#key task.id}<TaskForm {task} {place} {onclose} {onopen} />{/key}
 	</aside>
 {/if}
 
 <style>
+	/* over the page's free side: the list doesn't make room for it, so it doesn't move */
 	.side {
-		flex: 0 0 clamp(320px, 27vw, 420px);
-		min-width: 0;
-		margin: 12px 12px 12px 0;
+		position: absolute;
+		z-index: 5;
+		top: 12px;
+		right: 12px;
+		bottom: 12px;
+		width: clamp(340px, calc((100% - 860px) / 2 - 24px), 420px);
 		overflow-y: auto;
 		border: 1px solid var(--line);
-		border-radius: 22px;
+		border-radius: 20px;
 		background: var(--elevated);
 		scrollbar-width: thin;
+	}
+	/* with no free side it is over the list, but not over what is above it: the views, Add, Filters */
+	.over {
+		top: 118px;
+		box-shadow: var(--shadow-float);
 	}
 </style>

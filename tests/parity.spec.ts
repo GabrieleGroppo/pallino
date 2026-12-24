@@ -77,7 +77,7 @@ test('a person of a space gets a role', async ({ page }) => {
 	await expect(page.getByRole('button', { name: `Edit ${name}` }).first()).toContainText('Treasurer');
 });
 
-test('a note is put in a project of its space, in more than one, or in none', async ({ page }) => {
+test('a note is put in one project of its space, or in none', async ({ page }) => {
 	await start(page);
 	await openSpace(page, 'Personal').then(async (card) => {
 		const add = card.getByRole('textbox', { name: 'Add a project' });
@@ -87,20 +87,21 @@ test('a note is put in a project of its space, in more than one, or in none', as
 	});
 	await page.goto(`/notes?today=${TODAY}`);
 	await noteRow(page, 'Passport renewal').click();
-	const projects = page.getByRole('button', { name: /^Projects: / });
-	await expect(projects).toHaveAccessibleName('Projects: #Paperwork, in Personal');
-	await projects.click();
-	const menu = page.getByRole('menu', { name: 'Projects' });
-	// it stays open: a note can be in more than one
-	await menu.getByRole('menuitemradio', { name: '#Trips' }).click();
-	await expect(projects).toHaveAccessibleName(/#Paperwork.*#Trips.*in Personal/);
-	await menu.getByRole('menuitemradio', { name: '#Trips' }).click();
-	await menu.getByRole('menuitemradio', { name: '#Paperwork' }).click();
-	await expect(projects).toHaveAccessibleName('Projects: none, in Personal');
-	await menu.getByRole('menuitemradio', { name: '#Trips' }).click();
-	await expect(projects).toHaveAccessibleName('Projects: #Trips, in Personal');
+	const project = page.getByRole('button', { name: /^Project: / });
+	await expect(project).toHaveAccessibleName('Project: #Paperwork, in Personal');
+	const choose = async (name: string) => {
+		await project.click();
+		await page.getByRole('menu', { name: 'Project' }).getByRole('menuitemradio', { name }).click();
+		await expect(page.getByRole('menu', { name: 'Project' })).toHaveCount(0);
+	};
+	await choose('#Trips');
+	await expect(project).toHaveAccessibleName('Project: #Trips, in Personal');
+	await choose('No project');
+	await expect(project).toHaveAccessibleName('Project: none, in Personal');
+	await choose('#Trips');
+	await expect(project).toHaveAccessibleName('Project: #Trips, in Personal');
 	await page.reload();
-	await expect(projects).toHaveAccessibleName('Projects: #Trips, in Personal');
+	await expect(project).toHaveAccessibleName('Project: #Trips, in Personal');
 	await page.goto('/notes');
 	await expect(noteRow(page, 'Passport renewal')).toContainText('#Trips');
 });

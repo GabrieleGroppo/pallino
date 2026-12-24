@@ -3,9 +3,8 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import type { NoteId, TaskId } from '$lib/data/ids';
-	import { dayOfNote, noteName } from '$lib/logic/notes/dayNote';
 	import { withoutRef, withRefsAsTodos } from '$lib/logic/notes/noteTaskRefs';
-	import { projectsOfNote } from '$lib/logic/notes/noteProjects';
+	import { projectOfNote } from '$lib/logic/notes/noteProjects';
 	import NoteHistoryDialog from '$lib/ui/cloud/NoteHistoryDialog.svelte';
 	import ContextMenu, { type ContextMenuState, type MenuEntry } from '$lib/ui/components/ContextMenu.svelte';
 	import Dialog from '$lib/ui/components/Dialog.svelte';
@@ -46,10 +45,8 @@
 	const pool = $derived(frame.pool);
 	const space = $derived(s.note ? pool.space(s.note.space) : null);
 	const projects = $derived(pool.projects.filter((p) => p.space === s.note?.space));
-	const inProjects = $derived(s.note ? projectsOfNote(s.note.space, s.note.projectId, s.note.tags, pool.projects) : []);
+	const project = $derived(s.note ? projectOfNote(s.note.space, s.note.projectId, s.note.tags, pool.projects) : null);
 	const linked = $derived(pool.tasks.filter((t) => t.noteId === id).sort((a, b) => Number(a.done) - Number(b.done)));
-	/** A day's note has it over its text, as a page of a diary. */
-	const day = $derived(s.note && dayOfNote(s.note.title) != null ? noteName(s.note.title, frame.today) : null);
 
 	// svelte-ignore state_referenced_locally
 	let locked = $state(!isNew && isLocked(id));
@@ -305,7 +302,7 @@
 </script>
 
 <svelte:window {onkeydown} onpagehide={() => keeping && keepNow()} />
-<svelte:head><title>{s.note ? noteName(s.note.title, frame.today) : 'Notes'} · Pallino</title></svelte:head>
+<svelte:head><title>{s.note ? s.note.title : 'Notes'} · Pallino</title></svelte:head>
 
 {#if s.loaded && s.missing}
 	<div class="nothing-here">
@@ -313,16 +310,16 @@
 		<button class="pill" onclick={leave}>Back to the notes</button>
 	</div>
 {:else if s.note}
-	<article class="note-page" style={space ? spaceStyle(space) : undefined} aria-label={noteName(s.note.title, frame.today)}>
+	<article class="note-page" style={space ? spaceStyle(space) : undefined} aria-label={s.note.title}>
 		<NoteTop
 			{space}
 			{projects}
-			{inProjects}
+			{project}
 			{locked}
 			openTasks={linked.filter((t) => !t.done).length}
 			{menu}
 			onback={() => void back()}
-			onproject={(p) => void vm.finishEditing().then(() => vm.toggleProject(p))}
+			onproject={(p) => void vm.finishEditing().then(() => vm.setProject(p))}
 			onnewproject={() => (naming = true)}
 			onlock={() => lock(!locked)}
 			ontasks={isTemplate ? undefined : () => (settle(), (showingTasks = true))}
@@ -337,7 +334,6 @@
 
 		<!-- svelte-ignore a11y_no_static_element_interactions, a11y_click_events_have_key_events (the text itself has the keyboard) -->
 		<div class="scroll" class:locked data-scroller onpointerdown={(e) => (pressed = { x: e.clientX, y: e.clientY })} onclick={besideText}>
-			{#if day}<h1>{day}</h1>{/if}
 			<div class="text" onfocusin={() => (writingNow = true)} {onfocusout}>
 				<NoteEditor
 					bind:this={editor}
@@ -419,13 +415,6 @@
 		display: flex;
 		flex-direction: column;
 	}
-	h1 {
-		margin: 0 0 12px;
-		color: var(--ink);
-		font-size: 24px;
-		line-height: 1.25;
-		font-weight: 700;
-	}
 	.said {
 		display: flex;
 		flex-wrap: wrap;
@@ -474,9 +463,6 @@
 		.scroll {
 			padding-top: 12px;
 			scrollbar-width: none;
-		}
-		h1 {
-			font-size: 22px;
 		}
 		.foot {
 			inset: auto 10px calc(10px + var(--safe-bottom));

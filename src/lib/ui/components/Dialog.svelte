@@ -17,6 +17,7 @@
 		plain = false,
 		full = false,
 		high = false,
+		calm = false,
 		children
 	}: {
 		open: boolean;
@@ -27,6 +28,8 @@
 		plain?: boolean;
 		full?: boolean;
 		high?: boolean;
+		/** The focus goes to it, not to the first thing in it, unless that asks for it: as on a phone. */
+		calm?: boolean;
 		children: Snippet;
 	} = $props();
 
@@ -44,7 +47,7 @@
 			// on a phone the focus the browser gives to the first thing in it would bring the keyboard up, or ring a row
 			// nobody chose: only what asks for the focus (a search, Add) has it
 			const first = document.activeElement;
-			if (phone.current && first instanceof HTMLElement && el.contains(first) && !first.autofocus) content?.focus({ preventScroll: true });
+			if ((phone.current || calm) && first instanceof HTMLElement && el.contains(first) && !first.autofocus) content?.focus({ preventScroll: true });
 		} else if (!open && el.open) el.close();
 	});
 

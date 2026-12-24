@@ -44,7 +44,7 @@
 		const typed = search.project;
 		if (tag == null && typed == null) return null;
 		const of = (name: string) => (tag == null || tagKey(name) === tag) && (typed == null || tagKey(name).startsWith(typed));
-		return new Set(list.all.filter((n) => n.projects.some((p) => of(p.name))).map((n) => n.note.id));
+		return new Set(list.all.filter((n) => n.project != null && of(n.project.name)).map((n) => n.note.id));
 	});
 	let hits = $state.raw<NoteHit[]>([]);
 	const words = $derived(f.words.join(' '));

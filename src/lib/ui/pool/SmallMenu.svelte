@@ -47,8 +47,10 @@
 		e.stopPropagation();
 		if (e.key === 'Escape' || e.key === 'Tab') {
 			e.preventDefault();
+			// closed, it has no anchor any more
+			const from = anchor;
 			onclose();
-			anchor.focus();
+			from.focus();
 			return;
 		}
 		const all = [...box!.querySelectorAll<HTMLElement>('button:not(:disabled)')];

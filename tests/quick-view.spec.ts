@@ -33,7 +33,10 @@ test.describe('A note chosen in the list', () => {
 
 	test('its button and browser Back and Forward keep the filters', async ({ page }) => {
 		await notes(page);
-		await page.getByRole('group', { name: 'Notes' }).getByRole('button', { name: 'To do' }).click();
+		await page.getByRole('button', { name: 'Filters: off' }).click();
+		const filters = page.getByRole('dialog', { name: 'Filters' });
+		await filters.getByRole('radio', { name: 'With something to do' }).click();
+		await filters.getByRole('button', { name: /^Show/ }).click();
 		await expect(page.getByRole('button', { name: 'Filters: on' })).toBeVisible();
 		const count = await page.locator('[data-note]').count();
 		expect(count).toBeGreaterThan(0);

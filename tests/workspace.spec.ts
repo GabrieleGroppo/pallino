@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { noteRow, showTasksAs, start, TODAY } from './helpers';
+import { addTasks, noteRow, showTasksAs, start, TODAY } from './helpers';
 
 /* The frame on a computer: the sidebar, the path over the page, and the place kept from one section to the other. */
 
@@ -92,18 +92,81 @@ test('the keys lead everywhere, not while one writes', async ({ page }) => {
 	await expect(page).toHaveURL(/\/tasks/);
 });
 
-test('the task open stays beside the list, and beside the board', async ({ page }) => {
+test('a task opens at the side or in the middle, as chosen, and the list stays where it is', async ({ page }) => {
 	await start(page);
+	const task = page.locator('[data-task]').filter({ hasText: 'Call the dentist' });
 	const side = page.getByRole('complementary', { name: 'Task' });
+	const middle = page.getByRole('dialog', { name: 'Task' });
+	const before = await task.boundingBox();
+	await task.click();
+	await expect(side).toBeVisible();
+	expect(await task.boundingBox()).toEqual(before);
+	await side.getByRole('button', { name: 'Open in the middle' }).click();
+	await expect(middle).toBeVisible();
+	await expect(side).toHaveCount(0);
+	expect(await task.boundingBox()).toEqual(before);
+	await page.keyboard.press('Escape');
+	await expect(middle).toBeHidden();
+	await expect(page).not.toHaveURL(/task=/);
+	// kept, on the board too
+	await page.reload();
+	await showTasksAs(page, 'Board');
+	await page.locator('[data-column] [data-task]').filter({ hasText: 'Submit Machine Learning assignment' }).click();
+	await expect(middle.getByRole('article', { name: 'Submit Machine Learning assignment' })).toBeVisible();
+	await middle.getByRole('button', { name: 'Open at the side' }).click();
+	await expect(side.getByRole('article', { name: 'Submit Machine Learning assignment' })).toBeVisible();
+});
+
+test('until it is chosen, a task opens at the side only where there is room', async ({ page }) => {
+	await start(page);
+	await page.addInitScript(() => localStorage.removeItem('pallino.taskOpens'));
+	await page.reload();
 	await page.locator('[data-task]').filter({ hasText: 'Call the dentist' }).click();
+	await expect(page.getByRole('dialog', { name: 'Task' })).toBeVisible();
+	await page.setViewportSize({ width: 1920, height: 1000 });
+	const side = page.getByRole('complementary', { name: 'Task' });
 	await expect(side).toBeVisible();
 	const list = (await page.getByRole('listbox', { name: 'Tasks' }).boundingBox())!;
-	const beside = (await side.boundingBox())!;
-	expect(beside.x).toBeGreaterThanOrEqual(list.x + list.width - 1);
+	expect((await side.boundingBox())!.x).toBeGreaterThanOrEqual(list.x + list.width);
+});
+
+test('the lists go on changing once they were left and opened again', async ({ page }) => {
+	await start(page);
+	const by = page.getByRole('group', { name: 'Grouped by' });
+	const chosen = by.locator('[aria-pressed="true"]');
+	for (const name of ['Project', 'Priority']) {
+		await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: /^Notes/ }).click();
+		await expect(title(page)).toHaveText('notes');
+		await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: /^Tasks/ }).click();
+		await by.getByRole('button', { name, exact: true }).click();
+		await expect(chosen).toHaveText(name);
+	}
+	await expect(page.getByRole('listbox', { name: 'Tasks' }).getByRole('heading').first()).toContainText('!!! Urgent');
+	await addTasks(page, 'Added after coming back');
+	await expect(page.locator('[data-task]').filter({ hasText: 'Added after coming back' })).toBeVisible();
+	// back to the one before right after another: the last one chosen is the one
+	for (const name of ['Day', 'Priority', 'Day', 'Project', 'Day']) await by.getByRole('button', { name, exact: true }).click({ noWaitAfter: true });
+	await expect(chosen).toHaveText('Day');
+	await page.waitForTimeout(300);
+	await expect(chosen).toHaveText('Day');
+});
+
+test('the board starts from the middle, under a header that stays where it is', async ({ page }) => {
+	await start(page);
+	const add = page.getByRole('button', { name: 'New task', exact: true });
+	const before = await add.boundingBox();
 	await showTasksAs(page, 'Board');
-	await expect(page.locator('[data-column]').first()).toBeVisible();
-	await page.locator('[data-column] [data-task]').filter({ hasText: 'Submit Machine Learning assignment' }).click();
-	await expect(side.getByRole('article', { name: 'Submit Machine Learning assignment' })).toBeVisible();
+	await expect(page.locator('[data-column]')).toHaveCount(3);
+	expect(await add.boundingBox()).toEqual(before);
+	const main = (await page.getByRole('main').boundingBox())!;
+	const centred = async () => {
+		const all = await page.locator('[data-column]').evaluateAll((els) => els.map((el) => el.getBoundingClientRect()).map(({ left, right }) => [left, right]));
+		return Math.abs((all[0][0] + all.at(-1)![1]) / 2 - (main.x + main.width / 2));
+	};
+	expect(await centred()).toBeLessThan(2);
+	await page.getByRole('group', { name: 'Grouped by' }).getByRole('button', { name: 'Priority' }).click();
+	await expect(page.locator('[data-column]')).toHaveCount(4);
+	expect(await centred()).toBeLessThan(2);
 });
 
 test('in a narrower window nothing goes out of it', async ({ page }) => {

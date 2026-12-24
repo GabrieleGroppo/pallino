@@ -92,7 +92,7 @@ export function taskParts(line: PoolLine, tags: PoolTag[], space: Space | null, 
 		},
 		tags.length > 0 && {
 			label: 'Project',
-			icon: 'folder',
+			icon: 'hash',
 			mark: 'Project',
 			said: line.name == null ? null : `#${line.name}`,
 			choices: () => tags.map((p) => ({ label: `#${p.slug}`, on: line.name != null && tagKey(line.name) === p.key, text: () => line.put({ edit: (l) => l.inProject(p.slug) }) })),

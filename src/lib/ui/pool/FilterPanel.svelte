@@ -59,31 +59,33 @@
 	}
 </script>
 
-<Dialog {open} label="Filters" onclose={close} width={500}>
-	<div class="panel">
+<Dialog {open} label="Filters" onclose={close} width={560} radius={20}>
+	<div class="filters">
 		<header>
 			<h2>Filters</h2>
 			{#if on}<button class="text" onclick={onreset}>Reset</button>{/if}
 			<button class="close" aria-label="Close" onclick={close}><Icon name="close" size={20} /></button>
 		</header>
-		{#if kept.length > 0}
-			<div class="yours" role="group" aria-label="Yours">
-				<h3>Yours</h3>
-				{#each kept as k (k.id)}
-					<span class="kept" class:on={k.on}>
-						<button aria-pressed={k.on} aria-label={`Filter ${k.name}`} onclick={() => onpick(k.id)}>{k.name}</button>
-						<button
-							class="more"
-							aria-label={`Rename or delete ${k.name}`}
-							aria-haspopup="menu"
-							aria-expanded={menu?.id === k.id}
-							onclick={(e) => (menu = menu ? null : { id: k.id, name: k.name, anchor: e.currentTarget, keys: e.detail === 0 })}><Icon name="more" size={17} /></button
-						>
-					</span>
-				{/each}
-			</div>
-		{/if}
-		{@render children()}
+		<div class="body">
+			{#if kept.length > 0}
+				<div class="yours" role="group" aria-label="Yours">
+					<h3>Yours</h3>
+					{#each kept as k (k.id)}
+						<span class="kept" class:on={k.on}>
+							<button aria-pressed={k.on} aria-label={`Filter ${k.name}`} onclick={() => onpick(k.id)}>{k.name}</button>
+							<button
+								class="more"
+								aria-label={`Rename or delete ${k.name}`}
+								aria-haspopup="menu"
+								aria-expanded={menu?.id === k.id}
+								onclick={(e) => (menu = menu ? null : { id: k.id, name: k.name, anchor: e.currentTarget, keys: e.detail === 0 })}><Icon name="more" size={17} /></button
+							>
+						</span>
+					{/each}
+				</div>
+			{/if}
+			{@render children()}
+		</div>
 		{#if naming}
 			<form onsubmit={named}>
 				<!-- svelte-ignore a11y_autofocus (asked for with the button that was here) -->
@@ -115,37 +117,50 @@
 </Dialog>
 
 <style>
-	.panel {
+	/* as Add: its name and buttons on a band, the choices under it, what is done with them at the end */
+	.filters {
 		display: flex;
 		flex-direction: column;
-		gap: 18px;
-		padding: 20px 24px;
 		--pick: var(--accent);
 		--on-pick: var(--on-accent);
 	}
 	header {
+		padding: 16px 20px;
+		background: var(--backdrop);
 		display: flex;
 		align-items: center;
-		gap: 6px;
+		gap: 10px;
+	}
+	.body {
+		padding: 20px 24px 4px;
+		display: flex;
+		flex-direction: column;
+		gap: 18px;
 	}
 	h2 {
 		flex: 1;
 		margin: 0;
-		font-size: 21px;
+		font-size: 18px;
+	}
+	header .text {
+		height: 42px;
+		background: var(--neutral-container);
 	}
 	.close {
-		width: 40px;
-		height: 40px;
-		margin-right: -8px;
+		width: 42px;
+		height: 42px;
 		border: 0;
-		border-radius: 50%;
-		background: none;
+		border-radius: 10px;
+		background: var(--neutral-container);
 		display: grid;
 		place-items: center;
 	}
-	.close:hover,
 	.text:hover {
 		background: var(--chip);
+	}
+	.close:hover,
+	header .text:hover {
+		background: var(--handle);
 	}
 	.yours {
 		display: flex;
@@ -160,8 +175,8 @@
 		color: var(--muted);
 	}
 	.kept {
-		height: 36px;
-		border-radius: 999px;
+		height: 34px;
+		border-radius: 9px;
 		background: var(--chip);
 		font-size: 14px;
 		font-weight: 500;
@@ -174,7 +189,7 @@
 	.kept button {
 		padding: 0 4px 0 15px;
 		border: 0;
-		border-radius: 999px;
+		border-radius: 9px;
 		background: none;
 		color: inherit;
 		font: inherit;
@@ -191,6 +206,7 @@
 	}
 	form,
 	footer {
+		padding: 16px 24px 22px;
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
@@ -202,7 +218,7 @@
 		height: 42px;
 		padding: 0 16px;
 		border: 0;
-		border-radius: 999px;
+		border-radius: 12px;
 		background: var(--chip);
 		font-size: 15px;
 	}
@@ -216,7 +232,7 @@
 		height: 40px;
 		padding: 0 14px;
 		border: 0;
-		border-radius: 999px;
+		border-radius: 10px;
 		background: none;
 		font-size: 14.5px;
 		font-weight: 500;
@@ -235,18 +251,27 @@
 	}
 	.show {
 		margin-left: auto;
-		height: 42px;
+		height: 46px;
 		padding: 0 20px;
 		border: 0;
-		border-radius: 999px;
+		border-radius: 12px;
 		background: var(--accent);
 		color: var(--on-accent);
-		font-size: 14.5px;
+		font-size: 15px;
 		font-weight: 600;
 	}
 	@media (max-width: 860px) {
-		.panel {
-			padding: 4px 20px 16px;
+		/* a sheet has no band */
+		header {
+			padding: 4px 20px 0;
+			background: none;
+		}
+		.body {
+			padding: 16px 20px 0;
+		}
+		form,
+		footer {
+			padding: 16px 20px;
 		}
 		.kept {
 			height: 42px;

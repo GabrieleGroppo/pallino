@@ -1,28 +1,28 @@
 import type { ProjectId, SpaceId } from '$lib/data/ids';
 import type { Note } from '$lib/data/notes/Note';
 import type { Project } from '$lib/data/projects/Project';
-import { MAX_TAGS } from '$lib/data/tasks/Task';
 import { tagKey } from '$lib/logic/pool/PoolLine';
 import { projectSlug } from '$lib/logic/tasks/TaskLanguage';
 import { replaceInProse } from './markdownBlocks';
 import { isTagLine, noteTags } from './NoteLanguage';
 
 /*
- * Port of logic/notes/NoteProjects.kt. A note belongs to one project or more. The first is the one it is in
- * (Note.projectId), as a task; the others are the tags that call up a project of its space, as "#" does everywhere:
- * written in its text, or kept apart from it. So nothing changes in the database, in the files and in what is synced.
+ * A note belongs to one project, or to none: the one it is in (Note.projectId), as a task; without it, the first of its
+ * tags that calls up a project of its space, as "#" does everywhere. On Android (logic/notes/NoteProjects.kt) the other
+ * tags are projects of it too: here they are left as they are, and say nothing.
  */
 
-/** How many projects a note can be in: the one it is in, and one for each of its tags. */
-export const MAX_NOTE_PROJECTS = 1 + MAX_TAGS;
-
-/** The [projects] a note of [space] is in: [first], then those its [tags] call up. */
-export function projectsOfNote(space: SpaceId, first: ProjectId | null, tags: string[], projects: Project[]): Project[] {
-	if (first == null && tags.length === 0) return [];
+/** The one of [projects] a note of [space] is in: [chosen], or the first its [tags] call up. */
+export function projectOfNote(space: SpaceId, chosen: ProjectId | null, tags: string[], projects: Project[]): Project | null {
+	if (chosen == null && tags.length === 0) return null;
 	const here = projects.filter((p) => p.space === space);
-	const own = here.find((p) => p.id === first);
-	const others = tags.map(tagKey).flatMap((key) => here.find((p) => p.id !== first && tagKey(p.name) === key) ?? []);
-	return [...new Set([...(own ? [own] : []), ...others])];
+	const own = here.find((p) => p.id === chosen);
+	if (own) return own;
+	for (const key of tags.map(tagKey)) {
+		const called = here.find((p) => tagKey(p.name) === key);
+		if (called) return called;
+	}
+	return null;
 }
 
 /** Whether [tag] calls up one of [projects]: it is kept apart from a note's text, where no other tag is. */
@@ -31,35 +31,24 @@ export function callsUp(tag: string, projects: Project[]): boolean {
 	return projects.some((p) => tagKey(p.name) === key);
 }
 
-/** A note's project, tags and text, after a project was added to it or taken away. */
+/** A note's project, tags and text, as its project is chosen. */
 export type NotePlaces = Pick<Note, 'projectId' | 'tags' | 'body'>;
 
-/** [places] with [project] too; as they are when it is there already, or there is no room for one more. */
-export function withProject(places: NotePlaces, project: Project): NotePlaces {
-	if (places.projectId === project.id || callsUpAny(places.tags, project)) return places;
-	if (places.projectId == null) return { ...places, projectId: project.id };
-	if (places.tags.length >= MAX_TAGS) return places;
-	return { ...places, tags: [...places.tags, projectSlug(project.name)] };
+/** [places] in [project] alone: the tags kept apart from the text for others of [projects] go; what is written stays. */
+export function inProject(places: NotePlaces, project: Project, projects: Project[]): NotePlaces {
+	const written = new Set(noteTags(places.body).map(tagKey));
+	return { ...places, projectId: project.id, tags: places.tags.filter((t) => written.has(tagKey(t)) || !callsUp(t, projects)) };
 }
 
-const callsUpAny = (tags: string[], project: Project) => tags.some((t) => callsUp(t, [project]));
-
 /**
- * [places] without [project]; one of [others] called up by a tag takes the first place left empty. Where the text calls
- * it up, only the "#" goes, so that the sentence stays; on a line of tags alone, the tag does.
+ * [places] in none of [projects]. Where the text calls one up, only the "#" goes, so that the sentence stays; on a line
+ * of tags alone, the tag does.
  */
-export function withoutProject(places: NotePlaces, project: Project, others: Project[]): NotePlaces {
-	const key = tagKey(project.name);
+export function inNoProject(places: NotePlaces, projects: Project[]): NotePlaces {
 	const body = noteTags(places.body)
-		.filter((t) => tagKey(t) === key)
+		.filter((t) => callsUp(t, projects))
 		.reduce(withoutHash, places.body);
-	const tags = places.tags.filter((t) => tagKey(t) !== key);
-	if (places.projectId !== project.id) return { projectId: places.projectId, tags, body };
-	const inText = new Set(noteTags(body).map(tagKey));
-	// one written in the text is there by itself: only one kept apart can move up
-	const next = tags.find((t) => !inText.has(tagKey(t)) && callsUp(t, others));
-	const first = next == null ? null : (others.find((p) => tagKey(p.name) === tagKey(next))?.id ?? null);
-	return { projectId: first, tags: tags.filter((t) => t !== next), body };
+	return { projectId: null, tags: places.tags.filter((t) => !callsUp(t, projects)), body };
 }
 
 const escaped = (s: string) => s.replace(/[\\^$.*+?()[\]{}|/]/g, '\\$&');

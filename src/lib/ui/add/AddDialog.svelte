@@ -424,7 +424,7 @@
 						aria-expanded={opened === 'Project'}
 						title={project == null ? 'Project (#)' : `Project: #${project}`}
 						onpointerdown={(e) => e.preventDefault()}
-						onclick={() => (opened = opened === 'Project' ? null : 'Project')}><Icon name="folder" size={18} />{#if project != null}<span class="value">#{project}</span>{/if}</button
+						onclick={() => (opened = opened === 'Project' ? null : 'Project')}><Icon name="hash" size={18} />{#if project != null}<span class="value">{project}</span>{/if}</button
 					>
 				{/if}
 				{#if task}

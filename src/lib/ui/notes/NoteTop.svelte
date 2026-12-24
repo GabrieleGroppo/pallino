@@ -2,7 +2,6 @@
 	import type { ProjectId } from '$lib/data/ids';
 	import type { Project } from '$lib/data/projects/Project';
 	import type { Space } from '$lib/data/spaces/Space';
-	import { MAX_NOTE_PROJECTS } from '$lib/logic/notes/noteProjects';
 	import { projectSlug } from '$lib/logic/tasks/TaskLanguage';
 	import ContextMenu, { type ContextMenuState, type MenuEntry } from '$lib/ui/components/ContextMenu.svelte';
 	import Icon from '$lib/ui/components/Icon.svelte';
@@ -10,11 +9,11 @@
 	import SpaceIcon from '$lib/ui/spaces/SpaceIcon.svelte';
 	import { spaceStyle } from '$lib/ui/theme/palettes';
 
-	/** What is over a note (NoteTop.kt): the way back, the projects it is in, its open tasks, its lock and its menu. */
+	/** What is over a note (NoteTop.kt): the way back, the project it is in after its space, its open tasks, its lock and its menu. */
 	let {
 		space,
 		projects,
-		inProjects,
+		project,
 		locked,
 		openTasks,
 		menu,
@@ -27,12 +26,12 @@
 		space: Space | null;
 		/** Those of its space. */
 		projects: Project[];
-		inProjects: Project[];
+		project: Project | null;
 		locked: boolean;
 		openTasks: number;
 		menu: () => MenuEntry[];
 		onback: () => void;
-		onproject: (id: ProjectId) => void;
+		onproject: (id: ProjectId | null) => void;
 		onnewproject: () => void;
 		onlock: () => void;
 		ontasks?: () => void;
@@ -40,23 +39,23 @@
 
 	let picking = $state<{ anchor: HTMLElement; keys: boolean } | null>(null);
 	let more = $state.raw<ContextMenuState | null>(null);
-	const names = $derived(inProjects.map((p) => `#${projectSlug(p.name)}`).join(', '));
+	const name = $derived(project ? `#${projectSlug(project.name)}` : null);
 </script>
 
 <header style={space ? spaceStyle(space) : undefined}>
 	<button class="round" aria-label="Back to the notes" title="Back (Esc)" onclick={onback}><Icon name="back" size={21} /></button>
-	<!-- it stays open: a note can be in more than one -->
+	<!-- where it is, as the path of the other pages -->
 	<button
-		class="projects"
-		aria-label={`Projects: ${names || 'none'}${space ? `, in ${space.name}` : ''}`}
-		title="Projects"
+		class="where"
+		aria-label={`Project: ${name ?? 'none'}${space ? `, in ${space.name}` : ''}`}
+		title="Project"
 		aria-haspopup="menu"
 		aria-expanded={picking != null}
 		onclick={(e) => (picking = picking ? null : { anchor: e.currentTarget, keys: e.detail === 0 })}
 	>
-		{#if space}<SpaceIcon {space} size={16} />{/if}
-		{#each inProjects as p (p.id)}<span class="tag">#{projectSlug(p.name)}</span>{:else}<span class="none"># Project</span>{/each}
-		{#if inProjects.length > 0 && inProjects.length < MAX_NOTE_PROJECTS}<Icon name="plus" size={15} />{/if}
+		{#if space}<SpaceIcon {space} size={16} /><span class="space">{space.name}</span><span class="sep" aria-hidden="true">/</span>{/if}
+		<span class="project" class:none={!name}>{name ?? 'No project'}</span>
+		<Icon name="chevronDown" size={16} />
 	</button>
 	{#if ontasks}
 		<button class="tasks" aria-label={`Linked tasks: ${openTasks} open`} title="Linked tasks" onclick={ontasks}><Icon name="taskCircle" size={19} />{openTasks}</button>
@@ -80,13 +79,18 @@
 {#if picking}
 	<SmallMenu
 		anchor={picking.anchor}
-		label="Projects"
+		label="Project"
 		keys={picking.keys}
 		choices={[
-			...projects.map((p) => {
-				const on = inProjects.includes(p);
-				return { label: `#${projectSlug(p.name)}`, on, disabled: !on && inProjects.length >= MAX_NOTE_PROJECTS, onpick: () => onproject(p.id) };
-			}),
+			...[null, ...projects].map((p) => ({
+				label: p ? `#${projectSlug(p.name)}` : 'No project',
+				on: p?.id === project?.id,
+				quiet: p == null,
+				onpick: () => {
+					picking = null;
+					if (p?.id !== project?.id) onproject(p?.id ?? null);
+				}
+			})),
 			{
 				label: 'New project',
 				icon: 'plus',
@@ -134,33 +138,42 @@
 		background: var(--tint);
 		color: var(--ink);
 	}
-	.projects {
+	.where {
 		flex: 0 1 auto;
 		margin-right: auto;
 		min-width: 0;
 		height: 40px;
-		padding: 0 8px;
-		border-radius: 14px;
+		padding: 0 10px;
+		border-radius: 10px;
 		color: var(--muted);
+		font-size: 15px;
 		display: flex;
 		align-items: center;
-		gap: 6px;
-		overflow-x: auto;
-		scrollbar-width: none;
+		gap: 7px;
 	}
-	.projects > :global(*) {
+	.where > :global(svg) {
 		flex: none;
 	}
-	.tag {
-		padding: 4px 11px;
-		border-radius: 999px;
-		background: var(--tint);
+	.space,
+	.project {
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	/* the project stays whole as long as it can */
+	.space {
+		flex-shrink: 4;
+	}
+	.sep {
+		color: var(--faint);
+	}
+	.project {
 		color: var(--ink);
-		font-size: 14px;
-		font-weight: 500;
+		font-weight: 600;
 	}
 	.none {
-		font-size: 14.5px;
+		color: var(--muted);
 		font-weight: 500;
 	}
 	.tasks {
@@ -183,7 +196,7 @@
 			width: 44px;
 			height: 44px;
 		}
-		.projects,
+		.where,
 		.tasks {
 			height: 44px;
 		}

@@ -342,25 +342,6 @@ textarea::placeholder {
 	}
 }
 
-/* the page: the white sheet on the frame. On a phone it goes to the edges, under the header (the Android app's) */
-.panel {
-	flex: 1;
-	min-height: 0;
-	min-width: 0;
-	margin: 0 12px 12px 0;
-	background: var(--surface);
-	border-radius: var(--radius-page);
-	display: flex;
-	overflow: hidden;
-	position: relative;
-}
-@media (max-width: 860px) {
-	.panel {
-		margin: 0;
-		border-radius: var(--radius-page) var(--radius-page) 0 0;
-	}
-}
-
 /* a switch, as the phone's: a checkbox drawn so */
 input[type='checkbox'].toggle {
 	appearance: none;

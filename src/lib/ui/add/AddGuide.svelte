@@ -34,7 +34,7 @@
 		{ mark: 'Day', icon: 'calendar', what: 'Day', words: ['tomorrow', 'friday', '3/12'], it: ['domani', '5 gennaio'] },
 		{ mark: 'Time', icon: 'clock', what: 'Time', words: ['at 5pm', 'at 18', '17:30'], it: ['alle 17'] },
 		{ mark: 'Priority', icon: 'flag', what: 'Priority', words: ['!', '!!', '!!!'], note: '!!! is urgent' },
-		{ mark: 'Project', icon: 'folder', what: 'Project', words: ['#thesis'], note: 'A new name makes a new one' },
+		{ mark: 'Project', icon: 'hash', what: 'Project', words: ['#thesis'], note: 'A new name makes a new one' },
 		{ mark: 'Person', icon: 'person', what: 'Person', words: ['@luca'], note: 'Nobody written? It is yours' },
 		{ mark: 'Reminder', icon: 'bell', what: 'Reminder', words: [';evening', ';1h'], it: [';stasera'] },
 		{ mark: 'Deadline', icon: 'deadline', what: 'Deadline', words: ['by friday'], it: ['entro venerdì'] },

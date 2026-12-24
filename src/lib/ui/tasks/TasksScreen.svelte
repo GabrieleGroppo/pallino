@@ -62,6 +62,12 @@
 		const step = page.state.task || (phone.current && openId == null);
 		void goto(taskHref(place, id), { replace: openId != null || !phone.current, reset: false, state: step ? { task: true } : {} });
 	}
+	/** The page's width; the list's, in the middle of it, and what a task needs beside it. */
+	let width = $state(0);
+	const [LIST, BESIDE] = [860, 364];
+	/** As chosen; until then a task is beside the list where there is room, and else in the middle. */
+	const room = $derived(!list.board && (width - LIST) / 2 >= BESIDE);
+	const beside = $derived(taskView.opens != null ? taskView.opens === 'side' : room);
 	const toggleOpen = (t: Task) => open(t.id === openId ? null : t.id);
 
 	function focusTask(id: TaskId | null) {
@@ -321,7 +327,7 @@
 	</div>
 {/snippet}
 
-<div class="page" class:board={list.board}>
+<div class="page" bind:clientWidth={width}>
 	<div class="column">
 		<ListTop
 			section="tasks"
@@ -396,7 +402,7 @@
 			</VirtualLines>
 		{/if}
 	</div>
-	<TaskSide task={opened} onclose={() => open(null)} onopen={(id) => open(id)} />
+	<TaskSide task={opened} {beside} {room} onplace={(at) => taskView.openAt(at)} onclose={() => open(null)} onopen={(id) => open(id)} />
 </div>
 
 {#if FiltersPanel}<FiltersPanel open={filtersOpen} {list} onclose={() => (filtersOpen = false)} />{/if}
@@ -404,6 +410,7 @@
 
 <style>
 	.page {
+		position: relative;
 		flex: 1;
 		min-height: 0;
 		display: flex;
@@ -414,10 +421,6 @@
 		min-width: 0;
 		display: flex;
 		flex-direction: column;
-	}
-	/* a board has the width there is */
-	.board {
-		--workspace-content: 100%;
 	}
 	.views {
 		display: flex;

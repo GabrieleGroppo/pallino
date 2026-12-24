@@ -55,11 +55,6 @@
 		});
 	});
 
-	async function today() {
-		const note = await list.todayNote();
-		if (note) await goto(noteHref(note, { edit: '1' }));
-	}
-
 	/** The arrows go through the notes; Enter opens the one they are on, as any link. */
 	function onkeydown(e: KeyboardEvent) {
 		const el = e.target as HTMLElement;
@@ -85,7 +80,7 @@
 		<div class="nothing-here">
 			{#if list.filtering}
 				<p>No note is like that here.</p>
-				<button class="pill" onclick={() => list.clearFilters()}>Take the filters off</button>
+				<button class="pill" onclick={() => (list.filters = NO_NOTE_FILTERS)}>Take the filters off</button>
 			{:else}
 				<p>Nothing here yet.</p>
 				{#if !phone.current}<button class="pill" onclick={() => openAdd()}>Start a note</button>{/if}
@@ -101,19 +96,13 @@
 				section="notes"
 				said={notesSaid(list.here.length)}
 				chipsLabel="Notes"
-				filtering={list.filters !== NO_NOTE_FILTERS && list.filtering}
+				filtering={list.filtering}
 				onfilters={() => (filtersOpen = true)}
 			>
 				{#snippet chips()}
-					<button class="pill today" onclick={() => void today()} title="The note of today, made if it isn’t there"><Icon name="edit" size={16} />Today</button>
 					{#if list.filters.tag != null}
 						<button class="pill" aria-pressed="true" onclick={() => (list.filters = { ...list.filters, tag: null })}>{tagLabel(list.filters.tag)}</button>
 					{/if}
-					{#if list.someToDo}
-						{@const on = list.filters.content === 'Open'}
-						<button class="pill" aria-pressed={on} onclick={() => (list.filters = { ...list.filters, content: on ? 'Any' : 'Open' })}>To do</button>
-					{/if}
-					{#if list.someDiary}<button class="pill" aria-pressed={list.diary} onclick={() => (list.diary = !list.diary)}>Diary</button>{/if}
 					{#each projects as t (t.key)}
 						{@const on = t.key === place.tag}
 						<a class="pill" class:on aria-current={on ? 'true' : undefined} href={placeHref('notes', { space: place.space, tag: on ? null : t.key })}>#{t.slug}</a>
@@ -134,9 +123,9 @@
 					{#if l.kind === 'title'}
 						<h2>{noteWhenLabel(l.when, vm.today)}<span aria-label={notesSaid(l.count)}>{l.count}</span></h2>
 					{:else}
-						{@const { note, projects } = l.listed}
+						{@const { note, project } = l.listed}
 						<div role="listitem">
-							<NoteRow {note} space={vm.pool.space(note.space)} projects={place.tag == null ? projects : []} today={vm.today} selected={note.id === id} />
+							<NoteRow {note} space={vm.pool.space(note.space)} project={place.tag == null ? project : null} selected={note.id === id} />
 						</div>
 					{/if}
 				{/snippet}
@@ -173,16 +162,6 @@
 			--workspace-gutter: 16px;
 			border-right: 1px solid var(--line);
 		}
-	}
-	.today {
-		border-radius: 11px;
-		background: var(--accent);
-		color: var(--on-accent);
-		padding-left: 11px;
-	}
-	.today:hover {
-		background: var(--accent);
-		filter: brightness(1.12);
 	}
 	a.on {
 		background: var(--accent);

@@ -20,12 +20,18 @@
 	import TaskBox from '$lib/ui/pool/TaskBox.svelte';
 	import { spaceStyle } from '$lib/ui/theme/palettes';
 	import { TaskEdit } from './TaskEdit.svelte';
+	import type { TaskOpens } from './taskView.svelte';
 
 	/**
 	 * A task, open: the line it could have been written in, to change as it was written, and under it what is changed most
 	 * (the day, who for, the priority) with a click. All the rest is behind Details. What is changed is saved at once.
 	 */
-	let { task: t, onclose, onopen }: { task: Task; onclose: () => void; /** Opens another task: its own, or one under it. */ onopen: (id: TaskId) => void } = $props();
+	let {
+		task: t,
+		place,
+		onclose,
+		onopen
+	}: { task: Task; /** Where it is open, when that can be chosen. */ place?: { beside: boolean; onplace: (at: TaskOpens) => void }; onclose: () => void; /** Opens another task: its own, or one under it. */ onopen: (id: TaskId) => void } = $props();
 
 	const { app, vm, tasks, toast } = shell();
 	// svelte-ignore state_referenced_locally (a form is of one task: another one is another form)
@@ -129,6 +135,10 @@
 			onenter={() => void edit.keepLine()}
 			onblur={() => void edit.keepLine()}
 		/>
+		{#if place}
+			{@const to = place.beside ? 'Open in the middle' : 'Open at the side'}
+			<button class="round" aria-label={to} title={to} onclick={() => place.onplace(place.beside ? 'center' : 'side')}><Icon name={place.beside ? 'middle' : 'sideRight'} size={18} /></button>
+		{/if}
 		<button class="round" aria-label="Close" title="Close (Esc)" onclick={onclose}><Icon name="close" size={19} /></button>
 	</div>
 

@@ -30,17 +30,17 @@
 		gap: 7px;
 	}
 	button {
-		height: 36px;
-		padding: 0 14px;
-		border-radius: 11px;
-		border: 1px solid color-mix(in srgb, var(--outline) 60%, transparent);
-		background: transparent;
+		height: 34px;
+		padding: 0 13px;
+		border-radius: 9px;
+		border: 1px solid var(--handle);
+		background: var(--elevated);
 		color: var(--text);
 		font-size: 14px;
 		font-weight: 500;
 	}
 	button:hover {
-		background: var(--chip);
+		border-color: var(--pick, var(--accent));
 	}
 	button[aria-checked='true'] {
 		background: var(--pick, var(--accent));

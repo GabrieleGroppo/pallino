@@ -29,6 +29,10 @@ una task, che cosa somiglia a ciò che si cerca (`Pool.find`), le sezioni (`sect
 
 - Niente Focus, niente Timeline e niente gesture; sul telefono una barra in basso con Tasks e Notes.
 - Sul computer la board (kanban) e Add a finestra; sul telefono il foglio della nuova task.
+- Una nota sta in un progetto solo (`logic/notes/noteProjects.ts`): quello scelto, o il primo che un suo `#tag` chiama. Su
+  Android gli altri tag sono altri suoi progetti; qui restano scritti e non contano.
+- Niente diario: né la nota di oggi né il filtro *Diary*; una nota chiamata con una data ha quel nome.
+- Sul computer una task si apre di lato o al centro, a scelta (`pallino.taskOpens`), sopra la pagina: la lista non si sposta.
 - La riga in alto non aggiunge: la ricerca è un pulsante e cerca soltanto, il **+** è l'unica cosa che aggiunge.
 
 Template e archivio sono tolti per il momento, come su Android (`d819a13`): le note archiviate e i template già salvati non

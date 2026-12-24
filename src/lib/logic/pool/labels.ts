@@ -31,12 +31,6 @@ export function monthLabel(month: number, today: LocalDate): string {
 	return MONTHS[month % 12] + (year === partsOf(today).year ? '' : ` ${year}`);
 }
 
-/** "Wednesday 23 December". */
-export function longDay(day: LocalDate): string {
-	const { month, dayOfMonth } = partsOf(day);
-	return `${WEEKDAYS[day - mondayOf(day)]} ${dayOfMonth} ${MONTHS[month - 1]}`;
-}
-
 const WHEN = { overdue: 'Overdue', today: 'Today', tomorrow: 'Tomorrow', thisWeek: 'This week', nextWeek: 'Next week', month: '', noDate: 'No date', done: 'Done' };
 
 /** What a section is called: "Today", "#Thesis", "!!! Urgent", "Luca". */

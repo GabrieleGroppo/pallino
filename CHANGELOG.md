@@ -7,8 +7,8 @@
 - **Pallino Cloud**: in uno spazio condiviso ognuno sceglie il colore e la forma che vuole, anche chi è stato invitato. Li vede solo lui, su tutti i suoi dispositivi; la scelta di chi ha creato lo spazio resta quella dello spazio. Serve un server con `sync.space_looks`: con uno di prima la pagina dello spazio lo dice.
 - Gli spazi hanno le forme di Android, una per colore, e due spazi non sono mai uguali.
 - Una barra laterale con *Tasks*, *Notes* e gli spazi con quante cose da fare hanno; si riduce alle sole icone con **B**. Uno spazio o un progetto scelto vale sia per le task sia per le note. Sul telefono c’è una barra in basso con *Tasks* e *Notes*.
-- Le task si dividono per giorno, progetto, priorità o persona, in lista o, sul computer, in una **board** che ha anche lo stato (*To do*, *In progress*, *Done*). Una task aperta sta accanto alla lista.
-- Le note stanno in ordine di quando sono state scritte, con i filtri in vista: *To do* e i progetti. **Today** apre la nota di oggi. Sul computer una nota si apre accanto all’elenco.
+- Le task si dividono per giorno, progetto, priorità o persona, in lista o, sul computer, in una **board** che ha anche lo stato (*To do*, *In progress*, *Done*). Una task si apre di lato o al centro: lo scegli con il pulsante accanto a *Close*, e la lista resta ferma dov’è. Finché non scegli, si apre di lato solo dove c’è spazio.
+- Le note stanno in ordine di quando sono state scritte, con i progetti in vista e il resto in *Filters*. Sul computer una nota si apre accanto all’elenco.
 - **Add** a finestra sul computer, con una riga sola: le parole che Pallino capisce si colorano, e una barra ha tutto ciò che una task può avere. Sul telefono lo stesso è un foglio dal basso, aperto dal **+**.
 - La ricerca è un pulsante (o **/**, **Ctrl K**) e cerca soltanto: task, note, `#progetti` e `@persone`, nello spazio in cui sei o ovunque.
 - In una nota **/** apre l’elenco dei blocchi: titoli, elenchi, codice, citazione, linea, data, task e immagine. Si filtra scrivendo, anche in italiano (`/elenco`), e si sceglie con le frecce e **Invio**, **Tab** o un clic.
@@ -27,6 +27,10 @@
 
 ### Changed
 
+- La board parte dal centro e si allarga con le colonne; la testata resta dov’è nella lista.
+- *Filters* ha l’aspetto di Add, e in Add il progetto ha l’icona **#**.
+- Una nota sta in un solo progetto, come una task: in alto si leggono lo spazio e il progetto, e un clic lo cambia. Una nota che ne aveva di più mostra il primo; i suoi `#tag` restano nel testo.
+- Tolto il diario: niente nota di oggi né filtro *Diary*. Le note chiamate con una data restano, con quel nome.
 - Il riferimento è l’app Android di oggi (`dev`, `d819a13`), disposta per il computer. La versione di prima, con il Markdown ricco, resta al tag `markino-base`: da lì parte **Markino**, l’app per le note.
 - Il titolo di una nota è la sua prima riga, finché non le dai un altro nome.
 - Una nota è una pagina sola: il testo, i progetti, le task e il lucchetto. Il Markdown disegnato è quello di Android: titoli, grassetto, corsivo, codice, citazioni, elenchi, to-do, link e immagini. Tabelle, formule, diagrammi, callout ed evidenziazioni restano nel testo come sono scritti, senza perdere niente.
@@ -54,6 +58,8 @@
 
 ### Fixed
 
+- Tornando in *Tasks* o *Notes* dopo aver aperto un’altra pagina, la lista non resta più bloccata fino al ricaricamento.
+- Un raggruppamento scelto subito dopo un altro non va più perso.
 - Due scelte veloci di seguito sulla stessa task, o due progetti su una nota, restano entrambe. Le task aggiunte in fila non si perdono chiudendo subito la pagina.
 - Nel tema scuro si leggono l’etichetta del progetto di una nota e la spunta dei to-do.
 - Sul telefono **Indietro** chiude la task aperta; **Esc** da una nota torna alla sua riga.

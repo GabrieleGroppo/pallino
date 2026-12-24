@@ -6,7 +6,7 @@ import type { Note } from '$lib/data/notes/Note';
 import type { Project } from '$lib/data/projects/Project';
 import { DEFAULT_SETTINGS } from '$lib/data/settings/AppSettings';
 import type { Task } from '$lib/data/tasks/Task';
-import { projectsOfNote } from '$lib/logic/notes/noteProjects';
+import { projectOfNote } from '$lib/logic/notes/noteProjects';
 import { atTime, dateOf } from '$lib/logic/time';
 import { NoteViewModel } from './NoteViewModel.svelte';
 
@@ -71,7 +71,7 @@ function slowDatabase() {
 }
 
 const settle = async () => {
-	for (let i = 0; i < 5; i++) await Promise.resolve();
+	for (let i = 0; i < 10; i++) await Promise.resolve();
 };
 
 describe('a note being written, with a database that takes its time', () => {
@@ -248,7 +248,7 @@ describe('a note being written, with a database that takes its time', () => {
 		expect(await vm.addLinkedTask('Buy stamps')).toBe(false);
 	});
 
-	it('is in more than one project, and in none', async () => {
+	it('is in one project at a time, or in none', async () => {
 		const put = async (work: Promise<unknown>) => {
 			await settle();
 			const last = db.saves[db.saves.length - 1];
@@ -256,12 +256,12 @@ describe('a note being written, with a database that takes its time', () => {
 			await work;
 			db.note.value = last.note;
 			await settle();
-			return projectsOfNote(last.note.space, last.note.projectId, last.note.tags, db.projects.value).map((p) => p.name);
+			return projectOfNote(last.note.space, last.note.projectId, last.note.tags, db.projects.value)?.name;
 		};
-		expect(await put(vm.addProject('Trip'))).toEqual(['Trip']);
-		expect(await put(vm.addProject('Paperwork'))).toEqual(['Trip', 'Paperwork']);
-		expect(await put(vm.toggleProject('p0' as ProjectId))).toEqual(['Paperwork']);
-		expect(await put(vm.toggleProject('p1' as ProjectId))).toEqual([]);
+		expect(await put(vm.addProject('Trip'))).toBe('Trip');
+		expect(await put(vm.addProject('Paperwork'))).toBe('Paperwork');
+		expect(await put(vm.setProject('p0' as ProjectId))).toBe('Trip');
+		expect(await put(vm.setProject(null))).toBeUndefined();
 		expect(await vm.addProject('Full')).toBe(false);
 	});
 });

@@ -8,7 +8,7 @@ import type { SavedFile } from '$lib/data/transfer/NoteBundle';
 import { parseTask } from '$lib/logic/core/sharedCore';
 import { mergeText } from '$lib/logic/notes/mergeText';
 import { hasAutoTitle, plainText, titleFollowingText } from '$lib/logic/notes/NoteLanguage';
-import { projectsOfNote, withoutProject, withProject } from '$lib/logic/notes/noteProjects';
+import { inNoProject, inProject } from '$lib/logic/notes/noteProjects';
 import { taskLinesIn, TASK_REF_OPEN, type TaskLine } from '$lib/logic/notes/noteTaskRefs';
 import { dropDraft, keepDraft, localDrafts, textHash } from './draftJournal';
 import { pictureBytes } from './pictures';
@@ -207,19 +207,20 @@ export class NoteViewModel {
 		return this.app.notes.delete(this.id);
 	}
 
-	/** Puts the note in [project] too, or takes it off: it is in one or more. */
-	toggleProject(project: ProjectId): Promise<void> {
-		return this.inTurn(() => this.toggle(project));
+	private async projectsIn(n: Note) {
+		return (await first(this.app.projects.observeProjects())).filter((p) => p.space === n.space);
 	}
 
-	private async toggle(project: ProjectId): Promise<void> {
-		const n = await this.settled();
-		if (!n) return;
-		const here = (await first(this.app.projects.observeProjects())).filter((p) => p.space === n.space);
-		const chosen = here.find((p) => p.id === project);
-		if (!chosen) return;
-		const inIt = projectsOfNote(n.space, n.projectId, n.tags, here).includes(chosen);
-		await this.app.notes.update({ ...n, ...(inIt ? withoutProject(n, chosen, here.filter((p) => p !== chosen)) : withProject(n, chosen)) }, n);
+	/** Puts the note in [project], in place of the one it was in; null for none. */
+	setProject(project: ProjectId | null): Promise<void> {
+		return this.inTurn(async () => {
+			const n = await this.settled();
+			if (!n) return;
+			const here = await this.projectsIn(n);
+			const chosen = here.find((p) => p.id === project);
+			if (project != null && !chosen) return;
+			await this.app.notes.update({ ...n, ...(chosen ? inProject(n, chosen, here) : inNoProject(n, here)) }, n);
+		});
 	}
 
 	/** Puts the note in the project of its space called [name], made if there is none; false when there is no room for it. */
@@ -228,7 +229,7 @@ export class NoteViewModel {
 			const n = await this.settled();
 			if (!n) return true;
 			const project = await this.app.projects.ensure(n.space, name);
-			if (project) await this.app.notes.update({ ...n, ...withProject(n, project) }, n);
+			if (project) await this.app.notes.update({ ...n, ...inProject(n, project, await this.projectsIn(n)) }, n);
 			return project != null;
 		});
 	}

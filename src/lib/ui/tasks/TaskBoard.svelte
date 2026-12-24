@@ -219,11 +219,20 @@
 		scrollbar-width: thin;
 		outline: none;
 	}
-	/* they share the width there is, down to what a card can be read in: then the board scrolls */
+	/*
+	 * They start from the middle and go out on both sides, past the header's width; then they get narrower, down to
+	 * what a card can be read in, and the board scrolls. (Margins, as what is centred with justify-content can't be
+	 * scrolled to at its start.)
+	 */
+	.column:first-child {
+		margin-left: auto;
+	}
+	.column:last-child {
+		margin-right: auto;
+	}
 	.column {
-		flex: 1 0 224px;
+		flex: 0 1 340px;
 		min-width: 224px;
-		max-width: 440px;
 		min-height: 0;
 		display: flex;
 		flex-direction: column;

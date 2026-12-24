@@ -8,6 +8,8 @@ export const TODAY = '2026-11-04';
 
 /** A new start in this browser context: the welcome, then the demo (or nothing). */
 export async function start(page: Page, demo = true) {
+	// a task opens at the side, whatever room there is, unless a test chooses otherwise
+	await page.addInitScript(() => localStorage.getItem('pallino.taskOpens') ?? localStorage.setItem('pallino.taskOpens', 'side'));
 	await page.goto(`/tasks?today=${TODAY}`);
 	await expect(page.getByRole('dialog', { name: 'Welcome to Pallino' })).toBeVisible();
 	await page.getByLabel('First name').fill('Gabriele');
