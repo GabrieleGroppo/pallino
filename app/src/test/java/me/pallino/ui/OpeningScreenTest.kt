@@ -96,7 +96,7 @@ class OpeningScreenTest {
             assertTrue(held.tryEmit(emptyList()))
             rule.onPool()
             rule.onNodeWithContentDescription("Loading Pallino").assertDoesNotExist()
-            rule.onNodeWithText("Nothing to do yet").assertIsDisplayed()
+            rule.onNodeWithContentDescription("Nothing to do").assertIsDisplayed()
         }
     }
 

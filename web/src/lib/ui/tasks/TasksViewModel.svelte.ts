@@ -13,8 +13,8 @@ import { taskView } from './taskView.svelte';
 /** The row of the settings the list's grouping is in, as Android keeps it. */
 const GROUPING = 'taskGrouping';
 
-/** A line of the list: a section's title, or a task. */
-export type TaskLine = { kind: 'title'; key: string; section: PoolSection } | { kind: 'task'; key: string; task: Task; section: PoolSection };
+/** A line of the list: a section's title, a task, or the picture of a page with nothing to do. */
+export type TaskLine = { kind: 'nothing'; key: string } | { kind: 'title'; key: string; section: PoolSection } | { kind: 'task'; key: string; task: Task; section: PoolSection };
 
 /** Tasks: what is in the place shown and passes the filters, as a list in sections or as a board. One for the app's life. */
 export class TasksViewModel {
@@ -42,6 +42,8 @@ export class TasksViewModel {
 	private sections: PoolSection[] = $derived.by(() => sectionsIn(this.pool, this.shell.place, this.grouping, this.shell.today));
 	lines: TaskLine[] = $derived.by(() => {
 		const lines: TaskLine[] = [];
+		// what is done stays under it; what the filters hide is said in words
+		if (this.sections.every(isDone) && !(this.filtering && this.sections.length === 0)) lines.push({ kind: 'nothing', key: 'nothing' });
 		for (const section of this.sections) {
 			lines.push({ kind: 'title', key: section.key, section });
 			if (isDone(section) && !this.doneShown) continue;
