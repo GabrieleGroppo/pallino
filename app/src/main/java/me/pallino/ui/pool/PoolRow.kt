@@ -92,10 +92,6 @@ internal fun TasksLeft(count: Int, ink: Color, done: Boolean = false) = Count(co
     if (done) Icon(AppIcons.Check, null, tint = ink, modifier = Modifier.size(15.dp)) else Box(Modifier.size(11.dp).border(2.dp, ink, CircleShape))
 }
 
-/** And how many notes. */
-@Composable
-internal fun NotesCount(count: Int) = Count(count, notesSaid(count), Ink.Muted) { Icon(AppIcons.NoteDoc, null, tint = Ink.Muted, modifier = Modifier.size(15.dp)) }
-
 @Composable
 private fun Count(count: Int, said: String, ink: Color, mark: @Composable () -> Unit) = Row(
     // read after the title, as one

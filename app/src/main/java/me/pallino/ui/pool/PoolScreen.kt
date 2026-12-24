@@ -349,8 +349,8 @@ internal fun Top(page: Int, state: PoolUiState, title: String, said: String, mod
     ProfileButton(state.initials, onUser, action = "Open")
 }
 
-/** The name of the space chosen, or today: the same over the tasks and the notes. */
-internal fun whereOne(state: PoolUiState): String = state.space?.name ?: state.today.format(DAY)
+/** The name of the space chosen, or today. */
+private fun whereOne(state: PoolUiState): String = state.space?.name ?: state.today.format(DAY)
 
 private val DAY = DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.ENGLISH)
 
@@ -387,7 +387,7 @@ internal fun TagChip(tag: PoolTag, state: PoolUiState, onAction: (PoolAction) ->
 }
 
 /** The one space [tag]'s tasks are in, whose colour it has; null when they are in several. */
-private fun PoolUiState.spaceOf(tag: PoolTag): Space? = tag.spaces.singleOrNull()?.let { id -> spaces.firstOrNull { it.id == id } }
+internal fun PoolUiState.spaceOf(tag: PoolTag): Space? = tag.spaces.singleOrNull()?.let { id -> spaces.firstOrNull { it.id == id } }
 
 /**
  * What the tasks of [s] have in common and how many they are. A project's shows only its tasks with a tap; the one of what

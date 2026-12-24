@@ -18,10 +18,9 @@ import me.pallino.data.settings.SavedNoteFilter
 import me.pallino.data.settings.SettingsRepository
 import me.pallino.data.time.TodayRepository
 import me.pallino.logic.NoteFilters
+import me.pallino.logic.notes.lastWrittenFirst
 import me.pallino.logic.notes.projectsOfNote
-import me.pallino.logic.pool.NoteWhen
 import me.pallino.logic.pool.PoolFinding
-import me.pallino.logic.pool.byWhen
 import me.pallino.logic.pool.placeOf
 import me.pallino.logic.pool.wordsOf
 import kotlinx.coroutines.CoroutineDispatcher
@@ -41,13 +40,11 @@ import java.time.LocalDate
 import java.time.ZoneId
 import me.pallino.ui.common.Messages
 
-/** The notes written at one time. */
-data class PoolNotesSection(val at: NoteWhen, val notes: List<PoolNoteUi>)
-
 data class PoolNotesUiState(
     val isLoading: Boolean = true,
-    val sections: List<PoolNotesSection> = emptyList(),
-    /** What is looked for on the line, in place of the sections; null while nothing is. */
+    /** The last written first. */
+    val notes: List<PoolNoteUi> = emptyList(),
+    /** What is looked for on the line, in place of the [notes]; null while nothing is. */
     val found: List<PoolNoteUi>? = null,
     val kind: PoolFinding.Kind = PoolFinding.Kind.Nothing,
     /** The words looked for, folded. */
@@ -59,7 +56,7 @@ data class PoolNotesUiState(
     /** The projects with notes here. */
     val projects: Set<ProjectId> = emptySet(),
 ) {
-    val count: Int get() = sections.sumOf { it.notes.size }
+    val count: Int get() = notes.size
 }
 
 sealed interface PoolNotesAction {
@@ -107,7 +104,7 @@ class PoolNotesViewModel(
     private val listed = combine(notes.observeNoteHeaders(), projects.observeProjects(), today.observeToday()) { all, p, day ->
         day to all.map { n ->
             val own = projectsOfNote(n.space, n.projectId, n.tags, p)
-            Listed(n, poolNoteUi(n, own), own.mapTo(mutableSetOf()) { it.id })
+            Listed(n, poolNoteUi(n, own, zone), own.mapTo(mutableSetOf()) { it.id })
         }
     }
 
@@ -123,7 +120,7 @@ class PoolNotesViewModel(
         val shown = here.filter { only.filters.matches(it.header) }
         val rows = shown.associate { it.header.id to it.row }
         PoolNotesUiState(
-            isLoading = false, sections = shown.map { it.header }.byWhen(day, zone).map { (time, l) -> PoolNotesSection(time, l.map { rows.getValue(it.id) }) }, today = day,
+            isLoading = false, notes = shown.map { it.header }.lastWrittenFirst().map { rows.getValue(it.id) }, today = day,
             filters = only.filters, savedFilters = only.saved, projects = here.flatMapTo(mutableSetOf()) { it.projects },
         )
     }.flowOn(dispatcher).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PoolNotesUiState())

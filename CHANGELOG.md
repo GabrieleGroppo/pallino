@@ -24,6 +24,8 @@ Tests, docs, refactors and CI get no line.
 - With a keyboard attached, Tab and Shift Tab in a note move its lines in and out.
 - Undo in a note goes past the steps that changed nothing.
 - With nothing to do, Tasks shows Pallino in an empty desert. The examples to tap are gone.
+- Notes are cards in two columns, each with the start of its text, its project and the day it was written. The page is
+  called Notes, and the projects over it have the colour of their space.
 
 ### Fixed
 

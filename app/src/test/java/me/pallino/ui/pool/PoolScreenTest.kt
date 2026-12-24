@@ -25,6 +25,7 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasAnyDescendant
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescriptionExactly
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasImeAction
@@ -368,8 +369,12 @@ class PoolScreenTest {
         rule.onNodeWithText("Finish chapter 3").performTouchInput { swipe(center, Offset(center.x - 260.dp.toPx(), center.y), 250) }
         rule.waitForIdle()
         shows("3 notes")
-        rule.onNodeWithText("Wednesday 23 December").assertIsDisplayed() // the top is that of the tasks
-        listOf("Today", "Yesterday", "November").forEach { rule.onNode(hasText(it) and isHeading()).assertIsDisplayed() }
+        rule.onNode(hasText("Notes") and isHeading()).assertIsDisplayed()
+        rule.onAllNodesWithText("Wednesday 23 December").assertCountEquals(0)
+        // two cards beside each other, each with its project and its day
+        val (left, right) = listOf("The tables go in the appendix.", "Levi").map { rule.onNode(hasText(it) and hasClickAction()).fetchSemanticsNode().boundsInRoot }
+        assertTrue("$left, $right", left.right < right.left && left.top == right.top)
+        listOf("Today", "Tue", "13 Nov").forEach { rule.onNode(hasText(it) and hasText(if (it == "13 Nov") "Personal" else "#Thesis")).assertIsDisplayed() }
         shot("17-notes")
         rule.onAllNodesWithContentDescription("Filters").onLast().performClick()
         rule.onNodeWithText("With unchecked items").performClick()

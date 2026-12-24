@@ -54,12 +54,15 @@ le note) sulla stessa riga in basso. Viene dai punti 1, 2, 3, 6 e 7 di *Finding 
   dall'una all'altra. Quello che si sceglie vale in tutte e due: nella Timeline le task degli altri spazi, o degli altri
   progetti, restano alla loro ora ma sbiadite, perché quel tempo non è libero. Le righe parlano come nella lista: casella
   nella forma dello spazio, `#progetto`, ore nel formato del telefono.
-- **A destra** (il dito verso sinistra) ci sono le note, fatte come le task: per quando sono state scritte, l'ultima per
-  prima, con la forma dello spazio, la prima riga, il `#progetto` e un'occhiata al resto. Lì la riga in basso
-  cerca soltanto, nel testo intero delle note; lo spazio e il progetto scelti sono gli stessi. Il + ne apre una vuota a
+- **A destra** (il dito verso sinistra) ci sono le note, a schede su due colonne (di più dove c'è posto), l'ultima scritta
+  per prima. Una scheda ha come si chiama la nota, i suoi primi blocchi e, in fondo, la forma dello spazio con il
+  `#progetto` (o il nome dello spazio) e il giorno, corto: *Today*, *Tue*, *18 Dec*. Si chiama con il nome che le è stato
+  dato o, senza, con la sua prima riga; se comincia con una lista, la lista basta. In alto c'è *Notes*, o lo spazio scelto.
+  Lì la riga in basso cerca soltanto, nel testo intero delle note, e quello che trova è a righe, con le parole evidenziate;
+  lo spazio e il progetto scelti sono gli stessi. Il + ne apre una vuota a
   tutto schermo, e se resta vuota non si tiene. Quello che si cerca si cerca anche fra le task (e al contrario): un bottone
   porta all'altra pagina. Ciò che porta a una nota ha gli angoli squadrati.
-  In alto ci sono i progetti, per vedere solo le note di uno, e il bottone dei filtri.
+  Sotto il titolo ci sono i progetti, scritti nel colore del loro spazio, per vedere solo le note di uno, e il bottone dei filtri.
 - **Archivio e modelli, per ora, non ci sono**: niente pagine, e niente *Archive* nel menu di una nota. Le note già
   archiviate e i modelli già salvati restano come sono (telefono, backup, sync): non stanno fra le altre note, ma cercando
   le loro parole si trovano, dopo le altre, e una nota archiviata ha *Take out of the archive* nel suo menu.
@@ -115,7 +118,7 @@ un'altra (`savedTaskFilters`): le altre versioni le ignorano.
 `logic/pool/`: che cosa vuol dire una riga (`PoolLine`), che cosa c'è e dove va (`Pool`), come si divide (`PoolSection`), i
 numeri (`PoolStats`). `ui/pool/`: la lista (`PoolScreen`), la riga (`PoolLineBar`), gli spazi in basso (`SpaceSwitch`), la
 pagina dietro le iniziali (`PoolProfilePage`), quello che la Timeline riceve dalla lista (`PoolBeside`), le
-note a destra (`PoolNotesPage`, con il suo `PoolNotesViewModel`), le icone delle pagine (`PageMarks`) e la testa delle
+note a destra (`PoolNotesPage`, con le schede di `PoolNoteCard` e il suo `PoolNotesViewModel`), le icone delle pagine (`PageMarks`) e la testa delle
 altre (`PageTitle`). `ui/notes/NotePage.kt`: una nota. `ui/focus/FocusMode.kt`: Focus. `ui/App.kt` apre il pool per primo.
 
 Le pagine di prima (Home, Tasks, Search, Add, l'elenco delle note a schede) non sono più nel codice: sono nella storia di
