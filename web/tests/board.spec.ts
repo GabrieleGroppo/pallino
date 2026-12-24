@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { showTasksAs, start } from './helpers';
+import { showTasksAs, start, TODAY } from './helpers';
 
 const column = (page: Page, name: string) => page.getByRole('region', { name, exact: true });
 const cards = (col: Locator) => col.locator('[data-task]');
@@ -20,6 +20,8 @@ async function groupBy(page: Page, name: string) {
 }
 
 test.beforeEach(async ({ page }) => {
+	// in the morning: once its time has come a task is in progress, and late in the evening To do has none left to drag
+	await page.clock.install({ time: new Date(`${TODAY}T10:00:00`) });
 	await start(page);
 	await showBoard(page);
 });
