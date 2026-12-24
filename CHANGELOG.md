@@ -63,6 +63,8 @@
 - Se scrivi la stessa nota in due schede, o mentre arriva una modifica dalla sincronizzazione, restano le parole di entrambe. Prima l’ultima a salvare cancellava l’altra.
 - Scrivere in una nota lunga è fluido come in una breve: un tasto non fa più rileggere tutta la nota.
 - Nelle note **Ctrl Z** torna indietro di almeno mille passi, invece di cento.
+- Su Firefox, un carattere composto (come **à** con il tasto dell’accento) scritto sopra più righe selezionate si annulla con un solo **Ctrl Z**. Prima il testo selezionato tornava, ma restava anche il carattere.
+- La maniglia di una nota resta accanto al suo paragrafo quando il testo sopra cambia altezza, per esempio perché è arrivata un’immagine. Prima spariva da sotto il puntatore.
 - I blocchi di codice conservano font, righe e spaziatura quando il cursore entra o esce dal blocco.
 - Con **Invio** su una voce vuota esci dalla lista e puoi scrivere sulla stessa riga.
 - Le immagini restano nella nota. Un clic le seleziona con un contorno preciso sull’immagine e nasconde il cursore di testo.

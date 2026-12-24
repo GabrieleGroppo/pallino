@@ -23,7 +23,18 @@ export default defineConfig({
 	},
 	projects: [
 		{ name: 'chromium', use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 960 } } },
-		{ name: 'firefox', use: { ...devices['Desktop Firefox'], viewport: { width: 1440, height: 960 } } }
+		{
+			name: 'firefox',
+			use: {
+				...devices['Desktop Firefox'],
+				viewport: { width: 1440, height: 960 },
+				// The app asks to keep its data (AppContainer.ts) and Firefox asks the person, in a panel of its own over the top of
+				// the page, that takes the pointer from what is under it: answered yes, as Chromium does by itself.
+				launchOptions: {
+					firefoxUserPrefs: { 'dom.storageManager.prompt.testing': true, 'dom.storageManager.prompt.testing.allow': true }
+				}
+			}
+		}
 	],
 	webServer: {
 		command: 'node scripts/serve.mjs 4173',

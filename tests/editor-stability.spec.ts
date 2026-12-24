@@ -42,6 +42,28 @@ test('the text handle moves paragraphs, with cancel, undo and persistence', asyn
 	await expect(shown).toHaveText(['Field notes', '', 'Alpha', '', 'Charlie', '', 'Bravo']);
 });
 
+test('the text handle stays by its block when the text above changes height under the pointer', async ({ page }) => {
+	await openNewNote(page, 'Alpha\n\nBravo\n\nCharlie');
+	const line = page.locator('.cm-line').filter({ hasText: 'Bravo' });
+	const handle = page.locator('.cm-moveHandle');
+	await line.hover();
+	await handle.hover();
+	// as a picture or a font that has just come would do
+	await page.addStyleTag({ content: '.cm-line:first-child { padding-bottom: 14px !important; }' });
+	await page.locator('.cm-content').evaluate((el) => (el as unknown as { cmTile: { root: { view: { requestMeasure(): void } } } }).cmTile.root.view.requestMeasure());
+	await expect.poll(async () => {
+		const [box, at] = [(await handle.boundingBox())!, (await line.boundingBox())!];
+		return Math.round(box.y + box.height / 2 - at.y - at.height / 2);
+	}).toBe(0);
+	await expect(handle).toBeVisible();
+	const target = (await page.locator('.cm-line').filter({ hasText: 'Charlie' }).boundingBox())!;
+	await page.mouse.down();
+	await page.mouse.move(target.x + 40, target.y + target.height * 0.8, { steps: 6 });
+	await expect(page.locator('.cm-moveLine')).toBeVisible();
+	await page.mouse.up();
+	await expect(page.locator('.cm-line')).toHaveText(['Field notes', '', 'Alpha', '', 'Charlie', '', 'Bravo']);
+});
+
 test('the text handle moves numbered items with their children and respects a multiline selection', async ({ page }) => {
 	await openNewNote(page, '4. Alpha\n   - Child\n5. Bravo\n6. Charlie\n\nDelta\nEcho\nFox');
 	await dragText(page, 'Charlie', 'Alpha', false);
@@ -430,6 +452,26 @@ test('dragging over styled text keeps the layout and the selection visible insid
 	await page.keyboard.press('Control+z');
 	expect((await lines(page)).slice(2, 5)).toEqual(['> Reminder', '> Some **important** words', '> Another line']);
 	await expect(page.locator('.cm-live-bold')).toHaveText('important');
+});
+
+test('a character composed over a selection replaces it, and one undo brings the selection back', async ({ page }) => {
+	await openNewNote(page, 'One two three');
+	await page.locator('.cm-content').click();
+	const before = await noteText(page);
+	// what CodeMirror does with a composition over several lines, such as à from a dead key: out with the selection, then
+	// in with the character, right after. The note, told of both, gives the first back when the second is already there.
+	await page.locator('.cm-content').evaluate(async (el) => {
+		const { view } = (el as unknown as { cmTile: { root: { view: { state: { doc: { toString(): string } }; dispatch(spec: object): void } } } }).cmTile.root;
+		const at = view.state.doc.toString().indexOf('two');
+		view.dispatch({ changes: { from: at, to: at + 3 }, userEvent: 'input' });
+		await null;
+		view.dispatch({ changes: { from: at, insert: 'à' }, selection: { anchor: at + 1 }, userEvent: 'input.type.compose' });
+	});
+	await expect.poll(() => noteText(page)).toContain('One à three');
+	await page.keyboard.press('Control+z');
+	expect(await noteText(page)).toBe(before);
+	await page.keyboard.press('Control+Shift+z');
+	expect(await noteText(page)).toContain('One à three');
 });
 
 test('Shift+ArrowDown selects through each blank line without including the next paragraph', async ({ page }) => {
