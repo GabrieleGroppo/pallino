@@ -19,6 +19,8 @@ Tests, docs, refactors and CI get no line.
 
 ## [Unreleased]
 
+## [0.24.0] - 2026-12-24
+
 ### Added
 
 - The release stack serves pallino-web `05413d0`. On the web a task opens at the side of the list or in the middle, as
