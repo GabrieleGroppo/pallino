@@ -19,6 +19,8 @@ Tests, docs, refactors and CI get no line.
 
 ## [Unreleased]
 
+## [0.25.0] - 2026-12-24
+
 ### Added
 
 - An MCP server, `POST /mcp`: an AI client such as Claude reads and writes projects, notes and tasks with an API key,
