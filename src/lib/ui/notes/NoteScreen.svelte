@@ -390,8 +390,8 @@
 		--ground: var(--surface);
 		--md-size: 17px;
 		--pad-x: 28px;
-		/* room under the last line for it to come up: one doesn't write at the foot of the screen */
-		--foot: max(120px, 45dvh);
+		/* room under the last line for it to come up to the top: one doesn't write at the foot of the screen */
+		--foot: max(120px, calc(100dvh - 156px));
 	}
 	/* what scrolls goes to the page's edges; the text is in the middle, as wide as it is read */
 	.scroll {

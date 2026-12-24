@@ -103,14 +103,16 @@ test('performance thresholds @perf', async ({ page, browserName }, info) => {
 		);
 	measures.groupClickMs = await clicked('[aria-label="Grouped by"] button', 'Priority', '[role="listbox"][aria-label="Tasks"] h2');
 	await page.waitForTimeout(400);
+	measures.groupLongTaskMs = await worstSince(page, before);
 	await page.getByRole('button', { name: 'Filters: off' }).click();
 	await expect(page.getByRole('dialog', { name: 'Filters' })).toBeVisible();
 	await page.waitForTimeout(400);
+	const filtering = await page.evaluate(() => performance.now());
 	measures.filterClickMs = await clicked('dialog[open] [role="radio"]', 'Next 7 days', '[role="listbox"][aria-label="Tasks"] h2');
 	await page.waitForTimeout(300);
 	await page.keyboard.press('Escape');
 	await page.waitForTimeout(300);
-	measures.filterLongTaskMs = await worstSince(page, before);
+	measures.filterLongTaskMs = await worstSince(page, filtering);
 
 	// 3. a key in the list: the next task opens
 	const keyStart = await page.evaluate(() => performance.now());
@@ -168,6 +170,7 @@ test('performance thresholds @perf', async ({ page, browserName }, info) => {
 	expect.soft(measures.groupClickMs, 'the list divided another way').toBeLessThan(100);
 	expect.soft(measures.filterClickMs, 'a filter click').toBeLessThan(100);
 	if (browserName === 'chromium') {
+		expect.soft(measures.groupLongTaskMs, 'long task as the list is divided another way').toBeLessThanOrEqual(50);
 		expect.soft(measures.filterLongTaskMs, 'long task after a filter click').toBeLessThanOrEqual(50);
 		expect.soft(measures.keyLongTaskMs, 'long task after a key').toBeLessThanOrEqual(50);
 		expect.soft(measures.typingLongTaskMs, 'long task while typing in 150 KB').toBeLessThanOrEqual(50);

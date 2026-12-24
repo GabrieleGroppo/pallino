@@ -8,8 +8,6 @@ import { datasetPath, noteRow, restoreBackup, start, TODAY } from './helpers';
  * and ticked, with the CPU 4× slower in Chromium. Nothing may block the page for more than 50 ms.
  */
 
-const BIG_NOTE = '6f1c0000-0000-4000-8000-000000999999';
-
 async function watch(page: Page) {
 	await page.addInitScript(() => {
 		const w = window as unknown as { __long: { start: number; duration: number }[] };

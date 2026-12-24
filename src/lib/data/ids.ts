@@ -29,4 +29,3 @@ export const newNoteId = () => uuid() as NoteId;
 export const newSpaceId = () => uuid() as SpaceId;
 export const newProjectId = () => uuid() as ProjectId;
 export const newPlaceId = () => uuid() as PlaceId;
-export const newSavedFilterId = () => uuid();

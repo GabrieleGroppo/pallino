@@ -1,9 +1,15 @@
 import { newProjectId, type ProjectId, type SpaceId } from '$lib/data/ids';
-import type { LocalStore } from '$lib/data/local/LocalStore';
+import { updateNote } from '$lib/data/local/codecs';
+import { noteHints, type LocalStore } from '$lib/data/local/LocalStore';
 import type { Relink } from '$lib/data/trash/Trash';
+import { titleFollowingText } from '$lib/logic/notes/NoteLanguage';
+import { withProjectRenamed } from '$lib/logic/notes/noteProjects';
+import { tagKey } from '$lib/logic/pool/PoolLine';
 import { suggestProjectIcon } from '$lib/logic/projects/projectIcons';
 import { MAX_PROJECTS, sameProjectName, type Project } from '../Project';
 import type { ProjectRepository } from '../ProjectRepository';
+
+const MOST_ROUNDS = 20;
 
 export class SqliteProjectRepository implements ProjectRepository {
 	constructor(private readonly store: LocalStore) {}
@@ -40,7 +46,24 @@ export class SqliteProjectRepository implements ProjectRepository {
 		const p = projects.find((x) => x.id === id);
 		if (!p || name.trim() === '' || projects.some((x) => x.id !== id && x.space === p.space && sameProjectName(x.name, name))) return false;
 		await this.store.write([{ sql: 'UPDATE projects SET name = ? WHERE id = ?', bind: [name.trim(), id] }]);
+		await this.renameInNotes(p, name.trim());
 		return true;
+	}
+
+	/** The notes that are in [project] by a tag stay in it, now that it is called [name]. */
+	private async renameInNotes({ space, name: old }: Project, name: string): Promise<void> {
+		const there = (await this.store.noteHeaders.current()).filter((n) => n.space === space && n.tags.some((t) => tagKey(t) === tagKey(old)));
+		for (const { id } of there) {
+			// written while this is read, it is read again: nobody's words are written over
+			for (let round = 0; round < MOST_ROUNDS; round++) {
+				const n = await this.store.readNote(id);
+				const renamed = n && withProjectRenamed(n, old, name);
+				if (!renamed || renamed === n) break;
+				const title = titleFollowingText(n, renamed);
+				const { changes } = await this.store.write(updateNote({ ...renamed, title }, renamed.body !== n.body ? this.store.clock.nowMs() : undefined, n), noteHints([id]));
+				if (changes > 0) break;
+			}
+		}
 	}
 
 	async delete(id: ProjectId): Promise<number | null> {

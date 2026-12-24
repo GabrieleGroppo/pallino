@@ -1,9 +1,9 @@
 import type { SpaceId } from '$lib/data/ids';
 import type { Space } from '$lib/data/spaces/Space';
 import { ME, type Task } from '$lib/data/tasks/Task';
-import { timeOf } from '$lib/logic/tasks/reminders';
 import { mondayOf, partsOf, type LocalDate } from '$lib/logic/time';
-import { EVERYWHERE, firstDay, type Pool, type PoolPlace, type PoolTag } from './Pool';
+import { firstDay, inTime } from './order';
+import { EVERYWHERE, type Pool, type PoolPlace, type PoolTag } from './Pool';
 
 /* Port of logic/pool/PoolSection.kt, PoolGroup.kt, PoolStats.kt and data/settings/TaskGrouping.kt. */
 
@@ -61,40 +61,45 @@ function keyOf(g: PoolGroup): string {
 
 const DONE: PoolGroup = { by: 'when', time: 'done', month: null };
 
-/** A day after any, and an hour after any: where the tasks without one go. */
-const NO_DAY = 999_999;
-const NO_HOUR = 1441;
-
-/** [tasks] by day, then the ones with an hour first, by hour, then the most urgent; else as they were. */
-export function inTime(tasks: Task[]): Task[] {
-	return tasks
-		.map((t) => ({ t, at: ((firstDay(t) ?? NO_DAY) * (NO_HOUR + 1) + (timeOf(t.time || (t.day == null ? t.deadlineTime : '')) ?? NO_HOUR)) * 5 + t.prio }))
-		.sort((a, b) => a.at - b.at)
-		.map((x) => x.t);
-}
-
-function grouped(tasks: Task[], groupOf: (t: Task) => PoolGroup): PoolSection[] {
+/** [tasks] by their group, which those with the same [value] have in common: worked out once for each. */
+function grouped<V>(tasks: Task[], value: (t: Task) => V, groupOf: (v: V) => PoolGroup): PoolSection[] {
+	const byValue = new Map<V, PoolSection>();
 	const out = new Map<string, PoolSection>();
 	for (const t of tasks) {
-		const group = groupOf(t);
-		const key = keyOf(group);
-		const s = out.get(key);
-		if (s) s.tasks.push(t);
-		else out.set(key, { key, group, tasks: [t] });
+		const v = value(t);
+		let s = byValue.get(v);
+		if (!s) {
+			const group = groupOf(v);
+			const key = keyOf(group);
+			s = out.get(key) ?? { key, group, tasks: [] };
+			out.set(key, s);
+			byValue.set(v, s);
+		}
+		s.tasks.push(t);
 	}
 	return [...out.values()];
 }
+
+const withDone = (sections: PoolSection[], done: Task[]): PoolSection[] =>
+	done.length === 0 ? sections : [...sections, { key: keyOf(DONE), group: DONE, tasks: done }];
 
 /**
  * [tasks] by when they are, all in one list: the first of a task's day and its deadline says where it goes, so nothing due
  * is left out for having no day. Weeks end on Sunday.
  */
 export function poolSections(tasks: Task[], today: LocalDate): PoolSection[] {
+	return whenSections(
+		inTime(tasks.filter((t) => !t.done)),
+		tasks.filter((t) => t.done),
+		today
+	);
+}
+
+/** [toDo], which is in time already, by when it is; then what is [done]. */
+function whenSections(toDo: Task[], done: Task[], today: LocalDate): PoolSection[] {
 	const sunday = mondayOf(today) + 6;
 	const when = (time: PoolTime, month: number | null = null): PoolGroup => ({ by: 'when', time, month });
-	const at = (t: Task): PoolGroup => {
-		if (t.done) return DONE;
-		const day = firstDay(t);
+	const at = (day: LocalDate | null): PoolGroup => {
 		if (day == null) return when('noDate');
 		if (day < today) return when('overdue');
 		if (day === today) return when('today');
@@ -104,9 +109,10 @@ export function poolSections(tasks: Task[], today: LocalDate): PoolSection[] {
 		return when('month', monthOf(day));
 	};
 	const place = (g: PoolGroup) => (g.by === 'when' ? TIMES.indexOf(g.time) * 1e6 + (g.month ?? 0) : 0);
-	const sections = grouped(tasks, at).sort((a, b) => place(a.group) - place(b.group));
-	for (const s of sections) if (!isDone(s)) s.tasks = inTime(s.tasks);
-	return sections;
+	return withDone(
+		grouped(toDo, firstDay, at).sort((a, b) => place(a.group) - place(b.group)),
+		done
+	);
 }
 
 /** What the tasks of [place] can be divided by: by project where there is one to choose, by person where there are others. */
@@ -123,18 +129,16 @@ export function groupingsIn(pool: Pool, place: PoolPlace): TaskGrouping[] {
  * with most to do first, the most urgent first, the user's before the others'. What has none of it, and what is done, last.
  */
 export function sectionsIn(pool: Pool, place: PoolPlace, grouping: TaskGrouping, today: LocalDate): PoolSection[] {
-	const listed = pool.tasksIn(place);
-	if (grouping === 'day') return poolSections(listed, today);
-	const open = inTime(listed.filter((t) => !t.done));
-	const done = listed.filter((t) => t.done);
+	const toDo = pool.toDoIn(place);
+	const done = pool.doneIn(place);
+	if (grouping === 'day') return whenSections(toDo, done, today);
 	const order = new Map(pool.tagsIn(place).map((t, i) => [t.key, i]));
-	const sections = grouped(open, (t) =>
+	const sections =
 		grouping === 'project'
-			? { by: 'project', tag: pool.tag(pool.keyOf(t)) }
+			? grouped(toDo, (t) => pool.keyOf(t), (key) => ({ by: 'project', tag: pool.tag(key) }))
 			: grouping === 'person'
-				? { by: 'person', person: t.who === '' || t.who === ME ? null : t.who }
-				: { by: 'priority', priority: t.prio }
-	);
+				? grouped(toDo, (t) => t.who, (who) => ({ by: 'person', person: who === '' || who === ME ? null : who }))
+				: grouped(toDo, (t) => t.prio, (priority) => ({ by: 'priority', priority }));
 	/** What has none of it goes last, the user before the others, priorities in their order. */
 	const rank = (g: PoolGroup) => (g.by === 'priority' ? g.priority : g.by === 'project' ? Number(g.tag == null) : Number(g.by === 'person' && g.person != null));
 	const rankAmong = (g: PoolGroup) => (g.by === 'project' && g.tag ? (order.get(g.tag.key) ?? 0) : 0);
@@ -142,7 +146,7 @@ export function sectionsIn(pool: Pool, place: PoolPlace, grouping: TaskGrouping,
 	sections.sort(
 		(a, b) => rank(a.group) - rank(b.group) || b.tasks.length - a.tasks.length || rankAmong(a.group) - rankAmong(b.group) || person(a.group).localeCompare(person(b.group))
 	);
-	return done.length === 0 ? sections : [...sections, { key: keyOf(DONE), group: DONE, tasks: done }];
+	return withDone(sections, done);
 }
 
 /** How much of a [space]'s work is done. */
@@ -168,23 +172,26 @@ export const NO_STATS: PoolStats = { today: 0, overdue: 0, toDo: 0, done: 0, spa
 export function statsIn(pool: Pool, today: LocalDate, place: PoolPlace = EVERYWHERE): PoolStats {
 	const stats: PoolStats = { ...NO_STATS };
 	const shares = new Map<SpaceId, SpaceShare>();
-	for (const t of pool.tasksIn(place)) {
-		const space = pool.space(t.space);
-		if (space) {
-			const s = shares.get(t.space) ?? { space, done: 0, all: 0 };
-			s.all++;
-			if (t.done) s.done++;
-			shares.set(t.space, s);
+	const count = (t: Task) => {
+		let s = shares.get(t.space);
+		if (!s) {
+			const space = pool.space(t.space);
+			if (!space) return;
+			shares.set(t.space, (s = { space, done: 0, all: 0 }));
 		}
-		if (t.done) {
-			stats.done++;
-			continue;
-		}
-		stats.toDo++;
+		s.all++;
+		if (t.done) s.done++;
+	};
+	const [toDo, done] = [pool.toDoIn(place), pool.doneIn(place)];
+	for (const t of toDo) {
+		count(t);
 		const day = firstDay(t);
 		if (day != null && day < today) stats.overdue++;
 		else if (day === today) stats.today++;
 	}
+	done.forEach(count);
+	stats.toDo = toDo.length;
+	stats.done = done.length;
 	stats.spaces = pool.spaces.flatMap((s) => shares.get(s.id) ?? []);
 	return stats;
 }

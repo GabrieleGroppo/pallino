@@ -243,22 +243,6 @@ export function titleFollowingText(old: Pick<Note, 'title' | 'body'>, note: Pick
 }
 
 /**
- * The line of the "# heading" the title is taken from, or null: shown as the title, the note's page and card don't
- * show it again under it.
- */
-export function titleHeadingLine(note: Pick<Note, 'title' | 'body'>): number | null {
-	if (!hasAutoTitle(note)) return null;
-	if (note.body.length > 4000) {
-		// only the first heading can be the one a title comes from
-		const r = titleRegion(note.body);
-		if (r.heading == null || r.line == null) return null;
-		const h = parseBlocks(r.heading)[0];
-		return h?.kind === 'H1' && noteTitleFrom('# ' + h.text) === note.title ? r.line : null;
-	}
-	return parseBlocks(note.body).find((b) => b.kind === 'H1' && noteTitleFrom('# ' + b.text) === note.title)?.line ?? null;
-}
-
-/**
  * The tags a note is listed under: its own, and the #tags written in it (Note.filterTags on Android). A note settled
  * here has them all among its own; one from a backup may not yet, and gets them when it is restored.
  */

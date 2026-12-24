@@ -61,6 +61,7 @@ export const TASK_SELECT = `SELECT t.id, t.space_id, t.title, t.description, t.d
  (SELECT group_concat(CASE WHEN at IS NOT NULL THEN 'at ' || at ELSE 'before ' || minutes_before END, char(31) ORDER BY position)
    FROM task_reminders WHERE task_id = t.id) AS reminders
  FROM tasks t`;
+export const TASK_SELECT_COLUMNS = 22;
 
 export function taskFromRow(r: SqlValue[]): Task {
 	return {
@@ -208,6 +209,7 @@ export const NOTE_HEADER_SELECT = `SELECT n.id, n.space_id, n.title, coalesce(p.
  (SELECT group_concat(tag, char(31) ORDER BY position) FROM note_tags WHERE note_id = n.id) AS tags,
  (SELECT group_concat(tag, char(31) ORDER BY position) FROM note_filter_tags WHERE note_id = n.id) AS filter_tags, p.todos
  FROM notes n LEFT JOIN web_note_previews p ON p.note_id = n.id`;
+export const NOTE_HEADER_COLUMNS = 12;
 
 export function noteHeaderFromRow(r: SqlValue[]): NoteHeader {
 	const { body, ...rest } = noteFromRow(r);

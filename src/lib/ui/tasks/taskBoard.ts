@@ -1,8 +1,9 @@
 import type { TaskId } from '$lib/data/ids';
 import { ME, type Task } from '$lib/data/tasks/Task';
 import { mentionOf } from '$lib/logic/pool/people';
-import { firstDay, type Pool, type PoolPlace, type PoolTag } from '$lib/logic/pool/Pool';
-import { inTime, type TaskGrouping } from '$lib/logic/pool/sections';
+import { firstDay, inTime } from '$lib/logic/pool/order';
+import type { Pool, PoolPlace, PoolTag } from '$lib/logic/pool/Pool';
+import type { TaskGrouping } from '$lib/logic/pool/sections';
 import { plainDayWord } from '$lib/logic/pool/taskLine';
 import { prioName } from '$lib/logic/tasks/TaskFilters';
 import { prioMarks } from '$lib/logic/tasks/TaskLanguage';

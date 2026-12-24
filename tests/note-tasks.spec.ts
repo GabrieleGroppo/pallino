@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { lockNote, noteRow, noteText, setNote, start, TODAY } from './helpers';
+import { noteRow, noteText, setNote, start, TODAY } from './helpers';
 
 /*
  * The tasks of a note (LinkedTasksSheet.kt): made of its lines, that stay, or written among the linked ones; and a

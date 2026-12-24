@@ -81,9 +81,6 @@ export type NewTask = Omit<Task, 'id'>;
 /** Where a task is: to do, in progress, done (not saved as such). */
 export type TaskStatus = 'Todo' | 'InProgress' | 'Done';
 
-/** A task and its subtasks; subtasks can't have their own. */
-export const MAX_TASK_LEVELS = 2;
-
 /** The longest a task can take, in minutes: a day. */
 export const MAX_DURATION_MINUTES = 24 * 60;
 

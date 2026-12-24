@@ -157,14 +157,14 @@ test('the board of 10,000 tasks @perf', async ({ page, browserName }, info) => {
 	Object.assign(measures, { keyFrameMs: watched.frame, keyLongTaskMs: watched.longTask });
 
 	// 5. fifty more cards in a long column
-	const more = page.locator('[data-column="!4"] button.more');
+	const more = page.locator('[data-column="!4"] .cards > button.more');
 	await expect(more).toBeVisible();
 	watched = await during(page, async () => {
 		ms = await page.evaluate(async () => {
 			const col = document.querySelector('[data-column="!4"]')!;
 			const before = col.querySelectorAll('[data-task]').length;
 			const t0 = performance.now();
-			col.querySelector<HTMLButtonElement>('button.more')!.click();
+			col.querySelector<HTMLButtonElement>('.cards > button.more')!.click();
 			while (col.querySelectorAll('[data-task]').length === before) await new Promise((r) => requestAnimationFrame(r));
 			return Math.round(performance.now() - t0);
 		});

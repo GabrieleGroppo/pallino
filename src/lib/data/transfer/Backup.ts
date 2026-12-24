@@ -165,15 +165,6 @@ export function projectFrom(o: Record<string, unknown>): Project {
 	return { id: o.id as ProjectId, space: o.space as SpaceId, name: o.name, icon: typeof o.icon === 'string' ? o.icon : '' };
 }
 
-export function isBackup(text: string): boolean {
-	if (!text.trimStart().startsWith('{')) return false;
-	try {
-		return (JSON.parse(text) as Record<string, unknown>).format === FORMAT;
-	} catch {
-		return false;
-	}
-}
-
 export interface BackupData {
 	spaces: Space[];
 	projects: Project[];

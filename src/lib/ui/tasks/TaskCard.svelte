@@ -2,7 +2,7 @@
 	import { personInitials, type Space } from '$lib/data/spaces/Space';
 	import { ME, type Task } from '$lib/data/tasks/Task';
 	import { whenOf } from '$lib/logic/pool/labels';
-	import { firstDay } from '$lib/logic/pool/Pool';
+	import { firstDay } from '$lib/logic/pool/order';
 	import { recurrenceLabel } from '$lib/logic/tasks/recurrence';
 	import { prioLabel, prioMarks, projectSlug } from '$lib/logic/tasks/TaskLanguage';
 	import type { LocalDate } from '$lib/logic/time';

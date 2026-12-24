@@ -3,8 +3,8 @@ import type { Project } from '$lib/data/projects/Project';
 import { personKey, type Space } from '$lib/data/spaces/Space';
 import { ME, type Task } from '$lib/data/tasks/Task';
 import { projectSlug } from '$lib/logic/tasks/TaskLanguage';
-import type { LocalDate } from '$lib/logic/time';
 import { wordsOf } from './folded';
+import { firstDay, inTime } from './order';
 import { personFor } from './people';
 import { tagKey, type PoolLine } from './PoolLine';
 
@@ -77,17 +77,20 @@ const FEW = 6;
 /** One telling word that few tasks have, or two of any. */
 const NEAR_ENOUGH = 4;
 
-/** The first of a task's day and its deadline: nothing due is left out for having no day. */
-export function firstDay(t: Pick<Task, 'day' | 'deadline'>): LocalDate | null {
-	if (t.day == null || t.deadline == null) return t.day ?? t.deadline;
-	return Math.min(t.day, t.deadline);
+/** What a task says, to be looked for: worked out once, and kept as long as the task stays as it is. */
+interface Words {
+	title: string[];
+	desc: string[];
+}
+const WORDS = new WeakMap<Task, Words>();
+
+function wordsFor(t: Task): Words {
+	let w = WORDS.get(t);
+	if (!w) WORDS.set(t, (w = { title: wordsOf(t.title), desc: t.desc === '' ? [] : wordsOf(t.desc) }));
+	return w;
 }
 
-/** What is looked for in a task: worked out once, and kept while the user goes on typing. */
-interface Words {
-	all: string[];
-	title: string[];
-}
+const starts = (words: string[], as: string) => words.some((w) => w.startsWith(as));
 
 /**
  * Everything the user has to do, as one pool: the spaces say with whom, "#" ([tags]) says about what. It is worked out
@@ -96,25 +99,61 @@ interface Words {
 export class Pool {
 	readonly spaces: Space[];
 	readonly projects: Project[];
-	readonly tasks: Task[];
 	private readonly firstName: string;
 	private readonly projectById: Map<ProjectId, Project>;
 	private readonly spaceById: Map<SpaceId, Space>;
-	private readonly byId: Map<TaskId, Task>;
 	private readonly keyByProject: Map<ProjectId, string>;
+	private tasksMade: Task[] | null;
+	private byIdMade: Map<TaskId, Task> | null = null;
+	private toDoMade: Task[] | null = null;
+	private doneMade: Task[] | null = null;
 	private tagsMade: PoolTag[] | null = null;
 	private tagByKey = new Map<string, PoolTag>();
-	private readonly wordsMade = new Map<TaskId, Words>();
+	/** The words of the names around a task: its space's, its project's, a person's. */
+	private readonly nameWords = new Map<string, string[]>();
 
-	constructor(spaces: Space[] = [], projects: Project[] = [], tasks: Task[] = [], firstName = '') {
+	/** [some]: only the tasks of a [whole] pool that pass ([only]). */
+	constructor(
+		spaces: Space[] = [],
+		projects: Project[] = [],
+		tasks: Task[] = [],
+		firstName = '',
+		private readonly some: { whole: Pool; passes: (t: Task) => boolean } | null = null
+	) {
+		const whole = some?.whole;
 		this.spaces = spaces;
 		this.projects = projects;
-		this.tasks = tasks;
+		this.tasksMade = whole ? null : tasks;
 		this.firstName = firstName;
-		this.projectById = new Map(projects.map((p) => [p.id, p]));
-		this.keyByProject = new Map(projects.map((p) => [p.id, tagKey(p.name)]));
-		this.spaceById = new Map(spaces.map((s) => [s.id, s]));
-		this.byId = new Map(tasks.map((t) => [t.id, t]));
+		this.projectById = whole?.projectById ?? new Map(projects.map((p) => [p.id, p]));
+		this.keyByProject = whole?.keyByProject ?? new Map(projects.map((p) => [p.id, tagKey(p.name)]));
+		this.spaceById = whole?.spaceById ?? new Map(spaces.map((s) => [s.id, s]));
+	}
+
+	/** The pool with only the tasks that pass: what it is asked for is all that is worked out. */
+	only(passes: (t: Task) => boolean): Pool {
+		return new Pool(this.spaces, this.projects, [], this.firstName, { whole: this, passes });
+	}
+
+	get tasks(): Task[] {
+		return (this.tasksMade ??= this.some!.whole.tasks.filter(this.some!.passes));
+	}
+
+	private get byId(): Map<TaskId, Task> {
+		if (!this.byIdMade) {
+			this.byIdMade = new Map();
+			for (const t of this.tasks) this.byIdMade.set(t.id, t);
+		}
+		return this.byIdMade;
+	}
+
+	/** What there is to do, by when it is: put in order once, however it is divided or narrowed after. */
+	private get toDo(): Task[] {
+		return (this.toDoMade ??= this.some ? this.some.whole.toDo.filter(this.some.passes) : inTime(this.tasks.filter((t) => !t.done)));
+	}
+
+	private get done(): Task[] {
+		return (this.doneMade ??= this.some ? this.some.whole.done.filter(this.some.passes) : this.tasks.filter((t) => t.done));
 	}
 
 	space(id: SpaceId | null): Space | null {
@@ -122,7 +161,9 @@ export class Pool {
 	}
 
 	task(id: TaskId | null): Task | null {
-		return (id && this.byId.get(id)) || null;
+		if (!this.some) return (id && this.byId.get(id)) || null;
+		const t = this.some.whole.task(id);
+		return t && this.some.passes(t) ? t : null;
 	}
 
 	project(id: ProjectId | null): Project | null {
@@ -192,12 +233,36 @@ export class Pool {
 
 	/** The tasks of [place] as its list shows them: a subtask is with its task, unless it has a day of its own. */
 	tasksIn(place: PoolPlace): Task[] {
-		return this.tasks.filter((t) => this.has(place, t) && this.onItsOwn(t, (parent) => this.has(place, parent)));
+		return this.listed(this.tasks, place);
+	}
+
+	/** Of them, what there is to do, by when it is. */
+	toDoIn(place: PoolPlace): Task[] {
+		return this.kept('to do', place, () => this.listed(this.toDo, place));
+	}
+
+	/** Of them, what is done. */
+	doneIn(place: PoolPlace): Task[] {
+		return this.kept('done', place, () => this.listed(this.done, place));
+	}
+
+	private readonly keptLists = new Map<string, Task[]>();
+
+	/** A list asked for by more than one (the sidebar's numbers, the page's, its sections) is made once. */
+	private kept(what: string, { space, tag }: PoolPlace, make: () => Task[]): Task[] {
+		const key = JSON.stringify([what, space, tag]);
+		let list = this.keptLists.get(key);
+		if (!list) this.keptLists.set(key, (list = make()));
+		return list;
+	}
+
+	private listed(tasks: Task[], place: PoolPlace): Task[] {
+		return tasks.filter((t) => this.has(place, t) && this.onItsOwn(t, (parent) => this.has(place, parent)));
 	}
 
 	/** [t] has a row of its own where [shown] says which tasks are: its parent isn't there, or is on another day. */
 	private onItsOwn(t: Task, shown: (t: Task) => boolean): boolean {
-		const parent = t.parentId && this.byId.get(t.parentId);
+		const parent = this.task(t.parentId);
 		if (!parent) return true;
 		const day = firstDay(t);
 		return !shown(parent) || (!t.done && day != null && day !== firstDay(parent));
@@ -238,14 +303,27 @@ export class Pool {
 		return having.length === 1 ? having[0].id : null;
 	}
 
-	private wordsFor(t: Task): Words {
-		const known = this.wordsMade.get(t.id);
-		if (known) return known;
-		const title = wordsOf(t.title);
-		const around = [this.spaceById.get(t.space)?.name ?? '', this.nameOf(t) ?? '', t.who === ME ? '' : t.who, t.desc];
-		const w = { title, all: [...title, ...around.flatMap(wordsOf)] };
-		this.wordsMade.set(t.id, w);
-		return w;
+	/** Reads the words of the tasks from [at] on for about [ms], so that looking for some doesn't wait for it; where it got to, or null when they are all read. */
+	readWords(at: number, ms: number): number | null {
+		const until = performance.now() + ms;
+		for (let i = at; i < this.tasks.length; i++) {
+			if (i % 50 === 0 && i > at && performance.now() > until) return i;
+			wordsFor(this.tasks[i]);
+		}
+		return null;
+	}
+
+	private named(name: string | null | undefined, as: string): boolean {
+		if (!name) return false;
+		let words = this.nameWords.get(name);
+		if (!words) this.nameWords.set(name, (words = wordsOf(name)));
+		return starts(words, as);
+	}
+
+	/** Whether a word of [t], or of the names around it, starts as [as]. */
+	private says(t: Task, as: string): boolean {
+		const w = wordsFor(t);
+		return starts(w.title, as) || starts(w.desc, as) || this.named(this.spaceById.get(t.space)?.name, as) || this.named(this.nameOf(t), as) || (t.who !== ME && this.named(t.who, as));
 	}
 
 	/** The tasks there are already like [line], first in [place], then anywhere, and the places called like it. */
@@ -259,12 +337,12 @@ export class Pool {
 			(name == null || this.keyOf(t)?.startsWith(name) === true) &&
 			(who == null || this.isFor(t, who)) &&
 			(day == null || (!t.done && firstDay(t) === day)) &&
-			(asked.length === 0 || asked.every((a) => this.wordsFor(t).all.some((w) => w.startsWith(a))));
+			(asked.length === 0 || asked.every((a) => this.says(t, a)));
 		const all = this.tasks.filter(hit);
 		const here = place.space == null && place.tag == null ? all : all.filter((t) => this.has(place, t));
 		const near = all.length === 0 && asked.length > 1 ? this.near(asked, name) : [];
 		const kind: FindingKind = here.length ? 'here' : all.length ? 'elsewhere' : near.length ? 'near' : 'nothing';
-		const missing = (t: Task) => asked.filter((a) => !this.wordsFor(t).title.some((w) => w.startsWith(a))).length;
+		const missing = (t: Task) => asked.filter((a) => !starts(wordsFor(t).title, a)).length;
 		const found = here.length ? here : all.length ? all : near;
 		const ranked = found.map((t) => ({ t, missing: missing(t) })).sort((a, b) => Number(a.t.done) - Number(b.t.done) || a.missing - b.missing);
 		const only = name == null && asked.length === 1 ? asked[0] : asked.length === 0 ? name : null;
@@ -286,10 +364,10 @@ export class Pool {
 	private near(asked: string[], name: string | null): Task[] {
 		const telling = [...new Set(asked.filter((w) => w.length > 3 || /^\d+$/.test(w)))];
 		if (telling.length === 0) return [];
-		const worth = new Map(telling.map((w) => [w, this.tasks.filter((t) => this.wordsFor(t).title.includes(w)).length <= FEW ? 4 : 2]));
+		const worth = new Map(telling.map((w) => [w, this.tasks.filter((t) => wordsFor(t).title.includes(w)).length <= FEW ? 4 : 2]));
 		return this.tasks
 			.map((t) => {
-				const title = this.wordsFor(t).title;
+				const title = wordsFor(t).title;
 				const score = telling.reduce((n, w) => n + (title.includes(w) ? worth.get(w)! : 0), 0);
 				return { t, score: score + (name != null && name === this.keyOf(t) ? 1 : 0) };
 			})

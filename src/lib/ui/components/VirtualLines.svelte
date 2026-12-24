@@ -16,7 +16,7 @@
 		oncontextmenu
 	}: {
 		lines: L[];
-		/** About how tall a line is, until it is drawn and measured. */
+		/** How tall a line is, or about, until it is drawn and measured: the nearer, the less there is to put right. */
 		size: (l: L) => number;
 		row: Snippet<[L]>;
 		/** In place of the lines, when there are none. */
@@ -29,27 +29,58 @@
 		oncontextmenu?: (e: MouseEvent) => void;
 	} = $props();
 
+	/** The lines drawn above and under those in sight, for the scroll to find them there. */
+	const AROUND = 10;
+	const FEW_AROUND = 1;
+
 	let scroller = $state<HTMLDivElement | null>(null);
+	/** The lines the virtualizer has: they change together, or its rows would be drawn twice, the first time with others' lines. */
+	let drawn = $state.raw<L[]>([]);
 	const virtualizer = createVirtualizer<HTMLDivElement, HTMLDivElement>({
 		count: 0,
 		getScrollElement: () => scroller,
-		estimateSize: () => 46,
-		overscan: 10,
+		estimateSize: () => 45,
+		overscan: FEW_AROUND,
 		initialOffset: untrack(() => start)
 	});
 	$effect(() => {
 		const [all, of] = [lines, size];
 		// asked for every row below one just measured: worked out once per list
-		const keys = all.map((l) => l.key);
-		const sizes = Float64Array.from(all, of);
+		const sizes = new Float64Array(all.length);
+		for (let i = 0; i < all.length; i++) sizes[i] = of(all[i]);
 		// setOptions updates the virtualizer's store: read without tracking it, or this effect would run again forever
-		untrack(() => $virtualizer.setOptions({ count: all.length, getItemKey: (i) => keys[i] ?? i, estimateSize: (i) => sizes[i] ?? 46 }));
+		untrack(() => {
+			// another list: what is in sight first, the rows around it once that is painted
+			const overscan = sameHere(all) ? AROUND : FEW_AROUND;
+			drawn = all;
+			$virtualizer.setOptions({ count: all.length, getItemKey: (i) => all[i]?.key ?? i, estimateSize: (i) => sizes[i] ?? 45, overscan });
+		});
+		const later = afterPaint(() => $virtualizer.options.overscan !== AROUND && $virtualizer.setOptions({ overscan: AROUND }));
+		return later;
 	});
+
+	/** Whether [all] has, about where they are, most of the lines drawn now. */
+	function sameHere(all: L[]): boolean {
+		const items = $virtualizer.getVirtualItems();
+		if (items.length === 0) return false;
+		const near = new Set(all.slice(Math.max(0, items[0].index - AROUND), items[items.length - 1].index + AROUND).map((l) => l.key));
+		return items.filter((i) => near.has(String(i.key))).length * 2 > items.length;
+	}
+
+	/** Does [what] after the next frame is painted; what it returns gives it up. */
+	function afterPaint(what: () => void): () => void {
+		let timer: ReturnType<typeof setTimeout> | undefined;
+		const frame = requestAnimationFrame(() => (timer = setTimeout(what)));
+		return () => {
+			cancelAnimationFrame(frame);
+			clearTimeout(timer);
+		};
+	}
 	$effect(() => {
 		const el = scroller;
 		if (el && untrack(() => start) > 0) void tick().then(() => el.scrollTo(0, untrack(() => start)));
 	});
-	// measured together after each batch of rows, so the page is laid out once (measureLater)
+	// measured together, before they are painted (measureLater)
 	const measure = measureLater((node) => $virtualizer.measureElement(node as HTMLDivElement));
 
 	/** Brings line [index] into sight. */
@@ -67,7 +98,7 @@
 	{#if lines.length === 0}{@render empty()}{/if}
 	<div class="sizer" {role} aria-label={label} tabindex="-1" style:height={`${$virtualizer.getTotalSize()}px`}>
 		{#each $virtualizer.getVirtualItems() as item (item.key)}
-			{@const l = lines[item.index]}
+			{@const l = drawn[item.index]}
 			{#if l}
 				<div class="item" data-index={item.index} use:measure style:transform={`translateY(${item.start}px)`}>{@render row(l)}</div>
 			{/if}

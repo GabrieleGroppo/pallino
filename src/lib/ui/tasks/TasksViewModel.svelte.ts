@@ -2,7 +2,7 @@ import type { AppContainer } from '$lib/app/AppContainer';
 import type { TaskId } from '$lib/data/ids';
 import { SAVED_TASK_FILTERS, savedTaskFilters } from '$lib/data/settings/SavedFilters';
 import type { Task } from '$lib/data/tasks/Task';
-import { Pool } from '$lib/logic/pool/Pool';
+import { EVERYWHERE, samePlace, type Pool } from '$lib/logic/pool/Pool';
 import { groupingsIn, isDone, readGrouping, sectionsIn, statsIn, type PoolSection, type TaskGrouping } from '$lib/logic/pool/sections';
 import { NO_TASK_FILTERS, anyTaskFilter, taskMatches, type TaskFilters } from '$lib/logic/tasks/TaskFilters';
 import { phone } from '$lib/ui/phone.svelte';
@@ -34,17 +34,21 @@ export class TasksViewModel {
 
 	/** The tasks that pass. */
 	private pool: Pool = $derived.by(() => {
-		const { pool, settings } = this.shell;
-		return this.filtering ? new Pool(pool.spaces, pool.projects, pool.tasks.filter((t) => this.passes(t)), settings.firstName) : pool;
+		const { pool, today, now } = this.shell;
+		const { filters } = this;
+		return this.filtering ? pool.only((t) => taskMatches(filters, t, today, now)) : pool;
 	});
-	here = $derived.by(() => statsIn(this.pool, this.shell.today, this.shell.place));
+	here = $derived.by(() => (this.filtering || !samePlace(this.shell.place, EVERYWHERE) ? statsIn(this.pool, this.shell.today, this.shell.place) : this.shell.stats));
 	private sections: PoolSection[] = $derived.by(() => sectionsIn(this.pool, this.shell.place, this.grouping, this.shell.today));
-	lines: TaskLine[] = $derived.by(() =>
-		this.sections.flatMap((section): TaskLine[] => [
-			{ kind: 'title', key: section.key, section },
-			...(isDone(section) && !this.doneShown ? [] : section.tasks.map((task): TaskLine => ({ kind: 'task', key: task.id, task, section })))
-		])
-	);
+	lines: TaskLine[] = $derived.by(() => {
+		const lines: TaskLine[] = [];
+		for (const section of this.sections) {
+			lines.push({ kind: 'title', key: section.key, section });
+			if (isDone(section) && !this.doneShown) continue;
+			for (const task of section.tasks) lines.push({ kind: 'task', key: task.id, task, section });
+		}
+		return lines;
+	});
 	columns: BoardColumn[] = $derived.by(() => taskBoard({ group: this.boardGroup, pool: this.pool, place: this.shell.place, today: this.shell.today, now: this.shell.now }));
 
 	constructor(

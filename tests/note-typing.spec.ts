@@ -18,8 +18,8 @@ test.describe('"/" in a note', () => {
 	test('lists the blocks, filters them, and makes the line the one chosen, in one step', async ({ page }) => {
 		await open(page);
 		await page.keyboard.type('/');
-		// a task first, as on the phone; nothing the phone hasn't
-		await expect(menu(page).getByRole('option')).toHaveText([/Task/, /Picture/, /Text/, /Heading 1/, /Heading 2/, /Heading 3/, /To-do list/, /Bulleted list/, /Numbered list/, /Code block/, /Quote/, /Line/]);
+		// as on the phone: the blocks, today's date, then what the page does
+		await expect(menu(page).getByRole('option')).toHaveText([/^Text/, /Heading 1/, /Heading 2/, /Heading 3/, /To-do list/, /Bulleted list/, /Numbered list/, /Code block/, /Quote/, /Line/, /Date/, /Task/, /Picture/]);
 		await page.keyboard.type('h2');
 		await expect(menu(page).getByRole('option')).toHaveText([/Heading 2/]);
 		await page.keyboard.press('Enter');
@@ -39,7 +39,7 @@ test.describe('"/" in a note', () => {
 		await open(page);
 		await page.keyboard.type('/');
 		await expect(menu(page)).toBeVisible();
-		for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowDown');
+		await page.keyboard.press('ArrowDown');
 		await page.keyboard.press('Enter');
 		await page.keyboard.type('One');
 		expect(await lines(page)).toEqual(['# One']);
@@ -60,6 +60,14 @@ test.describe('"/" in a note', () => {
 		await expect(menu(page)).toHaveCount(0);
 		await expect(page.locator('.cm-content')).toBeFocused();
 		expect((await lines(page))[0]).toBe('# One /');
+	});
+
+	test('writes the day it is', async ({ page }) => {
+		await open(page);
+		await page.keyboard.type('Said /oggi');
+		await expect(menu(page).getByRole('option')).toHaveText([/Date/]);
+		await page.keyboard.press('Enter');
+		await expect.poll(async () => (await lines(page))[0]).toMatch(/^Said \d{4}-\d\d-\d\d$/);
 	});
 
 	test('asks the page for a picture, and makes a task of the line, that stays', async ({ page }) => {

@@ -1100,11 +1100,6 @@ export function editableList(view: EditorView): NoteList | undefined {
 	return view.plugin(listPlugin)?.lists.find((list) => hasListTools(list) && list.items.some((item) => item.line === line));
 }
 
-/** Draws the parts again: their look changed. */
-export function redrawLive(view: EditorView) {
-	view.dispatch({ effects: redraw.of(null) });
-}
-
 const theme = EditorView.baseTheme({
 	// a heading stands apart by its size and the room above it, more than under it; at the top of the note none, and
 	// little under another heading. Padding only, never a margin (see the top)

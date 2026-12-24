@@ -52,8 +52,3 @@ export function suggestProjectIcon(name: string): ProjectIconKey | null {
 	}
 	return null;
 }
-
-/** Whether [key] is an icon this version knows (a backup from a later one can have others: they are kept, drawn as the folder). */
-export function knowsProjectIcon(key: string): key is ProjectIconKey {
-	return (PROJECT_ICONS as readonly string[]).includes(key);
-}

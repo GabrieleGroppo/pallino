@@ -1,11 +1,9 @@
-import type { Space } from '$lib/data/spaces/Space';
-import { ME, type NewTask, type Task } from '$lib/data/tasks/Task';
+import type { Task } from '$lib/data/tasks/Task';
 import { timeOf } from '$lib/logic/tasks/reminders';
-import { recurrenceLabel } from '$lib/logic/tasks/recurrence';
-import { prioLabel, prioMarks, projectSlug } from '$lib/logic/tasks/TaskLanguage';
+import { prioLabel } from '$lib/logic/tasks/TaskLanguage';
 import { clockLabel, dateLabel, mondayOf, partsOf, plusMonths, yearDateLabel, type LocalDate, type LocalTime } from '$lib/logic/time';
 import type { NoteWhen } from './noteWhen';
-import { firstDay, type PoolTarget } from './Pool';
+import { firstDay } from './order';
 import type { PoolSection, PoolStats, TaskGrouping } from './sections';
 import { timeWordFor } from './taskLine';
 

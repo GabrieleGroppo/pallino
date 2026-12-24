@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import Dialog from '$lib/ui/components/Dialog.svelte';
 	import Icon from '$lib/ui/components/Icon.svelte';
 	import { shell } from '$lib/ui/context';
@@ -19,6 +20,10 @@
 	const space = $derived(vm.pool.space(vm.place.space));
 	const tag = $derived(vm.pool.tag(vm.place.tag));
 	const here = $derived([space?.name, tag ? `#${tag.slug}` : null].filter(Boolean).join(' '));
+
+	$effect(() => {
+		if (open) return untrack(() => search.prepare());
+	});
 
 	function focusIn(node: HTMLInputElement) {
 		node.focus();

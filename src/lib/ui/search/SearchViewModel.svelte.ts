@@ -1,4 +1,5 @@
 import type { AppContainer } from '$lib/app/AppContainer';
+import { clockOf } from '$lib/logic/pool/labels';
 import { EVERYWHERE, type PoolPlace } from '$lib/logic/pool/Pool';
 import { PoolLine, tagKey } from '$lib/logic/pool/PoolLine';
 import type { ShellViewModel } from '$lib/ui/shell/ShellViewModel.svelte';
@@ -31,4 +32,18 @@ export class SearchViewModel {
 		private readonly app: AppContainer,
 		private readonly vm: ShellViewModel
 	) {}
+
+	/** What the first letter would wait for (reading a line for the first time, the words of every task), done a bit at a time as the search opens. */
+	prepare(): () => void {
+		const { pool, settings } = this.vm;
+		const steps = [() => void new PoolLine('a', this.app.clock.now(), settings.dayParts), () => void clockOf('1:00 PM')];
+		let at: number | null = 0;
+		let timer = setTimeout(function step() {
+			const first = steps.shift();
+			if (first) first();
+			else at = pool.readWords(at!, 6);
+			if (at != null) timer = setTimeout(step);
+		}, 60);
+		return () => clearTimeout(timer);
+	}
 }

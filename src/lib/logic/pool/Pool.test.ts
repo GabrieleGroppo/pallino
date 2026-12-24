@@ -212,6 +212,31 @@ describe('the list', () => {
 		expect(said(p, 'person')).toEqual(['@ 3', '@Marta 2', '@Luca 1']);
 	});
 
+	it('narrowed to some tasks is as a pool of those alone, however it is divided', () => {
+		// a day, an hour, a project, a person and a parent now and then, each at its own pace
+		const every = Array.from({ length: 400 }, (_, i) =>
+			task(`Task ${i}`, [uni, home, club][i % 3], {
+				day: i % 4 === 0 ? null : today + ((i * 7) % 60) - 9,
+				deadline: i % 5 === 0 ? today + ((i * 3) % 40) - 4 : null,
+				time: i % 6 === 0 ? `${1 + (i % 11)}:00 PM` : '',
+				prio: 1 + ((i * 5) % 4),
+				projectId: i % 7 === 0 ? null : [thesis, dinnerHome, dinner][i % 3].id,
+				who: i % 3 === 2 ? ['', 'Luca', 'Marta'][i % 4 % 3] : '',
+				done: i % 9 === 0
+			})
+		).map((t, i, all) => (i % 10 === 1 ? { ...t, parentId: all[i - 1].id } : t));
+		const whole = new Pool(spaces, projects, every, 'Ada');
+		const urgent = (t: Task) => t.prio <= 2;
+		for (const place of [EVERYWHERE, at({ space: uni }), at({ tag: 'charitydinner' }), at({ space: club, tag: 'charitydinner' })]) {
+			for (const by of TASK_GROUPINGS) {
+				const narrowed = sectionsIn(whole.only(urgent), place, by, today);
+				expect(narrowed).toEqual(sectionsIn(new Pool(spaces, projects, every.filter(urgent), 'Ada'), place, by, today));
+				expect(narrowed.flatMap((s) => titles(s.tasks)).sort()).toEqual(titles(whole.only(urgent).tasksIn(place)).sort());
+			}
+			expect(sectionsIn(whole, place, 'day', today)).toEqual(poolSections(whole.tasksIn(place), today));
+		}
+	});
+
 	it('is offered only what divides it', () => {
 		expect(groupingsIn(pool, EVERYWHERE)).toEqual(TASK_GROUPINGS);
 		// of one project there are no projects; a space of one's own has nobody else

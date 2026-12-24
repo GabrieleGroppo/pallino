@@ -1,18 +1,14 @@
 /* Port of logic/pool/Folded.kt. */
 
+// eslint-disable-next-line no-control-regex
+const NOT_PLAIN = /[^\u0000-\u007f]/g;
 const ACCENTS = /\p{Mn}+/gu;
 const NOT_WORD = /[^\p{L}\p{N}]+/u;
 const LETTER = /[\p{L}\p{N}]/u;
 
 /** [text] as it is looked for: no capitals, no accents. Letter for letter, so an index in it is one in [text]. */
 export function folded(text: string): string {
-	let out = '';
-	for (let i = 0; i < text.length; i++) {
-		const c = text[i];
-		if (c < '\u0080') out += c.toLowerCase();
-		else out += c.normalize('NFD').replace(ACCENTS, '').toLowerCase().charAt(0) || c;
-	}
-	return out;
+	return text.replace(NOT_PLAIN, (c) => c.normalize('NFD').replace(ACCENTS, '').toLowerCase().charAt(0) || c).toLowerCase();
 }
 
 /** The words of [text], [folded]. */

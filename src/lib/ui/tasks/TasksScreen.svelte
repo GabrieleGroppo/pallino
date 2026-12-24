@@ -92,7 +92,11 @@
 
 	// ---- the list, drawn only where it is seen ----
 	let drawn = $state<ReturnType<typeof VirtualLines<TaskLine>>>();
-	const ROW = $derived(phone.current ? 70 : 46);
+	/** How tall the lines are; on a phone, a task with something in small under it. */
+	const size = $derived.by(() => {
+		const [title, task] = phone.current ? [49, 71] : [53, 45];
+		return (l: TaskLine) => (l.kind === 'title' ? title : task);
+	});
 
 	// a task just added comes into sight, and shows where it went
 	let shown = $state<TaskId | null>(null);
@@ -351,7 +355,7 @@
 				oncontextmenu={onContextMenu}
 			/>
 		{:else}
-			<VirtualLines bind:this={drawn} lines={list.lines} size={(l) => (l.kind === 'title' ? 54 : ROW)} label="Tasks" role="listbox" {empty} oncontextmenu={onContextMenu}>
+			<VirtualLines bind:this={drawn} lines={list.lines} {size} label="Tasks" role="listbox" {empty} oncontextmenu={onContextMenu}>
 				{#snippet row(l)}
 					{#if l.kind === 'title'}
 						{@const label = sectionLabel(l.section, vm.today)}

@@ -19,10 +19,6 @@ export const DEFAULT_DAY_PARTS: DayParts = {
 	evening: timeOfDay(21)
 };
 
-export function dayPartAt(parts: DayParts, part: DayPart): LocalTime {
-	return part === 'Morning' ? parts.morning : part === 'Afternoon' ? parts.afternoon : parts.evening;
-}
-
 /** "10:00 16:00 21:00", as Android saves them ("dayParts"). */
 export function encodeDayParts(p: DayParts): string {
 	return [p.morning, p.afternoon, p.evening].map(isoTime).join(' ');

@@ -29,6 +29,11 @@
 	});
 
 	// another place, another list: from its top
+	/** How tall the lines are. */
+	const size = $derived.by(() => {
+		const [title, note] = phone.current ? [49, 64] : [53, 60];
+		return (l: { kind: 'title' | 'note' }) => (l.kind === 'title' ? title : note);
+	});
 	let drawn = $state<ReturnType<typeof VirtualLines>>();
 	let before = untrack(() => place);
 	$effect(() => {
@@ -118,7 +123,7 @@
 			<VirtualLines
 				bind:this={drawn}
 				lines={list.lines}
-				size={(l) => (l.kind === 'title' ? 54 : 62)}
+				{size}
 				label="Notes"
 				role="list"
 				start={list.scroll}

@@ -60,16 +60,6 @@ export function plusMonths(day: LocalDate, n: number): LocalDate {
 	return dateOf(y, m, Math.min(dayOfMonth, lengthOfMonth(y, m)));
 }
 
-export function plusYears(day: LocalDate, n: number): LocalDate {
-	return plusMonths(day, n * 12);
-}
-
-/** [day] moved to day [dayOfMonth] of its month, or the last one if the month is shorter. */
-export function withDayOfMonth(day: LocalDate, dayOfMonth: number): LocalDate {
-	const { year, month } = partsOf(day);
-	return dateOf(year, month, Math.min(dayOfMonth, lengthOfMonth(year, month)));
-}
-
 /** "2026-11-04", as java.time writes a LocalDate. */
 export function isoDate(day: LocalDate): string {
 	const { year, month, dayOfMonth } = partsOf(day);

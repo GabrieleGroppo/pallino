@@ -78,9 +78,10 @@ export class NoteWriting {
 		this.o.editor()?.replace(at.from, at.to, noteDate(c, this.o.app.clock.now()));
 	};
 
-	/** What "/" offers after the blocks: the page's own [first], and a picture (its [picker]). */
-	slash = (picker: () => void, first: SlashAction[] = []): SlashAction[] => [
-		...first,
+	/** What "/" offers after the blocks: today's date, the page's [own], and a picture (its [picker]). */
+	slash = (picker: () => void, own: SlashAction[] = []): SlashAction[] => [
+		{ label: 'Date', icon: 'calendar', hint: '@date', names: 'today data oggi', insert: () => noteDate('date', this.o.app.clock.now()) },
+		...own,
 		{ label: 'Picture', icon: 'image', names: 'image photo immagine foto', act: picker }
 	];
 
