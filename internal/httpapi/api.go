@@ -88,6 +88,7 @@ func NewWithOptions(store Store, logger *slog.Logger, options Options) http.Hand
 	a.capabilityRoutes(mux)
 	a.keyRoutes(mux)
 	a.agentRoutes(mux)
+	a.mcpRoutes(mux)
 	a.openapiRoutes(mux)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
