@@ -55,7 +55,7 @@ class PoolNotesViewModelTest {
         assertEquals(listOf("n1", "n2", "n3", "before"), ids(state.notes))
         assertEquals(listOf(0L, 1L, 40L, null), state.notes.map { n -> n.day?.let { ChronoUnit.DAYS.between(it, state.today) } })
         assertEquals(1 to 2, state.notes[1].todos)
-        assertEquals(listOf("Thesis"), state.notes[0].names)
+        assertEquals("Thesis", state.notes[0].project)
         on(PoolNotesAction.Narrowed(s.uni.id, setOf(s.thesis.id)))
         assertEquals(2, state.count)
     }
@@ -97,13 +97,17 @@ class PoolNotesViewModelTest {
         assertEquals(PoolFinding.Kind.Here to listOf("form"), state.kind to ids(state.found))
     }
 
-    @Test fun aNoteIsInEveryProjectItsTagsCallUp() = runTest {
-        s.notes.notes.value += Note(NoteId("both"), s.home.id, "Shelves", "For the #books room.", tags = listOf("books"), projectId = s.house.id)
+    /** The other project one was put in before 0.32 says nothing; a tag calls one up only for a note in none. */
+    @Test fun aNoteIsInOneProject() = runTest {
+        s.notes.notes.value = listOf(
+            Note(NoteId("both"), s.home.id, "Shelves", "For the #books room.", tags = listOf("books"), projectId = s.house.id),
+            Note(NoteId("called"), s.home.id, "Novels", "To read #books", tags = listOf("books")),
+        )
         open()
-        assertEquals(listOf("house", "books"), state.notes.single { it.id == NoteId("both") }.names)
-        listOf(s.house, s.books).forEach { p ->
+        assertEquals(mapOf("both" to "house", "called" to "books"), state.notes.associate { it.id.value to it.project })
+        listOf(s.house to "both", s.books to "called").forEach { (p, note) ->
             on(PoolNotesAction.Narrowed(null, setOf(p.id)))
-            assertEquals(listOf("both"), ids(state.notes))
+            assertEquals(listOf(note), ids(state.notes))
         }
     }
 

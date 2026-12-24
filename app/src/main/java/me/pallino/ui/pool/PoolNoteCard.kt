@@ -55,9 +55,9 @@ internal fun PoolNoteCard(n: PoolNoteUi, space: Space, today: LocalDate, onOpen:
     )
     n.blocks.forEach { CardBlock(it) }
     Row(Modifier.padding(top = 5.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        SpaceMark(space, 13.dp, if (n.names.isEmpty()) Modifier else Modifier.semantics { contentDescription = space.name })
+        SpaceMark(space, 13.dp, if (n.project == null) Modifier else Modifier.semantics { contentDescription = space.name })
         Text(
-            if (n.names.isEmpty()) space.name else n.names.joinToString(" ") { "#$it" }, color = space.ink, fontSize = 13.sp, lineHeight = 18.sp, fontWeight = FontWeight.Medium,
+            n.project?.let { "#$it" } ?: space.name, color = space.ink, fontSize = 13.sp, lineHeight = 18.sp, fontWeight = FontWeight.Medium,
             maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
         )
         n.day?.let { Text(writtenOn(it, today), color = Ink.Muted, fontSize = 13.sp, lineHeight = 18.sp, maxLines = 1) }

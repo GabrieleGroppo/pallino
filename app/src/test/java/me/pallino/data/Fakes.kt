@@ -112,6 +112,12 @@ class FakeNoteRepository(notes: List<Note> = emptyList()) : NoteRepository {
         change(note.id) { now -> me.pallino.logic.notes.titleFollowingText(now, if (from == null) note else me.pallino.logic.notes.joinedNote(from, note, now)) }
         return getNote(note.id)
     }
+    /** Its tasks are another fake's: they stay. */
+    override suspend fun moveToSpace(id: NoteId, space: SpaceId): List<Task>? {
+        if (getNote(id)?.takeIf { it.space != space } == null) return null
+        change(id) { it.copy(space = space, projectId = null) }
+        return emptyList()
+    }
     override suspend fun commit(id: NoteId) = Unit
     override suspend fun archive(id: NoteId, archived: Boolean) = change(id) { it.copy(archived = archived && !it.isTemplate) }
     override suspend fun delete(id: NoteId): Long? = notes.value.firstOrNull { it.id == id }?.let { notes.value -= it; 1L }

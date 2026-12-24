@@ -666,6 +666,31 @@ class CloudServerSyncTest {
         assertEquals(SyncCheck.UpToDate, b.sync.check())
     }
 
+    /** The account takes a link off a task that isn't in its note's space: moved together, note and task stay linked. */
+    @Test fun aNoteMovedToAnotherSpaceKeepsItsTasksOnBothPhones() = runBlocking {
+        assumeTasks()
+        val (there, note) = a.data.edit {
+            val shop = addSpace("Shop", 2)
+            shop to addNote(me.pallino.data.Note(me.pallino.data.NoteId.new(), spaces.first().id, "Shelves", "Measure the wall"))
+        }
+        val task = a.data.edit { addTask(me.pallino.data.Task(me.pallino.data.TaskId.new(), spaces.first().id, "Buy the brackets", noteId = note.id)) }
+        a.data.edit { addSubtask(task.id, me.pallino.data.Task(me.pallino.data.TaskId.new(), spaces.first().id, "Find the shop")) }
+        assertEquals(SyncSpacesResult.Synced, a.sync.sync())
+        assertEquals(SyncSpacesResult.Synced, b.sync.sync())
+        assertEquals(2, a.data.edit { moveNote(note.id, there) }!!.size)
+        assertTrue(a.settle() >= 1)
+        assertTrue(b.settle() >= 1)
+        listOf(a, b).forEach { phone ->
+            phone.data.edit {
+                val shop = spaces.first { it.name == "Shop" }.id
+                assertEquals(shop, note(note.id)!!.space)
+                assertEquals(shop to note.id, tasks.first { it.id == task.id }.let { it.space to it.noteId })
+                assertEquals(shop to task.id, tasks.first { it.title == "Find the shop" }.let { it.space to it.parentId })
+            }
+            assertEquals(SyncCheck.UpToDate, phone.sync.check())
+        }
+    }
+
     @Test fun aTaskCompletedOfflineArrivesAndADeletionGoesToTheOthersTrash() = runBlocking {
         assumeTasks()
         val t = a.data.edit { addTask(me.pallino.data.Task(me.pallino.data.TaskId.new(), spaces.first().id, "Water the plants")) }

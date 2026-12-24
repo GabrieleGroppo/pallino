@@ -19,7 +19,7 @@ import me.pallino.data.settings.SettingsRepository
 import me.pallino.data.time.TodayRepository
 import me.pallino.logic.NoteFilters
 import me.pallino.logic.notes.lastWrittenFirst
-import me.pallino.logic.notes.projectsOfNote
+import me.pallino.logic.notes.projectOfNote
 import me.pallino.logic.pool.PoolFinding
 import me.pallino.logic.pool.placeOf
 import me.pallino.logic.pool.wordsOf
@@ -91,7 +91,7 @@ class PoolNotesViewModel(
     private data class Chosen(val filters: NoteFilters, val saved: List<SavedNoteFilter>)
     private val chosen = combine(filters, settings.observeSavedNoteFilters().map { it.all }.distinctUntilChanged(), ::Chosen)
 
-    private class Listed(val header: NoteHeader, val row: PoolNoteUi, val projects: Set<ProjectId>) {
+    private class Listed(val header: NoteHeader, val row: PoolNoteUi, val project: ProjectId?) {
         val putAway: Boolean get() = header.archived || header.isTemplate
     }
 
@@ -103,8 +103,8 @@ class PoolNotesViewModel(
 
     private val listed = combine(notes.observeNoteHeaders(), projects.observeProjects(), today.observeToday()) { all, p, day ->
         day to all.map { n ->
-            val own = projectsOfNote(n.space, n.projectId, n.tags, p)
-            Listed(n, poolNoteUi(n, own, zone), own.mapTo(mutableSetOf()) { it.id })
+            val own = projectOfNote(n.space, n.projectId, n.tags, p)
+            Listed(n, poolNoteUi(n, own, zone), own?.id)
         }
     }
 
@@ -114,21 +114,21 @@ class PoolNotesViewModel(
     }
 
     val uiState: StateFlow<PoolNotesUiState> = combine(listed, narrowed, lookedFor, texts, chosen) { (day, all), at, asked, texts, only ->
-        val there = all.filter { n -> (at.space == null || n.header.space == at.space) && (at.projects == null || n.projects.any(at.projects::contains)) }
+        val there = all.filter { n -> (at.space == null || n.header.space == at.space) && (at.projects == null || n.project in at.projects) }
         if (asked != null) return@combine find(asked, there, all, texts::get, day)
         val here = there.filterNot { it.putAway }
         val shown = here.filter { only.filters.matches(it.header) }
         val rows = shown.associate { it.header.id to it.row }
         PoolNotesUiState(
             isLoading = false, notes = shown.map { it.header }.lastWrittenFirst().map { rows.getValue(it.id) }, today = day,
-            filters = only.filters, savedFilters = only.saved, projects = here.flatMapTo(mutableSetOf()) { it.projects },
+            filters = only.filters, savedFilters = only.saved, projects = here.mapNotNullTo(mutableSetOf()) { it.project },
         )
     }.flowOn(dispatcher).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PoolNotesUiState())
 
     /** The notes with all the words, where one is or, with none there, anywhere; the ones with them in their first line first. */
     private fun find(asked: PoolNotesAction.LookedFor, here: List<Listed>, all: List<Listed>, textOf: (NoteId) -> Text?, today: LocalDate): PoolNotesUiState {
         fun has(n: Listed): Boolean {
-            if (asked.projects != null && n.projects.none(asked.projects::contains)) return false
+            if (asked.projects != null && n.project !in asked.projects) return false
             if (asked.words.isEmpty()) return !n.putAway
             // while the texts are being read, what the list has of them
             val words = textOf(n.header.id)?.words ?: wordsOf(n.header.title + "\n" + n.header.preview)

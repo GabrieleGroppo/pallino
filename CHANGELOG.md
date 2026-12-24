@@ -18,6 +18,11 @@ Tests, docs, refactors and CI get no line.
 
 ## [Unreleased]
 
+### Added
+
+- The top of a note moves it to another space or project. Its linked tasks go with it to the new space, and Undo brings
+  everything back.
+
 ### Changed
 
 - Writing in a long note is quicker: a key no longer reads the styles of all its lines again.
@@ -25,7 +30,8 @@ Tests, docs, refactors and CI get no line.
 - Undo in a note goes past the steps that changed nothing.
 - With nothing to do, Tasks shows Pallino in an empty desert. The examples to tap are gone.
 - Notes are cards in two columns, each with the start of its text, its project and the day it was written. The page is
-  called Notes, and the projects over it have the colour of their space.
+  called Notes, and the projects over it have the colour of their space. Your picture is over the tasks only.
+- A note is in one project, as a task is. One that was in more stays in the first.
 
 ### Fixed
 

@@ -44,7 +44,8 @@ function slowDatabase() {
 			observeEdits: () => edits,
 			update: (n: Note) => new Promise<Note>((resolve, reject) => saves.push({ note: n, done: () => ((saved = n), resolve(n)), joined: (body) => resolve({ ...n, body }), fail: () => reject(new Error('disk full')) })),
 			commit: async () => {},
-			delete: async () => (gone.push('deleted'), 7)
+			delete: async () => (gone.push('deleted'), 7),
+			moveToSpace: async (_: NoteId, space: SpaceId) => (gone.push(`moved to ${space}`), [{ id: 't0', noteId: ID }, { id: 't1', noteId: null }])
 		},
 		spaces: { observeSpaces: () => new StateFlow([]) },
 		projects: {
@@ -58,6 +59,7 @@ function slowDatabase() {
 		},
 		tasks: {
 			observeNoteTasks: () => tasks,
+			restore: async (before: Task[]) => void gone.push(`restored ${before.length}`),
 			add: async (t: Task) => {
 				const made = { ...t, id: `t${tasks.value.length}` as TaskId };
 				tasks.value = [...tasks.value, made];
@@ -246,6 +248,27 @@ describe('a note being written, with a database that takes its time', () => {
 		expect(await vm.addLinkedTask('buy stamps tomorrow !!')).toBe(true);
 		expect(db.tasks.value[0]).toMatchObject({ title: 'Buy stamps', noteId: ID, source: '', day: TODAY + 1 });
 		expect(await vm.addLinkedTask('Buy stamps')).toBe(false);
+	});
+
+	it('goes to another space with its tasks, and back', async () => {
+		db.note.value = { ...NOTE, projectId: 'p0' as ProjectId };
+		await settle();
+		vm.setBody('Book the slot today.');
+		const going = vm.setSpace('s2' as SpaceId);
+		await settle();
+		// what was being written is saved first
+		expect(db.saves[0].note.body).toBe('Book the slot today.');
+		db.saves[0].done();
+		const moved = await going;
+		expect(moved?.tasks).toBe(1);
+		expect(db.gone).toEqual(['moved to s2']);
+		db.note.value = { ...NOTE, body: 'Book the slot today.', space: 's2' as SpaceId, projectId: null };
+		const back = moved!.undo();
+		await settle();
+		expect(db.saves[1].note).toMatchObject({ space: NOTE.space, projectId: 'p0', body: 'Book the slot today.' });
+		db.saves[1].done();
+		await back;
+		expect(db.gone).toEqual(['moved to s2', 'restored 2']);
 	});
 
 	it('is in one project at a time, or in none', async () => {

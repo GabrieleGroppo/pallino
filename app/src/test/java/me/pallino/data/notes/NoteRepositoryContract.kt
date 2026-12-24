@@ -3,6 +3,9 @@ package me.pallino.data.notes
 import me.pallino.data.FakeNoteRepository
 import me.pallino.data.Note
 import me.pallino.data.NoteId
+import me.pallino.data.TaskId
+import me.pallino.data.Task
+import me.pallino.data.SpaceId
 import me.pallino.data.TestData
 import me.pallino.data.sid
 import me.pallino.logic.notes.heavyMath
@@ -72,6 +75,38 @@ abstract class NoteRepositoryContract {
 @Config(sdk = [35])
 class RoomNoteRepositoryTest : NoteRepositoryContract() {
     override fun repository() = TestData().container.notes
+
+    /** A link holds within one space, on Pallino Cloud too: the tasks of a note go where it goes. */
+    @Test fun aNoteGoesToAnotherSpaceWithItsTasks() = runBlocking {
+        val data = TestData()
+        val here = data.store.spaces.first().id
+        val there = data.store.addSpace("Shop", 2)
+        val project = data.store.addProject(here, "Trip")
+        val notes = data.container.notes
+        val note = notes.add(Note(NoteId(""), here, "Bags", "For the trip", projectId = project.id))
+        fun task(title: String, space: SpaceId = here, of: NoteId? = null, parent: TaskId? = null) = data.store.addTask(Task(TaskId.new(), space, title, projectId = project.id.takeIf { space == here }, noteId = of, parentId = parent))
+        val pack = task("Pack", of = note.id)
+        val socks = task("Socks", parent = pack.id)
+        val other = task("Tickets")
+        val seat = task("Choose the seats", of = note.id, parent = other.id)
+        val elsewhere = task("Ask Anna", there, note.id)
+
+        val moved = notes.moveToSpace(note.id, there)!!
+        assertEquals(setOf(pack.id, socks.id, seat.id), moved.map { it.id }.toSet())
+        assertEquals(there to null, notes.getNote(note.id)!!.let { it.space to it.projectId })
+        val now = data.container.tasks.getTasks().associateBy { it.id }
+        fun at(id: TaskId) = now.getValue(id).let { listOf(it.space, it.projectId, it.noteId, it.parentId) }
+        assertEquals(listOf(there, null, note.id, null), at(pack.id))
+        assertEquals(listOf(there, null, null, pack.id), at(socks.id))
+        assertEquals(listOf(there, null, note.id, null), at(seat.id))
+        assertEquals(listOf(here, project.id, null, null), at(other.id))
+        assertEquals(listOf(there, null, note.id, null), at(elsewhere.id))
+        assertNull(notes.moveToSpace(note.id, there))
+        assertNull(notes.moveToSpace(note.id, SpaceId("none")))
+        // as they were
+        data.container.tasks.restore(moved)
+        assertEquals(moved.toSet(), data.container.tasks.getTasks().filter { it.id in moved.map { m -> m.id } }.toSet())
+    }
 }
 
 @RunWith(RobolectricTestRunner::class)

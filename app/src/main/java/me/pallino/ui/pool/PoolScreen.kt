@@ -130,8 +130,8 @@ fun PoolRoute(
         }
     }
     val spoken by viewModel.spoken.collectAsStateWithLifecycle()
-    PoolScreen(state, spoken, notes, viewModel.draft, toaster, pages, addNow, onWriting, viewModel::onAction, onOpenTask, onGo, onFocus, timeline, onOpenNote, onNewNote) { onUser ->
-        PoolNotesRoute(notesModel, notes, state, pages.notes, onUser, onOpenNote, pages::toTasks, viewModel::onAction)
+    PoolScreen(state, spoken, notes, viewModel.draft, toaster, pages, addNow, onWriting, viewModel::onAction, onOpenTask, onGo, onFocus, timeline, onOpenNote, onNewNote) {
+        PoolNotesRoute(notesModel, notes, state, pages.notes, onOpenNote, pages::toTasks, viewModel::onAction)
     }
 }
 
@@ -144,7 +144,7 @@ fun PoolRoute(
 fun PoolScreen(
     state: PoolUiState, spoken: Spoken?, notesFound: PoolNotesUiState, draft: PoolDraft, toaster: Toaster, pages: PoolPages, addNow: Boolean, onWriting: () -> Unit, onAction: (PoolAction) -> Unit,
     onOpenTask: (TaskId) -> Unit, onGo: (UserPlace) -> Unit, onFocus: () -> Unit, timeline: @Composable (PoolBeside) -> Unit,
-    onOpenNote: (NoteId) -> Unit, onNewNote: () -> Unit, notes: @Composable (onUser: () -> Unit) -> Unit,
+    onOpenNote: (NoteId) -> Unit, onNewNote: () -> Unit, notes: @Composable () -> Unit,
 ) {
     val today = LocalToday.current
     val hours24 = DateFormat.is24HourFormat(LocalContext.current)
@@ -215,7 +215,7 @@ fun PoolScreen(
                 PoolPages.TIMELINE -> Box(Modifier.leaving { line }) {
                     timeline(PoolBeside(state.place.space, state.tag?.projects?.mapTo(mutableSetOf()) { it.id }) { state.tag?.let { TagChip(it, state, onAction) } })
                 }
-                PoolPages.NOTES -> Box(Modifier.leaving { line }) { notes(onUser) }
+                PoolPages.NOTES -> Box(Modifier.leaving { line }) { notes() }
                 // another space is the same page with other tasks: nothing moves
                 else -> if (!state.isLoading) AnimatedContent(
                     state, Modifier.leaving { line }, contentKey = { it.place.space }, label = "space",
@@ -330,10 +330,10 @@ private fun railStops(state: PoolUiState, ahead: Int): List<RailStop> {
     return state.sections.map { s -> RailStop(s.label(state.today), row, 1 + shownRows(s, state)).also { row += it.rows } }
 }
 
-/** The [page] one is on, where ([title], in the space's colours when it is one) and how much there is ([said]); at the right the user, where their page is. */
+/** The [page] one is on, where ([title], in the space's colours when it is one) and how much there is ([said]); at the right the user, where their page is, on the page that has them. */
 @Composable
-internal fun Top(page: Int, state: PoolUiState, title: String, said: String, modifier: Modifier, onUser: () -> Unit) = Row(
-    modifier.fillMaxWidth().padding(start = 24.dp, end = 10.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
+internal fun Top(page: Int, state: PoolUiState, title: String, said: String, modifier: Modifier, onUser: (() -> Unit)? = null) = Row(
+    modifier.fillMaxWidth().padding(start = 24.dp, end = 10.dp, top = 8.dp).heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
 ) {
     PageMark(page, tint = state.space?.ink ?: Ink.Text)
     Column(Modifier.weight(1f)) {
@@ -346,7 +346,7 @@ internal fun Top(page: Int, state: PoolUiState, title: String, said: String, mod
         }
         if (said.isNotEmpty()) Text(said, color = Ink.Muted, fontSize = 14.sp, lineHeight = 18.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
-    ProfileButton(state.initials, onUser, action = "Open")
+    if (onUser != null) ProfileButton(state.initials, onUser, action = "Open")
 }
 
 /** The name of the space chosen, or today. */

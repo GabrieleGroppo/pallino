@@ -1,5 +1,5 @@
 import type { Flow } from '$lib/data/Flow';
-import type { NoteId, TaskId } from '$lib/data/ids';
+import type { NoteId, SpaceId, TaskId } from '$lib/data/ids';
 import type { NewTask, Task, TaskCount } from './Task';
 
 /**
@@ -22,6 +22,11 @@ export interface TaskRepository {
 	update(task: Task): Promise<void>;
 	/** Ticks a task (a habit moves to its next date instead), or unticks it. */
 	toggle(id: TaskId): Promise<void>;
+	/**
+	 * The tasks linked to [note] that are in space [from] go to [to] with their subtasks, out of their projects: a link
+	 * holds within one space. Returns them as they were, to put back with [restore].
+	 */
+	moveWithNote(note: NoteId, from: SpaceId, to: SpaceId): Promise<Task[]>;
 	/** Ticks a task and everything below it. */
 	completeTree(id: TaskId): Promise<void>;
 	/** Puts tasks back as they were before a completion, in one write. */

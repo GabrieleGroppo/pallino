@@ -11,7 +11,9 @@ import me.pallino.data.spaces.MAX_PEOPLE
 import me.pallino.data.ai.LocalModel
 import me.pallino.data.ai.AiMode
 import me.pallino.data.ai.CloudAi
+import me.pallino.logic.notes.NotePlaces
 import me.pallino.logic.notes.callsUp
+import me.pallino.logic.notes.outOfProjects
 import me.pallino.logic.notes.withProjectRenamed
 import me.pallino.logic.projects.ProjectIconKeys
 import me.pallino.logic.noteProjectToken
@@ -1108,6 +1110,28 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
         }
         // in a list that keeps them there (done-last), a ticked item goes to the bottom
         updateNote(n.copy(body = tickedTodo(n.body, line)))
+    }
+
+    /**
+     * Moves a note to [space], out of its project, with the tasks linked to it that were in its space and their subtasks:
+     * Pallino Cloud keeps a link only within a space. A subtask of a task that stays is a task of its own there. Returns
+     * the tasks moved, as they were; null when there is nothing to move.
+     */
+    fun moveNote(id: NoteId, space: SpaceId): List<Task>? {
+        val n = note(id) ?: return null
+        if (n.space == space || spaceOf(space) == null) return null
+        val places = outOfProjects(NotePlaces(n.projectId, n.tags, n.body), projects.filter { it.space == n.space })
+        updateNote(n.copy(space = space, projectId = null, tags = places.tags))
+        val beside = tasks.filter { it.space == n.space }
+        val linked = beside.filter { it.noteId == id }.map { it.id }.toSet()
+        val moved = beside.filter { it.id in linked || it.parentId in linked }
+        if (moved.isEmpty()) return moved
+        val going = moved.map { it.id }.toSet()
+        tasks.forEachIndexed { i, t ->
+            if (t.id in going) tasks[i] = fit(knowWho(t.copy(space = space, projectId = null, parentId = t.parentId?.takeIf { it in going })))
+        }
+        saveTasks()
+        return moved
     }
 
     /** Saves a change to a note; a title taken from its text, left as it was, is taken from the new text ([titleFollowingText]). */

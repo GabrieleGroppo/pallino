@@ -20,8 +20,8 @@ data class PoolNoteUi(
     /** The row's: its first line and what follows on one line, Markdown both. */
     val title: String,
     val text: String,
-    /** Its projects, as they are called after "#". */
-    val names: List<String>,
+    /** Its project, as it is called after "#"; null when it is in none. */
+    val project: String?,
     /** Its to-dos done and all of them, if it has some. */
     val todos: Pair<Int, Int>?,
     /** The card's: what it is called, Markdown (empty when it starts with a list and was given no name), and the [blocks] after it. */
@@ -31,13 +31,13 @@ data class PoolNoteUi(
     val day: LocalDate?,
 )
 
-/** [n] in [projects], as it is where the time is that of [zone]. */
-internal fun poolNoteUi(n: NoteHeader, projects: List<Project>, zone: ZoneId): PoolNoteUi {
+/** [n] in [project], as it is where the time is that of [zone]. */
+internal fun poolNoteUi(n: NoteHeader, project: Project?, zone: ZoneId): PoolNoteUi {
     val blocks = cardBlocks(n.preview, titleLine = null)
     val (first, rest) = rowLines(blocks)
     val (head, after) = cardOf(n, blocks.filter { it.kind == BlockKind.Image || (it.kind != BlockKind.Rule && it.text.isNotBlank()) })
     return PoolNoteUi(
-        n.id, n.space, first.ifBlank { n.title }.ifBlank { "Untitled" }, rest, projects.map { projectSlug(it.name) },
+        n.id, n.space, first.ifBlank { n.title }.ifBlank { "Untitled" }, rest, project?.let { projectSlug(it.name) },
         (n.todoDone to n.todoTotal).takeIf { n.todoTotal > 0 },
         head, after, (n.updatedAt ?: n.createdAt)?.atZone(zone)?.toLocalDate(),
     )

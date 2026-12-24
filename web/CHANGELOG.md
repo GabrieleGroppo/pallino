@@ -31,7 +31,7 @@
 - La board parte dal centro e si allarga con le colonne; la testata resta dov’è nella lista.
 - Senza niente da fare, *Tasks* mostra Pallino in un deserto vuoto; le task d’esempio non ci sono più.
 - *Filters* ha l’aspetto di Add, e in Add il progetto ha l’icona **#**.
-- Una nota sta in un solo progetto, come una task: in alto si leggono lo spazio e il progetto, e un clic lo cambia. Una nota che ne aveva di più mostra il primo; i suoi `#tag` restano nel testo.
+- Una nota sta in un solo progetto, come una task: in alto si leggono lo spazio e il progetto, e un clic cambia l’uno o l’altro. In un altro spazio la nota porta con sé le task collegate, e *Undo* rimette tutto com’era. Una nota che ne aveva di più mostra il primo; i suoi `#tag` restano nel testo.
 - Tolto il diario: niente nota di oggi né filtro *Diary*. Le note chiamate con una data restano, con quel nome.
 - Il riferimento è l’app Android di oggi (`dev`, `d819a13`), disposta per il computer. La versione di prima, con il Markdown ricco, resta al tag `markino-base`: da lì parte **Markino**, l’app per le note.
 - Il titolo di una nota è la sua prima riga, finché non le dai un altro nome.

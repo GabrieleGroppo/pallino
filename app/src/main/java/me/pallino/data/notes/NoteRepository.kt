@@ -2,6 +2,7 @@ package me.pallino.data.notes
 
 import me.pallino.data.Note
 import me.pallino.data.NoteId
+import me.pallino.data.Task
 import me.pallino.data.NoteType
 import me.pallino.data.ProjectId
 import me.pallino.data.SpaceId
@@ -62,6 +63,12 @@ interface NoteRepository {
      * without it the note is [note].
      */
     suspend fun update(note: Note, from: Note? = null): Note?
+
+    /**
+     * Moves a note to [space], out of its project. The tasks linked to it that were in its space go with it, with their
+     * subtasks: a link holds within one space. Returns them as they were, or null when there is nothing to move.
+     */
+    suspend fun moveToSpace(id: NoteId, space: SpaceId): List<Task>?
 
     /** Settles a note after editing: the #tags written become its tags and stay in the text, an &project its project. */
     suspend fun commit(id: NoteId)

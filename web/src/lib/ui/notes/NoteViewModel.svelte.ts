@@ -1,6 +1,6 @@
 import type { AppContainer } from '$lib/app/AppContainer';
 import { first } from '$lib/data/Flow';
-import type { NoteId, ProjectId } from '$lib/data/ids';
+import type { NoteId, ProjectId, SpaceId } from '$lib/data/ids';
 import type { Note } from '$lib/data/notes/Note';
 import { capTags, type Task } from '$lib/data/tasks/Task';
 import { noteExport, noteFileName } from '$lib/data/transfer/NoteFiles';
@@ -220,6 +220,25 @@ export class NoteViewModel {
 			const chosen = here.find((p) => p.id === project);
 			if (project != null && !chosen) return;
 			await this.app.notes.update({ ...n, ...(chosen ? inProject(n, chosen, here) : inNoProject(n, here)) }, n);
+		});
+	}
+
+	/**
+	 * Moves the note to [space], out of its project, with the tasks linked to it. How many went with it (their
+	 * subtasks apart), and what puts all of it back; null when it didn't move.
+	 */
+	setSpace(space: SpaceId): Promise<{ tasks: number; undo: () => Promise<void> } | null> {
+		return this.inTurn(async () => {
+			const n = await this.settled();
+			const moved = n && (await this.app.notes.moveToSpace(n.id, space));
+			if (!moved) return null;
+			const undo = async () => {
+				const now = await first(this.app.notes.observeNote(this.id));
+				if (now?.space !== space) return;
+				await this.app.notes.update({ ...now, space: n.space, projectId: n.projectId, tags: [...new Set([...n.tags, ...now.tags])] }, now);
+				if (moved.length > 0) await this.app.tasks.restore(moved);
+			};
+			return { tasks: moved.filter((t) => t.noteId === n.id).length, undo: () => this.inTurn(undo) };
 		});
 	}
 

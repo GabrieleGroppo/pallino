@@ -57,7 +57,7 @@ le note) sulla stessa riga in basso. Viene dai punti 1, 2, 3, 6 e 7 di *Finding 
 - **A destra** (il dito verso sinistra) ci sono le note, a schede su due colonne (di più dove c'è posto), l'ultima scritta
   per prima. Una scheda ha come si chiama la nota, i suoi primi blocchi e, in fondo, la forma dello spazio con il
   `#progetto` (o il nome dello spazio) e il giorno, corto: *Today*, *Tue*, *18 Dec*. Si chiama con il nome che le è stato
-  dato o, senza, con la sua prima riga; se comincia con una lista, la lista basta. In alto c'è *Notes*, o lo spazio scelto.
+  dato o, senza, con la sua prima riga; se comincia con una lista, la lista basta. In alto c'è *Notes*, o lo spazio scelto, senza le iniziali (stanno sulle task).
   Lì la riga in basso cerca soltanto, nel testo intero delle note, e quello che trova è a righe, con le parole evidenziate;
   lo spazio e il progetto scelti sono gli stessi. Il + ne apre una vuota a
   tutto schermo, e se resta vuota non si tiene. Quello che si cerca si cerca anche fra le task (e al contrario): un bottone
@@ -67,7 +67,11 @@ le note) sulla stessa riga in basso. Viene dai punti 1, 2, 3, 6 e 7 di *Finding 
   archiviate e i modelli già salvati restano come sono (telefono, backup, sync): non stanno fra le altre note, ma cercando
   le loro parole si trovano, dopo le altre, e una nota archiviata ha *Take out of the archive* nel suo menu.
 - **Una nota** è il suo testo, da scrivere dove si legge: niente titolo sopra (il nome serve solo negli elenchi) e niente
-  *Edit* e *Preview*. In alto i progetti in cui sta (anche più di uno), il contatore delle task aperte, il lucchetto e un menu corto. Mentre si
+  *Edit* e *Preview*. In alto lo spazio e il progetto in cui sta, il contatore delle task aperte, il lucchetto e un menu corto.
+  Una nota sta in un solo progetto, o in nessuno, come una task: un tocco lì sopra cambia l'uno o l'altro. In un altro
+  spazio va senza progetto e con le sue task collegate (e le loro sottotask), perché un collegamento vale dentro uno spazio,
+  anche su Pallino Cloud; *Undo* rimette tutto com'era. Una nota che prima della 0.32 era in più progetti sta nel primo: gli
+  altri suoi tag restano salvati finché non se ne sceglie uno. Mentre si
   scrive, sopra la tastiera c'è la barra; `/` è solo per chi ha una tastiera vera. *Order the lists* apre una lista per volta
   da riordinare, spuntare o ripulire. Che cosa si può scrivere è in [MARKDOWN.md](MARKDOWN.md).
   Il lucchetto disattiva la scrittura lasciando intatti impaginazione e scorrimento. Le caselle restano spuntabili.

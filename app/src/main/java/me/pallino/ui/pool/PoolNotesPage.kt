@@ -53,12 +53,12 @@ import me.pallino.ui.theme.ink
 
 /** The notes at the right of the tasks, of the space and project chosen in the [pool], and what its line looks for in them. */
 @Composable
-internal fun PoolNotesRoute(viewModel: PoolNotesViewModel, state: PoolNotesUiState, pool: PoolUiState, list: LazyStaggeredGridState, onUser: () -> Unit, onOpen: (NoteId) -> Unit, onTasks: () -> Unit, onAction: (PoolAction) -> Unit) {
-    if (!state.isLoading && !pool.isLoading) PoolNotesPage(state, pool, list, onUser, onOpen, onTasks, onAction, viewModel::onAction)
+internal fun PoolNotesRoute(viewModel: PoolNotesViewModel, state: PoolNotesUiState, pool: PoolUiState, list: LazyStaggeredGridState, onOpen: (NoteId) -> Unit, onTasks: () -> Unit, onAction: (PoolAction) -> Unit) {
+    if (!state.isLoading && !pool.isLoading) PoolNotesPage(state, pool, list, onOpen, onTasks, onAction, viewModel::onAction)
 }
 
 @Composable
-private fun PoolNotesPage(state: PoolNotesUiState, pool: PoolUiState, list: LazyStaggeredGridState, onUser: () -> Unit, onOpen: (NoteId) -> Unit, onTasks: () -> Unit, onAction: (PoolAction) -> Unit, onNotes: (PoolNotesAction) -> Unit) {
+private fun PoolNotesPage(state: PoolNotesUiState, pool: PoolUiState, list: LazyStaggeredGridState, onOpen: (NoteId) -> Unit, onTasks: () -> Unit, onAction: (PoolAction) -> Unit, onNotes: (PoolNotesAction) -> Unit) {
     fun spaceOf(n: PoolNoteUi) = pool.spaces.firstOrNull { it.id == n.space }
     state.found?.let {
         return FoundNotes(it, state, pool.reading?.finding?.takeIf { f -> f.kind != PoolFinding.Kind.Near }?.tasks.orEmpty().size, onTasks) { n -> spaceOf(n)?.let { s -> PoolNoteRow(n, s, state.words) { onOpen(n.id) } } }
@@ -71,7 +71,7 @@ private fun PoolNotesPage(state: PoolNotesUiState, pool: PoolUiState, list: Lazy
     ) {
         item("top", span = StaggeredGridItemSpan.FullLine) {
             Column(Modifier.edgeToEdge(SIDE).background(tint)) {
-                Top(PoolPages.NOTES, pool, pool.space?.name ?: "Notes", notesSaid(state.count), Modifier, onUser)
+                Top(PoolPages.NOTES, pool, pool.space?.name ?: "Notes", notesSaid(state.count), Modifier)
                 NoteChips(state, pool, Modifier, onAction, onNotes)
             }
         }
@@ -146,7 +146,7 @@ private fun PoolNoteRow(n: PoolNoteUi, space: Space, words: List<String>, onOpen
                 ) {
                     Row(horizontalArrangement = Arrangement.spacedBy(9.dp), verticalAlignment = Alignment.CenterVertically) {
                         n.todos?.let { (done, all) -> Text("$done/$all", color = Ink.Muted, fontSize = 13.sp, modifier = Modifier.semantics { contentDescription = "$done of $all to-dos done" }) }
-                        if (n.names.isNotEmpty()) Text(n.names.joinToString(" ") { "#$it" }, color = space.ink, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        if (n.project != null) Text("#${n.project}", color = space.ink, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
                 if (n.text.isNotBlank()) {
