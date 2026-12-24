@@ -9,6 +9,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -28,12 +29,19 @@ internal class PoolVoice {
     /** What was heard so far. */
     var heard by mutableStateOf("")
         internal set
+    /** How loud one speaks, from 0 to 1. */
+    var loud by mutableFloatStateOf(0f)
+        internal set
     internal var onTap: () -> Unit = {}
+    internal var onCancel: () -> Unit = {}
 
     val on: Boolean get() = phase != Phase.Off
 
     /** Starts listening, or, listening already, ends: what was said comes once it has all been heard. */
     fun toggle() = onTap()
+
+    /** Stops, and what was said is nothing. */
+    fun cancel() = onCancel()
 }
 
 /** How long the last words can take to come, before what was heard so far is used. */
@@ -51,11 +59,12 @@ internal fun rememberPoolVoice(language: String, onHeard: (String) -> Unit, onPr
         if (said.isBlank()) problem("Didn’t catch that") else hear(said)
     }
     val input = remember {
-        VoiceInput(context, { picked }, onText = { voice.heard = it }, onDone = { done(it) }, onFailed = { voice.phase = PoolVoice.Phase.Off; problem(it) })
+        VoiceInput(context, { picked }, onText = { voice.heard = it }, onDone = { done(it) }, onFailed = { voice.phase = PoolVoice.Phase.Off; problem(it) }, onLoud = { voice.loud = it })
     }
     fun start() {
         if (!input.available()) return problem("This phone has no speech recognition")
         voice.heard = ""
+        voice.loud = 0f
         voice.phase = PoolVoice.Phase.Listening
         input.start()
     }
@@ -69,6 +78,7 @@ internal fun rememberPoolVoice(language: String, onHeard: (String) -> Unit, onPr
             PoolVoice.Phase.Finishing -> Unit
         }
     }
+    voice.onCancel = { input.cancel(); voice.phase = PoolVoice.Phase.Off }
     LaunchedEffect(voice.phase) {
         if (voice.phase == PoolVoice.Phase.Finishing) {
             delay(LAST_WORDS_MS)

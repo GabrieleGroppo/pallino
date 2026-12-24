@@ -342,11 +342,20 @@ class PoolViewModelTest {
         assertEquals(0, state.stats.overdue)
     }
 
-    @Test fun whatIsHeardIsAdded() = runTest {
+    @Test fun whatIsSaidIsLookedAtThenAdded() = runTest {
         val s = PoolSample()
         open(s)
-        on(PoolAction.Heard(listOf("Water the plants tomorrow", "Call Anna")))
+        on(PoolAction.Said("Water the plants tomorrow, then call Anna, then write the notes project thesis"))
+        assertEquals(3, model.spoken.value!!.tasks.size)
+        assertEquals(0, s.tasks.tasks.value.count { it.title == "Call Anna" })
+        on(PoolAction.SpokenDropped(1))
+        // more is said: what was left out stays out
+        on(PoolAction.Said("Buy balloons assign to Marta"))
+        on(PoolAction.SpokenAdded)
+        assertEquals(null, model.spoken.value)
         assertEquals(s.today.plusDays(1), s.task("Water the plants").day)
-        s.task("Call Anna")
+        assertEquals(s.thesis.id, s.task("Write the notes").projectId)
+        assertEquals(listOf(s.club.id, "Marta"), s.task("Buy balloons").let { listOf(it.space, it.who) })
+        assertEquals(0, s.tasks.tasks.value.count { it.title == "Call Anna" })
     }
 }

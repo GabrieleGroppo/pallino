@@ -46,4 +46,15 @@ internal fun ComposeTestRule.onPoolLine() {
     onNodeWithContentDescription(LINE).assertIsFocused()
 }
 
-private const val LINE = "Write a task, or find one"
+/** What is on the line made a task: its button opens the sheet, which adds it and is closed. */
+internal fun ComposeTestRule.addFromLine() {
+    waitUntil(10_000) { onAllNodes(hasContentDescription("Make it a task")).fetchSemanticsNodes().isNotEmpty() }
+    onNodeWithContentDescription("Make it a task").performClick()
+    waitForIdle()
+    onNodeWithContentDescription("Add task").performClick()
+    waitForIdle()
+    onNodeWithContentDescription("Close the new task").performClick()
+    waitForIdle()
+}
+
+private const val LINE = "Write a task, or find anything"

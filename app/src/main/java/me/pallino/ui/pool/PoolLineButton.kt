@@ -46,7 +46,7 @@ internal fun PoolLineButton(onClick: () -> Unit, modifier: Modifier = Modifier) 
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Icon(AppIcons.Plus, null, tint = Ink.Muted, modifier = Modifier.size(20.dp))
-            Text("Write a task, or find one", color = Ink.Muted, fontSize = 17.sp, maxLines = 1)
+            Text("Write a task, or find anything", color = Ink.Muted, fontSize = 17.sp, maxLines = 1)
         }
     }
 }

@@ -7,7 +7,7 @@ import me.pallino.logic.TaskParse
 import me.pallino.ui.notes.TextMark
 
 /** Each thing a task reads in its colour, the ones of the guide on the web: a day blue, a priority red… */
-private fun TaskMark.hue(): Color = when (this) {
+internal fun TaskMark.hue(): Color = when (this) {
     TaskMark.Day -> Color(0xFF3B82F6)
     TaskMark.Time -> Color(0xFF0EA5E9)
     TaskMark.Priority -> Color(0xFFEF4444)

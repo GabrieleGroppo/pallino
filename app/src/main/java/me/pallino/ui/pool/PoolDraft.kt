@@ -12,6 +12,8 @@ import androidx.compose.ui.text.input.TextFieldValue
 class PoolDraft {
     /** The line at the bottom. */
     var line by mutableStateOf(TextFieldValue(""))
+    /** A task is being written on the sheet for it, over the line. */
+    var adding by mutableStateOf(false)
     /** The open task, as the line it could be written in. */
     var edit by mutableStateOf(TextFieldValue(""))
 }

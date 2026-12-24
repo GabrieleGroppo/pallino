@@ -739,7 +739,7 @@ private fun dayPartName(part: DayPart) = when (part) {
 /** A time picked on the clock, 24-hour if the phone is. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun TimeDialog(at: LocalTime, onSet: (LocalTime) -> Unit, onDismiss: () -> Unit) {
+internal fun TimeDialog(at: LocalTime, onSet: (LocalTime) -> Unit, onDismiss: () -> Unit) {
     val context = LocalContext.current
     val state = rememberTimePickerState(initialHour = at.hour, initialMinute = at.minute, is24Hour = DateFormat.is24HourFormat(context))
     AlertDialog(

@@ -27,9 +27,23 @@ le note) sulla stessa riga in basso. Viene dai punti 1, 2, 3, 6 e 7 di *Finding 
 - **La riga in basso** scrive, trova e apre:
   - `Buy candles tomorrow at 18 !! #dinner` è una task, e sopra la riga si legge che cosa sarà e dove andrà;
   - intanto la lista mostra quello che c'è già di simile: task, progetti e spazi;
-  - `#dinner` da solo mostra le sue task; un elenco incollato diventa una task per riga; il microfono fa lo stesso a voce;
-  - i chip sopra la riga (giorni, persone, progetti) aggiungono quello che non si sa come scrivere. Nessun simbolo è
-    obbligatorio: le date si scrivono anche `5 gennaio`, `January 5th`, `at 18`.
+  - `#dinner` da solo mostra le sue task; un elenco incollato diventa una task per riga;
+  - nessun simbolo è obbligatorio: le date si scrivono anche `5 gennaio`, `January 5th`, `at 18`. Sopra la riga si propone
+    solo quello che può essere un `#` o un `@` che si sta scrivendo.
+- **La riga cerca, il + crea.** Il + della riga, o Invio, apre dal basso il riquadro della task (`NewTaskSheet`) con le
+  parole già dentro; il + tondo sulla pagina delle task, la scorciatoia e il widget lo aprono senza passare dalla riga.
+  - Una fila di chip ha tutto quello che una task può avere (`TaskChips`): un tocco apre un menù senza chiudere la
+    tastiera, e la scelta scrive nel testo quello che si potrebbe scrivere a mano. I luoghi non ci sono: "at" è ambiguo
+    con l'ora.
+  - La freccia, o Invio, aggiunge la task, e il riquadro resta per un'altra. Si chiude con "indietro" o toccando fuori;
+    quello che vi resta scritto è sulla riga, perché il testo è lo stesso.
+- **A voce**, dal tondo a destra della riga: dei pallini in colonna, come si disegna un suono (`VoiceDots`). Si
+  apre a tutto schermo, con i pallini che crescono con la voce; si dice tutto di seguito e la pagina (`SpokenPage`) mostra le task trovate prima di aggiungerle: una × ne lascia fuori una,
+  *Say more* ne aggiunge altre, la freccia le salva, con Undo.
+  - Le trova l'AI scelta nel Profilo, la stessa che legge le note (`ReadSpokenTasks` su `ExtractNoteTasks`); spenta, o se
+    non risponde, ci pensano le regole, una task per frase, e la pagina lo dice. Con l'AI in cloud le parole dette
+    vanno a quel servizio, con la propria chiave; il riconoscimento vocale resta quello di Android.
+  - Scrivendo il tondo lascia il posto alle parole. C'è dove si creano task, cioè nella loro pagina e nella Timeline; nelle note no.
 - **Gli spazi stanno in basso**, dietro il tondo accanto alla riga, che dice in quale si è. Tenendolo premuto escono in
   colonna: il dito sale su uno e lo lascia, e si è là, anche da uno spazio a un altro. Un tocco li lascia aperti, due
   tocchi veloci tornano a tutti gli spazi. Con il

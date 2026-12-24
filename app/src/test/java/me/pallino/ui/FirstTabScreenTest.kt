@@ -9,6 +9,8 @@ import androidx.compose.ui.test.isRoot
 import me.pallino.ui.pool.onPage
 import me.pallino.ui.tasks.TaskCommands
 import me.pallino.ui.pool.onPoolLine
+import me.pallino.logic.pool.ReadSpokenTasks
+import me.pallino.ui.pool.addFromLine
 import me.pallino.ui.pool.onPool
 import me.pallino.ui.pool.goFromPool
 import me.pallino.ui.pool.PoolViewModel
@@ -78,7 +80,7 @@ class FirstTabScreenTest {
                 // in place of the one the app would make
                 activity.viewModelStore.put("androidx.lifecycle.ViewModelProvider.DefaultKey:" + PoolViewModel::class.java.name, PoolViewModel(
                     tasks, c.notes, c.spaces, c.projects, c.settings, c.today, c.trash, c.messages,
-                    TaskCommands(c.tasks, c.messages), c.appScope, SavedStateHandle(),
+                    TaskCommands(c.tasks, c.messages), ReadSpokenTasks(c.extractNoteTasks, c.clock), c.appScope, SavedStateHandle(),
                 ))
                 activity.setContent { PallinoTheme { Pallino(open = Open.App) } }
             }
@@ -129,9 +131,9 @@ class FirstTabScreenTest {
         app.store.firstName = "Ada"
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             rule.onPool()
-            rule.onNodeWithContentDescription("Write a task, or find one").performTextInput("Buy milk #groceries")
+            rule.onNodeWithContentDescription("Write a task, or find anything").performTextInput("Buy milk #groceries")
             rule.waitUntil(10_000) { rule.onAllNodesWithText("#groceries (new)", substring = true, ignoreCase = true).fetchSemanticsNodes().isNotEmpty() }
-            rule.onNodeWithContentDescription("Add task").performClick()
+            rule.addFromLine()
             rule.waitUntil(10_000) { rule.onAllNodesWithContentDescription("By project").fetchSemanticsNodes().isNotEmpty() }
             rule.onNodeWithContentDescription("By project").performClick()
             val title = hasText("#groceries", ignoreCase = true) and isHeading()
@@ -139,7 +141,7 @@ class FirstTabScreenTest {
             rule.onNode(title).performClick()
             fun filtered() = rule.onAllNodesWithContentDescription("Only #groceries", substring = true, ignoreCase = true).fetchSemanticsNodes().isNotEmpty()
             rule.waitUntil(10_000) { filtered() }
-            rule.onNodeWithContentDescription("Write a task, or find one").performTextInput("eggs")
+            rule.onNodeWithContentDescription("Write a task, or find anything").performTextInput("eggs")
             rule.waitUntil(10_000) { rule.onAllNodesWithContentDescription("Clear").fetchSemanticsNodes().isNotEmpty() }
             assertFalse(back(scenario))
             rule.waitUntil(10_000) { rule.onAllNodesWithContentDescription("Clear").fetchSemanticsNodes().isEmpty() }
@@ -162,8 +164,8 @@ class FirstTabScreenTest {
         app.store.firstName = "Ada"
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             rule.onPool()
-            rule.onNodeWithContentDescription("Write a task, or find one").performTextInput("Call the bank today !!!")
-            rule.onNodeWithContentDescription("Add task").performClick()
+            rule.onNodeWithContentDescription("Write a task, or find anything").performTextInput("Call the bank today !!!")
+            rule.addFromLine()
             rule.waitUntil(10_000) { rule.onAllNodesWithContentDescription("Done: Call the bank").fetchSemanticsNodes().isNotEmpty() }
             rule.waitForIdle()
             rule.onNode(isRoot()).performTouchInput { swipeDown(startY = height * 0.3f, endY = height * 0.3f + 1000f, durationMillis = 500) }
