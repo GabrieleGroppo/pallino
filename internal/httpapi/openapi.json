@@ -3,7 +3,7 @@
   "info": {
     "title": "Pallino Cloud",
     "version": "{{version}}",
-    "description": "L'API con cui le app Pallino tengono allineati space, progetti, note e task, e con cui un programma li legge e li scrive per un account.\n\n## Entrare\n\n- **Una persona** usa una sessione: `POST /v1/auth/login` dà un `access_token` (15 minuti) e un `refresh_token` (90 giorni). Vale per ogni route tranne `/v1/agent/…`.\n- **Un programma** usa una chiave API (`pallino_…`), creata con `POST /v1/keys`. Vale **solo** per `/v1/agent/…`.\n\nTutte e due vanno nell'intestazione `Authorization: Bearer …`, mai in un URL.\n\n## Convenzioni\n\n- JSON in UTF-8, con `Content-Type: application/json`: un solo oggetto, e un campo sconosciuto è `400 invalid_json`. Body fino a 16 KiB, tranne dove detto.\n- ID in UUID, accettati in maiuscolo o minuscolo e restituiti in minuscolo. Istanti RFC 3339 in UTC. Un collegamento che non c'è è `null`.\n- Un client ignora i campi di una risposta che non conosce: ne possono arrivare di nuovi.\n- Ogni errore è `{\"error\":{\"code\":\"…\",\"message\":\"…\"}}`: il client decide sul `code`. Ciò che chi chiama non può vedere risponde `404`, come ciò che non esiste.\n- `429` porta `Retry-After`. Un `500 internal_error` è un guasto del server, possibile ovunque.\n- Le risposte hanno `Cache-Control: no-store`, tranne le immagini."
+    "description": "L'API con cui le app Pallino tengono allineati space, progetti, note e task, e con cui un programma li legge e li scrive per un account.\n\n## Entrare\n\n- **Una persona** usa una sessione: `POST /v1/auth/login` dà un `access_token` (15 minuti) e un `refresh_token` (90 giorni). Vale per ogni route tranne `/v1/agent/…`.\n- **Un programma** usa una chiave API (`pallino_…`), creata con `POST /v1/keys`. Vale **solo** per `/v1/agent/…` e `/mcp`.\n\nTutte e due vanno nell'intestazione `Authorization: Bearer …`, mai in un URL.\n\n## Convenzioni\n\n- JSON in UTF-8, con `Content-Type: application/json`: un solo oggetto, e un campo sconosciuto è `400 invalid_json`. Body fino a 16 KiB, tranne dove detto.\n- ID in UUID, accettati in maiuscolo o minuscolo e restituiti in minuscolo. Istanti RFC 3339 in UTC. Un collegamento che non c'è è `null`.\n- Un client ignora i campi di una risposta che non conosce: ne possono arrivare di nuovi.\n- Ogni errore è `{\"error\":{\"code\":\"…\",\"message\":\"…\"}}`: il client decide sul `code`. Ciò che chi chiama non può vedere risponde `404`, come ciò che non esiste.\n- `429` porta `Retry-After`. Un `500 internal_error` è un guasto del server, possibile ovunque.\n- Le risposte hanno `Cache-Control: no-store`, tranne le immagini."
   },
   "servers": [{"url": "/", "description": "Questo server"}],
   "security": [{"sessione": []}],
@@ -1718,6 +1718,47 @@
         },
         "security": [{"chiave": []}]
       }
+    },
+    "/mcp": {
+      "post": {
+        "tags": ["Con una chiave API"],
+        "operationId": "mcp",
+        "summary": "Server MCP: Pallino per un client di intelligenza artificiale",
+        "description": "Un messaggio JSON-RPC 2.0 del [Model Context Protocol](https://modelcontextprotocol.io) (Streamable HTTP, senza sessioni), versioni `2026-07-28`, `2025-11-25`, `2025-06-18` e `2025-03-26`. I tool fanno ciò che fanno le route `/v1/agent/…`, con gli stessi permessi: `tools/list` li elenca. Ciò che una route rifiuta è un risultato con `isError`. Derivato da [pallino-mcp](https://github.com/gorlix/pallino-mcp) di Alessandro Gorla.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {"type": "object"},
+              "example": {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "pallino_list_spaces", "arguments": {}}}
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "La risposta JSON-RPC, con `result` o `error`.",
+            "content": {"application/json": {"schema": {"type": "object"}}}
+          },
+          "202": {"description": "Una notifica, ricevuta."},
+          "400": {
+            "description": "Non è una richiesta del protocollo, o la versione o le intestazioni non vanno: un `error` JSON-RPC.",
+            "content": {"application/json": {"schema": {"type": "object"}}}
+          },
+          "401": {"$ref": "#/components/responses/Unauthorized"},
+          "403": {
+            "description": "`forbidden`: la richiesta viene dalla pagina di un altro sito (`Origin`).",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "404": {
+            "description": "Un metodo che non c'è, chiesto con la versione `2026-07-28`: un `error` JSON-RPC.",
+            "content": {"application/json": {"schema": {"type": "object"}}}
+          },
+          "413": {"$ref": "#/components/responses/BodyTooLarge"},
+          "415": {"$ref": "#/components/responses/NotJSON"},
+          "429": {"$ref": "#/components/responses/RateLimited"}
+        },
+        "security": [{"chiave": []}]
+      }
     }
   },
   "components": {
@@ -1726,7 +1767,7 @@
       "chiave": {
         "type": "http",
         "scheme": "bearer",
-        "description": "Una chiave API, `pallino_…`. Solo per `/v1/agent/…`."
+        "description": "Una chiave API, `pallino_…`. Solo per `/v1/agent/…` e `/mcp`."
       }
     },
     "parameters": {

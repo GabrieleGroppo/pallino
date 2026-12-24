@@ -137,6 +137,8 @@ richiede di leggere righe sta in `postgres`, nella transazione dell'operazione; 
 | `dto_member.go`, `dto_note.go`, `dto_capabilities.go` | DTO di inviti e membri, versioni, capacità | fatto (tipi) |
 | `keys.go` | `/v1/keys`: creare (con la password), elencare, cambiare, revocare le chiavi; `apiKey`, la forma `pallino_…` | fatto |
 | `agent.go` | `/v1/agent/…`: ciò che una chiave fa con progetti, note e task; parametri degli elenchi | fatto |
+| `mcp.go` | `POST /mcp`: il protocollo MCP (versioni, intestazioni, errori) e la chiamata di un tool, cioè del gestore di `agent.go` nello stesso processo | fatto |
+| `mcp_tools.go` | I tool: nome, descrizione, argomenti e route di ciascuno; le istruzioni per il modello | fatto |
 | `openapi.go`, `openapi.json` | `GET /v1/api`: il contratto come documento OpenAPI 3.0, incorporato nel binario, con la versione del server | fatto |
 | `dto_keys.go` | DTO delle chiavi e dei record come li vede una chiave; `optional`, il campo assente, nullo o valorizzato; conversione verso `cloud.NoteChange` e `cloud.TaskChange` | fatto |
 
@@ -313,7 +315,7 @@ schema. I test del database usano schemi temporanei isolati.
 
 ## 12. Chiavi API
 
-Il contratto è in [API.md](API.md#chiavi-api); qui le responsabilità. Sono il terreno su cui starà un server MCP.
+Il contratto è in [API.md](API.md#chiavi-api); qui le responsabilità. Su di esse sta il server MCP.
 
 - **Una chiave è il suo account, ristretto.** `api_keys` (migrazione `015`) ne tiene il digest SHA-256, mai il
   segreto; `api_key_grants` dice, per membership e tipo, le azioni. Il permesso pende dalla **membership**, non dallo
@@ -336,6 +338,10 @@ Il contratto è in [API.md](API.md#chiavi-api); qui le responsabilità. Sono il 
   conosce il fuso.
 - **Fuori dal lock** solo `last_used_at`, aggiornato al più una volta al minuto dopo la richiesta. La password di
   `POST /v1/keys` si verifica nel gestore, fuori dal lock, e lo store controlla che sia ancora quella.
+- **Il server MCP non decide nulla.** Un tool (`mcp_tools.go`) nomina una route di `agentHandlers`, e `mcp.go` ne
+  chiama il gestore con la chiave di chi chiama: permessi, regole dei campi e rifiuti restano in un posto solo. Un
+  campo nuovo di un DTO senza il suo argomento fa fallire `TestToolsAreTheRoutesOfAKey`. Tool e istruzioni derivano da
+  pallino-mcp di Alessandro Gorla (`THIRD_PARTY_NOTICES.md`).
 
 ## 13. Limiti di questa versione
 

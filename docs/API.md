@@ -31,6 +31,7 @@ di uno dei due: va corretto, non interpretato.
 | `POST`, `GET /v1/keys`; `PATCH`, `DELETE /v1/keys/{key}` | Chiavi API dell'account, con la sessione | fatto |
 | `GET /v1/agent/spaces`; `GET`, `POST /v1/agent/spaces/{space}/projects`, `…/notes`, `…/tasks` | Ciò che una chiave raggiunge; elenchi e creazioni | fatto |
 | `PATCH`, `DELETE /v1/agent/projects/{project}`; `GET`, `PATCH`, `DELETE /v1/agent/notes/{note}`, `/v1/agent/tasks/{task}` | Un record, con una chiave | fatto |
+| `POST /mcp` | Server MCP: ciò che fa una chiave, come tool per un client di intelligenza artificiale | fatto |
 | `GET` ogni altro percorso (`/`, `/tasks`, `/invite`…) | L'app web, se il server ha `WEB_DIR` (README, «App web»); altrimenti `404` | fatto |
 
 ## Convenzioni
@@ -754,7 +755,7 @@ Una modifica chiede **tutte** le azioni dei campi che nomina: `{"done": true, "d
 
 ### Con la chiave
 
-`Authorization: Bearer pallino_…`. Una chiave apre **solo** le route `/v1/agent/…`, e una sessione non le apre:
+`Authorization: Bearer pallino_…`. Una chiave apre **solo** le route `/v1/agent/…` e [`/mcp`](#server-mcp), e una sessione non le apre:
 nell'uno e nell'altro caso `401`. Chiave revocata, scaduta o sconosciuta: `401`.
 
 | Metodo e percorso | Azione | Comportamento |
@@ -881,6 +882,40 @@ dell'account. I telefoni la ricevono al giro successivo come quella di un altro 
 Un testo di nota che una chiave sostituisce diventa **sempre** una versione (`overwritten`), anche entro i 10 minuti
 in cui l'autore che continua a scrivere non ne accumula: un programma che riscrive una nota non è il suo autore che
 sta ancora scrivendo.
+
+## Server MCP
+
+`POST /mcp`, con una chiave API: un client di intelligenza artificiale (Claude Code, claude.ai…) usa Pallino con il
+[Model Context Protocol](https://modelcontextprotocol.io). Deriva da
+[pallino-mcp](https://github.com/gorlix/pallino-mcp) di Alessandro Gorla.
+
+- **Trasporto**: Streamable HTTP senza sessioni. Un messaggio JSON-RPC 2.0 per richiesta, una risposta JSON; nessuno
+  stream, nessun batch. `GET` e `DELETE` sono `405`.
+- **Versioni**: `2026-07-28` (la versione in ogni richiesta, in `_meta` e nelle intestazioni `MCP-Protocol-Version`,
+  `Mcp-Method`, `Mcp-Name`; `server/discover`) e, con `initialize`, `2025-11-25`, `2025-06-18`, `2025-03-26`.
+- **Accesso**: `Authorization: Bearer pallino_…`; senza, o con una chiave non valida, `401`. Non c'è OAuth. Una
+  richiesta con `Origin` è accettata solo da `PUBLIC_URL`, `https://claude.ai` e `https://claude.com`: altrimenti
+  `403`.
+- **Tool**: uno per ogni route di `/v1/agent/…`, più `pallino_complete_task`. Gli argomenti hanno i nomi dei campi e
+  dei parametri della route; gli ID del percorso sono `space_id`, `project_id`, `note_id`, `task_id`.
+
+| Tool | Route |
+| --- | --- |
+| `pallino_list_spaces` | `GET /v1/agent/spaces` |
+| `pallino_list_projects`, `pallino_create_project` | `GET`, `POST …/spaces/{space}/projects` |
+| `pallino_rename_project`, `pallino_delete_project` | `PATCH`, `DELETE …/projects/{project}` |
+| `pallino_list_notes`, `pallino_create_note` | `GET`, `POST …/spaces/{space}/notes` |
+| `pallino_get_note`, `pallino_update_note`, `pallino_delete_note` | `GET`, `PATCH`, `DELETE …/notes/{note}` |
+| `pallino_list_tasks`, `pallino_create_task` | `GET`, `POST …/spaces/{space}/tasks` |
+| `pallino_get_task`, `pallino_update_task`, `pallino_delete_task` | `GET`, `PATCH`, `DELETE …/tasks/{task}` |
+| `pallino_complete_task` | `PATCH …/tasks/{task}` con `done`, vero se manca |
+
+- Il risultato è il JSON della route, come testo. Ciò che la route rifiuta è un risultato con `isError`, che dice il
+  codice, il campo e che cosa fare: il modello può correggersi. Una chiave revocata è `401` anche qui.
+- Un errore del protocollo è un `error` JSON-RPC: `-32700` JSON non valido, `-32600` non una richiesta, `-32601`
+  metodo sconosciuto, `-32602` parametri o tool sconosciuti, `-32020` intestazioni diverse dal body, `-32022`
+  versione non parlata.
+- Conta nel limite di frequenza delle altre route, una volta per messaggio.
 
 ## Capacità
 

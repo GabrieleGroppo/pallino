@@ -23,7 +23,14 @@ import (
 //  4. one call to a.store with auth.TokenHash of the key;
 //  5. cloudError for a refusal, logging what isDomainError does not know; otherwise the DTO.
 func (a *API) agentRoutes(mux *http.ServeMux) {
-	routes := map[string]http.HandlerFunc{
+	for pattern, handler := range a.agentHandlers() {
+		mux.HandleFunc(pattern, a.limited(a.apiLimiter, false, handler))
+	}
+}
+
+// agentHandlers are the routes by their pattern; the tools of POST /mcp (mcp.go) call them too.
+func (a *API) agentHandlers() map[string]http.HandlerFunc {
+	return map[string]http.HandlerFunc{
 		"GET /v1/agent/spaces":                   a.agentSpaces,
 		"GET /v1/agent/spaces/{space}/projects":  a.agentProjects,
 		"POST /v1/agent/spaces/{space}/projects": a.agentCreateProject,
@@ -39,9 +46,6 @@ func (a *API) agentRoutes(mux *http.ServeMux) {
 		"GET /v1/agent/tasks/{task}":             a.agentTask,
 		"PATCH /v1/agent/tasks/{task}":           a.agentChangeTask,
 		"DELETE /v1/agent/tasks/{task}":          a.agentDeleteTask,
-	}
-	for pattern, handler := range routes {
-		mux.HandleFunc(pattern, a.limited(a.apiLimiter, false, handler))
 	}
 }
 
