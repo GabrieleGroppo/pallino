@@ -92,7 +92,7 @@ class PoolNotesViewModel(
     private val filters = MutableStateFlow(NoteFilters())
 
     private data class Chosen(val filters: NoteFilters, val saved: List<SavedNoteFilter>)
-    private val chosen = combine(filters, settings.observeNotesPreferences().map { it.savedFilters.all }.distinctUntilChanged(), ::Chosen)
+    private val chosen = combine(filters, settings.observeSavedNoteFilters().map { it.all }.distinctUntilChanged(), ::Chosen)
 
     private class Listed(val header: NoteHeader, val row: PoolNoteUi, val projects: Set<ProjectId>) {
         val putAway: Boolean get() = header.archived || header.isTemplate

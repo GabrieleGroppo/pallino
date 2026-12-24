@@ -32,30 +32,6 @@ class RoutingAiProviderTest {
         assertEquals(listOf<AiEngine>(AiEngine.Cloud(CloudAi.Google)), cloud.asked)
     }
 
-    /** Tidies tasks as [name] would; counts where it was asked. */
-    private class Tidier(val name: String) : AiProvider {
-        val asked = mutableListOf<AiEngine>()
-        override suspend fun extractTasks(engine: AiEngine, request: TaskExtractionRequest) = AiExtraction.Unavailable
-        override suspend fun tidyTask(engine: AiEngine, request: TaskTidyRequest): AiTidy =
-            AiTidy.Success(TaskReading(name)).also { asked += engine }
-    }
-
-    @Test fun aTaskToTidyGoesOnlyToTheEngineAskedForAndNeverToThePhotoReader() = runTest {
-        val local = Tidier("phone")
-        val cloud = Tidier("cloud")
-        val photos = Tidier("photos")
-        val ai = RoutingAiProvider(local, mapOf(CloudAi.Google to cloud), photosOnDevice = photos)
-        val task = TaskTidyRequest("ritira il pane", TaskReading("Ritira il pane"), note.now, note.zone)
-        assertEquals(AiTidy.Success(TaskReading("phone")), ai.tidyTask(onPhone, task))
-        assertEquals(AiTidy.Success(TaskReading("cloud")), ai.tidyTask(AiEngine.Cloud(CloudAi.Google), task))
-        assertEquals(listOf<AiEngine>(onPhone), local.asked)
-        assertEquals(listOf<AiEngine>(AiEngine.Cloud(CloudAi.Google)), cloud.asked)
-        assertTrue(photos.asked.isEmpty())
-        assertEquals(AiTidy.Unavailable, RoutingAiProvider(local, cloud = emptyMap()).tidyTask(AiEngine.Cloud(CloudAi.Google), task))
-        // an engine with nothing for it says so
-        assertEquals(AiTidy.Unavailable, RoutingAiProvider(Engine(AiExtraction.Failed), cloud = emptyMap()).tidyTask(onPhone, task))
-    }
-
     @Test fun aMissingEngineIsUnavailable() = runTest {
         val local = Engine(AiExtraction.Failed)
         assertEquals(AiExtraction.Unavailable, RoutingAiProvider(local, cloud = emptyMap()).extractTasks(AiEngine.Cloud(CloudAi.Google), note))

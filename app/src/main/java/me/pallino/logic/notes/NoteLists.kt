@@ -188,13 +188,6 @@ fun listMove(depths: List<Int>, index: Int, down: Boolean): ListMove? {
     return ListMove((0 until from).toList() + swapped + (to until depths.size).toList(), passed)
 }
 
-/**
- * [items] with the one at [index] (and the items under it) moved one step [down] or up ([listMove]); null when it
- * can't go that way. The numbers stay where they were ([reordered]).
- */
-fun movedItem(items: List<NoteListItem>, index: Int, down: Boolean): List<NoteListItem>? =
-    listMove(items.map { it.depth }, index, down)?.let { m -> reordered(items, m.order) }
-
 /** For each of [items], the index of the item it is under (-1: the list itself). */
 private fun parentsOf(items: List<NoteListItem>): IntArray {
     val parents = IntArray(items.size)

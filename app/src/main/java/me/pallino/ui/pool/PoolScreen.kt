@@ -57,7 +57,6 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
@@ -95,18 +94,16 @@ import me.pallino.ui.theme.bg
 import me.pallino.ui.theme.container
 import me.pallino.ui.theme.ink
 import me.pallino.ui.theme.main
-import me.pallino.ui.workspace.PathTarget
-import me.pallino.ui.workspace.ProfileButton
+import me.pallino.ui.ProfileButton
 import kotlinx.coroutines.launch
 
 /**
- * [writeNow]: opened on its line (the one at the bottom of another page); [addNow]: to write a task (the New task shortcut);
- * [onWriting] says it is done.
+ * [addNow]: opened to write a task (the New task shortcut); [onWriting] says it is done.
  * [timeline] is the page at the left of the tasks, and the notes are at their right; [onFocus] leaves only what can't wait.
  */
 @Composable
 fun PoolRoute(
-    viewModel: PoolViewModel, notesModel: PoolNotesViewModel, toaster: Toaster, writeNow: Boolean, addNow: Boolean = false, onWriting: () -> Unit, onOpenTask: (TaskId) -> Unit, onOpenNote: (NoteId) -> Unit, onGo: (PathTarget) -> Unit, onFocus: () -> Unit,
+    viewModel: PoolViewModel, notesModel: PoolNotesViewModel, toaster: Toaster, addNow: Boolean = false, onWriting: () -> Unit, onOpenTask: (TaskId) -> Unit, onOpenNote: (NoteId) -> Unit, onGo: (UserPlace) -> Unit, onFocus: () -> Unit,
     /** A note just made, to write in. */
     onWriteNote: (NoteId) -> Unit = onOpenNote,
     pages: PoolPages = rememberPoolPages(), timeline: @Composable (PoolBeside) -> Unit,
@@ -131,7 +128,7 @@ fun PoolRoute(
         }
     }
     val spoken by viewModel.spoken.collectAsStateWithLifecycle()
-    PoolScreen(state, spoken, notes, viewModel.draft, toaster, pages, writeNow, addNow, onWriting, viewModel::onAction, onOpenTask, onGo, onFocus, timeline, onOpenNote, onNewNote) { onUser ->
+    PoolScreen(state, spoken, notes, viewModel.draft, toaster, pages, addNow, onWriting, viewModel::onAction, onOpenTask, onGo, onFocus, timeline, onOpenNote, onNewNote) { onUser ->
         PoolNotesRoute(notesModel, notes, state, pages.notes, onUser, onOpenNote, pages::toTasks, viewModel::onAction)
     }
 }
@@ -143,15 +140,14 @@ fun PoolRoute(
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun PoolScreen(
-    state: PoolUiState, spoken: Spoken?, notesFound: PoolNotesUiState, draft: PoolDraft, toaster: Toaster, pages: PoolPages, writeNow: Boolean, addNow: Boolean, onWriting: () -> Unit, onAction: (PoolAction) -> Unit,
-    onOpenTask: (TaskId) -> Unit, onGo: (PathTarget) -> Unit, onFocus: () -> Unit, timeline: @Composable (PoolBeside) -> Unit,
+    state: PoolUiState, spoken: Spoken?, notesFound: PoolNotesUiState, draft: PoolDraft, toaster: Toaster, pages: PoolPages, addNow: Boolean, onWriting: () -> Unit, onAction: (PoolAction) -> Unit,
+    onOpenTask: (TaskId) -> Unit, onGo: (UserPlace) -> Unit, onFocus: () -> Unit, timeline: @Composable (PoolBeside) -> Unit,
     onOpenNote: (NoteId) -> Unit, onNewNote: () -> Unit, notes: @Composable (onUser: () -> Unit) -> Unit,
 ) {
     val today = LocalToday.current
     val hours24 = DateFormat.is24HourFormat(LocalContext.current)
     val focus = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
-    val keyboard = LocalSoftwareKeyboardController.current
     val scope = rememberCoroutineScope()
     val pager = pages.pager
     val toTasks: () -> Unit = { scope.launch { pager.animateScrollToPage(PoolPages.TASKS) } }
@@ -176,7 +172,6 @@ fun PoolScreen(
     )
     val speaks = voice.on || spoken != null
     val toggle = taskToggle(state, onAction)
-    if (writeNow && !state.isLoading) LaunchedEffect(Unit) { focus.requestFocus(); keyboard?.show(); onWriting() }
     if (addNow && !state.isLoading) LaunchedEffect(Unit) { add(); onWriting() }
     BackHandler(writing || pager.currentPage != PoolPages.TASKS || !state.place.isAll) {
         if (writing) { onAction(PoolAction.Cleared); focusManager.clearFocus() }

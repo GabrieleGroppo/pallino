@@ -1,8 +1,7 @@
 # A screen in MVVM
 
-Search (`ui/SearchViewModel.kt`, `ui/SearchScreen.kt`) was the first screen migrated. Follow its split, not its
-transitional details: it reads `repository.current()` synchronously and keeps `SearchResult`, a class without
-structural equality, in its state. Both are to be removed in phase 1 of `docs/MVVM.md`.
+Timeline (`ui/timeline/TimelineViewModel.kt`, `ui/timeline/TimelineScreen.kt`) is a good one to follow. The notes in the
+examples below are only an example.
 
 ## Files
 
@@ -68,7 +67,7 @@ class NotesViewModel(
 ## Scope
 
 Without a navigation library, `viewModel()` called in `Pallino()` (`ui/App.kt`) lives as long as the activity:
-right for a screen that keeps its state while you open a result and come back (Search). A ViewModel per item
+right for a screen that keeps its state while you open a result and come back (the pool). A ViewModel per item
 (a note's page, a task's page) follows the per-entry scope chosen in phase 1 of `docs/MVVM.md`; until then don't
 create one without a key and a way to clear it.
 
@@ -86,7 +85,7 @@ fun NotesRoute(viewModel: NotesViewModel, toaster: Toaster, onOpenNote: (NoteId)
 ```
 
 - The Route is the lifecycle boundary: it collects the state, runs lifecycle effects (`DisposableEffect` for
-  "the screen was left", as `SearchRoute` calls `onHidden`) and passes navigation callbacks.
+  "the screen was left") and passes navigation callbacks.
 - The Screen takes state, `onAction` and callbacks only. Purely visual state (focus, scroll, an open sheet, the
   keyboard) stays in Compose with `remember`/`rememberSaveable`.
 - `ui/App.kt` creates the ViewModel with `viewModel(factory = …)` from `PallinoApp` and swaps the old
@@ -96,12 +95,12 @@ fun NotesRoute(viewModel: NotesViewModel, toaster: Toaster, onOpenNote: (NoteId)
 
 ## Tests
 
-- ViewModel (plain JUnit, no Robolectric), as in `ui/SearchViewModelTest.kt`: `Dispatchers.setMain(
+- ViewModel (plain JUnit, no Robolectric), as in `ui/timeline/TimelineViewModelTest.kt`: `Dispatchers.setMain(
   StandardTestDispatcher())` in `@Before`, a `ViewModelStore` cleared in `@After`, a fake repository backed by a
   `MutableStateFlow`, `uiState` collected in `backgroundScope` with `UnconfinedTestDispatcher(testScheduler)`,
   then `runCurrent()`/`advanceTimeBy()`. Cover each action, a repository change arriving while the screen is
   shown, and restoring from `SavedStateHandle(mapOf(...))`.
-- Screen (Robolectric, `createComposeRule()`), as in `ui/RecentSearchScreenTest.kt`: render the Route or the
+- Screen (Robolectric, `createComposeRule()`), as in `ui/timeline/TimelineScreenTest.kt`: render the Route or the
   Screen with a fixed state, act on nodes by text or content description, assert what is shown and which
   actions were sent.
 - Then the device check on the Pixel 10 emulator (skill `test-devices`).

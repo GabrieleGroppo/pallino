@@ -33,7 +33,7 @@ import me.pallino.ui.pool.PoolRow
 import me.pallino.ui.pool.TopButton
 import me.pallino.ui.pool.whenOf
 import me.pallino.ui.theme.Ink
-import me.pallino.ui.theme.WorkspaceInk
+import me.pallino.ui.theme.PageHeader
 
 /** With nothing urgent, how many of the next ones are shown. */
 private const val NEXT_ONES = 3
@@ -51,7 +51,7 @@ internal fun FocusMode(state: FocusUiState, onAction: (FocusAction) -> Unit, onR
     val hours24 = DateFormat.is24HourFormat(LocalContext.current)
     Column(Modifier.fillMaxSize().background(Ink.NeutralContainer).statusBarsPadding().navigationBarsPadding()) {
         Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp, top = 16.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            PallinoCard(state.pallino, WorkspaceInk.header, forToday = state.todayQueue.size, onReview = onReview, Modifier.weight(1f))
+            PallinoCard(state.pallino, PageHeader, forToday = state.todayQueue.size, onReview = onReview, Modifier.weight(1f))
             TopButton(AppIcons.Close, "Leave Focus", onExit)
         }
         LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(bottom = 32.dp)) {

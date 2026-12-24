@@ -52,7 +52,7 @@ no exceptions left. `Appearance` (`ui/theme`) is the UI's theme state, set only 
 | Repository interface / Room implementation / test fake | `NoteRepository` / `RoomNoteRepository` / `FakeNoteRepository` |
 | Id of a domain | `NoteId`, `TaskId`, `SpaceId` |
 | Room table row, DAO | `NoteEntity`, `NoteDao` |
-| Use case | verb + noun, `operator fun invoke`: `UseTemplate`, `ObserveSearchData` |
+| Use case | verb + noun, `operator fun invoke`: `ReadSpokenTasks`, `ObserveOthersTasks` |
 | Screen | `NotesUiState`, `NotesAction`, `NotesViewModel`, `NotesRoute`, `NotesScreen` |
 | Expected outcome of an operation | sealed interface named for it: `RenameSpaceResult` |
 | File format | `<Format>Reader` / `<Format>Writer`, transfer model `<Format>Contents` |

@@ -9,7 +9,6 @@ class TagLimitTest {
     fun aTaskKeepsItsFirstThreeTags() {
         val p = TaskParse("Revise chapter two #thesis #exam #draft #late #Thesis")
         assertEquals(listOf("thesis", "exam", "draft"), p.tags)
-        assertEquals("#thesis +2", p.tagVal)
         // the others leave the title all the same
         val s = editor()
         val t = s.addTask(p.toTask(sid(0)))

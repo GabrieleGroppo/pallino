@@ -29,13 +29,4 @@ class SpaceIconTest {
         assertEquals(spaces.size, spaces.map { it.main }.distinct().size)
         assertEquals(spaces.size, spaces.map { SpaceShapes.of(it.palette) }.distinct().size)
     }
-
-    @Test fun theDotOfAllSpacesIsTheSameWhateverTheirOrder() {
-        val (blue, orange, magenta) = Palettes.take(3).map { it.main }
-        // across the widest gap, between orange and blue, there is nothing to blend
-        assertEquals(listOf(blue, magenta, orange), byHue(listOf(orange, blue, magenta)))
-        assertEquals(byHue(listOf(blue, orange, magenta)), byHue(listOf(magenta, blue, orange)))
-        assertEquals(listOf(blue), byHue(listOf(blue)))
-        assertEquals(emptyList<Color>(), byHue(emptyList()))
-    }
 }

@@ -269,7 +269,7 @@ private fun RocketShow(stage: CelebrationStage, onEnd: () -> Unit) {
         val dp = density.density
         val w = size.width
         val h = size.height
-        // Pallino comes up from the bottom, and goes back down; it stops above the bottom bar and a toast over it
+        // Pallino comes up from the bottom, and goes back down; it stops above the line at the bottom and a toast over it
         val side = 128f * dp
         val boxLeft = (w - side) / 2f
         val rest = h - bottom - 164f * dp - side

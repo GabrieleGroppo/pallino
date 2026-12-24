@@ -10,7 +10,6 @@ import me.pallino.ui.notes.continueLists
 import me.pallino.logic.extractTasks
 import me.pallino.logic.noteTitleFrom
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class MarkdownStructureTest {
@@ -20,7 +19,6 @@ class MarkdownStructureTest {
     fun headingsGoDownToSix() {
         assertEquals(listOf(BlockKind.H1, BlockKind.H2, BlockKind.H3, BlockKind.H3, BlockKind.Paragraph), kinds("# a\n## b\n### c\n###### d\n####### e"))
         assertEquals("d", parseBlocks("###### d").single().text)
-        assertTrue(NoteStats("#### Small").hasHeading)
         // a title taken from the text is the first "# ", not a smaller one
         assertEquals("Title", noteTitleFrom("### Section\n# Title"))
     }

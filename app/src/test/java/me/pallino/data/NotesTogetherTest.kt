@@ -11,7 +11,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/** Several notes archived, deleted and put back in one change. */
+/** Several notes deleted one after the other and put back in one change. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class NotesTogetherTest {
@@ -33,7 +33,7 @@ class NotesTogetherTest {
         val task = c.tasks.add(Task(TaskId.new(), space(), "Linked", noteId = notes[1]))
         // whichever order they were selected in
         for (picked in listOf(listOf(notes[3], notes[1]), listOf(notes[1], notes[3]))) {
-            val entries = c.notes.delete(picked)
+            val entries = picked.mapNotNull { c.notes.delete(it) }
             assertEquals(listOf(order[0], order[2]), titles())
             assertNull(c.tasks.observeTasks().first().single { it.id == task.id }.noteId)
             assertEquals(2, c.trash.restore(entries))
@@ -45,7 +45,7 @@ class NotesTogetherTest {
 
     @Test fun eachNoteDeletedTogetherHasAnEntryAndCanComeBackAlone() = runBlocking {
         val notes = fourNotes()
-        val entries = c.notes.delete(notes.take(2))
+        val entries = notes.take(2).mapNotNull { c.notes.delete(it) }
         assertEquals(2, entries.toSet().size)
         assertEquals(2, c.trash.observeTrash().first().size)
         assertTrue(c.trash.restore(entries.first()))
@@ -55,22 +55,21 @@ class NotesTogetherTest {
 
     @Test fun whatIsGoneAlreadyIsSkipped() = runBlocking {
         val notes = fourNotes()
-        val entries = c.notes.delete(listOf(notes[0], NoteId("gone")))
-        assertEquals(1, entries.size)
+        val entries = listOfNotNull(c.notes.delete(notes[0]))
         assertEquals(1, c.trash.restore(entries + 42L))
-        assertTrue(c.notes.delete(listOf(NoteId("gone"))).isEmpty())
+        assertNull(c.notes.delete(NoteId("gone")))
         assertEquals(0, c.trash.restore(emptyList()))
     }
 
-    @Test fun archivingTogetherLeavesTemplatesOut() = runBlocking {
+    @Test fun archivingLeavesTemplatesOut() = runBlocking {
         val notes = fourNotes()
         val template = c.notes.add(Note(NoteId.new(), space(), "Template", "Text", type = NoteType.Template))
-        c.notes.archive(notes.take(2) + template.id)
+        (notes.take(2) + template.id).forEach { c.notes.archive(it) }
         val all = c.notes.observeNotes().first().associateBy { it.id }
         assertTrue(all.getValue(notes[0]).archived && all.getValue(notes[1]).archived)
         assertFalse(all.getValue(notes[2]).archived)
         assertFalse(all.getValue(template.id).archived)
-        c.notes.archive(notes.take(2), archived = false)
+        notes.take(2).forEach { c.notes.archive(it, archived = false) }
         assertTrue(c.notes.observeNotes().first().none { it.archived })
     }
 }

@@ -38,16 +38,19 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
-import me.pallino.ui.NavTab
-import me.pallino.ui.navigationIcon
+import me.pallino.ui.AppIcons
+import androidx.compose.ui.graphics.vector.ImageVector
 import me.pallino.ui.theme.Ink
 
-/** The pages in their order, each by the place it is. */
-private val PAGES = listOf(NavTab.Timeline, NavTab.Tasks, NavTab.Notes)
+/** A page beside the others: its name, read aloud, and its icon. */
+private class Mark(val name: String, val icon: ImageVector)
+
+/** The pages in the order of [PoolPages]. */
+private val PAGES = listOf(Mark("Timeline", AppIcons.Timeline), Mark("Tasks", AppIcons.ListCheck), Mark("Notes", AppIcons.NoteDoc))
 
 /** The icon of page [page] of [PoolPages], at its top: it says which one it is, also read aloud. */
 @Composable
-internal fun PageMark(page: Int, tint: Color = Ink.Text) = Icon(navigationIcon(PAGES[page]), PAGES[page].name, tint = tint, modifier = Modifier.size(22.dp))
+internal fun PageMark(page: Int, tint: Color = Ink.Text) = Icon(PAGES[page].icon, PAGES[page].name, tint = tint, modifier = Modifier.size(22.dp))
 
 /** How long they stay once the page is there, in milliseconds: the time to see where one is. */
 private const val STAY = 1_000L
@@ -79,12 +82,12 @@ internal fun PageMarks(pager: PagerState, modifier: Modifier, onGo: (Int) -> Uni
                 drawLine(ink, Offset(x - stroke / 2, y), Offset(x + stroke / 2, y), 1.5.dp.toPx(), StrokeCap.Round)
             },
         ) {
-            PAGES.forEachIndexed { page, tab ->
+            PAGES.forEachIndexed { page, mark ->
                 val on = page == pager.currentPage
                 Box(
-                    Modifier.size(width = 40.dp, height = 30.dp).selectable(on, role = Role.Tab) { onGo(page) }.semantics { contentDescription = tab.name },
+                    Modifier.size(width = 40.dp, height = 30.dp).selectable(on, role = Role.Tab) { onGo(page) }.semantics { contentDescription = mark.name },
                     contentAlignment = Alignment.Center,
-                ) { Icon(navigationIcon(tab), null, tint = if (on) Ink.Text else Ink.Faint, modifier = Modifier.padding(bottom = 3.dp).size(15.dp)) }
+                ) { Icon(mark.icon, null, tint = if (on) Ink.Text else Ink.Faint, modifier = Modifier.padding(bottom = 3.dp).size(15.dp)) }
             }
         }
     }

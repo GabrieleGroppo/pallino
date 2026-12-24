@@ -247,7 +247,7 @@ private fun Handle(monthly: Boolean, h: Header, onOpen: (Boolean) -> Unit) {
                 .width(120.dp)
                 .height(24.dp)
                 .clip(RoundedCornerShape(12.dp))
-                // it takes the pull: the page's own pull down (Search) is for the rest of the header
+                // a pull opens the month
                 .draggable(
                     rememberDraggableState { dragged += it },
                     Orientation.Vertical,

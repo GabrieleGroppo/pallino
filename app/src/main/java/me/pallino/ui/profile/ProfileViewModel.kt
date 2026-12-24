@@ -101,7 +101,7 @@ data class ProfileUiState(
 sealed interface ProfileAction {
     /** Any preference: [change] gets them as they are and gives them back as they should be. */
     class Settings(val change: (AppSettings) -> AppSettings) : ProfileAction
-    /** A file picked with Import: notes go to Add's space at once, a backup waits to be confirmed. */
+    /** A file picked with Import: notes go to the usual space at once, a backup waits to be confirmed. */
     class FileImported(val name: String, val bytes: ByteArray) : ProfileAction
     data class AutoBackupPicked(val contents: Backup.Contents) : ProfileAction
     data object BackupConfirmed : ProfileAction

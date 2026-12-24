@@ -68,11 +68,5 @@ val CodeFamily: FontFamily = variable(R.font.code_jetbrains_mono, R.font.code_je
 /** Goes with [CodeFamily], whose ligatures would draw "<!--" as an arrow: code shows as it is written. */
 const val CODE_AS_WRITTEN = "liga 0, calt 0"
 
-/**
- * The app's own text (not notes), the theme's ([uiFamily]: Inter, or Quattro in Typewriter), whatever the notes'
- * typeface. [PallinoTheme] makes it the default, so a Text that names no family is in it.
- */
-val UiFamily: FontFamily get() = Appearance.appTheme.uiFamily
-
-/** The big titles of the overviews and of the welcome screen, the theme's ([displayFamily]: Literata, a warm serif, in Pallino). */
+/** The big titles of the pages and of the welcome screen, the theme's ([displayFamily]: Literata, a warm serif, in Pallino). */
 val DisplayFamily: FontFamily get() = Appearance.appTheme.displayFamily

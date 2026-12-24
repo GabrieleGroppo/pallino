@@ -59,7 +59,7 @@ const val PROJECTS_FULL = "Up to $MAX_PROJECTS projects in a space: delete one t
 const val PEOPLE_FULL = "Up to $MAX_PEOPLE people in a space: remove one to add another"
 
 /** A project of the space, with what it holds. */
-data class ProjectRow(val project: Project, val openTasks: Int, val notes: Int)
+data class ProjectRow(val project: Project, val openTasks: Int)
 
 data class SpaceUiState(
     val isLoading: Boolean = true,
@@ -160,7 +160,7 @@ class SpaceViewModel(
         return SpaceUiState(
             isLoading = false, space = space, isNew = isNew, spaces = l.spaces,
             projects = l.projects.filter { it.space == spaceId }.map { p ->
-                ProjectRow(p, l.tasks.count { it.projectId == p.id && !it.done }, l.notes.count { it.projectId == p.id })
+                ProjectRow(p, l.tasks.count { it.projectId == p.id && !it.done })
             },
             allProjects = l.projects,
             openTasks = inSpace.count { !it.done }, notes = l.notes.count { it.space == spaceId },

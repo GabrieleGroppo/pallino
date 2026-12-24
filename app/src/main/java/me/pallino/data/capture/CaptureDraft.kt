@@ -3,7 +3,7 @@ package me.pallino.data.capture
 import me.pallino.data.ProjectId
 
 /**
- * What was being written on Add and not saved yet: a task's [task] or a note's [body], kept apart as on Add; [isNote]
+ * What a version before 0.31 had on Add, not saved yet: a task's [task] or a note's [body], kept apart as on Add; [isNote]
  * says which one was in front. [title] is a note's title, from a version before notes lost theirs: read so it isn't
  * lost, never written.
  */

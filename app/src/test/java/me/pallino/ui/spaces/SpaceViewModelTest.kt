@@ -56,7 +56,7 @@ class SpaceViewModelTest {
         assertEquals(1, state.notes)
         assertFalse(state.isEmpty)
         assertEquals(mapOf("Anna" to 1), state.openByPerson)
-        assertEquals(ProjectRow(Project(ProjectId("p"), UNIVERSITY, "Thesis"), openTasks = 0, notes = 1), state.projects.single())
+        assertEquals(ProjectRow(Project(ProjectId("p"), UNIVERSITY, "Thesis"), openTasks = 0), state.projects.single())
         assertEquals(listOf(tid(1)), state.top.map { it.task.id })
         assertTrue(state.nameTaken("personal"))
         assertTrue(state.projectTaken("thesis"))

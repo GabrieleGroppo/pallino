@@ -8,7 +8,7 @@ import androidx.core.graphics.drawable.IconCompat
 
 /**
  * A task written at once from the home screen: the launcher's New task shortcut (a long press on Pallino's icon) and
- * the widget ([NewTaskWidget]) open Add for a task, with the keyboard up. Other apps can send [ACTION] too.
+ * the widget ([NewTaskWidget]) open the sheet for a task, with the keyboard up. Other apps can send [ACTION] too.
  */
 object NewTask {
     // the name from before the package was me.pallino, kept: automations and pinned shortcuts send it
@@ -16,7 +16,7 @@ object NewTask {
     private const val SHORTCUT = "new-task"
 
     /**
-     * Add for a task, in the app as it is if it is open (as a notification does): a static shortcut couldn't, since
+     * The sheet for a task, in the app as it is if it is open (as a notification does): a static shortcut couldn't, since
      * Android starts those clearing the app's task.
      */
     fun intent(context: Context): Intent = Intent(ACTION)

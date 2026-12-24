@@ -107,7 +107,7 @@ object Ink {
 
     /** The page: lists, sheets, the bar at the bottom. */
     val Surface get() = you?.surface ?: n.surface
-    /** What floats over the page: sheets, menus, cards on Search, the search field (lighter than the page in the dark). */
+    /** What floats over the page: sheets, menus, the line at the bottom (lighter than the page in the dark). */
     val Elevated get() = you?.let { if (dark) it.surfaceContainerHigh else it.surfaceContainerLowest } ?: n.elevated
     val Text get() = you?.onSurface ?: n.text
     val Muted get() = you?.onSurfaceVariant ?: n.muted
@@ -124,7 +124,7 @@ object Ink {
     val Accent get() = you?.primary ?: n.accent
     /** …and what is written on them. */
     val OnAccent get() = you?.onPrimary ?: n.onAccent
-    /** The grey behind cards and sheets: Search, and the headers. */
+    /** The grey behind cards and sheets, and of the headers. */
     val Backdrop get() = you?.let { if (dark) it.surfaceContainerLowest else it.surfaceContainer } ?: n.backdrop
     /** Messages at the top and the locked microphone, with white on them in both themes. */
     val Toast get() = Appearance.youLight?.inverseSurface ?: n.toast

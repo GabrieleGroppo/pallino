@@ -1,6 +1,7 @@
 package me.pallino.data
 
 import me.pallino.data.spaces.withDistinctPalettes
+import me.pallino.logic.focusContextOf
 import me.pallino.logic.rank
 import me.pallino.logic.spaceGuide
 import org.junit.Assert.assertEquals
@@ -91,7 +92,7 @@ class SpaceTest {
     }
 
     private fun rankAllFirstReason(s: DataEditor, taskId: TaskId) =
-        me.pallino.logic.rank(s.task(taskId)!!, s.focusContext()).reasons.first { "prompt" in it }
+        me.pallino.logic.rank(s.task(taskId)!!, focusContextOf(s.spaces, s.projects)).reasons.first { "prompt" in it }
 
     @Test
     fun notesTakeTheirProjectFromAmpersand() {
@@ -178,7 +179,7 @@ class SpaceTest {
     @Test
     fun focusRanksWithThePrompt() {
         val s = demoStore()
-        val ctx = s.focusContext()
+        val ctx = focusContextOf(s.spaces, s.projects)
         val slides = s.task(tid(17))!! // "Prepare slides for the reading group"
         val thesis = s.task(tid(7))!! // in the Thesis project
         assertTrue(rank(slides, ctx).score < rank(slides).score)
@@ -187,6 +188,6 @@ class SpaceTest {
         assertEquals("University prompt: thesis first", rank(thesis, ctx).reasons.last())
         // no prompt, no change
         s.updateSpace(sid(0), Spaces[0].copy(prompt = ""))
-        assertEquals(rank(thesis).score, rank(thesis, s.focusContext()).score)
+        assertEquals(rank(thesis).score, rank(thesis, focusContextOf(s.spaces, s.projects)).score)
     }
 }

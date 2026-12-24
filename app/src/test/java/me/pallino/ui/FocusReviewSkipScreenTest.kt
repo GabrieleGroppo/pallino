@@ -39,7 +39,7 @@ class FocusReviewSkipScreenTest {
     @Test fun aSkippedTaskIsLeftAsItIsAndComesBackAfterTheOthers() {
         val data = today()
         val report = data.task("Write the report")
-        rule.setContent { FocusScreen(data, Toaster(), onNav = {}) }
+        rule.setContent { FocusScreen(data, Toaster()) }
         rule.onNodeWithText("Review today").performClick()
         rule.onNodeWithText("1 of 3").assertExists()
 
@@ -66,7 +66,7 @@ class FocusReviewSkipScreenTest {
 
     @Test fun swipingDownSkipsAndUndoBringsTheCardBack() {
         val data = today()
-        rule.setContent { FocusScreen(data, Toaster(), onNav = {}) }
+        rule.setContent { FocusScreen(data, Toaster()) }
         rule.onNodeWithText("Review today").performClick()
         rule.onNodeWithText("Write the report").performTouchInput { swipe(start = center, end = center + Offset(0f, 600f), durationMillis = 300) }
         rule.onAllNodesWithText("1 of 3").assertCountEquals(0)

@@ -35,8 +35,6 @@ class PoolPages internal constructor(internal val pager: PagerState, private val
     /** The tasks are what is shown, whatever page was. */
     fun toTasks() = to(TASKS)
 
-    fun toTimeline() = to(TIMELINE)
-
     fun toNotes() = to(NOTES)
 
     private fun to(page: Int) {

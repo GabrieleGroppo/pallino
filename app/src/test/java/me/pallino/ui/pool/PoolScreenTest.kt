@@ -62,7 +62,6 @@ import me.pallino.ui.LocalToday
 import me.pallino.ui.Toaster
 import me.pallino.ui.common.Messages
 import me.pallino.ui.theme.PallinoTheme
-import me.pallino.ui.workspace.PathTarget
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -90,7 +89,7 @@ class PoolScreenTest {
 
     private lateinit var view: View
     private lateinit var model: PoolViewModel
-    private val went = mutableListOf<PathTarget>()
+    private val went = mutableListOf<UserPlace>()
     private val tasks = mutableListOf<TaskId>()
     private val notes = mutableListOf<NoteId>()
     private var focused = 0
@@ -102,7 +101,7 @@ class PoolScreenTest {
         rule.setContent {
             view = LocalView.current
             CompositionLocalProvider(LocalClock provides s.clock, LocalToday provides s.today, LocalDensity provides Density(LocalDensity.current.density, fontScale)) {
-                PallinoTheme { PoolRoute(model, notesModel, Toaster(), writeNow = false, onWriting = {}, onOpenTask = { tasks += it }, onOpenNote = { notes += it }, onGo = { went += it }, onFocus = { focused++ }) { at ->
+                PallinoTheme { PoolRoute(model, notesModel, Toaster(), onWriting = {}, onOpenTask = { tasks += it }, onOpenNote = { notes += it }, onGo = { went += it }, onFocus = { focused++ }) { at ->
                     Column(Modifier.padding(top = 60.dp)) {
                         Text("The days of ${at.space?.value ?: "all"}${if (at.projects != null) ", one project" else ""}")
                         at.chosen()
@@ -347,7 +346,7 @@ class PoolScreenTest {
         shot("4-profile")
         rule.onNodeWithText("Spaces and people").performClick()
         rule.onNodeWithText("About").performScrollTo().performClick()
-        assertEquals(listOf(PathTarget.Spaces, PathTarget.About), went)
+        assertEquals(listOf(UserPlace.Spaces, UserPlace.About), went)
         rule.onNodeWithContentDescription("Back to the tasks").performClick()
         rule.waitForIdle()
         rule.onNodeWithText("Overdue").assertIsDisplayed()
