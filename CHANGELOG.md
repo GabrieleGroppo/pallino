@@ -19,6 +19,19 @@ Tests, docs, refactors and CI get no line.
 
 ## [Unreleased]
 
+### Added
+
+- An MCP server, `POST /mcp`: an AI client such as Claude reads and writes projects, notes and tasks with an API key,
+  within what the key is granted. It derives from [pallino-mcp](https://github.com/gorlix/pallino-mcp) by Alessandro
+  Gorla ([gorlix](https://github.com/gorlix)), with the same tools: thank you! New here: the icons of projects, the
+  app's marks in notes kept as they are, the user's day given by the caller, and MCP 2026-07-28 next to the earlier
+  versions.
+
+### Changed
+
+- With the web app served, `/mcp` and the addresses under `/.well-known/` where a client looks for OAuth are the
+  API's, no longer the app's page.
+
 ## [0.24.0] - 2026-12-24
 
 ### Added

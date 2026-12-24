@@ -43,9 +43,9 @@ confine HTTP. Il lato app è nel `docs/BACKLOG.md` di pallino.
    ([proposals/shared-spaces.md](proposals/shared-spaces.md), codice nel commit `a3bc9b7`), un ruolo di sola
    lettura e il trasferimento della proprietà degli space.
 
-9. **Server MCP sulle chiavi API.** Le chiavi e le route `/v1/agent/…` ci sono (API.md, «Chiavi API»). Manca il
-   server MCP che le espone come tool: `POST /mcp` in questo server (Streamable HTTP senza stato, nessuna
-   dipendenza nuova) o un processo a parte che chiama le route con la chiave. Da decidere anche:
+9. **Server MCP e chiavi API.** `POST /mcp` c'è (API.md, «Server MCP»), con una chiave nell'intestazione. Manca
+   **OAuth**, che serve ai client a cui si può dare solo un URL (claude.ai senza «Request headers»): registrazione del
+   client, pagina di consenso con la scelta di space e permessi, token con rinnovo e revoca. Da decidere anche:
    - la gestione delle chiavi nell'app e nel web (elenco, permessi per space, revoca);
    - se una chiave debba poter leggere le versioni delle note e le immagini;
    - se completare una ricorrente debba mostrarla fatta fino alla data successiva, con un risveglio lato server,

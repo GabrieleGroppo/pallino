@@ -12,10 +12,10 @@ TEST_DATABASE_URL='postgres://utente:password@localhost:5432/database?sslmode=di
 
 - Senza `TEST_DATABASE_URL` i test di `internal/httpapi` si saltano: **non** è un esito valido per consegnare una
   fase. Serve un PostgreSQL vero (16 o successivo); ogni test crea uno schema temporaneo e lo elimina.
-- Stato a oggi: 184 test passano (146 in `internal/httpapi`, 18 in `internal/cloud`, 4 in `internal/blob`, 3 in
+- Stato a oggi: 190 test passano (152 in `internal/httpapi`, 18 in `internal/cloud`, 4 in `internal/blob`, 3 in
   `internal/webapp`, 13 fra `auth`, `config`, `push` e `version`) e nessuno è saltato: le cinque fasi, le chiavi API,
-  l'icona dei progetti e quella di ciascuno per uno space sono scritte. Senza `TEST_DATABASE_URL` si saltano 133 dei
-  146 di `internal/httpapi`: restano quelli che non aprono il database.
+  il server MCP, l'icona dei progetti e quella di ciascuno per uno space sono scritti. Senza `TEST_DATABASE_URL` si saltano 138 dei
+  152 di `internal/httpapi`: restano quelli che non aprono il database.
 - La CI esegue anche staticcheck (`go run honnef.co/go/tools/cmd/staticcheck@2026.2.2 ./...`).
 - `TestNewDir` prova una directory che non si può scrivere solo se i test non girano come root: i permessi non
   fermano root.
@@ -234,6 +234,17 @@ cambiamento lì va riportato qui.
 | `TestKeyExpires` | Una chiave scaduta è `401` ed è elencata come scaduta |
 | `TestKeyLinksStayInTheirSpace` | Collegamenti nello stesso space e su due livelli; progetti creati, omonimi, rinominati, eliminati |
 | `TestKeyListsFilterAndPage` | Filtri, ordine e pagine degli elenchi; parametri sconosciuti o sbagliati |
+
+### Server MCP (6, scritti)
+
+| Test | Che cosa prova |
+| --- | --- |
+| `TestToolsAreTheRoutesOfAKey` | Ogni route di una chiave ha un tool, con gli argomenti che sono i campi del suo DTO, tutti e soli |
+| `TestMCPWithInitialize` | `initialize` e la versione scelta, notifiche, elenco dei tool, errori del protocollo |
+| `TestMCPWithoutInitialize` | La versione `2026-07-28`: `server/discover`, intestazioni uguali al body, versioni e metodi che non ci sono |
+| `TestMCPAsksForAKey` | Senza chiave valida `401`, dalla pagina di un altro sito `403`, body non JSON `415`, troppo grande `413` |
+| `TestMCPNotesAndProjects` | Note e progetti attraverso i tool; i segni dell'app arrivano com'erano; una `revision` superata |
+| `TestMCPTasksAndRefusals` | Una ricorrente completata nel giorno di chi chiama; azioni non concesse e argomenti sbagliati, detti al modello |
 
 ### Icona dei progetti (7, scritti)
 

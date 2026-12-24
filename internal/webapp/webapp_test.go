@@ -112,12 +112,12 @@ func TestRoutes(t *testing.T) {
 	}
 	api := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.Header().Set("X-From", "api"); w.WriteHeader(404) })
 	h := Routes(api, web)
-	for _, p := range []string{"/v1/sync", "/v1/nothing", "/v1", "/health/ready"} {
+	for _, p := range []string{"/v1/sync", "/v1/nothing", "/v1", "/health/ready", "/mcp", "/.well-known/oauth-protected-resource/mcp", "/.well-known/oauth-authorization-server"} {
 		if w := get(t, h, http.MethodGet, p); w.Header().Get("X-From") != "api" {
 			t.Errorf("%s did not reach the API", p)
 		}
 	}
-	for _, p := range []string{"/", "/tasks", "/invite", "/v1x", "/healthz"} {
+	for _, p := range []string{"/", "/tasks", "/invite", "/v1x", "/healthz", "/mcpx"} {
 		if w := get(t, h, http.MethodGet, p); w.Header().Get("X-From") == "api" || w.Code != 200 {
 			t.Errorf("%s did not reach the app: %d", p, w.Code)
 		}

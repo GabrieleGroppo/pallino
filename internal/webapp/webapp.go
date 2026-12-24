@@ -116,14 +116,17 @@ func (h *handler) file(name string) (string, bool) {
 	return "", false
 }
 
-// Routes is the server's one handler: the API for /v1/ and /health/, the web app for everything else (nil: none).
+// Routes is the server's one handler: the API for /v1/, /health/ and /mcp, the web app for everything else (nil: none).
+// The API also has the addresses where an MCP client looks for a sign-in: it answers 404, there is none, where the app
+// would answer with its page.
 func Routes(api http.Handler, web http.Handler) http.Handler {
 	if web == nil {
 		return api
 	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		p := r.URL.Path
-		if p == "/v1" || strings.HasPrefix(p, "/v1/") || strings.HasPrefix(p, "/health/") {
+		if p == "/v1" || strings.HasPrefix(p, "/v1/") || strings.HasPrefix(p, "/health/") || p == "/mcp" ||
+			strings.HasPrefix(p, "/.well-known/oauth-") || strings.HasPrefix(p, "/.well-known/openid-configuration") {
 			api.ServeHTTP(w, r)
 			return
 		}

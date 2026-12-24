@@ -93,8 +93,9 @@ ciò che ha solo lui torna sul server.
 
 Il server può servire [pallino-web](https://github.com/GabrieleGroppo/pallino-web) dalla propria origine, accanto
 all'API: con `WEB_DIR` impostata alla build dell'app (`npm run build` in pallino-web, cartella `build/`), ogni percorso
-che non è `/v1/…` né `/health/…` è l'app. L'app parla solo con la propria origine (CSP `connect-src 'self'`), quindi non
-servono CORS né cookie, e il link di un invito (`PUBLIC_URL/invite#…`) aperto in un browser la apre su «Join».
+che non è `/v1/…`, `/health/…` o `/mcp` è l'app. L'app parla solo con la propria origine (CSP `connect-src 'self'`),
+quindi non servono CORS né cookie, e il link di un invito (`PUBLIC_URL/invite#…`) aperto in un browser la apre su
+«Join».
 
 ```sh
 WEB_DIR=/percorso/pallino-web/build go run ./cmd/api
@@ -137,6 +138,7 @@ Gli errori hanno forma `{"error":{"code":"...","message":"..."}}`.
 | PATCH | `/v1/users/me` | Bearer | Aggiorna username, nome e cognome; campi opzionali |
 | POST | `/v1/users/me/password` | Bearer | Cambia password e revoca tutte le sessioni; `204` |
 | POST | `/v1/users/me/delete` | Bearer + password | Elimina l'account e tutto ciò che il server conserva per lui; `204` |
+| POST | `/mcp` | Chiave API | Server MCP per client di intelligenza artificiale |
 | GET | `/v1/api` | No | L'API intera come documento OpenAPI 3.0, in JSON |
 | GET | `/health/live` | No | Verifica il processo e dice la versione (`{"status":"ok","version":"0.1.0+build.42"}`) |
 | GET | `/health/ready` | No | Verifica database e presenza dello schema |
@@ -288,6 +290,18 @@ server MCP: per ogni space si sceglie a quali tipi di contenuto accede (progetti
 cosa può fare (leggere, creare, modificare, completare, rischedulare, eliminare…). La chiave usa solo le route
 `/v1/agent/…`, e ciò che scrive arriva ai telefoni come una modifica dell'account. Vedere
 [Chiavi API](docs/API.md#chiavi-api).
+
+Con una chiave, un client di intelligenza artificiale usa Pallino attraverso il **server MCP**, `POST /mcp`. In Claude
+Code:
+
+```sh
+claude mcp add --transport http pallino https://IL-TUO-SERVER/mcp --header "Authorization: Bearer pallino_…"
+```
+
+Su claude.ai si aggiunge un connettore personalizzato con lo stesso URL e la chiave in «Request headers», dove
+l'account ha questa opzione. Vedere [Server MCP](docs/API.md#server-mcp). Il server MCP deriva da
+[pallino-mcp](https://github.com/gorlix/pallino-mcp) di **Alessandro Gorla** ([gorlix](https://github.com/gorlix)), che
+ha fatto il primo per Pallino: grazie! La sua licenza è in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 Per struttura e scelte tecniche vedere [architettura](docs/architecture.md).
 
