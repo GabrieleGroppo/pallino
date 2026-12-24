@@ -5,14 +5,14 @@ cd "$(dirname "$0")/.."
 # Android Studio's JDK (25) when JAVA_HOME isn't set: the one Studio and CI build with too
 : "${JAVA_HOME:=$HOME/.local/share/JetBrains/Toolbox/apps/android-studio/jbr}"
 export JAVA_HOME
-tasks=(:app:testPlayDebugUnitTest :app:lintPlayDebug :app:assembleFossDebug)
+tasks=(:core:jvmTest :app:testPlayDebugUnitTest :app:lintPlayDebug :app:assembleFossDebug)
 [[ "${1:-}" == "--install" ]] && tasks+=(:app:assemblePlayDebug)
 out=$(./gradlew -q "${tasks[@]}" 2>&1); code=$?
 grep -E "^e: " <<<"$out" | head -20
 python3 - <<'PY'
 import glob, re, html
 tot = fail = 0
-for f in glob.glob('app/build/test-results/testPlayDebugUnitTest/*.xml'):
+for f in glob.glob('app/build/test-results/testPlayDebugUnitTest/*.xml') + glob.glob('core/build/test-results/jvmTest/*.xml'):
     s = open(f).read()
     m = re.search(r'tests="(\d+)".*?failures="(\d+)" errors="(\d+)"', s)
     tot += int(m[1]); fail += int(m[2]) + int(m[3])
