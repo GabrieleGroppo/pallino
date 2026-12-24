@@ -47,8 +47,11 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import me.pallino.data.Note
@@ -114,7 +117,7 @@ fun NoteRoute(
  * as it is typed: the bar over the keyboard has what a line can become, or "/" where there are keys to type it on, and an
  * item of a list is moved by its mark. Locked, it is only read.
  */
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, FlowPreview::class)
 @Composable
 fun NoteDetailScreen(
     state: NoteUiState,
@@ -190,17 +193,25 @@ fun NoteDetailScreen(
 
     /** Writing starts from the text as the page has it. */
     fun startWriting() {
-        joinedSeen[0] = state.joined?.nth ?: 0
+        state.joined.lastOrNull()?.let { joinedSeen[0] = it.nth }
         onAction(NoteAction.WritingStarted(stored = note.body, text = body.text))
     }
-    LaunchedEffect(noteId) { if (editing) startWriting() }
-    // changed elsewhere while it is written here (the sync, another page): the text takes that in, the cursor where it is
-    LaunchedEffect(state.joined) {
-        val j = state.joined?.takeIf { editing && it.nth > joinedSeen[0] } ?: return@LaunchedEffect
-        joinedSeen[0] = j.nth
-        history.joined(j.from, j.to)
-        body = body.become(if (body.text == j.from) j.to else mergeText(j.from, body.text, j.to))
+
+    /** What was changed elsewhere meanwhile goes in the text, the cursor where it is. */
+    fun takeIn() {
+        val late = state.joined.filter { it.nth > joinedSeen[0] }.ifEmpty { return }
+        joinedSeen[0] = late.last().nth
+        late.forEach { history.joined(it.from, it.to) }
+        body = body.become(late.takenIn(body.text))
         onAction(NoteAction.Edited(body.text, joinedSeen[0]))
+    }
+    LaunchedEffect(noteId) { if (editing) startWriting() }
+    // changed elsewhere while it is written here (the sync, another page): the text takes that in at the first pause. Not
+    // between two keys: a text that isn't the one it wrote starts the keyboard again, and the key on its way is lost
+    LaunchedEffect(state.joined) {
+        if (!editing || state.joined.none { it.nth > joinedSeen[0] }) return@LaunchedEffect
+        snapshotFlow { body.text }.debounce(TYPING_PAUSE_MS).first()
+        if (editing) takeIn()
     }
 
     /** The text as it is now, by typing or as a step of its own ([step]: a command, a picture), and saved. */
@@ -295,7 +306,9 @@ fun NoteDetailScreen(
     }
 
     fun settle() {
-        if (editing) onAction(NoteAction.FinishedEditing)
+        if (!editing) return
+        takeIn()
+        onAction(NoteAction.FinishedEditing)
     }
 
     fun lock(locked: Boolean) {
@@ -372,6 +385,7 @@ fun NoteDetailScreen(
                         placeholder = if (keys) "Write freely, or / for a title, a list, a to-do" else "Write freely",
                         placeholderColor = Ink.Muted,
                         description = "Note",
+                        current = { body },
                         modifier = Modifier.weight(1f),
                         focusRequester = bodyFocus,
                         onFocusChanged = { bodyFocused = it },
@@ -443,3 +457,6 @@ fun NoteDetailScreen(
         }
     }
 }
+
+/** How long nothing is typed before the text being written takes in what was changed elsewhere. */
+internal const val TYPING_PAUSE_MS = 500L

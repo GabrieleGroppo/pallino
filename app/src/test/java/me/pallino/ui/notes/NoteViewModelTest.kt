@@ -73,9 +73,9 @@ class NoteViewModelTest {
         init { model.onAction(NoteAction.WritingStarted(text, text)) }
         fun type(change: (String) -> String) { text = change(text); model.onAction(NoteAction.Edited(text, seen)) }
         fun takeIn() {
-            val j = model.uiState.value.joined?.takeIf { it.nth > seen } ?: return
-            seen = j.nth
-            type { mergeText(j.from, it, j.to) }
+            val late = model.uiState.value.joined.filter { it.nth > seen }.ifEmpty { return }
+            seen = late.last().nth
+            type { late.takenIn(it) }
         }
     }
 
@@ -108,6 +108,28 @@ class NoteViewModelTest {
         assertEquals("$both\n- wine", notes.getNote(dinner.id)?.body)
     }
 
+    @Test fun changesThatComeOneAfterTheOtherAsKeysAreTypedAreInOnceAndSoAreTheKeys() = runTest {
+        val notes = FakeNoteRepository(listOf(dinner))
+        val model = model(notes, compute = StandardTestDispatcher(testScheduler))
+        runCurrent()
+        val page = Page(model, dinner.body)
+        fun elsewhere(change: (String) -> String) = backgroundScope.launch { val n = notes.getNote(dinner.id)!!; notes.update(n.copy(body = change(n.body)), n) }
+        for (key in '0'..'9') {
+            // typed over the key of before, which isn't to come back with the change
+            page.type { it.dropLastWhile(Char::isDigit) + key }
+            // each on the last line too, the one being written
+            elsewhere { it.replace("main", "main $key").replace(" caterer", " $key caterer") }
+            runCurrent()
+            if (key == '6') page.takeIn()
+        }
+        val lines = "- vegetarian main 9 8 7 6 5 4 3 2 1 0\n- dessert tiramisù\n- 0 1 2 3 4 5 6 7 8 9 caterer tasting9"
+        page.takeIn()
+        assertEquals(lines, page.text)
+        advanceTimeBy(SAVE_PAUSE_MS + 1)
+        runCurrent()
+        assertEquals(lines, notes.getNote(dinner.id)?.body)
+    }
+
     @Test fun thePagesOwnSavesAndTheRoomAroundTheTextChangeNothingInIt() = runTest {
         val notes = FakeNoteRepository(listOf(dinner))
         val model = model(notes, compute = StandardTestDispatcher(testScheduler))
@@ -120,7 +142,7 @@ class NoteViewModelTest {
         }
         notes.update(notes.getNote(dinner.id)!!.let { it.copy(body = it.body.trim()) })
         runCurrent()
-        assertEquals(null, model.uiState.value.joined)
+        assertEquals(emptyList<JoinedText>(), model.uiState.value.joined)
         page.type { "$it y" }
         advanceTimeBy(SAVE_PAUSE_MS + 1)
         runCurrent()
