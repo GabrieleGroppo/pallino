@@ -1,7 +1,11 @@
 package me.pallino.ui.notes
 
 import android.os.Looper
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertCountEquals
@@ -27,7 +31,10 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextInputSelection
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import me.pallino.data.Note
 import me.pallino.data.NoteId
 import me.pallino.data.TestData
@@ -92,6 +99,70 @@ class NotePageScreenTest {
         // the menu is still there: one more tap takes it off
         rule.onNode(hasText("#Alpha") and hasClickAction()).performClick()
         rule.onNodeWithContentDescription("Projects: #Beta", substring = true).assertExists()
+    }
+
+    /** The page's text and the field's part for a frame when the text changes from elsewhere: a key typed then keeps both. */
+    @Test fun aKeyTypedAsAChangeComesInKeepsBoth() {
+        var text by mutableStateOf(TextFieldValue("First\n\nSecond", TextRange(13)))
+        rule.setContent {
+            NoteWritingField(text, { text = it }, TextStyle(fontSize = 16.sp, lineHeight = 24.sp), Color.Black, placeholder = "", placeholderColor = Color.Gray, description = "Note", current = { text })
+        }
+        val field = rule.onNodeWithContentDescription("Note")
+        field.performClick()
+        field.performTextInputSelection(TextRange(13))
+        field.performTextInput("1")
+        rule.waitForIdle()
+        rule.mainClock.autoAdvance = false
+        rule.runOnUiThread { text = text.become("First, from the phone\n\nSecond1") }
+        // no frame between the two: the field still has the text of before
+        field.performTextInput("2")
+        field.performTextInput("3")
+        assertEquals("First, from the phone\n\nSecond123", text.text)
+        assertEquals(TextRange(text.text.length), text.selection)
+        rule.mainClock.autoAdvance = true
+        field.performTextInput("4")
+        assertEquals("First, from the phone\n\nSecond1234", written())
+    }
+
+    @Test fun aChangeThatComesWaitsForAPauseInTyping() {
+        val id = open("First\n\nSecond")
+        val field = rule.onNodeWithContentDescription("Note")
+        rule.startWriting()
+        field.performTextInputSelection(TextRange(written().length))
+        field.performTextInput("!")
+        rule.mainClock.autoAdvance = false
+        val was = data.store.note(id)!!.copy(body = "First\n\nSecond")
+        runBlocking { data.container.notes.update(was.copy(body = "First, from the phone\n\nSecond"), was) }
+        repeat(12) {
+            shadowOf(Looper.getMainLooper()).idle()
+            rule.mainClock.advanceTimeBy(TYPING_PAUSE_MS / 2)
+            assertEquals("First\n\nSecond!" + "k".repeat(it), written())
+            field.performTextInput("k")
+        }
+        rule.mainClock.autoAdvance = true
+        rule.waitUntil(5_000) { written() == "First, from the phone\n\nSecond!" + "k".repeat(12) }
+    }
+
+    @Test fun lockedBeforeThePauseTheNoteShowsTheChangeToo() {
+        val id = open("First\n\nSecond")
+        val field = rule.onNodeWithContentDescription("Note")
+        rule.startWriting()
+        field.performTextInputSelection(TextRange(written().length))
+        field.performTextInput("!")
+        val was = data.store.note(id)!!.copy(body = "First\n\nSecond")
+        rule.mainClock.autoAdvance = false
+        runBlocking { data.container.notes.update(was.copy(body = "First, from the phone\n\nSecond"), was) }
+        // saved with the change in it, and the page still to take it in: nothing more comes to say so
+        repeat(5) {
+            shadowOf(Looper.getMainLooper()).idleFor(SAVE_PAUSE_MS, TimeUnit.MILLISECONDS)
+            rule.mainClock.advanceTimeByFrame()
+        }
+        assertEquals("First, from the phone\n\nSecond!", data.store.note(id)!!.body)
+        assertEquals("First\n\nSecond!", written())
+        rule.lockNote()
+        rule.mainClock.autoAdvance = true
+        rule.waitUntil(5_000) { written() == "First, from the phone\n\nSecond!" }
+        rule.waitUntil(5_000) { data.store.note(id)!!.body == "First, from the phone\n\nSecond!" }
     }
 
     @Test fun aChangeThatComesWhileWritingIsTakenInWhereItIs() {

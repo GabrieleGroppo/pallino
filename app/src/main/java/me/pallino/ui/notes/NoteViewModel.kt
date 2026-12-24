@@ -112,15 +112,18 @@ data class NoteUiState(
     val cursor: NoteCursor? = null,
     /** Whether it is locked, chosen on this phone; null until it is read. */
     val mode: NoteMode? = null,
-    /** The last change made elsewhere that the text being written takes in; null while there was none. */
-    val joined: JoinedText? = null,
+    /** The changes made elsewhere that the text being written hasn't taken in yet, in the order they came. */
+    val joined: List<JoinedText> = emptyList(),
 )
 
 /**
- * The note was changed elsewhere (the sync, another page) while it was being written here: what the page had, [from], is
- * [to] with that change. [nth] tells one from the next.
+ * The note was changed elsewhere (the sync, another page) while it was being written here: the text, [from], is [to] with
+ * that change. [nth] tells one from the next.
  */
 data class JoinedText(val nth: Int, val from: String, val to: String)
+
+/** [text], written on from the first one's, with these changes in: each goes on from the one before. */
+internal fun List<JoinedText>.takenIn(text: String): String = fold(text) { t, j -> mergeText(j.from, t, j.to) }
 
 sealed interface NoteAction {
     /**
@@ -202,10 +205,13 @@ class NoteViewModel(
     private val saving = Mutex()
 
     /**
-     * The [text] the page has and the saved one it goes on from, [base]; the last change made elsewhere joined in it, and
-     * the last the page has taken in ([seen]). In one, as it is written on the main thread and saved on others.
+     * The [text] being written and the saved one it goes on from, [base]; the changes made elsewhere that are in it and
+     * not yet in the page's ([joined]), and how many there were in all ([nth]). In one, as it is written on the main
+     * thread and saved on others.
      */
-    private data class Writing(val base: String, val text: String, val joined: JoinedText? = null, val seen: Int = 0)
+    private data class Writing(val base: String, val text: String, val joined: List<JoinedText> = emptyList(), val nth: Int = 0) {
+        fun changedElsewhere(base: String, to: String) = Writing(base, to, joined + JoinedText(nth + 1, text, to), nth + 1)
+    }
     private val writing = MutableStateFlow<Writing?>(null)
 
     /** Where Edit puts the cursor: where it was left last time, read once, then where writing stopped. */
@@ -253,7 +259,7 @@ class NoteViewModel(
     /** What the page shows besides the note: Extract tasks' review, its pictures, where writing goes on, whether it is locked. */
     private data class Around(
         val review: Review, val longText: FromText?, val pictures: Map<String, Picture>, val cursor: NoteCursor?, val chosen: Chosen?,
-        val joined: JoinedText?,
+        val joined: List<JoinedText>,
     )
 
     /**
@@ -277,7 +283,7 @@ class NoteViewModel(
         .onStart { emit(emptyMap()) }
 
     private val around = combine(
-        review, longText, pictures, cursor, combine(chosen, writing.map { it?.joined }.distinctUntilChanged(), ::Pair),
+        review, longText, pictures, cursor, combine(chosen, writing.map { it?.joined.orEmpty() }.distinctUntilChanged(), ::Pair),
     ) { r, long, shown, at, (mode, joined) -> Around(r, long, shown, at, mode, joined) }
 
     private val linkedTasks = tasks.observeTasks().map { all ->
@@ -342,10 +348,7 @@ class NoteViewModel(
             val w = writing.value ?: return
             // the room around a text goes as it is saved, and stays while it is written
             val text = if (from.trim() == now.trim()) w.text else withContext(compute) { mergeText(from, w.text, now) }
-            // one the page hasn't seen yet is told with this
-            val unseen = w.joined?.takeIf { it.nth > w.seen }
-            val next = if (text == w.text) w.copy(base = now)
-            else w.copy(base = now, text = text, joined = JoinedText((w.joined?.nth ?: 0) + 1, unseen?.from ?: w.text, text))
+            val next = if (text == w.text) w.copy(base = now) else w.changedElsewhere(now, text)
             // a key typed as the two were being joined: again, with it
             if (writing.compareAndSet(w, next)) return
         }
@@ -364,15 +367,15 @@ class NoteViewModel(
         if (note == null) return
         when (action) {
             is NoteAction.WritingStarted -> writing.update { w ->
-                val nth = w?.joined?.nth ?: 0
+                val unsaved = w?.takeIf { draft.value != null }
+                val starting = Writing(unsaved?.base ?: action.stored, action.text, nth = w?.nth ?: 0)
                 // locked and opened again before the last keys were saved: the page takes them in
-                if (w != null && draft.value != null) w.copy(joined = if (w.text == action.text) w.joined else JoinedText(nth + 1, action.text, w.text), seen = nth)
-                else Writing(action.stored, action.text, w?.joined, nth)
+                if (unsaved == null || unsaved.text == action.text) starting else starting.changedElsewhere(starting.base, unsaved.text)
             }
             is NoteAction.Edited -> draft.value = writing.updateAndGet { w ->
-                // a key typed before the page took in the last change made elsewhere: it is there all the same
-                val late = w?.joined?.takeIf { it.nth > action.joined }
-                Writing(w?.base ?: note?.body.orEmpty(), if (late == null) action.body else mergeText(late.from, action.body, late.to), w?.joined, action.joined)
+                // a key typed before the page took in the last changes made elsewhere: they are there all the same
+                val late = w?.joined.orEmpty().filter { it.nth > action.joined }
+                Writing(w?.base ?: note?.body.orEmpty(), late.takenIn(action.body), late, w?.nth ?: 0)
             }?.text
             NoteAction.SaveNow -> appScope.launch { saveDraft() }
             NoteAction.FinishedEditing -> {
