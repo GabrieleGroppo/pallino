@@ -140,15 +140,41 @@ describe('applying what the account sends', () => {
 		expect(rows(db, 'SELECT * FROM note_sync WHERE pending OR text_pending')).toEqual([]);
 	});
 
-	it('a text being written here stays; so does the header, until the account answers what goes (as NoteSyncMarks)', () => {
-		apply(delta({ notes: [remoteNote()] }));
+	it('a text that comes while one is being written here is joined to it, and the header comes; one changed here stays, until the account answers what goes', () => {
+		apply(delta({ notes: [remoteNote({ text: { title: 'From the account', body: 'one\n\ntwo', updatedAt: 'x', blobs: [] } })] }));
 		const [n] = rows<{ id: string }>(db, 'SELECT id FROM notes');
-		const here: Note = { id: n.id as NoteId, space: SPACE, title: 'From the account', body: 'typed here', pinned: false, tags: [], projectId: null, type: 'note', archived: false, createdAt: null };
+		const here: Note = { id: n.id as NoteId, space: SPACE, title: 'From the account', body: 'one\n\ntwo, typed here', pinned: false, tags: [], projectId: null, type: 'note', archived: false, createdAt: null };
 		run(db, updateNote(here));
-		apply(delta({ notes: [remoteNote({ revision: 7, textRevision: 7, data: { pinned: true }, text: { title: 'Other', body: 'other', updatedAt: 'y', blobs: [] } })] }));
+		apply(delta({ notes: [remoteNote({ revision: 7, textRevision: 7, data: { pinned: true }, text: { title: 'Other', body: 'one, from there\n\ntwo', updatedAt: 'y', blobs: [] } })] }));
+		expect(rows(db, 'SELECT body FROM note_bodies')).toEqual([{ body: 'one, from there\n\ntwo, typed here' }]);
+		expect(rows(db, 'SELECT title, pinned FROM notes')).toEqual([{ title: 'Other', pinned: 1 }]);
+		expect(noteSync()).toMatchObject({ text_pending: 1, pending: 0, base_revision: 7, text_base_revision: 7, text_base: 'Other\none, from there\n\ntwo' });
+		run(db, updateNote({ ...here, title: 'Other', body: 'one, from there\n\ntwo, typed here', pinned: true, archived: true }));
+		apply(delta({ notes: [remoteNote({ revision: 9, textRevision: 7, data: { pinned: false }, text: null })] }));
+		expect(rows(db, 'SELECT pinned, archived FROM notes')).toEqual([{ pinned: 1, archived: 1 }]);
+		// it hasn't seen the account's: the later of the two stays there
+		expect(noteSync()).toMatchObject({ pending: 1, base_revision: 7 });
+	});
+
+	it('without the text the two came from, the one here stays and goes as one that has not seen the account’s', () => {
+		apply(delta({ notes: [remoteNote()] }));
+		const here = { id: N1 as NoteId, space: SPACE, title: 'From the account', pinned: false, tags: [], projectId: null, type: 'note' as const, archived: false, createdAt: null };
+		run(db, updateNote({ ...here, body: 'typed here' }));
+		run(db, [{ sql: 'UPDATE note_sync SET text_base = NULL' }]);
+		const theirs = delta({ notes: [remoteNote({ revision: 7, textRevision: 7, text: { title: 'Other', body: 'other', updatedAt: 'y', blobs: [] } })] });
+		expect(store.joinsTexts(theirs)).toBe(false);
+		apply(theirs);
 		expect(rows(db, 'SELECT body FROM note_bodies')).toEqual([{ body: 'typed here' }]);
-		expect(rows(db, 'SELECT pinned FROM notes')).toEqual([{ pinned: 0 }]);
-		expect(noteSync()).toMatchObject({ text_pending: 1, pending: 1, base_revision: 7, text_base_revision: 7 });
+		expect(noteSync()).toMatchObject({ text_pending: 1, base_revision: 7, text_base_revision: 5 });
+	});
+
+	it('the same words come from the account: nothing is left to send', () => {
+		apply(delta({ notes: [remoteNote()] }));
+		run(db, updateNote({ id: N1 as NoteId, space: SPACE, title: 'From the account', body: 'same', pinned: false, tags: [], projectId: null, type: 'note', archived: false, createdAt: null }));
+		const theirs = delta({ notes: [remoteNote({ revision: 7, textRevision: 7, text: { title: 'From the account', body: 'same', updatedAt: 'y', blobs: [] } })] });
+		expect(store.joinsTexts(theirs)).toBe(true);
+		apply(theirs);
+		expect(noteSync()).toMatchObject({ text_pending: 0, text_base_revision: 7, text_base: null });
 	});
 
 	it('who: this account’s membership is "me", another member is their name and a person of the space', () => {

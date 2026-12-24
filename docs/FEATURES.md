@@ -138,8 +138,8 @@ cosa manca è in [BACKLOG.md](BACKLOG.md) e [BETA.md](BETA.md).
   cursore. La tastiera resta aperta, anche con un menu aperto (Indietro lo chiude), e la barra scorre di lato quando
   non ci sta. *Undo* torna indietro di una pausa di scrittura o di un comando, finché si scrive la nota. Una modifica
   che arriva mentre la nota è aperta per scrivere (la sincronizzazione, un'altra pagina) si unisce al testo
-  (`MergeText.kt`, nel core condiviso) alla prima pausa di mezzo secondo, con il cursore dov'era: cambiare il testo tra un tasto e l'altro farebbe ripartire la tastiera, e il tasto in arrivo andrebbe perso. Se sul telefono c'è già testo non ancora inviato, tra i due vince
-  invece l'ultimo, intero ([SYNC.md](SYNC.md)); l'altro resta in *History*. Dal menu **⋯** di una nota, **Print or PDF** apre la stampa di sistema, dove "Salva come PDF" fa un PDF della nota con le sue immagini.
+  (`MergeText.kt`, nel core condiviso) alla prima pausa di mezzo secondo, con il cursore dov'era: cambiare il testo tra un tasto e l'altro farebbe ripartire la tastiera, e il tasto in arrivo andrebbe perso. Lo stesso vale se sul telefono c'è già testo non ancora inviato, o se
+  la nota è cambiata in due posti prima che uno dei due la inviasse ([SYNC.md](SYNC.md)). Dal menu **⋯** di una nota, **Print or PDF** apre la stampa di sistema, dove "Salva come PDF" fa un PDF della nota con le sue immagini.
   **Import** nel Profilo aggiunge le note di un `.md`, di un `.pallino` o di uno zip (con le immagini).
 - **Project** è una tile sotto il testo e nella riga sopra la tastiera. I menu aperti dalla
   riga non chiudono la tastiera.
@@ -765,8 +765,8 @@ Gli **space** sono sincronizzati con l'account: nome, colore e prompt.
   task e note che aveva solo lì vanno nel suo cestino.
 - Anche le **note** (template compresi) vanno sull'account e tornano, negli space propri e in quelli
   condivisi. Fissarne una non rimanda il suo testo; il testo parte qualche secondo dopo che si smette di scrivere. Se
-  due telefoni scrivono la stessa nota resta l'ultimo testo, e l'altro è in *History*, nel menu della nota, da dove si
-  può rimettere.
+  due telefoni scrivono la stessa nota, la nota ha ciò che hanno scritto entrambi; i testi di prima sono in *History*,
+  nel menu della nota, da dove si possono rimettere.
 - Le **immagini** delle note vanno nello space sull'account appena aggiunte, di solito prima della nota. Sugli altri
   telefoni una nota arrivata mostra subito lo spazio dell'immagine, che si scarica quando la nota si apre; con
   Profilo → Pallino Cloud → *Pictures in advance* arrivano tutte prima, ma solo su Wi-Fi. Un'immagine oltre i 10 MB, o

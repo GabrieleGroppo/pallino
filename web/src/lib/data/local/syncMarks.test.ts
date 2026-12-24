@@ -81,7 +81,11 @@ describe('sync marks', () => {
 		expect(noteSync()).toMatchObject([{ pending: 1, text_pending: 0, text_updated_at: 'old' }]);
 		settle();
 		run(db, updateNote({ ...note, pinned: true, body: 'Body!' }));
-		expect(noteSync()).toMatchObject([{ pending: 1, text_pending: 1, updated_at: 'old' }]);
+		expect(noteSync()).toMatchObject([{ pending: 0, text_pending: 1, updated_at: 'old', text_base: 'Title\nBody' }]);
+		// the words until the first change since the account's, whatever is written next
+		run(db, updateNote({ ...note, title: 'New', pinned: true, body: 'Body!!' }));
+		expect(noteSync()).toMatchObject([{ text_base: 'Title\nBody' }]);
+		run(db, updateNote({ ...note, pinned: true, body: 'Body!' }));
 		settle();
 		run(db, updateNote({ ...note, pinned: true, body: 'Body!', tags: ['a', 'b'] }));
 		expect(noteSync()).toMatchObject([{ pending: 1, text_pending: 0 }]);

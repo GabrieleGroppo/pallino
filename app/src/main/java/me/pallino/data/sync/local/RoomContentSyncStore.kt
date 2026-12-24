@@ -28,6 +28,10 @@ import me.pallino.data.sync.RefusedProject
 import me.pallino.data.sync.ProjectDeletion
 import me.pallino.data.sync.RemoteProject
 import me.pallino.data.sync.SyncDelta
+import me.pallino.logic.notes.bodyOf
+import me.pallino.logic.notes.mergeNoteWords
+import me.pallino.logic.notes.noteWords
+import me.pallino.logic.notes.titleOf
 import kotlinx.coroutines.flow.map
 import java.time.Instant
 import java.util.UUID
@@ -267,13 +271,20 @@ internal class RoomContentSyncStore(private val data: RoomStore, private val spa
             // a note this phone hasn't got comes only with its text
             if (old == null && text == null) return
             val header = NoteDataCodec.read(r.data)
-            // the text stays this phone's when it changed here, or when none came
-            val keepText = old != null && (textHere || text == null)
+            val theirs = text?.let { noteWords(it.title, it.body) }
+            // changed here and on the account since the same text: both in one, which goes on from the account's. Also
+            // when the account set this phone's aside, the older of the two
+            val both = if (old != null && theirs != null && row?.textPending == true) row.textBase?.let { mergeNoteWords(it, noteWords(old.title, old.body), theirs) } else null
+            val joined = both?.takeIf { it != theirs }
+            // the text stays this phone's when none came, or when it changed here from one not known any more: it goes as
+            // written without having seen the account's, which keeps the one that loses among the note's versions
+            val keepText = old != null && joined == null && (text == null || (textHere && both == null && noteWords(old.title, old.body) != theirs))
+            val waits = joined != null || (keepText && textHere)
             val note = Note(
                 NoteId(r.id),
                 if (headerHere && old != null) old.space else space,
-                if (keepText) old!!.title else text!!.title,
-                if (keepText) old!!.body else text!!.body,
+                if (joined != null) titleOf(joined) else if (keepText) old!!.title else text!!.title,
+                if (joined != null) bodyOf(joined) else if (keepText) old!!.body else text!!.body,
                 if (headerHere && old != null) old.pinned else header.pinned,
                 if (headerHere && old != null) old.tags else header.tags,
                 if (headerHere && old != null) old.projectId else r.projectId?.let { projectIds[it] },
@@ -283,14 +294,21 @@ internal class RoomContentSyncStore(private val data: RoomStore, private val spa
             )
             taken[r.id] = note
             if (!keepText && text != null) came += space to (text.body to text.blobs)
-            val sentText = sentById[r.id]?.withText == true
+            // with no text in its outcome, the one sent is the account's now
+            val sentText = sentById[r.id]?.takeIf { outcome && text == null && it.withText }
             written[r.id] = (row ?: NoteSyncEntity(r.id, updatedAt = r.updatedAt, textUpdatedAt = text?.updatedAt ?: r.updatedAt)).copy(
-                baseRevision = maxOf(row?.baseRevision ?: 0, r.revision),
-                // the text this phone has is the account's only when it came, or when this phone's was the one kept
-                textBaseRevision = if (text != null || (acknowledged && sentText)) r.textRevision else row?.textBaseRevision ?: 0,
+                // a header changed here goes as one that hasn't seen the account's new one: the later of the two stays
+                baseRevision = if (headerHere && !outcome) row!!.baseRevision else maxOf(row?.baseRevision ?: 0, r.revision),
+                textBaseRevision = if ((text != null && !keepText) || sentText != null) r.textRevision else row?.textBaseRevision ?: 0,
+                textBase = when {
+                    !waits -> null
+                    joined != null -> theirs
+                    sentText != null -> noteWords(sentText.title, sentText.body)
+                    else -> row?.textBase
+                },
                 updatedAt = if (headerHere) row!!.updatedAt else r.updatedAt,
-                textUpdatedAt = if (textHere) row!!.textUpdatedAt else text?.updatedAt ?: row?.textUpdatedAt ?: r.updatedAt,
-                deletedAt = null, pending = headerHere, textPending = textHere, raw = r.data.toString(), error = null,
+                textUpdatedAt = if (waits) row!!.textUpdatedAt else text?.updatedAt ?: row?.textUpdatedAt ?: r.updatedAt,
+                deletedAt = null, pending = headerHere, textPending = waits, raw = r.data.toString(), error = null,
             )
         }
 
@@ -299,11 +317,11 @@ internal class RoomContentSyncStore(private val data: RoomStore, private val spa
             if (!outcome && row != null && d.revision <= row.baseRevision && row.deletedAt != null) return
             val acknowledged = outcome && unchanged(row)
             // changed here since: what this phone sends decides
-            if (row != null && row.pending && !acknowledged && row.deletedAt == null) return
+            if (row != null && (row.pending || row.textPending) && !acknowledged && row.deletedAt == null) return
             if (here[d.id] != null || taken[d.id] != null) toTrash += NoteId(d.id)
             taken.remove(d.id)
             written[d.id] = (row ?: NoteSyncEntity(d.id, updatedAt = d.deletedAt, textUpdatedAt = d.deletedAt)).copy(
-                deletedAt = d.deletedAt, baseRevision = d.revision, pending = false, textPending = false, error = null,
+                deletedAt = d.deletedAt, baseRevision = d.revision, pending = false, textPending = false, error = null, textBase = null,
             )
         }
 
@@ -316,7 +334,7 @@ internal class RoomContentSyncStore(private val data: RoomStore, private val spa
                 o.noteDeleted != null -> remove(o.noteDeleted, outcome = true)
                 // a deletion of what the account doesn't have: nothing more to say
                 o.code == "settled" -> if (row != null && row.deletedAt != null && unchanged(row)) written[o.id] = row.copy(pending = false)
-                o.code == "text_required" -> if (row != null && unchanged(row)) written[o.id] = row.copy(pending = true, textPending = true, textBaseRevision = 0)
+                o.code == "text_required" -> if (row != null && unchanged(row)) written[o.id] = row.copy(pending = true, textPending = true, textBaseRevision = 0, textBase = null)
                 o.code == "id_taken" -> if (row != null && unchanged(row)) renew += o.id
                 // refused as it is, or its space isn't this account's any more: kept here, not sent until it changes
                 o.code == "invalid" || o.code == "invalid_space" ->

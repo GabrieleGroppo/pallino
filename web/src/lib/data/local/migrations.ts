@@ -111,5 +111,7 @@ export const MIGRATIONS: Record<number, string[]> = {
 		'CREATE TABLE IF NOT EXISTS `blob_sync` (`hash` TEXT NOT NULL, `space_id` TEXT NOT NULL, `file` TEXT NOT NULL, `state` TEXT NOT NULL, `wanted` INTEGER NOT NULL, `width` INTEGER NOT NULL, `height` INTEGER NOT NULL, `bytes` INTEGER NOT NULL, `error` TEXT, `updated_at` TEXT NOT NULL, PRIMARY KEY(`hash`, `space_id`))'
 	],
 	// 17: a list is a note like the others; no note counts as changed for it, so nothing goes to the account
-	16: ["UPDATE `notes` SET `type` = 'note' WHERE `type` NOT IN ('note', 'template')"]
+	16: ["UPDATE `notes` SET `type` = 'note' WHERE `type` NOT IN ('note', 'template')"],
+	// 18: the text a note's was changed from, while it waits to go to the account
+	17: ['ALTER TABLE `note_sync` ADD COLUMN `text_base` TEXT']
 };

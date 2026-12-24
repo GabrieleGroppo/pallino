@@ -28,6 +28,8 @@ Tests, docs, refactors and CI get no line.
 
 - A change made to a note on the web or on another phone shows in its page also while it is open to be written, with the
   cursor where it was, and what you write next goes on from it. It was lost at the next save.
+- A note changed here and on another device before either was sent keeps what both wrote. The later text took the place of
+  the other, which could be missing from *History* too.
 
 ## [0.31.0] - 2026-12-24
 

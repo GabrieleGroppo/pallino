@@ -26,7 +26,7 @@ Per una ricorrenza `logic/tasks/completion.ts` calcola l’intero gruppo prima d
 
 Per i promemoria, `TaskCore.reminders` restituisce minuti locali distinti per task e verifica quando una scadenza è superata. La scheda leader controlla gli avvisi ogni 20 secondi se l’app è aperta e ha il permesso di mostrare le notifiche. `reminderWindow` ricalcola il piano al cambio di elenco o di anticipo automatico e converte gli orari nel fuso corrente a ogni controllo.
 
-Per le note, `TaskCore.notes` unisce due versioni di un testo (`MergeText.kt`), dice che cosa cambia in un editor e tiene il conto degli elenchi numerati (`NumberedList.kt`); `TaskCore.qr` fa il QR degli inviti (`QrCode.kt`). I file `logic/notes/mergeText.ts`, `logic/notes/numberedLists.ts` e `logic/sharing/qrCode.ts` ne sono solo i punti di ingresso. Le regole di Mistral e di Tidy sono nel modulo ma non nel pacchetto per il web, che non le usa.
+Per le note, `TaskCore.notes` unisce due versioni di un testo (`MergeText.kt`; con il titolo, per la sincronizzazione, `NoteWords.kt`: lì il worker del database carica il core solo quando due testi sono da unire), dice che cosa cambia in un editor e tiene il conto degli elenchi numerati (`NumberedList.kt`); `TaskCore.qr` fa il QR degli inviti (`QrCode.kt`). I file `logic/notes/mergeText.ts`, `logic/notes/numberedLists.ts` e `logic/sharing/qrCode.ts` ne sono solo i punti di ingresso. Le regole di Mistral e di Tidy sono nel modulo ma non nel pacchetto per il web, che non le usa.
 
 I checkpoint qui sotto sono del periodo in cui TypeScript e Kotlin/JS convivevano: i confronti fra i due motori sono rimasti come misurati allora.
 

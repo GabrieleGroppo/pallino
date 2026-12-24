@@ -18,8 +18,7 @@ points 2, 3 and 8 below (sharing comes before notes) and the conflict copy of po
    Firebase dev configuration; see docs/SYNC.md. Keep tombstones until a reset protocol exists.
 
 2. **Notes: done** (17 November, with the versions of the text on the server). Left: telling `saved_version` when a
-   text here lost (it is in History already); joining the two texts (`mergeText`) also when a note is changed here and
-   elsewhere before either is sent, where the latest now wins whole.
+   text here lost (it is in History already). Texts changed here and elsewhere are joined since 24 December.
 3. **Tasks: done** (17 November), and the pictures of notes with them. Left: the weak spot of "latest wins" on a
    whole task (a completion offline lost to a later rename; habit counters), to decide with use; resuming an
    interrupted round from its page (`sync_page`).

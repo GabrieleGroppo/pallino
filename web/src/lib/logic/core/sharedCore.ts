@@ -22,6 +22,8 @@ export function loadTaskCore(): Promise<TaskCore> {
 	return loading;
 }
 
+export const taskCoreLoaded = (): boolean => loaded != null;
+
 /** The core, once [loadTaskCore] has fetched it. */
 export function taskCore(): TaskCore {
 	if (loaded == null) throw new Error('The task core was used before it was loaded (loadTaskCore)');

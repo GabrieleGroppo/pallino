@@ -14,7 +14,8 @@ import androidx.room.PrimaryKey
  * [textPending]: a change the account hasn't got yet. [deletedAt]: deleted here, kept so that the account hears of
  * it (the row outlives the note). [raw]: the header's `data` as last received, so that what this app doesn't know of it
  * goes back unchanged. [error]: why the account refused the note as it is (an `invalid` outcome's reason); it isn't
- * sent again until it changes.
+ * sent again until it changes. [textBase] (version 18): while the text waits to go, the one it was changed from, which
+ * is the account's at [textBaseRevision]; with it, a text that comes meanwhile is joined to this one. Null: not known.
  */
 @Entity(tableName = "note_sync")
 data class NoteSyncEntity(
@@ -28,6 +29,7 @@ data class NoteSyncEntity(
     @ColumnInfo(name = "text_pending") val textPending: Boolean = true,
     val raw: String? = null,
     val error: String? = null,
+    @ColumnInfo(name = "text_base") val textBase: String? = null,
 ) {
     /** The account has had it: deleting it here has to be told. */
     val onAccount: Boolean get() = baseRevision > 0
