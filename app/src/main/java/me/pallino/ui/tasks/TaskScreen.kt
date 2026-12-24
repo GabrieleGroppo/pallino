@@ -3,7 +3,6 @@ package me.pallino.ui.tasks
 import android.text.format.DateFormat
 import androidx.compose.ui.platform.LocalContext
 import me.pallino.logic.projectSlug
-import me.pallino.ui.notes.noteName
 import me.pallino.ui.pool.PageTop
 import me.pallino.ui.pool.TaskBox
 import me.pallino.ui.pool.TopButton
@@ -368,7 +367,7 @@ fun TaskScreen(
                             Icon(AppIcons.Link, null, tint = nc.ink, modifier = Modifier.size(20.dp))
                         }
                         Column(Modifier.weight(1f)) {
-                            Text(noteName(note.title, LocalToday.current), color = nc.onCard, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                            Text(note.title, color = nc.onCard, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                             Text("This task belongs to this note", color = nc.onCard.copy(alpha = 0.85f), fontSize = 13.sp, lineHeight = 18.sp)
                         }
                         // the back arrow, pointing forward

@@ -59,8 +59,7 @@ le note) sulla stessa riga in basso. Viene dai punti 1, 2, 3, 6 e 7 di *Finding 
   cerca soltanto, nel testo intero delle note; lo spazio e il progetto scelti sono gli stessi. Il + ne apre una vuota a
   tutto schermo, e se resta vuota non si tiene. Quello che si cerca si cerca anche fra le task (e al contrario): un bottone
   porta all'altra pagina. Ciò che porta a una nota ha gli angoli squadrati.
-  In alto *Today* apre la nota del giorno (si chiama con la sua data, `2026-12-23`, ed è una sola), poi i filtri: *To do*,
-  *Diary*, un progetto.
+  In alto ci sono i progetti, per vedere solo le note di uno, e il bottone dei filtri.
 - **Archivio e modelli, per ora, non ci sono**: niente pagine, e niente *Archive* nel menu di una nota. Le note già
   archiviate e i modelli già salvati restano come sono (telefono, backup, sync): non stanno fra le altre note, ma cercando
   le loro parole si trovano, dopo le altre, e una nota archiviata ha *Take out of the archive* nel suo menu.

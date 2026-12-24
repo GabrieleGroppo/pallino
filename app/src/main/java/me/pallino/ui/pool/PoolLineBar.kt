@@ -31,7 +31,6 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
@@ -184,15 +183,15 @@ internal fun Chip(
     /** The icon after the words: what a tap does, when it isn't to choose. */
     end: ImageVector? = null,
     /** What holding it does, said as [holdSaid]. */
-    onHold: (() -> Unit)? = null, holdSaid: String? = null, shape: Shape = CircleShape, mark: @Composable (() -> Unit)? = null,
+    onHold: (() -> Unit)? = null, holdSaid: String? = null, mark: @Composable (() -> Unit)? = null,
 ) {
     Box(
-        Modifier.heightIn(min = 48.dp).clip(shape).combinedClickable(role = Role.Button, onLongClickLabel = holdSaid, onLongClick = onHold, onClick = onClick)
+        Modifier.heightIn(min = 48.dp).clip(CircleShape).combinedClickable(role = Role.Button, onLongClickLabel = holdSaid, onLongClick = onHold, onClick = onClick)
             .semantics(mergeDescendants = true) { if (said != null) contentDescription = said; if (chosen != null) selected = chosen },
         contentAlignment = Alignment.Center,
     ) {
         Row(
-            Modifier.heightIn(min = 38.dp).background(background, shape).then(if (on) Modifier.border(2.dp, ink, shape) else Modifier).padding(horizontal = 14.dp),
+            Modifier.heightIn(min = 38.dp).background(background, CircleShape).then(if (on) Modifier.border(2.dp, ink, CircleShape) else Modifier).padding(horizontal = 14.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp),
         ) {
             mark?.invoke()

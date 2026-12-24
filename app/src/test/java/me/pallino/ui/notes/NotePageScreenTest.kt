@@ -49,8 +49,8 @@ class NotePageScreenTest {
     private val data = TestData()
     private var wentBack = false
 
-    private fun open(body: String, title: String = "Trip"): NoteId {
-        val note = data.store.addNote(Note(NoteId.new(), data.store.spaces.first().id, title, body))
+    private fun open(body: String): NoteId {
+        val note = data.store.addNote(Note(NoteId.new(), data.store.spaces.first().id, "Trip", body))
         rule.setContent { NoteDetailScreen(data, note.id, Toaster(), onBack = { wentBack = true }) }
         rule.waitForIdle()
         return note.id
@@ -115,11 +115,6 @@ class NotePageScreenTest {
         assertEquals("Shopping\n\n- eggs\n- milk\n- bread", written())
         rule.runOnIdle { act("Move the list item down") }
         assertEquals("Shopping\n\n- milk\n- eggs\n- bread", written())
-    }
-
-    @Test fun theNoteOfADayHasItsDateOverIt() {
-        open("A quiet one.", title = "2020-02-29")
-        rule.onNodeWithText("Saturday 29 February 2020").assertIsDisplayed()
     }
 
     @Test fun aPictureTappedIsMadeNarrowerAndDeletedWithUndo() {
