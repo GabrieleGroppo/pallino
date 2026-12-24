@@ -5,7 +5,7 @@ import type { TaskMark } from '$lib/logic/tasks/TaskLanguage';
 import type { LocalDate, LocalDateTime } from '$lib/logic/time';
 
 /*
- * What the shared Kotlin/JS core (core/dist, the `:core` module of the Android repository) does for the web: it reads
+ * What the shared Kotlin/JS core (the `:core` module of this repository, imported as $core) does for the web: it reads
  * what is written on Add, it has the rules of repeats, streaks, reminders and deadlines. Only plain
  * values cross this boundary: no Kotlin object reaches Svelte state, the SQLite worker or a sync message.
  */

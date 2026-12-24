@@ -1,4 +1,4 @@
-import { AddReading, RepeatSchedule, TaskReminders, type Mark } from '../../../../core/dist/add.mjs';
+import { AddReading, RepeatSchedule, TaskReminders, type Mark } from '$core/dist/add.mjs';
 import { DEFAULT_DAY_PARTS } from '$lib/data/settings/AppSettings';
 import { emptyTask, type Recurrence, type Reminder, type RepeatUnit } from '$lib/data/tasks/Task';
 import { dateLabel, dateOf, isValidDate, lengthOfMonth, partsOf, weekdayName } from '../time';

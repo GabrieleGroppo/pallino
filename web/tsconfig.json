@@ -11,7 +11,7 @@
 		"strict": true,
 		"noUncheckedIndexedAccess": false,
 		"moduleResolution": "bundler",
-		"paths": { "$lib": ["./src/lib"], "$lib/*": ["./src/lib/*"] },
+		"paths": { "$lib": ["./src/lib"], "$lib/*": ["./src/lib/*"], "$core/*": ["../core/build/web/*"] },
 		"lib": ["ES2023", "DOM", "DOM.Iterable", "WebWorker"],
 		"types": ["vite/client", "node", "$app/types"]
 	},

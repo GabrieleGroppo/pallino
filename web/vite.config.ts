@@ -77,7 +77,13 @@ export default defineConfig({
 			}
 		})
 	],
-	resolve: { alias: { $lib: fileURLToPath(new URL('src/lib', import.meta.url)) } },
+	resolve: {
+		alias: {
+			$lib: fileURLToPath(new URL('src/lib', import.meta.url)),
+			// the shared Kotlin core as Gradle builds it (scripts/core.mjs)
+			$core: fileURLToPath(new URL('../core/build/web', import.meta.url))
+		}
+	},
 	worker: { format: 'es' },
 	optimizeDeps: { exclude: ['@sqlite.org/sqlite-wasm'] },
 	build: {
@@ -89,7 +95,7 @@ export default defineConfig({
 		// one origin with pallino-cloud in development: /v1 goes to the local Go server
 		proxy: { '/v1': 'http://localhost:8080' },
 		// A worktree may link its dependencies to the main checkout. Vite resolves the real paths of WASM and fonts.
-		fs: { allow: ['demo', realpathSync('node_modules')] }
+		fs: { allow: ['demo', '../core/build/web', realpathSync('node_modules')] }
 	},
 	test: {
 		include: ['src/**/*.test.ts'],

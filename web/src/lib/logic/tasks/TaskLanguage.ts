@@ -2,7 +2,7 @@ import { partsOf, type LocalDate } from '$lib/logic/time';
 import { cap, dayOffset } from './words';
 
 /*
- * The words of the task language the screens need around what the shared core reads (core/dist, logic/core): the
+ * The words of the task language the screens need around what the shared core reads ($core, logic/core): the
  * names of priorities, how a project is written after &, the token being typed at the cursor, and the day and time
  * words Add writes back. The reading itself is the core's (TaskCore.parse).
  */

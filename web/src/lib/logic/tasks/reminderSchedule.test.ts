@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import contract from '../../../../core/contracts/reminders.json';
+import contract from '$core/contracts/reminders.json';
 import type { SpaceId, TaskId } from '$lib/data/ids';
 import { emptyTask, type Task } from '$lib/data/tasks/Task';
 import { kotlinCore as core } from '../core/kotlinCore';

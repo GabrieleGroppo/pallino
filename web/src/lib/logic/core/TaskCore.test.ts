@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import contract from '../../../../core/contracts/add.json';
+import contract from '$core/contracts/add.json';
 import type { SpaceId } from '$lib/data/ids';
 import { dateOf, dayOfMoment, isoDate, parseIsoDateTime, timeOfDay } from '../time';
 import { dateWordFor } from '../tasks/TaskLanguage';

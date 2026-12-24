@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import contract from '../../../../core/contracts/recurrence.json';
+import contract from '$core/contracts/recurrence.json';
 import type { SpaceId, TaskId } from '$lib/data/ids';
 import { emptyTask, NO_HABIT, type Task, type RepeatUnit } from '$lib/data/tasks/Task';
 import { kotlinCore as core } from '../core/kotlinCore';

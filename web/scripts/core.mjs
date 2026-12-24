@@ -1,54 +1,42 @@
-// A regular web build verifies the committed export without Gradle or an Android checkout.
+#!/usr/bin/env node
+/*
+ * The shared Kotlin core, the :core module next to this folder (../core), compiled to JavaScript: Gradle writes the
+ * module, its types and the shared test cases in core/build/web, where the app finds them as $core (vite.config.ts,
+ * tsconfig.json). Nothing of it is committed: every command that needs the core runs this first, and Gradle does
+ * nothing when the Kotlin sources haven't changed.
+ *
+ *   node scripts/core.mjs
+ *
+ * It needs a JDK (JAVA_HOME, Android Studio's, or the one on the PATH), and no Android SDK: only :core is configured.
+ * With PALLINO_CORE_READY=1 it only checks that the build is there, for whoever got it from elsewhere (the image and
+ * the CI jobs after the first).
+ */
 import { execFileSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { existsSync, statSync } from 'node:fs';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const root = fileURLToPath(new URL('..', import.meta.url));
-const target = join(root, 'core');
-const manifest = join(target, 'manifest.json');
-const files = ['dist/add.mjs', 'dist/add.d.mts', 'contracts/add.json', 'contracts/recurrence.json', 'contracts/reminders.json', 'LICENSE'];
-const hash = (data) => createHash('sha256').update(data).digest('hex');
+const repository = fileURLToPath(new URL('../..', import.meta.url));
+const out = join(repository, 'core/build/web');
+const files = ['dist/add.mjs', 'dist/add.d.mts', 'contracts/add.json', 'contracts/recurrence.json', 'contracts/reminders.json'];
 
-function build() {
-	if (process.env.PALLINO_CORE_EXPORT) {
-		return { dir: resolve(process.env.PALLINO_CORE_EXPORT), revision: process.env.PALLINO_CORE_REVISION || null };
-	}
-	const cwd = resolve(process.env.PALLINO_ROOT || join(root, '../pallino'));
-	if (!existsSync(join(cwd, 'core/build.gradle.kts'))) {
-		throw new Error('Set PALLINO_ROOT to a Pallino checkout or PALLINO_CORE_EXPORT to a completed export.');
-	}
+if (process.env.PALLINO_CORE_READY !== '1') {
 	const studio = join(process.env.HOME || '', '.local/share/JetBrains/Toolbox/apps/android-studio/jbr');
 	const env = { ...process.env };
 	if (!env.JAVA_HOME && existsSync(join(studio, 'bin/java'))) env.JAVA_HOME = studio;
-	execFileSync('./gradlew', ['-q', ':core:exportAdd'], { cwd, env, stdio: 'inherit' });
-	// Never attribute a locally edited parser to the last commit.
-	const git = (...args) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
-	const dirty = git('status', '--porcelain', '--', 'core', 'LICENSE', 'gradle.properties', 'gradle/libs.versions.toml');
-	return { dir: join(cwd, 'core/build/web'), revision: dirty ? null : git('rev-parse', 'HEAD') };
+	const gradle = process.platform === 'win32' ? 'gradlew.bat' : './gradlew';
+	execFileSync(gradle, ['-q', '--configure-on-demand', ':core:exportAdd'], {
+		cwd: repository,
+		env,
+		stdio: 'inherit',
+		shell: process.platform === 'win32'
+	});
 }
 
-if (process.argv.includes('--check')) {
-	const { sha256 } = JSON.parse(readFileSync(manifest, 'utf8'));
-	for (const file of files) {
-		if (hash(readFileSync(join(target, file))) !== sha256[file]) {
-			throw new Error(`core/${file} differs from the recorded export. Run npm run build:core to update it.`);
-		}
+for (const file of files) {
+	const path = join(out, file);
+	if (!existsSync(path) || statSync(path).size === 0) {
+		console.error(`core/build/web/${file} is missing: run npm run core without PALLINO_CORE_READY`);
+		process.exit(1);
 	}
-} else {
-	const { dir, revision } = build();
-	const exported = files.map((file) => {
-		const data = readFileSync(join(dir, file));
-		if (!data.length) throw new Error(`Empty export: ${file}`);
-		return { file, data };
-	});
-	const sha256 = {};
-	for (const { file, data } of exported) {
-		mkdirSync(dirname(join(target, file)), { recursive: true });
-		writeFileSync(join(target, file), data);
-		sha256[file] = hash(data);
-	}
-	writeFileSync(manifest, JSON.stringify({ revision, sha256 }, null, 2) + '\n');
-	if (!revision) console.warn('Local export without a source revision. Rebuild from a clean commit before merging.');
 }
