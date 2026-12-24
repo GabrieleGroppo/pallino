@@ -22,23 +22,23 @@ window.STRINGS = {
   // Space palettes mirror Pallino's Colors.kt (main, container, background, dark ink).
   spaces: {
     blue: {
-      name: 'University', task: 'Send the draft', project: '&Thesis', tag: '#thesis',
+      name: 'University', task: 'Send the draft', project: '#Thesis',
       main: '#2f5fd0', container: '#dce6fb', bg: '#f4f7fe', ink: '#14307a'
     },
     orange: {
-      name: 'Personal', task: 'Renew the passport', project: '&Home', tag: '#personal',
+      name: 'Personal', task: 'Renew the passport', project: '#Home',
       main: '#b25400', container: '#fde5cf', bg: '#fff8f2', ink: '#5e2c00'
     },
     pink: {
-      name: 'Rotaract', task: 'Book the venue', project: '&Dinner', tag: '#dinner',
+      name: 'Rotaract', task: 'Book the venue', project: '#Dinner',
       main: '#b3135f', container: '#fadcea', bg: '#fef6fa', ink: '#670a37'
     },
     green: {
-      name: 'Projects', task: 'Plan the road trip', project: '&Trip', tag: '#ideas',
+      name: 'Projects', task: 'Plan the road trip', project: '#Trip',
       main: '#1b7f3b', container: '#d5f0dc', bg: '#f3fbf5', ink: '#0b4220'
     },
     purple: {
-      name: 'Ideas', task: 'Outline the study notes', project: '&Study', tag: '#research',
+      name: 'Ideas', task: 'Outline the study notes', project: '#Study',
       main: '#6a3fc8', container: '#e6ddfa', bg: '#f8f5fe', ink: '#341a73'
     }
   },
@@ -46,52 +46,52 @@ window.STRINGS = {
   // Interactive showcase (the four tabs in "Inside the app").
   screens: {
     capture: {
-      number: '01 / Add',
+      number: '01 / Write',
       title: 'A thought?<br>Catch it on the fly.',
-      description: 'Task or note: choose how to capture what is on your mind. Type naturally or dictate a task, and let the ideas keep coming.',
+      description: 'Press + and write it, or tap the chips: date, time, priority, project, person, reminder. The sheet stays open for the next one.',
       points: [
-        'Recognises dates, times, deadlines and duration as you type',
-        'Projects (&), tags (#) and reminders (;) in a single sentence',
-        'Switch spaces by tapping or swiping the dots'
+        'Reads days, times, deadlines and duration as you write',
+        'Projects (#), people (@) and reminders (;) in a single sentence',
+        'No symbol to learn: every chip writes it for you'
       ],
       image: 'add',
-      caption: 'Add · day, time, priority, tag, project and duration recognised as you type'
+      caption: 'New task · day, time, priority, project and duration read as you type'
     },
     tasks: {
       number: '02 / Tasks',
-      title: 'Your tasks.<br>Days, projects and subtasks.',
-      description: 'An Inbox for undated ideas, then today and the days ahead. Every task carries its space colour, its deadline and its subtasks, indented under the parent.',
+      title: 'One list.<br>One line.',
+      description: 'Every task of every space, under the headings you choose. The line at the bottom finds what is there and starts what is missing.',
       points: [
-        'Grouped by day, with space folders, Overdue and an Inbox for undated tasks',
-        'Two levels of subtasks with progress (e.g. 0/3)',
-        'Filter by space, priority, project, deadline or status'
+        'By day, project, priority or person',
+        'Each task in the colour and shape of its space, with its subtasks counted (e.g. 0/3)',
+        'Filters for when, priority, status and person, kept under a name'
       ],
       image: 'tasks',
-      caption: 'Tasks · grouped by day, with space folders, Inbox and subtasks'
+      caption: 'Tasks · every space in one list, by day'
     },
     notes: {
       number: '03 / Notes',
       title: 'Scattered ideas.<br>Finally together.',
-      description: 'Thesis ideas, the dinner menu, documents to renew. Keep your notes in their colourful spaces and find them again instantly with folders and tags.',
+      description: 'A swipe from your tasks. The notes are listed like them, the last written first, in the colours and projects you already use.',
       points: [
-        'Write in Markdown: formulas, tables, callouts and checklists',
-        'Organise with coloured spaces, projects as folders and tags',
-        'Extract tasks from notes with rules or with local/cloud AI'
+        'Plain Markdown, written where you read it, with checklists and pictures',
+        'A page for each day, a tap away with Today',
+        'Link tasks to a note and see them from its top'
       ],
       image: 'notes',
-      caption: 'Notes · space folders and recent notes, with highlights, checklists and tags'
+      caption: 'Notes · the last written first, with their space and project'
     },
     focus: {
       number: '04 / Focus',
       title: 'Find your rhythm.<br>The rest can wait.',
-      description: 'When everything feels important, Focus helps you choose. Tasks are sorted into Do now, Up next and Later, with the reason behind every pick.',
+      description: 'When everything feels important, pull the list down for long. Only what is urgent, late or for today stays, until you close it.',
       points: [
-        'Priority, deadlines, date and space prompt in a single view',
-        'Tap any task to see why it sits where it does',
+        'Ranked by priority, deadlines, date and the prompt of each space',
+        'Subtasks say which task they belong to',
         'Review today one task at a time: done, tomorrow, skip or discard'
       ],
       image: 'focus',
-      caption: 'Focus · tasks ranked by importance, with Review today'
+      caption: 'Focus · only what can’t wait, with Review today'
     }
   },
 
