@@ -27,11 +27,26 @@ Tests, docs, refactors and CI get no line.
   owner gives the space stays for who hasn't chosen.
 - Apps from before this show the choice too: `palette` is what the account that asks sees. The copy of the space they
   send back at every sync doesn't change it.
+- The release stack serves pallino-web `e1316e9`, that is now as the Android app of today, laid out for a computer. A
+  sidebar has *Tasks*, *Notes* and the spaces, with the projects of the one chosen; tasks are a list or a board, and a task or a note
+  opens beside the list. On a phone the same places are in a bar at the bottom.
+- **Add** on the web is one line, with the words it understands in colour and a bar for everything a task can have. The
+  search is a button (or **/**, **Ctrl K**) that only searches.
+- On the web a note is drawn as it is written, with a lock to only read it, and **Today** opens the day's note.
 
 ### Changed
 
 - Migration 017 adds each member's icon and colour, null for those there are. `migrate` applies it before the API
   starts, as always: nothing to do by hand, and the previous version still runs on the new schema.
+- Notes on the web draw the Markdown that Android draws. Tables, formulas, diagrams, callouts and highlights stay in the
+  text as they were written: nothing is lost, and nothing is rewritten.
+- The web has no Home, Timeline, calendar, Focus, Tidy, templates or archive any more, as on Android. What was archived
+  or saved as a template is kept, here and on the phones, and its words are found by the search.
+
+### Fixed
+
+- On the web, in Firefox, a character composed over several selected lines (**à** from a dead key) is taken back by one
+  **Ctrl Z**, and what it replaced comes back alone.
 
 ## [0.22.0] - 2026-12-22
 
