@@ -4,12 +4,12 @@ import me.pallino.data.ai.remote.CloudAiApi.Reply
 import me.pallino.data.remote.HttpRequest
 import me.pallino.data.remote.HttpResponse
 import me.pallino.data.remote.HttpTransport
+import me.pallino.logic.ai.AiStatus
 import java.io.IOException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
-import org.json.JSONObject
 
-/** One exchange with an AI service, and what the status of its answer means: alike for all of them. */
+/** One exchange with an AI service, and what the status of its answer means ([AiStatus]): alike for all of them. */
 internal class AiHttp(private val transport: HttpTransport, private val io: CoroutineDispatcher) {
     /**
      * Sends [body] (none: a GET) to [url] with the key in the header [auth], never in the address, so it isn't in logs of
@@ -18,9 +18,9 @@ internal class AiHttp(private val transport: HttpTransport, private val io: Coro
     suspend fun send(
         url: String,
         auth: Pair<String, String>,
-        body: JSONObject? = null,
+        body: String? = null,
         badKey: (HttpResponse) -> Boolean = { false },
-        read: (JSONObject) -> String?,
+        read: (String) -> String?,
     ): Reply = withContext(io) {
         val headers = buildMap {
             put("Accept", "application/json")
@@ -28,17 +28,18 @@ internal class AiHttp(private val transport: HttpTransport, private val io: Coro
             if (body != null) put("Content-Type", "application/json")
         }
         val response = try {
-            transport.send(HttpRequest(if (body == null) "GET" else "POST", url, headers, body?.toString()))
+            transport.send(HttpRequest(if (body == null) "GET" else "POST", url, headers, body))
         } catch (_: IOException) {
             return@withContext Reply.Offline
         }
-        when {
+        if (badKey(response)) return@withContext Reply.KeyRejected
+        when (AiStatus.of(response.status)) {
             // not the API's JSON: something between the phone and the service answered
-            response.status in 200..299 -> runCatching { Reply.Ok(read(JSONObject(response.body))) }.getOrElse { Reply.Failed(response.status) }
-            response.status == 401 || response.status == 403 || badKey(response) -> Reply.KeyRejected
-            response.status == 402 -> Reply.NoCredit
-            response.status == 429 -> Reply.RateLimited
-            else -> Reply.Failed(response.status)
+            AiStatus.Ok -> runCatching { Reply.Ok(read(response.body)) }.getOrElse { Reply.Failed(response.status) }
+            AiStatus.KeyRejected -> Reply.KeyRejected
+            AiStatus.NoCredit -> Reply.NoCredit
+            AiStatus.RateLimited -> Reply.RateLimited
+            AiStatus.Failed -> Reply.Failed(response.status)
         }
     }
 }

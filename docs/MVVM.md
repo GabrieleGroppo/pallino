@@ -526,6 +526,8 @@ Verifica e limiti effettivi: suite completa, prove dispositivo e dati di test so
   `CloudAiApi`: `GeminiApi` e `MistralApi` (`/v1/chat/completions`, `Authorization: Bearer`, `json_object`,
   `reasoning_effort` `none`, foto come `image_url` in base64). `GoogleAiKeyRepository` è diventato
   `CheckedAiKeyRepository`: una chiave per servizio, ognuna nel suo `KeystoreAiKeyVault`; quella di Google resta dov'era.
+  Il formato di Mistral e il significato degli stati HTTP sono nel core condiviso (`logic/ai/MistralChat`, `AiStatus`), gli
+  stessi di Pallino Web; `MistralApi` fa solo lo scambio.
   Un servizio nuovo: una voce in `CloudAi`, il suo `CloudAiApi` in `PallinoApp`, nome, modello e logo in
   `ui/ai/CloudAiUi`. I messaggi di errore non nominano il servizio; il dialogo della chiave sì.
 

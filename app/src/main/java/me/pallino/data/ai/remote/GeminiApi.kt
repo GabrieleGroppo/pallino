@@ -16,10 +16,10 @@ internal class GeminiApi(transport: HttpTransport, io: CoroutineDispatcher = Dis
     override suspend fun ask(key: String, question: AiQuestion) = call(key, "models/$MODEL:generateContent", body(question))
 
     private suspend fun call(key: String, path: String, body: JSONObject?) = http.send(
-        "$BASE/$path", "x-goog-api-key" to key, body,
+        "$BASE/$path", "x-goog-api-key" to key, body?.toString(),
         // a key that is wrong, expired or deleted: 400 INVALID_ARGUMENT with this reason
         badKey = { it.status == 400 && "API_KEY_INVALID" in it.body },
-        read = ::answer,
+        read = { answer(JSONObject(it)) },
     )
 
     private fun body(question: AiQuestion): JSONObject {
