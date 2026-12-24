@@ -143,6 +143,22 @@ ideas still to decide. All of them are for the web too.
   archive today, so this needs a field on tasks and projects (a Room migration), the sync and pallino-cloud, and a decision
   on what Search and Focus do with them. It goes with *Completed tasks that don't pile up*. (Requested 2026-11-04.)
 
+- **Projects that end and come back, and who sees them** (ideas). What is still good of the projects plan of 2026-12-16,
+  written before projects were called with `#` and tags went away. Each is to be looked at again with the app as it is now:
+  - *Repeat project:* a project, open or archived, made again for the next year or term. One chooses its name, the tasks to
+    bring along and the new date of its last task; all the other dates move by the same number of days. By hand, not by
+    itself: each phone of a shared space would make its own copy.
+  - *A project's page:* its next task, how many are to do, waiting for others (and for whom) and done, the date of the last
+    one, its notes. The app works it out from what is there already, with no new data.
+  - *Groups in a shared space:* its members in groups (a club's board and its members), and each project seen by everyone or
+    by some groups only. The server has to enforce it in the sync, the pictures and the API keys: hiding it on the phone
+    isn't enough.
+  - *One project shared between different spaces:* each person keeps it in the space they want. After the groups, and the
+    dearest of these, as sharing is by space in many places today.
+  - *Where the AI's proposals wait:* new tasks and changes proposed by the AI stay aside, seen only by their owner, until
+    they are accepted, changed or thrown away. It can be turned off, but nothing from the AI goes into a shared space
+    without a yes.
+
 - **Planning in Pallino (phase 3).** Tasks with a day, a time and a duration become blocks of the day; with the ones
   without a time: "I have 30 minutes, what can I do?", a filter by duration; the AI reads the duration from a note. The
   status (To do / In progress / Done), the duration and the Timeline tab (the day's blocks, free time, now and totals,
