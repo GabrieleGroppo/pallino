@@ -353,6 +353,7 @@
 				selectedId={activeId}
 				{armed}
 				today={vm.today}
+				now={vm.now}
 				onopen={toggleOpen}
 				ontoggle={(t) => void tasks.toggle(t)}
 				onmove={(t, c) => void moveTo(t, c)}
@@ -384,6 +385,7 @@
 									task={t}
 									{space}
 									today={vm.today}
+									now={vm.now}
 									withDay={isDone(l.section) || sectionDate(l.section, vm.today) == null}
 									name={l.section.group.by === 'project' || place.tag != null ? null : vm.pool.nameOf(t)}
 									progress={vm.pool.progressOf(t.id)}

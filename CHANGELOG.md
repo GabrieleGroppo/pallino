@@ -27,6 +27,7 @@
 
 ### Changed
 
+- L’icona di una task in corso è piena a metà, dal basso, nel colore del suo spazio: in lista, sulla board e nella task aperta.
 - La board parte dal centro e si allarga con le colonne; la testata resta dov’è nella lista.
 - *Filters* ha l’aspetto di Add, e in Add il progetto ha l’icona **#**.
 - Una nota sta in un solo progetto, come una task: in alto si leggono lo spazio e il progetto, e un clic lo cambia. Una nota che ne aveva di più mostra il primo; i suoi `#tag` restano nel testo.

@@ -2,7 +2,7 @@
 	import type { TaskId } from '$lib/data/ids';
 	import type { Task } from '$lib/data/tasks/Task';
 	import type { Pool, PoolPlace } from '$lib/logic/pool/Pool';
-	import type { LocalDate } from '$lib/logic/time';
+	import type { LocalDate, LocalDateTime } from '$lib/logic/time';
 	import Icon from '$lib/ui/components/Icon.svelte';
 	import TaskCard from './TaskCard.svelte';
 	import type { BoardColumn, BoardGroup } from './taskBoard';
@@ -21,6 +21,7 @@
 		selectedId,
 		armed,
 		today,
+		now,
 		onopen,
 		ontoggle,
 		onmove,
@@ -35,6 +36,7 @@
 		selectedId: TaskId | null;
 		armed: TaskId | null;
 		today: LocalDate;
+		now: LocalDateTime;
 		onopen: (t: Task) => void;
 		ontoggle: (t: Task) => void;
 		onmove: (t: Task, column: BoardColumn) => void;
@@ -183,6 +185,7 @@
 							{space}
 							{group}
 							{today}
+							{now}
 							name={place.tag == null ? pool.nameOf(t) : null}
 							progress={pool.progressOf(t.id)}
 							selected={t.id === selectedId}

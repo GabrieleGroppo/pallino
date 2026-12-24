@@ -6,7 +6,7 @@
 	import { firstDay } from '$lib/logic/pool/order';
 	import { recurrenceLabel } from '$lib/logic/tasks/recurrence';
 	import { prioLabel, prioMarks, projectSlug } from '$lib/logic/tasks/TaskLanguage';
-	import type { LocalDate } from '$lib/logic/time';
+	import type { LocalDate, LocalDateTime } from '$lib/logic/time';
 	import Icon from '$lib/ui/components/Icon.svelte';
 	import Marked from '$lib/ui/pool/Marked.svelte';
 	import TaskBox from '$lib/ui/pool/TaskBox.svelte';
@@ -20,6 +20,7 @@
 		task: t,
 		space,
 		today,
+		now,
 		withDay = true,
 		name,
 		progress,
@@ -37,6 +38,7 @@
 		task: Task;
 		space: Space;
 		today: LocalDate;
+		now: LocalDateTime;
 		/** Its day is said: the section it is in doesn't. */
 		withDay?: boolean;
 		/** The project it is called up with, or null when the page says it. */
@@ -79,7 +81,7 @@
 		if (e.key === 'Enter' && e.target === e.currentTarget) onopen();
 	}}
 >
-	<TaskBox task={t} {space} {ontoggle} />
+	<TaskBox task={t} {space} {now} {ontoggle} />
 	<div class="body">
 		<span class="title"><Marked text={t.title} {words} /></span>
 		<span class="small">

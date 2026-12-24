@@ -43,8 +43,12 @@ test('a card dragged to another column takes it, with Undo', async ({ page }) =>
 	await card(page, title).dragTo(doing);
 	await expect(cards(doing).filter({ hasText: title })).toHaveCount(1);
 	await expect(cards(todo).filter({ hasText: title })).toHaveCount(0);
+	// its icon says it too: full to the middle
+	const going = page.getByRole('button', { name: `Complete “${title}”, in progress` });
+	await expect(going.locator('.half')).toBeVisible();
 	await page.getByRole('button', { name: 'Undo' }).click();
 	await expect(cards(todo).filter({ hasText: title })).toHaveCount(1);
+	await expect(going).toHaveCount(0);
 
 	// to Done: completed, as its circle does
 	await card(page, title).dragTo(column(page, 'Done'));

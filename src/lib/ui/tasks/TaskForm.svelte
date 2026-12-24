@@ -123,7 +123,7 @@
 		<button class="parent" onclick={() => onopen(parent.id)}><Icon name="arrowUp" size={14} /><span>{parent.title}</span></button>
 	{/if}
 	<div class="head">
-		<TaskBox task={t} {space} size={24} ontoggle={() => void tasks.toggle(t)} />
+		<TaskBox task={t} {space} now={vm.now} size={24} ontoggle={() => void tasks.toggle(t)} />
 		<LineField
 			value={edit.text}
 			marks={edit.line.marks}
@@ -148,7 +148,7 @@
 		<div class="subs" role="group" aria-label="Subtasks">
 			{#each subtasks as s (s.id)}
 				<div class="sub">
-					<TaskBox task={s} {space} size={20} ontoggle={() => void tasks.toggle(s)} />
+					<TaskBox task={s} {space} now={vm.now} size={20} ontoggle={() => void tasks.toggle(s)} />
 					<button class="open" class:done={s.done} onclick={() => onopen(s.id)}>{s.title}</button>
 				</div>
 			{/each}

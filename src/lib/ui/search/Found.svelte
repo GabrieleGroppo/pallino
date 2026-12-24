@@ -100,7 +100,7 @@
 			{#each allTasks ? f.tasks : f.tasks.slice(0, FEW) as t (t.id)}
 				{@const space = vm.pool.space(t.space)}
 				{#if space}
-					<TaskRow task={t} {space} today={vm.today} name={vm.pool.nameOf(t)} progress={vm.pool.progressOf(t.id)} words={f.words} found role="listitem" onopen={() => openTask(t)} ontoggle={() => void tasks.toggle(t)} />
+					<TaskRow task={t} {space} today={vm.today} now={vm.now} name={vm.pool.nameOf(t)} progress={vm.pool.progressOf(t.id)} words={f.words} found role="listitem" onopen={() => openTask(t)} ontoggle={() => void tasks.toggle(t)} />
 				{/if}
 			{/each}
 		</div>

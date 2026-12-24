@@ -5,7 +5,7 @@
 	import { firstDay } from '$lib/logic/pool/order';
 	import { recurrenceLabel } from '$lib/logic/tasks/recurrence';
 	import { prioLabel, prioMarks, projectSlug } from '$lib/logic/tasks/TaskLanguage';
-	import type { LocalDate } from '$lib/logic/time';
+	import type { LocalDate, LocalDateTime } from '$lib/logic/time';
 	import Icon from '$lib/ui/components/Icon.svelte';
 	import TaskBox from '$lib/ui/pool/TaskBox.svelte';
 	import { spaceStyle } from '$lib/ui/theme/palettes';
@@ -17,6 +17,7 @@
 		space,
 		group,
 		today,
+		now,
 		name,
 		progress,
 		selected,
@@ -32,6 +33,7 @@
 		space: Space;
 		group: BoardGroup;
 		today: LocalDate;
+		now: LocalDateTime;
 		/** The project it is called up with, or null when the page says it. */
 		name: string | null;
 		progress: [done: number, all: number] | null;
@@ -70,7 +72,7 @@
 	{ondragstart}
 	{ondragend}
 >
-	<TaskBox task={t} {space} size={20} {ontoggle} />
+	<TaskBox task={t} {space} {now} size={20} {ontoggle} />
 	<div class="body">
 		<span class="title">{t.title}</span>
 		<span class="small">

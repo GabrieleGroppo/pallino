@@ -343,6 +343,8 @@ test.describe('Spaces', () => {
 		await page.mouse.move(from.x + from.width / 2, rot.y + rot.height * 0.6, { steps: 8 });
 		await page.mouse.up();
 		await expect(names).toHaveText(['Personal', 'Rotaract', 'University']);
+		// the list has the new order at once, the sidebar once it is saved: only then is the page loaded again
+		await expect(sidebar(page).getByRole('link', { name: /^(Personal|Rotaract|University)/ })).toHaveText([/Personal/, /Rotaract/, /University/]);
 		await page.reload();
 		await expect(names).toHaveText(['Personal', 'Rotaract', 'University']);
 		await expect(sidebar(page).getByRole('link', { name: /^(Personal|Rotaract|University)/ })).toHaveText([/Personal/, /Rotaract/, /University/]);
