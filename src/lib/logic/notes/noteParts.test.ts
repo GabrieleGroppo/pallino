@@ -22,11 +22,9 @@ describe('reordering pieces of a note', () => {
 		for (const gap of [0, 1, 2]) expect(moved(text, 0, 1, gap)).toBe(text);
 	});
 
-	it('keeps fenced text, math, tables, quotes and adjacent callouts intact', () => {
+	it('keeps fenced text and quotes whole', () => {
 		const parts = [
-			'# Section', '~~~ts\nconst n = 1;\n\n- string\n~~~', '$$\nx + y\n$$',
-			'| a | b |\n| --- | --- |\n| c | d |', '> one\n> two', '> [!TIP] Supplies\n> first\n>\n> last',
-			'> [!NOTE] Next\n> body', 'End'
+			'# Section', '~~~ts\nconst n = 1;\n\n- string\n~~~', '> one\n> two\n>\n> last', 'End'
 		];
 		expect(chunks(parts.join('\n'))).toEqual(parts);
 		expect(chunks('Before\n~~~\ntext\n- one')).toEqual(['Before']);

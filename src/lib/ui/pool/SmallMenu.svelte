@@ -3,6 +3,7 @@
 		label: string;
 		on?: boolean;
 		quiet?: boolean;
+		disabled?: boolean;
 		/** Drawn before its name: a space's shape. */
 		space?: Space | null;
 		icon?: string;
@@ -50,7 +51,7 @@
 			anchor.focus();
 			return;
 		}
-		const all = [...box!.querySelectorAll<HTMLElement>('button')];
+		const all = [...box!.querySelectorAll<HTMLElement>('button:not(:disabled)')];
 		const i = all.indexOf(document.activeElement as HTMLElement);
 		const to = { ArrowDown: i + 1, ArrowUp: i - 1 + all.length, Home: 0, End: all.length - 1 }[e.key];
 		if (to == null) return;
@@ -60,6 +61,13 @@
 </script>
 
 <svelte:window
+	onkeydowncapture={(e) => {
+		// Esc closes it, wherever the cursor is, and nothing else with it
+		if (e.key !== 'Escape' || box?.contains(e.target as Node)) return;
+		e.stopPropagation();
+		e.preventDefault();
+		onclose();
+	}}
 	onpointerdown={(e) => {
 		const t = e.target as Node;
 		if (!box?.contains(t) && !anchor.contains(t)) onclose();
@@ -73,7 +81,7 @@
 <div bind:this={box} class="menu" role="menu" tabindex="-1" aria-label={label} style:left={`${at.x}px`} style:top={`${at.y}px`} {onkeydown}>
 	{#each choices as c (c.label)}
 		<!-- the cursor stays where it is written -->
-		<button type="button" role="menuitemradio" aria-checked={c.on ?? false} class:quiet={c.quiet} onpointerdown={(e) => e.preventDefault()} onclick={c.onpick}>
+		<button type="button" role="menuitemradio" aria-checked={c.on ?? false} class:quiet={c.quiet} disabled={c.disabled} onpointerdown={(e) => e.preventDefault()} onclick={c.onpick}>
 			{#if c.space}<SpaceIcon space={c.space} size={18} />{:else if c.icon}<Icon name={c.icon} size={18} />{/if}
 			<span>{c.label}</span>
 			{#if c.on}<Icon name="check" size={17} />{/if}
@@ -127,6 +135,9 @@
 	}
 	.quiet {
 		color: var(--muted);
+	}
+	button:disabled {
+		color: var(--faint);
 	}
 	@media (max-width: 860px) {
 		button {

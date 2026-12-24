@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { start } from './helpers';
+import { noteRow, start } from './helpers';
 
 const menu = (page: Page, name?: string) => page.getByRole('menu', name ? { name } : undefined);
 const rows = (page: Page) => page.locator('[data-task]');
@@ -116,7 +116,7 @@ test.describe('The right click on a task', () => {
 });
 
 test.describe('The right click on a note', () => {
-	const card = (page: Page) => page.locator('[data-note][aria-label="Passport renewal"]');
+	const card = (page: Page) => noteRow(page, 'Passport renewal');
 
 	test('archives it with Undo, and asks before deleting it', async ({ page }) => {
 		await start(page);

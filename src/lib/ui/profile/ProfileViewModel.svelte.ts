@@ -1,5 +1,5 @@
 import { forgetPlaces } from '$lib/ui/notes/notePlace';
-import { forgetModes } from '$lib/ui/notes/noteModes';
+import { forgetLocks } from '$lib/ui/notes/noteLocks';
 import type { AppContainer } from '$lib/app/AppContainer';
 import { DEFAULT_SETTINGS, type AppSettings } from '$lib/data/settings/AppSettings';
 import { pictureBytes } from '$lib/ui/notes/pictures';
@@ -102,7 +102,7 @@ export class ProfileViewModel {
 		if (signedIn) await this.app.cloud.signOut();
 		// where its notes were left, and how they were shown, go with them
 		forgetPlaces();
-		forgetModes();
+		forgetLocks();
 		await this.app.transfer.eraseAll();
 		await this.app.attachments.forgetAll();
 	}

@@ -1,24 +1,17 @@
 import { expect, test, type Page } from '@playwright/test';
-import { lockNote, markdownMode, start, unlockNote } from './helpers';
+import { lockNote, noteText, openAdd, openNewNote, setNote, start, unlockNote } from './helpers';
 
-async function openNote(page: Page, body: string) {
-	await start(page, false);
-	await page.keyboard.press('n');
-	const add = page.getByRole('dialog', { name: 'Add' });
-	await add.getByRole('radio', { name: 'Note' }).click();
-	await add.getByRole('textbox', { name: 'Note text' }).fill('Field notes\n\n' + body);
-	await add.getByRole('button', { name: 'Save' }).click();
-	await expect(page.getByRole('article', { name: 'Field notes' })).toBeVisible();
-	await unlockNote(page);
-}
+
+/** The note's lines as they are written, its marks too. */
+const lines = async (page: Page) => (await noteText(page)).split('\n');
 
 async function dragText(page: Page, from: string, to: string, after = true, cancel = false) {
-	const lines = page.locator('.cm-line');
-	await lines.filter({ hasText: from }).first().hover();
+	const shown = page.locator('.cm-line');
+	await shown.filter({ hasText: from }).first().hover();
 	const grip = page.getByRole('button', { name: 'Move text', exact: true });
 	await expect(grip).toBeVisible();
 	await grip.hover();
-	const target = (await lines.filter({ hasText: to }).first().boundingBox())!;
+	const target = (await shown.filter({ hasText: to }).first().boundingBox())!;
 	await page.mouse.down();
 	await page.mouse.move(target.x + 40, target.y + target.height * (after ? 0.8 : 0.2), { steps: 6 });
 	await expect(page.locator('.cm-moveLine')).toBeVisible();
@@ -27,64 +20,54 @@ async function dragText(page: Page, from: string, to: string, after = true, canc
 	await expect(page.locator('.cm-movePreview')).toBeHidden();
 }
 
-test('the text handle moves paragraphs in Live and Markdown, with cancel, undo and persistence', async ({ page }) => {
-	await openNote(page, 'Alpha\n\nBravo\n\nCharlie');
-	const lines = page.locator('.cm-line');
+test('the text handle moves paragraphs, with cancel, undo and persistence', async ({ page }) => {
+	await openNewNote(page, 'Alpha\n\nBravo\n\nCharlie');
+	const shown = page.locator('.cm-line');
 	const original = ['Field notes', '', 'Alpha', '', 'Bravo', '', 'Charlie'];
 	const moved = ['Field notes', '', 'Bravo', '', 'Charlie', '', 'Alpha'];
-	await expect(lines).toHaveText(original);
+	await expect(shown).toHaveText(original);
 	await dragText(page, 'Alpha', 'Charlie', true, true);
-	await expect(lines).toHaveText(original);
+	await expect(shown).toHaveText(original);
 	await dragText(page, 'Alpha', 'Charlie');
-	await expect(lines).toHaveText(moved);
+	await expect(shown).toHaveText(moved);
 	await page.keyboard.press('Control+z');
-	await expect(lines).toHaveText(original);
+	await expect(shown).toHaveText(original);
 	await page.keyboard.press('Control+Shift+z');
-	await expect(lines).toHaveText(moved);
-	await markdownMode(page);
+	await expect(shown).toHaveText(moved);
 	await dragText(page, 'Alpha', 'Bravo', false);
-	await expect(lines).toHaveText(original);
+	await expect(shown).toHaveText(original);
 	await dragText(page, 'Bravo', 'Charlie');
 	await lockNote(page);
 	await page.reload();
-	await expect(lines).toHaveText(['Field notes', '', 'Alpha', '', 'Charlie', '', 'Bravo']);
+	await expect(shown).toHaveText(['Field notes', '', 'Alpha', '', 'Charlie', '', 'Bravo']);
 });
 
 test('the text handle moves numbered items with their children and respects a multiline selection', async ({ page }) => {
-	await openNote(page, '4. Alpha\n   - Child\n5. Bravo\n6. Charlie\n\nDelta\nEcho\nFox');
-	await markdownMode(page);
-	const lines = page.locator('.cm-line');
+	await openNewNote(page, '4. Alpha\n   - Child\n5. Bravo\n6. Charlie\n\nDelta\nEcho\nFox');
 	await dragText(page, 'Charlie', 'Alpha', false);
-	await expect(lines).toHaveText(['Field notes', '', '4. Charlie', '5. Alpha', '- Child', '6. Bravo', '', 'Delta', 'Echo', 'Fox']);
+	expect(await lines(page)).toEqual(['Field notes', '', '4. Charlie', '5. Alpha', '   - Child', '6. Bravo', '', 'Delta', 'Echo', 'Fox']);
 	await dragText(page, 'Child', 'Bravo');
-	await expect(lines).toHaveText(['Field notes', '', '4. Charlie', '5. Bravo', '6. Alpha', '- Child', '', 'Delta', 'Echo', 'Fox']);
-	await lines.filter({ hasText: 'Delta' }).click();
+	expect(await lines(page)).toEqual(['Field notes', '', '4. Charlie', '5. Bravo', '6. Alpha', '   - Child', '', 'Delta', 'Echo', 'Fox']);
+	await page.locator('.cm-line').filter({ hasText: 'Delta' }).click();
 	await page.keyboard.press('Home');
 	await page.keyboard.press('Shift+ArrowDown');
 	await page.keyboard.press('Shift+End');
 	await dragText(page, 'Delta', 'Fox');
-	await expect(lines).toHaveText(['Field notes', '', '4. Charlie', '5. Bravo', '6. Alpha', '- Child', '', 'Fox', 'Delta', 'Echo']);
+	expect(await lines(page)).toEqual(['Field notes', '', '4. Charlie', '5. Bravo', '6. Alpha', '   - Child', '', 'Fox', 'Delta', 'Echo']);
 });
 
-test('the text handle keeps a rendered table and code intact', async ({ page }) => {
+test('the text handle keeps code intact, and moves a line of a table, that is text', async ({ page }) => {
 	const table = ['| A | B |', '| --- | --- |', '| One | Two |'];
 	const code = ['~~~js', 'const sample = 2;', '~~~'];
-	await openNote(page, [...table, '', ...code, '', 'End'].join('\n'));
-	await page.locator('.cm-live-table-wrap').hover();
-	const grip = page.getByRole('button', { name: 'Move text', exact: true });
-	await grip.hover();
-	const end = (await page.locator('.cm-line', { hasText: 'End' }).boundingBox())!;
-	await page.mouse.down();
-	await page.mouse.move(end.x + 30, end.y + end.height - 4, { steps: 6 });
-	await page.mouse.up();
-	await markdownMode(page);
-	await expect(page.locator('.cm-line')).toHaveText(['Field notes', '', ...code, '', 'End', '', ...table]);
+	await openNewNote(page, [...table, '', ...code, '', 'End'].join('\n'));
 	await dragText(page, 'const sample', 'End');
-	await expect(page.locator('.cm-line')).toHaveText(['Field notes', '', 'End', '', ...code, '', ...table]);
+	expect(await lines(page)).toEqual(['Field notes', '', ...table, '', 'End', '', ...code]);
+	await dragText(page, 'One', 'End');
+	expect(await lines(page)).toEqual(['Field notes', '', '| A | B |', '| --- | --- |', '', 'End', '| One | Two |', '', ...code]);
 });
 
 test('the text handle is absent on phones and locked notes, including on resize', async ({ page }) => {
-	await openNote(page, 'Alpha\nBravo');
+	await openNewNote(page, 'Alpha\nBravo');
 	const line = page.locator('.cm-line').filter({ hasText: 'Alpha' });
 	const handle = page.locator('.cm-moveHandle');
 	await line.hover();
@@ -100,106 +83,41 @@ test('the text handle is absent on phones and locked notes, including on resize'
 	await expect(handle).toHaveCount(0);
 });
 
-test('Live reveals the callout type and edits the clicked word without shifting the body', async ({ page }) => {
-	await openNote(page, '> [!TIP] Supplies\n> First line\n>\n> Green apples\n\nAfter');
-	const title = page.locator('.cm-live-callout-first');
-	await expect(title).toHaveText('Supplies');
-	const body = page.locator('.cm-live-callout-last');
+test('a quote is edited at the word clicked without moving, and a callout\'s first line is words of it', async ({ page }) => {
+	await openNewNote(page, '> [!TIP] Supplies\n> First line\n>\n> Green apples\n\nAfter');
+	const quote = page.locator('.cm-live-quoted');
+	await page.getByText('After', { exact: true }).click();
+	await expect(quote).toHaveText(['[!TIP] Supplies', 'First line', '', 'Green apples']);
+	const body = quote.last();
 	const before = (await body.boundingBox())!;
-	// Click between two words on the last line, with the caret initially outside the box.
 	const place = await body.evaluate((el) => {
-		const text = el.querySelector('.cm-live-quote')!.firstChild!;
+		const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+		let text = walk.nextNode()!;
+		while (!text.textContent!.includes('Green')) text = walk.nextNode()!;
 		const range = document.createRange();
-		range.setStart(text, 6);
+		range.setStart(text, text.textContent!.indexOf('Green') + 6);
 		range.collapse(true);
 		const { x, y, height } = range.getBoundingClientRect();
 		return { x, y: y + height / 2 };
 	});
 	await page.mouse.click(place.x, place.y);
-	await expect(title).toHaveText('> [!TIP] Supplies');
-	await expect(page.locator('.cm-live-callout:not(.cm-live-callout-first)')).toHaveText(['> First line', '>', '> Green apples']);
 	await page.keyboard.type('fresh ');
-	await expect(body).toHaveText('> Green fresh apples');
+	await expect(body).toContainText('Green fresh apples');
 	expect((await body.boundingBox())!.y).toBeCloseTo(before.y);
-	await title.click();
-	await page.keyboard.press('End');
-	await page.keyboard.type(' for two');
-	await body.click();
 	await page.keyboard.press('End');
 	await page.keyboard.press('Enter');
 	await page.keyboard.type('Tea');
-	await page.keyboard.press('Enter');
-	await page.keyboard.press('Enter');
-	await page.keyboard.type('Outside');
-	await expect(title).toHaveText('Supplies for two');
-	await expect(page.locator('.cm-live-callout-last')).toHaveText('Tea');
-	await lockNote(page);
-	const box = page.locator('[data-callout="tip"]');
-	await expect(box).toContainText('Supplies for two');
-	await expect(box).not.toContainText('Outside');
-	await page.reload();
-	await expect(box).toContainText('Green fresh apples');
-	await markdownMode(page);
-	await expect(page.locator('.cm-line')).toHaveText([
-		'Field notes', '', '> [!TIP] Supplies for two', '> First line', '>', '> Green fresh apples', '> Tea', 'Outside', '', 'After'
-	]);
-});
-
-test('the callout type is editable from the keyboard and only the active box shows its Markdown', async ({ page }) => {
-	await openNote(page, 'Before\n> [!TIP] Plan\n> First\n> [!NOTE]\n> Second\nAfter');
-	const headers = page.locator('.cm-live-callout-first');
-	await page.getByText('Before', { exact: true }).click();
-	await page.keyboard.press('ArrowDown');
-	await expect(headers).toHaveText(['> [!TIP] Plan', '']);
-	await expect(page.locator('.cm-live-callout-last')).toHaveText(['> First', 'Second']);
-	await page.keyboard.press('Home');
-	for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowRight');
-	for (let i = 0; i < 3; i++) await page.keyboard.press('Shift+ArrowRight');
-	await page.keyboard.insertText('WARNING');
-	await expect(headers.first()).toHaveText('> [!WARNING] Plan');
-	await expect(headers.first()).toHaveClass(/tone-amber/);
-	await page.getByText('After', { exact: true }).click();
-	await page.keyboard.press('ArrowUp');
-	await expect(headers).toHaveText(['Plan', '> [!NOTE]']);
-	await expect(page.locator('.cm-live-callout-last')).toHaveText(['First', '> Second']);
-	await lockNote(page);
-	await expect(page.locator('[data-callout="warning"]')).toContainText('Plan');
-	await expect(page.locator('[data-callout="note"]')).toContainText('Second');
-});
-
-test('Home, Backspace and undo keep the callout prefix, folding follows edits above it', async ({ page }) => {
-	await openNote(page, '> [!NOTE]- Plan\n> First\n> Second\n\nAfter');
-	const title = page.locator('.cm-live-callout-first');
-	await title.locator('.cm-callout-marker > svg').click();
-	await expect(title).toHaveText('> [!NOTE]- Plan');
-	await expect(page.locator('.cm-content')).not.toContainText('Second');
-	await page.keyboard.press('ArrowLeft');
-	await page.keyboard.press('ArrowRight');
-	await page.keyboard.type('New ');
-	await expect(title).toHaveText('> [!NOTE]- New Plan');
-	await page.getByRole('button', { name: 'Expand callout' }).click();
-	const last = page.locator('.cm-live-callout-last');
-	await expect(last).toHaveText('> Second');
-	await last.click();
-	await page.keyboard.press('Home');
-	await page.keyboard.type('New ');
-	await expect(last).toHaveText('> New Second');
 	await page.keyboard.press('Home');
 	await page.keyboard.press('Backspace');
-	await expect(last).toHaveText('> FirstNew Second');
 	await page.keyboard.press('Control+z');
-	await expect(last).toHaveText('> New Second');
-	await page.keyboard.press('Control+Home');
-	await page.keyboard.press('Enter');
-	await expect(last).toHaveText('New Second');
-	await page.getByRole('button', { name: 'Collapse callout' }).click();
-	await expect(page.locator('.cm-content')).not.toContainText('New Second');
-	await page.getByRole('button', { name: 'Expand callout' }).click();
-	await expect(last).toHaveText('> New Second');
+	await lockNote(page);
+	await page.reload();
+	await expect(quote).toHaveText(['[!TIP] Supplies', 'First line', '', 'Green fresh apples', 'Tea']);
+	expect(await lines(page)).toEqual(['Field notes', '', '> [!TIP] Supplies', '> First line', '>', '> Green fresh apples', '> Tea', '', 'After']);
 });
 
 test('locking a note keeps its undo history and the search panel follows the lock', async ({ page }) => {
-	await openNote(page, 'Before');
+	await openNewNote(page, 'Before');
 	const editor = page.locator('.cm-content');
 	await editor.click();
 	await page.keyboard.press('Control+End');
@@ -224,13 +142,13 @@ test('locking a note keeps its undo history and the search panel follows the loc
 	await expect(editor).toContainText('Before 🚀 after');
 	await lockNote(page);
 	await page.reload();
-	await expect(page.locator('.preview')).toContainText('Before 🚀 after');
+	await expect(page.locator('.cm-content')).toContainText('Before 🚀 after');
 });
 
 test('a drag over a checkbox leaves it alone, a click changes just that item, including after reload', async ({ page }) => {
-	await openNote(page, '- [ ] Apples\n- [ ] Bread\n- [x] Tea');
+	await openNewNote(page, '- [ ] Apples\n- [ ] Bread\n- [x] Tea');
 	await lockNote(page);
-	const boxes = page.locator('.preview .cm-live-box');
+	const boxes = page.locator('.cm-live-box');
 	await expect(boxes).toHaveCount(3);
 	const bounds = (await boxes.first().boundingBox())!;
 	await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
@@ -242,20 +160,19 @@ test('a drag over a checkbox leaves it alone, a click changes just that item, in
 	await expect(boxes.nth(1)).toHaveAttribute('aria-checked', 'true');
 	await page.reload();
 	await expect(boxes.nth(1)).toHaveAttribute('aria-checked', 'true');
-	await markdownMode(page);
-	await expect(page.locator('.cm-line')).toHaveText(['Field notes', '', '- [ ] Apples', '- [x] Bread', '- [x] Tea']);
+	expect(await lines(page)).toEqual(['Field notes', '', '- [ ] Apples', '- [x] Bread', '- [x] Tea']);
 });
 
 test('code samples stay literal when read, unlocked, and read again', async ({ page }) => {
 	const errors: Error[] = [];
 	page.on('pageerror', (e) => errors.push(e));
 	const sample = ['> [!NOTE] A sample', '> Just code', '![Sample](img/sample.webp)', '- [ ] Example'];
-	await openNote(page, ['~~~md', ...sample, '~~~', '', '> [!NOTE] Actual note', '> Words'].join('\n'));
+	await openNewNote(page, ['~~~md', ...sample, '~~~', '', '> Actual quote', '> Words'].join('\n'));
 	for (let i = 0; i < 3; i++) {
 		await lockNote(page);
-		await expect(page.locator('.preview .cm-live-callout-box')).toHaveCount(1);
-		await expect(page.locator('.preview .cm-live-code-body')).toHaveText(sample);
-		await expect(page.locator('.preview .cm-live-box')).toHaveCount(0);
+		await expect(page.locator('.cm-live-quoted')).toHaveText(['Actual quote', 'Words']);
+		await expect(page.locator('.cm-live-code-body')).toHaveText(sample);
+		await expect(page.locator('.cm-live-box')).toHaveCount(0);
 		await unlockNote(page);
 	}
 	expect(errors).toEqual([]);
@@ -263,7 +180,7 @@ test('code samples stay literal when read, unlocked, and read again', async ({ p
 
 test('searching past the viewport while locked and unlocking keeps the match in sight', async ({ page }) => {
 	const body = Array.from({ length: 950 }, (_, i) => 'Observation ' + i).join('\n');
-	await openNote(page, body);
+	await openNewNote(page, body);
 	await lockNote(page);
 	await page.keyboard.press('Control+f');
 	const find = page.locator('.cm-search input').first();
@@ -283,14 +200,14 @@ test('searching past the viewport while locked and unlocking keeps the match in 
 });
 
 test('lists have no inline buttons and their options are in the editor menu', async ({ page }) => {
-	await openNote(page, '- Apples\n- Pears\n\n1. First\n2. Second\n\n- [ ] Bread\n- [x] Tea');
+	await openNewNote(page, '- Apples\n- Pears\n\n1. First\n2. Second\n\n- [ ] Bread\n- [x] Tea');
 	await expect(page.locator('.cm-live-list-at')).toHaveCount(0);
 	const pears = page.locator('.cm-line', { hasText: 'Pears' });
 	await pears.click();
 	await page.keyboard.press('End');
 	await page.keyboard.press('ArrowLeft');
 	await page.keyboard.press('Shift+F10');
-	await page.getByRole('menuitem', { name: 'Manage list' }).click();
+	await page.getByRole('menuitem', { name: 'Order the list' }).click();
 	const panel = page.getByRole('dialog', { name: 'List' });
 	await expect(panel.getByRole('listitem')).toHaveText([/Apples/, /Pears/]);
 	await panel.getByRole('button', { name: 'Done' }).click();
@@ -304,16 +221,16 @@ test('lists have no inline buttons and their options are in the editor menu', as
 
 test('a checklist far down a long note keeps its offsets and checked-to-bottom order', async ({ page }) => {
 	const prefix = Array.from({ length: 330 }, (_, i) => 'Section ' + i + '\n\n- [ ] Keep this line\n- [x] Already done\n').join('\n');
-	await openNote(page, prefix + '\n- [ ] Blue\n- [ ] Green\n- [ ] Red');
+	await openNewNote(page, prefix + '\n- [ ] Blue\n- [ ] Green\n- [ ] Red');
 	await lockNote(page);
-	const scroller = page.locator('.preview');
+	const scroller = page.locator('.note-page [data-scroller]');
 	await scroller.evaluate((el) => (el.scrollTop = el.scrollHeight));
 	await expect(scroller.getByRole('checkbox', { name: 'Blue' })).toBeVisible();
 	await expect(scroller.locator('.cm-live-list')).toHaveCount(0);
 	await unlockNote(page);
 	await page.locator('.cm-line', { hasText: 'Green' }).click();
 	await page.getByRole('button', { name: 'Lists', exact: true }).click();
-	await page.getByRole('menuitemcheckbox', { name: 'Manage list' }).click();
+	await page.getByRole('menuitemcheckbox', { name: 'Order the list' }).click();
 	const list = page.getByRole('dialog', { name: 'List' });
 	await list.getByRole('switch', { name: 'Checked to the bottom' }).click();
 	await list.getByRole('button', { name: 'Done' }).click();
@@ -323,18 +240,19 @@ test('a checklist far down a long note keeps its offsets and checked-to-bottom o
 	await page.reload();
 	await expect(scroller.getByRole('checkbox', { name: 'Blue' })).toBeChecked();
 	await expect(scroller.locator('.cm-live-list')).toHaveCount(0);
-	await markdownMode(page);
-	await expect(page.locator('.cm-line').last()).toHaveText('- [x] Blue');
-	await expect(page.locator('.cm-line').filter({ hasText: '- [ ] Green' })).toHaveCount(1);
+	const text = await lines(page);
+	expect(text.at(-1)).toBe('- [x] Blue');
+	expect(text).toContain('- [ ] Green');
 });
 
 test('a line that has nowhere to move to leaves the page where it is', async ({ page }) => {
-	await openNote(page, 'One\nTwo');
+	await openNewNote(page, 'One\nTwo');
+	// room to scroll on both sides
+	await page.setViewportSize({ width: 1000, height: 200 });
 	const top = () => page.locator('[data-scroller]').evaluate((e) => e.scrollTop);
 	for (const [line, key] of [['Two', 'Alt+ArrowDown'], ['Field notes', 'Alt+ArrowUp']] as const) {
-		// half way, so that there is room to scroll on both sides
 		await page.locator('.cm-line').filter({ hasText: line }).last().click();
-		await page.locator('[data-scroller]').evaluate((e) => (e.scrollTop = 60));
+		await page.locator('[data-scroller]').evaluate((e) => (e.scrollTop = 30));
 		const before = await top();
 		expect(before).toBeGreaterThan(0);
 		await page.keyboard.press(key);
@@ -342,15 +260,12 @@ test('a line that has nowhere to move to leaves the page where it is', async ({ 
 		await page.waitForTimeout(400);
 		expect(await top(), key).toBe(before);
 	}
-	await markdownMode(page);
-	await expect(page.locator('.cm-line')).toHaveText(['Field notes', '', 'One', 'Two']);
+	expect(await lines(page)).toEqual(['Field notes', '', 'One', 'Two']);
 });
 
 test('pasting an item renumbers the list in one undo step', async ({ page }) => {
-	await openNote(page, '4. First\n5. Last');
-	await markdownMode(page);
-	const lines = page.locator('.cm-line');
-	await lines.last().click();
+	await openNewNote(page, '4. First\n5. Last');
+	await page.locator('.cm-line').last().click();
 	await page.keyboard.press('Home');
 	await page.locator('.cm-content').evaluate((el) => {
 		const clipboardData = new DataTransfer();
@@ -359,22 +274,21 @@ test('pasting an item renumbers the list in one undo step', async ({ page }) => 
 		Object.defineProperty(paste, 'clipboardData', { value: clipboardData });
 		el.dispatchEvent(paste);
 	});
-	await expect(lines).toHaveText(['Field notes', '', '4. First', '5. New', '6. Last']);
+	expect(await lines(page)).toEqual(['Field notes', '', '4. First', '5. New', '6. Last']);
 	await page.keyboard.press('Control+z');
-	await expect(lines).toHaveText(['Field notes', '', '4. First', '5. Last']);
+	expect(await lines(page)).toEqual(['Field notes', '', '4. First', '5. Last']);
 });
 
-test('in Add a new callout keeps text, including a multiline paste replacing a selection', async ({ page }) => {
+test('in Add a quote keeps text, including a multiline paste replacing a selection', async ({ page }) => {
 	await start(page, false);
-	await page.keyboard.press('n');
-	const add = page.getByRole('dialog', { name: 'Add' });
+	const add = await openAdd(page);
 	await add.getByRole('radio', { name: 'Note' }).click();
 	const text = add.getByRole('textbox', { name: 'Note text' });
 	await text.fill('Field notes');
 	await page.keyboard.press('Control+End');
 	await page.keyboard.press('Enter');
 	await add.getByRole('button', { name: 'More formatting' }).click();
-	await add.getByRole('menuitemcheckbox', { name: /^Callout/ }).click();
+	await add.getByRole('menuitemcheckbox', { name: /^Quote/ }).click();
 	await expect(text).toBeFocused();
 	await page.keyboard.type('Keep old');
 	await page.keyboard.press('Control+Shift+ArrowLeft');
@@ -386,46 +300,43 @@ test('in Add a new callout keeps text, including a multiline paste replacing a s
 		Object.defineProperty(paste, 'clipboardData', { value: clipboardData });
 		el.dispatchEvent(paste);
 	});
-	await expect(add.locator('.cm-live-callout-last')).toHaveText('> last');
+	await expect(add.locator('.cm-live-quoted')).toHaveCount(3);
 	await page.keyboard.press('Control+z');
-	await expect(add.locator('.cm-live-callout-last')).toHaveText('> Keep old');
+	await expect(add.locator('.cm-live-quoted')).toHaveCount(1);
 	await page.keyboard.press('Control+Shift+z');
 	await add.getByRole('button', { name: 'Save' }).click();
-	await markdownMode(page);
-	await expect(page.locator('.cm-content')).toContainText('> [!NOTE]> Keep this> next> last');
+	await expect(page.getByRole('article', { name: 'Field notes' })).toBeVisible();
+	expect(await lines(page)).toEqual(['Field notes', '> Keep this', '> next', '> last']);
 });
 
-test('right click highlights a backward selection in a callout and keeps its prefix', async ({ page }) => {
-	await openNote(page, '> [!TIP] Supplies\n> Green apples\n\nAfter');
-	const body = page.locator('.cm-live-callout-last');
+test('right click makes bold a backward selection in a quote and keeps its prefix', async ({ page }) => {
+	await openNewNote(page, '> Supplies\n> Green apples\n\nAfter');
+	const body = page.locator('.cm-live-quoted').last();
 	await body.click();
 	await page.keyboard.press('End');
 	await page.keyboard.press('Shift+Home');
-	await body.locator('.cm-live-quote').click({ button: 'right', position: { x: 20, y: 10 } });
+	await body.click({ button: 'right', position: { x: 40, y: 12 } });
 	const menu = page.getByRole('menu', { name: 'Format text' });
 	await expect(menu).toBeFocused();
-	await expect(body).toHaveText('> Green apples');
-	const highlight = menu.getByRole('menuitemcheckbox', { name: /^Highlight/ });
-	await expect(highlight).not.toBeChecked();
-	await highlight.click();
+	const bold = menu.getByRole('menuitemcheckbox', { name: /^Bold/ });
+	await expect(bold).not.toBeChecked();
+	await bold.click();
 	await expect(page.locator('.cm-content')).toBeFocused();
-	await expect(body.locator('.cm-live-highlight')).toHaveText('Green apples');
-	await expect(body).toHaveText('> ==Green apples==');
+	await expect(body.locator('.cm-live-bold')).toHaveText('Green apples');
+	expect((await lines(page))[3]).toBe('> **Green apples**');
 	await page.keyboard.press('Shift+F10');
-	await expect(highlight).toBeChecked();
+	await expect(bold).toBeChecked();
 	await page.keyboard.press('Escape');
 	await expect(menu).toHaveCount(0);
 	await expect(page.locator('.cm-content')).toBeFocused();
 	await page.keyboard.press('Shift+ArrowRight');
 	await page.keyboard.insertText('rape');
-	await markdownMode(page);
-	await expect(page.locator('.cm-line').nth(3)).toHaveText('> ==Grape==');
+	expect((await lines(page))[3]).toBe('> **Grape**');
 });
 
 test('the text menu targets the clicked word in Add, supports undo and leaves the form open', async ({ page }) => {
 	await start(page, false);
-	await page.keyboard.press('n');
-	const add = page.getByRole('dialog', { name: 'Add' });
+	const add = await openAdd(page);
 	await add.getByRole('radio', { name: 'Note' }).click();
 	const text = add.getByRole('textbox', { name: 'Note text' });
 	await text.fill('Green apples');
@@ -443,18 +354,11 @@ test('the text menu targets the clicked word in Add, supports undo and leaves th
 	await expect(menu).toHaveCount(0);
 });
 
-test('select all keeps formulas in place and Copy includes the original LaTeX', async ({ page }) => {
-	const body = 'Before\nInline $x^2$\n\n$$\n\\frac{a}{b}\n$$\n\nAfter';
-	await openNote(page, body);
-	await page.getByText('Before', { exact: true }).click();
-	const formula = page.locator('.cm-live-math .katex-display');
-	await expect(formula).toBeVisible();
-	const after = page.getByText('After', { exact: true });
-	const y = (await after.boundingBox())!.y;
+test('Copy gives the text as it is written, what is not drawn too', async ({ page }) => {
+	const body = 'Before **bold**\nInline $x^2$\n\n$$\n\\frac{a}{b}\n$$\n\n> [!NOTE] Plan\n\nAfter';
+	await openNewNote(page, body);
+	await page.getByText('After', { exact: true }).click();
 	await page.keyboard.press('Control+a');
-	await expect(formula).toBeVisible();
-	await expect(page.locator('.cm-live-formula .katex')).toBeVisible();
-	expect((await after.boundingBox())!.y).toBeCloseTo(y);
 	await page.evaluate(() => {
 		document.addEventListener('copy', (event) => {
 			document.body.dataset.copied = event.clipboardData?.getData('text/plain');
@@ -463,45 +367,40 @@ test('select all keeps formulas in place and Copy includes the original LaTeX', 
 	await page.keyboard.press('Shift+F10');
 	await page.getByRole('menuitem', { name: /^Copy/ }).click();
 	await expect(page.locator('body')).toHaveAttribute('data-copied', 'Field notes\n\n' + body);
-	await formula.click();
-	await expect(page.locator('.cm-line').filter({ hasText: '\\frac{a}{b}' })).toBeVisible();
 });
 
-test('the Markdown text menu toggles a highlight and is unavailable when locked', async ({ page }) => {
-	await openNote(page, 'Green apples');
-	await markdownMode(page);
+test('the text menu goes by the keyboard, and there is none when locked', async ({ page }) => {
+	await openNewNote(page, 'Green apples');
 	const line = page.locator('.cm-line').last();
 	await line.click();
 	await page.keyboard.press('End');
 	await page.keyboard.press('Control+Shift+ArrowLeft');
 	const menu = page.getByRole('menu', { name: 'Format text' });
-	for (const expected of ['Green ==apples==', 'Green apples']) {
+	for (const expected of ['Green **apples**', 'Green apples']) {
 		await page.keyboard.press('Shift+F10');
 		await expect(menu).toBeFocused();
 		await page.keyboard.press('ArrowDown');
 		await page.keyboard.press('Enter');
-		await expect(line).toHaveText(expected);
+		await expect.poll(async () => (await lines(page)).at(-1)).toBe(expected);
 	}
 	await lockNote(page);
 	await line.click({ button: 'right', position: { x: 15, y: 14 } });
 	await expect(menu).toHaveCount(0);
 });
 
-test('a backward selection in a callout keeps its direction across bold and Shift+ArrowRight', async ({ page }) => {
-	await openNote(page, '> [!NOTE] Plan\n> Blue lake');
-	const last = page.locator('.cm-live-callout-last');
-	await last.click();
+test('a backward selection in a quote keeps its direction across bold and Shift+ArrowRight', async ({ page }) => {
+	await openNewNote(page, '> Plan\n> Blue lake');
+	await page.locator('.cm-live-quoted').last().click();
 	await page.keyboard.press('End');
 	await page.keyboard.press('Control+Shift+ArrowLeft');
 	await page.keyboard.press('Control+b');
 	await page.keyboard.press('Shift+ArrowRight');
 	await page.keyboard.insertText('ime');
-	await markdownMode(page);
-	await expect(page.locator('.cm-line').last()).toHaveText('> Blue **lime**');
+	expect((await lines(page)).at(-1)).toBe('> Blue **lime**');
 });
 
-test('dragging over styled text keeps the layout and the selection visible inside a callout', async ({ page }) => {
-	await openNote(page, '> [!NOTE] Reminder\n> Some **important** words\n> Another line\n\nAfter');
+test('dragging over styled text keeps the layout and the selection visible inside a quote', async ({ page }) => {
+	await openNewNote(page, '> Reminder\n> Some **important** words\n> Another line\n\nAfter');
 	const position = (word: string, offset: number) => page.locator('.cm-content').evaluate((el, [word, offset]) => {
 		const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
 		while (walk.nextNode()) {
@@ -526,14 +425,14 @@ test('dragging over styled text keeps the layout and the selection visible insid
 	await expect(page.locator('.cm-selectionLayer')).toHaveCSS('z-index', '1');
 	await expect(page.locator('.cm-selectionBackground').first()).toBeVisible();
 	await page.keyboard.insertText('New');
-	await expect(page.locator('.cm-live-callout-last')).toHaveText('> New line');
+	expect((await lines(page)).slice(2, 4)).toEqual(['> Reminder', '> New line']);
 	await page.keyboard.press('Control+z');
-	await expect(page.locator('.cm-live-callout-last')).toHaveText('> Another line');
+	expect((await lines(page)).slice(2, 5)).toEqual(['> Reminder', '> Some **important** words', '> Another line']);
 	await expect(page.locator('.cm-live-bold')).toHaveText('important');
 });
 
 test('Shift+ArrowDown selects through each blank line without including the next paragraph', async ({ page }) => {
-	await openNote(page, 'Before\n\n\n  \n\nAfter');
+	await openNewNote(page, 'Before\n\n\n  \n\nAfter');
 	const lines = page.locator('.cm-line');
 	await lines.filter({ hasText: /^Before$/ }).click();
 	await page.keyboard.press('End');
@@ -545,7 +444,7 @@ test('Shift+ArrowDown selects through each blank line without including the next
 });
 
 test('dragging across blank lines and collapsing the selection keeps the paragraphs in place', async ({ page }) => {
-	await openNote(page, 'Before\n\n\nAfter');
+	await openNewNote(page, 'Before\n\n\nAfter');
 	const lines = page.locator('.cm-line');
 	const first = (await lines.nth(3).boundingBox())!;
 	const second = (await lines.nth(4).boundingBox())!;
@@ -564,21 +463,20 @@ test('dragging across blank lines and collapsing the selection keeps the paragra
 });
 
 test('Enter exits an empty bullet, checkbox or number on the same line and keeps the previous item', async ({ page }) => {
-	await openNote(page, '- Bread');
+	await openNewNote(page, '- Bread');
 	const text = page.locator('.cm-content');
 	await text.click();
 	await page.keyboard.press('Control+End');
 	await page.keyboard.press('Enter');
-	await expect(page.locator('.cm-line').last()).toHaveText('- ');
+	expect((await lines(page)).at(-1)).toBe('- ');
 	await page.keyboard.press('Enter');
 	await expect(page.locator('.cm-line')).toHaveCount(4);
 	await expect(page.locator('.cm-line').last()).toHaveText('');
 	await page.keyboard.press('Control+z');
-	await expect(page.locator('.cm-line').last()).toHaveText('- ');
+	expect((await lines(page)).at(-1)).toBe('- ');
 	await page.keyboard.press('Enter');
 	await page.keyboard.type('Outside');
-	await markdownMode(page);
-	await expect(page.locator('.cm-line')).toHaveText(['Field notes', '', '- Bread', 'Outside']);
+	expect(await lines(page)).toEqual(['Field notes', '', '- Bread', 'Outside']);
 	for (const marker of ['1. ', '- [ ] ', '+ ', '* ']) {
 		await page.keyboard.press('Control+End');
 		await page.keyboard.press('Enter');
@@ -588,32 +486,22 @@ test('Enter exits an empty bullet, checkbox or number on the same line and keeps
 		await page.keyboard.type('   ');
 		await page.keyboard.press('Enter');
 		await page.keyboard.type('Free text');
-		const lines = await page.locator('.cm-line').allTextContents();
-		expect(lines.slice(-2)).toEqual([marker + 'Milk', 'Free text']);
+		expect((await lines(page)).slice(-2)).toEqual([marker + 'Milk', 'Free text']);
 	}
 });
 
-test('exiting an empty list in a callout keeps the box, and Enter leaves literal code intact', async ({ page }) => {
-	await openNote(page, '> [!NOTE] Plan\n> - [ ] One\n> - [ ]');
-	const last = page.locator('.cm-live-callout-last');
-	await last.click();
-	await page.keyboard.press('End');
-	await page.keyboard.press('Enter');
-	await page.keyboard.type('Still inside');
-	await expect(last).toHaveText('> Still inside');
-	await markdownMode(page);
-	await expect(page.locator('.cm-line').last()).toHaveText('> Still inside');
-	await page.keyboard.press('Control+End');
-	await page.keyboard.insertText('\n\n~~~text\n- ');
+test('Enter leaves literal code intact', async ({ page }) => {
+	await openNewNote(page, 'Words');
+	await setNote(page, 'Words\n\n~~~text\n- ¦');
 	await page.keyboard.press('Enter');
 	await page.keyboard.type('Example');
-	expect((await page.locator('.cm-line').allTextContents()).slice(-2)).toEqual(['- ', 'Example']);
+	expect((await lines(page)).slice(-2)).toEqual(['- ', 'Example']);
 });
 
 test('a code block keeps its wrapping, typography and text position as the caret enters and leaves', async ({ page }) => {
-	await page.setViewportSize({ width: 640, height: 900 });
 	const wide = '    const source = "' + 'a long line of code '.repeat(8) + '";';
-	await openNote(page, ['```js', wide, '    return 12345;', '```', '', 'After the block'].join('\n'));
+	await openNewNote(page, ['```js', wide, '    return 12345;', '```', '', 'After the block'].join('\n'));
+	await page.setViewportSize({ width: 640, height: 900 });
 	const editor = page.locator('.cm-content');
 	const code = page.locator('.cm-live-code-body');
 	const after = page.getByText('After the block', { exact: true });

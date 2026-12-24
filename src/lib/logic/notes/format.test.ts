@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { blockEdit, inCallout, insertBlock, lineKind, linkEdit, marksAt, outOfQuote, toggleLines, toggleMark, type LineKind, type Mark, type TextEdit } from './format';
+import { blockEdit, insertBlock, lineKind, linkEdit, marksAt, outOfQuote, toggleLines, toggleMark, type LineKind, type Mark, type TextEdit } from './format';
 
 /** The text with the selection between [ and ]… as "a ‹word› b"; a cursor is "a ‹›b". */
 function read(s: string): [string, number, number] {
@@ -26,9 +26,9 @@ describe('marks around words', () => {
 		expect(mark('a **‹word›** b', 'bold')).toBe('a ‹word› b');
 		expect(mark('a ‹**word**› b', 'bold')).toBe('a ‹word› b');
 		expect(mark('a ‹word› b', 'italic')).toBe('a *‹word›* b');
-		expect(mark('a ‹word› b', 'underline')).toBe('a _‹word›_ b');
-		expect(mark('a ‹word› b', 'highlight')).toBe('a ==‹word›== b');
-		expect(mark('a ~~‹word›~~ b', 'strike')).toBe('a ‹word› b');
+		// written with "_" they are the same marks
+		expect(marksAt('a _word_ b', 3, 7)).toEqual(['italic']);
+		expect(marksAt('a __word__ b', 4, 8)).toEqual(['bold']);
 		expect(mark('a `‹word›` b', 'code')).toBe('a ‹word› b');
 	});
 	it('are one inside the other: italic in bold, and each taken off alone', () => {
@@ -36,14 +36,15 @@ describe('marks around words', () => {
 		expect(mark('***‹word›***', 'italic')).toBe('**‹word›**');
 		expect(mark('***‹word›***', 'bold')).toBe('*‹word›*');
 		expect(mark('*‹word›*', 'bold')).toBe('***‹word›***');
-		expect(mark('==‹word›==', 'bold')).toBe('==**‹word›**==');
+		// what other apps write is of the words
+		expect(mark('‹==word==›', 'bold')).toBe('**‹==word==›**');
 	});
 	it('with nothing selected are the word the cursor is in, or a pair to write in', () => {
 		expect(mark('a wo‹›rd b', 'bold')).toBe('a **wo‹›rd** b');
 		expect(mark('a ‹› b', 'bold')).toBe('a **‹›** b');
 		expect(mark('a **‹›** b', 'bold')).toBe('a ‹› b');
 		expect(mark('a **two wo‹›rds** b', 'bold')).toBe('a two wo‹›rds b');
-		expect(mark('‹›', 'highlight')).toBe('==‹›==');
+		expect(mark('‹›', 'code')).toBe('`‹›`');
 	});
 	it('end with their line, and leave what starts it', () => {
 		expect(mark('‹- [ ] one\n- [ ] two›', 'bold')).toBe('- [ ] **‹one**\n- [ ] **two›**');
@@ -95,16 +96,8 @@ describe('what starts a line', () => {
 	it('a quote leaves out the blocks among the lines selected, and the empty lines beside them', () => {
 		const text = 'one\n\ntwo\n\n```\ncode\n```\n\nthree';
 		const code = (i: number) => i >= 4 && i <= 6;
-		expect(toggleLines(text, 0, text.length, 'quote', undefined, undefined, code).insert).toBe('> one\n> \n> two\n\n```\ncode\n```\n\n> three');
-		expect(toggleLines('```\ncode\n```', 0, 0, 'quote', undefined, undefined, () => true).insert).toBe('```\ncode\n```');
-	});
-	it('a callout keeps its ">" and its first line as its lines change', () => {
-		const all = (t: string, k: LineKind) => toggleLines(t, 0, t.length, k, undefined, () => true).insert;
-		expect(all('> [!TIP] T\n> one\n> > two', 'bullet')).toBe('> [!TIP] T\n> - one\n> - two');
-		expect(all('> [!TIP] T\n> - one\n> - two', 'bullet')).toBe('> [!TIP] T\n> one\n> two');
-		expect(all('> # one', 'text')).toBe('> one');
-		expect(lineKind('> - item', false, true)).toBe('bullet');
-		expect(lineKind('> > - item', false, true)).toBe('quote');
+		expect(toggleLines(text, 0, text.length, 'quote', code).insert).toBe('> one\n> \n> two\n\n```\ncode\n```\n\n> three');
+		expect(toggleLines('```\ncode\n```', 0, 0, 'quote', () => true).insert).toBe('```\ncode\n```');
 	});
 	it('is known', () => {
 		expect(['# a', '## a', '##### a', '- a', '* a', '1. a', '- [ ] a', '- [x] a', '> a', 'a', '#tag', '-a'].map((l) => lineKind(l))).toEqual(
@@ -129,34 +122,19 @@ describe('links and blocks', () => {
 		expect(at('words', null, 'more')).toBe('words\n\n![](img/x.webp)\n‹›\n');
 		expect(at('- ', 'one', '')).toBe('\n![](img/x.webp)\n‹›');
 	});
-	it('in a callout a block is in it too, every line with its ">"', () => {
-		const at = (text: string, before: string | null, after: string | null, b: Parameters<typeof blockEdit>[3], head = false) =>
-			apply(text, inCallout(text, before, after, head, (l, x, y) => blockEdit(l, x, y, b)));
-		expect(at('> ', '> [!TIP] Title', null, 'code')).toBe('> ```\n> ‹›\n> ```\n> ');
-		expect(at('> x = 1', '> words', '> more', 'formula')).toBe('> \n> $$\n> ‹x = 1›\n> $$\n> ');
-		expect(at('> words', '> [!TIP]', 'out of it', 'table')).toBe('> words\n> \n> | ‹Column› | Column |\n> | --- | --- |\n> |  |  |\n> ');
-		// at its title, under it
-		expect(at('> [!TIP] Title', null, '> words', 'code', true)).toBe('> [!TIP] Title\n> ```\n> ‹›\n> ```\n> ');
-// a quote in the callout holds words only: under it, in the callout
-		expect(apply('> > a', inCallout('> > a', null, null, false, (l, x, y) => outOfQuote(l, x, y, (m, v, w) => insertBlock(m, v, w, '![](img/x.webp)'))))).toBe('> > a\n> \n> ![](img/x.webp)\n> ‹›');
-	});
 	it('a quote holds no blocks: one goes under it, or takes its words out', () => {
 		const at = (text: string, before: string | null, after: string | null, b: Parameters<typeof blockEdit>[3]) => apply(text, outOfQuote(text, before, after, (l, x, y) => blockEdit(l, x, y, b)));
-		expect(at('> words', null, null, 'table')).toBe('> words\n\n| ‹Column› | Column |\n| --- | --- |\n|  |  |\n');
 		expect(at('> words', '> above', '> below', 'rule')).toBe('> words\n\n---\n‹›\n');
-		expect(at('> ', '> above', null, 'formula')).toBe('\n$$\n‹›\n$$\n');
+		expect(at('> ', '> above', null, 'code')).toBe('\n```\n‹›\n```\n');
 		expect(at('> a\n> > b', null, 'End', 'code')).toBe('```\n‹a\nb›\n```\n');
-		expect(at('> words', null, null, 'callout')).toBe('> [!NOTE]\n> words‹›\n');
 	});
 	it('a block has the empty lines it needs around it', () => {
 		const at = (line: string, before: string | null, after: string | null, b: Parameters<typeof blockEdit>[3]) => apply(line, blockEdit(line, before, after, b));
-		expect(at('', null, null, 'table')).toBe('| ‹Column› | Column |\n| --- | --- |\n|  |  |\n');
-		expect(at('', 'words', 'more', 'table')).toBe('\n| ‹Column› | Column |\n| --- | --- |\n|  |  |\n');
-		expect(at('words', null, '', 'table')).toBe('words\n\n| ‹Column› | Column |\n| --- | --- |\n|  |  |');
+		expect(at('', null, null, 'code')).toBe('```\n‹›\n```\n');
+		expect(at('', 'words', 'more', 'code')).toBe('\n```\n‹›\n```\n');
+		expect(at('', 'words', '', 'code')).toBe('\n```\n‹›\n```');
 		expect(at('words', null, null, 'rule')).toBe('words\n\n---\n‹›');
 		expect(at('x = 1', null, null, 'code')).toBe('```\n‹x = 1›\n```\n');
-		expect(at('', '', null, 'formula')).toBe('$$\n‹›\n$$\n');
-		expect(at('- [ ] ', '- [ ] one', null, 'table')).toBe('\n| ‹Column› | Column |\n| --- | --- |\n|  |  |\n');
-		expect(at('mind this', 'words', null, 'callout')).toBe('\n> [!NOTE]\n> mind this‹›\n');
+		expect(at('- [ ] ', '- [ ] one', null, 'code')).toBe('\n```\n‹›\n```\n');
 	});
 });

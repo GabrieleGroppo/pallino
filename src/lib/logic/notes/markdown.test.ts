@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { parseBlocks, proseOnly, withoutMarkdownComments } from './markdownBlocks';
+import { drawnNote } from './preview';
 import { inlineSegments, inlinePlainText } from './markdownInline';
-import { autoTitle, followedH1, leadingH1Title, noteStats, noteTags, noteTitleFrom, toggleTodoLine } from './NoteLanguage';
+import { autoTitle, noteStats, noteTags, noteTitleFrom, titleFollowingText, toggleTodoLine } from './NoteLanguage';
 
 const styles = (s: string) =>
 	inlineSegments(s)
-		.filter((x) => x.bold || x.italic || x.underline || x.strike || x.highlight || x.code || x.tag || x.link || x.math)
+		.filter((x) => x.bold || x.italic || x.code || x.tag || x.link)
 		.map((x) => ({ text: x.text, ...Object.fromEntries(Object.entries(x).filter(([k, v]) => k !== 'text' && v)) }));
 
 describe('inline Markdown', () => {
@@ -15,16 +16,12 @@ describe('inline Markdown', () => {
 			{ text: 'italic', italic: true }
 		]);
 		expect(styles('***both***')).toEqual([{ text: 'both', bold: true, italic: true }]);
-		expect(styles('_under_ __bold__ ___both___')).toEqual([
-			{ text: 'under', underline: true },
+		expect(styles('_slanted_ __bold__ ___both___')).toEqual([
+			{ text: 'slanted', italic: true },
 			{ text: 'bold', bold: true },
-			{ text: 'both', bold: true, underline: true }
+			{ text: 'both', bold: true, italic: true }
 		]);
-		expect(styles('~~gone~~ ==mark== `x = 1`')).toEqual([
-			{ text: 'gone', strike: true },
-			{ text: 'mark', highlight: true },
-			{ text: 'x = 1', code: true }
-		]);
+		expect(styles('`x = 1`')).toEqual([{ text: 'x = 1', code: true }]);
 		expect(styles('**a *b* c**')).toEqual([
 			{ text: 'a ', bold: true },
 			{ text: 'b', bold: true, italic: true },
@@ -39,9 +36,14 @@ describe('inline Markdown', () => {
 		expect(styles('from $5 to $10')).toEqual([]);
 		expect(styles('C# and a/#b')).toEqual([]);
 		expect(inlinePlainText('\\*not italic\\*')).toBe('*not italic*');
+		// what other apps add is text, as it is written
+		for (const s of ['~~gone~~', '==mark==', '$x^2$', 'text[^1]', '| a | b |']) {
+			expect(styles(s), s).toEqual([]);
+			expect(inlinePlainText(s)).toBe(s);
+		}
 	});
 
-	it('reads links, addresses, tags and formulas', () => {
+	it('reads links, addresses and tags', () => {
 		expect(styles('[docs](https://example.org "x")')).toEqual([{ text: 'docs', link: 'https://example.org' }]);
 		expect(styles('see www.example.org.')).toEqual([{ text: 'www.example.org', link: 'https://www.example.org' }]);
 		expect(styles('<mail@example.org>')).toEqual([{ text: 'mail@example.org', link: 'mailto:mail@example.org' }]);
@@ -51,7 +53,6 @@ describe('inline Markdown', () => {
 			{ text: 'a ', link: 'https://x.org' },
 			{ text: '#b', link: 'https://x.org' }
 		]);
-		expect(styles('$x^2$')).toEqual([{ text: 'x^2', math: true }]);
 	});
 });
 
@@ -80,16 +81,14 @@ describe('blocks', () => {
 		].join('\n');
 		const blocks = parseBlocks(body);
 		expect(blocks.map((b) => b.kind)).toEqual([
-			'H1', 'H2', 'Bullet', 'Bullet', 'Numbered', 'Todo', 'Todo', 'Quote', 'Quote', 'Rule', 'Code', 'Table', 'Paragraph', 'Paragraph'
+			'H1', 'H2', 'Bullet', 'Bullet', 'Numbered', 'Todo', 'Todo', 'Quote', 'Rule', 'Code', 'Paragraph', 'Paragraph', 'Paragraph', 'Paragraph', 'Paragraph'
 		]);
 		expect(blocks[3].level).toBe(1);
 		expect(blocks[6].done).toBe(true);
-		expect(blocks[8].callout).toEqual({ kind: 'TIP', title: 'Bring water', fold: null });
-		expect(blocks[10].marker).toBe('kotlin');
-		expect(blocks[11].table?.aligns).toEqual(['Start', 'End']);
-		// footnotes are words, as on the phone: "[^1]: a note" is a paragraph, "text[^1]" keeps its mark
-		expect(blocks[13].text).toBe('[^1]: a note');
-		expect(blocks[12].text).toBe('text[^1]');
+		// a callout, a table and a footnote are their text, line by line
+		expect(blocks[7].text).toBe('quote\n[!TIP] Bring water\ninside');
+		expect(blocks[9].marker).toBe('kotlin');
+		expect(blocks.slice(10).map((b) => b.text)).toEqual(['| A | B |', '|---|--:|', '| 1 | 2 |', 'text[^1]', '[^1]: a note']);
 	});
 
 	it('leaves an open fence as text', () => {
@@ -160,22 +159,17 @@ describe('notes', () => {
 		expect(performance.now() - t0).toBeLessThan(200);
 	});
 
-	it('reads a leading H1 on the first non-empty line only', () => {
-		expect(leadingH1Title('# Project plan\nDetails')).toBe('Project plan');
-		expect(leadingH1Title('\n  # **Bold** heading #tag\nBody')).toBe('Bold heading');
-		expect(leadingH1Title('Intro line\n# Heading later')).toBeNull();
-		expect(leadingH1Title('## Second level')).toBeNull();
-		expect(leadingH1Title('# #only #tags')).toBeNull();
-	});
-
-	it('follows a leading H1 unless the note was renamed away from it', () => {
-		// a title that was the H1, or a note that had none, follows the new H1
-		expect(followedH1('Plan', '# Plan\nx', '# Plan B\nx')).toBe('Plan B');
-		expect(followedH1('Groceries', 'milk', '# Shopping\nmilk')).toBe('Shopping');
-		// a name chosen over the H1 stays
-		expect(followedH1('My name', '# Plan\nx', '# Plan B\nx')).toBeNull();
-		// no H1 now: nothing to follow
-		expect(followedH1('Plan', '# Plan\nx', 'x')).toBeNull();
+	it('names a note after its text as it is written, unless the name is its own', () => {
+		const written = (title: string, was: string, body: string) => titleFollowingText({ title, body: was }, { title, body });
+		// taken from the text, it goes with it
+		expect(written('Plan', '# Plan\nx', '# Plan B\nx')).toBe('Plan B');
+		expect(written('milk', 'milk', '# Shopping\nmilk')).toBe('Shopping');
+		expect(written('Plan', '# Plan', '')).toBe('New note');
+		expect(written('New note', '', 'Call Marco')).toBe('Call Marco');
+		// given on the phone, or the date of a day's note, it stays
+		expect(written('My name', '# Plan\nx', '# Plan B\nx')).toBe('My name');
+		expect(written('2026-11-04', '', '# Morning\nx')).toBe('2026-11-04');
+		expect(written('2026-11-04', '# Morning\nx', '# Evening\nx')).toBe('2026-11-04');
 	});
 
 	it('counts and toggles to-dos', () => {
@@ -191,4 +185,10 @@ it('indexes tags in a long note with hundreds of code blocks, inline links and d
 	const body = [...lines, '[ref]: https://example.org/#ignored', '#last'].join('\n');
 	expect(noteTags(body)).toEqual(['group0', 'group1', 'group2', 'group3', 'last']);
 	expect(proseOnly(body)).toHaveLength(body.length);
+});
+
+it('draws every word of what other apps write: nothing is lost on the page', () => {
+	const body = ['| a | b |', '| --- | :-: |', '| 1 | 2 |', '', '$$', 'x^2', '$$', '', '> [!WARNING]- Mind', '> the ==step==', '', 'a) ~~one~~[^1]', '', '[^1]: note'].join('\n');
+	const words = drawnNote(body).flatMap((b) => (b.lines ?? [b.segs]).map((l) => (b.raw ?? '') + l.map((x) => x.text).join('')));
+	expect(words).toEqual(body.split('\n').filter((l) => l !== '').map((l) => l.replace(/^> /, '')));
 });

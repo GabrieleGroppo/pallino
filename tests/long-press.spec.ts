@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { lockNote, showTasksAs, start, TODAY, unlockNote } from './helpers';
+import { lockNote, noteRow, showTasksAs, start, TODAY, unlockNote } from './helpers';
 
 /*
  * A finger: a long press is the right click (the menu of a task or a note), and on the board it picks a card up to drag
@@ -63,7 +63,7 @@ test.describe('A long press on a phone', () => {
 	test('opens the menu of a note; Open and Edit lead to its page', async ({ page }) => {
 		await start(page);
 		await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Notes' }).click();
-		const card = page.locator('[data-note][aria-label="Thesis ideas"]');
+		const card = noteRow(page, 'Thesis ideas');
 		const at = await hold(page, card);
 		const menu = page.getByRole('menu', { name: 'Thesis ideas' });
 		await expect(menu).toBeVisible();
@@ -77,7 +77,7 @@ test.describe('A long press on a phone', () => {
 	test('opens the menu of a task embedded in a note', async ({ page }) => {
 		await start(page);
 		await page.goto('/notes');
-		await page.locator('[data-note][aria-label="Thesis ideas"]').click();
+		await noteRow(page, 'Thesis ideas').click();
 		await unlockNote(page);
 		await page.locator('.cm-content .cm-line', { hasText: 'Privacy budget trade-offs' }).click();
 		await page.getByRole('button', { name: 'More formatting' }).click();

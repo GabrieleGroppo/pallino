@@ -1,6 +1,7 @@
 /*
- * The Markdown of a line, as Pallino reads it (logic/notes/MarkdownInline.kt): **bold**, *italic*, ***both***,
- * _underline_, __bold__, ___bold and underlined___, ~~strike~~, ==highlight==, `code`, $formulas$, links, #tags.
+ * The Markdown of a line, as Pallino reads it (logic/notes/MarkdownInline.kt): **bold** or __bold__, *italic* or
+ * _italic_, ***both***, `code`, links and #tags. What other apps add (==highlight==, ~~strike~~, $formulas$,
+ * footnotes) is text as it is written.
  *
  * The Kotlin version is one regular expression with possessive quantifiers, which JavaScript doesn't have
  * (docs/WEB.md, risk 1). Here it is a scanner that tries the same constructs in the same order at each position, and
@@ -14,27 +15,19 @@ export interface Seg {
 	text: string;
 	bold?: boolean;
 	italic?: boolean;
-	underline?: boolean;
-	highlight?: boolean;
-	strike?: boolean;
 	tag?: boolean;
 	/** The web address it opens ("https:", "mailto:" or "tel:"). */
 	link?: string | null;
 	/** `code`: shown as it is written, in a typewriter font. */
 	code?: boolean;
-	/** A footnote's mark: its [text] is the footnote's number. */
-	footnote?: boolean;
-	/** A formula: its [text] is its LaTeX, without the "$" around it. */
-	math?: boolean;
 }
 
-/** What a note's text defines for its lines: "[id]: https://…" addresses and footnote numbers. */
+/** What a note's text defines for its lines: the addresses of "[id]: https://…". */
 export interface References {
 	links: Map<string, string>;
-	footnotes: Map<string, number>;
 }
 
-export const NO_REFERENCES: References = { links: new Map(), footnotes: new Map() };
+export const NO_REFERENCES: References = { links: new Map() };
 
 /** How references are told apart: without case or the spaces at the ends, one space between words. */
 export function referenceKey(id: string): string {
@@ -44,7 +37,7 @@ export function referenceKey(id: string): string {
 const MAX_DEPTH = 6;
 
 /** What a found piece is: [proseOnly] blanks everything but the styles. */
-export type InlineKind = 'Link' | 'Reference' | 'Footnote' | 'Url' | 'Code' | 'Math' | 'Escape' | 'Style';
+export type InlineKind = 'Link' | 'Reference' | 'Url' | 'Code' | 'Escape' | 'Style';
 
 /** A construct found in a line: [start, end), what it is, and how many marks open and close a style. */
 export interface Piece {
@@ -52,7 +45,7 @@ export interface Piece {
 	end: number;
 	kind: InlineKind;
 	marks: number;
-	/** For a style: which ("*", "_", "~", "=", "#"). */
+	/** For a style: which ("*", "_", "#"). */
 	style?: string;
 	/** For a link: its words and address. */
 	words?: string;
@@ -278,8 +271,6 @@ function pieceAt(s: string, i: number, refs: References): Piece | null {
 			while (k < n(s) && s[k] !== '`' && s[k] !== '\n') k++;
 			return k > i + 1 && s[k] === '`' ? { start: i, end: k + 1, kind: 'Code', marks: 1 } : null;
 		}
-		case '$':
-			return mathAt(s, i);
 		case '!':
 			return s[i + 1] === '[' ? linkAt(s, i, refs, true) : null;
 		case '[':
@@ -321,16 +312,6 @@ function pieceAt(s: string, i: number, refs: References): Piece | null {
 			}
 			return null;
 		}
-		case '~': {
-			if (s[i + 1] !== '~') return null;
-			const e = plainStyleEnd(s, i, '~', 2, false);
-			return e > 0 ? { start: i, end: e, kind: 'Style', marks: 2, style: '~' } : null;
-		}
-		case '=': {
-			if (s[i + 1] !== '=') return null;
-			const e = plainStyleEnd(s, i, '=', 2, true);
-			return e > 0 ? { start: i, end: e, kind: 'Style', marks: 2, style: '=' } : null;
-		}
 		case '#': {
 			const prev = s[i - 1];
 			if (prev !== undefined && (isAsciiWord(prev) || prev === '#' || prev === '&' || prev === '/')) return null;
@@ -345,29 +326,7 @@ function pieceAt(s: string, i: number, refs: References): Piece | null {
 
 const n = (s: string) => s.length;
 
-/** $formula$ or $$formula$$, read as Pandoc does so that prices and variables stay words. */
-function mathAt(s: string, i: number): Piece | null {
-	const scan = (from: number) => {
-		let k = from;
-		while (k < s.length && s[k] !== '$' && s[k] !== '\n') k += s[k] === '\\' ? 2 : 1;
-		return k;
-	};
-	if (s[i + 1] === '$') {
-		const k = scan(i + 2);
-		if (s[k] === '$' && s[k + 1] === '$' && s.slice(i + 2, k).trim() !== '') return { start: i, end: k + 2, kind: 'Math', marks: 2 };
-	}
-	const prev = s[i - 1];
-	if (prev !== undefined && (isLetterOrDigit(prev) || prev === '$')) return null;
-	const next = s[i + 1];
-	if (next === undefined || isSpace(next) || next === '$') return null;
-	const k = scan(i + 1);
-	if (s[k] !== '$' || isSpace(s[k - 1])) return null;
-	const after = s[k + 1];
-	if (after !== undefined && (isLetterOrDigit(after) || after === '$')) return null;
-	return { start: i, end: k + 1, kind: 'Math', marks: 1 };
-}
-
-/** [words](address), ![words](address), and with [refs] "[words][id]", "[id]" and footnotes "[^1]". */
+/** [words](address), ![words](address), and with [refs] "[words][id]" and "[id]". */
 function linkAt(s: string, i: number, refs: References, image: boolean): Piece | null {
 	const open = image ? i + 1 : i;
 	const close = linkWordsEnd(s, open + 1);
@@ -375,14 +334,7 @@ function linkAt(s: string, i: number, refs: References, image: boolean): Piece |
 		const dest = linkDestination(s, close + 1);
 		if (dest) return { start: i, end: dest.end, kind: 'Link', marks: 0, words: s.slice(open + 1, close), target: dest.target, image };
 	}
-	// footnotes and references only for what the note defines
-	if (!image && s[open + 1] === '^' && refs.footnotes.size > 0) {
-		const end = s.indexOf(']', open);
-		if (end > open + 2 && s[end + 1] !== ':') {
-			const id = s.slice(open + 2, end);
-			if (!/\s/u.test(id) && refs.footnotes.has(referenceKey(id))) return { start: i, end: end + 1, kind: 'Footnote', marks: 0, words: id };
-		}
-	}
+	// references only for what the note defines
 	if (close >= 0 && refs.links.size > 0) {
 		const words = s.slice(open + 1, close);
 		if (s[close + 1] === '[') {
@@ -409,11 +361,6 @@ function codeText(v: string, ticks: number): string {
 	return inner.length > 2 && inner.startsWith(' ') && inner.endsWith(' ') && inner.trim() !== '' ? inner.slice(1, -1) : inner;
 }
 
-function formulaText(v: string): string {
-	const marks = v.startsWith('$$') ? 2 : 1;
-	return v.slice(marks, v.length - marks).trim();
-}
-
 /** The pieces of a line as they are shown, with the [refs] of its note. */
 export function inlineSegments(s: string, refs: References = NO_REFERENCES, depth = 0): Seg[] {
 	if (depth > MAX_DEPTH) return [{ text: s }];
@@ -424,14 +371,7 @@ export function inlineSegments(s: string, refs: References = NO_REFERENCES, dept
 		const v = s.slice(p.start, p.end);
 		const styled = (marks: number, add: Partial<Seg>) => {
 			for (const seg of inlineSegments(v.slice(marks, v.length - marks), refs, depth + 1)) {
-				out.push({
-					...seg,
-					bold: seg.bold || add.bold,
-					italic: seg.italic || add.italic,
-					underline: seg.underline || add.underline,
-					strike: seg.strike || add.strike,
-					highlight: seg.highlight || add.highlight
-				});
+				out.push({ ...seg, bold: seg.bold || add.bold, italic: seg.italic || add.italic });
 			}
 		};
 		switch (p.kind) {
@@ -441,14 +381,8 @@ export function inlineSegments(s: string, refs: References = NO_REFERENCES, dept
 			case 'Code':
 				out.push({ text: codeText(v, p.marks), code: true });
 				break;
-			case 'Math':
-				out.push({ text: formulaText(v), math: true });
-				break;
 			case 'Url':
 				out.push({ text: v, link: webAddress(v) });
-				break;
-			case 'Footnote':
-				out.push({ text: String(refs.footnotes.get(referenceKey(p.words!)) ?? v), footnote: true });
 				break;
 			case 'Reference': {
 				const address = refs.links.get(p.target!);
@@ -468,10 +402,7 @@ export function inlineSegments(s: string, refs: References = NO_REFERENCES, dept
 			}
 			case 'Style':
 				if (p.style === '#') out.push({ text: v, tag: true });
-				else if (p.style === '*') styled(p.marks, { bold: p.marks >= 2, italic: p.marks !== 2 });
-				else if (p.style === '_') styled(p.marks, p.marks === 3 ? { bold: true, underline: true } : p.marks === 2 ? { bold: true } : { underline: true });
-				else if (p.style === '~') styled(2, { strike: true });
-				else if (p.style === '=') styled(2, { highlight: true });
+				else styled(p.marks, { bold: p.marks >= 2, italic: p.marks !== 2 });
 				break;
 		}
 		last = p.end;
@@ -482,12 +413,12 @@ export function inlineSegments(s: string, refs: References = NO_REFERENCES, dept
 
 /** A line's words as they read, without Markdown marks: a link's words, a style's text, code as it is. */
 export function inlinePlainText(s: string): string {
-	return inlineSegments(s.replace(/\[\^[^\]\s]+]/g, ''))
+	return inlineSegments(s)
 		.map((x) => x.text)
 		.join('');
 }
 
-/** Where [s] isn't prose (links, addresses, code, formulas, escaped marks), also inside a style. */
+/** Where [s] isn't prose (links, addresses, code, escaped marks), also inside a style. */
 export function opaqueRanges(s: string, refs: References = NO_REFERENCES, offset = 0, depth = 0): [number, number][] {
 	const out: [number, number][] = [];
 	for (const p of inlinePieces(s, refs)) {

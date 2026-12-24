@@ -11,13 +11,13 @@
 	let {
 		text,
 		onchange,
-		placeholder = 'Write in Markdown…',
+		placeholder = 'Write freely',
 		oncursor = undefined,
 		start = null,
 		onplace = undefined,
 		onformat = undefined,
 		onpictures = undefined,
-		live = null,
+		live = {},
 		slash = undefined,
 		autofocus = true,
 		editable = true
@@ -33,9 +33,9 @@
 		onformat?: (s: FormatState) => void;
 		/** Pictures pasted or dropped in the text. */
 		onpictures?: (files: File[]) => void;
-		/** Live: the note drawn as it is written, with what it asks the page for; null, its Markdown as it is written. */
-		live?: LiveHandlers | null;
-		/** What "/" offers after the blocks (slashMenu.ts). */
+		/** What the note, drawn as it is written, asks the page for. */
+		live?: LiveHandlers;
+		/** What "/" offers over the blocks (slashMenu.ts). */
 		slash?: () => SlashAction[];
 		/** The cursor in the text as it opens, ready to write. */
 		autofocus?: boolean;
@@ -48,7 +48,7 @@
 	let menu = $state.raw<ContextMenuState | null>(null);
 
 	function copySelection() {
-		// CodeMirror copies the source of formulas and converts task references to to-dos.
+		// CodeMirror copies the tasks in it as to-dos
 		editor?.focus();
 		document.execCommand('copy');
 	}
@@ -61,17 +61,13 @@
 			...point,
 			label: 'Format text',
 			items: [
-				style('highlight'),
 				style('bold'),
 				style('italic'),
-				style('underline'),
-				style('strike'),
 				style('code'),
 				{ label: 'Link', icon: 'link', onclick: () => format({ do: 'link' }) },
 				{ kind: 'rule' },
 				{ label: 'Quote', icon: 'quote', checked: state.line === 'quote', onclick: () => format({ line: 'quote' }) },
-				{ label: state.callout ? 'Remove callout' : 'Callout', icon: 'info', onclick: () => format({ block: 'callout' }) },
-				...(state.listTools ? [{ label: 'Manage list', icon: 'listCheck', onclick: () => format({ do: 'list' }) }] : []),
+				...(state.listTools ? [{ label: 'Order the list', icon: 'listCheck', onclick: () => format({ do: 'list' }) }] : []),
 				{ kind: 'rule' },
 				{ label: 'Copy', icon: 'copy', hint: 'Ctrl C', onclick: copySelection }
 			]
@@ -106,7 +102,6 @@
 			{ open: openFormatMenu, show: (m) => (menu = m), isOpen: () => menu != null },
 			() => slash?.() ?? []
 		);
-		shownLive = live;
 		shownEditable = editable;
 		if (autofocus && editable) editor.focus();
 		for (const command of asked) editor.format(command);
@@ -133,11 +128,6 @@
 		editor?.focus();
 	}
 
-	/** Goes to [line] (from 0), the cursor at its start. */
-	export function goTo(line: number) {
-		editor?.goTo(line);
-	}
-
 	/** Ctrl F: what to find in the whole note, the lines out of sight too. */
 	export function search() {
 		editor?.search();
@@ -158,16 +148,6 @@
 		if (editor) editor.format(command);
 		else asked.push(command);
 	}
-
-	// Live or Markdown, chosen while the editor is open
-	let shownLive: LiveHandlers | null = null;
-	$effect(() => {
-		const l = live;
-		if (!editor || l === shownLive) return;
-		menu = null;
-		shownLive = l;
-		editor.setLive(l);
-	});
 
 	// locked or not, the same editor where it is
 	let shownEditable = true;
@@ -203,9 +183,5 @@
 	}
 	.editor :global(.cm-editor) {
 		flex: 1 0 auto;
-	}
-	/* a callout's words, dark on its pale box; light on its deep one in the dark theme (MarkdownBlock's) */
-	:global(:root[data-theme='dark']) .editor {
-		--callout-text: #ededf2;
 	}
 </style>

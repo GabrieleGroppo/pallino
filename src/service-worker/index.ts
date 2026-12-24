@@ -12,7 +12,7 @@ import { NavigationRoute, registerRoute } from 'workbox-routing';
 
 declare const self: ServiceWorkerGlobalScope;
 
-/** What the app opens from: its code, styles, fonts and WebAssembly, the icons and Mermaid; not the licences' texts. */
+/** What the app opens from: its code, styles, fonts and WebAssembly, and the icons; not the licences' texts. */
 const KEPT = /\.(js|css|html|ico|png|svg|woff2|wasm|webmanifest)$/;
 
 precacheAndRoute([

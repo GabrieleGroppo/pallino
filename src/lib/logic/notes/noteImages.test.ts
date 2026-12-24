@@ -1,20 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import { parseBlocks } from './markdownBlocks';
 import { imageFiles, imageHash, imageHashes, imageLine, pictureExtension, pictureName, pictureType, resizePicture, unescapeCaption, withoutImages } from './noteImages';
-import { drawBlock, parseNote, referencesOf } from './preview';
+import { drawnNote } from './preview';
 
 /* NoteImagesTest.kt and the pictures of MarkdownBlocksTest.kt. */
 
 const H = 'ab'.repeat(32);
 
 describe('pictures in a note', () => {
-	it('keeps widths per occurrence and the same original, even through the preview parser', () => {
+	it('keeps widths per occurrence and the same original, even as it is printed', () => {
 		const original = '  ' + imageLine(H + '.png', 'Drawings [1]') + '  ';
 		const small = resizePicture(original, 37.6);
 		const medium = resizePicture(small, 60);
 		const body = [small, medium, original].join('\n');
-		const parsed = parseNote(body);
-		expect(parsed.blocks.map((b) => drawBlock(b, referencesOf(parsed)).imageWidth)).toEqual([38, 60, undefined]);
+		expect(drawnNote(body).map((b) => b.imageWidth)).toEqual([38, 60, undefined]);
 		expect(imageFiles(body)).toEqual([H + '.png']);
 		expect(withoutImages(small)).toBe('  Drawings [1]  ');
 		expect(resizePicture(medium, 100)).toBe(original);

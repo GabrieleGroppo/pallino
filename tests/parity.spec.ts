@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { openSpace, start, TODAY } from './helpers';
+import { noteRow, openSpace, start, TODAY } from './helpers';
 
 /* What the web does as the phone does (the Android app is the reference where the two differed). */
 
@@ -18,7 +18,7 @@ test.describe('As on the phone', () => {
 	test('deleting a note asks first', async ({ page }) => {
 		await start(page);
 		await page.goto(`/notes?today=${TODAY}`);
-		await page.locator('[data-note][aria-label="Thesis ideas"]').first().click();
+		await noteRow(page, 'Thesis ideas').first().click();
 		await page.getByRole('button', { name: 'More', exact: true }).click();
 		await page.getByRole('menuitem', { name: 'Delete' }).click();
 		const ask = page.getByRole('dialog', { name: 'Delete “Thesis ideas”?' });
@@ -144,7 +144,7 @@ test.describe('A note’s page', () => {
 	test('chooses the note’s project among those of its space, or none', async ({ page }) => {
 		await start(page);
 		await page.goto('/notes?view=all');
-		await page.locator('[data-note][aria-label="Passport renewal"]').click();
+		await noteRow(page, 'Passport renewal').click();
 		const crumbs = page.getByRole('navigation', { name: 'Note path' });
 		await expect(crumbs).toHaveText(/Personal.*Paperwork.*Passport renewal/);
 		await page.getByRole('button', { name: 'More', exact: true }).click();
@@ -160,13 +160,13 @@ test.describe('A note’s page', () => {
 	test('the bar over it leads to its project and to its space', async ({ page }) => {
 		await start(page);
 		await page.goto('/notes?view=all');
-		await page.locator('[data-note][aria-label="Passport renewal"]').click();
+		await noteRow(page, 'Passport renewal').click();
 		const crumbs = page.getByRole('navigation', { name: 'Note path' });
 		await expect(crumbs.locator('[aria-current="location"]')).toHaveText('Passport renewal');
 		await crumbs.getByRole('link', { name: 'Paperwork' }).click();
 		await expect(page.getByRole('heading', { name: 'Paperwork', level: 1 })).toBeVisible();
-		await expect(page.locator('[data-note][aria-label="Passport renewal"]')).toBeVisible();
-		await page.locator('[data-note][aria-label="Passport renewal"]').click();
+		await expect(noteRow(page, 'Passport renewal')).toBeVisible();
+		await noteRow(page, 'Passport renewal').click();
 		await crumbs.getByRole('link', { name: 'Personal' }).click();
 		await expect(page.getByRole('heading', { name: 'Personal', level: 1 })).toBeVisible();
 		// the space: its Inbox and projects, as folders

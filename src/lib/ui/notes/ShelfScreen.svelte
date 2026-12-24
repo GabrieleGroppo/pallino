@@ -1,7 +1,9 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import type { NoteHeader } from '$lib/data/notes/Note';
+	import { PoolLine } from '$lib/logic/pool/PoolLine';
 	import { shell } from '$lib/ui/context';
+	import Icon from '$lib/ui/components/Icon.svelte';
 	import { noteHref } from '$lib/ui/navigation';
 	import Page from '$lib/ui/shell/Page.svelte';
 	import NoteRow from './NoteRow.svelte';
@@ -14,7 +16,16 @@
 
 	async function use(template: NoteHeader) {
 		const note = await app.notes.useTemplate(template.id);
-		if (note) await goto(noteHref(note.id, { edit: '1' }));
+		if (!note) return;
+		toast('Note created from template');
+		await goto(noteHref(note.id, { edit: '1' }));
+	}
+	/** An empty template, opened to be written: named after its text, as any note. */
+	async function make() {
+		const space = vm.pool.targetOf(new PoolLine('', app.clock.now(), vm.settings.dayParts), vm.place, null, vm.settings.currentSpace)?.space.id;
+		if (space == null) return;
+		const template = await app.notes.add({ space, title: '', body: '', pinned: false, projectId: null, type: 'template', archived: false });
+		await goto(noteHref(template.id, { edit: '1' }));
 	}
 	async function putBack(note: NoteHeader) {
 		await app.notes.archive(note.id, false);
@@ -22,9 +33,14 @@
 	}
 </script>
 
+{#snippet newTemplate()}
+	<button class="pill" onclick={() => void make()}><Icon name="plus" size={17} />New template</button>
+{/snippet}
+
 <Page
 	title={shelf === 'archive' ? 'Archive' : 'Templates'}
 	crumbs={[{ label: 'you', href: '/you' }, { label: shelf }]}
+	actions={shelf === 'templates' ? newTemplate : undefined}
 	said={list.loaded && notes.length > 0 ? `${notes.length} ${notes.length === 1 ? 'note' : 'notes'}` : ''}
 >
 	{#if notes.length > 0}
@@ -42,7 +58,7 @@
 		</ul>
 	{:else if list.loaded}
 		<div class="nothing-here">
-			<p>{shelf === 'archive' ? 'Nothing archived. A note’s ⋯ has Archive.' : 'No templates yet. A note’s ⋯ has Save as template.'}</p>
+			<p>{shelf === 'archive' ? 'Nothing archived. A note’s ⋯ has Archive.' : 'No templates yet. Write one here, and start new notes from it.'}</p>
 		</div>
 	{/if}
 </Page>

@@ -1,10 +1,10 @@
 import { expect, test, type Page } from '@playwright/test';
-import { pasteIn, start } from './helpers';
+import { lockNote, noteRow, pasteIn, start, unlockNote } from './helpers';
 
 /*
  * How writing feels, asked of the editor many times over: a click goes where it is, the arrows go through everything and
- * come back, the page stays still under what is typed, and nothing written is lost between two tabs, two ways of showing
- * the note, a keyboard that composes, a long note and a phone.
+ * come back, the page stays still under what is typed, and nothing written is lost between two tabs, a lock put on and
+ * taken off, a keyboard that composes, a long note and a phone.
  */
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -20,7 +20,7 @@ const read = (page: Page) =>
 		const view = (document.querySelector('.cm-content') as any).cmTile.root.view;
 		const { head, anchor } = view.state.selection.main;
 		const at = view.coordsAtPos(head);
-		const box = document.querySelector('.write, .note-text')!.getBoundingClientRect();
+		const box = document.querySelector('.note-page [data-scroller]')!.getBoundingClientRect();
 		return {
 			text: view.state.doc.toString() as string,
 			head: head as number,
@@ -32,7 +32,7 @@ const read = (page: Page) =>
 			left: at ? (at.left as number) : null,
 			boxTop: box.top,
 			boxBottom: box.bottom,
-			scroll: document.querySelector('.write')?.scrollTop ?? 0
+			scroll: document.querySelector('.note-page [data-scroller]')?.scrollTop ?? 0
 		};
 	});
 const text = async (page: Page) => (await read(page)).text;
@@ -58,95 +58,85 @@ async function paste(page: Page, t: string) {
 async function open(page: Page, t = NOTE) {
 	await start(page);
 	await page.goto('/notes');
-	await page.locator('[data-note][aria-label="Passport renewal"]').click();
+	await noteRow(page, 'Passport renewal').click();
 	await page.locator('.cm-content').click();
 	await paste(page, t);
-	// formulas are drawn once KaTeX is there
-	await page.waitForTimeout(500);
+	await page.waitForTimeout(200);
 }
-const mode = async (page: Page, name: 'Live' | 'Markdown' | 'Preview') => {
-	await page.getByRole('button', { name: 'More', exact: true }).click();
-	await page.getByRole('menuitemradio', { name: new RegExp(`^${name}`) }).click();
-};
-
-for (const way of ['Live', 'Markdown'] as const) {
-	test(`a click on a word puts the cursor in it, and what is typed goes there: ${way}`, async ({ page }) => {
-		const errors = watchErrors(page);
-		await open(page);
-		if (way === 'Markdown') await mode(page, 'Markdown');
-		for (const word of ['Some', 'bold', 'marked', 'code', 'second', 'one', 'under', 'three', 'to do', 'done', 'words', 'more', 'let', 'quote', 'first', 'Part', 'two', 'last', 'underlined', 'struck']) {
-			await page.locator('.write').evaluate((el) => (el.scrollTop = 0));
-			// away from it, its line drawn
-			await page.keyboard.press('Control+Home');
-			const find = () => page.locator('.cm-content').evaluate((el, w) => {
-				const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
-				while (walk.nextNode()) {
-					const i = walk.currentNode.textContent!.indexOf(w);
-					if (i < 0) continue;
-					walk.currentNode.parentElement!.scrollIntoView({ block: 'center' });
-					const range = document.createRange();
-					range.setStart(walk.currentNode, i + 1);
-					range.collapse(true);
-					const r = range.getBoundingClientRect();
-					return { x: r.x, y: r.y + r.height / 2 };
-				}
-				return null;
-			}, word);
-			// in sight, then where it is once nothing moves: the lines that came in sight have been measured
-			let at = await find();
-			for (let i = 0; i < 12; i++) {
-				await page.waitForTimeout(50);
-				const now = await find();
-				const moved = now?.y !== at?.y;
-				at = now;
-				if (!moved && i > 1) break;
+test('a click on a word puts the cursor in it, and what is typed goes there', async ({ page }) => {
+	const errors = watchErrors(page);
+	await open(page);
+	for (const word of ['Some', 'bold', 'marked', 'code', 'second', 'one', 'under', 'three', 'to do', 'done', 'words', 'more', 'let', 'quote', 'first', 'Part', 'two', 'last', 'underlined', 'struck']) {
+		await page.locator('.note-page [data-scroller]').evaluate((el) => (el.scrollTop = 0));
+		// away from it, its line drawn
+		await page.keyboard.press('Control+Home');
+		const find = () => page.locator('.cm-content').evaluate((el, w) => {
+			const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+			while (walk.nextNode()) {
+				const i = walk.currentNode.textContent!.indexOf(w);
+				if (i < 0) continue;
+				walk.currentNode.parentElement!.scrollIntoView({ block: 'center' });
+				const range = document.createRange();
+				range.setStart(walk.currentNode, i + 1);
+				range.collapse(true);
+				const r = range.getBoundingClientRect();
+				return { x: r.x, y: r.y + r.height / 2 };
 			}
-			if (!at) throw new Error(`${word} isn't there`);
-			const before = await text(page);
-			await page.mouse.click(at.x, at.y);
-			await page.keyboard.type('Z');
-			const now = await text(page);
-			expect.soft(now, `a click in “${word}”`).toContain(`${word[0]}Z${word.slice(1)}`);
-			await page.keyboard.press('Control+z');
-			expect(await text(page)).toBe(before);
+			return null;
+		}, word);
+		// in sight, then where it is once nothing moves: the lines that came in sight have been measured
+		let at = await find();
+		for (let i = 0; i < 12; i++) {
+			await page.waitForTimeout(50);
+			const now = await find();
+			const moved = now?.y !== at?.y;
+			at = now;
+			if (!moved && i > 1) break;
 		}
-		expect(errors).toEqual([]);
-	});
+		if (!at) throw new Error(`${word} isn't there`);
+		const before = await text(page);
+		await page.mouse.click(at.x, at.y);
+		await page.keyboard.type('Z');
+		const now = await text(page);
+		expect.soft(now, `a click in “${word}”`).toContain(`${word[0]}Z${word.slice(1)}`);
+		await page.keyboard.press('Control+z');
+		expect(await text(page)).toBe(before);
+	}
+	expect(errors).toEqual([]);
+});
 
-	test(`the arrows go through the whole note and come back, the cursor always in sight: ${way}`, async ({ page }) => {
-		const errors = watchErrors(page);
-		await open(page);
-		if (way === 'Markdown') await mode(page, 'Markdown');
-		for (const [key, from, forwards] of [['ArrowDown', 'Control+Home', true], ['ArrowUp', 'Control+End', false], ['ArrowRight', 'Control+Home', true], ['ArrowLeft', 'Control+End', false]] as const) {
-			await page.keyboard.press(from);
-			let last = await read(page);
-			let still = 0;
-			const end = forwards ? last.text.length : 0;
-			for (let i = 0; i < 900 && last.head !== end && still < 2; i++) {
-				await page.keyboard.press(key);
-				const now = await read(page);
-				if (now.head === last.head) still++;
-				else {
-					still = 0;
-					expect(forwards ? now.head > last.head : now.head < last.head, `${key} from ${last.head} to ${now.head}`).toBe(true);
-				}
-				if (now.top != null) {
-					expect(now.top, `${key} at ${now.head}: over the page`).toBeGreaterThanOrEqual(now.boxTop - 1);
-					expect(now.bottom!, `${key} at ${now.head}: under the page`).toBeLessThanOrEqual(now.boxBottom + 1);
-				}
-				last = now;
+test('the arrows go through the whole note and come back, the cursor always in sight', async ({ page }) => {
+	const errors = watchErrors(page);
+	await open(page);
+	for (const [key, from, forwards] of [['ArrowDown', 'Control+Home', true], ['ArrowUp', 'Control+End', false], ['ArrowRight', 'Control+Home', true], ['ArrowLeft', 'Control+End', false]] as const) {
+		await page.keyboard.press(from);
+		let last = await read(page);
+		let still = 0;
+		const end = forwards ? last.text.length : 0;
+		for (let i = 0; i < 900 && last.head !== end && still < 2; i++) {
+			await page.keyboard.press(key);
+			const now = await read(page);
+			if (now.head === last.head) still++;
+			else {
+				still = 0;
+				expect(forwards ? now.head > last.head : now.head < last.head, `${key} from ${last.head} to ${now.head}`).toBe(true);
 			}
-			expect.soft(last.line, `${key} stops at ${last.head} of ${last.text.length}`).toBe(forwards ? last.lines : 1);
+			if (now.top != null) {
+				expect(now.top, `${key} at ${now.head}: over the page`).toBeGreaterThanOrEqual(now.boxTop - 1);
+				expect(now.bottom!, `${key} at ${now.head}: under the page`).toBeLessThanOrEqual(now.boxBottom + 1);
+			}
+			last = now;
 		}
-		expect(errors).toEqual([]);
-	});
-}
+		expect.soft(last.line, `${key} stops at ${last.head} of ${last.text.length}`).toBe(forwards ? last.lines : 1);
+	}
+	expect(errors).toEqual([]);
+});
 
 test('the page stays still under what is typed, anywhere in a long note', async ({ page }) => {
 	const errors = watchErrors(page);
 	const long = Array.from({ length: 40 }, (_, i) => NOTE.replace('# Title', `# Title ${i}`)).join('\n\n');
 	await open(page, long);
-	const write = page.locator('.write');
+	const write = page.locator('.note-page [data-scroller]');
 	for (const part of [0.05, 0.3, 0.55, 0.8, 0.97]) {
 		await write.evaluate((el, p) => (el.scrollTop = el.scrollHeight * p), part);
 		await page.waitForTimeout(250);
@@ -166,22 +156,20 @@ test('the page stays still under what is typed, anywhere in a long note', async 
 	expect(errors).toEqual([]);
 });
 
-test('Live, Markdown and the lock, changed while writing, lose nothing: not the text, the place, nor Ctrl Z', async ({ page }) => {
+test('the lock, put on and off while writing, loses nothing: not the text, the place, nor Ctrl Z', async ({ page }) => {
 	const errors = watchErrors(page);
 	await open(page);
 	await page.keyboard.press('Control+End');
 	let expected = NOTE;
 	for (let i = 0; i < 8; i++) {
-		await mode(page, i % 2 ? 'Live' : 'Markdown');
-		await expect(page.locator('.cm-content')).toBeFocused();
 		await page.keyboard.type(` **w${i}**`);
 		expected += ` **w${i}**`;
 		expect(await text(page)).toBe(expected);
-		if (i % 3 === 2) {
-			await page.getByRole('button', { name: 'Lock: read only' }).click();
+		if (i % 3 !== 1) {
+			await lockNote(page);
 			await page.keyboard.type('zzz');
 			expect(await text(page)).toBe(expected);
-			await page.getByRole('button', { name: 'Unlock to write' }).click();
+			await unlockNote(page);
 			await expect(page.locator('.cm-content')).toBeFocused();
 		}
 	}
@@ -247,7 +235,7 @@ test('written in two tabs in the same moment, no key of either is lost', async (
 	expect([...errors, ...otherErrors]).toEqual([]);
 });
 
-test('a keyboard that composes (an accent, Japanese) writes what it composed, in formulas, lists and after "/"', async ({ page, browserName }) => {
+test('a keyboard that composes (an accent, Japanese) writes what it composed, in words, lists and after "/"', async ({ page, browserName }) => {
 	test.skip(browserName !== 'chromium', 'composing is asked of Chromium');
 	const errors = watchErrors(page);
 	await open(page, 'x');
@@ -353,13 +341,13 @@ test('a click beside the text writes on that line, and is no shortcut of the app
 	await expect(page.locator('.cm-content')).toBeFocused();
 	expect((await read(page)).head).toBe((await read(page)).anchor);
 	// locked, nothing to write in
-	await page.getByRole('button', { name: 'Lock: read only' }).click();
+	await lockNote(page);
 	await page.mouse.click(box.x - 60, y);
 	await expect(page.locator('.cm-content')).not.toBeFocused();
 	expect(errors).toEqual([]);
 });
 
-test('a box ticked in Live is only ticked: the cursor stays where it was, and the line drawn', async ({ page }) => {
+test('a box ticked is only ticked: the cursor stays where it was, and the line drawn', async ({ page }) => {
 	await open(page, 'First line\n\n- [ ] one thing\n- [ ] another thing\n\nLast line');
 	await page.keyboard.press('Control+Home');
 	for (const name of ['one thing', 'another thing', 'one thing']) {
@@ -371,35 +359,6 @@ test('a box ticked in Live is only ticked: the cursor stays where it was, and th
 		expect((await read(page)).head, name).toBe(before.head);
 	}
 	expect(await text(page)).toBe('First line\n\n- [ ] one thing\n- [x] another thing\n\nLast line');
-});
-
-test('a formula from "/" is one block from its first "$$", written on its background and drawn in its place', async ({ page }) => {
-	const errors = watchErrors(page);
-	await open(page, 'Before\n\n');
-	await page.keyboard.type('/form');
-	await expect(page.locator('.cm-slash')).toBeVisible();
-	await page.keyboard.press('Enter');
-	const fence = () =>
-		page.locator('.cm-line').evaluateAll((lines) => lines.map((l) => [l.textContent, getComputedStyle(l).backgroundColor] as const));
-	expect((await text(page)).trimEnd()).toBe('Before\n\n$$\n\n$$');
-	const plain = (await fence())[0][1];
-	// its three lines, the first "$$" too, have the background; what is around it hasn't
-	const empty = await fence();
-	expect(empty.slice(2, 5).map(([t]) => t)).toEqual(['$$', '', '$$']);
-	for (const [t, colour] of empty.slice(2, 5)) expect(colour, `“${t}”`).not.toBe(plain);
-	for (const [, colour] of empty.slice(5)) expect(colour).toBe(plain);
-	await page.keyboard.type('x + y = 55');
-	await page.waitForTimeout(400);
-	// only its source while it is written
-	await expect(page.locator('.katex-display')).toHaveCount(0);
-	await page.keyboard.press('Control+Home');
-	await expect(page.locator('.cm-live-math .katex-display')).toHaveCount(1);
-	await expect(page.locator('.cm-line').filter({ hasText: '$$' })).toHaveCount(0);
-	// a click on it: its source again
-	await page.locator('.cm-live-math').click();
-	await expect(page.locator('.cm-line').filter({ hasText: 'x + y = 55' })).toHaveCount(1);
-	await expect(page.locator('.katex-display')).toHaveCount(0);
-	expect(errors).toEqual([]);
 });
 
 test('clicks beside the text, one, two or three, slow or fast, always show the marks of that line', async ({ page }) => {
@@ -424,7 +383,7 @@ for (const lines of [1, 60])
 		const errors = watchErrors(page);
 		await open(page, Array.from({ length: lines }, (_, i) => `Line **${i}**`).join('\n'));
 		await page.keyboard.press('Control+End');
-		await page.locator('.write').hover();
+		await page.locator('.note-page [data-scroller]').hover();
 		await page.mouse.wheel(0, 20000);
 		await page.waitForTimeout(400);
 		const last = page.locator('.cm-line').filter({ hasText: `Line **${lines - 1}**` });
@@ -443,16 +402,16 @@ for (const lines of [1, 60])
 		expect(errors).toEqual([]);
 	});
 
-test('the first change to a note moves nothing, "Edited just now" over it included', async ({ page }) => {
+test('the first change to a note moves nothing', async ({ page }) => {
 	await start(page);
 	await page.goto('/notes');
-	await page.locator('[data-note][aria-label="Passport renewal"]').click();
+	await noteRow(page, 'Passport renewal').click();
 	const line = page.locator('.cm-line').first();
 	await line.click();
 	await page.waitForTimeout(500);
 	const y = (await line.boundingBox())!.y;
 	await page.keyboard.type('x');
-	await expect(page.getByText('Edited just now')).toBeVisible();
+	await page.waitForTimeout(800);
 	expect(Math.abs((await line.boundingBox())!.y - y)).toBeLessThan(1);
 });
 

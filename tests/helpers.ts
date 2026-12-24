@@ -74,33 +74,25 @@ export async function openSpace(page: Page, name: string) {
 	return card;
 }
 
-/** The note open on the page, shown: unlocked or locked. */
-const noteLock = (page: Page) => page.getByRole('button', { name: /^(Unlock to write|Lock: read only)$/ });
+/** The row of the note called [title] in a list of notes. */
+export const noteRow = (page: Page, title: string) =>
+	page.locator('[data-note]').filter({ has: page.locator('.title').getByText(title, { exact: true }) });
 
-/**
- * The open note to be written in (since the phone's 0.22 a note opens written, Live, unless it was locked):
- * unlocked, its text there.
- */
+/** The lock of the note open on the page. */
+const noteLock = (page: Page) => page.getByRole('button', { name: 'Locked', exact: true });
+
+/** The open note to be written in: it opens so, unless it was locked. */
 export async function unlockNote(page: Page) {
 	await expect(noteLock(page)).toBeVisible();
-	const unlock = page.getByRole('button', { name: 'Unlock to write' });
-	if (await unlock.isVisible()) await unlock.click();
-	await expect(page.locator('.cm-content')).toBeVisible();
+	if ((await noteLock(page).getAttribute('aria-pressed')) === 'true') await noteLock(page).click();
+	await expect(page.locator('.cm-content')).toHaveAttribute('contenteditable', 'true');
 }
 
-/** The open note locked: only read, in the same editor (.preview), which can't be written in. */
+/** The open note locked: only read, in the same editor, which can't be written in. */
 export async function lockNote(page: Page) {
-	await page.getByRole('button', { name: 'Lock: read only' }).click();
-	await expect(page.getByRole('button', { name: 'Unlock to write' })).toBeVisible();
+	await noteLock(page).click();
+	await expect(noteLock(page)).toHaveAttribute('aria-pressed', 'true');
 	await expect(page.locator('.cm-content')).toHaveAttribute('contenteditable', 'false');
-}
-
-/** The open note written as Markdown, its marks as they are written (⋯ → Markdown): kept for it in this browser. */
-export async function markdownMode(page: Page) {
-	await expect(noteLock(page)).toBeVisible();
-	await page.getByRole('button', { name: 'More', exact: true }).click();
-	await page.getByRole('menuitemradio', { name: /^Markdown/ }).click();
-	await expect(page.locator('.cm-content')).toBeVisible();
 }
 
 /** Switches the main Tasks view from the view bar. */
@@ -108,7 +100,7 @@ export async function showTasksAs(page: Page, view: 'List' | 'Board') {
 	await page.getByRole('group', { name: 'View' }).getByRole('button', { name: view }).click();
 }
 
-/** A new start with one note, "Field notes", with [body] under its title, open to be written in. */
+/** A new start with one note, "Field notes", with [body] under that line, open to be written in. */
 export async function openNewNote(page: Page, body: string) {
 	await start(page, false);
 	const add = await openAdd(page);

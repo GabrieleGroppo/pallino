@@ -1,6 +1,6 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
-import { TODAY, datasetPath, restoreBackup, start } from './helpers';
+import { datasetPath, noteRow, restoreBackup, start, TODAY } from './helpers';
 
 /*
  * A heavy Markdown note (docs/WEB.md §2: "Anteprima Markdown di una nota da 150 KB: nel worker, senza bloccare la
@@ -62,7 +62,7 @@ export async function locked(page: Page, id: string) {
 /** Opens a note from its card, as a click in the app (the list is loaded first): until its first blocks show. */
 async function openNote(page: Page, title: string, during?: (gap: number) => void) {
 	await page.goto(`/notes?today=${TODAY}&view=all`);
-	const card = page.locator(`[data-note][aria-label="${title}"]`).first();
+	const card = noteRow(page, title).first();
 	await expect(card).toBeVisible();
 	await locked(page, (await card.getAttribute('data-note'))!);
 	await page.waitForTimeout(300);

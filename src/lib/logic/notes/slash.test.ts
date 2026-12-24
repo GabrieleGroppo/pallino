@@ -13,13 +13,13 @@ describe('"/" while a note is written', () => {
 
 	it('filters by name, in English and in Italian', () => {
 		expect(labels('')).toHaveLength(SLASH_BLOCKS.length);
-		expect(labels('tab')).toEqual(['Table']);
+		expect(labels('cod')).toEqual(['Code block']);
 		expect(labels('h2')).toEqual(['Heading 2']);
 		expect(labels('heading2')).toEqual(['Heading 2']);
 		expect(labels('titolo 3')).toEqual(['Heading 3']);
 		expect(labels('todo')).toEqual(['To-do list']);
-		expect(labels('elenco')).toEqual(['To-do list', 'Bulleted list', 'Numbered list', 'Lettered list']);
-		expect(labels('math')).toEqual(['Formula']);
+		expect(labels('elenco')).toEqual(['To-do list', 'Bulleted list', 'Numbered list']);
+		for (const gone of ['table', 'math', 'callout', 'diagram']) expect(labels(gone), gone).toEqual([]);
 		expect(labels('zzz')).toEqual([]);
 	});
 });

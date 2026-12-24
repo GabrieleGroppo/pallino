@@ -324,6 +324,7 @@
 	.frame {
 		display: grid;
 		grid-template-columns: auto minmax(0, 1fr);
+		grid-template-rows: minmax(0, 1fr);
 		height: 100vh;
 		height: 100dvh;
 		background: var(--surface);

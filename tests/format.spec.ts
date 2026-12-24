@@ -1,16 +1,14 @@
 import { expect, test, type Page } from '@playwright/test';
-import { lockNote, markdownMode, start } from './helpers';
+import { lockNote, noteRow, noteText, start } from './helpers';
 
 /*
- * The bar of the note's editor (FormatBar.svelte): what Markdown would be written by hand, by a click. The note is
- * written as Markdown (⋯ → Markdown), so its lines read as they are written.
+ * The bar of the note's editor (FormatBar.svelte): what Markdown would be written by hand, by a click.
  */
 
 async function write(page: Page, text: string) {
 	await start(page);
 	await page.goto('/notes');
-	await page.locator('[data-note][aria-label="Passport renewal"]').click();
-	await markdownMode(page);
+	await noteRow(page, 'Passport renewal').click();
 	await page.locator('.cm-content').click();
 	await page.keyboard.press('Control+a');
 	await page.keyboard.type(text);
@@ -19,7 +17,7 @@ async function write(page: Page, text: string) {
 const bar = (page: Page) => page.getByRole('toolbar', { name: 'Formatting' });
 const button = (page: Page, name: string) => bar(page).getByRole('button', { name, exact: true });
 /** The note's text as it is written, a line each. */
-const lines = (page: Page) => page.locator('.cm-line').allTextContents();
+const lines = async (page: Page) => (await noteText(page)).split('\n');
 async function choose(page: Page, list: string, choice: string) {
 	await button(page, list).click();
 	await bar(page).getByRole('menuitemcheckbox', { name: new RegExp(`^${choice}`) }).click();
@@ -39,13 +37,16 @@ test.describe('The bar of a note', () => {
 		await button(page, 'Bold').click();
 		expect(await lines(page)).toEqual(['one *two*']);
 		await button(page, 'Italic').click();
-		await choose(page, 'Highlight and more', 'Highlight');
-		expect(await lines(page)).toEqual(['one ==two==']);
+		expect(await lines(page)).toEqual(['one two']);
+		await button(page, 'Code').click();
+		expect(await lines(page)).toEqual(['one `two`']);
+		await button(page, 'Code').click();
 		await page.keyboard.press('Control+b');
-		expect(await lines(page)).toEqual(['one ==**two**==']);
+		await page.keyboard.press('Control+i');
+		expect(await lines(page)).toEqual(['one ***two***']);
 		// each is a step of its own
 		await page.keyboard.press('Control+z');
-		expect(await lines(page)).toEqual(['one ==two==']);
+		expect(await lines(page)).toEqual(['one **two**']);
 		await page.keyboard.press('End');
 		await expect(button(page, 'Bold')).toHaveAttribute('aria-pressed', 'false');
 	});
@@ -74,25 +75,25 @@ test.describe('The bar of a note', () => {
 		expect(await lines(page)).toEqual(['one', 'two']);
 	});
 
-	test('a table, a link and a callout are ready to be written in, and drawn', async ({ page }) => {
+	test('a quote, a line, code and a link are ready to be written in, and drawn', async ({ page }) => {
 		await write(page, 'Before');
-		await choose(page, 'More formatting', 'Table');
-		await page.keyboard.type('City');
-		expect(await lines(page)).toEqual(['Before', '', '| City | Column |', '| --- | --- |', '|  |  |', '']);
+		await choose(page, 'More formatting', 'Line');
+		await choose(page, 'More formatting', 'Code block');
+		await page.keyboard.type('let a');
 		await page.keyboard.press('Control+End');
-		await choose(page, 'More formatting', 'Callout');
+		await choose(page, 'More formatting', 'Quote');
 		await page.keyboard.type('Mind the date');
-		await page.keyboard.press('Control+End');
+		await page.keyboard.press('Enter');
+		await page.keyboard.press('Enter');
 		await page.keyboard.press('Enter');
 		await page.keyboard.type('page');
 		await page.keyboard.press('Control+Shift+ArrowLeft');
 		await button(page, 'Link').click();
 		await page.keyboard.type('https://example.com/a');
+		expect(await lines(page)).toEqual(['Before', '', '---', '', '```', 'let a', '```', '> Mind the date', '', '[page](https://example.com/a)']);
 		await lockNote(page);
-		const preview = page.locator('.preview');
-		await expect(preview.getByRole('columnheader', { name: 'City' }).or(preview.locator('th').filter({ hasText: 'City' })).first()).toBeVisible();
-		await expect(preview.getByText('Mind the date')).toBeVisible();
-		await expect(preview.getByRole('link', { name: 'page' })).toHaveAttribute('href', 'https://example.com/a');
+		await expect(page.locator('.cm-live-quoted')).toHaveText('Mind the date');
+		await expect(page.locator('.cm-content').getByRole('link', { name: 'page' })).toHaveAttribute('href', 'https://example.com/a');
 	});
 
 	test('Esc closes its list and not the editor; the keyboard goes along it', async ({ page }) => {
@@ -125,9 +126,8 @@ test.describe('The bar before its editor', () => {
 	test('what is pressed while the editor comes is done as it comes, a picture too', async ({ page }) => {
 		await start(page);
 		await page.goto('/notes');
-		await page.locator('[data-note][aria-label="Passport renewal"]').click();
-		// written as Markdown, and opened again: its editor's code comes slowly, and what is pressed meanwhile waits for it
-		await markdownMode(page);
+		await noteRow(page, 'Passport renewal').click();
+		// opened again: its editor's code comes slowly, and what is pressed meanwhile waits for it
 		await page.waitForTimeout(400);
 		await page.route('**/_app/immutable/chunks/*.js', async (route) => {
 			await new Promise((go) => setTimeout(go, 3000));
@@ -144,8 +144,8 @@ test.describe('The bar before its editor', () => {
 		await button(page, 'Picture').click();
 		await (await chooser).setFiles({ name: 'p.png', mimeType: 'image/png', buffer: Buffer.from(png) });
 		await expect(page.locator('.cm-content')).toHaveCount(0);
-		await expect(page.locator('.cm-line').first()).toHaveText(/^- \[ \] Book the slot/, { timeout: 15_000 });
-		await expect(page.locator('.cm-line').filter({ hasText: '![](img/' })).toHaveCount(1);
+		await expect(page.locator('.cm-live-picture')).toHaveCount(1, { timeout: 15_000 });
+		expect(await noteText(page)).toMatch(/^- \[ \] Book the slot[^]*!\[\]\(img\//);
 	});
 });
 
@@ -158,8 +158,8 @@ test.describe('On a phone', () => {
 		expect(box.x + box.width).toBeLessThanOrEqual(360);
 		expect(box.height).toBeLessThan(60);
 		expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
-		await choose(page, 'More formatting', 'Table');
-		expect((await lines(page)).join('\n')).toContain('| Column | Column |');
+		await choose(page, 'More formatting', 'Code block');
+		expect(await lines(page)).toEqual(['```', 'one', '```', '']);
 		// the list at the bar's end stays on the screen
 		await button(page, 'More formatting').click();
 		const list = (await bar(page).getByRole('menu').boundingBox())!;

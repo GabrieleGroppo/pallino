@@ -8,7 +8,7 @@
 			'Everywhere',
 			[
 				['N', 'A new task; in Notes, a new note'],
-				['/', 'Look for something, or write it'],
+				['/  or  Ctrl K', 'Search'],
 				['G then T, N, P', 'Go to Tasks, Notes, Profile'],
 				['S', 'The spaces'],
 				['B', 'Fold the sidebar'],
@@ -22,12 +22,13 @@
 				['# @', 'A project, a person'],
 				['! !! !!!', 'Its priority'],
 				['Tab', 'To what it can have: day, time, reminder…'],
-				['Esc', 'Close; the words stay on the line']
+				['Esc', 'Close; the words stay for the next time']
 			]
 		],
 		[
 			'Tasks',
 			[
+				['A', 'A new task'],
 				['J / K  or  ↓ / ↑', 'Next / previous task'],
 				['← / →', 'On the board: the next column'],
 				['V', 'As a list or as a board'],
@@ -43,9 +44,9 @@
 			'Notes',
 			[
 				['J / K  or  ↓ / ↑', 'Next / previous note'],
-				['E', 'Write, where the cursor was'],
+				['E', 'Write, where the cursor was; unlocks a locked note'],
 				['Ctrl B / I', 'Bold, italic'],
-				['/', 'Blocks to insert: headings, lists, code…'],
+				['/', 'What to put in: headings, lists, code, a task…'],
 				['Ctrl F', 'Find in the note'],
 				['Ctrl P', 'Print, or save as PDF'],
 				['Esc', 'Out of the text, then out of the note']

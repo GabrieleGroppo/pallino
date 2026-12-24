@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { CALENDAR_ENABLED } from '../src/lib/ui/navigation';
-import { showTasksAs, start, unlockNote } from './helpers';
+import { noteRow, showTasksAs, start, unlockNote } from './helpers';
 
 /* Add, repeats and reminders computed by the shared Kotlin/JS core, the only one: loaded with the database, cached. */
 
@@ -92,7 +92,7 @@ test('keeps the date seeded by the calendar', async ({ page }) => {
 test('adds one dated task to the open note', async ({ page }) => {
 	await start(page);
 	await page.goto('/notes');
-	await page.locator('[data-note][aria-label="Thesis ideas"]').click();
+	await noteRow(page, 'Thesis ideas').click();
 	await unlockNote(page);
 	await page.locator('.cm-content .cm-line').first().click();
 	await page.getByRole('button', { name: 'More formatting' }).click();

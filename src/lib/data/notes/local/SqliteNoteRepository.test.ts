@@ -376,6 +376,16 @@ describe('a note changed by two at once', () => {
 		for (const l of [...seen.body.split('\n'), ...lines]) expect(body.split('\n')).toContain(l);
 	});
 
+	it('loses a #tag taken out of its text, and keeps one that was never written there', async () => {
+		const seen = await read(NOTES[2].id);
+		expect(seen.tags).toEqual(['cooking', 'home made']);
+		await store.write(updateNote({ ...seen, tags: ['cooking', 'kept', 'home made'] }));
+		const whole = await read(seen.id);
+		await notes.update({ ...whole, body: 'Flour, water, salt.' }, whole);
+		await notes.commit(seen.id);
+		expect(await read(seen.id)).toMatchObject({ body: 'Flour, water, salt.\n\n#kept', tags: ['kept', 'home made'] });
+	});
+
 	it('settles its #tags and &project without taking back what is written meanwhile', async () => {
 		const added = await notes.add({ space: HOME, title: 'Trip', body: 'Plan it', pinned: false, projectId: null, type: 'note', archived: false, tags: [] });
 		await notes.update({ ...added, body: 'Plan it &Rome #travel' }, added);

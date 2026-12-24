@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { addTasks, lockNote, markdownMode, openSpace, start, TODAY, unlockNote } from './helpers';
+import { addTasks, lockNote, markdownMode, noteRow, openSpace, start, TODAY, unlockNote } from './helpers';
 
 test.describe('Welcome', () => {
 	test('signing in asks only for the account, not for a name', async ({ page }) => {
@@ -351,7 +351,7 @@ test.describe('Notes', () => {
 	test('opens a note in Live with a small stable title, synced when a leading H1 is added', async ({ page }) => {
 		await start(page);
 		await page.getByRole('link', { name: 'Notes', exact: true }).click();
-		await page.locator('[data-note][aria-label="Thesis ideas"]').click();
+		await noteRow(page, 'Thesis ideas').click();
 		const note = page.getByRole('article', { name: 'Thesis ideas' });
 		await expect(note.getByRole('heading', { name: 'Thesis ideas' })).toHaveCount(0);
 		const titleInput = page.getByRole('textbox', { name: 'Note title' });
@@ -376,7 +376,7 @@ test.describe('Notes', () => {
 	test('a note opens as it was left, locked or written, Live or as Markdown; Rename gives it another name', async ({ page }) => {
 		await start(page);
 		await page.goto('/notes');
-		await page.locator('[data-note][aria-label="Passport renewal"]').click();
+		await noteRow(page, 'Passport renewal').click();
 		await lockNote(page);
 		await page.reload();
 		await expect(page.getByRole('button', { name: 'Unlock to write' })).toBeVisible();
@@ -408,7 +408,7 @@ test.describe('Notes', () => {
 	test('ticks a to-do in the preview', async ({ page }) => {
 		await start(page);
 		await page.goto('/notes');
-		await page.locator('[data-note][aria-label="Thesis ideas"]').click();
+		await noteRow(page, 'Thesis ideas').click();
 		await lockNote(page);
 		const box = page.getByRole('checkbox', { name: 'Ask Prof. Rossi about datasets' });
 		await box.check();
@@ -419,7 +419,7 @@ test.describe('Notes', () => {
 	test('ticks a to-do in Live, its box over its marks', async ({ page }) => {
 		await start(page);
 		await page.goto('/notes');
-		await page.locator('[data-note][aria-label="Thesis ideas"]').click();
+		await noteRow(page, 'Thesis ideas').click();
 		const box = page.getByRole('checkbox', { name: 'Ask Prof. Rossi about datasets' });
 		await expect(box).toHaveAttribute('aria-checked', 'false');
 		await box.click();
@@ -431,7 +431,7 @@ test.describe('Notes', () => {
 	test('edits a note in CodeMirror and saves it', async ({ page }) => {
 		await start(page);
 		await page.goto('/notes');
-		await page.locator('[data-note][aria-label="Passport renewal"]').click();
+		await noteRow(page, 'Passport renewal').click();
 		await unlockNote(page);
 		const editor = page.locator('.cm-content');
 		await editor.click();
@@ -446,8 +446,8 @@ test.describe('Notes', () => {
 	test('legacy paired links open just the primary note', async ({ page }) => {
 		await start(page);
 		await page.goto('/notes');
-		const first = await page.locator('[data-note][aria-label="Thesis ideas"]').getAttribute('href');
-		const second = await page.locator('[data-note][aria-label="Passport renewal"]').getAttribute('data-note');
+		const first = await noteRow(page, 'Thesis ideas').getAttribute('href');
+		const second = await noteRow(page, 'Passport renewal').getAttribute('data-note');
 		await page.goto(`${first}?with=${second}`);
 		await expect(page.getByRole('article', { name: 'Thesis ideas' })).toBeVisible();
 		await expect(page.locator('article.pane')).toHaveCount(1);
@@ -492,7 +492,7 @@ test.describe('Notes, as on the phone', () => {
 	test('"-" or "---" under a line leaves it a line, not a heading (no Setext)', async ({ page }) => {
 		await start(page);
 		await page.goto('/notes');
-		await page.locator('[data-note][aria-label="Passport renewal"]').click();
+		await noteRow(page, 'Passport renewal').click();
 		await markdownMode(page);
 		await page.locator('.cm-content').click();
 		await page.keyboard.press('Control+End');
@@ -507,7 +507,7 @@ test.describe('Notes, as on the phone', () => {
 	test('a mark typed over selected words goes around them, in the editor and in Add', async ({ page }) => {
 		await start(page);
 		await page.goto('/notes');
-		await page.locator('[data-note][aria-label="Passport renewal"]').click();
+		await noteRow(page, 'Passport renewal').click();
 		await markdownMode(page);
 		await page.locator('.cm-content').click();
 		await page.keyboard.press('Control+End');
@@ -855,7 +855,7 @@ test.describe('Themes', () => {
 		await start(page);
 		await expect(page.locator('html')).toHaveAttribute('data-app-theme', 'pallino');
 		await page.goto('/notes');
-		await page.locator('[data-note][aria-label="Thesis ideas"]').click();
+		await noteRow(page, 'Thesis ideas').click();
 		const pane = page.getByRole('article', { name: 'Thesis ideas' });
 		const surface = await page.evaluate(() => {
 			const probe = document.createElement('div');
@@ -903,7 +903,7 @@ test.describe('Themes', () => {
 		await page.getByRole('radiogroup', { name: 'Note font' }).getByRole('radio', { name: 'Literata' }).click();
 		await expect(page.locator('html')).toHaveAttribute('data-note-font', 'literata');
 		await page.goto('/notes');
-		await page.locator('[data-note][aria-label="Thesis ideas"]').click();
+		await noteRow(page, 'Thesis ideas').click();
 		await expect(page.locator('.preview, .cm-scroller').first()).toHaveCSS('font-family', /Literata Variable/);
 		// kept for the first paint of the next visit, before the settings are read
 		await page.reload();

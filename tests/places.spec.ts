@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { lockNote, start, unlockNote } from './helpers';
+import { lockNote, noteRow, start, unlockNote } from './helpers';
 
 /* A long note: it opens where it was left, its timeline moves through it, and what is typed stays as it was typed. */
 
@@ -92,7 +92,7 @@ test.describe('A long note', () => {
 		await expect(timeline.getByRole('button', { name: 'Part 9' })).toHaveAttribute('aria-current', 'location');
 		// a short note has none
 		await page.goto('/notes');
-		await page.locator('[data-note][aria-label="Passport renewal"]').click();
+		await noteRow(page, 'Passport renewal').click();
 		await expect(page.getByRole('article', { name: 'Passport renewal' })).toBeVisible();
 		await page.waitForTimeout(400);
 		await expect(timeline).toHaveCount(0);
@@ -178,7 +178,7 @@ test.describe('What is typed', () => {
 	test('stays as it was typed while it is saved, with one cursor', async ({ page, browserName }) => {
 		await start(page);
 		await page.goto('/notes');
-		await page.locator('[data-note][aria-label="Passport renewal"]').click();
+		await noteRow(page, 'Passport renewal').click();
 		await unlockNote(page);
 		await page.locator('.cm-content').click();
 		await page.keyboard.press('Control+End');

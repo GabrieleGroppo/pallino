@@ -7,7 +7,7 @@ import { fillTemplateDates, noteDate, noteShortcuts, type ShortcutChoice, type T
 import type { FormatCommand, FormatState } from './codemirror';
 import type { LiveHandlers } from './live';
 import type { SlashAction } from './slashMenu';
-import type { NoteTaskActions } from './noteTasks.svelte';
+import type { NoteTaskActions } from './noteTasks';
 import { providePictures } from './pictures';
 
 /** What a page asks of its note editor (NoteEditor's own methods). */
@@ -98,17 +98,10 @@ export class NoteWriting {
 		this.o.editor()?.replace(at.from, at.to, insert);
 	};
 
-	/** What "/" offers after the blocks: a picture (its [picker]), today's date, and the page's own [more]. */
-	slash = (picker?: () => void, more: SlashAction[] = []): SlashAction[] => [
-		...(picker ? [{ label: 'Picture', icon: 'image', names: 'image photo immagine foto', act: picker }] : []),
-		{
-			label: 'Date',
-			icon: 'calendar',
-			hint: '@date',
-			names: 'today data oggi',
-			insert: () => noteDate('date', this.o.app.clock.now())
-		},
-		...more
+	/** What "/" offers after the blocks: the page's own [first], and a picture (its [picker]). */
+	slash = (picker: () => void, first: SlashAction[] = []): SlashAction[] => [
+		...first,
+		{ label: 'Picture', icon: 'image', names: 'image photo immagine foto', act: picker }
 	];
 
 	/** Each picture on its own line where the cursor is (NotesScreen.kt, pickPicture). */

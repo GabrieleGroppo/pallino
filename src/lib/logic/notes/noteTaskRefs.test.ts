@@ -10,9 +10,7 @@ import {
 	withoutRef,
 	withRefRetitled,
 	withRefsAsTodos,
-	withRefUnlinked,
-	withTaskBlockAt,
-	withTaskLines
+	withRefUnlinked
 } from './noteTaskRefs';
 
 // as NoteTaskRefsTest.kt
@@ -65,27 +63,13 @@ describe('a task in a note', () => {
 
 	it('can be made of lines', () => {
 		const body = '# Plan\n- [ ] call Marco friday\n  - [x] book\n\n1. pay\n> quote\nplain words\n[[ts:a1|Done]]\n- \n```\ncode\n```';
-		const lines = taskLinesIn(body, 0, 12);
-		expect(lines).toEqual([
-			{ line: 1, indent: '', words: 'call Marco friday', done: false },
-			{ line: 2, indent: '  ', words: 'book', done: true },
-			{ line: 4, indent: '', words: 'pay', done: false },
-			{ line: 6, indent: '', words: 'plain words', done: false }
+		expect(taskLinesIn(body, 0, 12)).toEqual([
+			{ words: 'call Marco friday', done: false, source: '- [ ] call Marco friday' },
+			{ words: 'book', done: true, source: '- [x] book' },
+			{ words: 'pay', done: false, source: '1. pay' },
+			{ words: 'plain words', done: false, source: 'plain words' }
 		]);
-		// out of their list, a sub-item too
-		const made = new Map([
-			[1, { id: a, title: 'Call Marco' }],
-			[2, { id: b, title: 'Book' }]
-		]);
-		expect(withTaskLines(body, lines, made).split('\n').slice(0, 5).join('\n')).toBe('# Plan\n[[ts:a1|Call Marco]]\n[[ts:b2|Book]]\n\n1. pay');
-	});
-
-	it('made on Add takes an empty line or goes under one', () => {
-		expect(withTaskBlockAt('a\n- [ ] \nb', 4, a, 'T')).toEqual(['a\n[[ts:a1|T]]\nb', 13]);
-		expect(withTaskBlockAt('a\n\nb', 2, a, 'T')).toEqual(['a\n[[ts:a1|T]]\nb', 13]);
-		// under a list's item: out of the list, not in it
-		expect(withTaskBlockAt('  - x', 1, a, 'T')).toEqual(['  - x\n[[ts:a1|T]]', 17]);
-		expect(withTaskBlockAt('', 0, a, 'T')).toEqual(['[[ts:a1|T]]', 11]);
+		expect(taskLinesIn(body, 2, 2).map((l) => l.words)).toEqual(['book']);
 	});
 
 	it('never has the cursor on it', () => {

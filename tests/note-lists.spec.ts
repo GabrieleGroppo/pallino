@@ -1,17 +1,17 @@
 import { expect, test, type Page } from '@playwright/test';
-import { start, unlockNote } from './helpers';
+import { noteRow, start, unlockNote } from './helpers';
 
 async function openList(page: Page, item: string) {
 	await page.locator('.cm-line', { hasText: item }).click();
 	await page.getByRole('button', { name: 'Lists', exact: true }).click();
-	await page.getByRole('menuitemcheckbox', { name: 'Manage list' }).click();
+	await page.getByRole('menuitemcheckbox', { name: 'Order the list' }).click();
 }
 
 test.describe('A list in a note', () => {
 	test('its panel ticks, moves and unticks items, in one step of Undo', async ({ page }) => {
 		await start(page);
 		await page.goto('/notes');
-		await page.locator('[data-note][aria-label="Thesis ideas"]').click();
+		await noteRow(page, 'Thesis ideas').click();
 		await unlockNote(page);
 		const content = page.locator('.cm-content');
 		await expect(content.locator('.cm-live-list-at')).toHaveCount(0);
@@ -59,13 +59,13 @@ test.describe('A list in a note', () => {
 
 	test('Checked to the bottom keeps its ticked there, wherever they are ticked, its line out of sight', async ({ page }) => {
 		await start(page);
-		await page.goto('/notes');
-		await page.getByRole('button', { name: 'Notes menu' }).click();
+		await page.goto('/profile');
 		const chooser = page.waitForEvent('filechooser');
-		await page.getByRole('menuitem', { name: 'Import' }).click();
+		await page.getByRole('button', { name: 'Import notes…' }).click();
 		const file = '---\nTitle: Shop\nType: note\nTags: \nTasks: \n---\n\n# Shop\n- [ ] milk\n- [ ] bread\n- [ ] eggs\n';
 		await (await chooser).setFiles({ name: 'Shop.pallino', mimeType: 'text/plain', buffer: Buffer.from(file) });
 		await expect(page.getByText(/^Imported 1 note/)).toBeVisible();
+		await page.goto('/notes');
 		await page.locator('[data-note]').filter({ hasText: 'milk' }).click();
 		await unlockNote(page);
 		const content = page.locator('.cm-content');
@@ -79,7 +79,7 @@ test.describe('A list in a note', () => {
 		await expect(panel.getByRole('listitem')).toHaveText([/bread/, /eggs/, /milk/]);
 		await panel.getByRole('button', { name: 'Done' }).click();
 		await expect(panel).toHaveCount(0);
-		// the marker stays hidden in Live
+		// the marker stays out of sight
 		await expect(content).not.toContainText('done-last');
 		await expect(content.locator('.cm-line')).toHaveText(['Shop', /bread/, /eggs/, /milk/]);
 		// ticked in the text, it goes down too
@@ -94,18 +94,23 @@ test.describe('A list in a note', () => {
 		await expect(bottom).not.toBeChecked();
 	});
 
-	test('a note can be archived and unarchived from the path bar', async ({ page }) => {
+	test('a note can be archived, and taken out of the archive, from its menu', async ({ page }) => {
 		await start(page);
 		await page.goto('/notes');
-		await page.locator('[data-note][aria-label="Thesis ideas"]').click();
-		const bar = page.locator('.path-bar');
-		await bar.getByRole('button', { name: 'More', exact: true }).click();
-		const items = bar.getByRole('menu').getByRole('menuitem');
-		await expect(items.first()).toHaveText('Archive');
-		await items.first().click();
-		await expect(bar.getByRole('link', { name: 'Archive', exact: true })).toBeVisible();
-		await bar.getByRole('button', { name: 'More', exact: true }).click();
-		await bar.getByRole('menuitem', { name: 'Unarchive', exact: true }).click();
-		await expect(bar.getByRole('link', { name: 'Archive', exact: true })).toHaveCount(0);
+		const row = noteRow(page, 'Thesis ideas');
+		await row.click();
+		await page.getByRole('button', { name: 'More', exact: true }).click();
+		await page.getByRole('menuitem', { name: 'Archive', exact: true }).click();
+		// out of the way: back to the notes, without it
+		await expect(page.getByText('Note archived')).toBeVisible();
+		await expect(page).toHaveURL(/\/notes/);
+		await expect(row).toHaveCount(0);
+		await page.goto('/archive');
+		await row.click();
+		await expect(page.getByRole('button', { name: /Archived$/ })).toBeVisible();
+		await page.getByRole('button', { name: 'More', exact: true }).click();
+		await page.getByRole('menuitem', { name: 'Take out of the archive' }).click();
+		await expect(page.getByText('Note back in Notes')).toBeVisible();
+		await expect(page.getByRole('button', { name: /Archived$/ })).toHaveCount(0);
 	});
 });

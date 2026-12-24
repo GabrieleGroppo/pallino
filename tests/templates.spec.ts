@@ -1,68 +1,46 @@
 import { expect, test } from '@playwright/test';
-import { lockNote, markdownMode, start } from './helpers';
+import { lockNote, noteRow, noteText, start, TODAY } from './helpers';
 
-/* Templates, as on the phone: the library in Notes, Save as template, Use template, "@" and a template's name. */
+/* Templates, as on the phone: written on their own page, used from it or from their text, and "@" and their name. */
 
-test.describe('Templates', () => {
-	test('a note saved as a template is in Templates, and using it makes a note of its own', async ({ page }) => {
-		await start(page);
-		await page.goto('/notes?view=all');
-		await page.locator('[data-note][aria-label="Passport renewal"]').click();
-		await page.getByRole('button', { name: 'More', exact: true }).click();
-		await page.getByRole('menuitem', { name: 'Save as template' }).click();
-		await page.getByRole('button', { name: 'Open' }).click();
-		await expect(page.getByText(/Type @passport-renewal in a note/)).toBeVisible();
-		await expect(page.getByRole('navigation', { name: 'Note path' })).toContainText('Templates');
+test('a template is written, makes notes of its own, and "@" and its name put its text in a note, with the day', async ({ page }) => {
+	await start(page);
+	await page.goto(`/templates?today=${TODAY}`);
+	await expect(page.getByText(/^No templates yet/)).toBeVisible();
+	await page.getByRole('button', { name: 'New template' }).click();
+	await page.locator('.cm-content').click();
+	await page.keyboard.type('# Standup\n- [ ] Done on @date');
+	// named after its text, as any note: what is typed after "@"
+	await expect(page.getByText('Write @standup in a note to put this text in it.')).toBeVisible();
+	await lockNote(page);
+	// the template keeps "@date" as it is written
+	expect(await noteText(page)).toBe('# Standup\n- [ ] Done on @date');
 
-		await page.goto('/notes?templates=1');
-		await expect(page.getByRole('heading', { name: 'Templates' })).toBeVisible();
-		await expect(page.locator('[data-note]')).toHaveCount(1);
-		await page.locator('[data-note][aria-label="Passport renewal"]').click();
-		await page.getByRole('button', { name: 'Use template' }).click();
-		await expect(page.getByText('Note created from template')).toBeVisible();
-		// a note, opened to write in it
-		await expect(page.locator('.cm-content')).toBeVisible();
-		await expect(page.getByRole('navigation', { name: 'Note path' })).not.toContainText('Templates');
-		// the notes are as they were, and one more
-		await page.goto('/notes?view=all');
-		await expect(page.locator('[data-note][aria-label="Passport renewal"]')).toHaveCount(2);
-	});
+	await page.getByRole('button', { name: 'New note from it' }).click();
+	await expect(page.getByText('Note created from template')).toBeVisible();
+	await expect(page.getByText(/in a note to put this text/)).toHaveCount(0);
+	await expect(page.locator('.cm-content')).toHaveAttribute('contenteditable', 'true');
+	expect(await noteText(page)).toMatch(/^# Standup\n- \[ \] Done on \d{4}-\d{2}-\d{2}$/);
 
-	test('a new template, then "@" and its name in a note put its text there, with the day', async ({ page }) => {
-		await start(page);
-		await page.goto('/notes?templates=1');
-		await expect(page.getByText(/No templates here yet/)).toBeVisible();
-		await page.getByRole('button', { name: 'New template' }).first().click();
-		await page.locator('.cm-content').click();
-		await page.keyboard.type('- [ ] Done on @date');
-		// its name, never over its text: what is typed after "@"
-		await page.getByRole('button', { name: 'More', exact: true }).click();
-		await page.getByRole('menuitem', { name: 'Rename' }).click();
-		const rename = page.getByRole('dialog', { name: 'Rename template' });
-		await expect(rename).toContainText('what you type after @');
-		await rename.getByLabel('Name').fill('Standup');
-		await rename.getByRole('button', { name: 'Save' }).click();
-		await expect(page.getByText(/Type @standup in a note/)).toBeVisible();
-		await lockNote(page);
-		// the template keeps "@date" as it is written
-		await expect(page.locator('.pane')).toContainText('Done on @date');
+	// from its page too, and it is no note among the notes
+	await page.goto(`/templates?today=${TODAY}`);
+	await expect(page.locator('[data-note]')).toHaveCount(1);
+	await page.getByRole('button', { name: 'Use it' }).click();
+	await expect(page.getByRole('button', { name: /^Linked tasks/ })).toBeVisible();
+	await page.goto(`/notes?today=${TODAY}`);
+	await expect(noteRow(page, 'Standup')).toHaveCount(2);
 
-		await page.goto('/notes?view=all');
-		await page.locator('[data-note][aria-label="Passport renewal"]').click();
-		await markdownMode(page);
-		await page.locator('.cm-content').click();
-		await page.keyboard.press('Control+End');
-		await page.keyboard.type('\n@stan');
-		const bar = page.getByRole('toolbar', { name: 'Shortcuts' });
-		await expect(bar.getByRole('button', { name: '@standup · Standup' })).toBeVisible();
-		await bar.getByRole('button', { name: '@standup · Standup' }).click();
-		await expect(page.locator('.cm-content')).toContainText(/- \[ \] Done on \d{4}-\d{2}-\d{2}/);
-		await expect(page.locator('.cm-content')).not.toContainText('@stan');
-		// and the dates on their own
-		await page.keyboard.type(' @dateti');
-		await bar.getByRole('button', { name: '@datetime' }).click();
-		await expect(page.locator('.cm-content')).toContainText(/\d{4}-\d{2}-\d{2} \d{2}:\d{2}/);
-		await lockNote(page);
-		await expect(page.getByRole('checkbox', { name: /Done on \d{4}-\d{2}-\d{2}/ })).toBeVisible();
-	});
+	await noteRow(page, 'Passport renewal').click();
+	await page.locator('.cm-content').click();
+	await page.keyboard.press('Control+End');
+	await page.keyboard.type('\n@stan');
+	const bar = page.getByRole('toolbar', { name: 'Shortcuts' });
+	await bar.getByRole('button', { name: '@standup' }).click();
+	expect(await noteText(page)).toMatch(/- \[ \] Done on \d{4}-\d{2}-\d{2}/);
+	expect(await noteText(page)).not.toContain('@stan');
+	// and the dates on their own
+	await page.keyboard.press('Control+End');
+	await page.keyboard.type(' @dateti');
+	await bar.getByRole('button', { name: '@datetime' }).click();
+	expect(await noteText(page)).toMatch(/\d{4}-\d{2}-\d{2} \d{2}:\d{2}/);
 });

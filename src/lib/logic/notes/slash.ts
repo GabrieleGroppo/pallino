@@ -24,11 +24,7 @@ export const SLASH_BLOCKS: readonly SlashBlock[] = [
 	{ label: 'To-do list', icon: 'checkbox', hint: '- [ ]', names: 'todo checkbox checklist elenco lista', command: { line: 'todo' } },
 	{ label: 'Bulleted list', icon: 'lists', hint: '-', names: 'ul points elenco puntato lista', command: { line: 'bullet' } },
 	{ label: 'Numbered list', icon: 'numbers', hint: '1.', names: 'ol elenco numerato lista', command: { line: 'number' } },
-	{ label: 'Lettered list', icon: 'letters', hint: 'a.', names: 'abc alphabet ol elenco lettere alfabetico lista', command: { line: 'letter' } },
-	{ label: 'Formula', icon: 'formula', hint: '$$', names: 'math latex equation equazione matematica', command: { block: 'formula' } },
 	{ label: 'Code block', icon: 'codeBlock', hint: '```', names: 'codice', command: { block: 'code' } },
-	{ label: 'Table', icon: 'table', names: 'tabella', command: { block: 'table' } },
-	{ label: 'Callout', icon: 'info', hint: '> [!NOTE]', names: 'note info box avviso riquadro', command: { block: 'callout' } },
 	{ label: 'Quote', icon: 'quote', hint: '>', names: 'citazione', command: { line: 'quote' } },
 	{ label: 'Line', icon: 'rule', hint: '---', names: 'divider rule separator linea divisore separatore', command: { block: 'rule' } }
 ];

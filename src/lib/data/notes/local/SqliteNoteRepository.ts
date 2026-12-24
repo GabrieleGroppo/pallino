@@ -8,7 +8,7 @@ import { SEARCH_INDEX, type SqlValue } from '$lib/data/local/protocol';
 import type { ProjectRepository } from '$lib/data/projects/ProjectRepository';
 import { tickedTodo } from '$lib/logic/notes/noteLists';
 import { callsUp } from '$lib/logic/notes/noteProjects';
-import { autoTitle, followedH1, leadingH1Title, noteProjectToken, stripProjects, withTagsWritten, writtenTags } from '$lib/logic/notes/NoteLanguage';
+import { autoTitle, hasAutoTitle, noteProjectToken, stripProjects, tagsFollowingText, titleFollowingText, withTagsWritten, writtenTags } from '$lib/logic/notes/NoteLanguage';
 import type { NoteHit } from '$lib/logic/search/Search';
 import type { Snippet } from '$lib/logic/search/snippet';
 import { fillTemplateDates } from '$lib/logic/notes/templates';
@@ -145,9 +145,7 @@ export class SqliteNoteRepository implements NoteRepository {
 			// a new project beyond the space's ten isn't made: "&name" stays in the text
 			if (!project) return n;
 			const body = stripProjects(n.body);
-			const h1 = leadingH1Title(body);
-			const nextTitle = h1 ?? (n.title === 'New note' ? autoTitle(body) : stripProjects(n.title) || n.title);
-			n = { ...n, projectId: project.id, body, title: nextTitle };
+			n = { ...n, projectId: project.id, body, title: hasAutoTitle(n) ? autoTitle(body) : stripProjects(n.title) || n.title };
 		}
 		return n;
 	}
@@ -188,7 +186,10 @@ export class SqliteNoteRepository implements NoteRepository {
 
 	async update(note: Note, before?: Note): Promise<Note | null> {
 		const old = before ?? (await this.find(note.id));
-		return old && this.change(note, old);
+		if (!old) return null;
+		// a #tag taken out of the text leaves the note
+		const here = note.tags.length > 0 && note.body !== old.body ? (await first(this.projects.observeProjects())).filter((p) => p.space === note.space) : null;
+		return this.change(here ? { ...note, tags: tagsFollowingText(old, note, (tag) => callsUp(tag, here)) } : note, old);
 	}
 
 	/**
@@ -199,12 +200,7 @@ export class SqliteNoteRepository implements NoteRepository {
 	 */
 	private async change(note: Note, old: Note): Promise<Note | null> {
 		for (let round = 0; round < MOST_ROUNDS; round++) {
-			// A leading "# H1" gives the title, unless the note was renamed away from it; otherwise once a note has a
-			// non-placeholder title it stays stable.
-			const h1 = followedH1(old.title, old.body, note.body);
-			let title = note.title.trim();
-			if (h1 != null && note.title === old.title) title = h1;
-			else if (title === '' || (title === 'New note' && note.title === old.title && note.body !== old.body)) title = autoTitle(note.body);
+			const title = titleFollowingText(old, note);
 			const n = title === note.title ? note : { ...note, title };
 			const edited = n.body !== old.body || n.title !== old.title ? this.store.clock.nowMs() : undefined;
 			const { changes } = await this.store.write(updateNote(n, edited, old), noteHints([n.id]));

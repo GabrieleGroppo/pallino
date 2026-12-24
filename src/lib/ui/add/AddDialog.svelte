@@ -331,7 +331,7 @@
 							cleared = null;
 							onNoteTyped(t);
 						}}
-						placeholder="Start writing…"
+						placeholder="Write freely"
 						oncursor={writing.onCursor}
 						onformat={(f) => (writing.formatting = f)}
 						onpictures={writing.addPictures}

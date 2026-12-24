@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { start, TODAY } from './helpers';
+import { noteRow, start, TODAY } from './helpers';
 
 test.use({ viewport: { width: 412, height: 892 } });
 
@@ -307,7 +307,7 @@ test.describe('On a phone', () => {
 	test('a note takes the whole screen, and Back goes to its list', async ({ page }) => {
 		await start(page);
 		await page.goto('/notes');
-		await page.locator('[data-note][aria-label="Thesis ideas"]').click();
+		await noteRow(page, 'Thesis ideas').click();
 		const note = page.getByRole('article', { name: 'Thesis ideas' });
 		await expect(note).toBeVisible();
 		await expect(page.getByRole('navigation', { name: 'Main' })).toBeHidden();

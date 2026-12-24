@@ -1,7 +1,7 @@
 import { strFromU8, strToU8, unzipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
 import { bundleNote, zipNotes } from './NoteBundle';
-import { parseNoteMarkdown, portableMarkdown } from './NoteFiles';
+import { parseNoteMarkdown } from './NoteFiles';
 
 const hash = (c: string) => c.repeat(64);
 const picture = (c: string) => `${hash(c)}.webp`;
@@ -37,17 +37,7 @@ describe('a note saved with its pictures', () => {
 	});
 });
 
-describe('pictures as other apps read them', () => {
-	it('have their caption and their path, not the width only Pallino reads', () => {
-		const line = `![A \\[b\\]](img/${picture('a')})`;
-		const wide = `${line} <!-- pallino: width=40% -->`;
-		expect(portableMarkdown(`${wide}\n- x\n  ${wide}\n\n> [!NOTE] T\n> ${wide}`)).toBe(`${line}\n- x\n  ${line}\n\n> [!NOTE] T\n> ${line}`);
-		// what is written in a code block stays
-		expect(portableMarkdown(`\`\`\`\n${wide}\n\`\`\``)).toBe(`\`\`\`\n${wide}\n\`\`\``);
-	});
-
-	it('come back as they were written', () => {
-		const text = `One\n\n![A \\[b\\] c](img/${picture('a')})\n\n- x\n  ![](img/${picture('b')})`;
-		expect(parseNoteMarkdown(portableMarkdown(text), 'f').body).toBe(text);
-	});
+it('a note’s pictures come back as they were written, their widths too', () => {
+	const text = `One\n\n![A \\[b\\] c](img/${picture('a')}) <!-- pallino: width=40% -->\n\n- x\n  ![](img/${picture('b')})`;
+	expect(parseNoteMarkdown(text, 'f').body).toBe(text);
 });

@@ -5,7 +5,7 @@
 	import { prioMarks } from '$lib/logic/tasks/TaskLanguage';
 	import { isOverdue } from '$lib/logic/tasks/tasks';
 	import Icon from '$lib/ui/components/Icon.svelte';
-	import type { NoteTaskActions } from './noteTasks.svelte';
+	import type { NoteTaskActions } from './noteTasks';
 
 	/**
 	 * A task in a note (ui/notes/NoteTaskBlock.kt), drawn as the task it is: its round box (done or not), its title,
