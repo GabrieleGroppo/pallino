@@ -1,9 +1,9 @@
 import { expect, test, type Page } from '@playwright/test';
-import { markdownMode, start } from './helpers';
+import { noteRow, start } from './helpers';
 
 /*
- * Writing a note as one does, looking for what goes wrong: whole texts typed a key at a time, each in Live and in
- * Markdown, read back as the editor has them; and keys at random, with the same ones each time (their seed is in the
+ * Writing a note as one does, looking for what goes wrong: whole texts typed a key at a time, read back as the editor
+ * has them (what the app doesn't draw, a table or a formula, as it is written too); and keys at random, with the same ones each time (their seed is in the
  * test's name), after which the text is saved as it is shown, and Ctrl Z takes back all of it.
  */
 
@@ -22,11 +22,10 @@ function watchErrors(page: Page): string[] {
 	return errors;
 }
 
-async function open(page: Page, markdown: boolean) {
+async function open(page: Page) {
 	await start(page);
 	await page.goto('/notes');
-	await page.locator('[data-note][aria-label="Passport renewal"]').click();
-	if (markdown) await markdownMode(page);
+	await noteRow(page, 'Passport renewal').click();
 	await page.locator('.cm-content').click();
 }
 async function clear(page: Page) {
@@ -42,7 +41,8 @@ const TEXTS: [name: string, typed: string, made?: string][] = [
 	['slashes that open no list', 'and/or 12/05/2026 1/2 km/h /usr/local/bin https://pallino.app/a/b?c=d#e // comment a / b'],
 	['amounts', 'It costs $5 today.\nFrom $5 to $10, or $1,000.50.\nJust $7\nUS$ 8 and \\$9'],
 	['formulas in a line', 'So $x^2$, $\\frac{a}{b}$ and ($\\alpha$). Then $$E = mc^2$$ there, $2 + 3$ and $2x$ too.'],
-	['a formula’s block', 'Before\n\n$$\\sum_{i=0}^n i', 'Before\n\n$$\n\\sum_{i=0}^n i\n$$\n'],
+	['a formula’s block', 'Before\n\n$$\n\\sum_{i=0}^n i\n$$'],
+	['a callout', '> [!NOTE] One\ntwo', '> [!NOTE] One\n> two'],
 	['"$" in code', '`echo $HOME` and `$x`\n```sh\necho $PATH /bin $1'],
 	['bold and the others', '**bold** *it* _under_ ~~no~~ ==high== `code` [link](https://x.y) ![](z)'],
 	['a list that goes on, and ends', '- one\ntwo\n\nout', '- one\n- two\nout'],
@@ -54,33 +54,31 @@ const TEXTS: [name: string, typed: string, made?: string][] = [
 	['empty lines', 'a\n\n\nb\n\nc']
 ];
 
-for (const markdown of [false, true]) {
-	test(`what is typed is what is written: ${markdown ? 'Markdown' : 'Live'}`, async ({ page }) => {
-		const errors = watchErrors(page);
-		await open(page, markdown);
-		for (const [name, typed, made = typed] of TEXTS) {
-			await clear(page);
-			await page.keyboard.type(typed);
-			expect.soft(await text(page), name).toBe(made);
-			// Esc if a list is open; what is typed goes back by Ctrl Z, and comes again
-			await page.keyboard.press('Control+z');
-			await page.keyboard.press('Control+y');
-			expect.soft(await text(page), `${name}, undone and done again`).toBe(made);
-		}
-		expect(errors).toEqual([]);
-	});
-}
+test('what is typed is what is written', async ({ page }) => {
+	const errors = watchErrors(page);
+	await open(page);
+	for (const [name, typed, made = typed] of TEXTS) {
+		await clear(page);
+		await page.keyboard.type(typed);
+		expect.soft(await text(page), name).toBe(made);
+		// Esc if a list is open; what is typed goes back by Ctrl Z, and comes again
+		await page.keyboard.press('Control+z');
+		await page.keyboard.press('Control+y');
+		expect.soft(await text(page), `${name}, undone and done again`).toBe(made);
+	}
+	expect(errors).toEqual([]);
+});
 
 test('each block of "/", on an empty line, on words and in a list, is one step for Ctrl Z', async ({ page }) => {
 	const errors = watchErrors(page);
-	await open(page, false);
+	await open(page);
 	await page.keyboard.press('Control+a');
 	await page.keyboard.type('/');
 	await expect(page.locator('.cm-slash .cm-completionLabel').first()).toBeVisible();
 	const names = await page.locator('.cm-slash .cm-completionLabel').allTextContents();
 	await page.keyboard.press('Escape');
-	const blocks = names.filter((n) => !['Picture', 'New task', 'Attach task'].includes(n));
-	expect(blocks.length).toBeGreaterThan(12);
+	const blocks = names.filter((n) => !['Date', 'Picture', 'Task'].includes(n));
+	expect(blocks).toHaveLength(10);
 	for (const before of ['', 'Some words ', '- item ', '- [ ] ', '> quoted ', '# Title ', 'First\nSecond ']) {
 		for (const name of blocks) {
 			await clear(page);
@@ -101,8 +99,8 @@ test('each block of "/", on an empty line, on words and in a list, is one step f
 });
 
 /**
- * In Live the line the cursor is on is shown as it is written, its marks too: what it shows and what it is, when they
- * differ. A callout's lines and what is drawn whole (a picture, a table gone over) have their own ways.
+ * The line the cursor is on is shown as it is written, its marks too: what it shows and what it is, when they differ.
+ * A quote's lines and what is drawn whole (a picture) have their own ways.
  */
 const asleep = (page: Page) =>
 	page.evaluate(() => {
@@ -113,7 +111,7 @@ const asleep = (page: Page) =>
 		const line = view.state.doc.lineAt(sel.head);
 		const at = view.domAtPos(line.from).node;
 		const dom = (at.nodeType === 1 ? (at as Element) : at.parentElement!).closest('.cm-line');
-		if (!dom || dom.className.includes('callout') || /^\s*(>|!\[|\|)/.test(line.text)) return null;
+		if (!dom || /^\s*(>|!\[)/.test(line.text)) return null;
 		const shown = dom.textContent!.replace(/\u200b/g, '');
 		// a list's mark and a box are drawn in their place
 		const words = (t: string) => t.replace(/^\s*(?:[-*+]|\d+[.)])\s+(?:\[[ xX]\]\s?)?/, '').trim();
@@ -134,11 +132,10 @@ const PIECES = ['word', ' ', ' ', 'è', '$', '$$', '$x$', '$5 ', '/', '/h', ' /t
 const KEYS = ['Enter', 'Enter', 'Enter', 'Backspace', 'Backspace', 'Delete', 'Tab', 'Shift+Tab', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End', 'Escape', 'Shift+ArrowLeft', 'Shift+ArrowUp', 'Control+b', 'Control+i', 'Control+z', 'Control+y', 'Control+Home', 'Control+End', 'Control+Backspace'];
 
 for (const seed of [1, 2, 3, 4, 5, 6]) {
-	const markdown = seed % 3 === 0;
-	test(`keys at random, ${markdown ? 'Markdown' : 'Live'}, seed ${seed}`, async ({ page, browserName }) => {
+	test(`keys at random, seed ${seed}`, async ({ page, browserName }) => {
 		test.skip(browserName !== 'chromium' && !!process.env.CI, 'long: in CI, chance is asked of Chromium alone');
 		const errors = watchErrors(page);
-		await open(page, markdown);
+		await open(page);
 		await clear(page);
 		const pick = chance(seed);
 		const done: string[] = [];
@@ -149,7 +146,7 @@ for (const seed of [1, 2, 3, 4, 5, 6]) {
 			if (piece) await page.keyboard.type(what);
 			else {
 				// Enter on "/" picks a block, but a picture, a task or a date would leave the text: those are tested apart
-				if ((what === 'Enter' || what === 'Tab') && (await page.locator('.cm-slash [aria-selected]').filter({ hasText: /Picture|task/ }).count()) > 0) await page.keyboard.press('Escape');
+				if ((what === 'Enter' || what === 'Tab') && (await page.locator('.cm-slash [aria-selected]').filter({ hasText: /Picture|Task/ }).count()) > 0) await page.keyboard.press('Escape');
 				await page.keyboard.press(what);
 			}
 			if (errors.length > 0) break;
@@ -158,7 +155,7 @@ for (const seed of [1, 2, 3, 4, 5, 6]) {
 				if (await page.locator('dialog[open]').count()) await page.keyboard.press('Escape');
 				await page.locator('.cm-content').focus();
 			}
-			if (!markdown && i % 5 === 0) await expect.poll(() => asleep(page), { message: done.slice(-6).join(' · '), timeout: 2000 }).toBeNull();
+			if (i % 5 === 0) await expect.poll(() => asleep(page), { message: done.slice(-6).join(' · '), timeout: 2000 }).toBeNull();
 		}
 		expect(errors, `after ${done.slice(-12).join(' · ')}`).toEqual([]);
 		const shown = await text(page);
@@ -172,7 +169,7 @@ for (const seed of [1, 2, 3, 4, 5, 6]) {
 
 	test(`all of it goes by Ctrl Z and comes back by Ctrl Y, seed ${seed}`, async ({ page, browserName }) => {
 		test.skip(browserName !== 'chromium' && !!process.env.CI, 'long: in CI, chance is asked of Chromium alone');
-		await open(page, markdown);
+		await open(page);
 		await clear(page);
 		const pick = chance(seed * 1000);
 		for (let i = 0; i < 120; i++) await page.keyboard.type(PIECES[pick(PIECES.length)] + (pick(4) === 0 ? '\n' : ''));
@@ -190,7 +187,7 @@ for (const seed of [1, 2, 3, 4, 5, 6]) {
 
 /** Where the text can be clicked: in the scroller, over what floats at its foot. */
 async function area(page: Page) {
-	const box = (await page.locator('.write').boundingBox())!;
+	const box = (await page.locator('.note-page [data-scroller]').boundingBox())!;
 	const content = (await page.locator('.cm-content').boundingBox())!;
 	return { left: content.x, right: content.x + content.width, top: box.y + 4, bottom: box.y + box.height - 110 };
 }
@@ -199,11 +196,10 @@ const MOUSE_NOTE = '# Title\n\nSome words with $x^2$, **bold** and `code` to cli
 
 // MOUSE_SEEDS=21,22… looks further
 for (const seed of (process.env.MOUSE_SEEDS ?? '11,12,13,14,15,16').split(',').map(Number)) {
-	const markdown = seed % 3 === 0;
-	test(`the mouse and the keys at random, ${markdown ? 'Markdown' : 'Live'}, seed ${seed}`, async ({ page, browserName }) => {
+	test(`the mouse and the keys at random, seed ${seed}`, async ({ page, browserName }) => {
 		test.skip(browserName !== 'chromium' && !!process.env.CI, 'long: in CI, chance is asked of Chromium alone');
 		const errors = watchErrors(page);
-		await open(page, markdown);
+		await open(page);
 		await clear(page);
 		await page.locator('.cm-content').evaluate((el, words) => {
 			const view = (el as any).cmTile.root.view;
@@ -277,7 +273,7 @@ for (const seed of (process.env.MOUSE_SEEDS ?? '11,12,13,14,15,16').split(',').m
 			if (!(await page.evaluate(() => !!document.activeElement?.closest('.cm-content')))) await page.locator('.cm-content').focus({ timeout: 4000 }).catch((e) => {
 				throw new Error(`the note went: ${done.slice(-8).join(' · ')}\n${page.url()}\n${e}`);
 			});
-			if (!markdown) await expect.poll(() => asleep(page), { message: done.slice(-6).join(' · '), timeout: 2000 }).toBeNull();
+			await expect.poll(() => asleep(page), { message: done.slice(-6).join(' · '), timeout: 2000 }).toBeNull();
 			// a link clicked, a page left: the note stays
 			expect(page.url(), done.slice(-4).join(' · ')).toContain('/note/');
 		}
@@ -293,7 +289,7 @@ for (const seed of (process.env.MOUSE_SEEDS ?? '11,12,13,14,15,16').split(',').m
 
 test('a click puts the cursor where it is, also past a line’s end and in the room under the note', async ({ page }) => {
 	const errors = watchErrors(page);
-	await open(page, false);
+	await open(page);
 	await clear(page);
 	await page.keyboard.type('First line\nSecond $x$ line\nThe last');
 	const at = page.locator('.cm-line');
@@ -312,25 +308,25 @@ test('a click puts the cursor where it is, also past a line’s end and in the r
 	await page.mouse.click(first.x + 2, first.y + first.height / 2);
 	await expect(page.locator('.cm-slash')).toHaveCount(0);
 	expect(await text(page)).toBe('First line!\nSecond $x$ line\nThe last. /');
-	// words picked by a double click, put in a formula
+	// words picked by a double click, made code
 	await page.mouse.dblclick(first.x + 10, first.y + first.height / 2);
-	await page.keyboard.type('$');
-	expect(await text(page)).toBe('$First$ line!\nSecond $x$ line\nThe last. /');
+	await page.keyboard.type('`');
+	expect(await text(page)).toBe('`First` line!\nSecond $x$ line\nThe last. /');
 	expect(errors).toEqual([]);
 });
 
-test('Live shows the marks of the paragraph written or selected, whatever the mouse did before', async ({ page }) => {
+test('the marks shown are those of the paragraph written or selected, whatever the mouse did before', async ({ page }) => {
 	const errors = watchErrors(page);
-	await open(page, false);
+	await open(page);
 	await clear(page);
-	await page.keyboard.type('One **bold** word\n\nTwo *leaning* words\n\nThree ==marked== words');
+	await page.keyboard.type('One **bold** word\n\nTwo *leaning* words\n\nThree _marked_ words');
 	const line = (i: number) => page.locator('.cm-line').nth(i);
 	const shown = async (one: string, two: string, three: string) => {
 		await expect.soft(line(0)).toHaveText(one);
 		await expect.soft(line(2)).toHaveText(two);
 		await expect.soft(line(4)).toHaveText(three);
 	};
-	await shown('One bold word', 'Two leaning words', 'Three ==marked== words');
+	await shown('One bold word', 'Two leaning words', 'Three _marked_ words');
 	const box = async (i: number) => {
 		const b = (await line(i).boundingBox())!;
 		return { x: b.x, y: b.y + b.height / 2 };
@@ -340,7 +336,7 @@ test('Live shows the marks of the paragraph written or selected, whatever the mo
 	await page.mouse.move(one.x + 2, one.y);
 	await page.mouse.down();
 	await page.mouse.move(one.x + 60, one.y, { steps: 5 });
-	await shown('One bold word', 'Two leaning words', 'Three ==marked== words');
+	await shown('One bold word', 'Two leaning words', 'Three _marked_ words');
 	await page.mouse.up();
 	await shown('One **bold** word', 'Two leaning words', 'Three marked words');
 	// the whole of one
@@ -361,13 +357,6 @@ test('Live shows the marks of the paragraph written or selected, whatever the mo
 	await expect.soft(line(0)).toHaveText('One **bold** word');
 	await page.keyboard.press('Control+End');
 	await expect(line(0)).toHaveText('One bold word');
-	await expect(line(4)).toContainText('==marked==');
-	// from Markdown to Live, writing
-	await markdownMode(page);
-	await page.getByRole('button', { name: 'More', exact: true }).click();
-	await page.getByRole('menuitemradio', { name: /^Live/ }).click();
-	await expect(page.locator('.cm-content')).toBeFocused();
-	await expect(line(0)).toHaveText('One bold word');
-	await expect(line(4)).toContainText('==marked==');
+	await expect(line(4)).toContainText('_marked_');
 	expect(errors).toEqual([]);
 });

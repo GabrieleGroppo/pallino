@@ -54,14 +54,3 @@ export function personInitials(name: string): string {
 export function personKey(name: string): string {
 	return name.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
 }
-
-/**
- * Until database v11 a task kept a code for who it was for: "G" for you, "L" and "M" for the two people the app
- * had built in. They read back as you and as their names; any other value is a name already.
- */
-export function legacyWho(code: string): string {
-	if (code === 'G') return 'me';
-	if (code === 'L') return 'Luca';
-	if (code === 'M') return 'Marta';
-	return code;
-}

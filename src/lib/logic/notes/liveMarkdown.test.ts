@@ -1,17 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { blockLines, blockEmbed, keepsBlocks, liveBlocks, liveLine, tableOf } from './liveMarkdown';
+import { blockLines, keepsBlocks, liveBlocks, liveLine } from './liveMarkdown';
 import { noteReferences } from './markdownBlocks';
 
 /** The parts of [l] its marks are: what Live puts out of sight. */
 const marksOf = (l: string) => liveLine(l).marks.map(([a, b]) => l.slice(a, b));
-
-/** [text]'s block [i] as an embed. */
-function embed(text: string, i = 0) {
-	const lines = text.split('\n');
-	const starts = [0];
-	for (const l of lines) starts.push(starts[starts.length - 1] + l.length + 1);
-	return blockEmbed(text, liveBlocks(lines)[i], (n) => starts[n], (n) => starts[n] + lines[n].length);
-}
 
 describe('Live: a line as it looks (LiveMarkdownTest)', () => {
 	it('puts a heading’s marks out of sight, its closing ones too', () => {
@@ -21,12 +13,11 @@ describe('Live: a line as it looks (LiveMarkdownTest)', () => {
 	});
 
 	it('styles the words between marks, inside one another', () => {
-		const l = liveLine('a **bold *and* italic** ==hi==');
-		expect(marksOf('a **bold *and* italic** ==hi==')).toEqual(['**', '**', '*', '*', '==', '==']);
+		const l = liveLine('a **bold *and* italic** _hi_');
+		expect(marksOf('a **bold *and* italic** _hi_')).toEqual(['**', '**', '*', '*', '_', '_']);
 		const looks = l.spans.map((s) => s.look);
 		expect(looks).toContain('bold');
 		expect(looks).toContain('italic');
-		expect(looks).toContain('highlight');
 	});
 
 	it('keeps a link’s words, its address out of sight', () => {
@@ -41,16 +32,16 @@ describe('Live: a line as it looks (LiveMarkdownTest)', () => {
 		expect(liveLine('  - [ ] open').todo).toEqual({ at: 2, done: false });
 		expect(liveLine('- item').bullet).toBe(0);
 		expect(liveLine('> > deep').quotes).toEqual([0, 2]);
-		// in a quote they are words, with their styles; in a callout they are what they are
+		// in a quote they are words, with their styles
 		for (const words of ['- item', '# title', '- [ ] to do']) expect(liveLine(`> ${words}`)).toMatchObject({ look: 'quote', bullet: null, todo: null, marks: [] });
 		expect(liveLine('> a **b**').spans.map((s) => s.look)).toContain('bold');
-		expect(liveLine('> - item', undefined, 0, true).bullet).toBe(2);
-		expect(liveLine('> > - item', undefined, 0, true).bullet).toBeNull();
 	});
 
-	it('finds a formula in a line, and leaves a price alone', () => {
-		expect(liveLine('area $\\pi r^2$ here').formulas).toEqual([{ from: 5, to: 14, latex: '\\pi r^2' }]);
-		expect(liveLine('it costs $5 and $6').formulas).toEqual([]);
+	it('leaves what other apps write as it is written', () => {
+		for (const l of ['area $\\pi r^2$ here', '==marked== and ~~gone~~', '| a | b |', '| --- | :-: |', '$$', 'a) first', 'text[^1]'])
+			expect(liveLine(l), l).toMatchObject({ look: null, marks: [], spans: [], bullet: null, todo: null, quotes: [] });
+		// a callout is a quote, with the words of its first line
+		expect(liveLine('> [!TIP] Bring water')).toMatchObject({ look: 'quote', quotes: [0], marks: [] });
 	});
 
 	it('puts a rule out of sight, and makes a link definition faint', () => {
@@ -60,32 +51,20 @@ describe('Live: a line as it looks (LiveMarkdownTest)', () => {
 });
 
 describe('Live: the parts drawn whole', () => {
-	it('finds code blocks, diagrams, formulas and tables, and one being written', () => {
+	it('finds the code blocks, whatever their language, and one being written', () => {
 		const text = ['```js', 'x()', '```', '| a | b |', '| - | - |', '| 1 | 2 |', '$$', 'x', '$$', '```mermaid', 'graph TD', '```', '```', 'open'].join('\n');
-		expect(liveBlocks(text.split('\n')).map((b) => [b.kind, b.from, b.to, b.closed])).toEqual([
-			['code', 0, 2, true],
-			['table', 3, 5, true],
-			['math', 6, 8, true],
-			['diagram', 9, 11, true],
-			['code', 12, 13, false]
+		expect(liveBlocks(text.split('\n')).map((b) => [b.info, b.from, b.to, b.closed])).toEqual([
+			['js', 0, 2, true],
+			['mermaid', 9, 11, true],
+			['', 12, 13, false]
 		]);
-	});
-
-	it('says what a block holds, and its language', () => {
-		const text = 'before\n```js\nx()\n```\nafter';
-		const e = embed(text);
-		expect(e).toMatchObject({ kind: 'code', source: 'x()', info: 'js' });
-	});
-
-	it('reads a table and how its columns line up', () => {
-		expect(tableOf('| a | b |\n| :-: | --: |\n| x | y |')).toEqual({ header: ['a', 'b'], aligns: ['Center', 'End'], rows: [['x', 'y']] });
 	});
 });
 
 describe('the lines of blocks', () => {
-	it('are those of code, tables, formulas, pictures and rules', () => {
+	it('are those of code, pictures and rules', () => {
 		const lines = ['words', '```', 'x', '```', '- item', '| a | b |', '| --- | --- |', '', '$$', 'x', '$$', '---', `![](img/${'a'.repeat(64)}.webp)`, '> quote'];
-		expect([...blockLines(lines)].sort((a, b) => a - b)).toEqual([1, 2, 3, 5, 6, 8, 9, 10, 11, 12]);
+		expect([...blockLines(lines)].sort((a, b) => a - b)).toEqual([1, 2, 3, 11, 12]);
 	});
 });
 
@@ -103,8 +82,7 @@ describe('a key that leaves the blocks as they are', () => {
 			const before = lines[n];
 			const from = random(before.length + 1);
 			const after = before.slice(0, from) + (random(3) === 0 ? '' : KEYS[random(KEYS.length)]) + before.slice(Math.min(before.length, from + random(3)));
-			const table = blocks.find((b) => b.from <= n && n <= b.to);
-			if (!keepsBlocks(before, after, table?.kind === 'table' && n > table.from + 1)) continue;
+			if (!keepsBlocks(before, after)) continue;
 			if (before !== after) kept++;
 			const next = lines.map((l, i) => (i === n ? after : l));
 			const where = `${JSON.stringify(lines)}, line ${n} to ${JSON.stringify(after)}`;

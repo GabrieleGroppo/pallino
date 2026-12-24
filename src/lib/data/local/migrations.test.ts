@@ -89,6 +89,11 @@ describe('migrations', () => {
 			{ id: 't1', note_id: 'n1', parent_id: null }
 		]);
 		expect(rows(db, 'SELECT note_id, tag FROM note_tags')).toEqual([{ note_id: 'n1', tag: 'idee' }]);
+		// a list is a note since 17
+		expect(rows(db, 'SELECT id, type FROM notes ORDER BY id')).toEqual([
+			{ id: 'n1', type: 'note' },
+			{ id: 'n2', type: 'note' }
+		]);
 		// migrated quietly: nothing of it is a change to send (rows without bookkeeping go as of unknown age)
 		expect(rows(db, 'SELECT * FROM note_sync')).toEqual([]);
 	});

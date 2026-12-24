@@ -31,9 +31,10 @@ import {
 	type RemoteSpace,
 	type RemoteSpaces,
 	type RemoteTask,
+	type SpaceLook,
 	type SyncDelta
 } from '../SyncExchange';
-import { ACCOUNT, CURSOR, EPOCH, INITIALIZED, KINDS, PICTURES, PROJECT_ICONS, SPACE_CONFLICTS, SYNC_META } from './syncKeys';
+import { ACCOUNT, CURSOR, EPOCH, INITIALIZED, KINDS, LOOKS, PICTURES, PROJECT_ICONS, SPACE_CONFLICTS, SPACE_LOOKS, SYNC_META } from './syncKeys';
 
 /*
  * What this browser keeps of the sync with Pallino Cloud, in Room's tables, and the account's answers applied with the
@@ -108,6 +109,15 @@ export interface SharedSpace {
 	membershipId: string | null;
 	owner: string | null;
 	members: { id: string; name: string; role: string }[];
+	/** Another account's, that this one can still give a colour and shape of its own (setLook). */
+	ownLook: boolean;
+}
+
+/** A look chosen here, as [LOOKS] keeps it. */
+interface KeptLook {
+	palette: number;
+	at: string;
+	pending: boolean;
 }
 
 const uuid = () => crypto.randomUUID();
@@ -256,13 +266,15 @@ export class SqliteSyncStore {
 
 	/** How the account shares each space here, as it last said. */
 	sharing(): SharedSpace[] {
+		const looks = this.meta(SPACE_LOOKS) === '1';
 		return this.all<SpaceSyncRow>('SELECT * FROM space_sync WHERE remote_id IS NOT NULL AND deleted_at IS NULL').map((r) => ({
 			spaceId: r.space_id,
 			remoteId: r.remote_id!,
 			role: r.role === 'member' ? 'member' : 'owner',
 			membershipId: r.membership_id,
 			owner: r.owner,
-			members: readMembers(r.members).filter((m) => m.role !== LEFT)
+			members: readMembers(r.members).filter((m) => m.role !== LEFT),
+			ownLook: looks && r.role === 'member'
 		}));
 	}
 
@@ -276,6 +288,7 @@ export class SqliteSyncStore {
 		for (const k of [CURSOR, INITIALIZED, EPOCH, PICTURES]) this.setMeta(k, null);
 		this.run('UPDATE project_sync SET base_revision = 0, pending = 1 WHERE remote_id IS NOT NULL');
 		this.run('UPDATE space_sync SET pending = 1 WHERE remote_id IS NOT NULL');
+		this.keepLooks(new Map([...this.looks()].map(([id, l]) => [id, { ...l, pending: true }])));
 		this.run('UPDATE note_sync SET base_revision = 0, text_base_revision = 0, pending = 1, text_pending = deleted_at IS NULL');
 		this.run('UPDATE task_sync SET base_revision = 0, pending = 1');
 		this.run('DELETE FROM blob_sync');
@@ -285,9 +298,14 @@ export class SqliteSyncStore {
 	 * The contents kept in step from now on. One not kept before was skipped by the pages already applied: the cursor
 	 * goes back to the start, so that the next sync brings it whole. [projectIcons]: whether the server keeps a
 	 * project's icon; it changes which edits here are sent (an icon alone), not the cursor, and the projects already
-	 * there don't go again for it: each takes its icon the next time it changes.
+	 * there don't go again for it: each takes its icon the next time it changes. [spaceLooks]: whether a member may give
+	 * a space a look of their own there; one chosen that never went goes now.
 	 */
-	startKinds(kinds: string[], projectIcons = false) {
+	startKinds(kinds: string[], projectIcons = false, spaceLooks = false) {
+		if (spaceLooks !== (this.meta(SPACE_LOOKS) === '1')) {
+			this.setMeta(SPACE_LOOKS, spaceLooks ? '1' : null);
+			this.sendLooks();
+		}
 		if (projectIcons !== (this.meta(PROJECT_ICONS) === '1')) this.setMeta(PROJECT_ICONS, projectIcons ? '1' : null);
 		const known = new Set((this.meta(KINDS) ?? 'project').split(',').filter((k) => k !== ''));
 		const wanted = new Set(kinds);
@@ -342,6 +360,7 @@ export class SqliteSyncStore {
 	readSpaces(): LocalSpaces {
 		const rows = new Map(this.spaceRows().map((r) => [r.space_id, r]));
 		const spaces = this.spacesHere();
+		const looks = this.meta(SPACE_LOOKS) === '1' ? this.looks() : new Map<string, KeptLook>();
 		const busy = new Set(
 			this.arrays('SELECT space_id FROM tasks UNION SELECT space_id FROM notes UNION SELECT space_id FROM projects').map((r) => String(r[0]))
 		);
@@ -350,6 +369,7 @@ export class SqliteSyncStore {
 			account: this.account(),
 			spaces: spaces.map((s) => {
 				const row = rows.get(s.id);
+				const look = row?.role === 'member' ? looks.get(s.id) : undefined;
 				return {
 					id: s.id,
 					name: s.name,
@@ -359,7 +379,8 @@ export class SqliteSyncStore {
 					// a space from before the sync: when it last changed isn't known, so the account's change wins
 					updatedAt: row?.updated_at ?? EPOCH_ISO,
 					empty: !busy.has(s.id) && s.people.length === 0 && s.prompt.trim() === '',
-					pending: row ? row.pending === 1 : true
+					pending: row ? row.pending === 1 : true,
+					...(look?.pending ? { look: { palette: look.palette, updatedAt: look.at } } : {})
 				};
 			}),
 			deleted: [...rows.values()]
@@ -452,6 +473,7 @@ export class SqliteSyncStore {
 		written.filter((w) => w.remote == null).forEach(upsert);
 		written.filter((w) => w.remote != null).forEach(upsert);
 		this.rememberSharing(remote);
+		this.applyLooks(sent, remote);
 		// the others in a shared space are people of it, to give its tasks to
 		const people = new Map<string, string[]>();
 		for (const row of this.spaceRows()) {
@@ -465,6 +487,56 @@ export class SqliteSyncStore {
 		}
 		this.knowPeople(people);
 		this.rememberConflicts(takes);
+	}
+
+	private looks(): Map<string, KeptLook> {
+		const kept = parseRaw(this.meta(LOOKS)) ?? {};
+		return new Map(
+			Object.entries(kept).flatMap(([id, l]) => {
+				const v = l as Partial<KeptLook> | null;
+				return typeof v?.palette === 'number' && typeof v.at === 'string' ? [[id, { palette: v.palette, at: v.at, pending: !!v.pending }]] : [];
+			})
+		);
+	}
+
+	private keepLooks(looks: Map<string, KeptLook>) {
+		const value = looks.size > 0 ? JSON.stringify(Object.fromEntries(looks)) : null;
+		if (value !== this.meta(LOOKS)) this.setMeta(LOOKS, value);
+	}
+
+	/** The spaces whose look still has to go are to send, where the account's server takes looks. */
+	private sendLooks() {
+		if (this.meta(SPACE_LOOKS) !== '1') return;
+		for (const [id, l] of this.looks()) if (l.pending) this.run("UPDATE space_sync SET pending = 1 WHERE space_id = ? AND role = 'member' AND deleted_at IS NULL", [id]);
+	}
+
+	/**
+	 * The looks this account gave to the spaces others share with it, after an answer: the account's stands, but for one
+	 * chosen here while the answer travelled, that is newer: it stays seen, and goes next. Out of a space, its look goes
+	 * too, as it does on the account.
+	 */
+	private applyLooks(sent: LocalSpaces, remote: RemoteSpaces) {
+		const looks = this.looks();
+		if (looks.size === 0 && remote.spaces.every((r) => r.look == null)) return;
+		const went = new Map<string, SpaceLook>(sent.spaces.flatMap((s) => (s.look ? [[s.id, s.look]] : [])));
+		const theirs = new Map(remote.spaces.map((r) => [r.id, r]));
+		const next = new Map<string, KeptLook>();
+		for (const row of this.spaceRows()) {
+			if (row.deleted_at != null || row.role !== 'member') continue;
+			const here = looks.get(row.space_id);
+			const r = row.remote_id == null ? undefined : theirs.get(row.remote_id);
+			// not in this answer, or from a server without looks: what is known stays
+			if (!r || r.look === undefined) {
+				if (here) next.set(row.space_id, here);
+				continue;
+			}
+			const answered = went.get(row.space_id)?.updatedAt === here?.at;
+			if (here?.pending && !answered && !(r.look && micros(r.look.updatedAt) >= micros(here.at))) next.set(row.space_id, here);
+			else if (r.look) next.set(row.space_id, { palette: r.look.palette, at: r.look.updatedAt, pending: false });
+		}
+		this.keepLooks(next);
+		for (const [id, l] of next) if (l.pending) this.run('UPDATE spaces SET palette = ? WHERE id = ? AND palette <> ?', [l.palette, id, l.palette]);
+		this.sendLooks();
 	}
 
 	/** Role, membership, owner and members of each space, as the account said; written only where it changed. */
@@ -718,9 +790,8 @@ export class SqliteSyncStore {
 			const [n] = this.notesWhere('n.id = ?', [id]);
 			if (!n) continue;
 			const linked = this.arrays('SELECT id FROM tasks WHERE note_id = ?', [id]).map((r) => String(r[0]) as TaskId);
-			const what = n.type === 'template' ? 'Template' : 'Note';
 			this.toTrash({
-				label: `${what} “${n.title.trim() || 'Untitled'}”`,
+				label: `Note “${n.title.trim() || 'Untitled'}”`,
 				tasks: [],
 				taskIndex: 0,
 				notes: [n],

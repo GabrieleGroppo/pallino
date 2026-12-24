@@ -1,10 +1,13 @@
+import { mapped, type Flow } from '$lib/data/Flow';
 import { newSpaceId, type SpaceId } from '$lib/data/ids';
 import type { LocalStore } from '$lib/data/local/LocalStore';
 import { taskHints } from '$lib/data/local/LocalStore';
 import { deleteNote, deleteTask } from '$lib/data/local/codecs';
 import type { Statement } from '$lib/data/local/protocol';
-import { MAX_SPACES, freeSpaceName, personKey, sameSpaceName, type Person, type Space } from '../Space';
+import { LOOKS, SPACE_LOOKS } from '$lib/data/sync/local/syncKeys';
+import { MAX_SPACES, PALETTE_COUNT, freeSpaceName, personKey, sameSpaceName, type Person, type Space } from '../Space';
 import { sameProjectName } from '$lib/data/projects/Project';
+import { availablePalette, withDistinctPalettes } from '../spacePalettes';
 import type { AddSpaceResult, SpaceRepository } from '../SpaceRepository';
 
 /** The most people a space can have, as on the phone. */
@@ -24,16 +27,21 @@ export function spaceStatements(s: Space, position: number): Statement[] {
 }
 
 export class SqliteSpaceRepository implements SpaceRepository {
-	constructor(private readonly store: LocalStore) {}
+	private readonly spaces: Flow<Space[]>;
+
+	constructor(private readonly store: LocalStore) {
+		// no two look the same here, whatever colours a backup or a shared space brings: what is saved stays as it is
+		this.spaces = mapped(store.spaces, withDistinctPalettes);
+	}
 
 	observeSpaces() {
-		return this.store.spaces;
+		return this.spaces;
 	}
 
 	async add(name: string, palette: number): Promise<AddSpaceResult> {
 		const spaces = await this.store.spaces.current();
 		if (spaces.length >= MAX_SPACES) return { kind: 'tooMany' };
-		const space: Space = { id: newSpaceId(), name: freeSpaceName(name.trim() || 'New space', spaces.map((s) => s.name)), palette, prompt: '', people: [] };
+		const space: Space = { id: newSpaceId(), name: freeSpaceName(name.trim() || 'New space', spaces.map((s) => s.name)), palette: availablePalette(spaces, palette), prompt: '', people: [] };
 		await this.store.write(spaceStatements(space, spaces.length));
 		// The caller can open the returned id immediately, including from the existing Spaces page.
 		await this.store.spaces.current();
@@ -50,13 +58,35 @@ export class SqliteSpaceRepository implements SpaceRepository {
 	}
 
 	async update(space: Space): Promise<boolean> {
-		const before = (await this.store.spaces.current()).find((s) => s.id === space.id);
-		const metadata = before && (before.name !== space.name || before.palette !== space.palette || before.prompt !== space.prompt);
-		if (metadata && (await this.sharedWithYou(space.id))) return false;
 		const spaces = await this.store.spaces.current();
 		const i = spaces.findIndex((s) => s.id === space.id);
 		if (i < 0 || space.name.trim() === '' || spaces.some((s) => s.id !== space.id && sameSpaceName(s.name, space.name))) return false;
-		await this.store.write(spaceStatements({ ...space, name: space.name.trim() }, i));
+		// a colour drawn here only because another space has the same isn't a choice, nor is one another space is drawn in
+		const shown = withDistinctPalettes(spaces);
+		const chosen = space.palette >= 0 && space.palette < PALETTE_COUNT && space.palette !== shown[i].palette && !shown.some((s) => s.palette === space.palette);
+		const next: Space = { ...space, name: space.name.trim(), palette: chosen ? space.palette : spaces[i].palette };
+		const metadata = spaces[i].name !== next.name || spaces[i].palette !== next.palette || spaces[i].prompt !== next.prompt;
+		if (metadata && (await this.sharedWithYou(space.id))) return false;
+		await this.store.write(spaceStatements(next, i));
+		return true;
+	}
+
+	async setLook(id: SpaceId, palette: number): Promise<boolean> {
+		const spaces = await this.store.spaces.current();
+		const taken = withDistinctPalettes(spaces).some((s) => s.id !== id && s.palette === palette);
+		if (!spaces.some((s) => s.id === id) || taken || !(palette >= 0 && palette < PALETTE_COUNT) || !(await this.sharedWithYou(id))) return false;
+		const { rows } = await this.store.db.query('SELECT 1 FROM meta WHERE key = ? AND value = ?', [SPACE_LOOKS, '1']);
+		if (rows.length === 0) return false;
+		// the change of the space's row marks it to go (syncMarks.ts), with the look kept beside it
+		await this.store.write([
+			{ sql: 'UPDATE spaces SET palette = ? WHERE id = ?', bind: [palette, id] },
+			{ sql: 'UPDATE space_sync SET pending = 1 WHERE space_id = ?', bind: [id] },
+			{
+				sql: `INSERT INTO meta (key, value) VALUES (?1, json_object(?2, json(?3)))
+				 ON CONFLICT(key) DO UPDATE SET value = json_set(value, '$."' || ?2 || '"', json(?3))`,
+				bind: [LOOKS, id, JSON.stringify({ palette, at: new Date().toISOString(), pending: true })]
+			}
+		]);
 		return true;
 	}
 

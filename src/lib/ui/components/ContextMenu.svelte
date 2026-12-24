@@ -33,7 +33,7 @@
 	/**
 	 * What a right click [e] in a list was on: the element matching [selector] (a row, a card) and where its menu goes.
 	 * null when the browser's own menu is the one, with Shift or on words selected there (to copy them), and on a phone,
-	 * where a long press is a right click: there the menu is opened by longPress (longPress.ts).
+	 * where a long press is a right click: a task is opened there with a tap, and has everything on its page.
 	 */
 	export function menuTarget(e: MouseEvent, selector: string): { el: HTMLElement; x: number; y: number } | null {
 		if (phone.current || e.shiftKey) return null;
@@ -51,6 +51,7 @@
 <script lang="ts">
 	import { tick } from 'svelte';
 	import Icon from './Icon.svelte';
+	import { topDialog } from './topDialog.svelte';
 
 	/**
 	 * The menu of a right click: from the pointer, the other way where the window ends; it has the keyboard (arrows, Esc)
@@ -69,6 +70,9 @@
 
 	function place(el: HTMLElement, at: { x: number; y: number }) {
 		const before = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+		// asked for in a dialog, it is over it: out of it, it could be neither seen nor clicked
+		const dialog = topDialog.current;
+		if (dialog && !dialog.contains(el)) dialog.append(el.parentElement!);
 		/** Where it opened upwards from: a group opened then makes it grow up, not past the pointer. */
 		let bottom: number | null = null;
 		const put = ({ x, y }: { x: number; y: number }) => {
@@ -181,53 +185,58 @@
 <svelte:window onresize={() => menu && onclose()} onblur={() => menu && onclose()} />
 
 {#if menu}
-	<!-- a click outside closes it, and does nothing to what is under it -->
-	<button type="button" class="cover" aria-label="Close" tabindex="-1" onclick={onclose} oncontextmenu={again} onwheel={onclose}></button>
-	<div bind:this={box} class="menu" role="menu" tabindex="-1" aria-label={menu.label} style={menu.style} use:place={{ x: menu.x, y: menu.y }} {onkeydown}>
-		{#each menu.items as item, i (i)}
-			{#if item.kind === 'rule'}
-				<div class="rule" role="separator"></div>
-			{:else if item.kind === 'chips'}
-				<div class="chips" role="group" aria-label={item.label} data-row>
-					<span class="caption" aria-hidden="true">{item.label}</span>
-					<span class="options">
-						{#each item.options as o (o.label)}
-							<button type="button" role="menuitemradio" aria-checked={o.on} class:on={o.on} class:icon={o.icon} title={o.title} aria-label={o.icon || o.short ? o.label : undefined} onclick={() => pick(o.onclick)}
-								>{#if o.icon}<Icon name={o.icon} size={16} />{:else}{o.short ?? o.label}{/if}</button
-							>
-						{/each}
-					</span>
-				</div>
-			{:else if item.kind === 'group'}
-				{@const open = opened === item.label}
-				{@const now = item.options.find((o) => o.on)}
-				<button type="button" role="menuitem" aria-expanded={open} class="command" class:open data-row data-group={item.label} onclick={() => (opened = open ? null : item.label)}>
-					<Icon name={item.icon} size={18} /><span class="label">{item.label}</span>
-					{#if now && !open}<span class="now">{now.label}</span>{/if}
-					<span class="chev"><Icon name="chevronDown" size={16} /></span>
-				</button>
-				{#if open}
-					<div class="sub" role="group" aria-label={item.label} data-of={item.label}>
-						{#each item.options as o (o.label)}
-							<button type="button" role="menuitemradio" aria-checked={o.on} class:on={o.on} data-row onclick={() => pick(o.onclick)}>
-								<span class="badge" class:nobody={!o.badge}>{o.badge ?? ''}</span><span class="label">{o.label}</span>
-								{#if o.on}<span class="tick"><Icon name="check" size={16} /></span>{/if}
-							</button>
-						{/each}
+	<div class="layer">
+		<!-- a click outside closes it, and does nothing to what is under it -->
+		<button type="button" class="cover" aria-label="Close" tabindex="-1" onclick={onclose} oncontextmenu={again} onwheel={onclose}></button>
+		<div bind:this={box} class="menu" role="menu" tabindex="-1" aria-label={menu.label} style={menu.style} use:place={{ x: menu.x, y: menu.y }} {onkeydown}>
+			{#each menu.items as item, i (i)}
+				{#if item.kind === 'rule'}
+					<div class="rule" role="separator"></div>
+				{:else if item.kind === 'chips'}
+					<div class="chips" role="group" aria-label={item.label} data-row>
+						<span class="caption" aria-hidden="true">{item.label}</span>
+						<span class="options">
+							{#each item.options as o (o.label)}
+								<button type="button" role="menuitemradio" aria-checked={o.on} class:on={o.on} class:icon={o.icon} title={o.title} aria-label={o.icon || o.short ? o.label : undefined} onclick={() => pick(o.onclick)}
+									>{#if o.icon}<Icon name={o.icon} size={16} />{:else}{o.short ?? o.label}{/if}</button
+								>
+							{/each}
+						</span>
 					</div>
+				{:else if item.kind === 'group'}
+					{@const open = opened === item.label}
+					{@const now = item.options.find((o) => o.on)}
+					<button type="button" role="menuitem" aria-expanded={open} class="command" class:open data-row data-group={item.label} onclick={() => (opened = open ? null : item.label)}>
+						<Icon name={item.icon} size={18} /><span class="label">{item.label}</span>
+						{#if now && !open}<span class="now">{now.label}</span>{/if}
+						<span class="chev"><Icon name="chevronDown" size={16} /></span>
+					</button>
+					{#if open}
+						<div class="sub" role="group" aria-label={item.label} data-of={item.label}>
+							{#each item.options as o (o.label)}
+								<button type="button" role="menuitemradio" aria-checked={o.on} class:on={o.on} data-row onclick={() => pick(o.onclick)}>
+									<span class="badge" class:nobody={!o.badge}>{o.badge ?? ''}</span><span class="label">{o.label}</span>
+									{#if o.on}<span class="tick"><Icon name="check" size={16} /></span>{/if}
+								</button>
+							{/each}
+						</div>
+					{/if}
+				{:else}
+					<button type="button" role={item.checked == null ? 'menuitem' : 'menuitemcheckbox'} aria-checked={item.checked} class="command" class:danger={item.danger} data-row onclick={() => pick(item.onclick)}>
+						<Icon name={item.icon} size={18} /><span class="label">{item.label}</span>
+						{#if item.checked}<span class="tick"><Icon name="check" size={16} /></span>{/if}
+						{#if item.hint}<span class="kbd">{item.hint}</span>{/if}
+					</button>
 				{/if}
-			{:else}
-				<button type="button" role={item.checked == null ? 'menuitem' : 'menuitemcheckbox'} aria-checked={item.checked} class="command" class:danger={item.danger} data-row onclick={() => pick(item.onclick)}>
-					<Icon name={item.icon} size={18} /><span class="label">{item.label}</span>
-					{#if item.checked}<span class="tick"><Icon name="check" size={16} /></span>{/if}
-					{#if item.hint}<span class="kbd">{item.hint}</span>{/if}
-				</button>
-			{/if}
-		{/each}
+			{/each}
+		</div>
 	</div>
 {/if}
 
 <style>
+	.layer {
+		display: contents;
+	}
 	.cover {
 		position: fixed;
 		inset: 0;

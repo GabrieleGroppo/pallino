@@ -27,9 +27,27 @@ export const PALETTE_NAMES = ['Blue', 'Orange', 'Magenta', 'Green', 'Purple', 'T
 /** The neutral tones, for "all spaces". */
 export const NEUTRAL: Palette = PALETTES[7];
 
+const hex = (channels: number[]) => `#${channels.map((c) => Math.round(c * 255).toString(16).padStart(2, '0')).join('')}`.toUpperCase();
+
+/**
+ * The tones of the [index]th space past the eight colours there are to choose: an import, a restore and shared spaces can
+ * bring more of them (Colors.kt, extraPalette).
+ */
+function extraPalette(index: number): Palette {
+	const hue = (index * 137.508 + 195) % 360;
+	const saturation = 0.88 - (index % 4) * 0.08;
+	const value = 0.45 + (index % 3) * 0.025;
+	const main = [5, 3, 1].map((n) => {
+		const k = (n + hue / 60) % 6;
+		return value - value * saturation * Math.max(0, Math.min(k, 4 - k, 1));
+	});
+	const toward = (to: number, part: number) => hex(main.map((c) => c + (to - c) * part));
+	return { main: hex(main), container: toward(1, 0.82), bg: toward(1, 0.95), dark: toward(0, 0.45) };
+}
+
 export function paletteOf(space: Pick<Space, 'palette'> | null | undefined): Palette {
 	if (!space) return NEUTRAL;
-	return PALETTES[Math.min(Math.max(0, space.palette), PALETTES.length - 1)];
+	return PALETTES[Math.max(0, space.palette)] ?? extraPalette(space.palette - PALETTES.length);
 }
 
 /** The CSS variables of a space's tones, for a style attribute: what is inside is drawn in them. */

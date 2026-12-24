@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
-import { expect, test, type Browser, type Page } from '@playwright/test';
-import { addTasks, lockNote, openSpace, unlockNote } from './helpers';
+import { expect, test, type Browser, type Locator, type Page } from '@playwright/test';
+import { PALETTE_NAMES } from '../src/lib/ui/theme/palettes';
+import { addTasks, openAdd, openSpace, unlockNote } from './helpers';
 
 /*
  * The web app signed in to Pallino Cloud, in a real browser, as the server serves it (playwright.cloud.config.ts):
@@ -79,12 +80,10 @@ test('a task written on one computer shows on another of the same account, and b
 
 	// a note, with its text
 	await a.goto(`/notes?today=${TODAY}`);
-	await expect(a.getByRole('heading', { level: 1 })).toBeVisible();
-	await a.keyboard.press('n');
-	const add = a.getByRole('dialog', { name: 'Add' });
+	const add = await openAdd(a);
 	await add.getByRole('radio', { name: 'Note' }).click();
 	await add.getByRole('textbox', { name: 'Note text' }).fill('# Shopping\n- bread\n- milk');
-	await add.getByRole('button', { name: 'Save' }).click();
+	await add.getByRole('button', { name: 'Save note' }).click();
 	await expect(a.getByRole('article', { name: 'Shopping' })).toBeVisible();
 	// the text rests 15 s after the last change before it goes
 	await b.goto(`/notes?today=${TODAY}`);
@@ -128,11 +127,30 @@ test('a space shared by link: the other account joins, and sees what is in it', 
 	const joined = m.getByRole('article', { name: /^Personal/ }).filter({ has: m.getByText(/Owned by @/) });
 	// Another space on this account may have the same name.
 	await m.goto('/spaces');
-	await m.getByRole('link', { name: /^Personal/ }).filter({ hasText: /Owned by @/ }).click();
+	await m.getByRole('link', { name: /^Personal/ }).filter({ hasText: /from @/ }).click();
 	await expect(joined.getByText(/Owned by @/)).toBeVisible();
 	await expect(joined.getByRole('button', { name: 'Leave' })).toBeVisible();
 	// the owner was named in the space with the profile's name at the first invitation, not by the username
 	await expect(joined.getByRole('button', { name: 'Edit Olga Test' })).toBeVisible();
+	// its colour and shape are for each to choose: the member's is seen by them alone, chosen without the network too
+	const look = (space: Locator, name: string) => space.getByRole('radio', { name });
+	await expect(joined.getByText('Only you see your choice.')).toBeVisible();
+	await m.context().setOffline(true);
+	await look(joined, 'Red').click();
+	await expect(look(joined, 'Red')).toBeChecked();
+	await m.context().setOffline(false);
+	const session = () => m.evaluate(() => JSON.parse(localStorage.getItem('pallino.cloud.session')!).access as string);
+	const seen = async () => {
+		const answer = await m.request.get('/v1/spaces', { headers: { Authorization: `Bearer ${await session()}` } });
+		const all = (await answer.json()) as { role: string; palette: number }[] | { spaces: { role: string; palette: number }[] };
+		return (Array.isArray(all) ? all : all.spaces).find((s) => s.role === 'member')?.palette;
+	};
+	await expect.poll(seen).toBe(PALETTE_NAMES.indexOf('Red'));
+	await m.reload();
+	await expect(look(joined, 'Red')).toBeChecked();
+	const theirs = await openSpace(o, 'Personal');
+	await expect(theirs.getByText('Only you see your choice.')).toHaveCount(0);
+	await expect(look(theirs, 'Red')).not.toBeChecked();
 	// a member neither renames nor deletes the owner's space
 	await expect(joined.getByLabel('Space name')).toBeDisabled();
 	await expect(joined.getByRole('button', { name: /^Delete Personal/ })).toHaveCount(0);
@@ -161,15 +179,11 @@ test('a picture of a note comes from the account: drawn once its bytes are the o
 	);
 	expect(status).toBe(204);
 	await a.goto(`/notes?today=${TODAY}`);
-	await expect(a.getByRole('heading', { level: 1 })).toBeVisible();
-	await a.keyboard.press('n');
-	const add = a.getByRole('dialog', { name: 'Add' });
+	const add = await openAdd(a);
 	await add.getByRole('radio', { name: 'Note' }).click();
 	await add.getByRole('textbox', { name: 'Note text' }).fill(`# Pictures\n\nBefore\n\n![A pixel](img/${hash}.png)\n\n![Not there yet](img/${missing}.webp)`);
-	await add.getByRole('button', { name: 'Save' }).click();
+	await add.getByRole('button', { name: 'Save note' }).click();
 	await expect(a.getByRole('article', { name: 'Pictures' })).toBeVisible();
-	// locked: its preview, where pictures are drawn
-	await lockNote(a);
 	const picture = a.getByRole('img', { name: 'A pixel', exact: true });
 	await expect(picture).toBeVisible();
 	await expect.poll(() => picture.evaluate((img) => (img as HTMLImageElement).naturalWidth)).toBe(1);
@@ -178,9 +192,9 @@ test('a picture of a note comes from the account: drawn once its bytes are the o
 	// kept in this browser: shown again without the account
 	await a.reload();
 	await expect(a.getByRole('img', { name: 'A pixel', exact: true })).toBeVisible();
-	// the card says there is a picture, by its words
+	// its row says there is a picture
 	await a.goto(`/notes?today=${TODAY}`);
-	await expect(a.getByRole('link', { name: /Pictures/ })).toContainText('A pixel');
+	await expect(a.getByRole('link', { name: /Pictures/ })).toContainText('Picture');
 });
 
 test('a picture added on one computer is drawn on another of the account', async ({ browser }) => {
@@ -189,12 +203,10 @@ test('a picture added on one computer is drawn on another of the account', async
 	await startEmpty(a, 'Ida');
 	// added before signing in: it goes with its note, once its space is on the account
 	await a.goto(`/notes?today=${TODAY}`);
-	await expect(a.getByRole('heading', { level: 1 })).toBeVisible();
-	await a.keyboard.press('n');
-	const add = a.getByRole('dialog', { name: 'Add' });
+	const add = await openAdd(a);
 	await add.getByRole('radio', { name: 'Note' }).click();
 	await add.getByRole('textbox', { name: 'Note text' }).fill('Holiday\nAt the sea');
-	await add.getByRole('button', { name: 'Save' }).click();
+	await add.getByRole('button', { name: 'Save note' }).click();
 	await unlockNote(a);
 	await a.locator('.cm-content').click();
 	await a.keyboard.press('Control+End');
@@ -211,9 +223,7 @@ test('a picture added on one computer is drawn on another of the account', async
 		await (await chooser).setFiles({ name: 'sea.png', mimeType: 'image/png', buffer: Buffer.from(bytes) });
 	};
 	await pick(a, png);
-	await expect(a.locator('.cm-line').filter({ hasText: '![](img/' })).toHaveCount(1);
-	await lockNote(a);
-	await expect(a.locator('.preview figure img')).toBeVisible();
+	await expect(a.locator('.cm-live-picture img')).toBeVisible();
 	await register(a, who, 'Ida');
 
 	const b = await computer(browser);
@@ -229,12 +239,9 @@ test('a picture added on one computer is drawn on another of the account', async
 	await expect(async () => {
 		await b.goto(`/notes?today=${TODAY}`);
 		await card.click();
-		const lock = b.getByRole('button', { name: 'Lock: read only' });
-		await expect(lock.or(b.getByRole('button', { name: 'Unlock to write' }))).toBeVisible();
-		if (await lock.isVisible()) await lock.click();
-		await expect(b.locator('.preview figure img')).toBeVisible({ timeout: 8_000 });
+		await expect(b.locator('.cm-live-picture img')).toBeVisible({ timeout: 8_000 });
 	}).toPass({ timeout: 60_000 });
-	await expect.poll(() => b.locator('.preview figure img').evaluate((img) => (img as HTMLImageElement).naturalWidth)).toBe(60);
+	await expect.poll(() => b.locator('.cm-live-picture img').evaluate((img) => (img as HTMLImageElement).naturalWidth)).toBe(60);
 
 	// one added to a note already there, from the other side: the account has it before the note says so
 	await unlockNote(b);
@@ -248,23 +255,22 @@ test('a picture added on one computer is drawn on another of the account', async
 	});
 	await pick(b, other);
 	expect((await sent).status()).toBe(204);
-	await lockNote(b);
 	await expect(async () => {
 		await a.goto(`/notes?today=${TODAY}`);
 		await a.locator('[data-note]').filter({ hasText: 'Holiday' }).click();
-		await expect(a.locator('.preview figure img')).toHaveCount(2, { timeout: 6_000 });
+		await expect(a.locator('.cm-live-picture img')).toHaveCount(2, { timeout: 6_000 });
 	}).toPass({ timeout: 60_000 });
-	await expect.poll(() => a.locator('.preview figure img').nth(1).evaluate((img) => (img as HTMLImageElement).naturalHeight)).toBe(50);
+	await expect.poll(() => a.locator('.cm-live-picture img').nth(1).evaluate((img) => (img as HTMLImageElement).naturalHeight)).toBe(50);
 });
 
-test('an API key made in Profile does what it was allowed, is renamed, changed with the password, and revoked', async ({ browser }) => {
+test('an API key made in Connections does what it was allowed, is renamed, changed with the password, and revoked', async ({ browser }) => {
 	const who = unique('key');
 	const a = await computer(browser);
 	await startEmpty(a, 'Kai');
 	await register(a, who, 'Kai');
 	await expect(cloud(a).getByText(/In step with your account/)).toBeVisible();
-	await cloud(a).getByRole('button', { name: 'API keys…' }).click();
-	const keys = a.getByRole('dialog', { name: 'API keys' });
+	await a.goto('/connections');
+	const keys = a.getByRole('main');
 	await expect(keys.getByText('No keys yet.')).toBeVisible();
 	await keys.getByRole('button', { name: 'New key' }).click();
 	await keys.getByLabel('Name', { exact: true }).fill('Claude Desktop');

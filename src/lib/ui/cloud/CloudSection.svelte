@@ -7,7 +7,6 @@
 	import Icon from '$lib/ui/components/Icon.svelte';
 	import { shell } from '$lib/ui/context';
 	import { CloudViewModel } from './CloudViewModel.svelte';
-	import ApiKeysDialog from './ApiKeysDialog.svelte';
 
 	/** Pallino Cloud in Profile: signing in or making an account, how the sync goes, signing out. */
 	const { app, toast } = shell();
@@ -29,14 +28,6 @@
 	let changing = $state(false);
 	let currentPassword = $state('');
 	let newPassword = $state('');
-	let keysOpen = $state(false);
-	// API keys, where the server has them (capabilities.agent)
-	let keysOffered = $state(false);
-	$effect(() => {
-		if (s.account.kind === 'signedIn') void app.cloud.keyOffer().then((o) => (keysOffered = o != null));
-		else keysOffered = false;
-	});
-
 	const signedIn = $derived(s.account.kind === 'signedIn' ? s.account : null);
 	const expired = $derived(s.account.kind === 'expired' ? s.account : null);
 
@@ -108,7 +99,6 @@
 		<div class="buttons">
 			<button class="secondary" disabled={s.status.phase === 'syncing'} onclick={() => vm.syncNow()}><Icon name="repeat" size={18} />Sync now</button>
 			<button class="secondary" onclick={() => (changing = true)}>Change password…</button>
-			{#if keysOffered}<button class="secondary" onclick={() => (keysOpen = true)}>API keys…</button>{/if}
 			<button class="secondary" onclick={() => (confirmSignOut = true)}><Icon name="logout" size={18} />Sign out</button>
 			<button class="secondary danger" onclick={() => (deleting = true)}>Delete the account…</button>
 		</div>
@@ -229,8 +219,6 @@
 	</form>
 </Dialog>
 
-<ApiKeysDialog open={keysOpen} onclose={() => (keysOpen = false)} />
-
 <Dialog open={changing} label="Change password" onclose={() => ((changing = false), (currentPassword = newPassword = ''), vm.clearError())} width={460}>
 	<form
 		class="box"
@@ -261,16 +249,11 @@
 		display: flex;
 		flex-direction: column;
 		gap: 12px;
-		padding: 20px 22px;
-		border: 1px solid var(--line);
-		border-radius: 12px;
-		background: var(--workspace-toolbar);
 	}
 	h2 {
 		margin: 0;
-		font-size: 15px;
-		font-weight: 660;
-		letter-spacing: -.012em;
+		font-size: 18px;
+		font-weight: 600;
 		display: flex;
 		align-items: center;
 		gap: 8px;
@@ -440,9 +423,6 @@
 		padding-left: 22px;
 	}
 	@media (max-width: 700px) {
-		section {
-			padding: 16px;
-		}
 		input {
 			min-height: 44px;
 			font-size: 16px;

@@ -28,24 +28,32 @@ export function datasetPath(name: 'dataset' | 'heavy-notes' | 'realistic' = 'dat
 	return path;
 }
 
-/** Writes [texts] as tasks on Add (N), each added with Enter, then closes Add. */
-export async function addTasks(page: Page, ...texts: string[]) {
-	const add = page.getByRole('dialog', { name: 'Add' });
+/** Add (N), open on what the page is of. */
+export async function openAdd(page: Page) {
+	const add = page.getByRole('dialog', { name: 'Add', exact: true });
 	// N does nothing until the page has started: pressed again until Add is there
 	await expect(async () => {
 		if (!(await add.isVisible())) await page.keyboard.press('n');
 		await expect(add).toBeVisible({ timeout: 1_000 });
 	}).toPass();
+	return add;
+}
+
+/** Writes [texts] as tasks on Add, each added with Enter, then closes Add. */
+export async function addTasks(page: Page, ...texts: string[]) {
+	const add = await openAdd(page);
 	await add.getByRole('radio', { name: 'Task' }).click();
 	const field = add.getByRole('textbox', { name: 'Task' });
 	for (const text of texts) {
 		await field.fill(text);
 		await field.press('Enter');
 		await expect(field).toHaveValue('');
-		await expect(add.getByRole('status')).toContainText('Added to');
+		await expect(add.getByText(/^Added/).first()).toBeVisible();
 	}
-	await add.getByRole('button', { name: 'Close' }).click();
+	await add.getByRole('button', { name: 'Close', exact: true }).click();
 	await expect(add).toBeHidden();
+	// all of them saved, not just the first
+	await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('pallino.addDraft') ?? '{}').text ?? '')).toBe('');
 }
 
 /** Imports [file] from Profile, as a user would: it is added to what is there (the phone's Import). */
@@ -58,61 +66,48 @@ export async function restoreBackup(page: Page, file: string) {
 	await expect(page.getByText(/Added \d+ tasks/)).toBeVisible({ timeout: 60_000 });
 }
 
-/** Open one space's settings from the Spaces folder: on a phone they are behind its gear. */
+/** Open one space's settings from the page of the spaces. */
 export async function openSpace(page: Page, name: string) {
 	await page.goto('/spaces');
 	const card = page.getByRole('article', { name, exact: true });
-	const phone = page.viewportSize()!.width <= 860;
-	await page.getByRole('link', { name: phone ? `${name}: settings` : name, exact: true }).click();
+	await page.getByRole('main').getByRole('listitem').filter({ has: page.locator('strong').getByText(name, { exact: true }) }).getByRole('link').click();
 	await expect(card.getByLabel('Space name')).toBeVisible();
 	return card;
 }
 
-/** The note open on the page, shown: unlocked or locked. */
-const noteLock = (page: Page) => page.getByRole('button', { name: /^(Unlock to write|Lock: read only)$/ });
+/** The row of the note called [title] in a list of notes. */
+export const noteRow = (page: Page, title: string) =>
+	page.locator('[data-note]').filter({ has: page.locator('.title').getByText(title, { exact: true }) });
 
-/**
- * The open note to be written in (since the phone's 0.22 a note opens written, Live, unless it was locked):
- * unlocked, its text there.
- */
+/** The lock of the note open on the page. */
+const noteLock = (page: Page) => page.getByRole('button', { name: 'Locked', exact: true });
+
+/** The open note to be written in: it opens so, unless it was locked. */
 export async function unlockNote(page: Page) {
 	await expect(noteLock(page)).toBeVisible();
-	const unlock = page.getByRole('button', { name: 'Unlock to write' });
-	if (await unlock.isVisible()) await unlock.click();
-	await expect(page.locator('.cm-content')).toBeVisible();
+	if ((await noteLock(page).getAttribute('aria-pressed')) === 'true') await noteLock(page).click();
+	await expect(page.locator('.cm-content')).toHaveAttribute('contenteditable', 'true');
 }
 
-/** The open note locked: only read, in the same editor (.preview), which can't be written in. */
+/** The open note locked: only read, in the same editor, which can't be written in. */
 export async function lockNote(page: Page) {
-	await page.getByRole('button', { name: 'Lock: read only' }).click();
-	await expect(page.getByRole('button', { name: 'Unlock to write' })).toBeVisible();
+	await noteLock(page).click();
+	await expect(noteLock(page)).toHaveAttribute('aria-pressed', 'true');
 	await expect(page.locator('.cm-content')).toHaveAttribute('contenteditable', 'false');
 }
 
-/** The open note written as Markdown, its marks as they are written (⋯ → Markdown): kept for it in this browser. */
-export async function markdownMode(page: Page) {
-	await expect(noteLock(page)).toBeVisible();
-	await page.getByRole('button', { name: 'More', exact: true }).click();
-	await page.getByRole('menuitemradio', { name: /^Markdown/ }).click();
-	await expect(page.locator('.cm-content')).toBeVisible();
-}
-
 /** Switches the main Tasks view from the view bar. */
-export async function showTasksAs(page: Page, view: 'List' | 'Board' | 'Calendar' | 'Timeline') {
-	await page.getByRole('group', { name: 'Task view' }).getByRole('button', { name: view }).click();
+export async function showTasksAs(page: Page, view: 'List' | 'Board') {
+	await page.getByRole('group', { name: 'View' }).getByRole('button', { name: view }).click();
 }
 
-/** A new start with one note, "Field notes", with [body] under its title, open to be written in. */
+/** A new start with one note, "Field notes", with [body] under that line, open to be written in. */
 export async function openNewNote(page: Page, body: string) {
 	await start(page, false);
-	const add = page.getByRole('dialog', { name: 'Add' });
-	await expect(async () => {
-		if (!(await add.isVisible())) await page.keyboard.press('n');
-		await expect(add).toBeVisible({ timeout: 1_000 });
-	}).toPass();
+	const add = await openAdd(page);
 	await add.getByRole('radio', { name: 'Note' }).click();
 	await add.getByRole('textbox', { name: 'Note text' }).fill('Field notes\n\n' + body);
-	await add.getByRole('button', { name: 'Save' }).click();
+	await add.getByRole('button', { name: 'Save note' }).click();
 	await expect(page.getByRole('article', { name: 'Field notes' })).toBeVisible();
 	await unlockNote(page);
 }

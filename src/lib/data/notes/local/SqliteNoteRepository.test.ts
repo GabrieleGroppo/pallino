@@ -5,12 +5,14 @@ import { memoryDatabase } from '$lib/data/local/testing/memoryDatabase';
 import { LocalStore } from '$lib/data/local/LocalStore';
 import { NOTE_HEADER_SELECT, insertNote, updateNote, deleteNote } from '$lib/data/local/codecs';
 import { SETUP, TABLES } from '$lib/data/local/schema.generated';
+import { contentMatches, type NoteContent } from '$lib/logic/notes/NoteFilters';
 import { addFunctions, dropSearchIndex, indexNotes, prepareSearchIndex, setUpWebSchema } from '$lib/data/local/webSchema';
 import { first } from '$lib/data/Flow';
 import { SqliteProjectRepository } from '$lib/data/projects/local/SqliteProjectRepository';
 import { dayClock } from '$lib/data/time/Clock';
+import { SqliteTrashRepository } from '$lib/data/trash/local/SqliteTrashRepository';
 import { hits } from '$lib/logic/search/Search';
-import { NOTE_PREVIEW_CHARS, type Note } from '../Note';
+import { NOTE_PREVIEW_CHARS, putAway, type Note } from '../Note';
 import { SqliteNoteRepository } from './SqliteNoteRepository';
 
 /*
@@ -71,8 +73,8 @@ let notes: SqliteNoteRepository;
 /** What Search.kt finds among [all], in the order the search gives. */
 function expected(all: Note[], words: string[], space: SpaceId | null = null): string[] {
 	return all
-		.filter((x) => x.type !== 'template' && (space == null || x.space === space) && hits(words, `${x.title} ${x.body} ${x.tags.map((t) => '#' + t).join(' ')}`))
-		.sort((a, b) => Number(a.archived) - Number(b.archived))
+		.filter((x) => (space == null || x.space === space) && hits(words, `${x.title} ${x.body} ${x.tags.map((t) => '#' + t).join(' ')}`))
+		.sort((a, b) => Number(putAway(a)) - Number(putAway(b)) || Number(a.archived) - Number(b.archived))
 		.map((x) => x.id);
 }
 
@@ -135,7 +137,7 @@ describe('note headers', () => {
 		expect(sql.selectValue('SELECT COUNT(*) FROM web_note_previews')).toBe(sql.selectValue('SELECT COUNT(*) FROM notes'));
 	});
 
-	it('count what the sidebar shows: out of the archive, templates aside', async () => {
+	it('count what the sidebar shows: the notes put away aside', async () => {
 		const counts = await first(notes.observeNoteCounts());
 		const total = (space?: SpaceId) => counts.filter((c) => !space || c.space === space).reduce((s, c) => s + c.count, 0);
 		expect(total()).toBe(7);
@@ -143,14 +145,15 @@ describe('note headers', () => {
 	});
 });
 
-describe('checklist filters', () => {
-	it('read the to-dos where the text is, code blocks aside', async () => {
-		const ids = async (c: 'Checklist' | 'Open' | 'Done' | 'NoChecklist') => [...(await first(notes.observeContentMatches(c)))].sort();
-		expect(await ids('Open')).toEqual([NOTES[0].id]);
-		expect(await ids('Done')).toEqual([NOTES[7].id]);
-		expect(await ids('Checklist')).toEqual([NOTES[0].id, NOTES[7].id].sort());
-		expect(await ids('NoChecklist')).toContain(NOTES[3].id);
-		expect(await ids('NoChecklist')).not.toContain(NOTES[0].id);
+describe('the to-dos of a header', () => {
+	it('are counted where the text is, code blocks aside', async () => {
+		const headers = await first(notes.observeNoteHeaders());
+		const ids = (c: NoteContent) => headers.filter((n) => contentMatches(c, n)).map((n) => n.id).sort();
+		expect(ids('Open')).toEqual([NOTES[0].id]);
+		expect(ids('Done')).toEqual([NOTES[7].id]);
+		expect(ids('Checklist')).toEqual([NOTES[0].id, NOTES[7].id].sort());
+		expect(ids('NoChecklist')).toContain(NOTES[3].id);
+		expect(ids('NoChecklist')).not.toContain(NOTES[0].id);
 	});
 });
 
@@ -190,7 +193,7 @@ describe('search', () => {
 		});
 	}
 
-	it('finds every note with no words, archived last, regardless of pin state', async () => {
+	it('finds every note with no words, the ones put away last, regardless of pin state', async () => {
 		const found = await notes.search([], null, 40);
 		expect(found.map((h) => h.id)).toEqual(expected(NOTES, []));
 		expect(found[0].id).toBe(NOTES[0].id);
@@ -285,45 +288,39 @@ describe('what the web keeps beside the notes', () => {
 	});
 });
 
-describe('templates (NoteTemplateTest.kt)', () => {
-	it('saving a template copies the note without moving it or its tasks', async () => {
-		const source = { ...NOTES[2], projectId: null, pinned: true };
-		await store.write(updateNote(source));
-		const template = (await notes.saveAsTemplate(source.id))!;
-		expect(template.id).not.toBe(source.id);
-		expect(template.type).toBe('template');
-		expect(template.body).toBe(source.body);
-		expect(template.tags).toEqual(source.tags);
-		expect(template.pinned).toBe(false);
-		expect(template.archived).toBe(false);
-		expect((await store.readNote(source.id))!.type).toBe('note');
-		expect(await notes.saveAsTemplate(template.id)).toBeNull();
+describe('a template and a note put away in an earlier version', () => {
+	it('are found after the others, as many as there is room for', async () => {
+		const ids = async (limit: number) => (await notes.search(['budget'], null, limit)).map((h) => h.id);
+		const [first, code, away, pinned, template] = [0, 3, 4, 5, 6].map((i) => NOTES[i].id);
+		expect(await ids(40)).toEqual([first, code, pinned, template, away]);
+		expect(await ids(4)).toEqual([first, code, pinned, template]);
+		expect(await ids(2)).toEqual([first, code]);
 	});
 
-	it('using a template writes the day in place of its date shortcuts, and each use is a note of its own', async () => {
-		const template = (await notes.add({ space: WORK, title: 'Meeting @date', body: 'Started @datetime\n\n- [ ] Minutes #work', pinned: false, projectId: null, type: 'template', archived: false, tags: ['work'] }))!;
-		const first = (await notes.useTemplate(template.id))!;
-		const second = (await notes.useTemplate(template.id))!;
-		const day = '1970-01-01'.length; // a date is written as yyyy-mm-dd
-		expect(new Set([template.id, first.id, second.id]).size).toBe(3);
-		expect(first.type).toBe('note');
-		expect(first.title).toMatch(/^Meeting \d{4}-\d{2}-\d{2}$/);
-		expect(first.title.length).toBe('Meeting '.length + day);
-		expect(first.body).toMatch(/^Started \d{4}-\d{2}-\d{2} \d{2}:\d{2}\n\n- \[ \] Minutes #work$/);
-		expect(first.space).toBe(WORK);
-		expect(first.tags).toEqual(['work']);
-		expect((await store.readNote(template.id))!.title).toBe('Meeting @date');
-		expect(await notes.useTemplate(first.id)).toBeNull();
-		// templates aren't counted, nor found, as notes
-		const counts = await first_(notes.observeNoteCounts());
-		expect(counts.reduce((s, c) => s + c.count, 0)).toBe(sql.selectValue("SELECT COUNT(*) FROM notes WHERE archived = 0 AND type != 'template'"));
-		expect((await notes.search(['minutes'], null, 40)).map((h) => h.id).sort()).toEqual([first.id, second.id].sort());
+	it('one archived comes back among the others', async () => {
+		const before = (await store.readNote(NOTES[4].id))!;
+		await notes.unarchive(before.id);
+		expect(await store.readNote(before.id)).toEqual({ ...before, archived: false });
+	});
+
+	it('stay what they are saved as when they are written', async () => {
+		const [away, template] = [NOTES[4], NOTES[6]];
+		for (const n of [away, template]) {
+			const seen = (await store.readNote(n.id))!;
+			await notes.update({ ...seen, body: `${seen.body}\nMore.` }, seen);
+			await notes.setPinned(n.id, true);
+		}
+		expect(await store.readNote(away.id)).toMatchObject({ archived: true, type: 'note', pinned: true, body: `${away.body}\nMore.` });
+		expect(await store.readNote(template.id)).toMatchObject({ archived: false, type: 'template', pinned: true, body: `${template.body}\nMore.` });
+		// deleted and put back, they are still what they were
+		const trash = new SqliteTrashRepository(store);
+		const before = await store.readNote(template.id);
+		const entry = (await notes.delete(template.id))!;
+		expect(await store.readNote(template.id)).toBeNull();
+		await trash.restore(entry);
+		expect(await store.readNote(template.id)).toEqual(before);
 	});
 });
-
-function first_<T>(flow: { subscribe(c: (v: T) => void): () => void }): Promise<T> {
-	return first(flow);
-}
 
 describe('a note changed by two at once', () => {
 	const read = async (id: NoteId) => (await store.readNote(id))!;
@@ -339,7 +336,7 @@ describe('a note changed by two at once', () => {
 	it('leaves alone what the page writing it has not touched: its pin, its project, its archive, its tags', async () => {
 		const seen = await read(NOTES[2].id);
 		await notes.setPinned(seen.id, true);
-		await notes.archive(seen.id, true);
+		await store.write([{ sql: 'UPDATE notes SET archived = 1 WHERE id = ?', bind: [seen.id] }]);
 		await store.write(updateNote({ ...(await read(seen.id)), tags: ['cooking', 'bread'], title: 'Bread' }));
 		await notes.update({ ...seen, body: `${seen.body}\nBake it.` }, seen);
 		expect(await read(seen.id)).toMatchObject({ pinned: true, archived: true, tags: ['cooking', 'bread'], title: 'Bread', body: `${seen.body}\nBake it.` });
@@ -372,6 +369,16 @@ describe('a note changed by two at once', () => {
 		]);
 		const { body } = await read(seen.id);
 		for (const l of [...seen.body.split('\n'), ...lines]) expect(body.split('\n')).toContain(l);
+	});
+
+	it('loses a #tag taken out of its text, and keeps one that was never written there', async () => {
+		const seen = await read(NOTES[2].id);
+		expect(seen.tags).toEqual(['cooking', 'home made']);
+		await store.write(updateNote({ ...seen, tags: ['cooking', 'kept', 'home made'] }));
+		const whole = await read(seen.id);
+		await notes.update({ ...whole, body: 'Flour, water, salt.' }, whole);
+		await notes.commit(seen.id);
+		expect(await read(seen.id)).toMatchObject({ body: 'Flour, water, salt.\n\n#kept', tags: ['kept', 'home made'] });
 	});
 
 	it('settles its #tags and &project without taking back what is written meanwhile', async () => {

@@ -36,12 +36,42 @@ const tagWordRe = /^[\p{L}\p{N}_-]+$/u;
 /**
  * A note's tags are the #tags written in its title and text: the ones it [had] that are still written keep their
  * place, then the others in the order they are written, while there is room. A tag that can't be written as a #tag
- * stays as it was.
+ * stays as it was, and so does one [apart] from the text: a project the note is in too (noteProjects.ts).
  */
-export function writtenTags(had: string[], title: string, body: string): string[] {
+export function writtenTags(had: string[], title: string, body: string, apart: (tag: string) => boolean = () => false): string[] {
 	const written = noteTags(`${title} ${body}`);
 	const keys = new Set(written.map((t) => t.toLowerCase()));
-	return capTags([...had.filter((t) => !tagWordRe.test(t) || keys.has(t.toLowerCase())), ...written]);
+	return capTags([...had.filter((t) => !tagWordRe.test(t) || keys.has(t.toLowerCase()) || apart(t)), ...written]);
+}
+
+/**
+ * The tags of [note] now that it is written over [old]: one taken out of its title and text leaves it, unless it is kept
+ * [apart] from them. One never written there stays, until it is ([withTagsWritten]).
+ */
+export function tagsFollowingText(
+	old: Pick<Note, 'title' | 'body'>,
+	note: Pick<Note, 'title' | 'body' | 'tags'>,
+	apart: (tag: string) => boolean = () => false
+): string[] {
+	if (note.tags.length === 0) return note.tags;
+	const keys = (n: Pick<Note, 'title' | 'body'>) => new Set(noteTags(`${n.title} ${n.body}`).map((t) => t.toLowerCase()));
+	const was = keys(old);
+	const is = keys(note);
+	const left = note.tags.filter((t) => !was.has(t.toLowerCase()) || is.has(t.toLowerCase()) || apart(t));
+	return left.length === note.tags.length ? note.tags : left;
+}
+
+/**
+ * [note] with its tags written in it, where they are read and changed. Older versions took the #tags out of the text
+ * and kept them apart: the ones its title and text don't mention go back, on a last line of its text, but those that
+ * stay [apart] from it.
+ */
+export function withTagsWritten<N extends Pick<Note, 'title' | 'body' | 'tags'>>(note: N, apart: (tag: string) => boolean = () => false): N {
+	const written = new Set(noteTags(`${note.title} ${note.body}`).map((t) => t.toLowerCase()));
+	const missing = note.tags.filter((t) => tagWordRe.test(t) && !written.has(t.toLowerCase()) && !apart(t));
+	if (missing.length === 0) return note;
+	const line = missing.map((t) => `#${t}`).join(' ');
+	return { ...note, body: note.body.trim() === '' ? line : `${note.body.trimEnd()}\n\n${line}` };
 }
 
 /** The first &project written in a note ("&thesis"), as typed. */
@@ -115,7 +145,7 @@ export function shortTitle(s: string): string {
 	return trimEndChars(head, TITLE_TRIM) + '…';
 }
 
-const NOT_TITLES = new Set<BlockKind>(['Code', 'Math', 'Table', 'Footnote']);
+const NOT_TITLES = new Set<BlockKind>(['Code']);
 
 /**
  * Where a long note's title comes from: the line of its first "# heading" outside code blocks, or else its first
@@ -198,55 +228,18 @@ export function autoTitle(body: string): string {
 
 const titleCache = new Map<string, string>();
 
-/**
- * The title of an "# H1" on the note's first non-empty line, or null when the note doesn't start with an H1.
- * While a note starts with an H1, its title always matches that heading.
- */
-export function leadingH1Title(body: string): string | null {
-	// asked at every key: the rest of the note isn't looked at
-	const at = body.search(/\S/);
-	if (at < 0) return null;
-	const end = body.indexOf('\n', at);
-	const firstLine = body.slice(body.lastIndexOf('\n', at) + 1, end < 0 ? undefined : end);
-	if (!/^ {0,3}#\s+\S/.test(firstLine)) return null;
-	const blocks = parseBlocks(stripProjects(stripTags(firstLine)));
-	const first = blocks[0];
-	if (first?.kind !== 'H1') return null;
-	const w = trimEndChars(plainText(first.text).replace(/\s+/gu, ' '), TITLE_TRIM);
-	return w.trim() === '' ? null : w;
-}
-
-/**
- * The title a note named [title], with the text [before], takes as its text becomes [body]: the leading H1 of [body],
- * unless the note was renamed away from the H1 it had (a name chosen over the heading stays); null when [body] starts
- * with no H1, or the name stays.
- */
-export function followedH1(title: string, before: string, body: string): string | null {
-	const h1 = leadingH1Title(body);
-	if (h1 == null) return null;
-	const was = leadingH1Title(before);
-	return was == null || title.trim() === was ? h1 : null;
-}
-
 /** Whether [note]'s title is the one its text gives it: such a title follows the text. */
 export function hasAutoTitle(note: Pick<Note, 'title' | 'body'>): boolean {
 	return note.title === autoTitle(note.body);
 }
 
 /**
- * The line of the "# heading" the title is taken from, or null: shown as the title, the note's page and card don't
- * show it again under it.
+ * The title [note] takes as it is saved over [old]: one taken from the text, that the change leaves as it was, is taken
+ * again from the new text; a name of its own (the date of a day's note) stays. Left empty, it is the text's.
  */
-export function titleHeadingLine(note: Pick<Note, 'title' | 'body'>): number | null {
-	if (!hasAutoTitle(note)) return null;
-	if (note.body.length > 4000) {
-		// only the first heading can be the one a title comes from
-		const r = titleRegion(note.body);
-		if (r.heading == null || r.line == null) return null;
-		const h = parseBlocks(r.heading)[0];
-		return h?.kind === 'H1' && noteTitleFrom('# ' + h.text) === note.title ? r.line : null;
-	}
-	return parseBlocks(note.body).find((b) => b.kind === 'H1' && noteTitleFrom('# ' + b.text) === note.title)?.line ?? null;
+export function titleFollowingText(old: Pick<Note, 'title' | 'body'>, note: Pick<Note, 'title' | 'body'>): string {
+	const title = note.title.trim();
+	return title === '' || (note.title === old.title && hasAutoTitle(old)) ? autoTitle(note.body) : title;
 }
 
 /**

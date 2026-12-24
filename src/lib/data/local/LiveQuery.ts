@@ -40,20 +40,28 @@ export class LiveQuery<T> implements Flow<T> {
 		if (this.loaded) collector(this.value as T);
 		return () => {
 			this.collectors.delete(collector);
-			if (!this.keep && this.collectors.size === 0 && this.stopListening) {
-				this.stopListening();
-				this.stopListening = null;
-			}
+			this.rest();
 		};
 	}
 
 	/** The value as it is now, loading it the first time. */
 	async current(): Promise<T> {
-		if (this.loaded && !this.dirty && !this.running) return this.value as T;
-		if (!this.stopListening) this.stopListening = this.db.onChange((tables, hints) => this.changed(tables, hints));
+		if (!this.stopListening) {
+			this.stopListening = this.db.onChange((tables, hints) => this.changed(tables, hints));
+			if (!this.keep) this.loaded = false;
+		}
 		if (!this.loaded && !this.running) this.refresh(true);
 		while (this.running) await this.running;
-		return this.value as T;
+		const value = this.value as T;
+		this.rest();
+		return value;
+	}
+
+	/** A query of one screen listens only as long as somebody watches it. */
+	private rest() {
+		if (this.keep || this.collectors.size > 0 || !this.stopListening) return;
+		this.stopListening();
+		this.stopListening = null;
 	}
 
 	private changed(tables: Set<string>, hints: ChangeHint[] | undefined) {

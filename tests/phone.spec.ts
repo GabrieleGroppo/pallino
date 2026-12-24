@@ -1,324 +1,183 @@
-import { expect, test, type Page } from '@playwright/test';
-import { start, TODAY } from './helpers';
+import { expect, test, type Locator, type Page } from '@playwright/test';
+import { noteRow, openSpace, start, TODAY } from './helpers';
 
-test.use({ viewport: { width: 412, height: 892 } });
+/* On a phone: Tasks and Notes at the bottom, a + that adds, a button that searches. Everything is a tap: no gestures. */
 
-/** The sheet of the path, open: Pallino's places and the folders. */
-async function goToFolder(page: Page) {
-	await page.getByRole('button', { name: 'Go to folder', exact: true }).click();
-	const sheet = page.getByRole('dialog', { name: 'Go to folder' });
-	await expect(sheet).toBeVisible();
-	return sheet;
+const WIDTH = 390;
+const HEIGHT = 844;
+test.use({ viewport: { width: WIDTH, height: HEIGHT }, hasTouch: true });
+
+const bottom = (page: Page) => page.getByRole('navigation', { name: 'Main' });
+const row = (page: Page, title: string) => page.locator('[data-task]').filter({ has: page.locator('.title').getByText(title, { exact: true }) });
+
+/** A finger on the middle of [on] that goes by [dx] and [dy], staying [held] ms before it goes. */
+async function finger(page: Page, on: Locator, dx: number, dy: number, held = 0) {
+	const box = (await on.boundingBox())!;
+	const from = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+	const cdp = await page.context().newCDPSession(page);
+	await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [from] });
+	if (held) await page.waitForTimeout(held);
+	for (let i = 1; i <= 8 && (dx || dy); i++) {
+		await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: from.x + (dx * i) / 8, y: from.y + (dy * i) / 8 }] });
+		await page.waitForTimeout(16);
+	}
+	await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+	await cdp.detach();
+	await page.waitForTimeout(400);
 }
 
-const tab = (page: Page, name: string) => page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name });
+test('Tasks and Notes are at the bottom, keeping the space and the project; there is no sidebar and no board', async ({ page }) => {
+	await start(page);
+	await expect(bottom(page).getByRole('link')).toHaveText(['Tasks', 'Notes']);
+	const bar = (await bottom(page).boundingBox())!;
+	expect(bar.y + bar.height).toBeLessThanOrEqual(HEIGHT + 0.5);
+	expect(bar.y).toBeGreaterThan(HEIGHT - 110);
+	await expect(page.getByRole('group', { name: 'View' })).toHaveCount(0);
+	await page.getByRole('button', { name: 'Space: All spaces' }).click();
+	await page.getByRole('menu', { name: 'Spaces' }).getByRole('menuitemradio', { name: 'Personal' }).click();
+	await expect(page.getByRole('button', { name: 'Space: Personal' })).toBeVisible();
+	await bottom(page).getByRole('link', { name: 'Notes' }).click();
+	await expect(page.getByRole('button', { name: 'Space: Personal' })).toBeVisible();
+	await page.getByRole('group', { name: 'Notes' }).getByRole('link', { name: '#Paperwork' }).click();
+	await expect(noteRow(page, 'Passport renewal')).toBeVisible();
+	await bottom(page).getByRole('link', { name: 'Tasks' }).click();
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText('#Paperwork');
+});
 
-/** A finger going down the page by [by], from the middle of [on]. */
-async function pull(page: Page, on: string, by: number) {
-	await page.locator(on).first().evaluate((el, dy) => {
-		const box = el.getBoundingClientRect();
-		const x = box.x + box.width / 2;
-		const y = box.y + Math.min(20, box.height / 2);
-		const send = (type: string, at: number) => el.dispatchEvent(Object.assign(new Event(type, { bubbles: true }), { touches: type === 'touchend' ? [] : [{ clientX: x, clientY: at }] }));
-		send('touchstart', y);
-		for (let i = 1; i <= 8; i++) send('touchmove', y + (dy * i) / 8);
-		send('touchend', y + dy);
-	}, by);
-}
+test('+ is the only thing that adds: a task on its sheet, a note on its page', async ({ page }) => {
+	await start(page);
+	await page.getByRole('button', { name: 'New task' }).click();
+	const sheet = page.getByRole('dialog', { name: 'New task' });
+	const field = sheet.getByRole('textbox', { name: 'The new task' });
+	await expect(field).toBeFocused();
+	await field.fill('Buy bread today');
+	await sheet.getByRole('button', { name: 'Add task' }).click();
+	await expect(field).toHaveValue('');
+	await sheet.getByRole('button', { name: 'Close' }).click();
+	await expect(row(page, 'Buy bread')).toBeVisible();
 
-test.describe('On a phone', () => {
-	test('the sections are at the bottom, and a small + adds in the one shown', async ({ page }) => {
+	await bottom(page).getByRole('link', { name: 'Notes' }).click();
+	await page.getByRole('button', { name: 'New note' }).click();
+	await expect(page).toHaveURL(/\/note\//);
+	await page.locator('.cm-content').click();
+	await page.keyboard.type('Shopping list');
+	await expect(page.getByRole('article', { name: 'Shopping list' })).toBeVisible();
+	await page.getByRole('button', { name: 'Back to the notes' }).click();
+	await expect(noteRow(page, 'Shopping list')).toBeVisible();
+});
+
+test('the search button only searches, and Back leaves it', async ({ page }) => {
+	await start(page);
+	await page.getByRole('button', { name: 'Search' }).click();
+	const field = page.getByRole('dialog', { name: 'Search' }).getByRole('searchbox');
+	await field.fill('passport');
+	const search = page.getByRole('dialog', { name: 'Search' });
+	await expect(search.getByRole('listitem').first()).toContainText(/passport/i);
+	await expect(search.getByRole('button', { name: /^(Add|New)\b/ })).toHaveCount(0);
+	await page.goBack();
+	await expect(field).toHaveCount(0);
+	await expect(page.locator('[data-task]').first()).toBeVisible();
+	// words nothing answers aren't added
+	await page.getByRole('button', { name: 'Search' }).click();
+	await field.fill('quite unheard of');
+	await field.press('Enter');
+	await page.goBack();
+	await expect(row(page, 'quite unheard of')).toHaveCount(0);
+});
+
+test('a task opens over the list with everything on it, and closes with its button or Back', async ({ page }) => {
+	await start(page);
+	await row(page, 'Submit Machine Learning assignment').click();
+	const task = page.getByRole('dialog', { name: 'Task' });
+	for (const name of ['When', 'Priority']) await expect(task.getByRole('group', { name })).toBeVisible();
+	expect((await task.boundingBox())!.width).toBe(WIDTH);
+	await task.getByRole('button', { name: 'Close' }).click();
+	await expect(page).not.toHaveURL(/task=/);
+	await expect(task).toBeHidden();
+	await row(page, 'Submit Machine Learning assignment').click();
+	await expect(task).toBeVisible();
+	await page.goBack();
+	await expect(task).toBeHidden();
+	await expect(row(page, 'Submit Machine Learning assignment')).toBeVisible();
+});
+
+test('a note is the whole screen, and Back goes to its list', async ({ page }) => {
+	await start(page);
+	await bottom(page).getByRole('link', { name: 'Notes' }).click();
+	await noteRow(page, 'Thesis ideas').click();
+	const note = page.getByRole('article', { name: 'Thesis ideas' });
+	await expect(note).toBeVisible();
+	await expect(bottom(page)).toBeHidden();
+	await expect(page.getByRole('button', { name: 'New note' })).toHaveCount(0);
+	expect((await note.boundingBox())!.width).toBe(WIDTH);
+	await page.goBack();
+	await expect(bottom(page)).toBeVisible();
+	await expect(noteRow(page, 'Thesis ideas')).toBeVisible();
+});
+
+test('the initials lead to everything else; no page is wider or taller than the screen', async ({ page }) => {
+	await start(page);
+	await page.getByRole('link', { name: /^You: / }).click();
+	for (const name of [/^Spaces and people/, /^Profile and settings/, /^Connections/, /^About/]) await expect(page.getByRole('navigation', { name: 'Set up' }).getByRole('link', { name })).toBeVisible();
+	for (const path of ['/tasks', '/notes', '/you', '/profile', '/spaces', '/connections', '/about', '/trash']) {
+		await page.goto(`${path}?today=${TODAY}`);
+		await expect(page.locator('h1'), path).toHaveCount(1);
+		await expect(page.locator('h1')).toBeInViewport();
+		const { width, height } = await page.evaluate(() => ({ width: document.documentElement.scrollWidth, height: document.documentElement.scrollHeight }));
+		expect(width, path).toBeLessThanOrEqual(WIDTH);
+		expect(height, path).toBeLessThanOrEqual(HEIGHT);
+	}
+});
+
+test('the spaces are put in order with their arrows', async ({ page }) => {
+	await start(page);
+	await page.goto('/spaces');
+	const names = page.getByRole('main').getByRole('listitem').locator('strong');
+	await expect(names).toHaveText(['University', 'Personal', 'Rotaract']);
+	await page.getByRole('button', { name: 'Move Personal up' }).click();
+	await expect(names).toHaveText(['Personal', 'University', 'Rotaract']);
+	await expect(page.getByRole('button', { name: 'Move Personal up' })).toBeDisabled();
+	await page.reload();
+	await expect(names).toHaveText(['Personal', 'University', 'Rotaract']);
+	const card = await openSpace(page, 'Personal');
+	await card.getByRole('radio', { name: 'Teal' }).click();
+	await expect(card.getByRole('radio', { name: 'Teal' })).toBeChecked();
+});
+
+test.describe('No gestures', () => {
+	test.skip(({ browserName }) => browserName !== 'chromium', 'Touch is given through the DevTools protocol');
+
+	test('a finger across a row, a pull down or a long press do nothing', async ({ page }) => {
 		await start(page);
-		const nav = page.getByRole('navigation', { name: 'Main' });
-		await expect(nav.getByRole('link')).toHaveText(['Home', 'Tasks', 'Notes']);
-		await page.getByRole('button', { name: 'Add', exact: true }).click();
-		const add = page.getByRole('dialog', { name: 'Add' });
-		await expect(add.getByRole('radio', { name: 'Task' })).toBeChecked();
-		await add.getByRole('textbox', { name: 'Task' }).fill('Water the plants tomorrow !!');
-		await add.getByRole('button', { name: 'Add task' }).click();
-		await expect(add.getByRole('status')).toContainText('Added to University');
-		await add.getByRole('button', { name: 'Close' }).click();
-		await expect(page.locator('[data-task]').filter({ hasText: 'Water the plants' })).toContainText('!!');
-
-		await nav.getByRole('link', { name: 'Notes' }).click();
-		await expect(page.getByRole('navigation', { name: 'Note path' })).toBeVisible();
-		await page.getByRole('button', { name: 'Add', exact: true }).click();
-		await expect(add.getByRole('radio', { name: 'Note' })).toBeChecked();
-		await add.getByRole('button', { name: 'Close' }).click();
+		const tasks = await page.locator('[data-task] .title').allInnerTexts();
+		const url = page.url();
+		const same = async () => {
+			expect(page.url()).toBe(url);
+			expect(await page.locator('[data-task] .title').allInnerTexts()).toEqual(tasks);
+			await expect(page.locator('dialog[open], [role="menu"]')).toHaveCount(0);
+		};
+		const first = page.locator('[data-task]').first();
+		await finger(page, first, 160, 0);
+		await same();
+		await finger(page, first, -160, 0);
+		await same();
+		await finger(page, page.locator('h1'), 0, 260);
+		await same();
+		await finger(page, first, 0, 0, 900);
+		await expect(page.locator('[role="menu"]')).toHaveCount(0);
+		await expect(row(page, tasks[0].trim())).toHaveCount(1);
 	});
 
-	test('an added task can be undone from Add', async ({ page }) => {
+	test('nor on a note, nor from one section to the other', async ({ page }) => {
 		await start(page);
-		await page.getByRole('button', { name: 'Add', exact: true }).click();
-		const add = page.getByRole('dialog', { name: 'Add' });
-		await add.getByRole('textbox', { name: 'Task' }).fill('A mistake');
-		await page.keyboard.press('Enter');
-		// the Undo of the task added, beside what it says; the bar's own takes back what is typed
-		await expect(add.getByRole('status')).toContainText('Added to');
-		await add.locator('.status').getByRole('button', { name: 'Undo', exact: true }).click();
-		await add.getByRole('button', { name: 'Close' }).click();
-		await expect(page.locator('[data-task]').first()).toBeVisible();
-		await expect(page.locator('[data-task]').filter({ hasText: 'A mistake' })).toHaveCount(0);
-	});
-
-	test('the space symbol follows the path and its projects keep the selected days', async ({ page }) => {
-		await start(page);
-		const folders = page.locator('[data-folder]');
-		await expect(folders).toHaveText([/University.*7 open tasks/, /Personal.*3 open tasks/, /Rotaract.*6 open tasks/]);
-		const symbols = await folders.locator('svg.shape path').evaluateAll((paths) => paths.map((p) => p.getAttribute('d')));
-		expect(new Set(symbols).size).toBe(3);
-		await folders.filter({ hasText: 'University' }).click();
-		await expect(page.locator('h1 .shape path')).toHaveAttribute('d', symbols[0]!);
-		await page.getByRole('button', { name: 'Next 7 days' }).click();
-		await folders.filter({ hasText: 'Exams' }).click();
-		await expect(page.getByRole('heading', { name: 'Exams', level: 1 })).toBeVisible();
-		await expect(page.getByRole('button', { name: 'Next 7 days' })).toHaveAttribute('aria-pressed', 'true');
-		await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Notes' }).click();
-		await expect(page.getByRole('navigation', { name: 'Note path' }).locator('.shape path')).toHaveAttribute('d', symbols[0]!);
-		await page.getByRole('link', { name: 'University' }).click();
-		await expect(page.locator('h1 .shape path')).toHaveAttribute('d', symbols[0]!);
-	});
-
-	test('the path bar stays at the top even with the old bottom preference', async ({ page }) => {
-		await start(page);
-		await page.evaluate(() => localStorage.setItem('pallino.mobileBar', 'bottom'));
-		await page.reload();
-		const bar = page.locator('.path-bar');
-		await expect(bar).toBeVisible();
-		expect((await bar.boundingBox())!.y).toBe(0);
-		await page.goto('/profile');
-		await expect(page.getByRole('radiogroup', { name: 'Path bar position' })).toHaveCount(0);
-		// the bar of the other view takes this one's place as the page changes width
-		await page.setViewportSize({ width: 1300, height: 900 });
-		await expect.poll(async () => (await bar.boundingBox())?.y).toBe(0);
-		await page.setViewportSize({ width: 412, height: 892 });
-		await expect.poll(async () => (await bar.boundingBox())?.y).toBe(0);
-	});
-
-	test('the path opens the folders: a tap goes there, and what is typed finds them', async ({ page }) => {
-		await start(page);
-		let sheet = await goToFolder(page);
-		// a tile or a folder is what is wanted most of the time: the keyboard waits
-		const field = sheet.getByRole('textbox', { name: 'Folder path' });
-		await expect(field).not.toBeFocused();
-		await sheet.getByRole('button', { name: '~/notes/', exact: true }).click();
-		await expect(page).toHaveURL('/notes');
-		await expect(sheet).toBeHidden();
-		// the folders are of the section it is opened from
-		sheet = await goToFolder(page);
-		await expect(sheet.getByRole('button', { name: '~/notes/University/Thesis/', exact: true })).toBeVisible();
-		await field.fill('thes');
-		await expect(sheet.getByRole('button')).toHaveCount(1);
-		await field.press('Enter');
-		await expect(page.getByRole('heading', { name: 'Thesis', level: 1 })).toBeVisible();
-		await page.locator('[data-note]').first().click();
-		await page.getByRole('button', { name: 'More', exact: true }).click();
-		await expect(page.getByRole('menuitem', { name: 'Archive', exact: true })).toBeInViewport();
-		await expect(page.getByRole('menuitem', { name: /^Unpin$|^Pin$/ })).toHaveCount(0);
-	});
-
-	test('no folder by that name: the same words are searched', async ({ page }) => {
-		await start(page);
-		const sheet = await goToFolder(page);
-		await sheet.getByRole('textbox', { name: 'Folder path' }).fill('dentist');
-		await expect(sheet.getByText('No folder by that name.')).toBeVisible();
-		await sheet.getByRole('button', { name: 'Search “dentist”' }).click();
-		await expect(page).toHaveURL('/search?q=dentist');
-		await expect(page.getByRole('link', { name: /Call the dentist/ })).toBeVisible();
-	});
-
-	test('Search is a page of the path; Back from a result finds its words again', async ({ page }) => {
-		await start(page);
-		const sheet = await goToFolder(page);
-		await sheet.getByRole('button', { name: '~/search/', exact: true }).click();
-		const search = page.getByRole('textbox', { name: 'Search' });
-		await expect(search).toBeFocused();
-		await search.fill('thesis');
-		await expect(page.getByRole('region', { name: 'Tasks' }).getByRole('link')).toHaveCount(1);
-		await page.getByRole('radio', { name: 'Notes' }).click();
-		await expect(page.getByRole('region', { name: 'Tasks' })).toHaveCount(0);
-		await page.getByRole('radio', { name: 'Personal' }).click();
-		await expect(page.getByText('Nothing found for “thesis”.')).toBeVisible();
-		await page.getByRole('radio', { name: 'Personal' }).click();
-		await page.getByRole('region', { name: 'Notes' }).getByRole('link', { name: /Thesis ideas/ }).click();
-		await expect(page.getByRole('article', { name: 'Thesis ideas' })).toBeVisible();
-		await page.goBack();
-		await expect(search).toHaveValue('thesis');
-		await expect(page.getByRole('link', { name: /Thesis ideas/ })).toBeVisible();
-		await page.getByRole('button', { name: 'Clear search' }).click();
-		await expect(page.getByRole('region', { name: 'Recent' }).getByRole('button', { name: 'thesis' })).toBeVisible();
-		// a computer has it in its bar
-		await page.setViewportSize({ width: 1300, height: 900 });
-		await expect(page).toHaveURL('/home');
-	});
-
-	test('a pull down at the top of a page opens the path, unless it is off in Profile', async ({ page }) => {
-		await start(page);
-		const sheet = page.getByRole('dialog', { name: 'Go to folder' });
-		await pull(page, '[data-task]', 50);
-		await expect(sheet).toBeHidden();
-		// further down the list, a finger scrolls
-		await page.locator('.scroller').evaluate((el) => el.scrollTo(0, 500));
-		await pull(page, '[data-task]', 200);
-		await expect(sheet).toBeHidden();
-		await page.locator('.scroller').evaluate((el) => el.scrollTo(0, 0));
-		await pull(page, '[data-task]', 120);
-		await expect(sheet).toBeVisible();
-		await page.keyboard.press('Escape');
-		await expect(sheet).toBeHidden();
-		await page.goto('/profile');
-		await page.getByRole('checkbox', { name: 'Pull down for the path' }).uncheck();
-		await pull(page, '.page-head', 120);
-		await expect(sheet).toBeHidden();
-		await page.reload();
-		await expect(page.getByRole('checkbox', { name: 'Pull down for the path' })).not.toBeChecked();
-	});
-
-	test('the tab shown goes back to the top, then out of the folder', async ({ page }) => {
-		await start(page);
-		await page.locator('[data-folder]').filter({ hasText: 'University' }).click();
-		await expect(page.getByRole('heading', { name: 'University', level: 1 })).toBeVisible();
-		const list = page.locator('[data-page-scroll]');
-		await list.evaluate((el) => el.scrollTo(0, 400));
-		await tab(page, 'Tasks').click();
-		await expect.poll(() => list.evaluate((el) => el.scrollTop)).toBe(0);
-		await expect(page.getByRole('heading', { name: 'University', level: 1 })).toBeVisible();
-		await tab(page, 'Tasks').click();
-		await expect(page.getByRole('heading', { name: 'Tasks', level: 1 })).toBeVisible();
-		await expect(page).toHaveURL('/tasks');
-	});
-
-	test('Home has the day and the notes, in the parts chosen', async ({ page }) => {
-		await start(page);
-		await page.goto(`/home?today=${TODAY}`);
-		const parts = page.getByRole('region');
-		await expect(parts.getByRole('heading')).toHaveText(['Today', 'Coming up', 'Recent notes']);
-		await expect(page.locator('[data-folder]')).toHaveCount(0);
-		await page.getByRole('button', { name: 'Choose what to show' }).click();
-		const sheet = page.getByRole('dialog', { name: 'Home shows' });
-		await expect(sheet.getByRole('switch', { name: 'Folders' })).toHaveCount(0);
-		await sheet.getByRole('switch', { name: 'Coming up' }).click();
-		await sheet.getByRole('switch', { name: 'Notes to finish' }).click();
-		await page.keyboard.press('Escape');
-		await expect(parts.getByRole('heading')).toHaveText(['Today', 'Recent notes', 'Notes to finish']);
-		await page.reload();
-		await expect(parts.getByRole('heading')).toHaveText(['Today', 'Recent notes', 'Notes to finish']);
-		// a computer's Home is chosen apart
-		await page.setViewportSize({ width: 1300, height: 900 });
-		await expect(page.locator('[data-folder]')).toHaveCount(3);
-		await expect(parts.getByRole('heading')).toHaveText([/^Today/, 'Recent notes']);
-	});
-
-	test('the settings, Search and the trash are reachable without a sidebar', async ({ page }) => {
-		await start(page);
-		await tab(page, 'Home').click();
-		const avatar = page.getByRole('link', { name: 'Profile & settings' });
-		await expect(avatar).toHaveText('GG');
-		await avatar.click();
-		await expect(page).toHaveURL('/profile');
-		await (await goToFolder(page)).getByRole('button', { name: '~/trash/', exact: true }).click();
-		await expect(page.getByRole('heading', { name: 'Trash', level: 1 })).toBeVisible();
-		await (await goToFolder(page)).getByRole('button', { name: '~/search/', exact: true }).click();
-		await expect(page.getByRole('textbox', { name: 'Search' })).toBeVisible();
-	});
-
-	test('a space opens from its row, and is changed behind its gear', async ({ page }) => {
-		await start(page);
-		await (await goToFolder(page)).getByRole('button', { name: '~/spaces/', exact: true }).click();
-		await expect(page.getByRole('heading', { name: 'Spaces', level: 1 })).toBeVisible();
-		await page.getByRole('link', { name: 'University', exact: true }).click();
-		await expect(page.getByRole('navigation', { name: 'Task path' }).getByRole('heading', { name: 'University', level: 1 })).toBeVisible();
-		await page.goBack();
-		await page.getByRole('link', { name: 'Rotaract: settings' }).click();
-		// a person's name and role, one under the other, beside their button
-		const card = page.getByRole('article', { name: 'Rotaract' });
-		const person = await card.getByRole('button', { name: 'Edit Luca' }).boundingBox();
-		const remove = await card.getByRole('button', { name: 'Remove Luca' }).boundingBox();
-		expect(person!.x + person!.width).toBeLessThanOrEqual(remove!.x + 1);
-		expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(412);
-	});
-
-	test('Add is in the space and the project shown', async ({ page }) => {
-		await start(page);
-		await page.locator('[data-folder]').filter({ hasText: 'Rotaract' }).click();
-		await page.locator('[data-folder]').filter({ hasText: 'Charity dinner' }).click();
-		await expect(page.getByRole('heading', { name: 'Charity dinner', level: 1 })).toBeVisible();
-		await page.getByRole('button', { name: 'Add', exact: true }).click();
-		const add = page.getByRole('dialog', { name: 'Add' });
-		// the space's menu and the project's button of Add's bar say where it goes
-		await expect(add.getByRole('button', { name: 'Space: Rotaract' })).toBeVisible();
-		await expect(add.getByRole('button', { name: 'Project: Charity dinner' })).toBeVisible();
-		await add.getByRole('textbox', { name: 'Task' }).fill('Print the menus');
-		await page.keyboard.press('Enter');
-		await expect(add.getByRole('status')).toContainText('Added to Rotaract · Charity dinner');
-		await add.getByRole('button', { name: 'Close' }).click();
-		await expect(page.locator('[data-task]').filter({ hasText: 'Print the menus' })).toBeVisible();
-	});
-
-	test('the title is in the bar at the top, which stays as the list scrolls; nothing is taller than the screen', async ({ page }) => {
-		await start(page);
-		const bar = page.locator('.path-bar');
-		const title = bar.getByRole('heading', { name: 'Tasks', level: 1 });
-		await expect(title).toBeVisible();
-		await expect(page.locator('h1')).toHaveCount(1);
-		const top = (await bar.boundingBox())!.y;
-		await page.locator('.scroller').evaluate((el) => el.scrollTo(0, 600));
-		await expect(title).toBeInViewport();
-		expect((await bar.boundingBox())!.y).toBe(top);
-		await expect(page.getByRole('button', { name: 'Pallino menu', exact: true })).toHaveCount(0);
-		// the days stay with it
-		await expect(page.getByRole('button', { name: 'Overdue' })).toBeInViewport();
-		// the page itself never scrolls: the lists do
-		for (const path of ['/home', '/tasks', '/notes', '/profile', '/spaces', '/trash', '/search']) {
-			await page.goto(path);
-			await expect(page.locator('h1').first()).toBeVisible();
-			const { height, scroll } = await page.evaluate(() => ({ height: window.innerHeight, scroll: document.documentElement.scrollHeight }));
-			expect(scroll, path).toBeLessThanOrEqual(height);
-			const nav = await page.locator('nav.bottom').boundingBox();
-			if (nav) expect(nav.y + nav.height, path).toBeLessThanOrEqual(height + 0.5);
-		}
-	});
-
-	test('a task is a page of its own, and Back leaves it', async ({ page }) => {
-		await start(page);
-		await page.locator('[data-task]').filter({ hasText: 'Submit Machine Learning assignment' }).click();
-		const task = page.getByRole('dialog', { name: 'Submit Machine Learning assignment' });
-		await expect(task).toBeVisible();
-		expect((await task.boundingBox())!.width).toBe(412);
-		await task.getByRole('button', { name: 'Back to tasks' }).click();
-		await expect(task).toBeHidden();
-	});
-
-	test('the templates and the archive are in the menu; nothing is wider than the screen', async ({ page }) => {
-		await start(page);
-		for (const path of ['/home', '/tasks', '/notes', '/profile', '/spaces', '/trash', '/search']) {
-			await page.goto(`${path}${path.includes('?') ? '&' : '?'}today=${TODAY}`);
-			await expect(page.locator('h1')).toBeVisible();
-			expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(412);
-		}
-		await page.goto('/notes');
-		await page.getByRole('button', { name: 'Notes menu' }).click();
-		await page.getByRole('menuitem', { name: 'Templates' }).click();
-		await expect(page.getByRole('heading', { name: 'Templates', level: 1 })).toBeVisible();
-		await page.getByRole('button', { name: 'Close templates' }).click();
-		await expect(page.getByRole('heading', { name: 'Notes', level: 1 })).toBeVisible();
-	});
-
-	test('a note takes the whole screen, and Back goes to its list', async ({ page }) => {
-		await start(page);
-		await page.goto('/notes');
-		await page.locator('[data-note][aria-label="Thesis ideas"]').click();
-		const note = page.getByRole('article', { name: 'Thesis ideas' });
-		await expect(note).toBeVisible();
-		await expect(page.getByRole('navigation', { name: 'Main' })).toBeHidden();
-		const bounds = (await note.boundingBox())!;
-		expect(bounds.width).toBe(412);
-		const bar = (await page.locator('.path-bar').boundingBox())!;
-		expect(bar.y).toBe(0);
-		expect(bounds.y).toBe(bar.height);
-		expect(bounds.y + bounds.height).toBe(892);
-		await expect(page.getByRole('button', { name: 'Add', exact: true })).toHaveCount(0);
-		await page.getByRole('button', { name: 'Back to notes' }).click();
-		await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible();
+		await bottom(page).getByRole('link', { name: 'Notes' }).click();
+		await expect(page.locator('[data-note]')).toHaveCount(7);
+		const url = page.url();
+		await finger(page, page.locator('[data-note]').first(), -200, 0);
+		await finger(page, page.locator('[data-note]').first(), 200, 0);
+		await finger(page, page.locator('h1'), 0, 260);
+		expect(page.url()).toBe(url);
+		await expect(page.locator('[data-note]')).toHaveCount(7);
+		await expect(page.locator('dialog[open], [role="menu"]')).toHaveCount(0);
 	});
 });

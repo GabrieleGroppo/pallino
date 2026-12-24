@@ -52,14 +52,14 @@ async function openAndBack(page: Page, index: number) {
 		const frame = () => new Promise((r) => requestAnimationFrame(r));
 		const t0 = performance.now();
 		(document.querySelectorAll('[data-note]')[i] as HTMLElement).click();
-		while (!document.querySelector('.pane .cm-line, .pane .preview .flow > *, .pane .preview .item')) await frame();
+		while (!document.querySelector('.note-page .cm-line')) await frame();
 		await frame();
 		const opened = performance.now() - t0;
 		await new Promise((r) => setTimeout(r, 300));
 		const t1 = performance.now();
 		history.back();
 		// the note may be over the list, that is there all along: it has to be gone too
-		while (!document.querySelector('[data-note]') || document.querySelector('.pane')) await frame();
+		while (!document.querySelector('[data-note]') || document.querySelector('.note-page')) await frame();
 		await frame();
 		return { opened, back: performance.now() - t1 };
 	}, index);
@@ -70,7 +70,7 @@ test('Notes on a realistic archive @perf', async ({ page, browserName }, info) =
 	await observe(page);
 	await start(page, false);
 	await restoreBackup(page, datasetPath('realistic'));
-	await page.goto(`/notes?today=${TODAY}&view=all`);
+	await page.goto(`/notes?today=${TODAY}`);
 	await page.waitForFunction(() => navigator.serviceWorker?.controller != null, null, { timeout: 30_000 });
 
 	const slowdown = Number(process.env.PERF_CPU_SLOWDOWN ?? 4);
@@ -100,27 +100,27 @@ test('Notes on a realistic archive @perf', async ({ page, browserName }, info) =
 	measures.backToListMs = Math.max(...backs);
 
 	// 3. the list where it was left: scrolled down, a note, back
-	const scroller = page.locator('.scroller');
+	const scroller = page.locator('.column .scroller').first();
 	await scroller.evaluate((el) => (el.scrollTop = 3000));
 	await page.waitForTimeout(500);
 	const scrolled = await scroller.evaluate((el) => el.scrollTop);
 	await page.evaluate(() => (document.querySelectorAll('[data-note]')[2] as HTMLElement).click());
-	await expect(page.locator('.pane')).toBeVisible();
+	await expect(page.locator('.note-page')).toBeVisible();
 	await page.goBack();
-	await expect(page.locator('.pane')).toHaveCount(0);
+	await expect(page.locator('.note-page')).toHaveCount(0);
 	await expect(page.locator('[data-note]').first()).toBeVisible();
 	await page.waitForTimeout(500);
 	measures.scrollMovedPx = Math.abs((await scroller.evaluate((el) => el.scrollTop)) - scrolled);
 
 	// 4. the search: a word typed key by key; the slowest key, and the results after the last one
 	await page.keyboard.press('Control+k');
-	const field = page.getByRole('combobox', { name: 'Search' });
+	const field = page.getByRole('dialog', { name: 'Search' }).getByRole('searchbox');
 	await expect(field).toBeVisible();
 	await page.waitForTimeout(500);
 	const typing = await now(page);
 	await page.keyboard.type('budget review', { delay: 60 });
 	const lastKey = await now(page);
-	await expect(page.locator('.snippet mark').first()).toBeVisible({ timeout: 10_000 });
+	await expect(page.getByRole('dialog', { name: 'Search' }).getByRole('list', { name: 'Notes found' }).getByRole('listitem').first()).toBeVisible({ timeout: 10_000 });
 	measures.searchResultsMs = (await now(page)) - lastKey;
 	await page.waitForTimeout(300);
 	measures.searchKeyMs = await page.evaluate(

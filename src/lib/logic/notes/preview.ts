@@ -1,11 +1,9 @@
 import { NOTE_PREVIEW_CHARS, type NoteHeader } from '$lib/data/notes/Note';
-import { calloutTitle } from './callouts';
-import { closingFence, parseBlocks, type Block, type BlockKind, type ColumnAlign } from './markdownBlocks';
-import { inlineSegments, type References, type Seg } from './markdownInline';
+import { closingFence, noteReferences, parseBlocks, type Block, type BlockKind } from './markdownBlocks';
+import { inlineSegments, NO_REFERENCES, type References, type Seg } from './markdownInline';
 import { isTagLine } from './NoteLanguage';
-import { noteReferences } from './markdownBlocks';
 
-/** A block ready to draw: its line's pieces already read (in the worker, for a long note). */
+/** A block ready to draw: its line's pieces already read. */
 export interface DrawnBlock {
 	kind: BlockKind;
 	line: number;
@@ -16,13 +14,10 @@ export interface DrawnBlock {
 	/** A quote right under another, at another depth. */
 	joined?: boolean;
 	segs: Seg[];
-	/** A quote's or callout's lines, each read; a code block's or formula's text as it is. */
+	/** A quote's lines, each read. */
 	lines?: Seg[][];
+	/** A code block's text as it is; the title a task's line keeps. */
 	raw?: string;
-	table?: { header: Seg[][]; rows: Seg[][][]; aligns: ColumnAlign[] };
-	callout?: { kind: string; title: string; fold: '+' | '-' | null };
-	/** A callout's title, read: the one written, or its kind's name. */
-	title?: Seg[];
 }
 
 function draw(b: Block, refs: References): DrawnBlock {
@@ -32,9 +27,9 @@ function draw(b: Block, refs: References): DrawnBlock {
 		level: b.level ?? 0,
 		done: b.done ?? false,
 		marker: b.marker ?? '',
-		segs: b.kind === 'Code' || b.kind === 'Math' || b.kind === 'Table' || b.kind === 'Quote' ? [] : inlineSegments(b.text, refs)
+		segs: b.kind === 'Code' || b.kind === 'Quote' ? [] : inlineSegments(b.text, refs)
 	};
-	if (b.kind === 'Code' || b.kind === 'Math') out.raw = b.text;
+	if (b.kind === 'Code') out.raw = b.text;
 	if (b.imageWidth) out.imageWidth = b.imageWidth;
 	if (b.joined) out.joined = true;
 	// a task: its id, and the title its line keeps for where the task isn't
@@ -42,69 +37,14 @@ function draw(b: Block, refs: References): DrawnBlock {
 		out.marker = b.task ?? '';
 		out.raw = b.text;
 	}
-	// (what a callout quotes is read as the rest of it, without its ">")
-	if (b.kind === 'Quote') out.lines = b.text === '' ? [] : b.text.split('\n').map((l) => inlineSegments(b.callout ? l.replace(/^(?:> ?)+/, '') : l, refs));
-	if (b.callout) {
-		out.callout = b.callout;
-		out.title = inlineSegments(calloutTitle(b.callout), refs);
-	}
-	if (b.table) {
-		out.table = {
-			header: b.table.header.map((c) => inlineSegments(c, refs)),
-			rows: b.table.rows.map((r) => r.map((c) => inlineSegments(c, refs))),
-			aligns: b.table.aligns
-		};
-	}
+	if (b.kind === 'Quote') out.lines = b.text.split('\n').map((l) => inlineSegments(l, refs));
 	return out;
 }
 
-/**
- * A note's text read into blocks: what the markdown worker sends for a long note. Plain blocks are cheap to send
- * and to receive; the page draws a block's pieces (its styles, links, tags) only when the block comes into view. A
- * block of very long text comes drawn already, so even that never weighs on the page.
- */
-export interface ParsedNote {
-	blocks: ParsedBlock[];
-	links: [string, string][];
-	footnotes: [string, number][];
-}
-
-export type ParsedBlock = Block & { drawn?: DrawnBlock };
-
-/** Beyond this many characters a block's pieces are read in the worker too. */
-const LONG_BLOCK = 2000;
-
-export function parseNote(body: string): ParsedNote {
+/** The blocks of a note's whole text, ready to draw: what is printed. */
+export function drawnNote(body: string): DrawnBlock[] {
 	const refs = noteReferences(body);
-	const blocks: ParsedBlock[] = parseBlocks(body).map((b) => (b.text.length > LONG_BLOCK ? { ...b, drawn: draw(b, refs) } : b));
-	return { blocks, links: [...refs.links], footnotes: [...refs.footnotes] };
-}
-
-/**
- * The start of a long text, read at once for the first screen while the worker reads the rest: up to [chars], cut
- * at the end of a line. The worker's blocks then take their place, with the same line numbers.
- */
-export function parseHead(body: string, chars = 2000): ParsedNote {
-	if (body.length <= chars) return parseNote(body);
-	const cut = body.lastIndexOf('\n', chars);
-	return parseNote(body.slice(0, cut > 0 ? cut : chars));
-}
-
-export function referencesOf(p: ParsedNote): References {
-	return { links: new Map(p.links), footnotes: new Map(p.footnotes) };
-}
-
-const drawnBlocks = new WeakMap<Block, DrawnBlock>();
-
-/** A block's pieces, read the first time it is drawn and kept with it. */
-export function drawBlock(b: ParsedBlock, refs: References): DrawnBlock {
-	if (b.drawn) return b.drawn;
-	let d = drawnBlocks.get(b);
-	if (!d) {
-		d = draw(b, refs);
-		drawnBlocks.set(b, d);
-	}
-	return d;
+	return parseBlocks(body).map((b) => draw(b, refs));
 }
 
 /** The first lines of a note, for its card: only the start of the text is read, however long it is. */
@@ -137,14 +77,13 @@ function readCard(note: NoteHeader): CardPreview {
 	let head = text.length > CARD_CHARS ? text.slice(0, CARD_CHARS) : text;
 	if (head.length < text.length && head.includes('\n')) head = head.slice(0, head.lastIndexOf('\n'));
 	const lines = head.split('\n');
-	// a code block the cut goes through is code here too; half a diagram isn't one to draw, and says no language
+	// a code block the cut goes through is code here too
 	const fence = head.length < text.length ? closingFence(head) : null;
 	const read = parseBlocks(fence ? `${head}\n${fence}` : head);
-	if (fence) read[read.length - 1].marker = '';
 	const blocks = read
 		// no title over the text (since the phone's 0.20): its first heading leads, as it is written
 		.filter((b) => !(b.kind === 'Paragraph' && isTagLine(lines[b.line] ?? '')))
 		.slice(0, CARD_BLOCKS)
-		.map((b) => draw(b, { links: new Map(), footnotes: new Map() }));
+		.map((b) => draw(b, NO_REFERENCES));
 	return { blocks, tags: note.tags };
 }

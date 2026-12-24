@@ -1,6 +1,8 @@
 import { redirect } from '@sveltejs/kit';
-import { POMODORO_ENABLED } from '$lib/ui/navigation';
 
-export function load() {
-	if (!POMODORO_ENABLED) redirect(307, '/home');
+// a page of earlier versions: what it had is among the tasks
+export function load({ url }) {
+	const q = new URLSearchParams(url.searchParams);
+	q.delete('view');
+	redirect(307, `/tasks${q.size > 0 ? `?${q}` : ''}`);
 }

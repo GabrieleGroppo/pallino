@@ -95,16 +95,16 @@ test('the board of 10,000 tasks @perf', async ({ page, browserName }, info) => {
 	// 1. from the list to the board (by status: every task, the completed ones too)
 	let ms = 0;
 	let watched = await during(page, async () => {
-		ms = await clickUntil(page, '[aria-label="Task view"]', 'Board', '[data-column="Todo"] [data-task]');
+		ms = await clickUntil(page, '[aria-label="View"]', 'Board', '[data-column="Todo"] [data-task]');
 	});
 	Object.assign(measures, { toBoardMs: ms, toBoardFrameMs: watched.frame, toBoardLongTaskMs: watched.longTask });
 
 	// 2. other columns: each way of grouping, one after the other
 	const groups: [string, string][] = [
-		['Date', 'none'],
-		['Priority', 'p1'],
-		['Project', 'none'],
-		['Assigned to', 'w:me'],
+		['Day', 'overdue'],
+		['Priority', '!1'],
+		['Project', '#'],
+		['Person', '@'],
 		['Status', 'Todo']
 	];
 	let worstGroup = 0;
@@ -113,10 +113,8 @@ test('the board of 10,000 tasks @perf', async ({ page, browserName }, info) => {
 	for (const [name, first] of groups) {
 		await page.waitForTimeout(400);
 		watched = await during(page, async () => {
-			// the first column of the new ones, drawn (the Group by chip's list opened before)
-			await page.getByRole('button', { name: /^Group by:/ }).click();
-			await expect(page.getByRole('menu', { name: 'Group by' })).toBeVisible();
-			ms = await clickUntil(page, '[aria-label="Group by"]', name, `[data-column="${first}"]:first-child`);
+			// the first column of the new ones, drawn
+			ms = await clickUntil(page, '[aria-label="Grouped by"]', name, `[data-column="${first}"]:first-child`);
 		});
 		measures[`group${name.replace(/ /g, '')}Ms`] = ms;
 		worstGroup = Math.max(worstGroup, ms);
@@ -126,11 +124,10 @@ test('the board of 10,000 tasks @perf', async ({ page, browserName }, info) => {
 	Object.assign(measures, { groupWorstMs: worstGroup, groupFrameMs: worstGroupFrame, groupLongTaskMs: worstGroupLong });
 
 	// 3. a card dropped in another column: from the drop to the card there
-	await page.getByRole('button', { name: /^Group by:/ }).click();
-	await page.getByRole('menu', { name: 'Group by' }).getByRole('menuitemradio', { name: 'Priority' }).click();
-	await expect(page.locator('[data-column="p4"] [data-task]').first()).toBeVisible();
+	await page.getByRole('group', { name: 'Grouped by' }).getByRole('button', { name: 'Priority' }).click();
+	await expect(page.locator('[data-column="!4"] [data-task]').first()).toBeVisible();
 	await page.waitForTimeout(400);
-	const id = await page.locator('[data-column="p4"] [data-task]').first().getAttribute('data-task');
+	const id = await page.locator('[data-column="!4"] [data-task]').first().getAttribute('data-task');
 	watched = await during(page, async () => {
 		const arrived = page.evaluate(
 			(id) =>
@@ -138,14 +135,14 @@ test('the board of 10,000 tasks @perf', async ({ page, browserName }, info) => {
 					let t0 = 0;
 					addEventListener('drop', () => (t0 = performance.now()), { capture: true, once: true });
 					const check = () => {
-						if (t0 > 0 && document.querySelector(`[data-column="p1"] [data-task="${id}"]`)) resolve(Math.round(performance.now() - t0));
+						if (t0 > 0 && document.querySelector(`[data-column="!1"] [data-task="${id}"]`)) resolve(Math.round(performance.now() - t0));
 						else requestAnimationFrame(check);
 					};
 					requestAnimationFrame(check);
 				}),
 			id
 		);
-		await page.locator(`[data-task="${id}"]`).dragTo(page.locator('[data-column="p1"]'));
+		await page.locator(`[data-task="${id}"]`).dragTo(page.locator('[data-column="!1"]'));
 		ms = await arrived;
 	});
 	Object.assign(measures, { dropMs: ms, dropFrameMs: watched.frame, dropLongTaskMs: watched.longTask });
@@ -160,14 +157,14 @@ test('the board of 10,000 tasks @perf', async ({ page, browserName }, info) => {
 	Object.assign(measures, { keyFrameMs: watched.frame, keyLongTaskMs: watched.longTask });
 
 	// 5. fifty more cards in a long column
-	const more = page.locator('[data-column="p4"] button.more');
+	const more = page.locator('[data-column="!4"] .cards > button.more');
 	await expect(more).toBeVisible();
 	watched = await during(page, async () => {
 		ms = await page.evaluate(async () => {
-			const col = document.querySelector('[data-column="p4"]')!;
+			const col = document.querySelector('[data-column="!4"]')!;
 			const before = col.querySelectorAll('[data-task]').length;
 			const t0 = performance.now();
-			col.querySelector<HTMLButtonElement>('button.more')!.click();
+			col.querySelector<HTMLButtonElement>('.cards > button.more')!.click();
 			while (col.querySelectorAll('[data-task]').length === before) await new Promise((r) => requestAnimationFrame(r));
 			return Math.round(performance.now() - t0);
 		});

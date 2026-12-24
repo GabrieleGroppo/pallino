@@ -58,11 +58,9 @@ test.describe('Local reminders through the clock change', () => {
 		await addTasks(page, 'Late today at 3:30am by today at 7pm ;1h ;today 3:30am',
 			'Early today at 3:05am by today at 3:04am', 'Delegated today at 3:05am @luca ;0m');
 		const row = page.locator('[data-task]').filter({ hasText: 'Early' });
-		await expect(row).toContainText('3:04 AM');
-		await expect(row.locator('.late')).toHaveCount(0);
+		await expect(row).toContainText('3:05 AM');
 		await page.clock.fastForward('00:10:00');
 		await expect.poll(() => titles(page)).toEqual(['Early']);
-		await expect(row.locator('.late')).toContainText('3:04 AM');
 		await page.clock.fastForward('00:25:00');
 		await expect.poll(() => titles(page)).toEqual(['Early', 'Late']);
 		await page.clock.fastForward('00:01:00');
@@ -71,6 +69,8 @@ test.describe('Local reminders through the clock change', () => {
 		await expect(page.locator('[data-task]')).toHaveCount(3);
 		await page.clock.fastForward('00:01:00');
 		expect(await titles(page)).toEqual([]);
+		await row.click();
+		await expect(page.getByRole('textbox', { name: 'The task, in one line' })).toHaveValue(/by today 3:04/);
 	});
 
 	test('the first 02:30 goes off once across the repeated hour', async ({ page }) => {

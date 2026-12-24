@@ -2,10 +2,13 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import type { NoteId, SpaceId, TaskId } from '$lib/data/ids';
 import { insertNote, insertTask, updateNote } from '$lib/data/local/codecs';
 import { memoryDb, rows, run } from '$lib/data/local/testing/memoryDb';
-import { spaceStatements } from '$lib/data/spaces/local/SqliteSpaceRepository';
+import { LocalStore } from '$lib/data/local/LocalStore';
+import { memoryDatabase } from '$lib/data/local/testing/memoryDatabase';
+import { SqliteSpaceRepository, spaceStatements } from '$lib/data/spaces/local/SqliteSpaceRepository';
+import { dayClock } from '$lib/data/time/Clock';
 import { NO_HABIT, type Task } from '$lib/data/tasks/Task';
 import type { Note } from '$lib/data/notes/Note';
-import type { RemoteNote, RemoteProject, RemoteTask, SyncDelta } from '../SyncExchange';
+import type { RemoteNote, RemoteProject, RemoteSpace, RemoteTask, SyncDelta } from '../SyncExchange';
 import { SqliteSyncStore } from './SqliteSyncStore';
 
 /*
@@ -343,6 +346,113 @@ describe('a project’s icon', () => {
 		store.transaction(() => store.apply(ACCOUNT, store.readSpaces(), sent, delta({ outcomes: [outcome] }), false, [], []), true);
 		expect(projects()).toEqual([{ name: 'Thesis', icon: 'code' }]);
 		expect(rows(db, 'SELECT pending FROM project_sync')).toEqual([{ pending: 1 }]);
+	});
+});
+
+describe('the look of a space someone else shares', () => {
+	const KINDS = ['project', 'note', 'task'];
+	/** Casa as another account shares it with this one. */
+	const casa = (more: Partial<RemoteSpace> = {}) => {
+		const [space] = delta().spaces.spaces;
+		return delta({ spaces: { spaces: [{ ...space, owned: false, look: null, ...more }], deleted: [], rejected: [] } });
+	};
+	const palette = () => rows<{ palette: number }>(db, 'SELECT palette FROM spaces WHERE id = ?', [SPACE])[0].palette;
+	const kept = () => JSON.parse(store.meta('space_looks') ?? '{}');
+	const toSend = () => store.readSpaces().spaces.find((s) => s.id === SPACE)?.look;
+	const answer = (sent: ReturnType<SqliteSyncStore['readSpaces']>, d: SyncDelta) => store.transaction(() => store.apply(ACCOUNT, sent, [], d, false), true);
+	let spaces: SqliteSpaceRepository;
+
+	const shared = (looks = true) => {
+		store.transaction(() => store.startKinds(KINDS, true, looks));
+		apply(casa());
+		spaces = new SqliteSpaceRepository(new LocalStore(memoryDatabase(db), dayClock(0)));
+	};
+
+	it('chosen here it is seen at once, waits to go, and stands once the account has it', async () => {
+		shared();
+		expect(store.sharing()[0]).toMatchObject({ role: 'member', ownLook: true });
+		expect(await spaces.setLook(SPACE, 5)).toBe(true);
+		expect(palette()).toBe(5);
+		expect(store.state().pending.spaces).toBe(true);
+		const sent = store.readSpaces();
+		expect(sent.spaces[0]).toMatchObject({ pending: true, look: { palette: 5 } });
+		answer(sent, casa({ palette: 5, look: sent.spaces[0].look }));
+		expect(palette()).toBe(5);
+		expect(kept()).toEqual({ [SPACE]: { palette: 5, at: sent.spaces[0].look!.updatedAt, pending: false } });
+		expect(store.state().pending.spaces).toBe(false);
+		expect(toSend()).toBeUndefined();
+	});
+
+	it('an answer that knows nothing of it, or of the one before, doesn’t take it back', async () => {
+		shared();
+		await spaces.setLook(SPACE, 5);
+		const first = store.readSpaces();
+		// the owner renames the space meanwhile: the name comes, the choice stays and still has to go
+		answer({ ...first, spaces: [] }, casa({ name: 'Home', updatedAt: '2099-01-01T00:00:00Z' }));
+		expect(rows(db, 'SELECT name, palette FROM spaces')).toEqual([{ name: 'Home', palette: 5 }]);
+		expect(toSend()).toMatchObject({ palette: 5 });
+		expect(store.state().pending.spaces).toBe(true);
+		// changed again while the first was on its way
+		const sent = store.readSpaces();
+		await new Promise((r) => setTimeout(r, 5));
+		await spaces.setLook(SPACE, 7);
+		answer(sent, casa({ name: 'Home', palette: 5, look: sent.spaces[0].look, updatedAt: '2099-01-01T00:00:00Z' }));
+		expect(palette()).toBe(7);
+		expect(toSend()).toMatchObject({ palette: 7 });
+		expect(store.state().pending.spaces).toBe(true);
+	});
+
+	it('one chosen later on another device wins, and the account’s answer to what went stands', async () => {
+		shared();
+		await spaces.setLook(SPACE, 5);
+		const later = { palette: 3, updatedAt: '2099-01-01T00:00:00Z' };
+		answer({ ...store.readSpaces(), spaces: [] }, casa({ palette: 3, look: later, updatedAt: '2099-01-01T00:00:00Z' }));
+		expect(palette()).toBe(3);
+		expect(kept()).toEqual({ [SPACE]: { palette: 3, at: later.updatedAt, pending: false } });
+		expect(toSend()).toBeUndefined();
+	});
+
+	it('without one, the owner’s colour is followed; in one’s own space there is none to choose', async () => {
+		shared();
+		apply(casa({ palette: 4, updatedAt: '2026-11-17T10:00:00Z' }));
+		expect(palette()).toBe(4);
+		expect(kept()).toEqual({});
+		apply(delta());
+		expect(store.sharing()[0]).toMatchObject({ role: 'owner', ownLook: false });
+		expect(await spaces.setLook(SPACE, 5)).toBe(false);
+	});
+
+	it('a server without looks: none can be chosen, and nothing of one goes', async () => {
+		shared(false);
+		expect(store.sharing()[0]).toMatchObject({ role: 'member', ownLook: false });
+		expect(await spaces.setLook(SPACE, 5)).toBe(false);
+		expect(palette()).toBe(1);
+		// chosen while the server took them, which then went back to an older version: kept, and sent when it takes them again
+		store.transaction(() => store.startKinds(KINDS, true, true));
+		await spaces.setLook(SPACE, 6);
+		store.transaction(() => store.startKinds(KINDS, true, false));
+		expect(toSend()).toBeUndefined();
+		answer(store.readSpaces(), casa({ look: undefined }));
+		expect(kept()[SPACE]).toMatchObject({ palette: 6, pending: true });
+		store.transaction(() => store.startKinds(KINDS, true, true));
+		expect(store.state().pending.spaces).toBe(true);
+		expect(toSend()).toMatchObject({ palette: 6 });
+	});
+
+	it('not the colour another space here has; its people and place stay; out of the space or the account it goes', async () => {
+		shared();
+		run(db, spaceStatements({ id: 'p' as SpaceId, name: 'Personal', palette: 2, prompt: '', people: [] }, 1));
+		const people = rows(db, 'SELECT * FROM people');
+		expect(await spaces.setLook(SPACE, 2)).toBe(false);
+		expect(await spaces.setLook(SPACE, 8)).toBe(false);
+		expect(await spaces.setLook(SPACE, 5)).toBe(true);
+		expect(rows(db, 'SELECT * FROM people')).toEqual(people);
+		store.transaction(() => store.reset());
+		expect(toSend()).toMatchObject({ palette: 5 });
+		apply(delta({ spaces: { spaces: [], deleted: [{ id: SPACE, deletedAt: '2099-01-01T00:00:00Z', reason: 'left' }], rejected: [] } }));
+		expect(kept()).toEqual({});
+		store.transaction(() => store.forget());
+		expect(store.meta('space_looks')).toBeNull();
 	});
 });
 

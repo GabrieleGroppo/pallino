@@ -4,6 +4,8 @@
  */
 export interface Flow<T> {
 	subscribe(collector: (value: T) => void): () => void;
+	/** The value once every change already made is in it, where the one emitted last may be from before. */
+	current?(): Promise<T>;
 }
 
 /** A flow made of others: [combine] runs whenever any of them has a new value, once all have one. */
@@ -35,8 +37,17 @@ export function combine<A, B, R>(a: Flow<A>, b: Flow<B>, f: (a: A, b: B) => R): 
 	};
 }
 
-/** The first value of [flow]. */
+/** [flow] with each of its values made another by [f]. */
+export function mapped<A, B>(flow: Flow<A>, f: (a: A) => B): Flow<B> {
+	return {
+		subscribe: (collector) => flow.subscribe((v) => collector(f(v))),
+		current: async () => f(await first(flow))
+	};
+}
+
+/** The value of [flow] now, with the changes already made: a change that starts from it loses none. */
 export function first<T>(flow: Flow<T>): Promise<T> {
+	if (flow.current) return flow.current();
 	return new Promise((resolve) => {
 		let stop: (() => void) | null = null;
 		let done = false;
@@ -55,23 +66,23 @@ export class StateFlow<T> implements Flow<T> {
 	private readonly collectors = new Set<(v: T) => void>();
 
 	constructor(
-		private current: T,
+		private held: T,
 		private readonly same: (a: T, b: T) => boolean = (a, b) => a === b
 	) {}
 
 	get value(): T {
-		return this.current;
+		return this.held;
 	}
 
 	set value(next: T) {
-		if (this.same(this.current, next)) return;
-		this.current = next;
+		if (this.same(this.held, next)) return;
+		this.held = next;
 		for (const c of [...this.collectors]) c(next);
 	}
 
 	subscribe(collector: (value: T) => void): () => void {
 		this.collectors.add(collector);
-		collector(this.current);
+		collector(this.held);
 		return () => {
 			this.collectors.delete(collector);
 		};

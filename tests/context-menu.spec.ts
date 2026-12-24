@@ -23,8 +23,8 @@ test.describe('The right click on a task', () => {
 
 		await row(page, title).click({ button: 'right' });
 		await expect(menu(page, title).getByRole('menuitemradio', { name: 'Urgent' })).toHaveAttribute('aria-checked', 'true');
-		await menu(page, title).getByRole('menuitem', { name: 'Edit…' }).click();
-		await expect(page.getByRole('dialog')).toBeVisible();
+		await menu(page, title).getByRole('menuitem', { name: 'Open' }).click();
+		await expect(page.getByRole('article', { name: title })).toBeVisible();
 	});
 
 	test('Tomorrow is the day after today, whatever day the task had', async ({ page }) => {
@@ -40,27 +40,26 @@ test.describe('The right click on a task', () => {
 				await expect(m.getByRole('menuitemradio', { name })).toHaveAttribute('aria-checked', 'true', { timeout: 500 });
 			}).toPass();
 		await row(page, title).click({ button: 'right' });
-		await m.getByRole('menuitemradio', { name: 'Next week' }).click();
-		await chosen('Next week');
+		await m.getByRole('menuitemradio', { name: 'Monday' }).click();
+		await chosen('Monday');
 		await m.getByRole('menuitemradio', { name: 'Tomorrow' }).click();
 		await chosen('Tomorrow');
 	});
 
-	test('assigns it from the list under Assign to, which stays inside the window', async ({ page }) => {
+	test('stays inside the window, from the last row too, and the ⋯ of a row opens the same one', async ({ page }) => {
 		await start(page);
-		// the last row seen: the menu opens upwards there, and the list grows it up
 		const last = rows(page).last();
 		const title = (await last.locator('.title').innerText()).trim();
 		await last.scrollIntoViewIfNeeded();
 		await last.click({ button: 'right', position: { x: 40, y: 20 } });
 		const m = menu(page, title);
-		await m.getByRole('menuitem', { name: 'Assign to' }).click();
-		await expect(m.getByRole('menuitemradio', { name: 'You' })).toBeVisible();
-		const box = (await m.boundingBox())!;
-		expect(box.y).toBeGreaterThanOrEqual(0);
-		expect(box.y + box.height).toBeLessThanOrEqual(page.viewportSize()!.height);
-		await m.getByRole('menuitemradio', { name: 'You' }).click();
-		await expect(row(page, title).locator('.who')).toHaveAttribute('title', 'You');
+		await expect(m.getByRole('menuitem', { name: 'Delete' })).toBeInViewport({ ratio: 1 });
+		const said = await m.getByRole('menuitem').allInnerTexts();
+		await page.keyboard.press('Escape');
+		await last.hover();
+		await last.getByRole('button', { name: `More for “${title}”` }).click();
+		await expect(m).toBeVisible();
+		expect(await m.getByRole('menuitem').allInnerTexts()).toEqual(said);
 	});
 
 	test('has the keyboard while it is open, and gives it back', async ({ page }) => {
@@ -76,7 +75,7 @@ test.describe('The right click on a task', () => {
 		await page.keyboard.press('j');
 		await expect(page.getByRole('dialog', { name: 'Add' })).toHaveCount(0);
 		await page.keyboard.press('ArrowDown');
-		await expect(m.getByRole('menuitem', { name: 'Edit…' })).toBeFocused();
+		await expect(m.getByRole('menuitem', { name: 'Open' })).toBeFocused();
 		await page.keyboard.press('ArrowDown');
 		await page.keyboard.press('ArrowDown');
 		await page.keyboard.press('ArrowDown');
@@ -112,40 +111,18 @@ test.describe('The right click on a task', () => {
 		await row(page, title).click({ button: 'right' });
 		await menu(page, title).getByRole('menuitem', { name: 'Complete' }).click();
 		await expect(page.getByText(`Completed “${title}”`)).toBeVisible();
-	});
-});
-
-test.describe('The right click on a note', () => {
-	const card = (page: Page) => page.locator('[data-note][aria-label="Passport renewal"]');
-
-	test('archives it with Undo, and asks before deleting it', async ({ page }) => {
-		await start(page);
-		await page.goto('/notes');
-		await card(page).click({ button: 'right' });
-		const m = menu(page, 'Passport renewal');
-		await expect(m).toBeVisible();
-		await expect(card(page)).toHaveClass(/armed/);
-		await expect(page).toHaveURL(/\/notes$/);
-		await m.getByRole('menuitem', { name: 'Archive', exact: true }).click();
-		await expect(card(page)).toHaveCount(0);
+		await expect(row(page, title)).toHaveCount(0);
 		await page.getByRole('button', { name: 'Undo' }).click();
-		await expect(card(page)).toHaveCount(1);
-
-		await card(page).click({ button: 'right' });
-		await menu(page, 'Passport renewal').getByRole('menuitem', { name: 'Delete' }).click();
-		const ask = page.getByRole('dialog', { name: 'Delete this note?' });
-		await ask.getByRole('button', { name: 'Delete', exact: true }).click();
-		await expect(card(page)).toHaveCount(0);
-		await page.getByRole('button', { name: 'Undo' }).click();
-		await expect(card(page)).toHaveCount(1);
+		await expect(row(page, title)).toHaveCount(1);
 	});
 
-	test('Edit opens the full page ready to write', async ({ page }) => {
+	test('on a phone there is none: a task is opened with a tap, and has everything there', async ({ page }) => {
+		await page.setViewportSize({ width: 390, height: 844 });
 		await start(page);
-		await page.goto('/notes');
-		await card(page).click({ button: 'right' });
-		await menu(page, 'Passport renewal').getByRole('menuitem', { name: 'Edit', exact: true }).click();
-		await expect(page.getByRole('article', { name: 'Passport renewal' })).toBeVisible();
-		await expect(page.locator('.cm-content')).toBeFocused();
+		const title = await titleOf(page, 0);
+		await row(page, title).click({ button: 'right' });
+		await expect(menu(page)).toHaveCount(0);
+		await row(page, title).click();
+		await expect(page.getByRole('article', { name: title }).getByRole('group', { name: 'Priority' })).toBeVisible();
 	});
 });

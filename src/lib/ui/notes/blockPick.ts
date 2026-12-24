@@ -4,9 +4,9 @@ import { EditorView, RectangleMarker, keymap, layer } from '@codemirror/view';
 import { withoutPart, type NotePart } from '$lib/logic/notes/noteParts';
 
 /*
- * A block of the note selected as a whole by its handle (moveHandle.ts): a paragraph, a callout, an item with what is
+ * A block of the note selected as a whole by its handle (moveHandle.ts): a paragraph, a quote, an item with what is
  * under it. Its text is what is selected, so the keys and the bar do to it what they do to any words; it is drawn as a
- * picture selected is, with an outline, and a callout stays as it is seen.
+ * picture selected is, with an outline.
  */
 
 const pickEffect = StateEffect.define<NotePart>();

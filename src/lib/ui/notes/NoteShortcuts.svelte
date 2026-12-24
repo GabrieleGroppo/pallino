@@ -1,15 +1,15 @@
 <script lang="ts">
 	import type { NoteWriting } from './NoteWriting.svelte';
 
-	/** The choices after "@" in a note being written: the dates and the templates, over the bar. */
+	/** The dates after "@" in a note being written, over the bar. */
 	let { writing }: { writing: NoteWriting } = $props();
 </script>
 
 {#if writing.shortcuts}
 	<div class="shortcuts" role="toolbar" aria-label="Shortcuts">
-		{#each writing.shortcuts.choices as c (c.label)}
+		{#each writing.shortcuts.choices as c (c)}
 			<!-- the editor keeps the focus: a click doesn't take it -->
-			<button type="button" onmousedown={(e) => e.preventDefault()} onclick={() => void writing.pick(c)}>{c.label}</button>
+			<button type="button" onmousedown={(e) => e.preventDefault()} onclick={() => writing.pick(c)}>@{c}</button>
 		{/each}
 	</div>
 {/if}

@@ -5,14 +5,13 @@
 	import { prioMarks } from '$lib/logic/tasks/TaskLanguage';
 	import { isOverdue } from '$lib/logic/tasks/tasks';
 	import Icon from '$lib/ui/components/Icon.svelte';
-	import { longPress, underHeld } from '$lib/ui/components/longPress';
-	import type { NoteTaskActions } from './noteTasks.svelte';
+	import type { NoteTaskActions } from './noteTasks';
 
 	/**
 	 * A task in a note (ui/notes/NoteTaskBlock.kt), drawn as the task it is: its round box (done or not), its title,
 	 * and under it when it is due, its deadline, its priority and who it is for. [kept]: the title its line keeps, shown
 	 * when the task isn't here (deleted, or not come yet from Pallino Cloud). A click on the box ticks the task; on the
-	 * rest, goes to it. A right click (a long press on a phone) has its menu: open it, take it off the note, delete it.
+	 * rest, goes to it. Its ⋯, or a right click, has the rest: open it, take it off the note, delete it.
 	 */
 	let { id, kept, actions }: { id: TaskId; kept: string; actions: NoteTaskActions } = $props();
 
@@ -20,7 +19,6 @@
 		if (e.shiftKey) return;
 		e.preventDefault();
 		e.stopPropagation();
-		if (e instanceof PointerEvent && e.pointerType === 'touch') return;
 		// the keyboard's menu key has no pointer: the menu goes under the block's start
 		const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
 		const inside = e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
@@ -49,13 +47,6 @@
 	data-task-block={id}
 	onmousedown={(e) => e.preventDefault()}
 	oncontextmenu={onContextMenu}
-	use:longPress={{
-		selector: '[data-task-block]',
-		onpress: (held) => {
-			const { x, y } = underHeld(held);
-			actions.menu(id, kept, x, y);
-		}
-	}}
 >
 	<button
 		class="box"
@@ -77,6 +68,16 @@
 	{:else}
 		<div class="words still">{@render words()}</div>
 	{/if}
+	<button
+		class="more"
+		aria-label={`More for ${title}`}
+		aria-haspopup="menu"
+		onclick={(e) => {
+			e.stopPropagation();
+			const r = e.currentTarget.getBoundingClientRect();
+			actions.menu(id, kept, r.left, r.bottom);
+		}}><Icon name="more" size={18} /></button
+	>
 </div>
 
 <style>
@@ -85,7 +86,7 @@
 		align-items: center;
 		border-radius: 12px;
 		background: color-mix(in srgb, var(--text) 6%, transparent);
-		padding: 4px 12px 4px 0;
+		padding: 4px 4px 4px 0;
 		margin: 2px 0;
 		font-family: var(--note-font, inherit);
 		-webkit-touch-callout: none;
@@ -105,6 +106,22 @@
 	}
 	.box:disabled {
 		cursor: default;
+	}
+	.more {
+		flex: none;
+		width: 40px;
+		height: 40px;
+		display: grid;
+		place-items: center;
+		border: 0;
+		border-radius: 10px;
+		background: none;
+		color: var(--muted);
+		padding: 0;
+	}
+	.more:hover {
+		color: var(--text);
+		background: color-mix(in srgb, var(--text) 8%, transparent);
 	}
 	.ring {
 		width: 20px;

@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
-import { lockNote, markdownMode, start, unlockNote } from './helpers';
+import { lockNote, noteRow, noteText, openAdd, start, unlockNote } from './helpers';
 
 /* Pictures added to a note: chosen, pasted, dropped; kept in this browser, drawn, and exported with the notes. */
 
@@ -19,26 +19,28 @@ async function png(page: Page, width: number, height: number, colour = '#c03'): 
 	return Buffer.from(bytes);
 }
 
-/** The note written as Markdown: a picture's line is as it is written (Live draws it, as locked). */
+/** A note of the demo, the cursor at its end. */
 async function edit(page: Page) {
 	await start(page);
 	await page.goto('/notes');
-	await page.locator('[data-note][aria-label="Passport renewal"]').click();
+	await noteRow(page, 'Passport renewal').click();
 	await unlockNote(page);
-	await markdownMode(page);
 	await page.locator('.cm-content').click();
 	await page.keyboard.press('Control+End');
 }
 
+/** The pictures written in the note, their hashes as "#a", "#b"… */
+const written = async (page: Page) => (await noteText(page)).match(/!\[\]\(img\/[^)]*\)/g) ?? [];
+
 const bar = (page: Page) => page.getByRole('toolbar', { name: 'Formatting' });
-const shown = (page: Page) => page.locator('.preview figure img');
+const shown = (page: Page) => page.locator('.cm-live-picture img');
 const size = (page: Page, i = 0) => shown(page).nth(i).evaluate((img) => [(img as HTMLImageElement).naturalWidth, (img as HTMLImageElement).naturalHeight]);
 
 test.describe('Pictures of a note', () => {
-	test('Live resizes a picture in one undo step, keeps proportions and remembers its width', async ({ page }) => {
+	test('is made wider or narrower in one undo step, keeps proportions and remembers its width', async ({ page }) => {
 		await start(page);
 		await page.goto('/notes');
-		await page.locator('[data-note][aria-label="Passport renewal"]').click();
+		await noteRow(page, 'Passport renewal').click();
 		await unlockNote(page);
 		await page.locator('.cm-content').click();
 		await page.keyboard.press('Control+End');
@@ -83,8 +85,7 @@ test.describe('Pictures of a note', () => {
 		await unlockNote(page);
 		await grip.dblclick();
 		await expect(grip).toHaveAttribute('aria-valuenow', '100');
-		await markdownMode(page);
-		await expect(page.locator('.cm-content')).not.toContainText('pallino: width');
+		expect(await noteText(page)).not.toContain('pallino: width');
 	});
 
 	test('one chosen is a line of its own, made smaller, drawn and kept', async ({ page }) => {
@@ -93,15 +94,15 @@ test.describe('Pictures of a note', () => {
 		const chooser = page.waitForEvent('filechooser');
 		await bar(page).getByRole('button', { name: 'Picture' }).click();
 		await (await chooser).setFiles({ name: 'photo.png', mimeType: 'image/png', buffer: picture });
-		const line = page.locator('.cm-line').filter({ hasText: /^!\[\]\(img\/[0-9a-f]{64}\.webp\)$/ });
-		await expect(line).toHaveCount(1);
+		await expect(shown(page)).toHaveCount(1);
 		// writing goes on under it
 		await expect(page.locator('.cm-content')).toBeFocused();
 		await page.keyboard.type('After it');
+		expect(await noteText(page)).toMatch(/\n!\[\]\(img\/#a\.webp\)\nAfter it$/);
 		await lockNote(page);
 		await expect(shown(page)).toBeVisible();
 		await expect.poll(() => size(page)).toEqual([2048, 1024]);
-		await expect(page.locator('.preview')).toContainText('After it');
+		await expect(page.locator('.cm-content')).toContainText('After it');
 		// its name is the hash of its bytes
 		const [name, hash] = await page.evaluate(async () => {
 			const cache = await caches.open('pallino-pictures-1');
@@ -126,7 +127,8 @@ test.describe('Pictures of a note', () => {
 			{ name: 'b.png', mimeType: 'image/png', buffer: b }
 		]);
 		await expect(page.getByText('Couldn’t add that picture')).toBeVisible();
-		await expect(page.locator('.cm-line').filter({ hasText: '![](img/' })).toHaveCount(2);
+		await expect(shown(page)).toHaveCount(2);
+		expect(await written(page)).toEqual(['![](img/#a.webp)', '![](img/#b.webp)']);
 		await lockNote(page);
 		await expect(shown(page)).toHaveCount(2);
 		await expect.poll(() => size(page, 0)).toEqual([40, 30]);
@@ -158,9 +160,8 @@ test.describe('Pictures of a note', () => {
 			{ name: 'clear.png', mimeType: 'image/png', buffer: clear },
 			{ name: 'solid.png', mimeType: 'image/png', buffer: solid }
 		]);
-		const lines = page.locator('.cm-line').filter({ hasText: '![](img/' });
-		await expect(lines).toHaveCount(2);
-		expect((await lines.allTextContents()).map((l) => l.replace(/[0-9a-f]{64}/, ''))).toEqual(['![](img/.png)', '![](img/.jpg)']);
+		await expect(shown(page)).toHaveCount(2);
+		expect(await written(page)).toEqual(['![](img/#a.png)', '![](img/#b.jpg)']);
 		await lockNote(page);
 		await expect.poll(() => size(page, 0)).toEqual([40, 20]);
 		await expect.poll(() => size(page, 1)).toEqual([60, 20]);
@@ -185,7 +186,7 @@ test.describe('Pictures of a note', () => {
 				},
 				[type, bytes, text ?? ''] as const
 			);
-		const pictures = page.locator('.cm-line').filter({ hasText: '![](img/' });
+		const pictures = shown(page);
 		await send('paste');
 		await expect(pictures).toHaveCount(1);
 		await send('drop');
@@ -202,7 +203,7 @@ test.describe('Pictures of a note', () => {
 		const chooser = page.waitForEvent('filechooser');
 		await bar(page).getByRole('button', { name: 'Picture' }).click();
 		await (await chooser).setFiles({ name: 'p.png', mimeType: 'image/png', buffer: picture });
-		await expect(page.locator('.cm-line').filter({ hasText: '![](img/' })).toHaveCount(1);
+		await expect(shown(page)).toHaveCount(1);
 		await lockNote(page);
 		await expect(shown(page)).toBeVisible();
 		await page.goto('/profile');
@@ -225,7 +226,7 @@ test.describe('Pictures of a note', () => {
 		await (await back).setFiles({ name: 'notes.zip', mimeType: 'application/zip', buffer: zip });
 		await expect(page.getByText(/Imported [1-9]\d* notes/)).toBeVisible();
 		await page.goto('/notes?view=all');
-		await page.locator('[data-note][aria-label="Passport renewal"]').click();
+		await noteRow(page, 'Passport renewal').click();
 		// erased, the browser forgot it was locked: it opens to write, and the picture is seen locked again
 		await lockNote(page);
 		await expect.poll(() => size(page)).toEqual([50, 50]);
@@ -234,8 +235,7 @@ test.describe('Pictures of a note', () => {
 
 test('Add keeps a new picture editable before saving and reopening', async ({ page }) => {
 	await start(page, false);
-	await page.keyboard.press('n');
-	const add = page.getByRole('dialog', { name: 'Add' });
+	const add = await openAdd(page);
 	await add.getByRole('radio', { name: 'Note' }).click();
 	await add.getByRole('textbox', { name: 'Note text' }).fill('Photo notes');
 	await page.keyboard.press('Control+End');
@@ -249,14 +249,12 @@ test('Add keeps a new picture editable before saving and reopening', async ({ pa
 	await expect(page.getByRole('article', { name: 'Photo notes' })).toBeVisible();
 	await page.reload();
 	await expect(page.locator('.cm-live-picture img')).toBeVisible();
-	await markdownMode(page);
-	await expect(page.locator('.cm-content')).toContainText(/!\[\]\(img\/\w+\.webp\) <!-- pallino: width=20% -->/);
+	expect(await noteText(page)).toMatch(/!\[\]\(img\/#a\.webp\) <!-- pallino: width=20% -->/);
 });
 
 test('a picture stays on the page, can be selected as a unit and is never opened by a click', async ({ page, context }) => {
 	await start(page, false);
-	await page.keyboard.press('n');
-	const add = page.getByRole('dialog', { name: 'Add' });
+	const add = await openAdd(page);
 	await add.getByRole('radio', { name: 'Note' }).click();
 	await add.getByRole('textbox', { name: 'Note text' }).fill('Photo journal');
 	await page.keyboard.press('Control+End');
@@ -300,6 +298,5 @@ test('a picture stays on the page, can be selected as a unit and is never opened
 	await expect(page).toHaveURL(url);
 	expect(context.pages()).toEqual([page]);
 	await expect(image).toBeVisible();
-	await markdownMode(page);
-	await expect(page.locator('.cm-content')).toContainText(/!\[\]\(img\/\w+\.webp\)/);
+	expect(await written(page)).toEqual(['![](img/#a.webp)']);
 });

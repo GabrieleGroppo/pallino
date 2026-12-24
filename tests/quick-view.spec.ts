@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { start } from './helpers';
+import { noteRow, start } from './helpers';
 
 /** The notes of the demo, and the card of one of them. */
 async function notes(page: Page) {
@@ -8,40 +8,43 @@ async function notes(page: Page) {
 	await expect(page.locator('[data-note]').first()).toBeVisible();
 }
 /** A note's card, by its name: a note's text has no title over it. */
-const card = (page: Page, title: string) => page.locator(`[data-note][aria-label="${title}"]`);
-const pane = (page: Page) => page.locator('article.pane');
+const card = (page: Page, title: string) => noteRow(page, title);
+const pane = (page: Page) => page.locator('article.note-page');
 
 test.describe('A note chosen in the list', () => {
-	test('opens directly on its own page, Esc returns to its card', async ({ page }) => {
+	test('opens beside the list, its row marked, and Esc returns to it', async ({ page }) => {
 		await notes(page);
 		await card(page, 'Passport renewal').click();
-		await expect(page.getByRole('article', { name: 'Passport renewal' })).toBeVisible();
+		const note = page.getByRole('article', { name: 'Passport renewal' });
+		await expect(note).toBeVisible();
 		await expect(page).toHaveURL(/\/note\/[\w-]+$/);
 		await expect(page).toHaveTitle('Passport renewal · Pallino');
-		await expect(page.locator('[data-note]')).toHaveCount(0);
-		await expect(page.getByRole('button', { name: /Quick view|Side by side|Whole page/ })).toHaveCount(0);
+		const list = (await card(page, 'Passport renewal').boundingBox())!;
+		expect((await note.boundingBox())!.x).toBeGreaterThanOrEqual(list.x + list.width);
+		// another one takes its place
+		await card(page, 'Thesis ideas').click();
+		await expect(page.getByRole('article', { name: 'Thesis ideas' })).toBeVisible();
+		await expect(pane(page)).toHaveCount(1);
 		await page.keyboard.press('Escape');
 		await expect(page).toHaveURL(/\/notes$/);
 		await expect(page).toHaveTitle('Notes · Pallino');
-		await expect(card(page, 'Passport renewal')).toBeFocused();
+		await expect(card(page, 'Thesis ideas')).toBeFocused();
 	});
 
-	test('its button and browser Back and Forward keep filters', async ({ page }) => {
+	test('its button and browser Back and Forward keep the filters', async ({ page }) => {
 		await notes(page);
-		await page.getByRole('button', { name: 'Filters', exact: true }).click();
-		const sheet = page.getByRole('dialog', { name: 'Filters' });
-		await sheet.getByRole('radiogroup', { name: 'Checklist' }).getByRole('radio', { name: 'With unchecked items', exact: true }).click();
-		await sheet.getByRole('button', { name: 'Done' }).click();
-		await expect(page).toHaveURL(/content=Open/);
+		await page.getByRole('group', { name: 'Notes' }).getByRole('button', { name: 'To do' }).click();
+		await expect(page.getByRole('button', { name: 'Filters: on' })).toBeVisible();
 		const count = await page.locator('[data-note]').count();
 		expect(count).toBeGreaterThan(0);
+		expect(count).toBeLessThan(7);
 		const closed = async () => {
 			await expect(pane(page)).toHaveCount(0);
-			await expect(page).toHaveURL(/\/notes\?content=Open$/);
+			await expect(page.getByRole('button', { name: 'Filters: on' })).toBeVisible();
 			await expect(page.locator('[data-note]')).toHaveCount(count);
 		};
 		await card(page, 'Thesis ideas').click();
-		await page.getByRole('button', { name: 'Back to notes' }).click();
+		await page.getByRole('button', { name: 'Back to the notes' }).click();
 		await closed();
 		await card(page, 'Thesis ideas').click();
 		await expect(pane(page)).toBeVisible();
@@ -76,7 +79,7 @@ test.describe('A note chosen in the list', () => {
 		await expect(pane(page)).toContainText('Written on the whole page');
 		await page.reload();
 		await expect(pane(page)).toContainText('Written on the whole page');
-		await page.getByRole('button', { name: 'Back to notes' }).click();
+		await page.getByRole('button', { name: 'Back to the notes' }).click();
 		await expect(card(page, 'Passport renewal')).toBeVisible();
 	});
 
@@ -85,28 +88,24 @@ test.describe('A note chosen in the list', () => {
 		await card(page, 'Passport renewal').click();
 		await page.getByRole('button', { name: 'More', exact: true }).click();
 		await page.getByRole('menuitem', { name: 'Delete' }).click();
-		await page.getByRole('dialog', { name: /^Delete/ }).getByRole('button', { name: 'Delete' }).click();
+		await expect(page.getByText('Note deleted')).toBeVisible();
 		await expect(pane(page)).toHaveCount(0);
 		await expect(card(page, 'Passport renewal')).toHaveCount(0);
 		await page.getByRole('button', { name: 'Undo' }).click();
 		await expect(card(page, 'Passport renewal')).toBeVisible();
 	});
 
-	test('the path bar opens a space, resizing keeps the same note', async ({ page }) => {
+	test('the sidebar leads to a space, and a narrower window keeps the same note', async ({ page }) => {
 		await notes(page);
 		await card(page, 'Thesis ideas').click();
 		await expect(pane(page)).toBeVisible();
-		await page.keyboard.press('Alt+l');
-		const path = page.getByRole('combobox', { name: 'Folder path' });
-		await path.fill('~/notes/Personal/');
-		await path.press('Enter');
+		await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: /^Personal/ }).click();
 		await expect(page.getByRole('heading', { name: 'Personal', level: 1 })).toBeVisible();
 		await expect(pane(page)).toHaveCount(0);
-		await page.locator('[data-folder]').filter({ hasText: 'Paperwork' }).click();
 		await card(page, 'Passport renewal').click();
 		await expect(pane(page)).toBeVisible();
 		await page.setViewportSize({ width: 700, height: 900 });
-		await expect(page.locator('article.pane[aria-label="Passport renewal"]')).toBeVisible();
+		await expect(page.locator('article.note-page[aria-label="Passport renewal"]')).toBeVisible();
 		await expect(page.locator('[data-note]')).toHaveCount(0);
 	});
 
@@ -114,7 +113,7 @@ test.describe('A note chosen in the list', () => {
 		await notes(page);
 		const other = page.context().waitForEvent('page');
 		await card(page, 'Thesis ideas').click({ modifiers: ['ControlOrMeta'] });
-		await expect((await other).locator('article.pane[aria-label="Thesis ideas"]')).toBeVisible();
+		await expect((await other).locator('article.note-page[aria-label="Thesis ideas"]')).toBeVisible();
 		await expect(pane(page)).toHaveCount(0);
 	});
 });

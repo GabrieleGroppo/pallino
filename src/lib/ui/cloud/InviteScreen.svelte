@@ -3,9 +3,9 @@
 	import { goto } from '$app/navigation';
 	import { SIGNED_OUT, errorText, type CloudAccount } from '$lib/data/account/CloudAccount';
 	import type { InvitationPreview } from '$lib/data/sync/remote/SharingApi';
-	import PageHeader from '$lib/ui/components/PageHeader.svelte';
 	import { shell } from '$lib/ui/context';
-	import { PALETTES } from '$lib/ui/theme/palettes';
+	import Page from '$lib/ui/shell/Page.svelte';
+	import SpaceIcon from '$lib/ui/spaces/SpaceIcon.svelte';
 
 	/**
 	 * The page an invitation's link opens: PUBLIC_URL/invite#<secret> (pallino-cloud's API.md, «Inviti»). The secret is
@@ -68,9 +68,7 @@
 	}
 </script>
 
-<PageHeader title="Join a space" subtitle="An invitation to a shared space on Pallino Cloud" />
-
-<div class="panel">
+<Page title="Join a space" crumbs={[{ label: 'join a space' }]}>
 	<div class="card">
 		{#if !secret}
 			<p>This link has no invitation in it. Ask for a new one, or paste it in Profile → Pallino Cloud → Join a shared space.</p>
@@ -88,7 +86,7 @@
 		{:else if !preview}
 			<p class="faint">Asking Pallino Cloud about the invitation…</p>
 		{:else}
-			<h2><span class="dot" style:background={PALETTES[preview.palette]?.main ?? PALETTES[0].main}></span>{preview.spaceName}</h2>
+			<h2><SpaceIcon space={{ palette: preview.palette }} size={24} />{preview.spaceName}</h2>
 			<p>
 				{preview.owner.name || preview.owner.username} (@{preview.owner.username}) invites you. {preview.members}
 				{preview.members === 1 ? 'person is' : 'people are'} in it.
@@ -101,17 +99,9 @@
 			</div>
 		{/if}
 	</div>
-</div>
+</Page>
 
 <style>
-	.panel {
-		flex: 1;
-		min-height: 0;
-		background: var(--surface);
-		border-radius: var(--radius-page) 0 0 0;
-		padding: 28px 40px;
-		overflow-y: auto;
-	}
 	.card {
 		max-width: 560px;
 		display: flex;
@@ -134,11 +124,6 @@
 	}
 	.error {
 		color: var(--danger);
-	}
-	.dot {
-		width: 14px;
-		height: 14px;
-		border-radius: 50%;
 	}
 	label {
 		display: flex;
@@ -183,10 +168,5 @@
 		background: var(--accent);
 		border-color: var(--accent);
 		color: var(--on-accent);
-	}
-	@media (max-width: 600px) {
-		.panel {
-			padding: 20px 16px;
-		}
 	}
 </style>

@@ -1,4 +1,82 @@
-# Versione web: stato (15 dicembre 2026)
+# Versione web: stato (24 dicembre 2026)
+
+## Com'è adesso (24 dicembre 2026)
+
+**Questa sezione dice com'è l'app oggi; quelle sotto sono la storia di come ci è arrivata.** Dove si contraddicono vale
+questa: Home, Timeline, calendario, Focus, Pomodoro, Go to folder, Tidy, template, archivio, formule, Mermaid, callout,
+tabelle nelle celle e colori del codice, di cui sotto si parla ancora, non ci sono più. La versione che li aveva è al tag
+`markino-base` (`3297f62`): da lì parte Markino. Questo lavoro parte dal tag `path` (`d8620af`), l'ultima versione con il
+percorso.
+
+Il riferimento è Android `dev` (`d819a13`, con dentro `feature/new-task-sheet`). Quello che Android non ha è stato tolto;
+il disegno è lo stesso, disposto per il computer.
+
+### Le pagine
+
+| Cosa | Dove | Note |
+| :--- | :--- | :--- |
+| Cornice | `routes/+layout.svelte`, `ui/shell/` | Barra laterale (anche a sole icone); sotto 860 px barra in basso, `NavBar.svelte` |
+| Tasks | `ui/tasks/TasksScreen.svelte` | Lista e board; `TasksViewModel` divide e filtra |
+| Notes | `ui/notes/NotesScreen.svelte`, `NoteScreen.svelte` | Elenco e nota accanto; una pagina sola sul telefono |
+| Add | `ui/add/AddDialog.svelte`, e il foglio sul telefono | Una bozza sola per i due (`AddViewModel`) |
+| Ricerca | `ui/search/` | Cerca e basta; sopra la pagina, o al suo posto sul telefono |
+| Spazi | `ui/spaces/` | Con l'aspetto personale di quelli condivisi |
+
+Le regole sono in `logic/pool/`, portate da Android con i loro test: che cosa si legge in una riga (`PoolLine`), dove va
+una task, che cosa somiglia a ciò che si cerca (`Pool.find`), le sezioni (`sections.ts`).
+
+### Differenze volute da Android
+
+- Niente Focus, niente Timeline e niente gesture; sul telefono una barra in basso con Tasks e Notes.
+- Sul computer la board (kanban) e Add a finestra; sul telefono il foglio della nuova task.
+- La riga in alto non aggiunge: la ricerca è un pulsante e cerca soltanto, il **+** è l'unica cosa che aggiunge.
+
+Template e archivio sono tolti per il momento, come su Android (`d819a13`): le note archiviate e i template già salvati non
+stanno fra le altre (`putAway` in `data/notes/Note.ts`), ma cercando le loro parole si trovano, dopo le altre, e una
+archiviata ha *Take out of the archive* nel suo menu. `type` e `archived` restano salvati com'erano
+(`tests/kept.spec.ts`); `/templates` e `/archive` portano a Notes.
+
+Android ha in più, e qui manca: la voce, il testo da una foto, *Find tasks* in una nota.
+
+### L'aspetto di uno spazio condiviso
+
+Chi è stato invitato sceglie colore e forma per sé, se il server annuncia `sync.space_looks`. La scelta parte con il sync
+nel campo `look` dello spazio; qui sta in `meta` (`space_looks`), e la riga dello spazio ha il colore che si vede. Si vede
+subito, anche senza rete, e resta in attesa finché l'account non l'ha; una risposta che non ne sa niente non la annulla.
+Il proprietario cambia l'aspetto dello spazio, come prima.
+
+### Il testo di una nota
+
+Si disegnano solo gli elementi di Android. Tabelle, formule, callout ed evidenziazioni sono testo, tale e quale: niente
+di ciò che c'era scritto cambia. Un progetto rinominato cambia il suo `#tag` nelle note del suo spazio
+(`SqliteProjectRepository.rename`), una alla volta e mai sopra a ciò che si scrive intanto.
+
+### Le liste grandi
+
+- Le task e le intestazioni delle note arrivano dal database in un blocco solo (`data/local/allRows.ts`): il tempo se ne
+  andava nel passare ogni valore da SQLite alla pagina, non nel leggerli.
+- `Pool.only` restringe il pool senza rifarlo; ogni sezione lavora una volta per valore e non per task.
+- `VirtualLines` disegna prima solo ciò che si vede, e il resto dopo che la pagina è apparsa.
+- La ricerca si prepara a pezzi quando la pagina non ha altro da fare (`SearchViewModel.prepare`), così la prima lettera
+  non aspetta.
+
+Chromium, CPU 4× più lenta, in questo contenitore, le ultime esecuzioni:
+
+| Cosa | Soglia | Misura |
+| :--- | :--- | :--- |
+| 10.000 task: apertura fino alla lista | < 1 s | 0,64–0,74 s ✓ |
+| Divise in altro modo, filtrate | < 100 ms, nessun long task > 50 ms | 50–61 e 42–46 ms, 0 ✓ |
+| Board: dalla lista, altre colonne, una scheda lasciata | < 100, < 100, < 200 ms | 54–57, 48–62, 145–153 ms ✓ |
+| Archivio realistico: apertura su Notes | < 1 s | 0,86–0,91 s ✓ |
+| Un tasto nella ricerca | < 100 ms | 96–104 ms ✗ (al limite) |
+| Ritorno dalla nota all'elenco | < 100 ms | 48–52 ms ✓ |
+| Scrivere nella nota da 150 KB: long task | ≤ 50 ms | 0–69 ms ✗ (solo i primissimi tasti; poi circa 25 ms) |
+| Nota da 150 KB: primi blocchi, long task all'apertura | < 500 ms, ≤ 50 ms | 498–516 ms ✗, 154–162 ms ✗ |
+| JavaScript iniziale | < 200 KB | 187,0 KB ✓ |
+
+Le soglie non sono state toccate. Le tabelle più sotto sono di versioni precedenti.
+
+# La storia
 
 Il piano è quello del 7 novembre 2026 (PWA in Svelte, offline-first, sync e notifiche da pallino-cloud). Qui: cosa è
 fatto, le misure delle soglie, e dove il codice si discosta dal piano, con il perché.
@@ -1085,11 +1163,8 @@ con `WEB_DIR` (branch `ccr-70a9ec08-i5pknj` di pallino-cloud), anche per le imma
 
 ## Prossimi passi
 
-- Le soglie di performance su Chromium tornate fuori dopo il sync (qui sopra, «Differenze e limiti»).
-
-- Fase 3, il resto: scegliere che cosa fare di due spazi con lo
-  stesso nome; le fixture di contratto condivise quando il server le avrà.
-- La selezione di più note in Notes (con il loro *Pin* insieme, come sul telefono dalla 0.23).
-- Il resto di «Cosa c'è sul telefono e non qui», dal più utile.
-- Fase 4: Web Push (il service worker ha già `push` e `notificationclick`).
-- Consolidare Add e confrontare il calcolo della prossima occorrenza su Android e web.
+- Una nota molto lunga (150 KB): i primi blocchi e il long task all'apertura, con la CPU 4× più lenta.
+- Template e archivio, quando si decide che cosa diventano su Android.
+- Scegliere che cosa fare di due spazi con lo stesso nome, come sul telefono.
+- La selezione di più note in Notes.
+- Web Push (il service worker ha già `push` e `notificationclick`).

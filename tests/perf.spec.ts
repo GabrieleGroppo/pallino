@@ -85,20 +85,34 @@ test('performance thresholds @perf', async ({ page, browserName }, info) => {
 	await page.waitForFunction(() => window.__firstTask != null, null, { timeout: 30_000 });
 	measures.openToTasksMs = await page.evaluate(() => window.__firstTask!);
 
-	// 2. a click on a filter: the list changes within 100 ms, without long tasks
+	// 2. the list divided another way, then a filter: each changes it within 100 ms, without long tasks
 	await page.waitForTimeout(500);
 	const before = await page.evaluate(() => performance.now());
-	measures.filterClickMs = await page.evaluate(async () => {
-		const subtitle = () => document.querySelector('.task-heading p')?.textContent ?? '';
-		const was = subtitle();
-		const button = [...document.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Next 7 days')!;
-		const t0 = performance.now();
-		button.click();
-		while (subtitle() === was) await new Promise((r) => requestAnimationFrame(r));
-		return performance.now() - t0;
-	});
+	const clicked = (what: string, name: string, said: string) =>
+		page.evaluate(
+			async ([what, name, said]) => {
+				const text = () => document.querySelector(said)?.textContent ?? '';
+				const was = text();
+				const button = [...document.querySelectorAll<HTMLElement>(what)].find((b) => b.textContent?.trim() === name)!;
+				const t0 = performance.now();
+				button.click();
+				while (text() === was) await new Promise((r) => requestAnimationFrame(r));
+				return performance.now() - t0;
+			},
+			[what, name, said] as const
+		);
+	measures.groupClickMs = await clicked('[aria-label="Grouped by"] button', 'Priority', '[role="listbox"][aria-label="Tasks"] h2');
+	await page.waitForTimeout(400);
+	measures.groupLongTaskMs = await worstSince(page, before);
+	await page.getByRole('button', { name: 'Filters: off' }).click();
+	await expect(page.getByRole('dialog', { name: 'Filters' })).toBeVisible();
+	await page.waitForTimeout(400);
+	const filtering = await page.evaluate(() => performance.now());
+	measures.filterClickMs = await clicked('dialog[open] [role="radio"]', 'Next 7 days', '[role="listbox"][aria-label="Tasks"] h2');
 	await page.waitForTimeout(300);
-	measures.filterLongTaskMs = await worstSince(page, before);
+	await page.keyboard.press('Escape');
+	await page.waitForTimeout(300);
+	measures.filterLongTaskMs = await worstSince(page, filtering);
 
 	// 3. a key in the list: the next task opens
 	const keyStart = await page.evaluate(() => performance.now());
@@ -108,10 +122,10 @@ test('performance thresholds @perf', async ({ page, browserName }, info) => {
 	});
 	measures.keyLongTaskMs = await worstSince(page, keyStart);
 
-	// 4. a note of 150 KB, locked: the editor drawn as Live, only read, the lines in sight
-	await page.goto(`/notes?today=${TODAY}&view=all`);
+	// 4. a note of 150 KB, locked: only read, the lines in sight
+	await page.goto(`/notes?today=${TODAY}`);
 	await expect(page.locator('[data-note]').first()).toBeVisible();
-	// locked, only read (a note opens written, Live, since the phone's 0.22)
+	// locked, only read
 	await page.evaluate((id) => localStorage.setItem('pallino.noteModes', JSON.stringify({ [id]: [1, 'l', Date.now()] })), BIG_NOTE);
 	const previewStart = await page.evaluate(() => performance.now());
 	measures.previewFrameMs = await framesDuring(page, async () => {
@@ -121,19 +135,19 @@ test('performance thresholds @perf', async ({ page, browserName }, info) => {
 			if (card) return card.click();
 			const a = document.createElement('a');
 			a.href = `/note/${id}`;
-			document.querySelector('.scroller')!.append(a);
+			document.querySelector('main')!.append(a);
 			a.click();
 			a.remove();
 		}, BIG_NOTE);
 		await expect(page.getByRole('article', { name: 'The big note' })).toBeVisible({ timeout: 20_000 });
-		await expect(page.locator('.preview .cm-line').first()).toBeVisible({ timeout: 20_000 });
+		await expect(page.locator('.note-page .cm-line').first()).toBeVisible({ timeout: 20_000 });
 		await page.waitForTimeout(2500);
 	});
 	measures.previewLongTaskMs = await worstSince(page, previewStart);
-	measures.previewBlocks = await page.locator('.preview .cm-line, .preview .cm-live-embed').count();
+	measures.previewBlocks = await page.locator('.note-page .cm-line, .note-page .cm-live-embed').count();
 
-	// 5. typing in that note, unlocked, Live: no frame over 50 ms
-	await page.getByRole('button', { name: 'Unlock to write' }).click();
+	// 5. typing in that note, unlocked: no frame over 50 ms
+	await page.getByRole('button', { name: 'Locked', exact: true }).click();
 	await expect(page.locator('.cm-content')).toBeVisible();
 	await page.locator('.cm-content').click();
 	await page.keyboard.press('Control+End');
@@ -153,8 +167,10 @@ test('performance thresholds @perf', async ({ page, browserName }, info) => {
 	console.log(`${browserName}${browserName === 'chromium' && slowdown > 1 ? ` (CPU ${slowdown}× slower)` : ''}:`, measures);
 
 	expect.soft(measures.openToTasksMs, 'open from the cache to the Tasks list').toBeLessThan(1000);
+	expect.soft(measures.groupClickMs, 'the list divided another way').toBeLessThan(100);
 	expect.soft(measures.filterClickMs, 'a filter click').toBeLessThan(100);
 	if (browserName === 'chromium') {
+		expect.soft(measures.groupLongTaskMs, 'long task as the list is divided another way').toBeLessThanOrEqual(50);
 		expect.soft(measures.filterLongTaskMs, 'long task after a filter click').toBeLessThanOrEqual(50);
 		expect.soft(measures.keyLongTaskMs, 'long task after a key').toBeLessThanOrEqual(50);
 		expect.soft(measures.typingLongTaskMs, 'long task while typing in 150 KB').toBeLessThanOrEqual(50);

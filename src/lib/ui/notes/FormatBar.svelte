@@ -14,15 +14,15 @@
 		busy = false,
 		oncommand,
 		onpictures,
-		ontasks = undefined
+		ontask = undefined
 	}: {
 		state: FormatState;
 		/** Pictures on their way into the note. */
 		busy?: boolean;
 		oncommand: (c: FormatCommand) => void;
 		onpictures: (files: File[]) => void;
-		/** A new task, one attached, or the lines made tasks, where the cursor is. */
-		ontasks?: (what: 'new' | 'attach' | 'make') => void;
+		/** The lines written made tasks; none in Add. */
+		ontask?: () => void;
 	} = $props();
 	let picker = $state<HTMLInputElement>();
 
@@ -42,10 +42,9 @@
 		on?: boolean;
 		divider?: boolean;
 	}
-	type List = 'heading' | 'lists' | 'marks' | 'more';
+	type List = 'heading' | 'lists' | 'more';
 
 	const mark = (m: Mark) => now.marks.includes(m);
-	const styleChoice = (m: Mark): Choice => ({ ...textStyles[m], command: { mark: m }, on: mark(m) });
 	const lists = $derived<Record<List, Choice[]>>({
 		heading: [
 			{ label: 'Heading 1', icon: 'heading', hint: '#', command: { line: 'h1' }, on: now.line === 'h1' },
@@ -57,32 +56,22 @@
 			{ label: 'To-do list', icon: 'checkbox', hint: '- [ ]', command: { line: 'todo' }, on: now.line === 'todo' },
 			{ label: 'Bulleted list', icon: 'lists', hint: '-', command: { line: 'bullet' }, on: now.line === 'bullet' },
 			{ label: 'Numbered list', icon: 'numbers', hint: '1.', command: { line: 'number' }, on: now.line === 'number' },
-			{ label: 'Lettered list', icon: 'letters', hint: 'a.', command: { line: 'letter' }, on: now.line === 'letter' },
 			{ label: 'Further in', icon: 'indent', hint: 'Tab', command: { do: 'indent' } },
 			{ label: 'Further out', icon: 'outdent', hint: 'Shift Tab', command: { do: 'outdent' } },
-			...(now.listTools ? [{ label: 'Manage list', icon: 'listCheck', divider: true, command: { do: 'list' as const } }] : [])
+			...(now.listTools ? [{ label: 'Order the list', icon: 'listCheck', divider: true, command: { do: 'list' as const } }] : [])
 		],
-		marks: [styleChoice('highlight'), styleChoice('underline'), styleChoice('strike'), styleChoice('code')],
 		more: [
-			{ label: now.callout ? 'Remove callout' : 'Callout', icon: 'info', hint: '> [!NOTE]', command: { block: 'callout' }, on: now.callout },
 			{ label: 'Quote', icon: 'quote', hint: '>', command: { line: 'quote' }, on: now.line === 'quote' },
 			{ label: 'Line', icon: 'rule', hint: '---', command: { block: 'rule' } },
-			{ label: 'Table', icon: 'table', command: { block: 'table' } },
 			{ label: 'Code block', icon: 'codeBlock', hint: '```', command: { block: 'code' } },
-			{ label: 'Formula', icon: 'formula', hint: '$$', command: { block: 'formula' } },
-			...(ontasks ? [
-				{ label: 'New task', icon: 'plus', divider: true, act: () => ontasks?.('new') },
-				{ label: 'Attach task', icon: 'link', act: () => ontasks?.('attach') },
-				{ label: 'Make task', icon: 'taskCircle', hint: 'from lines', act: () => ontasks?.('make') }
-			] : []),
+			...(ontask ? [{ label: 'Make task', icon: 'taskCircle', divider: true, act: ontask }] : []),
 			{ label: 'Undo', icon: 'undo', hint: 'Ctrl Z', divider: true, command: { do: 'undo' } },
 			{ label: 'Redo', icon: 'redo', hint: 'Ctrl Y', command: { do: 'redo' } }
 		]
 	});
 	const lit = $derived({
 		heading: now.line === 'h1' || now.line === 'h2' || now.line === 'h3',
-		lists: now.line === 'todo' || now.line === 'bullet' || now.line === 'number' || now.line === 'letter',
-		marks: mark('highlight') || mark('underline') || mark('strike') || mark('code'),
+		lists: now.line === 'todo' || now.line === 'bullet' || now.line === 'number',
 		more: false
 	});
 
@@ -179,7 +168,7 @@
 		<div class="group">
 			{@render one('bold')}
 			{@render one('italic')}
-			{@render many('marks', 'Highlight and more', 'highlighter')}
+			{@render one('code')}
 		</div>
 		<div class="group">
 			<button type="button" aria-label="Link" title="Link" onmousedown={stay} onclick={() => run({ do: 'link' })}><Icon name="link" size={19} /></button>

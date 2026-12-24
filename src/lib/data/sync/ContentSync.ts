@@ -147,7 +147,7 @@ export class ContentSync {
 		const tasksToo = keepsTasks(abilities);
 		const kinds = ['project', ...(notesToo ? ['note'] : []), ...(tasksToo ? ['task'] : [])];
 		const pending = () => this.store.pending(notesToo, tasksToo);
-		if ((await this.store.account()) === key) await this.store.startKinds(kinds, abilities.projectIcons);
+		if ((await this.store.account()) === key) await this.store.startKinds(kinds, abilities.projectIcons, abilities.spaceLooks);
 		let page: string | null = null;
 		let roundSince = -1;
 		let reset = false;
@@ -175,7 +175,7 @@ export class ContentSync {
 			}
 		}
 		await this.store.forAccount(key);
-		await this.store.startKinds(kinds, abilities.projectIcons);
+		await this.store.startKinds(kinds, abilities.projectIcons, abilities.spaceLooks);
 		if (notesToo && abilities.blobs) await this.store.declarePictures();
 		let local = await this.store.readSpaces();
 		if (local.spaces.some((s) => s.remoteId == null)) {

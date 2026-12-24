@@ -1,8 +1,8 @@
 import type { NoteId, ProjectId, SpaceId } from '$lib/data/ids';
 
 /**
- * What a note is, saved with it ("type" in the database, the backup and the .pallino front matter): text, or a reusable
- * Markdown template. Any other type read (one the phone writes) is a note.
+ * What a note is, saved with it ("type" in the database, the backup and the .pallino front matter): text, or a
+ * template of earlier versions, out of the lists ([putAway]). Any other type read is a note.
  */
 export type NoteType = 'note' | 'template';
 
@@ -21,7 +21,7 @@ export interface Note {
 	tags: string[];
 	projectId: ProjectId | null;
 	type: NoteType;
-	/** In the archive: out of Notes, still searched. */
+	/** Put away in an earlier version: out of the lists ([putAway]), until it is taken out. */
 	archived: boolean;
 	/** When the note was made, ISO-8601 (an Instant); null for notes from before it was kept. */
 	createdAt: string | null;
@@ -36,9 +36,12 @@ export interface NoteHeader extends Omit<Note, 'body'> {
 	preview: string;
 	/** The tags it is listed under: its own and the #tags written in it (filterTags), worked out as it was saved. */
 	filterTags: string[];
+	/** Its to-dos, and how many are done. */
+	todoTotal: number;
+	todoDone: number;
 }
 
-/** How many notes a space has in a project (or none): out of the archive, templates aside. */
+/** How many notes a space has in a project (or none), without the ones [putAway]. */
 export interface NoteCount {
 	space: SpaceId;
 	project: ProjectId | null;
@@ -50,4 +53,5 @@ export const NOTE_PREVIEW_CHARS = 701;
 
 export type NewNote = Omit<Note, 'id' | 'createdAt' | 'tags'> & { tags?: string[] };
 
-export const isTemplate = (n: Note) => n.type === 'template';
+/** A note archived and a template saved, while there is no page for them: not among the others, but found by their words. */
+export const putAway = (n: Pick<Note, 'archived' | 'type'>) => n.archived || n.type === 'template';

@@ -39,7 +39,6 @@
 	--chip: #f3ede5;
 	--handle: #d3c8bb;
 	--neutral-container: #ede4d8;
-	--highlight: #ffe07a;
 	--danger: #b3261e;
 	--toast: #1e1712;
 	--scrim: rgba(22, 18, 15, 0.55);
@@ -328,12 +327,6 @@ textarea::placeholder {
 	outline-offset: 2px;
 }
 
-/* a link in a formula (\href): its words, underlined, opening nothing, as on the phone (ui/notes/math.ts) */
-.katex .formula-link {
-	text-decoration: underline;
-	text-underline-offset: 2px;
-}
-
 /* installed on an iPhone the status bar is white on the page: a light header gets a shade under it */
 @media (display-mode: standalone) and (max-width: 860px) {
 	@supports (-webkit-touch-callout: none) {
@@ -419,6 +412,53 @@ input[type='checkbox'].toggle:checked::after {
 	display: none;
 }
 
+/* a choice, over a list or beside a text; the one on is filled */
+.pill {
+	height: 34px;
+	padding: 0 14px;
+	border: 0;
+	border-radius: 999px;
+	background: var(--chip);
+	color: var(--text);
+	font-size: 14px;
+	font-weight: 500;
+	white-space: nowrap;
+	text-decoration: none;
+	display: flex;
+	align-items: center;
+	gap: 7px;
+	flex: none;
+}
+.pill:hover {
+	background: var(--neutral-container);
+}
+.pill[aria-pressed='true'] {
+	background: var(--accent);
+	color: var(--on-accent);
+	font-weight: 600;
+}
+@media (max-width: 860px) {
+	.pill {
+		height: 40px;
+		padding: 0 16px;
+		font-size: 14.5px;
+	}
+}
+
+/* what a list says when it has nothing to show */
+.nothing-here {
+	padding: 40px 10px;
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: 9px;
+	color: var(--muted);
+	font-size: 15.5px;
+}
+.nothing-here p {
+	margin: 0 0 4px;
+}
+
 .visually-hidden {
 	position: absolute;
 	width: 1px;
@@ -458,141 +498,4 @@ select {
 	background-position: right 10px center !important;
 	padding-right: 34px !important;
 	text-overflow: ellipsis;
-}
-
-/*
- * Code in the colours of its language (ui/notes/codeColors.ts): the theme's inks, each read at 4.5:1 on the code's own
- * ground, on a callout's too; Dracula has its palette's. Only the colour: the lines stay as wide and as tall.
- */
-:root {
-	--code-keyword: #9c3412;
-	--code-string: #3f6212;
-	--code-number: #7e3a9b;
-	--code-function: #1f5296;
-	--code-type: #0e6460;
-	--code-property: #7a4a0b;
-	--code-comment: #675c51;
-	--code-meta: #5f5a54;
-	--code-deleted: #b3261e;
-}
-:root[data-theme='dark'] {
-	--code-keyword: #f2a47a;
-	--code-string: #b9d288;
-	--code-number: #d5a8ee;
-	--code-function: #93bdf3;
-	--code-type: #83d0c6;
-	--code-property: #e4c78f;
-	--code-comment: #ada094;
-	--code-meta: #b5aaa0;
-	--code-deleted: #ff9a90;
-}
-:root[data-app-theme='dracula'] {
-	--code-keyword: #a3144d;
-	--code-string: #6f5c0f;
-	--code-number: #644ac9;
-	--code-function: #14710a;
-	--code-type: #036a96;
-	--code-property: #8f4210;
-	--code-comment: #6c664b;
-	--code-meta: #6c664b;
-	--code-deleted: #b3261e;
-}
-:root[data-app-theme='dracula'][data-theme='dark'] {
-	--code-keyword: #ff79c6;
-	--code-string: #f1fa8c;
-	--code-number: #bd93f9;
-	--code-function: #50fa7b;
-	--code-type: #8be9fd;
-	--code-property: #ffb86c;
-	--code-comment: #9aa4cc;
-	--code-meta: #c3c8e0;
-	--code-deleted: #ff8f8f;
-}
-.code-keyword {
-	color: var(--code-keyword);
-}
-.code-string {
-	color: var(--code-string);
-}
-.code-number {
-	color: var(--code-number);
-}
-.code-function {
-	color: var(--code-function);
-}
-.code-type {
-	color: var(--code-type);
-}
-.code-property {
-	color: var(--code-property);
-}
-.code-comment {
-	color: var(--code-comment);
-}
-.code-meta {
-	color: var(--code-meta);
-}
-.code-deleted {
-	color: var(--code-deleted);
-}
-
-/*
- * The tones of a note's callouts ("> [!TIP]", ui/notes/CalloutBlock.kt): a box and an accent (its title, icon and
- * edge), pale in the light theme and deep in the dark, so that it reads on every space's colour, like ==highlight==.
- */
-.tone-blue {
-	--c-bg: #e6eeff;
-	--c-accent: #1e5bd6;
-}
-.tone-green {
-	--c-bg: #e3f4e8;
-	--c-accent: #1c7a3a;
-}
-.tone-purple {
-	--c-bg: #f0e8ff;
-	--c-accent: #6b3cc9;
-}
-.tone-amber {
-	--c-bg: #fff1d9;
-	--c-accent: #955600;
-}
-.tone-red {
-	--c-bg: #fde6e6;
-	--c-accent: #c0302b;
-}
-.tone-teal {
-	--c-bg: #def3f2;
-	--c-accent: #00756a;
-}
-.tone-grey {
-	--c-bg: #efeff3;
-	--c-accent: #4a4a55;
-}
-:root[data-theme='dark'] .tone-blue {
-	--c-bg: #1b2740;
-	--c-accent: #8db4ff;
-}
-:root[data-theme='dark'] .tone-green {
-	--c-bg: #16301f;
-	--c-accent: #7cd39a;
-}
-:root[data-theme='dark'] .tone-purple {
-	--c-bg: #271f40;
-	--c-accent: #c2a5ff;
-}
-:root[data-theme='dark'] .tone-amber {
-	--c-bg: #35290f;
-	--c-accent: #ffc46b;
-}
-:root[data-theme='dark'] .tone-red {
-	--c-bg: #3a1a1a;
-	--c-accent: #ff8f87;
-}
-:root[data-theme='dark'] .tone-teal {
-	--c-bg: #12302f;
-	--c-accent: #70d5ca;
-}
-:root[data-theme='dark'] .tone-grey {
-	--c-bg: #26262d;
-	--c-accent: #c4c4cf;
 }

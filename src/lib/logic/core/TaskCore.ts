@@ -6,7 +6,7 @@ import type { LocalDate, LocalDateTime } from '$lib/logic/time';
 
 /*
  * What the shared Kotlin/JS core (core/dist, the `:core` module of the Android repository) does for the web: it reads
- * what is written on Add, it has the rules of repeats, streaks, reminders and deadlines, and Mistral's API. Only plain
+ * what is written on Add, it has the rules of repeats, streaks, reminders and deadlines. Only plain
  * values cross this boundary: no Kotlin object reaches Svelte state, the SQLite worker or a sync message.
  */
 
@@ -81,23 +81,8 @@ export interface ReminderCore {
 	deadlinePassed(t: Pick<Task, 'deadline' | 'deadlineTime'>, now: LocalDateTime): boolean;
 }
 
-/** Mistral's API: what is asked and what an answer means. The exchange is the browser's (data/ai/mistral.ts). */
-export interface MistralCore {
-	/** A GET that answers only to a key that may use the model. */
-	readonly keyCheck: string;
-	/** Where a [question] is posted. */
-	readonly questions: string;
-	/** The header with the key: its name and its value. */
-	authorization(key: string): [string, string];
-	/** The body that asks for JSON in [system]'s format about [input]. */
-	question(system: string, input: string, maxTokens: number): string;
-	/** What an answer comes to; with Ok, its text, null when the model didn't finish by itself. */
-	read(status: number, body: string): { status: 'Ok' | 'KeyRejected' | 'NoCredit' | 'RateLimited' | 'Failed'; text: string | null };
-}
-
 export interface TaskCore {
 	readonly recurrence: RecurrenceCore;
 	readonly reminders: ReminderCore;
-	readonly mistral: MistralCore;
 	parse(text: string, now: LocalDateTime, dayParts?: DayParts): ParsedTask;
 }

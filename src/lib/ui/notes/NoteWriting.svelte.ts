@@ -1,13 +1,11 @@
 import type { AppContainer } from '$lib/app/AppContainer';
-import { first } from '$lib/data/Flow';
-import type { NoteId } from '$lib/data/ids';
 import { imageLine } from '$lib/logic/notes/noteImages';
 import { linesOf, withList, type NoteList, type NoteListItem } from '$lib/logic/notes/noteLists';
-import { fillTemplateDates, noteDate, noteShortcuts, type ShortcutChoice, type TemplateChoice } from '$lib/logic/notes/templates';
+import { dateShortcuts, noteDate, type DateShortcut } from '$lib/logic/notes/dateShortcuts';
 import type { FormatCommand, FormatState } from './codemirror';
 import type { LiveHandlers } from './live';
 import type { SlashAction } from './slashMenu';
-import type { NoteTaskActions } from './noteTasks.svelte';
+import type { NoteTaskActions } from './noteTasks';
 import { providePictures } from './pictures';
 
 /** What a page asks of its note editor (NoteEditor's own methods). */
@@ -24,9 +22,8 @@ export interface NoteWritingOptions {
 	editor: () => NoteEditorHandle | undefined;
 	/** The text as it is now. */
 	text: () => string;
-	/** The space whose pictures the note shows, and whose name a template of another space is said with. */
+	/** The space whose pictures the note shows. */
 	space: () => string | null;
-	spaceName: (id: string) => string | undefined;
 	/** Whether a picture that has finished saving still goes in the text (the editor may have closed meanwhile). */
 	canInsert?: () => boolean;
 	/** Whether the cursor was in the text: a list's panel puts it back there when it closes. */
@@ -37,23 +34,22 @@ export interface NoteWritingOptions {
 }
 
 /**
- * How a note is written, the same wherever its editor is: on its page and in Add. The "@" shortcuts (the dates and the
- * templates, ui/NoteShortcuts.kt), what the cursor is in for the bar (FormatBar), pictures chosen, pasted or dropped,
+ * How a note is written, the same wherever its editor is: on its page and in Add. The dates after "@"
+ * (ui/NoteShortcuts.kt), what the cursor is in for the bar (FormatBar), pictures chosen, pasted or dropped,
  * and the panel a list opens in (ListPanel, drawn by NoteWritingPanels). A page lays these out as it wants; the
  * mechanics are these alone.
  */
 export class NoteWriting {
 	/** What the cursor is in, for the bar. */
 	formatting = $state.raw<FormatState>({ line: 'text', marks: [] });
-	/** The choices after "@", where the cursor is. */
-	shortcuts = $state.raw<{ from: number; to: number; choices: ShortcutChoice[] } | null>(null);
+	/** The dates after "@", where the cursor is. */
+	shortcuts = $state.raw<{ from: number; to: number; choices: DateShortcut[] } | null>(null);
 	/** Pictures being saved: the bar's picture button waits. */
 	adding = $state(false);
 	/** The list open in its panel. */
 	listPanel = $state.raw<NoteList | null>(null);
 	readonly live: LiveHandlers;
 
-	private templates: TemplateChoice[] = [];
 	private listFromWriting = false;
 
 	/** Called while a component starts: the pictures are its context. */
@@ -68,47 +64,25 @@ export class NoteWriting {
 		};
 	}
 
-	/** Keeps the templates "@" offers while the note is being written; the function returned stops. */
-	watchTemplates(): () => void {
-		return this.o.app.notes.observeNoteHeaders().subscribe((all) => {
-			this.templates = all.filter((n) => n.type === 'template').map((n) => ({ id: n.id, title: n.title, space: n.space, hasText: n.preview.trim() !== '' }));
-		});
-	}
-
 	/** The cursor moved: [before] is its line up to it (null with a selection), [head] where it is. */
 	onCursor = (before: string | null, head: number) => {
-		const found = before == null ? null : noteShortcuts(before, this.templates, this.o.spaceName);
+		const found = before == null ? null : dateShortcuts(before);
 		this.shortcuts = found ? { from: head - before!.length + found.start, to: head, choices: found.choices } : null;
 	};
 
-	/** A date or a template, for the "@" and what follows it. */
-	pick = async (c: ShortcutChoice) => {
+	/** The day, or the day and the time, for the "@" and what follows it. */
+	pick = (c: DateShortcut) => {
 		const at = this.shortcuts;
 		if (!at) return;
-		const now = this.o.app.clock.now();
-		let insert: string;
-		if ('date' in c) insert = noteDate(c.date, now);
-		else {
-			const template = await first(this.o.app.notes.observeNote(c.template as NoteId));
-			if (!template) return;
-			// its "@date" and "@datetime" become today's
-			insert = fillTemplateDates(template.body, now);
-		}
 		this.shortcuts = null;
-		this.o.editor()?.replace(at.from, at.to, insert);
+		this.o.editor()?.replace(at.from, at.to, noteDate(c, this.o.app.clock.now()));
 	};
 
-	/** What "/" offers after the blocks: a picture (its [picker]), today's date, and the page's own [more]. */
-	slash = (picker?: () => void, more: SlashAction[] = []): SlashAction[] => [
-		...(picker ? [{ label: 'Picture', icon: 'image', names: 'image photo immagine foto', act: picker }] : []),
-		{
-			label: 'Date',
-			icon: 'calendar',
-			hint: '@date',
-			names: 'today data oggi',
-			insert: () => noteDate('date', this.o.app.clock.now())
-		},
-		...more
+	/** What "/" offers after the blocks: today's date, the page's [own], and a picture (its [picker]). */
+	slash = (picker: () => void, own: SlashAction[] = []): SlashAction[] => [
+		{ label: 'Date', icon: 'calendar', hint: '@date', names: 'today data oggi', insert: () => noteDate('date', this.o.app.clock.now()) },
+		...own,
+		{ label: 'Picture', icon: 'image', names: 'image photo immagine foto', act: picker }
 	];
 
 	/** Each picture on its own line where the cursor is (NotesScreen.kt, pickPicture). */

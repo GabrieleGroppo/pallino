@@ -1,14 +1,12 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
-import { TODAY, datasetPath, restoreBackup, start } from './helpers';
+import { datasetPath, noteRow, restoreBackup, start, TODAY } from './helpers';
 
 /*
  * A heavy Markdown note (docs/WEB.md §2: "Anteprima Markdown di una nota da 150 KB: nel worker, senza bloccare la
  * pagina"): the note of 150 KB and the slow cases of the Android docs/MARKDOWN.md, opened, scrolled from top to bottom
  * and ticked, with the CPU 4× slower in Chromium. Nothing may block the page for more than 50 ms.
  */
-
-const BIG_NOTE = '6f1c0000-0000-4000-8000-000000999999';
 
 async function watch(page: Page) {
 	await page.addInitScript(() => {
@@ -50,8 +48,8 @@ async function frames(page: Page, action: () => Promise<void>): Promise<number> 
 	});
 }
 
-/** Note [id] opens locked, only read (the same editor as Live): what is measured here (a note opens written, Live, since the phone's 0.22). */
-export async function locked(page: Page, id: string) {
+/** Note [id] opens locked: only read. */
+async function locked(page: Page, id: string) {
 	await page.evaluate((id) => {
 		const all = JSON.parse(localStorage.getItem('pallino.noteModes') ?? '{}');
 		all[id] = [1, 'l', Date.now()];
@@ -61,8 +59,8 @@ export async function locked(page: Page, id: string) {
 
 /** Opens a note from its card, as a click in the app (the list is loaded first): until its first blocks show. */
 async function openNote(page: Page, title: string, during?: (gap: number) => void) {
-	await page.goto(`/notes?today=${TODAY}&view=all`);
-	const card = page.locator(`[data-note][aria-label="${title}"]`).first();
+	await page.goto(`/notes?today=${TODAY}`);
+	const card = noteRow(page, title).first();
 	await expect(card).toBeVisible();
 	await locked(page, (await card.getAttribute('data-note'))!);
 	await page.waitForTimeout(300);
@@ -71,7 +69,7 @@ async function openNote(page: Page, title: string, during?: (gap: number) => voi
 	let allMs = 0;
 	const gap = await frames(page, async () => {
 		await card.click();
-		await expect(page.locator('.preview .cm-line').first()).toBeVisible({ timeout: 20_000 });
+		await expect(page.locator('.note-page .cm-line').first()).toBeVisible({ timeout: 20_000 });
 		firstMs = (await now(page)) - t0;
 		// the editor reads the whole text as it opens: what shows is all there is to wait for
 		allMs = firstMs;
@@ -100,10 +98,10 @@ test('a heavy Markdown note opens, scrolls and ticks without blocking @perf', as
 	m.openFirstBlocksMs = opened.firstMs;
 	m.openAllReadMs = opened.allMs;
 	m.openLongTaskMs = await longest(page, opened.t0);
-	m.drawnBlocks = await page.locator('.preview .cm-line, .preview .cm-live-embed').count();
+	m.drawnBlocks = await page.locator('.note-page .cm-line, .note-page .cm-live-embed').count();
 
 	// 2. scroll from top to bottom with the wheel, as fast as a flick (400 px a frame: four notches)
-	const preview = page.locator('.preview');
+	const preview = page.locator('.note-page [data-scroller]');
 	await preview.hover();
 	const scrollStart = await now(page);
 	m.scrollFrameMs = await frames(page, async () => {
@@ -117,18 +115,18 @@ test('a heavy Markdown note opens, scrolls and ticks without blocking @perf', as
 		}
 	});
 	m.scrollLongTaskMs = await longest(page, scrollStart);
-	await expect(page.locator('.preview').getByText('A to-do', { exact: false }).last()).toBeVisible();
+	await expect(page.locator('.note-page [data-scroller]').getByText('A to-do', { exact: false }).last()).toBeVisible();
 
 	// 3. back to the top in one jump, then the middle
 	const jumpStart = await now(page);
 	await page.evaluate(() => {
-		const el = document.querySelector('.preview') as HTMLElement;
+		const el = document.querySelector('.note-page [data-scroller]') as HTMLElement;
 		el.scrollTop = 0;
 	});
 	// the note's "# The big note" leads its text, its first section under it
-	await expect(page.locator('.preview').getByText('Section 1', { exact: true })).toBeVisible();
+	await expect(page.locator('.note-page [data-scroller]').getByText('Section 1', { exact: true })).toBeVisible();
 	await page.evaluate(() => {
-		const el = document.querySelector('.preview') as HTMLElement;
+		const el = document.querySelector('.note-page [data-scroller]') as HTMLElement;
 		el.scrollTop = el.scrollHeight / 2;
 	});
 	await page.waitForTimeout(300);
@@ -136,15 +134,15 @@ test('a heavy Markdown note opens, scrolls and ticks without blocking @perf', as
 
 	// 4. tick a to-do in the middle: the box answers at once
 	// one in sight, not among the lines drawn over it: a click would scroll to it, and other lines would be drawn
-	const boxes = page.locator('.preview .cm-live-box[aria-checked="false"]');
+	const boxes = page.locator('.note-page .cm-live-box[aria-checked="false"]');
 	const inSight = await boxes.evaluateAll((all) => {
-		const { top, bottom } = document.querySelector('.preview')!.getBoundingClientRect();
+		const { top, bottom } = document.querySelector('.note-page [data-scroller]')!.getBoundingClientRect();
 		return all.findIndex((el) => el.getBoundingClientRect().top > top + 100 && el.getBoundingClientRect().bottom < bottom - 100);
 	});
 	const box = boxes.nth(inSight);
 	await expect(box).toBeVisible();
 	// once ticked, [box] is the next one unticked: the ticked ones are counted
-	const ticked = page.locator('.preview .cm-live-box[aria-checked="true"]');
+	const ticked = page.locator('.note-page .cm-live-box[aria-checked="true"]');
 	const before = await ticked.count();
 	const tickStart = await now(page);
 	m.tickFrameMs = await frames(page, async () => {

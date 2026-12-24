@@ -1,156 +1,120 @@
 <script lang="ts">
-	import type { NoteId } from '$lib/data/ids';
 	import type { NoteHeader } from '$lib/data/notes/Note';
 	import type { Project } from '$lib/data/projects/Project';
 	import type { Space } from '$lib/data/spaces/Space';
-	import { isDiagram } from '$lib/logic/notes/diagrams';
-	import { cardPreview, type DrawnBlock } from '$lib/logic/notes/preview';
-	import SpaceIcon from '$lib/ui/spaces/SpaceIcon.svelte';
-	import Icon from '$lib/ui/components/Icon.svelte';
+	import { projectSlug } from '$lib/logic/tasks/TaskLanguage';
+	import type { LocalDate } from '$lib/logic/time';
 	import { noteHref } from '$lib/ui/navigation';
-	import { phone } from '$lib/ui/phone.svelte';
+	import SpaceIcon from '$lib/ui/spaces/SpaceIcon.svelte';
 	import { spaceStyle } from '$lib/ui/theme/palettes';
+	import { noteLines } from './noteLines';
 
+	/** A note in a list: its space, its first line, its to-dos and projects, and one line of what follows. */
 	let {
 		note,
 		space,
-		project,
-		showSpace,
-		showProject = true,
-		date,
-		armed = false,
-		onopen
+		projects = [],
+		today,
+		selected = false,
+		onpick
 	}: {
 		note: NoteHeader;
-		space: Space | undefined;
-		project: Project | undefined;
-		showSpace: boolean;
-		showProject?: boolean;
-		date?: string;
-		armed?: boolean;
-		onopen?: (id: NoteId) => void;
+		space: Space | null | undefined;
+		/** The ones to say: none where the list says it. */
+		projects?: Project[];
+		today: LocalDate;
+		selected?: boolean;
+		/** A click opens it in the page, which knows how; without it, the link does. */
+		onpick?: (e: MouseEvent) => void;
 	} = $props();
 
-	function onclick(e: MouseEvent) {
-		if (!onopen || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
-		e.preventDefault();
-		onopen(note.id);
-	}
-
-	const KIND_ICON = { note: 'noteDoc', template: 'template' } as const;
-
-	/** A block said on one line (NoteRow.kt, blockLines): a to-do with its circle or tick, a picture or a formula in a word. */
-	function line(b: DrawnBlock): string | null {
-		const text = () => b.segs.map((x) => x.text).join('');
-		switch (true) {
-			case b.kind === 'Rule':
-				return null;
-			case isDiagram(b):
-				return 'Diagram';
-			case b.kind === 'Image':
-				return 'Picture';
-			case b.kind === 'Math':
-				return 'Formula';
-			case b.kind === 'Code':
-				return (b.raw ?? '').split('\n').find((l) => l.trim() !== '')?.trim() ?? null;
-			case b.kind === 'Todo':
-				return (b.done ? '✓ ' : '○ ') + text();
-			// a task in the note: its title, as its line keeps it
-			case b.kind === 'Task':
-				return `◯ ${b.raw ?? ''}`;
-			case b.kind === 'Numbered':
-				return `${b.marker} ${text()}`;
-			case b.kind === 'Quote':
-				return (b.lines ?? []).map((l) => l.map((x) => x.text).join('')).join(' ');
-			case b.kind === 'Table' && !!b.table:
-				return b.table!.header.map((c) => c.map((x) => x.text).join('')).join(' · ');
-			default:
-				return text();
-		}
-	}
-
-	const words = $derived(cardPreview(note).blocks
-		.map(line)
-		.filter((text): text is string => !!text?.trim() && text.trim() !== note.title)
-		.join(' · '));
-	const location = $derived([showSpace ? space?.name : null, showProject ? project?.name : null].filter(Boolean).join(' / '));
+	const lines = $derived(noteLines(note, today));
 </script>
 
-<a class="row" class:armed href={noteHref(note.id)} style={spaceStyle(space)} data-note={note.id} aria-label={note.title} {onclick}>
-	<span class="kind" aria-hidden="true"><Icon name={KIND_ICON[note.type]} size={18} /></span>
-	<span class="body">
+<a class="row" class:selected href={noteHref(note.id)} style={space ? spaceStyle(space) : undefined} data-note={note.id} aria-current={selected ? 'page' : undefined} onclick={onpick}>
+	{#if space}<span class="mark" role="img" aria-label={space.name}><SpaceIcon {space} size={14} /></span>{/if}
+	<span class="words">
 		<span class="head">
-			<span class="title">{note.title}</span>
-			{#if note.archived}<Icon name="archive" size={14} label="Archived" />{/if}
+			<span class="title">{lines.title}</span>
+			{#if note.todoTotal > 0}<small aria-label={`${note.todoDone} of ${note.todoTotal} done`}>{note.todoDone}/{note.todoTotal}</small>{/if}
+			{#each projects as p (p.id)}<small class="project">#{projectSlug(p.name)}</small>{/each}
 		</span>
-		{#if words}<span class="words">{words}</span>{/if}
-		{#if location || note.tags.length > 0 || (date && phone.current)}
-			<span class="foot">
-				{#if location}<span class="where">{#if showSpace && space}<SpaceIcon {space} size={13} />{/if}{location}</span>{/if}
-				{#if note.tags.length > 0}<span class="tags">{note.tags.map((t) => `#${t}`).join(' ')}</span>{/if}
-				{#if date && phone.current}<span class="date">{date}</span>{/if}
-			</span>
-		{/if}
+		{#if lines.text}<span class="text">{lines.text}</span>{/if}
 	</span>
-	{#if date && !phone.current}<span class="date">{date}</span>{/if}
 </a>
 
 <style>
 	.row {
+		padding: 9px 10px;
+		border-radius: 10px;
+		color: var(--text);
+		text-decoration: none;
 		display: flex;
 		align-items: flex-start;
 		gap: 12px;
-		padding: 11px 8px;
-		border-bottom: 1px solid var(--line);
-		text-decoration: none;
-		color: var(--text);
-		min-width: 0;
-		transition: background-color .15s ease;
 	}
-	.row:hover, .row.armed { background: var(--workspace-toolbar); }
-	.row.armed { outline: 1px solid var(--outline); }
-	.kind {
-		width: 32px;
-		height: 32px;
+	.row:hover {
+		background: var(--chip);
+	}
+	.row.selected {
+		background: var(--tint);
+	}
+	.mark {
 		flex: none;
-		border-radius: 8px;
 		display: grid;
-		place-items: center;
-		background: color-mix(in srgb, var(--main) 9%, var(--surface));
-		color: color-mix(in srgb, var(--main) 75%, var(--text));
+		margin-top: 4px;
 	}
-	.body { flex: 1; min-width: 0; display: grid; gap: 3px; }
-	.head, .foot { display: flex; align-items: center; gap: 7px; min-width: 0; }
-	.head :global(svg) { flex: none; color: var(--faint); }
-	.title, .words, .where, .tags { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-	.title { font-size: 14px; font-weight: 640; }
-	.words { font-size: 13px; color: var(--muted); }
-	.foot, .date { font-size: 12px; color: var(--faint); }
-	.where { flex: 0 1 auto; }
-	.where :global(svg) { vertical-align: -2px; margin-right: 4px; }
-	.tags { flex: 0 1 auto; }
-	.date { flex: none; padding-top: 2px; white-space: nowrap; font-variant-numeric: tabular-nums; }
-	/* a phone's (ui/notes/NoteRow.kt): a card for each, its first line, two of its text, and where and when under them */
+	.words {
+		flex: 1;
+		min-width: 0;
+		display: flex;
+		flex-direction: column;
+	}
+	.head {
+		display: flex;
+		align-items: baseline;
+		gap: 9px;
+		min-width: 0;
+	}
+	.title {
+		flex: 0 1 auto;
+		min-width: 0;
+		font-size: 15.5px;
+		line-height: 22px;
+		font-weight: 600;
+	}
+	.title,
+	.text,
+	.project {
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	small {
+		flex: none;
+		font-size: 13px;
+		color: var(--muted);
+		font-variant-numeric: tabular-nums;
+	}
+	.project {
+		flex: 0 1 auto;
+		min-width: 24px;
+		color: var(--ink);
+	}
+	.text {
+		font-size: 14px;
+		line-height: 20px;
+		color: var(--muted);
+	}
 	@media (max-width: 860px) {
 		.row {
-			padding: 12px 14px;
-			border: 1px solid var(--line);
-			border-radius: 16px;
-			background: var(--workspace-toolbar);
+			padding: 11px 10px;
 		}
-		.row:active { background: var(--chip); }
-		.kind { display: none; }
-		.body { gap: 4px; }
-		.title { font-size: 15px; font-weight: 680; }
-		.words {
-			display: -webkit-box;
-			-webkit-box-orient: vertical;
-			-webkit-line-clamp: 2;
-			line-clamp: 2;
-			white-space: normal;
-			overflow-wrap: anywhere;
+		.title {
+			font-size: 16px;
 		}
-		.foot { gap: 10px; }
-		.date { margin-left: auto; padding: 0; }
+		.text {
+			font-size: 14.5px;
+		}
 	}
 </style>

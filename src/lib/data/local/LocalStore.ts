@@ -7,7 +7,8 @@ import type { Task, TaskCount } from '$lib/data/tasks/Task';
 import type { Clock } from '$lib/data/time/Clock';
 import { readTrashed, trashedJson, type Trashed } from '$lib/data/trash/Trash';
 import { isoDateTime } from '$lib/logic/time';
-import { NOTE_HEADER_SELECT, NOTE_SELECT, TASK_SELECT, noteFromRow, noteHeaderFromRow, taskFromRow } from './codecs';
+import { allRows } from './allRows';
+import { NOTE_HEADER_COLUMNS, NOTE_HEADER_SELECT, NOTE_SELECT, TASK_SELECT, TASK_SELECT_COLUMNS, noteFromRow, noteHeaderFromRow, taskFromRow } from './codecs';
 import type { Database } from './Database';
 import { LiveQuery } from './LiveQuery';
 import type { ChangeHint, SqlValue, Statement } from './protocol';
@@ -83,7 +84,7 @@ export class LocalStore {
 		this.tasks = new LiveQuery(
 			db,
 			TASK_TABLES,
-			async () => (await db.query(`${TASK_SELECT} ORDER BY t.position`)).rows.map(taskFromRow),
+			async () => (await allRows(db, `${TASK_SELECT} ORDER BY t.position`, TASK_SELECT_COLUMNS)).map(taskFromRow),
 			(current, hints) => patchRows(db, current, hints, TASK_SELECT, 't', taskFromRow)
 		);
 		this.taskCounts = new LiveQuery(db, ['tasks'], async () => {
@@ -93,13 +94,12 @@ export class LocalStore {
 		this.noteHeaders = new LiveQuery(
 			db,
 			NOTE_TABLES,
-			async () => (await db.query(`${NOTE_HEADER_SELECT} ORDER BY n.position`)).rows.map(noteHeaderFromRow),
+			async () => (await allRows(db, `${NOTE_HEADER_SELECT} ORDER BY n.position`, NOTE_HEADER_COLUMNS)).map(noteHeaderFromRow),
 			(current, hints) => patchRows(db, current, hints, NOTE_HEADER_SELECT, 'n', noteHeaderFromRow)
 		);
 		this.noteCounts = new LiveQuery(db, ['notes'], async () => {
-			const { rows } = await db.query(
-				"SELECT space_id, project_id, COUNT(*) FROM notes WHERE archived = 0 AND type != 'template' GROUP BY space_id, project_id"
-			);
+			// those of the lists (putAway in data/notes/Note.ts)
+			const { rows } = await db.query("SELECT space_id, project_id, COUNT(*) FROM notes WHERE archived = 0 AND type != 'template' GROUP BY space_id, project_id");
 			return rows.map((r) => ({ space: r[0] as SpaceId, project: (r[1] as ProjectId | null) ?? null, count: Number(r[2]) }));
 		});
 		this.edits = new LiveQuery(db, ['web_note_edits'], async () => {

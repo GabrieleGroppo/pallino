@@ -1,5 +1,4 @@
 import { imageLineRe, MAX_PICTURE_LEVEL } from './noteImages';
-import { isLettered, letterOf, letterValue } from './letteredLists';
 import type { TextEdit } from './format';
 
 /*
@@ -8,8 +7,6 @@ import type { TextEdit } from './format';
  */
 
 const itemRe = /^([ \t]*)((?:[-*+]|\d{1,9}[.)])[ \t]+)(\[[ xX]\](?:[ \t]+|$))?(.*)$/u;
-/** The same for an item with a letter, where it is known to be one (letteredLists.ts). */
-const letterItemRe = /^([ \t]*)([a-c]?[a-z][.)][ \t]+)(\[[ xX]\](?:[ \t]+|$))?(.*)$/u;
 
 /** How far in [text] starts: a tab takes four spaces. */
 export function indentWidth(text: string): number {
@@ -36,7 +33,7 @@ export function itemsOver(line: (i: number) => string, at: number): OpenItem[] {
 		const text = line(i);
 		if (text.trim() === '') continue;
 		const width = indentWidth(text);
-		const m = itemRe.exec(text) ?? (isLettered(line, i) ? letterItemRe.exec(text) : null);
+		const m = itemRe.exec(text);
 		if (m) {
 			if (out.length === 0 || width < out[0].width) out.unshift({ line: i, width, under: underOf(m) });
 			if (width === 0) break;
@@ -63,24 +60,22 @@ export function pictureStep(line: (i: number) => string, at: number, more: boole
 
 /** The start of the item after item [text]: its mark again, a number one more, a box not ticked. */
 export function nextItem(text: string): string {
-	const m = itemRe.exec(text) ?? letterItemRe.exec(text);
+	const m = itemRe.exec(text);
 	if (!m) return '';
 	const mark = m[2].trimEnd();
-	const [, at, delim] = /^(\d+|[a-z]+)([.)])$/.exec(mark) ?? [];
-	const next = at == null ? mark : (/^\d/.test(at) ? Number(at) + 1 : letterOf(letterValue(at) + 1)) + delim;
+	const next = mark.replace(/^\d+/, (n) => String(Number(n) + 1));
 	return `${m[1]}${next} ${m[3] ? '[ ] ' : ''}`;
 }
 
 /**
  * Picture [body] added in a list, at [line] with [before] over it: under the item, writing going on in the next one.
- * In an item with nothing in it yet, just after another, it goes under that one. Null out of a list. [lettered]: the
- * line is of a list with letters, which only the lines above it tell (letteredLists.ts).
+ * In an item with nothing in it yet, just after another, it goes under that one. Null out of a list.
  */
-export function pictureInList(line: string, before: string | null, body: string, lettered = false): TextEdit | null {
-	const item = line.includes('\n') ? null : lettered ? letterItemRe.exec(line) : itemRe.exec(line);
+export function pictureInList(line: string, before: string | null, body: string): TextEdit | null {
+	const item = line.includes('\n') ? null : itemRe.exec(line);
 	if (!item) return null;
 	if (item[4].trim() === '') {
-		const over = before == null ? null : lettered ? letterItemRe.exec(before) : itemRe.exec(before);
+		const over = before == null ? null : itemRe.exec(before);
 		const indent = over && over[4].trim() !== '' ? underOf(over) : before != null && imageLineRe.test(before) ? /^[ \t]*/.exec(before)![0] : '';
 		if (indent === '') return null;
 		const insert = `${indent}${body}\n${line}`;

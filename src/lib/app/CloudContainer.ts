@@ -228,7 +228,7 @@ export function cloudContainer(db: Database, settings: SettingsRepository, serve
 	}
 
 	const state = new LiveQuery<SyncState>(db, [...DATA_TABLES, ...SYNC_TABLES], () => store.state());
-	const sharing = new LiveQuery<SharedSpace[]>(db, ['space_sync', 'spaces'], () => store.sharing());
+	const sharing = new LiveQuery<SharedSpace[]>(db, ['space_sync', 'spaces', 'meta'], () => store.sharing());
 	const remoteOf = async (spaceId: string) => (await store.sharing()).find((s) => s.spaceId === spaceId) ?? null;
 	const asVoid = <T>(r: CloudResult<T>): CloudResult<void> => (r.ok ? ok(undefined) : r);
 	const kick = () => (keeper ? void keeper.now() : channel?.postMessage({ type: 'sync-now' } satisfies Broadcast));

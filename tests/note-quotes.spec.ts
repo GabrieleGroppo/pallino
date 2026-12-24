@@ -1,9 +1,9 @@
 import { expect, test, type Page } from '@playwright/test';
-import { lockNote, markdownMode, noteText, openNewNote, pasteIn, setNote } from './helpers';
+import { lockNote, noteText, openNewNote, pasteIn, setNote } from './helpers';
 
 /* A quote: its paragraph beside one line, however many rows it takes; the styles of words in it, and no blocks. */
 
-const LONG = 'Words of a paragraph long enough to go on for a few rows of the note, with **bold**, `code`, _more_ and $x^2$ in it. '.repeat(4).trim();
+const LONG = 'Words of a paragraph long enough to go on for a few rows of the note, with **bold**, `code` and _more_ in it. '.repeat(4).trim();
 
 /** Where each row of the quoted words starts and which of the lines beside them the rows are next to, in pixels. */
 const rows = (page: Page, words: string) => page.evaluate((words) => {
@@ -13,12 +13,12 @@ const rows = (page: Page, words: string) => page.evaluate((words) => {
 	const lefts = new Set<number>();
 	const walk = document.createTreeWalker(line, NodeFilter.SHOW_TEXT);
 	for (let n = walk.nextNode(); n; n = walk.nextNode()) {
-		if ((n.parentElement as Element).closest('.cm-live-quote-mark, .katex')) continue;
+		if ((n.parentElement as Element).closest('.cm-live-quote-mark')) continue;
 		range.selectNodeContents(n);
 		for (const r of range.getClientRects()) if (r.width > 1) lefts.add(Math.round((r.left - text.left) * 2) / 2);
 	}
 	const style = getComputedStyle(line);
-	return { first: Math.min(...lefts), height: text.height, bar: style.backgroundImage.includes('gradient'), size: style.backgroundSize, at: style.backgroundPosition, padding: style.paddingLeft };
+	return { first: Math.min(...lefts), height: text.height, bar: style.backgroundImage.includes('gradient'), size: style.backgroundSize, padding: style.paddingLeft };
 }, words);
 
 /** The lines of a quote, one against the other: their boxes, that the line beside them fills. */
@@ -60,37 +60,27 @@ test.describe('A quote', () => {
 		await expect(page.locator('.cm-live-quote-mark')).toHaveCount(0);
 	});
 
-	test('in a quote, and in a callout, has its own line', async ({ page }) => {
+	test('in a quote has its own line', async ({ page }) => {
 		await openNewNote(page, 'x');
-		await setNote(page, `> One\n> > ${LONG}\n\n> [!NOTE] T\n> word\n> > inner words\n> last\n\nEnd`);
+		await setNote(page, `> One\n> > ${LONG}\n\nEnd`);
 		await page.locator('.cm-line', { hasText: 'End' }).click();
-		expect(await rows(page, 'Words of a paragraph')).toMatchObject({ first: 36, size: '36px 100%', at: '0px 0px' });
-		const closed = await rows(page, 'inner words');
-		expect(closed).toMatchObject({ first: 34, size: '18px 100%', at: '16px 0px' });
-		// in the callout being written every ">" shows, and the words are after them
-		await page.locator('.cm-line', { hasText: 'last' }).click();
-		expect(await rows(page, 'inner words')).toMatchObject({ size: '18px 100%', at: '34px 0px', padding: '52px' });
-		expect(Math.abs((await rows(page, 'inner words')).first - 52)).toBeLessThan(0.8);
-		await page.locator('.cm-line', { hasText: 'inner words' }).click();
-		expect(Math.abs((await rows(page, 'inner words')).first - 52)).toBeLessThan(0.8);
+		expect(await rows(page, 'Words of a paragraph')).toMatchObject({ first: 36, size: '36px 100%' });
 		await page.locator('.cm-line', { hasText: 'Words of a paragraph' }).click();
 		expect(Math.abs((await rows(page, 'Words of a paragraph')).first - 36)).toBeLessThan(0.8);
 	});
 
-	test('draws the styles of its words, and no heading, list, box, code or formula block', async ({ page }) => {
+	test('draws the styles of its words, and no heading, list, box or code', async ({ page }) => {
 		await openNewNote(page, 'x');
-		await setNote(page, 'Start¦\n\n> a **b** and $x^2$\n> # no title\n> - no item\n> - [ ] no box\n> ```js\n> const a = 1;\n> ```\n> $$\n> y\n> $$');
+		await setNote(page, 'Start¦\n\n> a **b**\n> # no title\n> - no item\n> - [ ] no box\n> ```js\n> const a = 1;\n> ```');
 		const note = page.locator('.cm-content');
 		await expect(note.locator('.cm-live-bold')).toHaveText('b');
-		await expect(note.locator('.katex')).toHaveCount(1);
 		await expect(note).toContainText('# no title');
 		await expect(note).toContainText('- no item');
-		await expect(note.locator('.cm-live-code, .cm-live-box, .cm-live-in-h1, .cm-live-dot, table')).toHaveCount(0);
+		await expect(note.locator('.cm-live-code, .cm-live-box, .cm-live-in-h1, .cm-live-dot')).toHaveCount(0);
 	});
 
-	for (const live of [true, false]) test(`goes on with Enter, and with all the lines pasted in it: ${live ? 'Live' : 'Markdown'}`, async ({ page }) => {
+	test('goes on with Enter, and with all the lines pasted in it', async ({ page }) => {
 		await openNewNote(page, 'x');
-		if (!live) await markdownMode(page);
 		for (const [before, keys, after] of [
 			['> one¦', ['Enter', 'two'], '> one\n> two'],
 			['> one¦ two', ['Enter'], '> one\n> two'],
@@ -112,9 +102,9 @@ test.describe('A quote', () => {
 		}
 		for (const [before, text, after] of [
 			['> one ¦', 'two\nthree\n\nfour', '> one two\n> three\n> \n> four'],
-			// blocks go under it, with a line for the cursor
-			['> one¦\n\nEnd', '```js\nconst a = 1;\n```', '> one\n\n```js\nconst a = 1;\n```\n\n\nEnd'],
-			['> one¦', '| a | b |\n| --- | --- |\n| 1 | 2 |', '> one\n\n| a | b |\n| --- | --- |\n| 1 | 2 |\n']
+			// code or a table is its words, as any
+			['> one¦\n\nEnd', '\n```js\nconst a = 1;\n```', '> one\n> ```js\n> const a = 1;\n> ```\n\nEnd'],
+			['> one¦', '\n| a | b |\n| --- | --- |', '> one\n> | a | b |\n> | --- | --- |']
 		]) {
 			await setNote(page, before);
 			await pasteIn(page, { 'text/plain': text });
@@ -133,9 +123,7 @@ test.describe('A quote', () => {
 		for (const [before, list, name, after] of [
 			['> one¦', 'Lists', 'Bulleted list', '- one'],
 			['> one¦', 'Heading', 'Heading 2', '## one'],
-			['> one¦\n\nEnd', 'More formatting', 'Table', '> one\n\n| Column | Column |\n| --- | --- |\n|  |  |\n\nEnd'],
 			['> one¦\n\nEnd', 'More formatting', 'Code block', '```\none\n```\n\nEnd'],
-			['> one¦\n\nEnd', 'More formatting', 'Callout', '> [!NOTE]\n> one\n\nEnd'],
 			['- one¦', 'More formatting', 'Quote', '> one'],
 			['> one¦', 'More formatting', 'Quote', 'one']
 		]) {
@@ -151,19 +139,16 @@ test.describe('A quote', () => {
 		await page.keyboard.press('Control+z');
 		expect(await noteText(page)).toBe('one\n\n```js\nconst a = 1;\n```\n\ntwo');
 		await setNote(page, '> one ¦\n\nEnd');
-		await page.keyboard.type('/formula');
+		await page.keyboard.type('/code');
 		await expect(page.locator('.cm-slash')).toBeVisible();
 		await page.keyboard.press('Enter');
-		expect(await noteText(page)).toBe('$$\none \n$$\n\nEnd');
+		expect(await noteText(page)).toBe('```\none \n```\n\nEnd');
 	});
 
-	test('keeps the numbers written in it, and a callout still has its lists', async ({ page }) => {
+	test('keeps the numbers written in it', async ({ page }) => {
 		await openNewNote(page, 'x');
 		await setNote(page, '> 3. one\n> 7. two¦');
 		await type(page, 'Enter', '9. three');
 		expect(await noteText(page)).toBe('> 3. one\n> 7. two\n> 9. three');
-		await setNote(page, '> [!NOTE] T\n> 1. one¦\n> 2. two');
-		await type(page, 'Enter', 'new');
-		expect(await noteText(page)).toBe('> [!NOTE] T\n> 1. one\n> 2. new\n> 3. two');
 	});
 });

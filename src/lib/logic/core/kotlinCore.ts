@@ -1,16 +1,15 @@
-import { AddReading, MistralAi, RepeatSchedule, TaskReminders, type Mark } from '../../../../core/dist/add.mjs';
+import { AddReading, RepeatSchedule, TaskReminders, type Mark } from '../../../../core/dist/add.mjs';
 import { DEFAULT_DAY_PARTS } from '$lib/data/settings/AppSettings';
 import { emptyTask, type Recurrence, type Reminder, type RepeatUnit } from '$lib/data/tasks/Task';
 import { dateLabel, dateOf, isValidDate, lengthOfMonth, partsOf, weekdayName } from '../time';
 import type { TaskMark } from '../tasks/TaskLanguage';
-import type { MistralCore, ParsedTask, TaskCore } from './TaskCore';
+import type { ParsedTask, TaskCore } from './TaskCore';
 
 const yearOf = (day: number) => partsOf(day).year;
 const calendarDay = (y: number, m: number, d: number) => (isValidDate(y, m, d) ? dateOf(y, m, d) : null);
 const weekday = (day: number) => weekdayName(day, true);
 
 const reminders = TaskReminders.getInstance();
-const mistral = MistralAi.getInstance();
 const schedule = new RepeatSchedule(
 	(day) => {
 		const { year, month } = partsOf(day);
@@ -132,16 +131,6 @@ export const kotlinCore: TaskCore = {
 				habit: { total, streak, best, lastCompleted, lastScheduled },
 				resetChild: (date, recurring, reopen) => plan.resetChild(date, recurring, (d) => reopen(d ?? null))
 			};
-		}
-	},
-	mistral: {
-		keyCheck: mistral.keyCheck,
-		questions: mistral.questions,
-		authorization: (key) => mistral.authorization(key) as [string, string],
-		question: (system, input, maxTokens) => mistral.question(system, input, maxTokens),
-		read(status, body) {
-			const answer = mistral.read(status, body);
-			return { status: answer.status as ReturnType<MistralCore['read']>['status'], text: answer.text ?? null };
 		}
 	},
 	parse(text, now, parts = DEFAULT_DAY_PARTS) {

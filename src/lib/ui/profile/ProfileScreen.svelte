@@ -1,25 +1,19 @@
 <script lang="ts">
-	import { onDestroy, onMount, tick } from 'svelte';
+	import { onDestroy } from 'svelte';
 	import type { SpaceId } from '$lib/data/ids';
 	import { DAY_PART_ORDER, NOTE_FONTS, type AppTheme, type DayPart, type ThemeMode } from '$lib/data/settings/AppSettings';
 	import { NOTE_FONT_LOOKS, THEME_LOOKS, offeredThemes } from '$lib/ui/theme/themes';
 	import { isoTime, parseIsoTime } from '$lib/logic/time';
 	import ConfirmDialog from '$lib/ui/components/ConfirmDialog.svelte';
 	import Icon from '$lib/ui/components/Icon.svelte';
-	import { ALL } from '$lib/ui/navigation';
-	import WorkspaceBar from '$lib/ui/shell/WorkspaceBar.svelte';
+	import Page from '$lib/ui/shell/Page.svelte';
 	import { shell } from '$lib/ui/context';
 	import { download, withoutPictures } from '$lib/ui/download';
 	import { importNoteFiles, NOTE_FILES } from '$lib/ui/notes/importNotes';
 	import { askNotificationPermission } from '$lib/ui/notify/reminders';
 	import { phone } from '$lib/ui/phone.svelte';
-	import CloudAiLogo from './CloudAiLogo.svelte';
-	import { CLOUD_AI_UI } from './cloudAiUi';
 	import { ProfileViewModel } from './ProfileViewModel.svelte';
 	import CloudSection from '$lib/ui/cloud/CloudSection.svelte';
-	import type { AiKeys } from '$lib/data/ai/AiKey';
-	import { CLOUD_AIS, type CloudAi } from '$lib/data/ai/CloudAi';
-	import { cloudAiApis } from '$lib/data/ai/cloudAiApis';
 
 	const { app, toast, vm: shellVm } = shell();
 	const vm = new ProfileViewModel(app);
@@ -79,55 +73,6 @@
 		});
 	}
 
-	// Add's "Profile" link for Tidy comes here: to its section
-	onMount(() => {
-		if (location.hash === '#tidy') void tick().then(() => document.getElementById('tidy')?.scrollIntoView({ block: 'start' }));
-	});
-
-	// ---- Tidy: the service it runs on, each with its own key, kept in this browser only ----
-	let aiKeys = $state.raw<AiKeys>({});
-	onDestroy(app.aiKey.observeKeys().subscribe((k) => (aiKeys = k)));
-	const cloudAi = $derived(s.settings.cloudAi);
-	const aiService = $derived(CLOUD_AI_UI[cloudAi]);
-	const aiKey = $derived(aiKeys[cloudAi]);
-	let keyInput = $state('');
-	let keyBusy = $state(false);
-	let keyError = $state('');
-	/** Another service: a key half written was for the one before. */
-	function pickCloudAi(service: CloudAi) {
-		if (service === cloudAi) return;
-		keyInput = '';
-		keyError = '';
-		void vm.update((x) => ({ ...x, cloudAi: service }));
-	}
-	/** The key written, saved once its service says it may use the model (offline, saved all the same: Tidy will tell). */
-	async function saveKey() {
-		const k = keyInput.trim();
-		if (!k || keyBusy) return;
-		keyBusy = true;
-		keyError = '';
-		const service = cloudAi;
-		const { name } = CLOUD_AI_UI[service];
-		try {
-			const reply = await cloudAiApis[service].checkKey(k);
-			// another service was picked meanwhile: its field has nothing to do with this key
-			const here = service === cloudAi;
-			if (reply.kind === 'keyRejected') {
-				if (here) keyError = `${name} refused this key: check that it is whole and allowed to use the model`;
-				return;
-			}
-			app.aiKey.save(service, k);
-			if (here) keyInput = '';
-			// a key over its quota, or without credit yet, is still a good key
-			if (reply.kind === 'offline') toast(`AI key saved, not checked: ${name} could not be reached`);
-			else if (reply.kind === 'failed') toast(`AI key saved, not checked: ${name} answered ${reply.status}`);
-			else toast('AI key saved: Tidy is on Add');
-		} finally {
-			keyBusy = false;
-		}
-	}
-	const keyEnd = $derived(aiKey ? aiKey.slice(-4) : '');
-
 	async function toggleReminders(on: boolean) {
 		if (on && !(await askNotificationPermission())) {
 			toast('The browser said no to notifications: allow them for this site in its settings');
@@ -137,26 +82,8 @@
 	}
 </script>
 
-<WorkspaceBar scope={ALL} section="home" utility="profile" />
-
-<div class="scroll">
-	<div class="content">
-		<header class="page-head">
-			<div class="identity">
-				<span class="avatar" aria-hidden="true">{shellVm.uiState.initials || 'P'}</span>
-				<div class="heading-text">
-					<h1>{phone.current ? shellVm.uiState.userName || 'Profile' : 'Profile'}</h1>
-					<p>{phone.current ? (shellVm.uiState.cloud ?? 'On this browser only') : 'Settings and your data'}</p>
-				</div>
-			</div>
-			<div class="stats">
-				<div><b>{shellVm.uiState.counts.tasks}</b><span>open</span></div>
-				<div><b>{shellVm.uiState.counts.notes}</b><span>{shellVm.uiState.counts.notes === 1 ? 'note' : 'notes'}</span></div>
-				<div><b>{shellVm.uiState.spaces.length}</b><span>{shellVm.uiState.spaces.length === 1 ? 'space' : 'spaces'}</span></div>
-			</div>
-		</header>
-
-		<div class="sections">
+<Page title="Profile" crumbs={[{ label: 'you', href: '/you' }, { label: 'profile' }]}>
+	<div class="sections">
 		<section>
 			<h2>You</h2>
 			<form class="name-form" onsubmit={saveName}>
@@ -213,24 +140,6 @@
 			<p class="help">The title and text of notes, written and read. Theme's: the theme's own (Inter, or iA Writer Quattro in Typewriter). Code is always in JetBrains Mono.</p>
 		</section>
 
-		{#if phone.current}
-			<section>
-				<h2>Navigation</h2>
-				<label class="switch"
-					>Pull down for the path<input
-						class="toggle"
-						type="checkbox"
-						checked={s.settings.pullForPath}
-						onchange={(e) => {
-							const on = e.currentTarget.checked;
-							void vm.update((x) => ({ ...x, pullForPath: on }));
-						}}
-					/></label
-				>
-				<p class="help">A pull down at the top of a page opens the path, to go to another folder. Off, only a tap on the path does.</p>
-			</section>
-		{/if}
-
 		<section>
 			<h2>Morning, afternoon, evening</h2>
 			<p class="help">The time a task gets from “tomorrow morning”, “this afternoon”, “domani sera”.</p>
@@ -248,22 +157,6 @@
 					>
 				{/each}
 			</div>
-		</section>
-
-		<section>
-			<h2>Timeline</h2>
-			<label class="switch"
-				>Tasks assigned to others<input
-					class="toggle"
-					type="checkbox"
-					checked={s.settings.othersTasks}
-					onchange={(e) => {
-						const on = e.currentTarget.checked;
-						void vm.update((x) => ({ ...x, othersTasks: on }));
-					}}
-				/></label
-			>
-			<p class="help">In the spaces you own, Timeline shows the tasks assigned to someone else too. In a space someone else shares with you, it shows only yours and those of nobody.</p>
 		</section>
 
 		<section>
@@ -294,85 +187,11 @@
 			</p>
 		</section>
 
-		<section id="tidy">
-			<h2>AI</h2>
-			<span class="field" id="ai-mode-label">AI</span>
-			<div class="seg" role="radiogroup" aria-labelledby="ai-mode-label">
-				{#each [['Off', 'Off'], ['OnDevice', 'On the phone'], ['Cloud', 'Cloud']] as const as [id, label] (id)}
-					<button role="radio" aria-checked={s.settings.aiMode === id} onclick={() => vm.update((x) => ({ ...x, aiMode: id }))}>{label}</button>
-				{/each}
-			</div>
-			<p class="help">
-				One choice for every step, as on the phone.
-				{#if s.settings.aiMode === 'OnDevice'}The phone uses its own model; a computer hasn't it, so AI is off here.{:else if s.settings.aiMode === 'Off'}Tasks are read by Add's rules alone.{:else}With your own key, from this browser.{/if}
-			</p>
-			{#if s.settings.aiMode === 'Cloud'}
-			<span class="field" id="cloud-ai-label">Cloud service</span>
-			<div class="seg services" role="radiogroup" aria-labelledby="cloud-ai-label">
-				{#each CLOUD_AIS as service (service)}
-					<button role="radio" aria-checked={cloudAi === service} onclick={() => pickCloudAi(service)}><CloudAiLogo {service} />{CLOUD_AI_UI[service].name}</button>
-				{/each}
-			</div>
-			<p class="help">Only the one picked is used. Each has its own key.</p>
-			<p class="help">
-				<Icon name="sparkle" size={14} /> <b>Tidy</b>, on Add, has AI put a task in order and in its place: “devo ritirare il pane domani alle 7” becomes
-				“Ritira il pane”, tomorrow at 7, in the space and project it belongs in. It runs on {aiService.runsOn} with your own {aiService.keyName}: what
-				you wrote, what Add read in it and your spaces (their names, prompts and projects) go to {aiService.name}, from this browser.
-			</p>
-			{#if aiKey}
-				<div class="key-row">
-					<span class="key-saved"><Icon name="check" size={18} />Key saved on this {phone.current ? 'phone' : 'computer'} · ends in {keyEnd}</span>
-					<button class="secondary" onclick={() => app.aiKey.clear(cloudAi)}><Icon name="trash" size={18} />Remove</button>
-				</div>
-			{:else}
-				<form
-					class="key-row"
-					onsubmit={(e) => {
-						e.preventDefault();
-						void saveKey();
-					}}
-				>
-					<label class="grow"
-						>{aiService.keyName}<input
-							type="password"
-							autocomplete="off"
-							spellcheck="false"
-							placeholder={aiService.keyLike}
-							bind:value={keyInput}
-							oninput={() => (keyError = '')}
-						/></label
-					>
-					<button class="secondary" type="submit" disabled={keyBusy || keyInput.trim() === ''}><Icon name="check" size={18} />{keyBusy ? 'Checking…' : 'Save'}</button>
-				</form>
-				{#if keyError}<p class="help error" role="alert">{keyError}</p>{/if}
-				<p class="help">
-					Make one at <a class="link" href="https://{aiService.keysPage}" target="_blank" rel="noreferrer noopener">{aiService.keysPage}</a>. It stays in this
-					browser only: never in your data, a backup or Pallino Cloud.
-				</p>
-				{#if aiService.note}<p class="help">{aiService.note}</p>{/if}
-			{/if}
-			<label class="switch"
-				><span>Tidy as tasks are saved</span><input
-					class="toggle"
-					type="checkbox"
-					checked={s.settings.tidyOnSave}
-					onchange={(e) => {
-						const on = e.currentTarget.checked;
-						void vm.update((x) => ({ ...x, tidyOnSave: on }));
-					}}
-				/></label
-			>
-			<p class="help">AI tidies each task written on Add once it is saved. What you wrote stays on its page; Undo on the toast puts it back.</p>
-			{#if s.settings.tidyOnSave}
-				<span class="field" id="tidy-wins-label">When AI and rules disagree</span>
-				<div class="seg" role="radiogroup" aria-labelledby="tidy-wins-label">
-					{#each [[false, 'Rules'], [true, 'AI']] as const as [id, label] (label)}
-						<button role="radio" aria-checked={s.settings.tidyAiWins === id} onclick={() => vm.update((x) => ({ ...x, tidyAiWins: id }))}>{label}</button>
-					{/each}
-				</div>
-				<p class="help">The reading a task gets as it is saved (“per lunedì”: a day for the rules, a deadline for the AI). With Rules it stays as you wrote it.</p>
-			{/if}
-			{/if}
+		<section>
+			<h2>What you deleted</h2>
+			<ul class="links">
+				<li><a href="/trash"><Icon name="trash" size={20} />Trash<Icon name="chevronRight" size={18} /></a></li>
+			</ul>
 		</section>
 
 		<section>
@@ -454,7 +273,6 @@
 				}}
 			/>
 			<div class="buttons">
-				<a class="secondary" href="/trash"><Icon name="trash" size={18} />Trash</a>
 				<button
 					class="secondary"
 					disabled={busy}
@@ -512,9 +330,8 @@
 				</p>
 			</section>
 		{/if}
-		</div>
 	</div>
-</div>
+</Page>
 
 {#if confirm}
 	<ConfirmDialog
@@ -527,103 +344,44 @@
 {/if}
 
 <style>
-	.scroll {
-		flex: 1;
-		min-height: 0;
-		overflow-y: auto;
-		scrollbar-width: thin;
-		scrollbar-gutter: stable both-edges;
-	}
-	.content {
-		width: min(100% - var(--workspace-gutter) * 2, 900px);
-		margin-inline: auto;
-		padding: clamp(20px, 4vh, 48px) 0 56px;
-	}
-	.page-head {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		gap: 16px;
-		flex-wrap: wrap;
-		padding-bottom: 22px;
-		margin-bottom: 24px;
-		border-bottom: 1px solid var(--line);
-	}
-	.identity {
-		display: flex;
-		align-items: center;
-		gap: 16px;
-		min-width: 0;
-	}
-	.heading-text {
-		min-width: 0;
-	}
-	h1 {
-		font: 560 clamp(31px, 4vw, 46px)/1.07 var(--display-font);
-		letter-spacing: -.038em;
-		margin: 0 0 6px;
-		overflow-wrap: anywhere;
-	}
-	.page-head p {
-		margin: 0;
-		color: var(--faint);
-		font-size: 13px;
-	}
-	.avatar {
-		flex: none;
-		width: 52px;
-		height: 52px;
-		border-radius: 12px;
-		border: 1px solid var(--line);
-		background: var(--workspace-toolbar);
-		color: var(--text);
-		display: grid;
-		place-items: center;
-		font-size: 20px;
-		font-weight: 660;
-	}
-	.stats {
-		display: flex;
-		align-items: center;
-		gap: 8px;
-	}
-	.stats div {
-		display: flex;
-		align-items: baseline;
-		gap: 6px;
-		padding: 7px 12px;
-		border: 1px solid var(--line);
-		border-radius: 9px;
-		background: var(--workspace-toolbar);
-		color: var(--muted);
-		font-size: 12.5px;
-	}
-	.stats b {
-		font-size: 15px;
-		font-weight: 660;
-		color: var(--text);
-		font-variant-numeric: tabular-nums;
-	}
 	.sections {
 		display: flex;
 		flex-direction: column;
-		gap: 14px;
+		gap: 34px;
 	}
 	section {
 		display: flex;
 		flex-direction: column;
 		gap: 12px;
-		padding: 20px 22px;
-		border: 1px solid var(--line);
-		border-radius: 12px;
-		background: var(--workspace-toolbar);
-		scroll-margin-top: 20px;
 	}
 	h2 {
 		margin: 0;
-		font-size: 15px;
-		font-weight: 660;
-		letter-spacing: -.012em;
+		font-size: 18px;
+		font-weight: 600;
+	}
+	.links {
+		list-style: none;
+		margin: 0 -10px;
+		padding: 0;
+	}
+	.links a {
+		min-height: 48px;
+		padding: 0 10px;
+		border-radius: 14px;
+		display: flex;
+		align-items: center;
+		gap: 14px;
+		text-decoration: none;
+	}
+	.links a:hover {
+		background: var(--chip);
+	}
+	.links a > :global(.ico) {
+		color: var(--muted);
+	}
+	.links a > :global(.ico:last-child) {
+		margin-left: auto;
+		color: var(--faint);
 	}
 	.help {
 		margin: 0;
@@ -680,28 +438,6 @@
 	}
 	.row3 {
 		grid-template-columns: repeat(3, minmax(0, 1fr));
-	}
-	.key-row {
-		display: flex;
-		align-items: flex-end;
-		gap: 10px;
-		flex-wrap: wrap;
-	}
-	.key-row .grow {
-		flex: 1;
-		min-width: 220px;
-	}
-	.key-saved {
-		flex: 1;
-		display: flex;
-		align-items: center;
-		gap: 8px;
-		min-height: 37px;
-		color: var(--text);
-		font-size: 14px;
-	}
-	.help.error {
-		color: var(--danger, #c62828);
 	}
 	.switch {
 		flex-direction: row;
@@ -809,17 +545,6 @@
 		border-color: var(--accent);
 		color: var(--on-accent);
 	}
-	/* on the surface, not filled with the accent: a logo keeps its own colours */
-	.services button {
-		display: inline-flex;
-		align-items: center;
-		gap: 8px;
-	}
-	.services button[aria-checked='true'] {
-		background: var(--surface);
-		color: var(--text);
-		box-shadow: 0 0 0 1px var(--accent);
-	}
 	.buttons {
 		display: flex;
 		flex-wrap: wrap;
@@ -874,28 +599,6 @@
 		padding: 0 0 0 8px;
 	}
 	@media (max-width: 700px) {
-		.scroll {
-			scrollbar-width: none;
-		}
-		.page-head {
-			flex-direction: column;
-			align-items: stretch;
-			padding-bottom: 18px;
-			margin-bottom: 18px;
-		}
-		.stats {
-			display: grid;
-			grid-template-columns: repeat(3, minmax(0, 1fr));
-		}
-		.stats div {
-			flex-direction: column;
-			align-items: flex-start;
-			gap: 2px;
-			padding: 9px 11px;
-		}
-		section {
-			padding: 16px;
-		}
 		input:not(.toggle),
 		select {
 			min-height: 44px;

@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import { LocalStore } from '$lib/data/local/LocalStore';
+import { memoryDatabase } from '$lib/data/local/testing/memoryDatabase';
+import { SqliteSpaceRepository } from '$lib/data/spaces/local/SqliteSpaceRepository';
 import { ME } from '$lib/data/tasks/Task';
+import { dayClock } from '$lib/data/time/Clock';
 import { VersionsApi } from '$lib/data/notes/remote/VersionsApi';
 import { kotlinCore } from '$lib/logic/core/kotlinCore';
 import { isoDateTime, parseIsoDateTime } from '$lib/logic/time';
@@ -149,6 +153,39 @@ cloud('sync with a real Pallino Cloud', () => {
 		if (!versions.ok) throw new Error(JSON.stringify(versions.error));
 		const bodies = await Promise.all(versions.value.map((v) => a.session.authorized((s, t) => new VersionsApi().get(s, t, n.id, v.id))));
 		expect(bodies.map((v) => (v.ok ? v.value.body : null))).toContain('from A');
+	}, SLOW);
+
+	it('each gives a shared space the look they want: the owner’s is the space’s, a member’s is theirs on all their devices', async () => {
+		const o = await signedIn(someone('own'), false);
+		const m = await signedIn(someone('mem'), false);
+		const caps = await o.syncApi.capabilities(server!);
+		if (!caps.ok || !caps.value.spaceLooks) return;
+		o.write([{ sql: "UPDATE spaces SET name = 'Casa', palette = 2" }]);
+		await o.synced();
+		const invitation = await o.session.authorized((sv, t) => o.sharing.invite(sv, t, o.store.sharing()[0].remoteId));
+		if (!invitation.ok) throw new Error(JSON.stringify(invitation.error));
+		await m.session.authorized((sv, t) => m.sharing.accept(sv, t, invitation.value.link.split('#')[1], 'Marta'));
+		await m.synced();
+		const palette = (c: TestClient) => c.spaces().find((s) => s.id === c.space('Casa'))!.palette;
+		const choose = (c: TestClient, to: number) => new SqliteSpaceRepository(new LocalStore(memoryDatabase(c.db), dayClock(0))).setLook(c.space('Casa'), to);
+		expect(palette(m)).toBe(2);
+		expect(m.store.sharing().find((s) => s.spaceId === m.space('Casa'))).toMatchObject({ role: 'member', ownLook: true });
+		// chosen with no network, seen at once, sent at the next sync: only the member sees it, on each of their devices
+		expect(await choose(m, 5)).toBe(true);
+		expect(palette(m)).toBe(5);
+		await m.synced();
+		expect(m.store.state().pending.spaces).toBe(false);
+		await o.synced();
+		expect(palette(o)).toBe(2);
+		const other = await m.another();
+		await other.synced();
+		expect(palette(other)).toBe(5);
+		// the owner's change is the space's, and a member with a look of their own keeps it
+		o.write([{ sql: "UPDATE spaces SET name = 'Home', palette = 6" }]);
+		await o.synced();
+		await m.synced();
+		expect(m.spaces().find((s) => s.name === 'Home')?.palette).toBe(5);
+		expect(o.spaces().find((s) => s.name === 'Home')?.palette).toBe(6);
 	}, SLOW);
 
 	it('a shared space: the member gets its content, tasks for each other travel as memberships, and leaving takes it away', async () => {

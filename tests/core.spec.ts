@@ -1,20 +1,9 @@
-import { expect, test, type Page } from '@playwright/test';
-import { CALENDAR_ENABLED } from '../src/lib/ui/navigation';
-import { showTasksAs, start, unlockNote } from './helpers';
+import { expect, test } from '@playwright/test';
+import { addTasks, openAdd, start } from './helpers';
 
 /* Add, repeats and reminders computed by the shared Kotlin/JS core, the only one: loaded with the database, cached. */
 
-async function openAdd(page: Page) {
-	const add = page.getByRole('dialog', { name: 'Add', exact: true });
-	await expect(async () => {
-		if (!(await add.isVisible())) await page.keyboard.press('a');
-		await expect(add).toBeVisible({ timeout: 1_000 });
-	}).toPass({ timeout: 8_000 });
-	const field = add.getByRole('textbox', { name: 'Task' });
-	return { add, field };
-}
-
-test('the core loads once with the app, is cached, and Add reads and saves with it', async ({ page }, info) => {
+test('the core loads once with the app, is cached, and Add reads and saves with it', async ({ page }) => {
 	const errors: Error[] = [];
 	page.on('pageerror', e => errors.push(e));
 	const requests: string[] = [];
@@ -27,20 +16,19 @@ test('the core loads once with the app, is cached, and Add reads and saves with 
 		return files.flat().map(r => r.url).filter(url => /\/kotlinCore\./.test(url));
 	});
 	expect(cached).toHaveLength(1);
-	const { add, field } = await openAdd(page);
-	await expect(add.getByRole('button', { name: /Core ·/ })).toHaveCount(0);
-	await field.fill('Call the notary tomorrow at 5pm !!! #docs');
+	const add = await openAdd(page);
+	const field = add.getByRole('textbox', { name: 'Task' });
+	await field.fill('Call the notary tomorrow at 5pm !!! #Docs');
 	await expect(add.locator('.mk[data-mark="Day"]')).toHaveText('tomorrow');
-	await expect(add.locator('.mk[data-mark="Tag"]')).toHaveText('#docs');
-	await add.screenshot({ path: info.outputPath('add.png') });
+	await expect(add.getByRole('button', { name: /^Project: / })).toHaveAccessibleName(/Docs/);
 	await field.press('Enter');
 	await expect(field).toHaveValue('');
-	await add.getByRole('button', { name: 'Close' }).click();
+	await add.getByRole('button', { name: 'Close', exact: true }).click();
 	await expect(page.locator('[data-task]')).toHaveCount(1);
 	await page.reload();
 	await expect(page.locator('[data-task]')).toHaveCount(1);
 	await expect(page.locator('[data-task]')).toContainText('5:00 PM');
-	await expect(page.locator('[data-task]')).toContainText('#docs');
+	await expect(page.locator('[data-task]')).toContainText('#Docs');
 	expect(errors).toEqual([]);
 });
 
@@ -51,11 +39,12 @@ test('Add saves and undoes a task offline, with the cached core', async ({ page,
 	await context.setOffline(true);
 	await page.reload();
 	await expect(page.locator('.scroller[data-ready="true"]')).toBeVisible();
-	const { add, field } = await openAdd(page);
+	const add = await openAdd(page);
+	const field = add.getByRole('textbox', { name: 'Task' });
 	await field.fill('Pagare domani');
 	await expect(page.locator('.mk[data-mark="Day"]')).toHaveText('domani');
 	await field.press('Enter');
-	await expect(add.getByRole('status')).toContainText('Added to');
+	await expect(add.getByRole('status')).toContainText('Added');
 	await expect(page.locator('[data-task]')).toHaveCount(1);
 	await add.getByRole('button', { name: 'Undo', exact: true }).filter({ hasText: 'Undo' }).click();
 	await expect(page.locator('[data-task]')).toHaveCount(0);
@@ -73,68 +62,30 @@ test.describe('core not reachable', () => {
 	});
 });
 
-test('keeps the date seeded by the calendar', async ({ page }) => {
-	test.skip(!CALENDAR_ENABLED, 'Calendar temporarily disabled');
-	await start(page, false);
-	await showTasksAs(page, 'Calendar');
-	const day = page.getByRole('gridcell', { name: 'Fri 13 Nov', exact: true });
-	await day.click({ position: { x: 60, y: 70 } });
-	const add = page.getByRole('dialog', { name: 'Add', exact: true });
-	const field = add.getByRole('textbox', { name: 'Task' });
-	await expect(field).toHaveValue('13/11 ');
-	await field.pressSequentially('Pay the bill');
-	await field.press('Enter');
-	await expect(add.getByRole('status')).toContainText('Added to');
-	await add.getByRole('button', { name: 'Close' }).click();
-	await expect(day.getByRole('button', { name: /^Pay the bill/ })).toBeVisible();
-});
-
-test('adds one dated task to the open note', async ({ page }) => {
-	await start(page);
-	await page.goto('/notes');
-	await page.locator('[data-note][aria-label="Thesis ideas"]').click();
-	await unlockNote(page);
-	await page.locator('.cm-content .cm-line').first().click();
-	await page.getByRole('button', { name: 'More formatting' }).click();
-	await page.getByRole('menuitemcheckbox', { name: /New task/ }).click();
-	const { add, field } = await openAdd(page);
-	await field.fill('Read the survey domani');
-	await field.press('Enter');
-	await expect(add).toBeHidden();
-	const block = page.locator('[data-task-block]', { hasText: 'Read the survey' });
-	await expect(block).toHaveCount(1);
-	await expect(block).toContainText('Tomorrow');
-});
-
 test('keeps the 31st through February, Undo, an edit and a reload', async ({ page }) => {
 	await start(page, false);
-	const { add, field } = await openAdd(page);
-	await field.fill('Routine 31/01/2027 every month');
-	await field.press('Enter');
-	await expect(add.getByRole('status')).toContainText('Added to');
-	await add.getByRole('button', { name: 'Close' }).click();
+	await addTasks(page, 'Routine 31/01/2027 every month');
 	const row = page.locator('[data-task]');
 	const list = page.getByRole('listbox', { name: 'Tasks' });
-	await expect(list).toContainText('31 Jan');
+	const side = page.getByRole('complementary', { name: 'Task' });
+	const line = side.getByRole('textbox', { name: 'The task, in one line' });
 	const id = await row.getAttribute('data-task');
+	await row.click();
+	await expect(line).toHaveValue(/31\/0?1|31 jan/i);
 	const complete = row.getByRole('button', { name: /Complete “Routine/ });
 	await complete.click();
-	await expect(list).toContainText('28 Feb');
-	await page.getByRole('button', { name: 'Undo', exact: true }).click();
-	await expect(list).toContainText('31 Jan');
+	await expect(line).toHaveValue(/28\/0?2|28 feb/i);
+	await page.locator('.toast').filter({ hasText: '“Routine” moved' }).getByRole('button', { name: 'Undo' }).click();
+	await expect(line).toHaveValue(/31\/0?1|31 jan/i);
 	await complete.click();
-	await expect(list).toContainText('28 Feb');
-	await row.click();
-	await page.getByRole('button', { name: 'Edit task' }).click();
-	const editor = page.getByRole('dialog', { name: 'Edit task' });
-	await editor.getByLabel('Title').fill('Routine monthly');
-	await editor.getByRole('button', { name: 'Save' }).click();
-	await page.keyboard.press('Escape');
-	await expect(row).toContainText('Routine monthly');
+	await expect(line).toHaveValue(/28\/0?2|28 feb/i);
+	await line.fill((await line.inputValue()).replace('Routine', 'Routine check'));
+	await line.press('Enter');
+	await expect(list).toContainText('Routine check');
 	await complete.click();
-	await expect(list).toContainText('31 Mar');
+	await expect(line).toHaveValue(/31\/0?3|31 mar/i);
 	await page.reload();
-	await expect(list).toContainText('31 Mar');
+	await expect(line).toHaveValue(/31\/0?3|31 mar/i);
 	await expect(row).toHaveCount(1);
 	await expect(row).toHaveAttribute('data-task', id!);
 });
@@ -142,50 +93,39 @@ test('keeps the 31st through February, Undo, an edit and a reload', async ({ pag
 test('completes a mixed tree once, undoes it and restores it after reload, offline in Chromium', async ({ page, context, browserName }) => {
 	await start(page, false);
 	await page.evaluate(async () => { await navigator.serviceWorker.ready; });
-	const { add, field } = await openAdd(page);
+	const add = await openAdd(page);
 	if (browserName === 'chromium') await context.setOffline(true);
-	await field.fill('Checklist every day');
-	await field.press('Enter');
-	await expect(add.getByRole('status')).toContainText('Added to');
-	await add.getByRole('button', { name: 'Close' }).click();
+	await add.getByRole('textbox', { name: 'Task' }).fill('Checklist every day');
+	await add.getByRole('textbox', { name: 'Task' }).press('Enter');
+	await expect(add.getByRole('status')).toContainText('Added');
+	await add.getByRole('button', { name: 'Close', exact: true }).click();
 	const row = page.locator('[data-task]').filter({ has: page.getByRole('button', { name: 'Complete “Checklist”' }) });
 	await row.click();
-	const detail = page.getByRole('dialog', { name: 'Checklist' });
-	const sub = detail.getByRole('textbox', { name: 'Add a subtask' });
+	const side = page.getByRole('complementary', { name: 'Task' });
+	await side.getByRole('button', { name: 'Details' }).click();
+	const sub = side.getByRole('textbox', { name: 'Add a subtask' });
 	for (const text of ['Check meter today', 'Check filter every week']) {
 		await sub.fill(text);
 		await sub.press('Enter');
+		await expect(side.getByRole('group', { name: 'Subtasks' })).toContainText(text.split(' ').slice(0, 2).join(' '));
 	}
-	await expect(detail).toContainText('Subtasks · 0/2');
-	const meter = detail.locator('.sub').filter({ hasText: 'Check meter' });
-	const filter = detail.locator('.sub').filter({ hasText: 'Check filter' });
-	await meter.getByRole('button', { name: 'Complete “Check meter”' }).click();
-	await expect(detail).toContainText('Subtasks · 1/2');
-	await detail.getByRole('button', { name: 'Close (Esc)' }).click();
-	await expect(detail).toBeHidden();
+	await expect(row).toContainText('0/2');
+	await side.getByRole('button', { name: 'Complete “Check meter”' }).click();
+	await expect(row).toContainText('1/2');
 	const complete = async () => {
 		await row.getByRole('button', { name: 'Complete “Checklist”' }).click();
-		await page.getByRole('button', { name: 'Complete all', exact: true }).click();
+		await page.getByRole('dialog').getByRole('button', { name: 'Complete all', exact: true }).click();
 	};
 	await complete();
+	// a new day of the habit: its subtasks are to do again
+	await expect(row).toContainText('0/2');
+	await expect(side).toContainText('Done 1 time, 1 in a row now, 1 at best');
 	await page.getByRole('status').locator('.toast').filter({ hasText: '“Checklist” moved' }).getByRole('button', { name: 'Undo' }).click();
-	await row.click();
-	await expect(detail).toContainText('Subtasks · 1/2');
-	await expect(meter).toContainText('Today');
-	await expect(filter).toContainText('Today');
-	await detail.getByRole('button', { name: 'Close (Esc)' }).click();
+	await expect(row).toContainText('1/2');
 	await complete();
-	await row.click();
-	await expect(detail).toContainText('Subtasks · 0/2');
-	await expect(detail).toContainText('streak 1, best 1');
-	await expect(meter).toContainText('Tomorrow');
-	await expect(filter).toContainText('11 Nov');
-	await detail.getByRole('button', { name: 'Close (Esc)' }).click();
-	await expect(detail).toBeHidden();
+	await expect(row).toContainText('0/2');
 	await page.reload();
-	await row.click();
-	await expect(detail).toContainText('Subtasks · 0/2');
-	await expect(detail).toContainText('streak 1, best 1');
-	await expect(meter).toContainText('Tomorrow');
-	await expect(filter).toContainText('11 Nov');
+	await expect(row).toContainText('0/2');
+	await side.getByRole('button', { name: 'Details' }).click();
+	await expect(side).toContainText('Done 1 time, 1 in a row now, 1 at best');
 });

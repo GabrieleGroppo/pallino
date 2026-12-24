@@ -109,5 +109,7 @@ export const MIGRATIONS: Record<number, string[]> = {
 	// 15: the pictures of the notes in the spaces on the account
 	14: [
 		'CREATE TABLE IF NOT EXISTS `blob_sync` (`hash` TEXT NOT NULL, `space_id` TEXT NOT NULL, `file` TEXT NOT NULL, `state` TEXT NOT NULL, `wanted` INTEGER NOT NULL, `width` INTEGER NOT NULL, `height` INTEGER NOT NULL, `bytes` INTEGER NOT NULL, `error` TEXT, `updated_at` TEXT NOT NULL, PRIMARY KEY(`hash`, `space_id`))'
-	]
+	],
+	// 17: a list is a note like the others; no note counts as changed for it, so nothing goes to the account
+	16: ["UPDATE `notes` SET `type` = 'note' WHERE `type` NOT IN ('note', 'template')"]
 };

@@ -1,237 +1,169 @@
 <script lang="ts">
-	import { onDestroy, untrack } from 'svelte';
+	import { tick, untrack } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
-	import { createVirtualizer } from '@tanstack/svelte-virtual';
-	import { measureLater } from '$lib/ui/components/measureLater';
-	import type { NoteId, TaskId } from '$lib/data/ids';
-	import { personInitials, type Space } from '$lib/data/spaces/Space';
+	import type { TaskId } from '$lib/data/ids';
+	import { personInitials } from '$lib/data/spaces/Space';
 	import { ME, type Task } from '$lib/data/tasks/Task';
+	import { GROUPING_LABELS, sectionDate, sectionLabel, statsSaid, tasksSaid } from '$lib/logic/pool/labels';
+	import { daysOffered } from '$lib/logic/pool/offered';
+	import { isDone, type PoolSection } from '$lib/logic/pool/sections';
+	import { NO_TASK_FILTERS, prioName } from '$lib/logic/tasks/TaskFilters';
+	import { prioMarks } from '$lib/logic/tasks/TaskLanguage';
 	import { plannedOn } from '$lib/logic/tasks/tasks';
-	import { prioLabel, prioMarks } from '$lib/logic/tasks/TaskLanguage';
 	import { dateLabel } from '$lib/logic/time';
-	import BackToTop from '$lib/ui/components/BackToTop.svelte';
-	import Chip from '$lib/ui/components/Chip.svelte';
-	import ChoiceMenu from '$lib/ui/components/ChoiceMenu.svelte';
 	import ContextMenu, { menuTarget, type ContextMenuState } from '$lib/ui/components/ContextMenu.svelte';
 	import Icon from '$lib/ui/components/Icon.svelte';
-	import { longPress, underHeld, type Hold } from '$lib/ui/components/longPress';
-	import TaskHeader from './TaskHeader.svelte';
+	import VirtualLines from '$lib/ui/components/VirtualLines.svelte';
 	import { shell } from '$lib/ui/context';
-	import WorkspaceFolders from '$lib/ui/shell/WorkspaceFolders.svelte';
-	import { noteHref, scopeFrom, taskHref } from '$lib/ui/navigation';
+	import { noteHref, placeHref, taskHref } from '$lib/ui/navigation';
 	import { phone } from '$lib/ui/phone.svelte';
+	import ListTop from '$lib/ui/pool/ListTop.svelte';
 	import { spaceStyle } from '$lib/ui/theme/palettes';
 	import TaskBoard from './TaskBoard.svelte';
-	import { BOARD_GROUPS, boardGroupOf, canMove, movedTo, type BoardColumn, type BoardGroup } from './taskBoard';
-	import TaskPanel from './TaskPanel.svelte';
+	import { onBoard, type BoardColumn, type BoardGroup } from './taskBoard';
 	import TaskRow from './TaskRow.svelte';
-	import { nextTaskView, setTaskView, shownView, taskView } from './taskView.svelte';
-	import { TasksViewModel, type QuickFilter } from './TasksViewModel.svelte';
+	import TaskSide from './TaskSide.svelte';
+	import type { TaskLine } from './TasksViewModel.svelte';
+	import { taskView } from './taskView.svelte';
 
-	const { app, vm: shellVm, toast, openAdd } = shell();
-	const vm = new TasksViewModel(app);
-	onDestroy(() => vm.dispose());
+	/** Tasks: what there is to do, as a list in sections or, on a wide window, as a board. */
+	const { app, vm, add, openAdd, tasks, tasksList } = shell();
+	const list = tasksList();
 
-	const scope = $derived(scopeFrom(page.url));
-	const quick = $derived((page.url.searchParams.get('when') as QuickFilter | null) || null);
-	const selectedId = $derived((page.url.searchParams.get('task') as TaskId | null) || null);
-	/** Task highlighted by keyboard navigation in the list/board without opening the modal dialog. */
+	const place = $derived(vm.place);
+	const openId = $derived((page.url.searchParams.get('task') as TaskId | null) || null);
+	const opened = $derived(vm.pool.task(openId));
+	/** The task the keyboard is on, without opening it. */
 	let cursorId = $state<TaskId | null>(null);
-	const activeId = $derived(selectedId ?? cursorId);
-	const noteFilter = $derived((page.url.searchParams.get('note') as NoteId | null) || null);
+	const activeId = $derived(openId ?? cursorId);
 
-	// ---- a list, or a board of columns (or the timeline, another screen: taskView) ----
-	let chosenGroup = $state<BoardGroup>(boardGroupOf(stored('pallino.taskBoard')));
-	const board = $derived(shownView(taskView.current) === 'board');
-	/** A phone's list has its folders and its filters in it: the folders go up as it scrolls, the filters stay. */
-	const phoneList = $derived(phone.current && !board);
-	/** What the board's columns are: with one space shown, a board of spaces would be one column, so it is by status. */
-	const group = $derived<BoardGroup>(chosenGroup === 'space' && scope.space ? 'status' : chosenGroup);
-	$effect(() => vm.showBoard(board ? group : null));
-	$effect(() => vm.show(scope, quick, selectedId, noteFilter));
-
-	function setGroup(g: BoardGroup) {
-		chosenGroup = g;
-		keep('pallino.taskBoard', g);
-	}
-
-	const s = $derived(vm.uiState);
-	let minute = $state(app.clock.now());
+	// an address can ask for a view, and for Add (the manifest's shortcut): once, then it is the user's
 	$effect(() => {
-		const timer = setInterval(() => (minute = app.clock.now()), 20_000);
-		return () => clearInterval(timer);
+		const { searchParams } = page.url;
+		const view = searchParams.get('view');
+		const adding = searchParams.has('add');
+		if (view == null && !adding) return;
+		if (view === 'board' || view === 'list') taskView.show(view);
+		if (adding) openAdd();
+		void goto(taskHref(untrack(() => vm.place), openId), { replace: true, reset: false });
 	});
-	const initials = $derived(shellVm.uiState.initials);
 
-	/** A choice kept on this computer; none without storage (a private window, blocked site data). */
-	function stored(key: string): string | null {
-		try {
-			return localStorage.getItem(key);
-		} catch {
-			return null;
-		}
-	}
+	// what a new task is hidden by is said when it is added
+	$effect(() => {
+		add.filter = list.filtering ? (t) => list.passes(t) : null;
+		return () => (add.filter = null);
+	});
 
-	function keep(key: string, value: string) {
-		try {
-			localStorage.setItem(key, value);
-		} catch {
-			// kept for this visit
-		}
-	}
-
-	function hrefWith(extra: Record<string, string | null>) {
-		return taskHref(scope, null, {
-			when: quick,
-			note: noteFilter,
-			task: selectedId,
-			...extra
-		});
-	}
-
+	/** On a phone a task open is a step of the way back: Back closes it. */
 	function open(id: TaskId | null) {
-		if (id == null) cursorId = null;
-		void goto(hrefWith({ task: id }), { replace: true, reset: false });
+		if (id == null) cursorId = openId;
+		if (id == null && page.state.task) return history.back();
+		const step = page.state.task || (phone.current && openId == null);
+		void goto(taskHref(place, id), { replace: openId != null || !phone.current, reset: false, state: step ? { task: true } : {} });
 	}
+	const toggleOpen = (t: Task) => open(t.id === openId ? null : t.id);
 
 	function focusTask(id: TaskId | null) {
 		cursorId = id;
 		if (!id) return;
-		requestAnimationFrame(() => {
-			document.querySelector<HTMLElement>(`[data-task="${CSS.escape(id)}"]`)?.focus({ preventScroll: true });
-		});
+		requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-task="${CSS.escape(id)}"]`)?.focus({ preventScroll: true }));
 	}
 
-	function setQuick(q: QuickFilter | null) {
-		void goto(hrefWith({ when: quick === q ? null : q }), { replace: true, reset: false });
+	let filtersOpen = $state(false);
+	// loaded the first time it opens, then kept
+	let FiltersPanel = $state<typeof import('./TaskFiltersPanel.svelte').default | null>(null);
+	$effect(() => {
+		if (filtersOpen && !FiltersPanel) void import('./TaskFiltersPanel.svelte').then((m) => (FiltersPanel = m.default));
+	});
+
+	// ---- what the list, or the board, is divided by ----
+	const groupings = $derived<{ value: BoardGroup; label: string }[]>([
+		...(list.board ? [{ value: 'status' as const, label: 'Status' }] : []),
+		...list.groupings.map((value) => ({ value, label: GROUPING_LABELS[value] }))
+	]);
+	const grouping = $derived<BoardGroup>(list.board ? list.boardGroup : list.grouping);
+
+	function groupBy(g: BoardGroup) {
+		if (list.board) taskView.groupBy(g);
+		else if (g !== 'status') list.groupBy(g);
+		drawn?.toTop();
 	}
 
 	// ---- the list, drawn only where it is seen ----
-	let scrollEl = $state<HTMLDivElement | null>(null);
-	let scrolled = $state(false);
-	function onscroll(e: Event) {
-		scrolled = (e.currentTarget as HTMLElement).scrollTop > 400;
-	}
-	const virtualizer = createVirtualizer<HTMLDivElement, HTMLDivElement>({
-		count: 0,
-		getScrollElement: () => scrollEl,
-		estimateSize: () => 84,
-		overscan: 10
+	let drawn = $state<ReturnType<typeof VirtualLines<TaskLine>>>();
+	/** How tall the lines are; on a phone, a task with something in small under it. */
+	const size = $derived.by(() => {
+		const [title, task] = phone.current ? [49, 71] : [53, 45];
+		return (l: TaskLine) => (l.kind === 'title' ? title : task);
 	});
-	// the same rows (a new selection, another filter) don't set the virtualizer up again
-	const listRows = $derived(s.rows);
-	let foldersHeight = $state(0);
-	let filtersHeight = $state(0);
-	/** What is over the rows in what scrolls, on a phone. */
-	const over = $derived(phoneList ? foldersHeight + filtersHeight : 0);
+
+	// a task just added comes into sight, and shows where it went
+	let shown = $state<TaskId | null>(null);
 	$effect(() => {
-		const rows = listRows;
-		const scrollMargin = over;
-		const scrollPaddingStart = phoneList ? filtersHeight : 0;
-		// asked for every row below one just measured: worked out once per list
-		const keys = rows.map((r) => r.key);
-		const sizes = Float64Array.from(rows, (r, i) => (r.kind === 'header' ? (i === 0 ? 34 : 52) : 84));
-		// setOptions updates the virtualizer's store: read without tracking it, or this effect would run again forever
-		untrack(() =>
-			$virtualizer.setOptions({
-			count: rows.length,
-			scrollMargin,
-			scrollPaddingStart,
-			getItemKey: (i) => keys[i] ?? i,
-			estimateSize: (i) => sizes[i] ?? 84
-			})
-		);
+		const id = add.added;
+		if (!id || list.board) return;
+		const i = list.indexOf(id);
+		if (i < 0) return;
+		add.added = null;
+		shown = id;
+		setTimeout(() => (shown = null), 1600);
+		void tick().then(() => drawn?.show(i));
 	});
 
-	// measured together after each batch of rows, so the page is laid out once (measureLater)
-	const measure = measureLater((node) => $virtualizer.measureElement(node as HTMLDivElement));
+	/** A section's title leads to the project it is of, unless it is the one shown. */
+	const leads = (s: PoolSection) => (s.group.by === 'project' && s.group.tag ? placeHref('tasks', { space: place.space, tag: s.group.tag.key }) : null);
 
-	let panel: ReturnType<typeof TaskPanel>;
-	let filtersOpen = $state(false);
-	// loaded the first time it opens, then kept
-	let TaskFiltersDialog = $state<typeof import('./TaskFiltersDialog.svelte').default | null>(null);
-	$effect(() => {
-		if (filtersOpen && !TaskFiltersDialog) void import('./TaskFiltersDialog.svelte').then((m) => (TaskFiltersDialog = m.default));
-	});
-
-	// ---- the board: a card put in another column ----
-	/** [t] as it is now: another device may have changed it since it was drawn. */
-	function fresh(t: Task): Task {
-		return s.allTasks.find((x) => x.id === t.id) ?? t;
-	}
-
-	function canMoveTo(t: Task, c: BoardColumn): boolean {
-		return s.group != null && canMove(s.group, c, t, s.spaces, s.today, app.clock.now());
-	}
-
-	/** Puts [t] in column [c]: changed to be of it (completed with Complete's questions), with Undo. */
+	// ---- the board: a task put in another column ----
 	async function moveTo(t: Task, c: BoardColumn) {
-		if (!s.group || !canMoveTo(t, c)) return;
-		const moved = movedTo(s.group, c, t, s.today);
-		if (moved === 'complete') return panel.toggle(t);
-		const undo = await vm.place(t, moved);
-		toast(`Moved “${t.title}” to ${c.label}`, undo);
+		const now = tasks.fresh(t);
+		const moved = c.put(now);
+		if (moved === 'complete') return tasks.toggle(now);
+		if (moved) await tasks.move(now, moved, c.label);
 	}
 
-	// ---- the right click: what can be done to a task, without opening it ----
+	// ---- what can be done to a task without opening it: its ⋯, or the right click ----
 	let menu = $state.raw<ContextMenuState | null>(null);
-	/** The task the menu is of: its row is marked while the menu is open, so that it is clear which one it is. */
 	let menuOf = $state.raw<TaskId | null>(null);
 	const armed = $derived(menu ? menuOf : null);
 
-	/** The task of a row or a card, with its space: a row by its place in the list, not looked for among every task. */
-	function taskOf(el: HTMLElement): { task: Task; space: Space } | null {
-		const id = el.dataset.task;
-		if (s.board) {
-			for (const c of s.board) for (const t of c.tasks) if (t.id === id) return { task: t, space: c.card(t).space };
-			return null;
-		}
-		const row = s.rows[Number(el.closest<HTMLElement>('[data-index]')?.dataset.index)];
-		return row?.kind === 'task' && row.key === id ? { task: row.task, space: row.space } : null;
-	}
-
 	function onContextMenu(e: MouseEvent) {
 		const at = menuTarget(e, '[data-task]');
-		if (at && openMenu(at)) e.preventDefault();
+		if (at && openMenu(at.el.dataset.task as TaskId, at.x, at.y)) e.preventDefault();
 	}
 
-	/** The menu of the task of a row or a card ([at]: a right click, or a long press on a phone); false for none. */
-	function openMenu(at: Hold): boolean {
-		const found = taskOf(at.el);
-		if (!found) return false;
-		const t = found.task;
-		/** The task as it is when a command is chosen: another device may have changed it since the menu opened. */
-		const now = () => s.allTasks.find((x) => x.id === t.id) ?? t;
-		const plan = (day: number | null) => void vm.update(plannedOn(now(), day, s.today));
-		const assign = (who: string) => void vm.update({ ...now(), who });
-		const people = s.spaces.find((sp) => sp.id === t.space)?.people ?? [];
-		const days = [
-			{ label: 'Today', day: s.today },
-			{ label: 'Tomorrow', day: s.today + 1 },
-			{ label: 'Next week', day: s.today + 7 }
-		];
+	function menuUnder(el: HTMLElement, id: TaskId) {
+		const r = el.getBoundingClientRect();
+		openMenu(id, r.right, r.bottom + 4);
+	}
+
+	function openMenu(id: TaskId, x: number, y: number): boolean {
+		const t = vm.pool.task(id);
+		const space = t && vm.pool.space(t.space);
+		if (!t || !space) return false;
+		const now = () => tasks.fresh(t);
+		const put = (patch: Partial<Task>) => void tasks.update({ ...now(), ...patch });
+		const plan = (day: number | null) => void tasks.update(plannedOn(now(), day, vm.today));
 		menuOf = t.id;
 		menu = {
-			x: at.x,
-			y: at.y,
+			x,
+			y,
 			label: t.title,
-			style: spaceStyle(found.space),
+			style: spaceStyle(space),
 			items: [
-				{ label: 'Edit…', icon: 'edit', hint: 'E', onclick: () => panel.edit(now()) },
-				{ label: t.done ? 'Reopen' : 'Complete', icon: t.done ? 'undo' : 'check', hint: 'X', onclick: () => void panel.toggle(now()) },
-				...(t.done ? [] : [{ label: t.started ? 'Back to to-do' : 'In progress', icon: t.started ? 'pause' : 'play', onclick: () => void vm.setStarted(t.id, !t.started) }]),
-				// on the board: the columns it can go to, as dragging it there
-				...(s.board
+				{ label: 'Open', icon: 'edit', hint: 'Enter', onclick: () => open(t.id) },
+				{ label: t.done ? 'Reopen' : 'Complete', icon: t.done ? 'undo' : 'check', hint: 'X', onclick: () => void tasks.toggle(now()) },
+				...(t.done ? [] : [{ label: t.started ? 'Back to to-do' : 'In progress', icon: t.started ? 'pause' : 'play', onclick: () => put({ started: !t.started }) }]),
+				...(list.board
 					? [
 							{
 								kind: 'group' as const,
 								label: 'Move to',
 								icon: 'board',
-								options: s.board
+								options: list.columns
 									.map((c) => ({ c, on: c.tasks.some((x) => x.id === t.id) }))
-									.filter(({ c, on }) => on || canMoveTo(t, c))
-									.map(({ c, on }) => ({ label: c.sub && s.group === 'project' ? `${c.label} · ${c.sub}` : c.label, on, onclick: () => void moveTo(now(), c) }))
+									.filter(({ c, on }) => on || c.put(t) != null)
+									.map(({ c, on }) => ({ label: c.label, on, onclick: () => void moveTo(now(), c) }))
 							}
 						]
 					: []),
@@ -240,477 +172,306 @@
 					kind: 'chips',
 					label: 'Date',
 					options: [
-						...days.map((d) => ({ label: d.label, title: dateLabel(d.day), on: t.day === d.day, onclick: () => plan(d.day) })),
-						// a habit without a day starts today, as in the editor: it keeps one
+						...daysOffered(vm.today).map((d) => ({ label: d.label, title: dateLabel(d.day), on: t.day === d.day, onclick: () => plan(d.day) })),
+						// a habit without a day would have none to come back on
 						...(t.recurrence ? [] : [{ label: 'No date', icon: 'close', title: 'No date', on: t.day == null, onclick: () => plan(null) }])
 					]
 				},
 				{
 					kind: 'chips',
 					label: 'Priority',
-					options: [1, 2, 3, 4].map((p) => {
-						const name = p < 4 ? prioLabel(p).slice(prioMarks(p).length + 1) : 'No priority';
-						return { label: name, short: prioMarks(p) || 'None', title: name, on: t.prio === p, onclick: () => void vm.update({ ...now(), prio: p }) };
-					})
+					options: [1, 2, 3, 4].map((p) => ({ label: prioName(p), short: prioMarks(p) || 'None', title: prioName(p), on: t.prio === p, onclick: () => put({ prio: p }) }))
 				},
+				...(space.people.length === 0
+					? []
+					: [
+							{
+								kind: 'group' as const,
+								label: 'Who',
+								icon: 'person',
+								options: [
+									{ label: 'Me', badge: vm.initials, on: t.who === ME, onclick: () => put({ who: ME }) },
+									...space.people.map((p) => ({ label: p.name, badge: personInitials(p.name), on: t.who === p.name, onclick: () => put({ who: p.name }) }))
+								]
+							}
+						]),
+				...(t.noteId ? [{ label: 'Open its note', icon: 'noteDoc', onclick: () => void goto(noteHref(t.noteId!)) }] : []),
 				{ kind: 'rule' },
-				{
-					kind: 'group',
-					label: 'Assign to',
-					icon: 'person',
-					options: [
-						{ label: 'You', badge: initials, on: t.who === ME, onclick: () => assign(ME) },
-						...people.map((p) => ({ label: p.name, badge: personInitials(p.name), on: t.who === p.name, onclick: () => assign(p.name) })),
-						// somebody no longer among the space's people still has it, as in the editor
-						...(t.who && t.who !== ME && !people.some((p) => p.name === t.who) ? [{ label: t.who, badge: personInitials(t.who), on: true, onclick: () => assign(t.who) }] : []),
-						{ label: 'Nobody', on: t.who === '', onclick: () => assign('') }
-					]
-				},
-				...(t.noteId ? [{ label: 'Open its note', icon: 'note', onclick: () => void goto(noteHref(t.noteId!)) }] : []),
-				{ kind: 'rule' },
-				{ label: 'Delete', icon: 'trash', hint: 'Del', danger: true, onclick: () => panel.remove(now(), selectedId === t.id ? neighbourOf(t.id) : null) }
+				{ label: 'Delete', icon: 'trash', hint: 'Del', danger: true, onclick: () => tasks.remove(now(), () => openId === t.id && open(null)) }
 			]
 		};
 		return true;
 	}
 
 	// ---- the keyboard ----
-	function typing(target: EventTarget | null) {
-		const el = target as HTMLElement | null;
-		return !!el && (['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName) || el.isContentEditable);
-	}
-
 	/** The cards of the board as they are drawn, column by column (a long column shows its first ones). */
-	function boardGrid(): TaskId[][] {
-		return [...document.querySelectorAll<HTMLElement>('[data-column]')].map((col) =>
-			[...col.querySelectorAll<HTMLElement>('[data-task]')].map((el) => el.dataset.task as TaskId)
-		);
-	}
+	const grid = () =>
+		[...document.querySelectorAll<HTMLElement>('[data-column]')].map((c) => [...c.querySelectorAll<HTMLElement>('[data-task]')].map((el) => el.dataset.task as TaskId));
 
-	/**
-	 * The task after [id] in the list, or in its column of the board (or before it, for the last): where the keyboard
-	 * goes when [id] leaves it.
-	 */
+	/** The task after [id] in the list, or in its column (or before it, for the last): where the keyboard goes when [id] leaves. */
 	function neighbourOf(id: TaskId): TaskId | null {
-		const lines = s.board ? boardGrid() : [s.rows.filter((r) => r.kind === 'task').map((r) => r.key as TaskId)];
-		for (const keys of lines) {
+		for (const keys of list.board ? grid() : [list.lines.filter((l) => l.kind === 'task').map((l) => l.key as TaskId)]) {
 			const at = keys.indexOf(id);
 			if (at >= 0) return keys[at + 1] ?? keys[at - 1] ?? null;
 		}
 		return null;
 	}
 
-	/** Whether [id] is in the list, or on the board. */
-	function shown(id: TaskId): boolean {
-		return s.board ? s.board.some((c) => c.tasks.some((x) => x.id === id)) : s.rows.some((r) => r.key === id);
-	}
+	const here = (id: TaskId) => (list.board ? onBoard(list.columns, id) : list.indexOf(id) >= 0);
 
-	/** After [action] on the selected task: if it has left the list (completed, deleted), the next one is selected. */
+	/** After [action] on the task the keyboard is on: if it has left (completed, deleted), the next one has it. */
 	async function thenNext(id: TaskId, action: () => Promise<unknown> | void) {
 		const next = neighbourOf(id);
 		await action();
-		// the list follows the database a moment later; a task that stays (a habit's next date) keeps the selection
-		for (let i = 0; i < 20 && shown(id); i++) await new Promise((r) => setTimeout(r, 25));
-		if (activeId === id && !shown(id)) {
-			if (selectedId === id) open(next);
-			else focusTask(next);
-		}
+		// the list follows the database a moment later; a task that stays (a habit's next date) keeps the keyboard
+		for (let i = 0; i < 20 && here(id); i++) await new Promise((r) => setTimeout(r, 25));
+		if (activeId !== id || here(id)) return;
+		if (openId === id) open(next);
+		else focusTask(next);
 	}
 
 	function move(step: number) {
-		const tasks = s.rows.map((r, i) => ({ r, i })).filter((x) => x.r.kind === 'task');
-		if (tasks.length === 0) return;
-		const at = tasks.findIndex((x) => x.r.key === activeId);
-		const next = tasks[Math.min(tasks.length - 1, Math.max(0, at < 0 ? 0 : at + step))];
-		$virtualizer.scrollToIndex(next.i, { align: 'auto' });
-		focusTask(next.r.key as TaskId);
+		const all = list.lines.flatMap((l, i) => (l.kind === 'task' ? [{ id: l.task.id, i }] : []));
+		if (all.length === 0) return;
+		const at = all.findIndex((x) => x.id === activeId);
+		const next = all[Math.min(all.length - 1, Math.max(0, at < 0 ? 0 : at + step))];
+		drawn?.show(next.i);
+		if (openId) open(next.id);
+		else focusTask(next.id);
 	}
 
 	/** On the board: up and down its column, or to the next column with cards ([dx]), as high as it can. */
 	function moveOnBoard(dx: number, dy: number) {
-		const grid = boardGrid();
-		const col = grid.findIndex((keys) => activeId != null && keys.includes(activeId));
+		const go = (id: TaskId) => (openId ? open(id) : focusTask(id));
+		const cards = grid();
+		const col = cards.findIndex((keys) => activeId != null && keys.includes(activeId));
 		if (col < 0) {
-			const first = grid.find((keys) => keys.length > 0)?.[0];
-			if (first) focusTask(first);
+			const first = cards.find((keys) => keys.length > 0)?.[0];
+			if (first) go(first);
 			return;
 		}
-		const at = grid[col].indexOf(activeId!);
-		if (dx === 0) {
-			focusTask(grid[col][Math.min(grid[col].length - 1, Math.max(0, at + dy))]);
-			return;
-		}
-		for (let c = col + dx; c >= 0 && c < grid.length; c += dx) {
-			if (grid[c].length > 0) return focusTask(grid[c][Math.min(at, grid[c].length - 1)]);
-		}
+		const at = cards[col].indexOf(activeId!);
+		if (dx === 0) return go(cards[col][Math.min(cards[col].length - 1, Math.max(0, at + dy))]);
+		for (let c = col + dx; c >= 0 && c < cards.length; c += dx) if (cards[c].length > 0) return go(cards[c][Math.min(at, cards[c].length - 1)]);
 	}
 
-	function onKeydown(e: KeyboardEvent) {
-		if (filtersOpen || typing(e.target) || e.ctrlKey || e.metaKey || e.altKey) return;
+	function onkeydown(e: KeyboardEvent) {
+		const el = e.target as HTMLElement;
+		if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
 		if (document.querySelector('dialog[open]')) return;
-		const t = s.selected?.task ?? (cursorId ? (s.allTasks.find((x) => x.id === cursorId) ?? null) : null);
-		switch (e.key) {
-			case 'j':
-			case 'ArrowDown':
-				e.preventDefault();
-				if (s.board) moveOnBoard(0, 1);
-				else move(1);
-				break;
-			case 'k':
-			case 'ArrowUp':
-				e.preventDefault();
-				if (s.board) moveOnBoard(0, -1);
-				else move(-1);
-				break;
-			case 'ArrowLeft':
-			case 'ArrowRight':
-				if (!s.board) break;
-				e.preventDefault();
-				moveOnBoard(e.key === 'ArrowLeft' ? -1 : 1, 0);
-				break;
-			case 'v':
-				e.preventDefault();
-				setTaskView(nextTaskView(taskView.current));
-				break;
-			case 'Escape':
-				if (selectedId) open(null);
-				else if (cursorId) cursorId = null;
-				break;
-			case 'x':
-			case ' ':
-				if (t) {
-					e.preventDefault();
-					void thenNext(t.id, () => panel.toggle(t));
-				}
-				break;
-			case 'e':
-				if (t) {
-					e.preventDefault();
-					panel.edit(t);
-				}
-				break;
-			case 'Enter':
-				if (t) {
-					e.preventDefault();
-					open(t.id);
-				}
-				break;
-			case 'Delete':
-			case 'Backspace':
-				if (t) {
-					e.preventDefault();
-					void thenNext(t.id, () => panel.remove(t, null));
-				}
-				break;
-			case 't':
-				if (t) void vm.moveToTomorrow(t.id);
-				break;
-			case 'a':
-				e.preventDefault();
-				openAdd('task');
-				break;
+		if (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName)) {
+			// out of the open task's line, then out of the task
+			if (e.key === 'Escape' && el.closest('.side')) el.blur();
+			return;
 		}
+		// a button or a link has its own Enter and space
+		const own = el.closest('button, a, [role="toolbar"]') != null;
+		const t = opened ?? vm.pool.task(cursorId);
+		const by = {
+			j: () => (list.board ? moveOnBoard(0, 1) : move(1)),
+			ArrowDown: () => (list.board ? moveOnBoard(0, 1) : move(1)),
+			k: () => (list.board ? moveOnBoard(0, -1) : move(-1)),
+			ArrowUp: () => (list.board ? moveOnBoard(0, -1) : move(-1)),
+			ArrowLeft: () => list.board && !own && moveOnBoard(-1, 0),
+			ArrowRight: () => list.board && !own && moveOnBoard(1, 0),
+			v: () => !phone.current && taskView.show(list.board ? 'list' : 'board'),
+			Escape: () => (openId ? open(null) : (cursorId = null)),
+			x: () => t && void thenNext(t.id, () => tasks.toggle(t)),
+			' ': () => t && !own && void thenNext(t.id, () => tasks.toggle(t)),
+			Enter: () => t && !own && open(t.id),
+			e: () => t && open(t.id),
+			t: () => t && void tasks.tomorrow(t),
+			m: () => {
+				const card = t && document.querySelector<HTMLElement>(`[data-task="${CSS.escape(t.id)}"]`);
+				if (card) menuUnder(card.querySelector<HTMLElement>('.title') ?? card, t.id);
+			},
+			Delete: () => t && void thenNext(t.id, () => tasks.remove(t)),
+			Backspace: () => t && void thenNext(t.id, () => tasks.remove(t))
+		}[e.key];
+		if (!by) return;
+		if (own && (e.key === ' ' || e.key === 'Enter')) return;
+		e.preventDefault();
+		by();
 	}
-
-	// ?add=1 (the manifest's shortcut): straight to Add, for a task
-	let asked = false;
-	$effect(() => {
-		if (page.url.searchParams.get('add') !== '1' || asked) return;
-		asked = true;
-		openAdd('task');
-	});
 </script>
 
-<svelte:window onkeydown={onKeydown} />
+<svelte:window {onkeydown} />
 
-{#if !phoneList}
-<TaskHeader space={!scope.project && !scope.inbox && !noteFilter ? s.space : null} title={quick === 'today' && !scope.space && !noteFilter ? 'Today' : s.title} subtitle={s.loaded ? s.subtitle : ''} view={shownView(taskView.current)} date={quick === 'today' ? s.today : undefined}>
-	{#snippet controls()}
-		<Chip pressed={quick == null} onclick={() => setQuick(null)}>All</Chip>
-		<!-- from Home's part of them: a computer's list has it only then -->
-		{#if quick === 'overdue'}<Chip pressed onclick={() => setQuick('overdue')}>Overdue</Chip>{/if}
-		<Chip pressed={quick === 'today'} onclick={() => setQuick('today')}>Today</Chip>
-		<Chip pressed={quick === 'week'} onclick={() => setQuick('week')}>Next 7 days</Chip>
-		<Chip pressed={quick === 'mine'} onclick={() => setQuick('mine')}>Assigned to me</Chip>
-		{#if board}
-			<span class="sep" aria-hidden="true"></span>
-			<ChoiceMenu caption="Group by" options={BOARD_GROUPS.filter((g) => g.value !== 'space' || !scope.space)} value={group} onpick={(g) => setGroup(g as BoardGroup)} />
+{#snippet switcher()}
+	<div class="views" role="group" aria-label="View">
+		{#each [{ value: 'list', label: 'List', icon: 'tasks' }, { value: 'board', label: 'Board', icon: 'board' }] as const as v (v.value)}
+			<button aria-pressed={(v.value === 'board') === list.board} title={`${v.label} (V)`} onclick={() => taskView.show(v.value)}><Icon name={v.icon} size={16} />{v.label}</button>
+		{/each}
+	</div>
+{/snippet}
+
+{#snippet empty()}
+	<div class="nothing-here">
+		{#if list.filtering}
+			<p>Nothing that the filters let through.</p>
+			<button class="pill" onclick={() => (list.filters = NO_TASK_FILTERS)}>Take the filters off</button>
+		{:else if vm.pool.tasks.length === 0}
+			<p>Nothing to do yet. Add a task as you would say it:</p>
+			<ul>
+				{#each ['Call grandma tomorrow at 18', 'Buy milk #groceries', 'Water the plants every week'] as words (words)}<li>{words}</li>{/each}
+			</ul>
+		{:else}
+			<p>Nothing here.</p>
 		{/if}
-	{/snippet}
-	{#snippet actions()}
-		<Chip round={phone.current} icon="filters" label={phone.current ? 'Filters' : undefined} badge={s.moreFilters ? 1 : 0} onclick={() => (filtersOpen = true)}>Filters</Chip>
-	{/snippet}
-</TaskHeader>
-{/if}
+	</div>
+{/snippet}
 
-<div class="panel task-panel" style={spaceStyle(s.space)}>
-	{#if board}
-		<section class="board-col" aria-label="Task board">
-			{#if s.board && s.group}
-				<TaskBoard
-					columns={s.board}
-					group={s.group}
-					space={s.space}
-					selectedId={activeId}
-					{armed}
-					today={s.today}
-					myInitials={initials}
-					ready={s.loaded}
-					canMove={(card, c) => canMoveTo(fresh(card.task), c)}
-					onopen={(card) => open(card.key === selectedId ? null : card.key)}
-					ontoggle={(card) => void panel.toggle(fresh(card.task))}
-					onmove={(card, c) => void moveTo(fresh(card.task), c)}
-					oncontextmenu={onContextMenu}
-					onpress={(at) => void openMenu(underHeld(at))}
-					onlift={() => (menu = null)}
-				/>
-			{/if}
-		</section>
-	{:else}
-		<section class="list-col" aria-label="Task list">
-			<div
-				class="scroller"
-				bind:this={scrollEl}
-				{onscroll}
+<div class="page" class:board={list.board}>
+	<div class="column">
+		<ListTop
+			section="tasks"
+			said={statsSaid(list.here)}
+			views={phone.current ? undefined : switcher}
+			chipsLabel="Grouped by"
+			filtering={list.filtering}
+			onfilters={() => (filtersOpen = true)}
+		>
+			{#snippet chips()}
+				{#each groupings as g (g.value)}
+					<button class="pill" aria-pressed={g.value === grouping} onclick={() => groupBy(g.value)}>{g.label}</button>
+				{/each}
+			{/snippet}
+		</ListTop>
+
+		{#if list.board}
+			<TaskBoard
+				columns={list.columns}
+				group={list.boardGroup}
+				pool={vm.pool}
+				{place}
+				selectedId={activeId}
+				{armed}
+				today={vm.today}
+				onopen={toggleOpen}
+				ontoggle={(t) => void tasks.toggle(t)}
+				onmove={(t, c) => void moveTo(t, c)}
+				onadd={openAdd}
+				onmenu={menuUnder}
 				oncontextmenu={onContextMenu}
-				use:longPress={{ selector: '[data-task]', onpress: (at) => void openMenu(underHeld(at)) }}
-				role={phoneList ? undefined : 'listbox'}
-				aria-label={phoneList ? undefined : 'Tasks'}
-				tabindex="-1"
-				data-ready={s.loaded ? 'true' : undefined}
-				data-page-scroll
-			>
-				{#if phoneList}
-					<div class="phone-folders" bind:offsetHeight={foldersHeight}>
-						<WorkspaceFolders section="tasks" {scope} />
-						{#if noteFilter}
-							<button class="of-note" aria-label={`From “${s.title}”: show every task`} onclick={() => goto(hrefWith({ note: null }), { replace: true, reset: false })}>
-								<Icon name="note" size={17} /><span>{s.title}</span><Icon name="close" size={16} />
-							</button>
-						{/if}
-					</div>
-					<div class="phone-filters" bind:offsetHeight={filtersHeight}>
-						<div class="scroll-row" role="group" aria-label="Task filters">
-							<Chip icon="all" pressed={quick == null} onclick={() => setQuick(null)}>All</Chip>
-							<Chip icon="warning" pressed={quick === 'overdue'} onclick={() => setQuick('overdue')}>Overdue</Chip>
-							<Chip icon="taskCircle" pressed={quick === 'today'} onclick={() => setQuick('today')}>Today</Chip>
-							<Chip icon="calendar" pressed={quick === 'week'} onclick={() => setQuick('week')}>Next 7 days</Chip>
-							<Chip icon="person" pressed={quick === 'mine'} onclick={() => setQuick('mine')}>Assigned to me</Chip>
-						</div>
-						<Chip round icon="filters" label="Filters" badge={s.moreFilters ? 1 : 0} onclick={() => (filtersOpen = true)} />
-					</div>
-				{/if}
-				{#if s.loaded && s.rows.length === 0}
-					<div class="empty">
-						<p>{quick || s.moreFilters ? 'No task matches these filters.' : 'Nothing to do here.'}</p>
-						{#if s.moreFilters}<button onclick={() => vm.clearFilters()}>Reset filters</button>
-						{:else if !quick && !phone.current}<button onclick={() => openAdd('task')}>Add a task <span class="kbd">N</span></button>{/if}
-					</div>
-				{/if}
-				<div class="sizer" role={phoneList ? 'listbox' : undefined} aria-label={phoneList ? 'Tasks' : undefined} style:height={`${$virtualizer.getTotalSize()}px`}>
-					{#each $virtualizer.getVirtualItems() as item (item.key)}
-						{@const row = s.rows[item.index]}
-						{#if row}
-							<div class="item" data-index={item.index} use:measure style:transform={`translateY(${item.start - over}px)`}>
-								{#if row.kind === 'header'}
-									<h2 class:first={row.first}>{row.label}{#if row.sub}<span>{row.sub}</span>{/if}</h2>
-								{:else}
-									<TaskRow
-										{row}
-										selected={row.key === activeId}
-										armed={row.key === armed}
-										now={minute}
-										today={s.today}
-										myInitials={initials}
-										onopen={() => open(row.key === selectedId ? null : row.task.id)}
-										ontoggle={() => panel.toggle(row.task)}
-										onexpand={() => vm.toggleExpanded(row.task.id)}
-									/>
-								{/if}
+			/>
+		{:else}
+			<VirtualLines bind:this={drawn} lines={list.lines} {size} label="Tasks" role="listbox" {empty} oncontextmenu={onContextMenu}>
+				{#snippet row(l)}
+					{#if l.kind === 'title'}
+						{@const label = sectionLabel(l.section, vm.today)}
+						{@const date = sectionDate(l.section, vm.today)}
+						{@const href = leads(l.section)}
+						<h2 class:late={label === 'Overdue'}>
+							{#if isDone(l.section)}
+								<button aria-expanded={list.doneShown} onclick={() => (list.doneShown = !list.doneShown)}>{label}<Icon name={list.doneShown ? 'chevronUp' : 'chevronDown'} size={17} /></button>
+							{:else if href}<a {href}>{label}</a>
+							{:else}{label}{/if}
+							{#if date}<small>{date}</small>{/if}
+							<span aria-label={tasksSaid(l.section.tasks.length)}>{l.section.tasks.length}</span>
+						</h2>
+					{:else}
+						{@const t = l.task}
+						{@const space = vm.pool.space(t.space)}
+						{#if space}
+							<div class:shown={t.id === shown}>
+								<TaskRow
+									task={t}
+									{space}
+									today={vm.today}
+									withDay={isDone(l.section) || sectionDate(l.section, vm.today) == null}
+									name={l.section.group.by === 'project' || place.tag != null ? null : vm.pool.nameOf(t)}
+									progress={vm.pool.progressOf(t.id)}
+									priority={l.section.group.by !== 'priority'}
+									person={l.section.group.by !== 'person'}
+									selected={t.id === activeId}
+									armed={t.id === armed}
+									onopen={() => toggleOpen(t)}
+									ontoggle={() => void tasks.toggle(t)}
+									onmenu={phone.current ? undefined : (el) => menuUnder(el, t.id)}
+								/>
 							</div>
 						{/if}
-					{/each}
-				</div>
-			</div>
-			<BackToTop
-				shown={scrolled}
-				onclick={() => scrollEl?.scrollTo({ top: 0, behavior: 'smooth' })}
-			/>
-		</section>
-	{/if}
-
-	<TaskPanel bind:this={panel} {vm} onselect={open} />
+					{/if}
+				{/snippet}
+			</VirtualLines>
+		{/if}
+	</div>
+	<TaskSide task={opened} onclose={() => open(null)} onopen={(id) => open(id)} />
 </div>
 
-{#if TaskFiltersDialog}
-	<TaskFiltersDialog
-		open={filtersOpen}
-		filters={s.filters}
-		space={s.space}
-		projects={s.projects}
-		spaces={s.spaces}
-		onchange={(f) => vm.setFilters(f)}
-		onclose={() => (filtersOpen = false)}
-	/>
-{/if}
-
+{#if FiltersPanel}<FiltersPanel open={filtersOpen} {list} onclose={() => (filtersOpen = false)} />{/if}
 <ContextMenu {menu} onclose={() => (menu = null)} />
 
 <style>
-	.task-panel { margin: 0; border-radius: 0; }
-
-	.sep {
-		width: 1px;
-		height: 22px;
-		margin: 0 4px;
-		align-self: center;
-		flex: none;
-		background: var(--line);
-	}
-	.board-col {
-		flex: 1 1 480px;
-		min-width: 0;
+	.page {
+		flex: 1;
+		min-height: 0;
 		display: flex;
 	}
-	.list-col {
-		flex: 1 1 480px;
+	.column {
+		position: relative;
+		flex: 1;
 		min-width: 0;
 		display: flex;
 		flex-direction: column;
-		padding: 0 var(--workspace-gutter);
-		position: relative;
 	}
-	/* on a wide screen the rows stay as long as they can be read in one look, in the middle of the page */
-	.list-col > .scroller {
-		padding-inline: max(0px, calc((100% - var(--workspace-content)) / 2));
+	/* a board has the width there is */
+	.board {
+		--workspace-content: 100%;
 	}
-	.scroller {
-		flex: 1;
-		min-height: 0;
-		overflow-y: auto;
-		padding-bottom: 32px;
-		outline: none;
-		scrollbar-width: thin;
-	}
-	.sizer {
-		position: relative;
-		width: 100%;
-	}
-	.item {
-		position: absolute;
-		top: 0;
-		left: 0;
-		width: 100%;
-		padding: 0;
-	}
-	h2 {
-		margin: 14px 0 4px;
-		padding: 0 8px;
-		font-size: 14px;
-		font-weight: 650;
-	}
-	h2.first {
-		margin-top: 8px;
-	}
-	h2 span {
-		font-weight: 400;
-		color: var(--muted);
-		margin-left: 6px;
-	}
-	.empty {
-		padding: 64px 24px;
-		text-align: center;
-		color: var(--muted);
-		font-size: 16px;
-	}
-	.empty button {
-		border: 0;
-		background: var(--chip);
+	.views {
+		display: flex;
+		gap: 2px;
+		padding: 3px;
 		border-radius: 999px;
-		padding: 10px 18px;
+		background: var(--chip);
+		flex: none;
 	}
-	@media (max-width: 860px) {
-		.list-col {
-			padding: 0;
-		}
-		.list-col > .scroller {
-			/* the + is over the end of it */
-			padding: 0 var(--workspace-gutter) 100px;
-			scrollbar-width: none;
-		}
-		.phone-filters {
-			position: sticky;
-			top: 0;
-			z-index: 3;
-			display: flex;
-			align-items: center;
-			gap: 8px;
-			margin: 0 calc(-1 * var(--workspace-gutter));
-			padding: 8px 12px 8px 0;
-			border-bottom: 1px solid var(--line);
-			background: var(--surface);
-		}
-		.phone-filters .scroll-row {
-			flex: 1;
-			min-width: 0;
-			gap: 6px;
-			padding-left: var(--workspace-gutter);
-		}
-		.phone-filters :global(.chip) {
-			height: 36px;
-			padding: 0 12px 0 10px;
-			gap: 6px;
-			border: 1px solid var(--line);
-			background: transparent;
-			color: var(--muted);
-			font-size: 14px;
-		}
-		.phone-filters :global(.chip[aria-pressed='true']) {
-			border-color: var(--neutral-container);
+	.views button {
+		height: 30px;
+		padding: 0 13px 0 10px;
+		border: 0;
+		border-radius: 999px;
+		background: none;
+		color: var(--muted);
+		font-size: 13.5px;
+		font-weight: 500;
+		display: flex;
+		align-items: center;
+		gap: 6px;
+	}
+	.views button[aria-pressed='true'] {
+		background: var(--elevated);
+		color: var(--text);
+		font-weight: 600;
+		box-shadow: 0 1px 3px rgba(34, 26, 19, 0.14);
+	}
+	h2.late {
+		color: var(--danger);
+	}
+	h2 a {
+		text-decoration: none;
+	}
+	h2 a:hover {
+		text-decoration: underline;
+		text-underline-offset: 4px;
+	}
+	h2 button {
+		padding: 0;
+		border: 0;
+		background: none;
+		font: inherit;
+		display: flex;
+		align-items: center;
+		gap: 5px;
+	}
+	.shown {
+		border-radius: 10px;
+		animation: shown 1.6s ease-out;
+	}
+	@keyframes shown {
+		from {
 			background: var(--neutral-container);
-			color: var(--text);
-			font-weight: 650;
-		}
-		.phone-filters :global(.chip.round) {
-			width: 40px;
-			height: 40px;
-			padding: 0;
-			border: 0;
-			background: var(--chip);
-			color: var(--text);
-		}
-		.phone-filters :global(.chip .on) {
-			background: var(--accent);
-			box-shadow: 0 0 0 2px var(--chip);
-		}
-		.of-note {
-			display: flex;
-			align-items: center;
-			gap: 8px;
-			max-width: 100%;
-			min-height: 40px;
-			margin-top: 8px;
-			padding: 0 12px;
-			border: 0;
-			border-radius: 999px;
-			background: var(--chip);
-			font-size: 14px;
-			font-weight: 500;
-		}
-		.of-note span {
-			min-width: 0;
-			overflow: hidden;
-			text-overflow: ellipsis;
-			white-space: nowrap;
-		}
-		.item {
-			padding: 0;
-		}
-		h2,
-		h2.first {
-			margin: 0;
-			padding: 14px 8px 6px;
-			font-size: 14px;
 		}
 	}
 </style>

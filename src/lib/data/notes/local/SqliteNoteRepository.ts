@@ -1,17 +1,16 @@
 import type { TaskRepository } from '$lib/data/tasks/TaskRepository';
 import { taskRefOf, withRefUnlinked } from '$lib/logic/notes/noteTaskRefs';
+import { first } from '$lib/data/Flow';
 import { newNoteId, type NoteId, type SpaceId } from '$lib/data/ids';
-import { LiveQuery } from '$lib/data/local/LiveQuery';
 import { noteHints, taskHints, type LocalStore } from '$lib/data/local/LocalStore';
 import { deleteNote, insertNote, noteEdited, updateNote } from '$lib/data/local/codecs';
 import { SEARCH_INDEX, type SqlValue } from '$lib/data/local/protocol';
 import type { ProjectRepository } from '$lib/data/projects/ProjectRepository';
-import type { NoteContent } from '$lib/logic/notes/NoteFilters';
 import { tickedTodo } from '$lib/logic/notes/noteLists';
-import { autoTitle, followedH1, leadingH1Title, noteProjectToken, stripProjects, writtenTags } from '$lib/logic/notes/NoteLanguage';
+import { callsUp } from '$lib/logic/notes/noteProjects';
+import { autoTitle, hasAutoTitle, noteProjectToken, stripProjects, tagsFollowingText, titleFollowingText, withTagsWritten, writtenTags } from '$lib/logic/notes/NoteLanguage';
 import type { NoteHit } from '$lib/logic/search/Search';
 import type { Snippet } from '$lib/logic/search/snippet';
-import { fillTemplateDates } from '$lib/logic/notes/templates';
 import { projectNameFrom } from '$lib/logic/tasks/TaskLanguage';
 import { noteTypeOf, type NewNote, type Note } from '../Note';
 import type { NoteRepository } from '../NoteRepository';
@@ -55,8 +54,8 @@ async function joined(old: Note, note: Note, now: Note): Promise<Note> {
 
 /**
  * The notes, in Room's tables, with the web's "edited at" beside them. The worker adds three functions for the
- * queries that read every text (db.worker.ts): pallino_has (a word in a text, in any case), pallino_content (a
- * checklist filter) and pallino_snippet (a search result's excerpt).
+ * queries that read every text (db.worker.ts): pallino_has (a word in a text, in any case), pallino_todos (how many of its
+ * to-dos are done) and pallino_snippet (a search result's excerpt).
  */
 export class SqliteNoteRepository implements NoteRepository {
 	/** The tasks, for a task's block ticked in a note (set once both are made: each needs the other). */
@@ -79,23 +78,6 @@ export class SqliteNoteRepository implements NoteRepository {
 		return this.store.noteCounts;
 	}
 
-	observeContentMatches(content: NoteContent) {
-		const db = this.store.db;
-		return new LiveQuery(
-			db,
-			['notes', 'note_bodies'],
-			async () => {
-				const { rows } = await db.query(
-					"SELECT n.id FROM notes n JOIN note_bodies b ON b.note_id = n.id WHERE n.type != 'template' AND pallino_content(b.body, ?)",
-					[content]
-				);
-				return new Set(rows.map((r) => r[0] as NoteId));
-			},
-			undefined,
-			false
-		);
-	}
-
 	observeEdits() {
 		return this.store.edits;
 	}
@@ -104,7 +86,7 @@ export class SqliteNoteRepository implements NoteRepository {
 		const db = this.store.db;
 		// until the index is complete (made the first time, or again after a restore) the texts alone tell
 		const indexed = (await db.query("SELECT 1 FROM web_meta WHERE key = 'search' AND value = ?", [SEARCH_INDEX])).rows.length > 0;
-		const where = ["m.type != 'template'"];
+		const where: string[] = [];
 		const bind: SqlValue[] = [];
 		if (space) {
 			where.push('m.space_id = ?');
@@ -124,22 +106,27 @@ export class SqliteNoteRepository implements NoteRepository {
 			where.push(`pallino_has(${HAY}, ?)`);
 			bind.push(w);
 		}
-		const { rows } = await db.query(
-			`SELECT n.id, n.space_id, n.title, n.type, n.archived, n.pinned, pallino_snippet(${bodyOf('n.id')}, ?)
-			 FROM (SELECT m.rowid AS hit, m.archived AS a, m.position AS pos FROM notes m INDEXED BY web_notes_by_position
-			       WHERE ${where.join(' AND ')} ORDER BY m.archived, m.position LIMIT ?) h
-			 JOIN notes n ON n.rowid = h.hit ORDER BY h.a, h.pos`,
-			[words.join(' '), ...bind, limit]
-		);
-		return rows.map((r) => ({
-			id: r[0] as NoteId,
-			space: r[1] as SpaceId,
-			title: String(r[2]),
-			type: noteTypeOf(r[3] as string),
-			archived: r[4] === 1,
-			pinned: r[5] === 1,
-			snippet: JSON.parse(String(r[6] ?? 'null')) as Snippet | null
-		}));
+		const found = async (which: string, most: number) => {
+			const { rows } = await db.query(
+				`SELECT n.id, n.space_id, n.title, n.type, n.archived, n.pinned, pallino_snippet(${bodyOf('n.id')}, ?)
+				 FROM (SELECT m.rowid AS hit, m.archived AS a, m.position AS pos FROM notes m INDEXED BY web_notes_by_position
+				       WHERE ${[which, ...where].join(' AND ')} ORDER BY m.archived, m.position LIMIT ?) h
+				 JOIN notes n ON n.rowid = h.hit ORDER BY h.a, h.pos`,
+				[words.join(' '), ...bind, most]
+			);
+			return rows.map((r) => ({
+				id: r[0] as NoteId,
+				space: r[1] as SpaceId,
+				title: String(r[2]),
+				type: noteTypeOf(r[3] as string),
+				archived: r[4] === 1,
+				pinned: r[5] === 1,
+				snippet: JSON.parse(String(r[6] ?? 'null')) as Snippet | null
+			}));
+		};
+		const out = await found("m.archived = 0 AND m.type != 'template'", limit);
+		// then the ones put away, that are only found so
+		return out.length < limit ? [...out, ...(await found("(m.archived = 1 OR m.type = 'template')", limit - out.length))] : out;
 	}
 
 	private find(id: NoteId): Promise<Note | null> {
@@ -148,19 +135,21 @@ export class SqliteNoteRepository implements NoteRepository {
 
 	/**
 	 * [note] settled: the #tags written in its title and text as its tags, an &project as its project (the word then
-	 * leaves the text).
+	 * leaves the text). The projects it is in too are tags kept apart from the text; any other tag that isn't in it goes
+	 * back there, so none is lost.
 	 */
 	private async settled(note: Note): Promise<Note> {
-		let n: Note = { ...note, tags: writtenTags(note.tags, note.title, note.body) };
+		const here = (await first(this.projects.observeProjects())).filter((p) => p.space === note.space);
+		const apart = (tag: string) => callsUp(tag, here);
+		const whole = withTagsWritten(note, apart);
+		let n: Note = { ...whole, tags: writtenTags(whole.tags, whole.title, whole.body, apart) };
 		const token = noteProjectToken(`${n.title}\n${n.body}`);
 		if (token) {
 			const project = await this.projects.ensure(n.space, projectNameFrom(token));
 			// a new project beyond the space's ten isn't made: "&name" stays in the text
 			if (!project) return n;
 			const body = stripProjects(n.body);
-			const h1 = leadingH1Title(body);
-			const nextTitle = h1 ?? (n.title === 'New note' ? autoTitle(body) : stripProjects(n.title) || n.title);
-			n = { ...n, projectId: project.id, body, title: nextTitle };
+			n = { ...n, projectId: project.id, body, title: hasAutoTitle(n) ? autoTitle(body) : stripProjects(n.title) || n.title };
 		}
 		return n;
 	}
@@ -180,28 +169,12 @@ export class SqliteNoteRepository implements NoteRepository {
 		return n;
 	}
 
-	/** Saves a separate reusable Markdown copy; the source note and its linked tasks stay as they are (DataEditor.kt). */
-	async saveAsTemplate(id: NoteId): Promise<Note | null> {
-		const source = await this.find(id);
-		if (!source || source.type === 'template') return null;
-		return this.add({ ...this.copyOf(source), type: 'template' });
-	}
-
-	/** Each use gets a new id and independent text, with the template's space, project and tags (DataEditor.kt). */
-	async useTemplate(id: NoteId): Promise<Note | null> {
-		const source = await this.find(id);
-		if (!source || source.type !== 'template') return null;
-		const now = this.store.clock.now();
-		return this.add({ ...this.copyOf(source), type: 'note', title: fillTemplateDates(source.title, now), body: fillTemplateDates(source.body, now) });
-	}
-
-	private copyOf(n: Note): NewNote {
-		return { space: n.space, title: n.title, body: n.body, pinned: false, projectId: n.projectId, type: n.type, archived: false, tags: [...n.tags] };
-	}
-
 	async update(note: Note, before?: Note): Promise<Note | null> {
 		const old = before ?? (await this.find(note.id));
-		return old && this.change(note, old);
+		if (!old) return null;
+		// a #tag taken out of the text leaves the note
+		const here = note.tags.length > 0 && note.body !== old.body ? (await first(this.projects.observeProjects())).filter((p) => p.space === note.space) : null;
+		return this.change(here ? { ...note, tags: tagsFollowingText(old, note, (tag) => callsUp(tag, here)) } : note, old);
 	}
 
 	/**
@@ -212,12 +185,7 @@ export class SqliteNoteRepository implements NoteRepository {
 	 */
 	private async change(note: Note, old: Note): Promise<Note | null> {
 		for (let round = 0; round < MOST_ROUNDS; round++) {
-			// A leading "# H1" gives the title, unless the note was renamed away from it; otherwise once a note has a
-			// non-placeholder title it stays stable.
-			const h1 = followedH1(old.title, old.body, note.body);
-			let title = note.title.trim();
-			if (h1 != null && note.title === old.title) title = h1;
-			else if (title === '' || (title === 'New note' && note.title === old.title && note.body !== old.body)) title = autoTitle(note.body);
+			const title = titleFollowingText(old, note);
 			const n = title === note.title ? note : { ...note, title };
 			const edited = n.body !== old.body || n.title !== old.title ? this.store.clock.nowMs() : undefined;
 			const { changes } = await this.store.write(updateNote(n, edited, old), noteHints([n.id]));
@@ -243,12 +211,12 @@ export class SqliteNoteRepository implements NoteRepository {
 		}
 	}
 
-	async setPinned(id: NoteId, pinned: boolean): Promise<void> {
-		await this.store.write([{ sql: 'UPDATE notes SET pinned = ? WHERE id = ?', bind: [pinned ? 1 : 0, id] }], noteHints([id]));
+	async unarchive(id: NoteId): Promise<void> {
+		await this.store.write([{ sql: 'UPDATE notes SET archived = 0 WHERE id = ?', bind: [id] }], noteHints([id]));
 	}
 
-	async archive(id: NoteId, archived: boolean): Promise<void> {
-		await this.store.write([{ sql: "UPDATE notes SET archived = ? WHERE id = ? AND type != 'template'", bind: [archived ? 1 : 0, id] }], noteHints([id]));
+	async setPinned(id: NoteId, pinned: boolean): Promise<void> {
+		await this.store.write([{ sql: 'UPDATE notes SET pinned = ? WHERE id = ?', bind: [pinned ? 1 : 0, id] }], noteHints([id]));
 	}
 
 	async delete(id: NoteId): Promise<number | null> {
@@ -259,7 +227,7 @@ export class SqliteNoteRepository implements NoteRepository {
 			this.store.db.query('SELECT COUNT(*) FROM notes WHERE position < (SELECT position FROM notes WHERE id = ?)', [id])
 		]);
 		const { id: entry, statement } = await this.store.trashEntry({
-			label: `${n.type === 'template' ? 'Template' : 'Note'} “${n.title}”`,
+			label: `Note “${n.title}”`,
 			tasks: [],
 			taskIndex: 0,
 			notes: [n],

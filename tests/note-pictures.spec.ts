@@ -24,10 +24,10 @@ async function pastePicture(page: Page, colour = '#c03', w = 300, h = 120) {
 
 const pictures = (page: Page) => page.locator('.cm-live-picture');
 
-async function saveAs(page: Page, what: 'Save as Markdown' | 'Save as .pallino') {
+async function save(page: Page) {
 	await page.getByRole('button', { name: 'More', exact: true }).click();
 	const down = page.waitForEvent('download');
-	await page.getByRole('menuitem', { name: what }).click();
+	await page.getByRole('menuitem', { name: 'Save as Markdown' }).click();
 	const file = await down;
 	return { name: file.suggestedFilename(), bytes: readFileSync(await file.path()) };
 }
@@ -57,8 +57,8 @@ test.describe('The caption of a picture', () => {
 		expect(await noteText(page)).toContain('![The \\[old\\] bridge](img/#a.webp)');
 		// and it is there after a reload, and locked, where it can't be written
 		await lockNote(page);
-		await expect(page.locator('.preview figcaption')).toHaveText('The [old] bridge');
-		await expect(page.locator('.preview figure button')).toHaveCount(0);
+		await expect(page.locator('.cm-content figcaption')).toHaveText('The [old] bridge');
+		await expect(page.locator('.cm-content figure button')).toHaveCount(0);
 		await page.reload();
 		await expect(page.locator('figcaption')).toHaveText('The [old] bridge');
 	});
@@ -116,16 +116,16 @@ test.describe('A picture under an item of a list', () => {
 		await expect.poll(x).toBe(out);
 	});
 
-	test('keeps the list of numbers and of letters going', async ({ page }) => {
+	test('keeps the numbers of the list going', async ({ page }) => {
 		await openNewNote(page, 'x');
-		await setNote(page, 'a. one¦');
+		await setNote(page, '1. one¦');
 		await pastePicture(page);
 		await page.keyboard.type('two');
 		await pastePicture(page, '#0a4');
-		expect(await noteText(page)).toBe('a. one\n   ![](img/#a.webp)\nb. two\n   ![](img/#b.webp)\nc. ');
-		await setNote(page, '1. one\n   a. in¦\n   b. two\n2. end');
+		expect(await noteText(page)).toBe('1. one\n   ![](img/#a.webp)\n2. two\n   ![](img/#b.webp)\n3. ');
+		await setNote(page, '1. one\n   1. in¦\n   2. two\n2. end');
 		await pastePicture(page);
-		expect(await noteText(page)).toMatch(/^1\. one\n {3}a\. in\n {6}!\[\]\(img\/#a\.webp\)\n {3}b\. \n {3}c\. two\n2\. end$/);
+		expect(await noteText(page)).toMatch(/^1\. one\n {3}1\. in\n {6}!\[\]\(img\/#a\.webp\)\n {3}2\. \n {3}3\. two\n2\. end$/);
 	});
 });
 
@@ -146,22 +146,17 @@ test.describe('A note saved as a file', () => {
 		await grip.press('Home');
 		await expect.poll(() => noteText(page)).toContain('![](img/#b.webp) <!-- pallino: width=20% -->');
 
-		const markdown = await saveAs(page, 'Save as Markdown');
+		const markdown = await save(page);
 		expect(markdown.name).toMatch(/\.zip$/);
 		const files = unzipSync(markdown.bytes);
 		const names = Object.keys(files);
 		expect(names.filter((n) => n.endsWith('.md'))).toHaveLength(1);
 		expect(names.filter((n) => /^img\/[0-9a-f]{64}\.webp$/.test(n))).toHaveLength(2);
 		const text = strFromU8(files[names.find((n) => n.endsWith('.md'))!]);
-		// standard Markdown: the caption and the path, without what only Pallino reads
+		// its text as it is written: the caption and the path, and the width a comment that other apps don't show
 		expect(text).toMatch(/- first\n {2}!\[The bridge\]\(img\/[0-9a-f]{64}\.webp\)/);
-		expect(text).not.toContain('<!--');
+		expect(text).toContain('<!-- pallino: width=20% -->');
 		for (const [, path] of text.matchAll(/\]\((img\/[^)]+)\)/g)) expect(files[path].length).toBeGreaterThan(20);
-
-		const pallino = await saveAs(page, 'Save as .pallino');
-		const own = unzipSync(pallino.bytes);
-		const ownText = strFromU8(own[Object.keys(own).find((n) => n.endsWith('.pallino'))!]);
-		expect(ownText).toContain('<!-- pallino: width=20% -->');
 
 		// given back to a Pallino that has nothing of it
 		await page.goto('/profile');
@@ -186,12 +181,12 @@ test.describe('A note saved as a file', () => {
 	});
 
 	test('is the file alone when it has none, and says when a picture isn’t to be had', async ({ page }) => {
-		await openNewNote(page, 'a. one\nb. two');
-		const alone = await saveAs(page, 'Save as Markdown');
+		await openNewNote(page, '- one\n- two');
+		const alone = await save(page);
 		expect(alone.name).toBe('field-notes.md');
-		expect(alone.bytes.toString()).toBe('Field notes\n\na. one  \nb. two\n');
+		expect(alone.bytes.toString()).toBe('Field notes\n\n- one\n- two\n');
 		await setNote(page, `Lost\n\n![Gone](img/${'d'.repeat(64)}.webp)`);
-		const lost = await saveAs(page, 'Save as Markdown');
+		const lost = await save(page);
 		expect(Object.keys(unzipSync(lost.bytes))).toEqual([expect.stringMatching(/\.md$/)]);
 		await expect(page.getByText('Saved without a picture that couldn’t be downloaded')).toBeVisible();
 	});

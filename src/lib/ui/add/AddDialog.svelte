@@ -1,1444 +1,365 @@
 <script lang="ts">
 	import { tick, untrack } from 'svelte';
 	import { goto } from '$app/navigation';
-	import type { NoteId, ProjectId, SpaceId } from '$lib/data/ids';
-	import { first } from '$lib/data/Flow';
-	import { DAY_PART_ORDER, dayPartAt, settingsFromRows } from '$lib/data/settings/AppSettings';
-	import type { Space } from '$lib/data/spaces/Space';
-	import {
-		MODE_WORDS,
-		carried,
-		cut,
-		modeWordAt,
-		spaceCommandDone,
-		spaceTokenAt,
-		spacesMatching,
-		type AddMode,
-		type ModeWord
-	} from '$lib/logic/add/AddCommands';
-	import { parseTask } from '$lib/logic/core/sharedCore';
-	import { dateWordFor, personTokenAtCursor, prioLabel, projectSlug, projectTokenAtCursor, type TaskMark } from '$lib/logic/tasks/TaskLanguage';
-	import { durationLabel, durationSuggestions, durationToken } from '$lib/logic/tasks/durations';
-	import { reminderLabel, reminderSuggestions } from '$lib/logic/tasks/reminders';
-	import { recurrenceLabel } from '$lib/logic/tasks/recurrence';
-	import { dateOf, dayOfMoment, partsOf, timeOfMoment } from '$lib/logic/time';
-	// the bar of a note's editor, loaded when a note is first written here (as the editor is)
-	const formatBar = () => import('$lib/ui/notes/FormatBar.svelte');
-	import NoteEditor from '$lib/ui/notes/NoteEditor.svelte';
-	import { NoteWriting, type NoteEditorHandle } from '$lib/ui/notes/NoteWriting.svelte';
-	import NoteShortcuts from '$lib/ui/notes/NoteShortcuts.svelte';
-	import NoteWritingPanels from '$lib/ui/notes/NoteWritingPanels.svelte';
+	import { carried, MODE_WORDS, modeWordAt, type AddMode } from '$lib/logic/add/AddCommands';
+	import { tagKey } from '$lib/logic/pool/PoolLine';
+	import { projectSlug } from '$lib/logic/tasks/TaskLanguage';
+	import { isoDate, isoTime, parseIsoDate, parseIsoTime } from '$lib/logic/time';
 	import Dialog from '$lib/ui/components/Dialog.svelte';
-	import { grow } from '$lib/ui/components/grow';
 	import Icon from '$lib/ui/components/Icon.svelte';
-	import Wordmark from '$lib/ui/components/Wordmark.svelte';
-	import Mascot from '$lib/ui/components/Mascot.svelte';
-	import type { Task } from '$lib/data/tasks/Task';
-	import type { Tidied } from '$lib/logic/tasks/Tidied';
-	import { phone } from '$lib/ui/phone.svelte';
-	import { shell, type ForNote } from '$lib/ui/context';
-	import { noteHref, type Scope } from '$lib/ui/navigation';
+	import { shell } from '$lib/ui/context';
+	import { noteHref } from '$lib/ui/navigation';
+	import FormatBar from '$lib/ui/notes/FormatBar.svelte';
+	import NoteEditor from '$lib/ui/notes/NoteEditor.svelte';
+	import NoteShortcuts from '$lib/ui/notes/NoteShortcuts.svelte';
+	import { NoteWriting, type NoteEditorHandle } from '$lib/ui/notes/NoteWriting.svelte';
+	import NoteWritingPanels from '$lib/ui/notes/NoteWritingPanels.svelte';
+	import LineField from '$lib/ui/pool/LineField.svelte';
+	import SmallMenu from '$lib/ui/pool/SmallMenu.svelte';
 	import SpaceIcon from '$lib/ui/spaces/SpaceIcon.svelte';
 	import { spaceStyle } from '$lib/ui/theme/palettes';
 	import AddGuide from './AddGuide.svelte';
-	import { projectIconName } from '$lib/ui/projects/projectIcons';
+	import { taskParts, type PartChoice, type TaskPart } from './taskParts';
 
-	type Mode = AddMode;
 	/**
-	 * [mode] null: Add opens as it was left (N, the Add button); a mode: in that one ("Add one" in Lists). [when]: a task
-	 * on that day, at that time (a day of the calendar clicked), written in what is there.
+	 * Add on a wide window: a task or a note, written over the page. A task is one line, what is read in it coloured, with
+	 * one bar of all it can have: each button opens its choices over the bar, and they write on the line what could be
+	 * typed. A note is written as on its page.
 	 */
-	let {
-		open,
-		mode,
-		when = null,
-		forNote = null,
-		scope,
-		onclose
-	}: { open: boolean; mode: Mode | null; when?: { day: number; time?: number | null } | null; forNote?: ForNote | null; scope: Scope; onclose: () => void } = $props();
+	const { app, vm, add, toast } = shell();
 
-	const { app, vm, toast } = shell();
-	const MODES: { id: Mode; label: string; icon: string }[] = [
+	const MODES: { id: AddMode; label: string; icon: string }[] = [
 		{ id: 'task', label: 'Task', icon: 'taskCircle' },
 		{ id: 'note', label: 'Note', icon: 'notes' }
 	];
+	const task = $derived(add.mode === 'task');
+	const space = $derived(add.target?.space ?? null);
+	/** The project it goes in: the one written, or the page's. */
+	const project = $derived(add.target?.name == null ? null : projectSlug(add.target.name));
+	const tags = $derived(vm.pool.tagsIn({ space: space?.id ?? null, tag: null }));
 
-	let current = $state<Mode>('task');
-	let spaceId = $state<SpaceId | null>(null);
-	let projectId = $state<ProjectId | null>(null);
-	let text = $state('');
-	let body = $state('');
-	let values = $state<Record<string, string>>({});
+	let field = $state<HTMLTextAreaElement>();
+	let editor = $state<NoteEditorHandle>();
+	let bar = $state<{ pickPictures(): void }>();
+	let spaces = $state<{ anchor: HTMLElement; keys: boolean } | null>(null);
+	let guideOpen = $state(false);
 
-	$effect(() => app.settings.observeValues().subscribe((v) => (values = v)));
-
-	const spaces = $derived(vm.uiState.spaces.map((r) => r.space));
-	const lockedLocation = $derived(forNote != null);
-	const space = $derived(spaces.find((s) => s.id === spaceId) ?? spaces[0] ?? null);
-	/** The projects of the space it goes to, and the one it goes in (none: the space's inbox). */
-	const projects = $derived(vm.uiState.spaces.find((r) => r.space.id === space?.id)?.projects ?? []);
-	const project = $derived(projects.find((p) => p.id === projectId) ?? null);
-
-	/** What is shown behind Add: where it opens. */
-	const shown = $derived(`${scope.space ?? ''}/${scope.project ?? ''}`);
-
-	/** Another space: its own project when it is the one shown, else its inbox. */
-	function chooseSpace(id: SpaceId) {
-		if (lockedLocation) return;
-		spaceId = id;
-		projectId = scope.space === id ? scope.project : null;
-		spaceMenu = false;
-	}
-	/** The spaces' menu, under the space (CaptureScreen.kt since 0.22): each with its colour. */
-	let spaceMenu = $state(false);
-
-	/*
-	 * What is written stays until it is saved, as on the phone: closing Add (Esc, a click outside) or reloading the
-	 * page keeps it, in its mode, space and project. Kept in this browser only (localStorage), a convenience: without it
-	 * Add starts empty.
-	 */
-	const DRAFT_KEY = 'pallino.addDraft';
-	interface Draft {
-		mode: Mode;
-		space: SpaceId | null;
-		project?: ProjectId | null;
-		/** What was shown as it was written ([shown]): opened over something else, Add goes there. */
-		from?: string;
-		text: string;
-		body: string;
-	}
-	const hasWords = (d: Pick<Draft, 'text' | 'body'>) => [d.text, d.body].some((x) => x.trim() !== '');
-	let restored = false;
-
-	function readDraft(): Draft | null {
-		try {
-			const d = JSON.parse(localStorage.getItem(DRAFT_KEY) ?? 'null') as Draft | null;
-			// one of a kind Add doesn't make any more is left
-			if (!d || typeof d !== 'object' || (d.mode !== 'task' && d.mode !== 'note') || typeof d.text !== 'string' || typeof d.body !== 'string') return null;
-			return hasWords(d) ? d : null;
-		} catch {
-			return null;
-		}
+	/** The cursor back in what is being written, where it is after a choice. */
+	async function back() {
+		await tick();
+		if (!task) return editor?.focus();
+		const at = add.caret ?? add.text.length;
+		field?.focus();
+		field?.setSelectionRange(at, at);
 	}
 
-	/** What was shown when Add was opened last. */
-	let from = $state('');
-
-	// a note on its way to the database: until it is there, the draft stays as it was (save)
-	let saving = $state(false);
-
-	// written as it changes; an empty form leaves nothing behind
+	// ---- the bar: what the task has, or can ----
+	const parts = $derived(taskParts(add.line, tags, space, vm.today, vm.now).filter((p) => p.label !== 'Project'));
+	/** The part whose choices are open over the bar. */
+	let opened = $state<string | null>(null);
+	const part = $derived<TaskPart | null>(parts.find((p) => p.label === opened) ?? null);
 	$effect(() => {
-		const d: Draft = { mode: current, space: spaceId, project: projectId, from, text, body };
-		if (!restored || saving) return;
-		try {
-			if (hasWords(d)) localStorage.setItem(DRAFT_KEY, JSON.stringify(d));
-			else localStorage.removeItem(DRAFT_KEY);
-		} catch {
-			// private window, storage off: the draft lives as long as the page
-		}
-	});
-
-	// each opening finds what was left, and is in the space and the project shown (or in the space Add used last): what
-	// was chosen here for something left stays, opened again over the same page
-	$effect(() => {
-		if (!open) return;
-		const wanted = mode;
-		const seed = when;
-		const note = forNote;
-		// only opening sets the form: what changes meanwhile (counts, another tab) doesn't
+		// another kind, or Add closed: they go
+		void [add.mode, add.open];
 		untrack(() => {
-			if (!restored) {
-				restored = true;
-				const d = readDraft();
-				if (d) {
-					current = d.mode;
-					text = d.text;
-					body = d.body;
-					spaceId = d.space;
-					projectId = d.project ?? null;
-					from = d.from ?? shown;
-				}
-			}
-			const draft = hasWords({ text, body });
-			if (wanted) current = wanted;
-			const elsewhere = scope.space != null && from !== shown;
-			if (!draft || elsewhere || !spaces.some((s) => s.id === spaceId)) {
-				const last = settingsFromRows(values).currentSpace;
-				spaceId = scope.space ?? (spaces.some((s) => s.id === last) ? last : (spaces[0]?.id ?? null));
-				projectId = scope.project;
-			}
-			from = shown;
-			// a task for a note: in its space and project
-			if (note) {
-				current = 'task';
-				spaceId = note.space;
-				projectId = note.project;
-			}
-			if (seed) {
-				// the day (and time) clicked in the calendar, in place of those written: the words written stay
-				current = 'task';
-				const read = (t: string) => parseTask(t, app.clock.now(), settingsFromRows(values).dayParts);
-				let next = read(text).withDate(seedDay(seed.day));
-				if (seed.time != null) next = read(next).withTime(clockWord(seed.time));
-				text = `${next.trim()} `;
-			}
+			opened = null;
+			spaces = null;
+			cleared = null;
 		});
 	});
 
-	/** A day as the task reads it: with its year when it is gone by, or in another year (else "5/12" is the next one). */
-	function seedDay(day: number): string {
-		const today = dayOfMoment(app.clock.now());
-		const { year, month, dayOfMonth } = partsOf(day);
-		return day >= today && year === partsOf(today).year ? dateWordFor(day, today) : `${dayOfMonth}/${month}/${year}`;
+	function put(text: string) {
+		add.put(text);
+		opened = null;
+		void back();
 	}
 
-	/**
-	 * Clear: everything written goes, mode and space stay. Its Undo is in Add itself (a toast would be under the
-	 * dialog): the button says "Undo clear" until something is written again.
-	 */
-	let cleared = $state.raw<{ text: string; body: string } | null>(null);
-	function clear() {
-		cleared = { text, body };
-		text = body = '';
-		noteStart = null;
+	function pickedIn(c: PartChoice, value: string) {
+		if (c.pick?.kind === 'date') {
+			const day = parseIsoDate(value);
+			// a year being typed is not one yet
+			if (day != null && day >= vm.today - 366) put(c.pick.put(day));
+		} else if (c.pick) {
+			const time = parseIsoTime(value);
+			if (time != null) put(c.pick.put(time));
+		}
 	}
-	function undoClear() {
-		if (cleared) ({ text, body } = cleared);
-		cleared = null;
+
+	function chooseProject(slug: string | null) {
+		opened = null;
+		if (task) return put(add.line.put({ edit: (l) => l.inProject(slug) }));
+		add.noteProject = slug;
+		void back();
 	}
-	$effect(() => {
-		// writing again, or closing Add, forgets what was cleared
-		if (hasWords({ text, body }) || !open) untrack(() => (cleared = null));
+
+	// ---- what is typed: the offers under it, "/uni" and the words that turn it into the other kind ----
+	/** The one Tab or Enter takes: a space from the start; another only once the arrows choose it, so Enter still adds. */
+	let chosen = $state<number | null>(null);
+	const offered = $derived(add.offers ? `${add.offers.kind} ${add.offers.items.map((o) => o.key).join(' ')}` : '');
+	$effect.pre(() => {
+		void offered;
+		untrack(() => (chosen = add.offers?.kind === 'space' ? 0 : null));
 	});
 
-	const parse = $derived(current === 'task' && text.trim() ? parseTask(text, app.clock.now(), settingsFromRows(values).dayParts) : null);
+	/** The other kind, asked for by a word: what it was, to give the word back with Backspace right after. */
+	let switched = $state.raw<{ mode: AddMode; text: string; body: string } | null>(null);
+	/** A word given back is a word. */
+	let kept = '';
 
-	// ---- what is typed to steer Add: "tt " and the other kinds, "/space"; and the suggestions after / & @ ----
-
-	/** The field a command can be typed in: a task's, or a note's body (for "tt "). */
-	type Field = 'text' | 'body';
-	let taskField = $state<HTMLTextAreaElement>();
-	/** Cursor position to restore in NoteEditor when switching into Note mode ("nn " or undoing "tt "). */
-	let noteStart = $state.raw<{ line: number; column: number; top: number } | null>(null);
-	/** The field being written in, and where its cursor is. */
-	let caret = $state<{ field: Field; at: number } | null>(null);
-
-	const valueOf = (f: Field) => (f === 'body' ? body : text);
-	function setValue(f: Field, v: string) {
-		if (f === 'body') body = v;
-		else text = v;
-	}
-	const fieldEl = (f: Field) => (f === 'text' ? taskField : undefined);
-
-	function lineAndCol(s: string, offset: number): { line: number; column: number; top: number } {
-		const before = s.slice(0, Math.max(0, Math.min(offset, s.length)));
-		const lines = before.split('\n');
-		return { line: lines.length - 1, column: lines.at(-1)!.length, top: 0 };
-	}
-
-	/** The cursor of [f] at [at], once the page has what was just written. */
-	function place(f: Field, at: number) {
-		caret = { field: f, at };
-		void tick().then(() => {
-			const el = fieldEl(f);
-			el?.focus();
-			el?.setSelectionRange(at, at);
-		});
-	}
-
-	function follow(f: Field, e: Event) {
-		const el = e.currentTarget as HTMLInputElement | HTMLTextAreaElement;
-		caret = { field: f, at: el.selectionStart ?? el.value.length };
-	}
-
-	/**
-	 * The kind changed by a word ("nn " / "tt "): what it was, to give it back with Backspace right after, or with Undo
-	 * before anything else is written.
-	 */
-	let switched = $state.raw<{ mode: Mode; word: string; field: Field; at: number; text: string; body: string } | null>(null);
-	/** A word given back: while it is there, it is a word, not a command. */
-	let keptWord: { field: Field; at: number; word: string } | null = null;
-
-	function switchKind(f: Field, w: ModeWord) {
-		const before = { mode: current, word: w.word, field: f, at: w.cursor + w.word.length, text, body };
-		// the field as it was before the space: the word back in its place
-		const value = valueOf(f);
-		before[f] = value.slice(0, w.cursor) + w.word + value.slice(w.cursor + w.word.length + 1);
-		current = w.mode;
-		if (w.mode === 'note') {
-			// a note is its text (since the phone's 0.20): what was written goes on in it, in its editor
-			setValue(f, '');
-			body = carried(body, w.text);
-			noteStart = lineAndCol(body, body.length);
-			void tick().then(() => noteEditor?.focus());
-			switched = before;
-			return;
+	function turnInto(mode: AddMode, moved: string, was: { text: string; body: string }) {
+		switched = { mode: add.mode, ...was };
+		if (mode === 'note') {
+			add.text = '';
+			add.body = carried(add.body, moved);
+		} else {
+			add.body = '';
+			add.put(carried(add.text, moved.replace(/\s*\n+\s*/g, ' ')));
 		}
-		if (f === 'body') {
-			body = '';
-			const moved = carried(text, w.text.replace(/\s*\n+\s*/g, ' '));
-			text = moved;
-			place('text', moved.length);
-			switched = before;
-			return;
-		}
-		setValue(f, w.text);
-		place(f, w.cursor);
-		switched = before;
+		add.mode = mode;
+		if (mode === 'task') void back();
 	}
 
 	function undoSwitch() {
-		const s = switched;
-		if (!s) return;
+		if (!switched) return;
+		kept = switched.mode === 'task' ? switched.text : switched.body;
+		[add.text, add.body, add.mode] = [switched.text, switched.body, switched.mode];
+		add.caret = add.text.length;
 		switched = null;
-		current = s.mode;
-		({ text, body } = s);
-		keptWord = { field: s.field, at: s.at - s.word.length, word: s.word };
-		if (s.field === 'body') {
-			noteStart = lineAndCol(s.body, s.at);
-			void tick().then(() => noteEditor?.focus());
-		} else {
-			place(s.field, s.at);
-		}
+		void back();
 	}
 
-	/**
-	 * A note body changed in CodeMirror: "tt " typed as the first thing in it switches back to a task, carrying what was
-	 * written. Further on in the text the letters are words ("tt", for "tutti", too).
-	 */
-	function onNoteChange(nextText: string) {
-		const prev = body;
-		body = nextText;
+	/** Right after means right after: any other key, and Backspace is Backspace again. True when the key was this one. */
+	function backspaced(e: KeyboardEvent): boolean {
+		if (!switched || ['Shift', 'Control', 'Meta', 'Alt', 'CapsLock'].includes(e.key)) return false;
+		if (e.key === 'Backspace' && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey) {
+			e.preventDefault();
+			e.stopPropagation();
+			undoSwitch();
+			return true;
+		}
 		switched = null;
-		if (keptWord && (keptWord.field !== 'body' || nextText.slice(keptWord.at, keptWord.at + keptWord.word.length) !== keptWord.word)) {
-			keptWord = null;
-		}
-		if (lockedLocation) return;
-		const cur = noteEditor?.current?.();
-		if (!cur || cur.from !== cur.to || nextText.length !== prev.length + 1 || cur.from === 0 || nextText[cur.from - 1] !== ' ') return;
-		const word = modeWordAt(nextText, cur.from);
-		if (!word || word.mode !== 'task' || nextText.slice(0, word.cursor).trim() !== '') return;
-		if (keptWord && keptWord.field === 'body' && keptWord.at === word.cursor) return;
-		switchKind('body', word);
-	}
-
-	/** A field changed: a command just finished with a space does its job. */
-	function typed(f: Field, e: Event) {
-		follow(f, e);
-		const kind = (e as InputEvent).inputType ?? 'insertText';
-		switched = null;
-		const value = valueOf(f);
-		if (keptWord && (keptWord.field !== f || value.slice(keptWord.at, keptWord.at + keptWord.word.length) !== keptWord.word)) keptWord = null;
-		if (!kind.startsWith('insert') || kind === 'insertFromPaste' || kind === 'insertFromDrop' || !caret) return;
-		if (lockedLocation) return;
-		const done = spaceCommandDone(value, caret.at, spaces);
-		if (done) {
-			setValue(f, done.text);
-			chooseSpace(done.space.id);
-			place(f, done.cursor);
-			return;
-		}
-		const word = modeWordAt(value, caret.at);
-		if (!word) return;
-		if (keptWord && keptWord.field === f && keptWord.at === word.cursor) return;
-		switchKind(f, word);
-	}
-
-	interface Suggestion {
-		key: string;
-		label: string;
-		/** A space to go to, or what to write in place of what was typed. */
-		space?: Space;
-		insert?: string;
-	}
-	interface Suggestions {
-		kind: 'space' | 'project' | 'person' | 'reminder' | 'duration' | 'tag';
-		/** Where what they take the place of starts (its / & or @), up to the cursor. */
-		start: number;
-		items: Suggestion[];
-		/** Which list this is, to keep the one chosen in it, or to leave it hidden after Esc. */
-		id: string;
-	}
-
-	const offered = $derived.by((): Suggestions | null => {
-		if (!caret) return null;
-		const value = valueOf(caret.field);
-		const at = caret.at;
-		const slash = lockedLocation ? null : spaceTokenAt(value, at);
-		if (slash) {
-			const items = spacesMatching(spaces, slash.typed).map((s) => ({ key: s.id, label: s.name, space: s }));
-			return items.length === 0 ? null : { kind: 'space', start: slash.start, items, id: `space:${slash.start}:${slash.typed}` };
-		}
-		if (current !== 'task') return null;
-		const project = lockedLocation ? null : projectTokenAtCursor(value, at);
-		if (project != null) {
-			const items = projects
-				.filter((p) => projectSlug(p.name).toLowerCase().startsWith(project.toLowerCase()))
-				.slice(0, 6)
-				.map((p) => ({ key: p.id, label: p.name, insert: `&${projectSlug(p.name)} ` }));
-			return items.length === 0 ? null : { kind: 'project', start: at - project.length - 1, items, id: `project:${at}:${project}` };
-		}
-		const person = personTokenAtCursor(value, at);
-		if (person != null) {
-			const people = [{ name: 'me', label: 'You' }, ...(space?.people ?? []).map((p) => ({ name: p.name.split(' ')[0], label: p.name }))];
-			const items = people
-				.filter((p) => p.name.toLowerCase().startsWith(person.toLowerCase()) || p.label.toLowerCase().startsWith(person.toLowerCase()))
-				.slice(0, 6)
-				.map((p) => ({ key: p.label, label: p.label, insert: `@${p.name} ` }));
-			return items.length === 0 ? null : { kind: 'person', start: at - person.length - 1, items, id: `person:${at}:${person}` };
-		}
-		// what follows ; ~ # and "at", as Add's shortcuts start them (CaptureScreen.kt since 0.22): the choices follow
-		// what is typed after them
-		const before = value.slice(0, at);
-		const reminder = /(?:^|\s);([^;\n]{0,24})$/u.exec(before);
-		if (reminder) {
-			// one written whole already is not offered again
-			const items = reminderSuggestions(reminder[1], parse?.dateSet ?? false, timeOfMoment(app.clock.now()))
-				.filter((r) => r.token !== reminder[1].trim().toLowerCase())
-				.map((r) => ({ key: r.token, label: r.label, insert: `;${r.token} ` }));
-			return items.length === 0 ? null : { kind: 'reminder', start: at - reminder[1].length - 1, items, id: `reminder:${at}:${reminder[1]}` };
-		}
-		const duration = /(?:^|\s)~(\S{0,6})$/u.exec(before);
-		if (duration) {
-			const items = durationSuggestions(duration[1])
-				.filter((m) => durationToken(m).toLowerCase() !== duration[1].toLowerCase())
-				.map((m) => ({ key: String(m), label: durationLabel(m), insert: `~${durationToken(m)} ` }));
-			return items.length === 0 ? null : { kind: 'duration', start: at - duration[1].length - 1, items, id: `duration:${at}:${duration[1]}` };
-		}
-		const tag = /(?:^|\s)#([\p{L}\p{N}_-]{0,30})$/u.exec(before);
-		if (tag) {
-			void loadTags();
-			const typed = tag[1].toLowerCase();
-			const items = knownTags
-				.filter((t) => t.toLowerCase().startsWith(typed) && t.toLowerCase() !== typed)
-				.slice(0, 8)
-				.map((t) => ({ key: t, label: `#${t}`, insert: `#${t} ` }));
-			return items.length === 0 ? null : { kind: 'tag', start: at - tag[1].length - 1, items, id: `tag:${at}:${tag[1]}` };
-		}
-		return null;
-	});
-
-	// ---- the tags of the space, the most used first: what Tags offers (read when it is needed, not watched) ----
-	let knownTags = $state.raw<string[]>([]);
-	let tagsOf: SpaceId | null = null;
-	async function loadTags() {
-		const sp = space?.id ?? null;
-		if (!sp || tagsOf === sp) return;
-		tagsOf = sp;
-		const [tasks, notes] = await Promise.all([first(app.tasks.observeTasks()), first(app.notes.observeNoteHeaders())]);
-		const count = new Map<string, { tag: string; n: number }>();
-		for (const t of [...tasks.filter((x) => x.space === sp).map((x) => x.tags), ...notes.filter((x) => x.space === sp).map((x) => x.tags)].flat()) {
-			const k = t.toLowerCase();
-			const c = count.get(k) ?? { tag: t, n: 0 };
-			c.n++;
-			count.set(k, c);
-		}
-		if (tagsOf === sp) knownTags = [...count.values()].sort((a, b) => b.n - a.n).map((c) => c.tag);
-	}
-	/** Hidden with Esc, until something else is typed. */
-	let dismissed = $state<string | null>(null);
-	const suggestions = $derived(offered && offered.id !== dismissed ? offered : null);
-	/**
-	 * The one Tab or Enter takes. A space is chosen from the start (/ means nothing else); a project or a person only
-	 * once the arrows choose one, so Enter still adds a task with an &project of its own.
-	 */
-	let chosen = $state<number | null>(null);
-	let chosenIn = '';
-	$effect.pre(() => {
-		const id = suggestions?.id ?? '';
-		if (id === chosenIn) return;
-		chosenIn = id;
-		chosen = suggestions?.kind === 'space' ? 0 : null;
-	});
-
-	function pick(i: number) {
-		const list = suggestions;
-		const at = caret;
-		const item = list?.items[i];
-		if (!list || !at || !item) return;
-		const value = valueOf(at.field);
-		if (item.space) {
-			const c = cut(value, list.start, at.at);
-			setValue(at.field, c.text);
-			chooseSpace(item.space.id);
-			place(at.field, c.cursor);
-			return;
-		}
-		const rest = value.slice(at.at);
-		const insert = item.insert ?? '';
-		setValue(at.field, value.slice(0, list.start) + insert + (insert.endsWith(' ') && rest.startsWith(' ') ? rest.slice(1) : rest));
-		place(at.field, list.start + insert.length);
-	}
-
-	/** The keys of the suggestions, and Backspace right after a kind changed. True when the key was theirs. */
-	function commandKey(e: KeyboardEvent): boolean {
-		if (e.isComposing || e.altKey) return false;
-		if (switched) {
-			if (e.key === 'Backspace' && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
-				e.preventDefault();
-				undoSwitch();
-				return true;
-			}
-			// right after means right after: any other key, and Backspace is Backspace again
-			if (!['Shift', 'Control', 'Meta', 'Alt', 'CapsLock'].includes(e.key)) switched = null;
-		}
-		const list = suggestions;
-		if (!list) return false;
-		const n = list.items.length;
-		switch (e.key) {
-			case 'ArrowDown':
-				e.preventDefault();
-				chosen = chosen == null ? 0 : (chosen + 1) % n;
-				return true;
-			case 'ArrowUp':
-				e.preventDefault();
-				chosen = chosen == null ? n - 1 : (chosen - 1 + n) % n;
-				return true;
-			case 'Tab':
-				if (e.shiftKey || e.ctrlKey || e.metaKey) return false;
-				e.preventDefault();
-				pick(chosen ?? 0);
-				return true;
-			case 'Enter':
-				if (chosen == null || e.ctrlKey || e.metaKey || e.shiftKey) return false;
-				e.preventDefault();
-				pick(chosen);
-				return true;
-			case 'Escape':
-				// the suggestions go, Add stays: a cancelled keydown doesn't close the dialog
-				e.preventDefault();
-				e.stopPropagation();
-				dismissed = list.id;
-				return true;
-		}
 		return false;
 	}
 
-	/** The fields' own events: where the cursor is, what was typed, the keys of the commands. */
-	function field(f: Field) {
-		return {
-			oninput: (e: Event) => {
-				if (f === 'text') rememberTyping((e.currentTarget as HTMLTextAreaElement).value);
-				typed(f, e);
-			},
-			onkeyup: (e: KeyboardEvent) => {
-				if (e.key.startsWith('Arrow') && suggestions) return;
-				follow(f, e);
-			},
-			onclick: (e: MouseEvent) => {
-				switched = null;
-				follow(f, e);
-			},
-			onfocus: (e: FocusEvent) => follow(f, e),
-			onblur: () => {
-				if (caret?.field === f) caret = null;
-			}
-		};
+	function onTyped(e: InputEvent) {
+		if (!add.text.startsWith(kept)) kept = '';
+		if (!e.inputType.startsWith('insert') || e.inputType === 'insertFromPaste' || e.inputType === 'insertFromDrop' || add.caret == null) return;
+		if (add.goSaid()) return void back();
+		const word = modeWordAt(add.text, add.caret);
+		if (!word || word.mode !== 'note' || (kept !== '' && add.text.startsWith(kept))) return;
+		const { text, body } = add;
+		turnInto('note', word.text, { text: text.slice(0, word.cursor) + word.word + text.slice(word.cursor + word.word.length + 1), body });
 	}
 
-	let guideOpen = $state(false);
+	/** "tt " as the first thing of a note makes it a task; further on the letters are words. */
+	function onNoteTyped(next: string) {
+		const before = add.body;
+		add.body = next;
+		if (!next.startsWith(kept)) kept = '';
+		const at = editor?.current?.();
+		if (!at || at.from !== at.to || next.length !== before.length + 1 || next[at.from - 1] !== ' ') return;
+		const word = modeWordAt(next, at.from);
+		if (!word || word.mode !== 'task' || next.slice(0, word.cursor).trim() !== '' || (kept !== '' && next.startsWith(kept))) return;
+		turnInto('task', word.text, { text: add.text, body: before });
+	}
 
-	/** The task just added, said in Add itself (a toast would be under it), with its Undo, until the next is written. */
-	let added = $state.raw<{ where: string; undo: () => Promise<void> } | null>(null);
-	$effect(() => {
-		if (hasWords({ text, body }) || !open) untrack(() => (added = null));
-	});
-	$effect(() => {
-		if (!open) untrack(() => (switched = null));
-	});
+	function onkeydown(e: KeyboardEvent) {
+		if (e.isComposing || backspaced(e)) return;
+		if ((e.ctrlKey || e.metaKey) && !e.altKey) {
+			const key = e.key.toLowerCase();
+			const does = key === 'z' ? (e.shiftKey ? 'redo' : 'undo') : key === 'y' ? 'redo' : null;
+			if (!does) return;
+			e.preventDefault();
+			add[does]();
+			return void back();
+		}
+		const n = add.offers?.items.length;
+		if (!n || e.altKey) return;
+		const does: (() => void) | undefined = {
+			ArrowDown: () => (chosen = chosen == null ? 0 : (chosen + 1) % n),
+			ArrowUp: () => (chosen = chosen == null ? n - 1 : (chosen - 1 + n) % n),
+			Tab: e.shiftKey ? undefined : () => take(chosen ?? 0),
+			Enter: chosen == null ? undefined : () => take(chosen!),
+			// they go, Add stays: a cancelled key doesn't close the window
+			Escape: () => add.hideOffers()
+		}[e.key];
+		if (!does) return;
+		e.preventDefault();
+		e.stopPropagation();
+		does();
+	}
+
+	function take(i: number) {
+		add.take(i);
+		void back();
+	}
+
+	// ---- all of it: cleared, saved ----
+	let cleared = $state.raw<{ text: string; body: string } | null>(null);
+	function clear() {
+		cleared = { text: add.text, body: add.body };
+		if (task) add.put('');
+		else add.body = '';
+		opened = null;
+		void back();
+	}
+	function undoClear() {
+		if (!cleared) return;
+		if (task) add.put(cleared.text);
+		else add.body = cleared.body;
+		cleared = null;
+		void back();
+	}
 
 	async function save() {
-		if (!space || saving || (current === 'note' && writing.adding)) return;
-		noteError = '';
-		switched = null;
-		keptWord = null;
-		void app.settings.update((s) => ({ ...s, currentSpace: space.id }));
-		if (current === 'task') {
-			if (!parse) return;
-			const targetSpace = forNote ? forNote.space : space.id;
-			const t = rulesTask(targetSpace);
-			// tidied on Add already, it keeps what was written before as its source, seen on its page
-			const before = asWritten?.text;
-			if (before != null && before !== text) t.source = before;
-			const written = text;
-			cancelTidy();
-			const where = `Added to ${space.name}${project && (forNote || !parse.projectToken) ? ` · ${project.name}` : ''}`;
-			const made = await app.tasks.add(t, forNote ? null : parse.projectToken);
-			const undo = async () => void (await app.tasks.deleteTree(made.id));
-			if (before == null) void tidyOnSave(made, written, forNote != null);
-			// a task for a note: it goes in the note, where the cursor was, and Add closes
-			if (forNote) {
-				forNote.onadded(made);
-				text = '';
-				forgetHistory();
-				onclose();
-				return;
-			}
-			text = '';
-			forgetHistory();
-			// emptying the field forgets the one before; this one comes after
-			await tick();
-			if (open) added = { where, undo };
-			else toast(where, undo);
-			return;
-		}
-		const noteBody = body;
-		if (!noteBody.trim()) return;
-		// the form empties as the note is saved (a second Ctrl Enter makes nothing), and comes back if it isn't; the
-		// draft goes only once the note is in the database, so a page closed or reloaded meanwhile finds it in Add
-		const kept = body;
-		saving = true;
-		body = '';
-		const n = await app.notes
-			.add({
-				space: space.id,
-				// a note is its text: its name is taken from it (since the phone's 0.20)
-				title: '',
-				body: noteBody,
-				pinned: false,
-				projectId: project?.id ?? null,
-				type: 'note',
-				archived: false
-			})
-			.catch(() => {
-				body = kept;
-				noteError = 'Couldn’t save. Your draft is still here. Try again.';
-				return null;
-			})
-			.finally(() => (saving = false));
-		if (!n) return;
-		onclose();
-		void goto(noteHref(n.id));
-	}
-
-	/** An &project written in the task is the one it goes in: the space's, or one made for it. */
-	const written = $derived.by(() => {
-		if (lockedLocation) return null;
-		const token = parse?.projectToken;
-		if (token == null) return null;
-		return projects.find((p) => projectSlug(p.name).toLowerCase() === token.toLowerCase())?.name ?? `&${token}`;
-	});
-
-	const canSave = $derived(
-		current === 'task' ? !!parse : body.trim() !== ''
-	);
-
-	// ---- a task's bar (CaptureScreen.kt, AddShortcuts.kt since 0.22): its project and shortcuts, each opening its
-	// choices right above the bar, writing in the task what would be typed ----
-
-	type Shortcut = 'project' | 'date' | 'priority' | 'reminder' | 'deadline' | 'duration' | 'tags' | 'person' | 'repeat';
-	/** The choices open above the bar. */
-	let opened = $state<Shortcut | null>(null);
-	$effect(() => {
-		// another kind, or Add closed or opened: they go
-		void current;
-		void open;
-		untrack(() => {
-			opened = null;
-			spaceMenu = false;
-		});
-	});
-
-	// what the task was, for Undo and Redo on its bar: each choice is a step of its own, typing a step a pause long
-	let past: string[] = [];
-	let future: string[] = [];
-	let steps = $state(0);
-	let lastTyped = 0;
-	/** The task's text as it was before the last key: kept with the step it was. */
-	let before = '';
-	function forgetHistory() {
-		past = [];
-		future = [];
-		before = text;
-		steps++;
-	}
-	/** A key typed in the task, which is now [value]: what it was is a step back, unless the last key was a moment ago. */
-	function rememberTyping(value: string) {
-		const now = Date.now();
-		if (now - lastTyped > 800 || past.length === 0) past.push(before);
-		if (past.length > 100) past.shift();
-		lastTyped = now;
-		future = [];
-		before = value;
-		steps++;
-	}
-	/** Writes [next] as the task, a step of Undo of its own, the cursor at its end. */
-	function writeTask(next: string) {
-		if (next === text) return;
-		past.push(text);
-		future = [];
-		lastTyped = 0;
-		text = next;
-		before = next;
-		steps++;
-		place('text', next.length);
-	}
-	function undo() {
-		const last = past.pop();
-		if (last == null) return;
-		future.push(text);
-		text = before = last;
-		steps++;
-		place('text', last.length);
-	}
-	function redo() {
-		const next = future.pop();
-		if (next == null) return;
-		past.push(text);
-		text = before = next;
-		steps++;
-		place('text', next.length);
-	}
-	const canUndo = $derived(steps >= 0 && past.length > 0);
-	const canRedo = $derived(steps >= 0 && future.length > 0);
-
-	// ---- Tidy (CaptureViewModel.kt and CaptureScreen.kt on the Android branch that brings it): AI reads the task,
-	// gives it its title as an action and its own reading of when, how urgent and where, and the space and project it
-	// belongs in; that becomes the task on Add, in Add's words, to change as any other. As written puts it back ----
-
-	/** The task as the rules of Add read it, in [sp]: an &project written in it wins over the one chosen, unless locked to a note. */
-	function rulesTask(sp: SpaceId) {
-		const t = parse!.toTask(forNote ? forNote.space : sp);
-		if (forNote) t.projectId = forNote.project;
-		else if (!parse!.projectToken) t.projectId = project?.id ?? null;
-		return t;
-	}
-
-	/** The service AI in the cloud runs on, and whether its key is here. */
-	const cloudAi = $derived(settingsFromRows(values).cloudAi);
-	const aiKeyReady = () => app.aiKey.load(cloudAi) != null;
-
-	/** The task being tidied, as it was written when Tidy was pressed, and the way to stop asking. */
-	let tidying = $state.raw<{ written: string; stop: AbortController } | null>(null);
-	/** The task as it was written (in its space and project) while the one on Add is what Tidy made of it. */
-	let asWritten = $state.raw<{ text: string; space: SpaceId | null; project: ProjectId | null } | null>(null);
-	/** What Tidy has to say, in Add itself (a toast would be under it): done, with As written, or why not. */
-	let tidyNote = $state.raw<{ message: string; kind: 'tidied' | 'problem'; profile?: boolean } | null>(null);
-	/** The last task tidied and what the AI made of it: pressed again after As written, it needs no AI. */
-	let lastTidied: { key: string; tidied: Tidied } | null = null;
-
-	const tidied = $derived(current === 'task' && asWritten != null);
-	const busyTidying = $derived(current === 'task' && tidying != null && tidying.written === text);
-	/** AI is in the cloud (Profile → AI): only then is Tidy on Add, as on the phone where AI is ready. */
-	const aiCloud = $derived(settingsFromRows(values).aiMode === 'Cloud');
-	const canTidy = $derived(current === 'task' && !busyTidying && (tidied || !!parse));
-
-	$effect(() => {
-		// emptied, or another kind: what was written before Tidy goes with the task
-		if (current !== 'task' || text.trim() === '') untrack(() => (asWritten = null));
-	});
-	$effect(() => {
-		// writing again, another kind or Add closed: what Tidy said goes
-		void text;
-		void current;
-		if (!open) untrack(cancelTidy);
-		untrack(() => {
-			if (tidyNote?.kind === 'problem' || (tidyNote && !asWritten)) tidyNote = null;
-		});
-	});
-
-	function cancelTidy() {
-		tidying?.stop.abort();
-		tidying = null;
-	}
-
-	/** What Tidy says when it can't: loaded when it is, as the first page needs none of it. */
-	const tidyProblems = () => import('$lib/data/ai/tidyProblems');
-
-	/** Tidy pressed: the AI's reading of the task, or, once tidied, the task back as it was written. */
-	async function tidyNow() {
-		if (current !== 'task') return;
-		if (asWritten) return putBackAsWritten();
-		if (!parse || !space || tidying) return;
-		if (!aiKeyReady()) {
-			const { tidyProblemMessage } = await tidyProblems();
-			tidyNote = { message: tidyProblemMessage('keyMissing'), kind: 'problem', profile: true };
-			return;
-		}
-		const written = text;
-		const key = `${written}\u0000${space.id}\u0000${project?.id ?? ''}\u0000${cloudAi}`;
-		if (lastTidied?.key === key) return becomeTidied(lastTidied.tidied);
-		const stop = new AbortController();
-		tidying = { written, stop };
-		tidyNote = null;
+		switched = cleared = null;
 		opened = null;
-		let result;
-		try {
-			const rules = rulesTask(space.id);
-			const token = parse.projectToken;
-			result = await (await app.tidy()).run(written, rules, token, stop.signal);
-		} catch {
-			// stopped with Cancel, or Add closed
-			return;
-		} finally {
-			if (tidying?.stop === stop) tidying = null;
+		kept = '';
+		// a note is one at a time; the next task doesn’t wait for the one before
+		if (!add.ready || (add.saving && !task)) return;
+		if (task) {
+			void add.addTask();
+			return back();
 		}
-		if (stop.signal.aborted) return;
-		if (result.kind === 'problem') {
-			const { tidyProblemMessage } = await tidyProblems();
-			if (stop.signal.aborted) return;
-			tidyNote = { message: tidyProblemMessage(result.reason), kind: 'problem', profile: result.reason === 'keyMissing' || result.reason === 'keyRejected' };
-			return;
-		}
-		lastTidied = { key, tidied: result.tidied };
-		// words changed meanwhile are the user's: the reading is for words gone
-		if (current !== 'task' || text !== written) return;
-		becomeTidied(result.tidied);
+		if (writing.adding) return;
+		const id = await add.addNote();
+		if (id == null) return toast('Couldn’t save the note. It is still here: try again');
+		add.open = false;
+		await goto(noteHref(id));
 	}
 
-	/** The AI's reading made the task on Add: its words in the field (a step of Undo), Add in its space and project. */
-	function becomeTidied(done: Tidied) {
-		if (done.disagreements.length === 0 && !done.retitled) {
-			tidyNote = { message: 'Already tidy: the AI reads it as written', kind: 'problem' };
-			return;
-		}
-		const was = { text, space: spaceId, project: projectId };
-		writeTask(done.textOnAdd(app.clock.now(), settingsFromRows(values).dayParts));
-		const moved = !lockedLocation && done.movesProject(true);
-		const to = !lockedLocation && done.disagreements.includes('Space') ? done.aiSpace : null;
-		if (to) spaceId = to;
-		if (moved) projectId = done.aiProject;
-		asWritten = was;
-		const where = [to ? done.ai.space : null, moved && done.aiProject ? done.ai.project : null].filter((x) => x != null).join(' › ');
-		tidyNote = { message: where ? `Tidied · in ${where}` : 'Tidied', kind: 'tidied' };
-	}
-
-	/** The task on Add back as it was written, in its space and project. */
-	function putBackAsWritten() {
-		const was = asWritten;
-		if (!was) return;
-		writeTask(was.text);
-		spaceId = was.space;
-		projectId = was.project;
-		asWritten = null;
-		tidyNote = null;
-	}
-
-	/**
-	 * Profile → Tidy as tasks are saved: [saved] tidied in the background once the AI has read [written]; a toast says
-	 * what it became, with Undo. A task changed meanwhile is left as it is: the change is the user's. Only the problems
-	 * the user can do something about are told.
-	 */
-	async function tidyOnSave(saved: Task, written: string, keepLocation = false) {
-		// off, or no key: Tidy isn't even loaded
-		if (!aiCloud || !settingsFromRows(values).tidyOnSave || !aiKeyReady()) return;
-		const tidy = await app.tidy();
-		const { on, aiWins } = await tidy.onSave();
-		if (!on) return;
-		const result = await tidy.run(written, saved, null);
-		if (result.kind === 'problem') {
-			const { TOLD_ON_SAVE, tidyProblemMessage } = await tidyProblems();
-			if (TOLD_ON_SAVE.includes(result.reason)) toast(`Not tidied. ${tidyProblemMessage(result.reason)}`);
-			return;
-		}
-		const done = result.tidied;
-		const tidied = done.applyTo(saved, aiWins);
-		const next = keepLocation ? { ...tidied, space: saved.space, projectId: saved.projectId } : tidied;
-		const now = async () => (await first(app.tasks.observeTasks())).find((x) => x.id === saved.id);
-		if (next === saved || JSON.stringify(await now()) !== JSON.stringify(saved)) return;
-		await app.tasks.update(next);
-		const kept = await now();
-		if (!kept) return;
-		const moved = kept.space !== saved.space && done.ai.space ? ` · in ${done.ai.space}` : '';
-		toast(`Tidied: ${kept.title}${moved}`, async () => {
-			if (JSON.stringify(await now()) === JSON.stringify(kept)) await app.tasks.update(saved);
-		});
-	}
-
-	/** A shortcut of the bar: what it is, its icon, what it shows when written. */
-	interface BarShortcut {
-		id: Shortcut;
-		label: string;
-		icon: string;
-		set: boolean;
-		value: string;
-		/** What it starts in the task while it is written: its choices follow what is typed after it. */
-		starts?: string;
-	}
-	const today = $derived(dayOfMoment(app.clock.now()));
-	const shortcuts = $derived.by((): BarShortcut[] => {
-		const p = parse;
-		const reminder = p?.reminders[0];
-		return [
-			{ id: 'date', label: 'Date', icon: 'calendar', set: p?.dateSet ?? false, value: p?.dateVal ?? '' },
-			{ id: 'priority', label: 'Priority', icon: 'flag', set: p?.prio != null, value: p?.prioVal ?? '' },
-			{ id: 'reminder', label: 'Reminder', icon: 'bell', set: reminder != null, value: reminder ? reminderLabel(reminder, today) : '', starts: ';' },
-			{ id: 'deadline', label: 'Deadline', icon: 'deadline', set: p?.deadlineSet ?? false, value: p?.deadlineVal ?? '' },
-			{ id: 'duration', label: 'Duration', icon: 'hourglass', set: p?.durationMinutes != null, value: p?.durationMinutes != null ? durationLabel(p.durationMinutes) : '', starts: '~' },
-			{ id: 'tags', label: 'Tags', icon: 'tag', set: (p?.tags.length ?? 0) > 0, value: p?.tagVal ?? '', starts: '#' },
-			{ id: 'person', label: 'Person', icon: 'person', set: p?.who != null, value: p?.whoVal ?? '', starts: '@' },
-			{ id: 'repeat', label: 'Repeat', icon: 'repeat', set: p?.recurrence != null, value: p?.recurrence ? recurrenceLabel(p.recurrence) : '' }
-		];
-	});
-
-	/**
-	 * A shortcut tapped: its choices above the bar, or closed if they were. Reminder, Duration, Tags, Person and Place
-	 * not written yet start their ; ~ # @ or "at" in the task, and the choices follow what is typed after it.
-	 */
-	function tapShortcut(s: BarShortcut) {
-		if (opened === s.id) {
-			opened = null;
-			return;
-		}
-		if (s.starts && (!s.set || s.id === 'tags')) {
-			opened = null;
-			const at = caret?.field === 'text' ? caret.at : text.length;
-			const lead = at > 0 && !/\s$/u.test(text.slice(0, at)) ? ' ' : '';
-			const next = text.slice(0, at) + lead + s.starts + text.slice(at);
-			past.push(text);
-			future = [];
-			text = before = next;
-			steps++;
-			dismissed = null;
-			place('text', at + lead.length + s.starts.length);
-			if (s.id === 'tags') void loadTags();
-			return;
-		}
-		if (s.id === 'tags') void loadTags();
-		opened = s.id;
-	}
-
-	interface Choice {
-		label: string;
-		icon: string;
-		on?: boolean;
-		/** What it writes; a day or a time to pick first, from the browser's calendar or clock. */
-		act?: () => void;
-		pick?: { kind: 'date' | 'time'; then: (value: string) => void };
-	}
-	interface Choices {
-		title: string;
-		groups: { name: string | null; items: Choice[] }[];
-		/** Takes away what is written. */
-		remove?: () => void;
-		empty?: string;
-		/** Open after a choice, to choose a time after the day. */
-		stay?: boolean;
-	}
-	/** A day picked in the calendar, as a word the task reads ("5/12", "tomorrow"). */
-	const dayWord = (iso: string) => {
-		const [y, m, d] = iso.split('-').map(Number);
-		return dateWordFor(dateOf(y, m, d), today);
-	};
-	/** "17:30" from the clock, as the task reads it. */
-	const timeWord = (hhmm: string) => hhmm.replace(/^0(\d)/u, '$1');
-	const clockWord = (minutes: number) => `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, '0')}`;
-	const REPEATS = ['every day', 'every weekday', 'every week', 'every month', 'every year'];
-
-	const choices = $derived.by((): Choices | null => {
-		const p = parse ?? parseTask(text, app.clock.now(), settingsFromRows(values).dayParts);
-		const write = (next: string) => writeTask(next);
-		switch (opened) {
-			case 'project':
-				return {
-					title: 'Project',
-					groups: [
-						{
-							name: null,
-							items: [
-								{ label: 'Loose', icon: 'inbox', on: !written && project == null, act: () => setProject(null) },
-								...projects.map((x) => ({ label: x.name, icon: projectIconName(x.icon), on: written == null && project?.id === x.id, act: () => setProject(x.id) }))
-							]
-						}
-					]
-				};
-			case 'date': {
-				const days: [string, string][] = [['Today', 'today'], ['Tomorrow', 'tomorrow'], ['This weekend', 'sat'], ['Next week', 'next week']];
-				const parts = settingsFromRows(values).dayParts;
-				return {
-					title: 'Date',
-					stay: true,
-					remove: p.dateSet ? () => write(p.withoutDate()) : undefined,
-					groups: [
-						{
-							name: 'Day',
-							items: [
-								...days.map(([label, word]) => ({ label, icon: 'calendar', on: p.dateWord === word, act: () => write(p.withDate(word)) })),
-								{ label: 'Pick a date…', icon: 'calendar', pick: { kind: 'date' as const, then: (v: string) => write(p.withDate(dayWord(v))) } }
-							]
-						},
-						{
-							name: 'Time',
-							items: [
-								...DAY_PART_ORDER.map((part) => {
-									const at = clockWord(dayPartAt(parts, part));
-									return { label: `${part} · ${at}`, icon: 'clock', on: p.time === at, act: () => write(p.withTime(at)) };
-								}),
-								{ label: 'Pick a time…', icon: 'clock', pick: { kind: 'time' as const, then: (v: string) => write(p.withTime(timeWord(v))) } }
-							]
-						}
-					]
-				};
-			}
-			case 'deadline': {
-				const days: [string, string][] = [['Today', 'today'], ['Tomorrow', 'tomorrow'], ['Friday', 'fri'], ['Next week', 'next week']];
-				return {
-					title: 'Deadline',
-					stay: true,
-					remove: p.deadlineSet ? () => write(p.withDeadline(null)) : undefined,
-					groups: [
-						{
-							name: 'By',
-							items: [
-								...days.map(([label, word]) => ({ label, icon: 'deadline', on: p.deadlineWord === word, act: () => write(p.withDeadline(word, p.deadlineAt)) })),
-								{ label: 'Pick a date…', icon: 'calendar', pick: { kind: 'date' as const, then: (v: string) => write(p.withDeadline(dayWord(v), p.deadlineAt)) } }
-							]
-						},
-						{
-							name: 'Time',
-							items: [
-								...['12:00', '18:00', '23:59'].map((t) => ({ label: t, icon: 'clock', on: p.deadlineAt === t, act: () => write(p.withDeadline(p.deadlineWord, t)) })),
-								{ label: 'Pick a time…', icon: 'clock', pick: { kind: 'time' as const, then: (v: string) => write(p.withDeadline(p.deadlineWord, timeWord(v))) } }
-							]
-						}
-					]
-				};
-			}
-			case 'priority':
-				return {
-					title: 'Priority',
-					remove: p.prio != null ? () => write(p.withPrio(null)) : undefined,
-					groups: [{ name: null, items: [1, 2, 3].map((n) => ({ label: prioLabel(n), icon: 'flag', on: p.prio === n, act: () => write(p.withPrio(n)) })) }]
-				};
-			case 'reminder':
-				return {
-					title: 'Reminder',
-					remove: p.reminders.length > 0 ? () => write(p.withReminder(null)) : undefined,
-					groups: [
-						{
-							name: null,
-							items: reminderSuggestions('', p.dateSet, timeOfMoment(app.clock.now())).map((r) => ({ label: r.label, icon: 'bell', act: () => write(p.withReminder(r.token)) }))
-						}
-					]
-				};
-			case 'duration':
-				return {
-					title: 'Duration',
-					remove: p.durationMinutes != null ? () => write(p.withDuration(null)) : undefined,
-					groups: [{ name: null, items: durationSuggestions('').map((m) => ({ label: durationLabel(m), icon: 'hourglass', on: p.durationMinutes === m, act: () => write(p.withDuration(m)) })) }]
-				};
-			case 'repeat':
-				return {
-					title: 'Repeat',
-					remove: p.recurrence ? () => write(p.withRepeat(null)) : undefined,
-					groups: [{ name: null, items: REPEATS.map((r) => ({ label: r.charAt(0).toUpperCase() + r.slice(1), icon: 'repeat', act: () => write(p.withRepeat(r)) })) }]
-				};
-			case 'person': {
-				const people = space?.people ?? [];
-				const who = p.who?.toLowerCase() ?? null;
-				return {
-					title: 'Person',
-					remove: p.who != null ? () => write(p.withPerson(null)) : undefined,
-					groups: [
-						{
-							name: null,
-							items: [
-								{ label: 'You', icon: 'person', on: who === 'me', act: () => write(p.withPerson('me')) },
-								...people.map((x) => {
-									const first = x.name.split(' ')[0];
-									return { label: x.name, icon: 'person', on: who === first.toLowerCase(), act: () => write(p.withPerson(first)) };
-								})
-							]
-						}
-					]
-				};
-			}
-			case 'tags': {
-				const has = (t: string) => p.tagsWritten.some((x) => x.toLowerCase() === t.toLowerCase());
-				const all = [...p.tagsWritten, ...knownTags].filter((t, i, a) => a.findIndex((x) => x.toLowerCase() === t.toLowerCase()) === i);
-				return {
-					title: 'Tags',
-					stay: true,
-					empty: 'None yet: type one after #',
-					groups: [{ name: null, items: all.map((t) => ({ label: `#${t}`, icon: 'tag', on: has(t), act: () => write(has(t) ? p.withoutTag(t) : p.withTag(t)) })) }]
-				};
-			}
-			default:
-				return null;
-		}
-	});
-
-	function choose(c: Choice, stay: boolean) {
-		c.act?.();
-		if (!stay) opened = null;
-	}
-
-	/** The project it goes in: an &project written in a task gives way to the one chosen. */
-	function setProject(id: ProjectId | null) {
-		if (lockedLocation) return;
-		projectId = id;
-		if (current === 'task' && parse?.projectToken != null) writeTask(parse.withProject(null));
-		opened = null;
-	}
-
-	// ---- what a task reads, in its colours as it is typed (TaskMarks.kt), drawn under the field ----
-	const painted = $derived.by((): { text: string; mark: TaskMark | null }[] => {
-		if (current !== 'task' || !parse) return [{ text, mark: null }];
-		const at: (TaskMark | null)[] = Array(text.length).fill(null);
-		// where two overlap, the later one shows
-		for (const m of parse.marks) {
-			if (lockedLocation && m.mark === 'Project') continue;
-			for (let i = m.start; i < m.end && i < at.length; i++) at[i] = m.mark;
-		}
-		const out: { text: string; mark: TaskMark | null }[] = [];
-		for (let i = 0; i < text.length; i++) {
-			const last = out[out.length - 1];
-			if (last && last.mark === at[i]) last.text += text[i];
-			else out.push({ text: text[i], mark: at[i] });
-		}
-		return out;
-	});
-
-	// ---- a note: written as on its page (since the phone's 0.20), with the same editor, bar and mechanics (NoteWriting):
-	// "@", pictures, a list's panel. A note not saved yet has no tasks of its own: no Tasks in its bar ----
-	let noteEditor = $state<NoteEditorHandle>();
-	let noteBar = $state<{ pickPictures(): void }>();
-	let noteError = $state('');
-	$effect(() => {
-		if (!open) noteError = '';
-	});
+	// ---- a note is written as on its page: the same editor, bar and mechanics (NoteWriting) ----
 	const writing = new NoteWriting({
 		app,
-		editor: () => noteEditor,
-		text: () => body,
+		editor: () => editor,
+		text: () => add.body,
 		space: () => space?.id ?? null,
-		spaceName: (id) => spaces.find((sp) => sp.id === id)?.name,
-		canInsert: () => open && current === 'note' && !saving,
-		// Add has no toasts of its own: a problem is said over its bar, and Ctrl Z takes back a table deleted
-		toast: (message, undo) => {
-			if (!undo) noteError = message;
-		}
+		canInsert: () => add.open && add.mode === 'note',
+		toast
 	});
-	$effect(() => {
-		if (!open || current !== 'note') return;
-		return writing.watchTemplates();
+	/** Where the cursor starts in a note: after what is there already. */
+	const end = $derived.by(() => {
+		void [add.open, add.mode];
+		const lines = untrack(() => add.body).split('\n');
+		return { line: lines.length - 1, column: lines.at(-1)!.length, top: 0 };
 	});
 </script>
-<Dialog {open} label="Add" {onclose} width={780} radius={14} full>
-	<!-- svelte-ignore a11y_no_noninteractive_element_interactions (Ctrl Enter saves from any field) -->
+
+<Dialog open={add.open} label="Add" onclose={() => (add.open = false)} width={820} radius={20}>
+	<!-- svelte-ignore a11y_no_noninteractive_element_interactions (its keys, wherever the cursor is in it) -->
 	<form
 		class="add"
-		class:note={current === 'note'}
 		style={spaceStyle(space)}
 		onsubmit={(e) => {
 			e.preventDefault();
 			void save();
 		}}
 		onkeydown={(e) => {
-			if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
-				e.preventDefault();
-				void save();
-			} else if ((e.ctrlKey || e.metaKey) && e.key === '/') {
-				e.preventDefault();
-				guideOpen = true;
-			} else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'j' && current === 'task' && aiCloud) {
-				e.preventDefault();
-				void tidyNow();
-			} else if (e.key === 'Escape' && (opened || spaceMenu)) {
-				// the choices go, Add stays
-				e.preventDefault();
-				e.stopPropagation();
-				opened = null;
-				spaceMenu = false;
-			}
+			if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+			if (e.key === 'Enter') void save();
+			else if (e.key === '/') guideOpen = true;
+			else return;
+			e.preventDefault();
+			e.stopPropagation();
 		}}
 	>
-		{#if phone.current}
-			<div class="brand">
-				<img src="/icons/logo.svg" alt="" width="38" height="38" />
-				<Wordmark height={27} />
-				<button type="button" class="close info" aria-label="How to write here" onclick={() => (guideOpen = true)}><Icon name="info" size={22} /></button>
-				<button type="button" class="close" aria-label="Close" onclick={onclose}><Icon name="close" size={22} /></button>
-			</div>
-		{/if}
 		<div class="top">
-			<!-- the space opens a menu of the spaces, each with its colour (CaptureScreen.kt since 0.22) -->
-			<div class="space-wrap">
+			{#if space}
 				<button
 					type="button"
 					class="space"
-					aria-label={`Space: ${space?.name ?? ''}`}
-					aria-haspopup={lockedLocation ? undefined : 'menu'}
-					aria-expanded={lockedLocation ? undefined : spaceMenu}
-					disabled={lockedLocation}
-					title={lockedLocation ? 'Space (locked to this note)' : 'Space'}
-					onclick={() => {
-						if (!lockedLocation) spaceMenu = !spaceMenu;
-					}}
+					aria-label={`Space: ${space.name}`}
+					aria-haspopup="menu"
+					aria-expanded={spaces != null}
+					title="Space (/ and its name)"
+					onclick={(e) => (spaces = spaces ? null : { anchor: e.currentTarget, keys: e.detail === 0 })}
 				>
-					<span class="dot"></span><span class="space-name">{space?.name ?? ''}</span>{#if !lockedLocation}<Icon name="unfold" size={18} />{/if}
+					<SpaceIcon {space} size={18} /><span class="name">{space.name}</span><Icon name="chevronDown" size={16} />
 				</button>
-				{#if spaceMenu && !lockedLocation}
-					<div class="space-menu" role="menu" aria-label="Spaces">
-						{#each spaces as sp (sp.id)}
-							<button type="button" role="menuitemradio" aria-checked={sp.id === space?.id} style={spaceStyle(sp)} onclick={() => chooseSpace(sp.id)}
-								><SpaceIcon space={sp} size={18} /><span class="space-item">{sp.name}</span>{#if sp.id === space?.id}<Icon name="check" size={16} />{/if}</button
-							>
-						{/each}
-					</div>
-				{/if}
-			</div>
+			{/if}
 			<div class="modes" role="radiogroup" aria-label="What to add">
 				{#each MODES as m (m.id)}
 					<button
 						type="button"
 						role="radio"
-						aria-checked={current === m.id}
-						aria-label={m.label}
-						disabled={lockedLocation && m.id !== 'task'}
+						aria-checked={add.mode === m.id}
 						title={`${m.label} (type “${MODE_WORDS[m.id]}” and a space)`}
 						onclick={() => {
-							if (lockedLocation && m.id !== 'task') return;
 							switched = null;
-							noteStart = null;
-							current = m.id;
-						}}
+							add.mode = m.id;
+							void back();
+						}}><Icon name={m.icon} size={18} />{m.label}</button
 					>
-						<Icon name={m.icon} size={18} /><span class="mode-name">{m.label}</span>
-					</button>
 				{/each}
 			</div>
-			{#if !phone.current}
-				<button type="button" class="info" aria-label="How to write here" title="How to write here (Ctrl /)" aria-keyshortcuts="Control+/" onclick={() => (guideOpen = true)}
-					><Icon name="info" size={20} /></button
-				>
-				<button type="button" class="info" aria-label="Close" title="Close (Esc)" onclick={onclose}><Icon name="close" size={20} /></button>
-			{/if}
+			<button type="button" class="round" aria-label="How to write here" title="How to write here (Ctrl /)" aria-keyshortcuts="Control+/" onclick={() => (guideOpen = true)}
+				><Icon name="info" size={20} /></button
+			>
+			<button type="button" class="round" aria-label="Close" title="Close (Esc)" onclick={() => (add.open = false)}><Icon name="close" size={20} /></button>
 		</div>
 
 		<div class="body">
-			{#if current === 'task'}
-				<!-- what is read in the task, in its colours, drawn under what is typed (TaskMarks.kt): no Preview needed -->
+			{#if task}
 				<div class="task-field">
-					<div class="paint big" aria-hidden="true">
-						{#each painted as seg, i (i)}{#if seg.mark}<span class="mk" data-mark={seg.mark}>{seg.text}</span>{:else}{seg.text}{/if}{/each}{' '}
-					</div>
-					<!-- svelte-ignore a11y_autofocus -->
-					<textarea
-						class="big"
-						rows="1"
-						bind:this={taskField}
-						bind:value={text}
-						use:grow={text}
+					<LineField
+						bind:el={field}
+						value={add.text}
+						marks={add.line.marks}
+						label="Task"
+						hint="Call the notary tomorrow at 5pm !!! #paperwork"
+						size={18}
+						maxRows={6}
 						autofocus
-						aria-label="Task"
-						enterkeyhint="send"
-						spellcheck="false"
-						placeholder={phone.current ? 'What needs doing?' : 'Call the notary tomorrow at 5pm !!! #docs &paperwork'}
-						autocomplete="off"
-						{...field('text')}
-						onkeydown={(e) => {
-							if (commandKey(e)) return;
-							if (e.key === 'Enter' && !e.isComposing && !e.ctrlKey && !e.metaKey) {
-								e.preventDefault();
-								void save();
-							}
+						onwrite={(t) => {
+							cleared = null;
+							add.write(t);
 						}}
-					></textarea>
+						ontyped={onTyped}
+						oncaret={(at) => (add.caret = at)}
+						onenter={() => void save()}
+						{onkeydown}
+					/>
 				</div>
 			{:else}
-				<!-- a note is its text, written in the editor of its page (since the phone's 0.20), Live -->
-				<!-- Backspace right after "nn " gives the letters back to the task -->
-				<div
-					class="note-text"
-					data-scroller
-					onkeydowncapture={(e) => {
-						if (!switched) return;
-						if (e.key === 'Backspace' && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey) {
-							e.preventDefault();
-							e.stopPropagation();
-							undoSwitch();
-						} else if (!['Shift', 'Control', 'Meta', 'Alt', 'CapsLock'].includes(e.key)) switched = null;
-					}}
-				>
+				<div class="note-text" data-scroller role="presentation" onkeydowncapture={(e) => void backspaced(e)}>
 					<NoteEditor
-						bind:this={noteEditor}
-						text={body}
-						start={noteStart}
-						onchange={onNoteChange}
-						placeholder="Start writing…"
+						bind:this={editor}
+						text={add.body}
+						start={end}
+						onchange={(t) => {
+							cleared = null;
+							onNoteTyped(t);
+						}}
+						placeholder="Write freely"
 						oncursor={writing.onCursor}
 						onformat={(f) => (writing.formatting = f)}
 						onpictures={writing.addPictures}
 						live={writing.live}
-						slash={() => writing.slash(() => noteBar?.pickPictures())}
+						slash={() => writing.slash(() => bar?.pickPictures())}
 					/>
 				</div>
 			{/if}
 		</div>
 
-		<!-- above the bar: a shortcut's choices, or what can follow what is typed -->
-		{#if choices}
-			{@render choicesRow(choices)}
-		{:else if suggestions && caret}
-			{@render suggestionRow(suggestions)}
-		{:else if current === 'note' && writing.shortcuts}
-			<div class="at"><NoteShortcuts {writing} /></div>
-		{/if}
-
-		<div class="status">
-			{#if current !== 'task' && noteError}
-				<span class="added problem" role="alert">{noteError}</span>
-			{:else if current === 'task' && busyTidying}
-				<span class="added tidying" role="status"
-					><span class="thinking" aria-hidden="true"><Mascot size={30} /></span>Tidying…<span class="where">In the cloud, with your key</span></span
-				>
-				<button type="button" class="ghost" onclick={cancelTidy}><Icon name="close" size={16} />Cancel</button>
-			{:else if current === 'task' && tidyNote}
-				<span class="added" class:problem={tidyNote.kind === 'problem'} role="status"
-					><Icon name={tidyNote.kind === 'tidied' ? 'sparkle' : 'info'} size={18} /><span class="note-text-line">{tidyNote.message}</span></span
-				>
-				{#if tidyNote.kind === 'tidied' && asWritten}
-					<button type="button" class="ghost" onclick={putBackAsWritten}><Icon name="undo" size={16} />As written</button>
-				{:else if tidyNote.profile}
-					<button
-						type="button"
-						class="ghost"
-						onclick={() => {
-							onclose();
-							void goto('/profile#tidy');
-						}}><Icon name="sparkle" size={16} />Profile</button
-					>
-				{/if}
-			{:else if switched}
-				<span class="added" role="status"><Icon name={MODES.find((m) => m.id === current)?.icon ?? 'check'} size={18} />Now a {current}</span>
-				<button type="button" class="ghost" onclick={undoSwitch}><Icon name="undo" size={16} />Undo</button>
-			{:else if added}
-				<span class="added" role="status"><Icon name="check" size={18} />{added.where}</span>
-				<button
-					type="button"
-					class="ghost"
-					onclick={() => {
-						void added?.undo();
-						added = null;
-					}}><Icon name="undo" size={16} />Undo</button
-				>
-			{:else}
-				<span class="hint">{current === 'task' ? 'Enter adds it' : 'Ctrl Enter saves'}</span>
-			{/if}
-			{#if hasWords({ text, body })}<button type="button" class="ghost" onclick={clear}><Icon name="trash" size={16} />Clear</button>
-			{:else if cleared}<button type="button" class="ghost" onclick={undoClear}><Icon name="undo" size={16} />Undo clear</button>{/if}
-		</div>
-
-		<!-- one bar, with the project and what fits what is written, and the send button beside it -->
-		<div class="barrow">
-			<div class="bar" role="toolbar" aria-label={current === 'task' ? 'Task shortcuts' : 'Note'}>
-				{#if projects.length > 0 || written || lockedLocation}
-					<button
-						type="button"
-						class="tool project"
-						class:set={project != null || written != null}
-						class:open={opened === 'project'}
-						aria-label={`Project: ${written ?? project?.name ?? 'Loose'}`}
-						aria-expanded={lockedLocation ? undefined : opened === 'project'}
-						disabled={lockedLocation}
-						title={lockedLocation ? 'Project (locked to this note)' : 'Project'}
-						onmousedown={(e) => e.preventDefault()}
-						onclick={() => {
-							if (!lockedLocation) opened = opened === 'project' ? null : 'project';
-						}}
-						><Icon name={project ? projectIconName(project.icon) : written ? 'folder' : 'inbox'} size={18} /><span class="value">{written ?? project?.name ?? 'Loose'}</span></button
-					>
-				{/if}
-				{#if current === 'task'}
-					{#each shortcuts as sc (sc.id)}
-						<button
-							type="button"
-							class="tool"
-							class:set={sc.set}
-							class:open={opened === sc.id}
-							aria-label={`${sc.label}: ${sc.set ? sc.value : 'None'}`}
-							aria-expanded={opened === sc.id}
-							title={sc.set ? `${sc.label}: ${sc.value}` : sc.label}
-							onmousedown={(e) => e.preventDefault()}
-							onclick={() => tapShortcut(sc)}><Icon name={sc.icon} size={18} /></button
-						>
-					{/each}
-					<span class="gap"></span>
-					<button type="button" class="tool" aria-label="Undo" title="Undo" disabled={!canUndo} onmousedown={(e) => e.preventDefault()} onclick={undo}><Icon name="undo" size={18} /></button>
-					<button type="button" class="tool" aria-label="Redo" title="Redo" disabled={!canRedo} onmousedown={(e) => e.preventDefault()} onclick={redo}><Icon name="redo" size={18} /></button>
-				{:else if current === 'note'}
-					<div class="format">{#await formatBar() then { default: FormatBar }}<FormatBar bind:this={noteBar} state={writing.formatting} busy={writing.adding} oncommand={(c) => noteEditor?.format(c)} onpictures={writing.addPictures} />{/await}</div>
-				{/if}
+		<!-- over the bar: a button's choices, or what the word being typed may be -->
+		{#if opened === 'Project'}
+			<div class="choices" role="group" aria-label="Project">
+				<button type="button" class="choice" aria-pressed={project == null} onclick={() => chooseProject(null)}>None</button>
+				{#each tags as t (t.key)}
+					<button type="button" class="choice" aria-pressed={project != null && tagKey(project) === t.key} onclick={() => chooseProject(t.slug)}>#{t.slug}</button>
+				{/each}
 			</div>
-			{#if current === 'task' && aiCloud}
-				<!-- Tidy: with AI in the cloud, by the send button; lit once the task is what it made of it, then As written -->
-				<button
-					type="button"
-					class="tidy"
-					class:on={tidied || busyTidying}
-					disabled={!canTidy}
-					aria-pressed={tidied}
-					aria-label={tidied ? 'As written' : 'Tidy'}
-					aria-keyshortcuts="Control+J"
-					title={tidied ? 'As written: the task back as you wrote it (Ctrl J)' : 'Tidy: AI puts the task in order and in its place (Ctrl J)'}
-					onmousedown={(e) => e.preventDefault()}
-					onclick={() => void tidyNow()}
-					><Icon name={tidied ? 'undo' : 'sparkle'} size={20} />{#if !phone.current}<span>{tidied ? 'As written' : 'Tidy'}</span>{/if}</button
-				>
-			{/if}
-			<button type="submit" class="send" disabled={!canSave || saving || (current === 'note' && writing.adding)} aria-label={current === 'task' ? 'Add task' : 'Save'} title={current === 'task' ? 'Add task (Enter)' : 'Save (Ctrl Enter)'}>
-				<Icon name="send" size={22} />{#if !phone.current}<span>{current === 'task' ? 'Add task' : 'Save'}</span>{/if}
-			</button>
-		</div>
-	</form>
-</Dialog>
-
-<AddGuide open={guideOpen} {space} {spaces} onclose={() => (guideOpen = false)} />
-
-<NoteWritingPanels {writing} />
-
-{#snippet suggestionRow(list: Suggestions)}
-	<div class="suggest" role="listbox" aria-label={{ space: 'Spaces', project: 'Projects', person: 'People', reminder: 'Reminders', duration: 'Durations', tag: 'Tags' }[list.kind]}>
-		{#each list.items as item, i (item.key)}
-			<button
-				type="button"
-				role="option"
-				tabindex="-1"
-				aria-selected={i === chosen}
-				style={item.space ? spaceStyle(item.space) : undefined}
-				onmousedown={(e) => e.preventDefault()}
-				onclick={() => pick(i)}
-				onmouseenter={() => (chosen = i)}
-			>
-				{#if item.space}<SpaceIcon space={item.space} size={16} />{:else}<Icon
-						name={{ project: 'folder', person: 'person', reminder: 'bell', duration: 'hourglass', tag: 'tag', space: 'folder' }[list.kind]}
-						size={15}
-					/>{/if}{item.label}
-			</button>
-		{/each}
-		<span class="keys"><span class="kbd">Tab</span>{list.kind === 'space' ? 'moves it there' : 'writes it'}</span>
-	</div>
-{/snippet}
-
-{#snippet choicesRow(c: Choices)}
-	<div class="choices" role="group" aria-label={c.title}>
-		<div class="choices-head">
-			<span class="choices-title">{c.title}</span>
-			{#if c.remove}
-				<button
-					type="button"
-					class="remove"
-					onmousedown={(e) => e.preventDefault()}
-					onclick={() => {
-						c.remove?.();
-						opened = null;
-					}}><Icon name="trash" size={15} />Remove</button
-				>
-			{/if}
-			<button type="button" class="remove" aria-label="Close the choices" onmousedown={(e) => e.preventDefault()} onclick={() => (opened = null)}><Icon name="close" size={15} /></button>
-		</div>
-		{#each c.groups as g, gi (gi)}
-			<div class="choice-group">
-				{#if g.name}<span class="group-name">{g.name}</span>{/if}
-				{#each g.items as item (item.label)}
-					{#if item.pick}
-						{@const pick = item.pick}
-						<label class="choice"
-							><Icon name={item.icon} size={15} />{item.label}<input
+		{:else if part}
+			<div class="choices" role="group" aria-label={part.label}>
+				{#each part.choices() as c (c.label)}
+					{#if c.pick}
+						{@const pick = c.pick}
+						<!-- the browser's own calendar or clock, over the words that ask for it -->
+						<label class="choice" class:on={c.on}
+							>{c.label}<input
 								type={pick.kind}
-								tabindex="-1"
+								aria-label={`${part.label}: ${c.label}`}
+								value={pick.kind === 'date' ? (pick.value == null ? '' : isoDate(pick.value)) : pick.value == null ? '' : isoTime(pick.value)}
 								onclick={(e) => {
 									try {
 										e.currentTarget.showPicker();
@@ -1446,219 +367,214 @@
 										// the browser opens its own
 									}
 								}}
-								onchange={(e) => {
-									if (e.currentTarget.value) pick.then(e.currentTarget.value);
-								}}
+								onchange={(e) => pickedIn(c, e.currentTarget.value)}
 							/></label
 						>
 					{:else}
-						<button type="button" class="choice" class:on={item.on} aria-pressed={item.on ?? false} onmousedown={(e) => e.preventDefault()} onclick={() => choose(item, c.stay ?? false)}
-							><Icon name={item.icon} size={15} />{item.label}</button
-						>
+						<button type="button" class="choice" aria-pressed={c.on} onclick={() => put(c.text!())}>{c.label}</button>
 					{/if}
 				{/each}
+				{#if part.said != null}<button type="button" class="choice quiet" onclick={() => put(part.without())}><Icon name="close" size={14} />None</button>{/if}
 			</div>
-		{:else}{/each}
-		{#if c.empty && c.groups.every((g) => g.items.length === 0)}<span class="empty">{c.empty}</span>{/if}
-	</div>
-{/snippet}
+		{:else if task && add.offers}
+			<div class="choices" role="listbox" aria-label="What it may be">
+				{#each add.offers.items as o, i (o.key)}
+					{@const of = vm.pool.space(o.space)}
+					<button
+						type="button"
+						role="option"
+						tabindex="-1"
+						class="choice"
+						class:tinted={of}
+						aria-selected={i === chosen}
+						style={of ? spaceStyle(of) : undefined}
+						onpointerdown={(e) => e.preventDefault()}
+						onclick={() => take(i)}
+						>{#if of && o.insert == null}<SpaceIcon space={of} size={16} />{/if}{o.label}</button
+					>
+				{/each}
+				<span class="hint"><span class="kbd">Tab</span> {add.offers.kind === 'space' ? 'moves it there' : 'writes it'}</span>
+			</div>
+		{:else if !task && writing.shortcuts}
+			<div class="choices"><NoteShortcuts {writing} /></div>
+		{/if}
+
+		<div class="status">
+			{#if switched}
+				<span class="hint" role="status">Now a {add.mode}</span>
+				<button type="button" class="ghost" onclick={undoSwitch}><Icon name="undo" size={16} />Undo</button>
+			{:else}
+				<span class="hint"
+					>{task ? 'Enter adds it' : 'Ctrl Enter saves it'}{#if task && add.target?.fresh && project}<span role="status">, in a new project <b>#{project}</b></span>{/if}</span
+				>
+				{#if add.writing}<button type="button" class="ghost" onclick={clear}><Icon name="trash" size={16} />Clear</button>
+				{:else if cleared}<button type="button" class="ghost" onclick={undoClear}><Icon name="undo" size={16} />Undo clear</button>{/if}
+			{/if}
+		</div>
+
+		<div class="barrow">
+			<div class="bar" role="toolbar" aria-label={task ? 'All a task can have' : 'Note'}>
+				{#if tags.length > 0 || project != null}
+					<button
+						type="button"
+						class="tool"
+						class:set={project != null}
+						class:open={opened === 'Project'}
+						aria-label={`Project: ${project == null ? 'none' : `#${project}`}`}
+						aria-expanded={opened === 'Project'}
+						title={project == null ? 'Project (#)' : `Project: #${project}`}
+						onpointerdown={(e) => e.preventDefault()}
+						onclick={() => (opened = opened === 'Project' ? null : 'Project')}><Icon name="folder" size={18} />{#if project != null}<span class="value">#{project}</span>{/if}</button
+					>
+				{/if}
+				{#if task}
+					{#each parts as p (p.label)}
+						<button
+							type="button"
+							class="tool"
+							class:set={p.said != null}
+							class:open={opened === p.label}
+							aria-label={`${p.label}: ${p.said ?? 'none'}`}
+							aria-expanded={opened === p.label}
+							title={p.said == null ? p.label : `${p.label}: ${p.said}`}
+							onpointerdown={(e) => e.preventDefault()}
+							onclick={() => (opened = opened === p.label ? null : p.label)}><Icon name={p.icon} size={18} />{#if p.said != null}<span class="value">{p.short ?? p.said}</span>{/if}</button
+						>
+					{/each}
+					<span class="gap"></span>
+					<button type="button" class="tool" aria-label="Undo" title="Undo (Ctrl Z)" disabled={!add.canUndo} onpointerdown={(e) => e.preventDefault()} onclick={() => (add.undo(), back())}><Icon name="undo" size={18} /></button>
+					<button type="button" class="tool" aria-label="Redo" title="Redo (Ctrl Y)" disabled={!add.canRedo} onpointerdown={(e) => e.preventDefault()} onclick={() => (add.redo(), back())}><Icon name="redo" size={18} /></button>
+				{:else}
+					<div class="format"><FormatBar bind:this={bar} state={writing.formatting} busy={writing.adding} oncommand={(c) => editor?.format(c)} onpictures={writing.addPictures} /></div>
+				{/if}
+			</div>
+			<button type="submit" class="send" disabled={!add.ready || writing.adding} title={task ? 'Add task (Enter)' : 'Save (Ctrl Enter)'}><Icon name="arrowUp" size={21} strokeWidth={2.2} />{task ? 'Add task' : 'Save note'}</button>
+		</div>
+	</form>
+	{#if spaces}
+		<SmallMenu
+			anchor={spaces.anchor}
+			label="Space"
+			keys={spaces.keys}
+			choices={vm.pool.spaces.map((s) => ({
+				label: s.name,
+				space: s,
+				on: s.id === space?.id,
+				onpick: () => {
+					add.picked = s.id;
+					spaces = null;
+					void back();
+				}
+			}))}
+			onclose={() => (spaces = null)}
+		/>
+	{/if}
+</Dialog>
+
+<AddGuide
+	open={guideOpen}
+	{space}
+	onclose={() => {
+		guideOpen = false;
+		void back();
+	}}
+/>
+<NoteWritingPanels {writing} />
 
 <style>
 	.add {
 		display: flex;
 		flex-direction: column;
 	}
-	/* the header on the page's grey (Space.header); the chosen kind and the space's dot in its colour */
 	.top {
+		padding: 16px 20px;
 		background: var(--backdrop);
-		color: var(--text);
-		padding: 18px 20px;
 		display: flex;
-		flex-wrap: wrap;
-		gap: 10px;
 		align-items: center;
-		transition: background-color 0.25s ease;
+		gap: 10px;
 	}
-	.modes {
-		margin-left: auto;
-		display: flex;
-		background: var(--neutral-container);
-		border-radius: 10px;
-		padding: 3px;
-		gap: 2px;
-	}
-	.modes button {
+	.space,
+	.round {
+		height: 42px;
 		border: 0;
-		background: transparent;
+		border-radius: 10px;
+		background: var(--neutral-container);
 		color: var(--text);
-		height: 36px;
-		padding: 0 14px;
-		border-radius: 7px;
 		display: flex;
 		align-items: center;
 		justify-content: center;
-		gap: 7px;
+		flex: none;
+	}
+	.space {
+		max-width: 260px;
+		padding: 0 12px 0 14px;
+		gap: 10px;
+		font-size: 15px;
+		font-weight: 600;
+		flex: 0 1 auto;
+		min-width: 0;
+	}
+	.round {
+		width: 42px;
+	}
+	.space:hover,
+	.round:hover {
+		background: var(--handle);
+	}
+	.name {
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	.modes {
+		margin-left: auto;
+		padding: 3px;
+		border-radius: 10px;
+		background: var(--neutral-container);
+		display: flex;
+		gap: 2px;
+	}
+	.modes button {
+		height: 36px;
+		padding: 0 14px 0 12px;
+		border: 0;
+		border-radius: 7px;
+		background: none;
+		color: var(--text);
+		font-size: 15px;
 		font-weight: 500;
+		display: flex;
+		align-items: center;
+		gap: 7px;
 	}
 	.modes button[aria-checked='true'] {
 		background: var(--main);
 		color: #fff;
 	}
-	.space-wrap {
-		position: relative;
-		min-width: 0;
-	}
-	.space {
-		height: 42px;
-		max-width: 200px;
-		padding: 0 12px 0 16px;
-		border: 0;
-		border-radius: 10px;
-		background: var(--neutral-container);
-		color: var(--text);
-		display: flex;
-		align-items: center;
-		gap: 9px;
-		font-size: 15px;
-		font-weight: 500;
-		cursor: pointer;
-	}
-	.space:focus-visible {
-		outline: 2px solid #fff;
-		outline-offset: 1px;
-	}
-	.space-name {
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
-	}
-	/* the spaces, each in its colour, the one Add is in ticked */
-	.space-menu {
-		position: absolute;
-		top: 48px;
-		left: 0;
-		z-index: 20;
-		min-width: 220px;
-		max-height: 340px;
-		overflow-y: auto;
-		background: var(--elevated);
-		color: var(--text);
-		border-radius: 12px;
-		box-shadow: 0 12px 36px rgba(0, 0, 0, 0.3);
-		padding: 8px;
-		display: flex;
-		flex-direction: column;
-	}
-	.space-menu button {
-		display: flex;
-		align-items: center;
-		gap: 12px;
-		border: 0;
-		background: none;
-		color: var(--text);
-		padding: 10px 12px;
-		border-radius: 8px;
-		text-align: left;
-		font-size: 15px;
-	}
-	.space-menu button:hover,
-	.space-menu button[aria-checked='true'] {
-		background: var(--tint);
-		color: var(--ink);
-	}
-	.space-item {
-		flex: 1;
-	}
-	.dot {
-		width: 8px;
-		height: 8px;
-		border-radius: 50%;
-		background: var(--main);
-		flex: none;
-	}
 	.body {
 		padding: 20px 24px 8px;
-		display: flex;
-		flex-direction: column;
-		gap: 12px;
 	}
-	.body input,
-	.body textarea {
-		border: 0;
-		outline: none;
+	.task-field,
+	.note-text {
+		border-radius: 12px;
 		background: var(--chip);
-		border-radius: 10px;
+	}
+	.task-field {
 		padding: 14px 16px;
-		color: var(--text);
 	}
-	.big {
-		font-size: 18px;
-		line-height: 1.4;
-		resize: none;
-		overflow: hidden;
-	}
-	.body input:focus,
-	.body textarea:focus {
+	.task-field:focus-within,
+	.note-text:focus-within {
 		box-shadow: inset 0 0 0 2px var(--main);
 	}
-	/* the task over its colours: the field's words transparent, the same words coloured under them */
-	.task-field {
-		display: grid;
-		border-radius: 10px;
-		background: var(--chip);
-	}
-	.task-field > * {
-		grid-area: 1 / 1;
-		min-width: 0;
-		margin: 0;
-		font-family: inherit;
-		font-weight: inherit;
-		letter-spacing: inherit;
-		word-break: normal;
-		overflow-wrap: anywhere;
-		white-space: pre-wrap;
-	}
-	.body .task-field textarea {
-		background: transparent;
-		color: transparent;
-		caret-color: var(--text);
-	}
-	.body .task-field textarea::selection {
-		background: color-mix(in srgb, var(--main) 30%, transparent);
-	}
-	.paint {
-		padding: 14px 16px;
-		color: var(--text);
-		pointer-events: none;
-	}
-	/* each thing read in its colour, mixed with the text's so it reads on any ground, on a faint one of its own */
-	.mk {
-		color: color-mix(in srgb, var(--hue) 62%, currentColor);
-		background: color-mix(in srgb, var(--hue) 18%, transparent);
-		border-radius: 4px;
-	}
-	.mk[data-mark='Day'] { --hue: #3b82f6; }
-	.mk[data-mark='Time'] { --hue: #0ea5e9; }
-	.mk[data-mark='Priority'] { --hue: #ef4444; }
-	.mk[data-mark='Tag'] { --hue: #8b5cf6; }
-	.mk[data-mark='Project'] { --hue: #f59e0b; }
-	.mk[data-mark='Person'] { --hue: #10b981; }
-	.mk[data-mark='Duration'] { --hue: #14b8a6; }
-	.mk[data-mark='Deadline'] { --hue: #f97316; }
-	.mk[data-mark='Reminder'] { --hue: #ec4899; }
-	.mk[data-mark='Repeat'] { --hue: #6366f1; }
-	/* a note's editor, as on its page, on the field's grey */
+	/* a note's editor, as on its page, on the field's ground */
 	.note-text {
 		--ground: var(--chip);
-		/* Reserve the space up front so diagrams loading in the draft never move Save under the pointer. */
+		--md-size: 17px;
 		height: clamp(240px, 44dvh, 480px);
 		overflow-y: auto;
-		background: var(--chip);
-		border-radius: 10px;
 		padding: 12px 18px;
 		display: flex;
 		flex-direction: column;
-		--md-size: 17px;
 		scrollbar-width: thin;
 	}
 	.note-text :global(.cm-content) {
@@ -1666,203 +582,114 @@
 		padding-bottom: 120px;
 		min-height: 200px;
 	}
-	/* above the bar: what can follow what is typed; the one Tab takes is filled */
-	/* the choices after "@" in a note, as on its page (NoteShortcuts) */
-	.at {
-		margin: 0 24px;
-		display: grid;
-		justify-items: start;
-		min-width: 0;
-	}
-	.suggest,
 	.choices {
-		margin: 0 24px;
+		margin: 4px 24px 0;
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
 		gap: 6px;
-		min-height: 28px;
 	}
-	.suggest button,
 	.choice {
 		position: relative;
+		height: 34px;
+		padding: 0 13px;
+		border: 1px solid var(--handle);
+		border-radius: 9px;
+		background: var(--elevated);
+		color: var(--text);
+		font-size: 14px;
+		font-weight: 500;
 		display: flex;
 		align-items: center;
 		gap: 7px;
-		border: 1px solid var(--line);
-		background: var(--surface);
-		color: var(--text);
-		border-radius: 8px;
-		height: 32px;
-		padding: 0 13px 0 9px;
-		font-size: 14px;
-		font-weight: 500;
-		animation: offer 0.16s ease-out both;
-		cursor: pointer;
 	}
-	/* a space is chosen in its own colour, its shape white on it */
-	.suggest button[aria-selected='true'],
+	.choice:hover,
+	.choice:focus-within {
+		border-color: var(--main);
+	}
+	.choice.tinted {
+		color: var(--ink);
+	}
+	.choice[aria-pressed='true'],
+	.choice[aria-selected='true'],
 	.choice.on {
 		background: var(--main);
 		border-color: var(--main);
 		color: #fff;
 	}
-	.suggest button[aria-selected='true'] :global(.shape) {
+	.choice[aria-selected='true'] :global(.shape) {
 		fill: #fff;
 	}
-	@keyframes offer {
-		from {
-			opacity: 0;
-			transform: translateY(-3px);
-		}
-	}
-	.suggest .keys {
-		display: flex;
-		align-items: center;
-		gap: 6px;
-		margin-left: 4px;
-		font-size: 13px;
-		color: var(--faint);
-	}
-	/* a shortcut's choices: its name, its groups, Remove */
-	.choices {
-		flex-direction: column;
-		align-items: stretch;
-		gap: 8px;
-		padding: 12px 14px;
-		border-radius: 10px;
-		background: var(--chip);
-	}
-	.choices-head {
-		display: flex;
-		align-items: center;
-		gap: 8px;
-	}
-	.choices-title {
-		flex: 1;
-		font-weight: 600;
-		font-size: 14px;
-	}
-	.remove {
-		display: flex;
-		align-items: center;
-		gap: 6px;
-		border: 0;
-		background: none;
-		color: var(--muted);
-		font-size: 13px;
-		height: 28px;
-		padding: 0 8px;
-		border-radius: 7px;
-	}
-	.remove:hover {
-		background: var(--surface);
-		color: var(--text);
-	}
-	.choice-group {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: 6px;
-	}
-	.group-name {
-		width: 56px;
-		font-size: 12.5px;
+	.quiet {
 		color: var(--muted);
 	}
-	/* the browser's calendar or clock, opened by the choice it is in */
 	.choice input {
 		position: absolute;
 		inset: 0;
-		opacity: 0;
 		width: 100%;
 		height: 100%;
-		border: 0;
 		padding: 0;
+		border: 0;
+		opacity: 0;
 		cursor: pointer;
 	}
-	.empty {
-		font-size: 13.5px;
-		color: var(--muted);
-	}
-	/* how to write here, and Close: beside the kinds */
-	.top .info {
-		flex: none;
-		width: 42px;
-		height: 42px;
-		border: 0;
-		border-radius: 10px;
-		background: var(--neutral-container);
-		color: var(--text);
-		display: flex;
-		align-items: center;
-		justify-content: center;
-	}
 	.status {
+		min-height: 34px;
+		padding: 8px 24px 0;
 		display: flex;
 		align-items: center;
 		gap: 8px;
-		min-height: 32px;
-		padding: 6px 24px 0;
 	}
-	.hint,
-	.added {
-		margin-right: auto;
+	.hint {
 		color: var(--faint);
-		font-size: 13px;
+		font-size: 13.5px;
 	}
-	.added {
-		display: flex;
-		align-items: center;
-		gap: 6px;
+	.hint b {
 		color: var(--ink);
-		font-weight: 500;
+		font-weight: 600;
 	}
-	.status .ghost {
-		display: flex;
-		align-items: center;
-		gap: 6px;
+	.status .hint {
+		margin-right: auto;
+	}
+	.ghost {
 		height: 32px;
 		padding: 0 12px;
 		border: 0;
 		border-radius: 8px;
 		background: var(--chip);
+		color: var(--text);
 		font-size: 13.5px;
 		font-weight: 500;
+		display: flex;
+		align-items: center;
+		gap: 6px;
 	}
-	/* the bar, and the send button on its level, always in reach */
+	.ghost:hover {
+		background: var(--neutral-container);
+	}
+	/* the bar, and the button that adds on its level, always in reach */
 	.barrow {
+		padding: 10px 24px 22px;
 		display: flex;
 		align-items: center;
 		gap: 10px;
-		padding: 10px 24px 22px;
 	}
 	.bar {
 		flex: 1;
 		min-width: 0;
+		padding: 4px;
+		border-radius: 12px;
+		background: var(--chip);
 		display: flex;
 		align-items: center;
-		gap: 4px;
-		padding: 4px;
-		border-radius: 10px;
-		background: var(--chip);
-		overflow-x: auto;
-		scrollbar-width: thin;
+		gap: 3px;
 	}
-	.add.note .bar {
-		overflow: visible;
-	}
-	.bar .gap {
+	.gap {
 		flex: 1;
 	}
 	.tool {
-		flex: none;
-		display: flex;
-		align-items: center;
-		gap: 6px;
 		height: 38px;
-		min-width: 38px;
-		justify-content: center;
+		min-width: 36px;
 		padding: 0 9px;
 		border: 0;
 		border-radius: 8px;
@@ -1871,24 +698,21 @@
 		font-size: 13.5px;
 		font-weight: 500;
 		white-space: nowrap;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		gap: 6px;
+		flex: none;
 	}
 	.tool:not(.set):hover:not(:disabled) {
-		background: var(--surface);
+		background: var(--neutral-container);
 	}
 	.tool:disabled {
 		opacity: 0.35;
 	}
-	.tool.project:disabled,
-	.space:disabled {
-		opacity: 0.9;
-		cursor: default;
-	}
-	.modes button:disabled {
-		opacity: 0.4;
-		cursor: default;
-	}
-	/* written: lit in the space's colour; its choices open: ringed */
+	/* said by the words: in the space's colour, with what they say as long as there is room */
 	.tool.set {
+		flex: 0 1 auto;
 		background: var(--tint);
 		color: var(--ink);
 	}
@@ -1896,7 +720,6 @@
 		box-shadow: inset 0 0 0 2px var(--main);
 	}
 	.value {
-		max-width: 160px;
 		overflow: hidden;
 		text-overflow: ellipsis;
 	}
@@ -1909,271 +732,20 @@
 		box-shadow: none;
 	}
 	.send {
-		flex: none;
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		gap: 8px;
 		height: 46px;
-		padding: 0 20px 0 16px;
+		padding: 0 20px 0 15px;
 		border: 0;
-		border-radius: 10px;
+		border-radius: 12px;
 		background: var(--main);
 		color: #fff;
-		font-weight: 500;
 		font-size: 15px;
+		font-weight: 600;
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		flex: none;
 	}
 	.send:disabled {
 		opacity: 0.45;
-	}
-	/* Tidy, by the send button: the space's tint, lit in its colour while it works and once the task is tidied */
-	.tidy {
-		flex: none;
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		gap: 7px;
-		height: 46px;
-		padding: 0 18px 0 14px;
-		border: 0;
-		border-radius: 10px;
-		background: var(--tint);
-		color: var(--ink);
-		font-weight: 500;
-		font-size: 15px;
-	}
-	.tidy:hover:not(:disabled) {
-		box-shadow: inset 0 0 0 2px var(--main);
-	}
-	.tidy.on {
-		box-shadow: inset 0 0 0 2px var(--main);
-	}
-	.tidy:disabled {
-		opacity: 0.45;
-	}
-	.added.problem {
-		color: var(--text);
-		font-weight: 400;
-	}
-	.note-text-line {
-		min-width: 0;
-	}
-	.tidying .where {
-		color: var(--faint);
-		font-weight: 400;
-		margin-left: 4px;
-	}
-	.thinking {
-		display: flex;
-		width: 30px;
-		height: 30px;
-		margin: -4px 0;
-		color: var(--main);
-		--main: var(--ink);
-	}
-	/* a page of its own, as Add is on Android (CaptureScreen.kt) */
-	@media (max-width: 860px) {
-		.add {
-			--fill: var(--neutral-container);
-			--on: var(--text);
-			--on-faint: var(--faint);
-			--strong: var(--main);
-			--on-strong: #fff;
-			min-height: 100%;
-			padding: calc(14px + var(--safe-top)) 20px calc(16px + var(--safe-bottom));
-			background: var(--backdrop);
-			color: var(--on);
-			transition: background-color 0.25s ease;
-		}
-		.brand {
-			display: flex;
-			align-items: center;
-			gap: 10px;
-			padding-bottom: 14px;
-		}
-		.brand .info {
-			margin-left: auto;
-		}
-		.close {
-			width: 44px;
-			height: 44px;
-			border: 0;
-			border-radius: 50%;
-			background: var(--fill);
-			color: var(--on);
-			display: flex;
-			align-items: center;
-			justify-content: center;
-		}
-		.top {
-			display: flex;
-			flex-wrap: nowrap;
-			padding: 0;
-			background: none;
-			gap: 8px;
-		}
-		.space {
-			min-width: 0;
-			max-width: 100%;
-			height: 44px;
-			padding: 0 9px 0 13px;
-			gap: 7px;
-			background: var(--fill);
-			color: var(--on);
-		}
-		.modes {
-			flex: none;
-			background: var(--fill);
-			padding: 3px;
-		}
-		.modes button {
-			height: 38px;
-			padding: 0 9px;
-			color: var(--on);
-		}
-		.modes button:not([aria-checked='true']) .mode-name {
-			display: none;
-		}
-		.modes button[aria-checked='true'] {
-			padding: 0 13px 0 11px;
-			gap: 6px;
-		}
-		.body {
-			flex: 1;
-			min-height: 0;
-			padding: 22px 0 12px;
-			gap: 14px;
-		}
-		.body input,
-		.body textarea,
-		.task-field,
-		.note-text {
-			padding: 0;
-			border-radius: 0;
-			background: none;
-			color: var(--on);
-			caret-color: var(--on);
-		}
-		.paint {
-			padding: 0;
-			color: var(--on);
-		}
-		.body .task-field textarea {
-			caret-color: var(--on);
-		}
-		.note-text {
-			flex: 1;
-			height: auto;
-			min-height: 0;
-		}
-		.body input:focus,
-		.body textarea:focus {
-			box-shadow: none;
-		}
-		.body input::placeholder,
-		.body textarea::placeholder {
-			color: var(--on-faint);
-		}
-		.big {
-			font-size: 27px;
-			line-height: 1.28;
-			font-weight: 500;
-			letter-spacing: -0.3px;
-		}
-		.suggest,
-		.choices {
-			margin: 0;
-		}
-		.suggest button,
-		.choice {
-			height: 36px;
-			border: 0;
-			background: var(--fill);
-			color: var(--on);
-		}
-		.suggest button[aria-selected='true'],
-		.choice.on {
-			background: var(--strong);
-			color: var(--on-strong);
-		}
-		.suggest .keys {
-			display: none;
-		}
-		.choices {
-			background: var(--fill);
-		}
-		.remove,
-		.group-name,
-		.empty {
-			color: var(--on-faint);
-		}
-		.status {
-			padding: 6px 0 0;
-		}
-		.hint {
-			visibility: hidden;
-		}
-		.added {
-			color: var(--on);
-			font-size: 15px;
-		}
-		.status .ghost {
-			background: var(--fill);
-			color: var(--on);
-		}
-		.add.note .bar .value {
-			display: none;
-		}
-		.barrow {
-			padding: 10px 0 0;
-		}
-		.bar {
-			background: var(--fill);
-		}
-		.tool {
-			color: var(--on);
-		}
-		.tool.set {
-			background: var(--strong);
-			color: var(--on-strong);
-		}
-		.tool.open {
-			box-shadow: inset 0 0 0 2px var(--on);
-		}
-		.send {
-			width: 52px;
-			height: 52px;
-			padding: 0;
-			background: var(--strong);
-			color: var(--on-strong);
-			box-shadow: 0 6px 18px rgba(0, 0, 0, 0.22);
-		}
-		.send:disabled {
-			opacity: 0.5;
-			box-shadow: none;
-		}
-		.tidy {
-			width: 52px;
-			height: 52px;
-			padding: 0;
-			background: var(--fill);
-			color: var(--on);
-		}
-		.tidy.on {
-			background: var(--strong);
-			color: var(--on-strong);
-			box-shadow: none;
-		}
-		.tidying .where {
-			display: none;
-		}
-		.added.problem {
-			color: var(--on);
-			font-size: 14px;
-		}
-		.mk {
-			color: inherit;
-			background: color-mix(in srgb, var(--hue) 40%, transparent);
-		}
 	}
 </style>

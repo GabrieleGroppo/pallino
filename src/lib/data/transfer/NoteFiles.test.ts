@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { NoteId, SpaceId } from '$lib/data/ids';
 import type { Note } from '$lib/data/notes/Note';
-import { noteMarkdown, parseNoteMarkdown, portableMarkdown } from './NoteFiles';
+import { noteMarkdown, notePallino, parseNoteMarkdown } from './NoteFiles';
 
-/* The cases of NoteLanguageTest.kt and the Markdown tests of the app (portableMarkdown, noteMarkdown). */
+/* The cases of NoteLanguageTest.kt and the Markdown tests of the app (noteMarkdown). */
 
 const note = (title: string, body: string, type: Note['type'] = 'note'): Note => ({
 	id: 'n-1' as NoteId,
@@ -18,30 +18,15 @@ const note = (title: string, body: string, type: Note['type'] = 'note'): Note =>
 	createdAt: null
 });
 
-describe('portableMarkdown', () => {
-	it('keeps only the text of ==highlight== and _underline_; ___both___ stays bold', () => {
-		expect(portableMarkdown('==marked==')).toBe('marked');
-		expect(portableMarkdown('plain _underline_')).toBe('plain underline');
-		expect(portableMarkdown('___both___ and _x_')).toBe('__both__ and x');
-	});
-
-	it('leaves words with marks around them, code, formulas and web addresses as they are', () => {
-		expect(portableMarkdown('a == 1 and b == 2')).toBe('a == 1 and b == 2');
-		expect(portableMarkdown('x==1\ny==2')).toBe('x==1\ny==2');
-		expect(portableMarkdown('snake_case stays')).toBe('snake_case stays');
-		expect(portableMarkdown('`==a== _b_` ==c==')).toBe('`==a== _b_` c');
-		expect(portableMarkdown('==a==\n```\n==b== _c_\n```')).toBe('a\n```\n==b== _c_\n```');
-		expect(portableMarkdown('$a_b_c$ _')).toBe('$a_b_c$ _');
-		expect(portableMarkdown('$$\n_a_\n$$')).toBe('$$\n_a_\n$$');
-		expect(portableMarkdown('https://x.org/_a_/b ==hi== [w](https://y.org/_c_)')).toBe('https://x.org/_a_/b hi [w](https://y.org/_c_)');
-	});
-});
-
 describe('noteMarkdown', () => {
-	it('is clean for other apps, under the title written apart', () => {
-		const md = noteMarkdown(note('Thesis ideas', '- Privacy ==trade-offs==\n- [ ] Ask _Rossi_ about **datasets**, *soon*\nsnake_case stays'));
-		expect(md).toBe('# Thesis ideas\n\n- Privacy trade-offs\n- [ ] Ask Rossi about **datasets**, *soon*\nsnake_case stays\n');
-		expect(parseNoteMarkdown(md).title).toBe('Thesis ideas');
+	it('is its text as it was written, without the name kept apart', () => {
+		const text = '- Privacy ==trade-offs==\n- [ ] Ask _Rossi_ about **datasets**, ~~soon~~\n\n| a | b |\n| - | - |\n\n$$\nx^2\n$$\n\n> [!TIP] Mind';
+		expect(noteMarkdown(note('Thesis ideas', text))).toBe(text + '\n');
+	});
+
+	it('comes back from a .pallino file byte for byte', () => {
+		const text = 'a) one\n\n> [!NOTE]- T\n> ==x==\n\n```mermaid\ngraph TD\n```\n\n[^1]: ~~y~~ $z$ \\(w\\)';
+		expect(parseNoteMarkdown(notePallino(note('T', text), [], null))).toMatchObject({ title: 'T', body: text });
 	});
 
 	it('never has two headings', () => {

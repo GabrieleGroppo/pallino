@@ -1,15 +1,14 @@
 import { taskRefOf } from './noteTaskRefs';
-import { inlinePieces, opaqueRanges, referenceKey, webAddress, type References, NO_REFERENCES } from './markdownInline';
+import { opaqueRanges, referenceKey, webAddress, type References, NO_REFERENCES } from './markdownInline';
 import { imageLineRe, pictureWidth, unescapeCaption } from './noteImages';
 import { indentWidth, pictureLevel } from './pictureIndent';
-import { letterLineRe, letteredLines } from './letteredLists';
 
 /*
- * The Markdown notes understand, line by line (logic/notes/MarkdownBlocks.kt and MarkdownTables.kt): # headings,
- * - or + list, 1. or 1) list, - [ ] to-do, > quote and > [!NOTE] callout, --- rule, ``` code blocks, $$ formulas,
- * | tables |. Footnotes aren't drawn (as on the phone since 10 November): "[^1]" and "[^1]: …" stay as they are
+ * The Markdown notes understand, line by line (logic/notes/MarkdownBlocks.kt): CommonMark's, and nothing past it but
+ * what a list of things to do needs. # headings, - or + list, 1. or 1) list, - [ ] to-do, > quote, --- rule, ``` code
+ * blocks, pictures. What other apps add to it (tables, formulas, diagrams, callouts, highlights…) is text as it is
  * written. Each block keeps the number of its line, which a click on a to-do changes.
- * Pallino's Markdown takes no HTML (docs/MARKDOWN.md): the preview builds DOM nodes from these blocks, never HTML.
+ * Pallino's Markdown takes no HTML (docs/MARKDOWN.md): what is drawn is DOM nodes made from these blocks, never HTML.
  */
 
 export type BlockKind =
@@ -22,31 +21,13 @@ export type BlockKind =
 	| 'Quote'
 	| 'Paragraph'
 	| 'Code'
-	| 'Math'
 	| 'Rule'
-	| 'Table'
-	| 'Footnote'
 	| 'Image'
 	| 'Task';
 
-export type ColumnAlign = 'Start' | 'Center' | 'End';
-
-export interface MarkdownTable {
-	header: string[];
-	aligns: ColumnAlign[];
-	rows: string[][];
-}
-
-/** A callout, as GitHub and Obsidian write it ("> [!TIP] Its title"); [fold] '+' open, '-' closed, null fixed. */
-export interface Callout {
-	kind: string;
-	title: string;
-	fold: '+' | '-' | null;
-}
-
 /**
  * [marker] is the number of a numbered item or a code block's language; [level] how far a list item is under the
- * ones above (0 to 3), how deep a quote is, or a footnote's number; [line] where the block starts.
+ * ones above (0 to 3), or how deep a quote is; [line] where the block starts.
  */
 export interface Block {
 	kind: BlockKind;
@@ -57,8 +38,6 @@ export interface Block {
 	level?: number;
 	/** A quote right under another one deeper or less deep: their line goes on. */
 	joined?: boolean;
-	table?: MarkdownTable;
-	callout?: Callout;
 	imageWidth?: number;
 	/** A task (noteTaskRefs.ts, kind Task): its id; [text] the title its line keeps. Whether it is done is the task's. */
 	task?: string;
@@ -85,49 +64,24 @@ export function listLevel(line: string): number {
 	return indent.includes('\t') || indent.length >= 2 ? 1 : 0;
 }
 
-/** A block between two fences: the lines of the fences, its language, the fence's indent; a formula too. */
+/** A block between two fences: the lines of the fences, its language, the fence's indent. */
 export interface Fence {
 	open: number;
 	close: number;
 	info: string;
 	indent: number;
-	math: boolean;
 }
 
 const fenceOpenRe = /^([ \t]*)(`{3,}|~{3,})[ \t]*([^\s`]*)[^`]*$/u;
-const mathFenceRe = /^[ \t]*\$\$[ \t]*$/u;
-const mathLineRe = /^[ \t]*\$\$([^$\\]*(?:\\.[^$\\]*)*)\$\$[ \t]*$/u;
-
-function mathFenceAt(lines: string[], i: number, openEnded: boolean): Fence | null {
-	const line = lines[i];
-	if (!line.includes('$$')) return null;
-	const one = mathLineRe.exec(line);
-	if (one && one[1].trim() !== '') return { open: i, close: i, info: '', indent: 0, math: true };
-	if (!mathFenceRe.test(line)) return null;
-	let close = -1;
-	for (let k = i + 1; k < lines.length; k++) if (mathFenceRe.test(lines[k])) {
-		close = k;
-		break;
-	}
-	if (close < 0) return openEnded ? { open: i, close: lines.length, info: '', indent: 0, math: true } : null;
-	// all that is between two "$$" is a formula, nothing yet too: its closing "$$" would open another one otherwise
-	return { open: i, close, info: '', indent: 0, math: true };
-}
 
 /**
- * The code blocks and formulas of [lines]: from a fence to the next one of the same mark, at least as long. A fence
+ * The code blocks of [lines]: from a fence to the next one of the same mark, at least as long. A fence
  * that isn't closed opens nothing (with [openEnded], it runs to the end: while the block is being written).
  */
 export function fencesIn(lines: string[], openEnded = false): Fence[] {
 	const out: Fence[] = [];
 	let i = 0;
 	while (i < lines.length) {
-		const formula = mathFenceAt(lines, i, openEnded);
-		if (formula) {
-			out.push(formula);
-			i = formula.close + 1;
-			continue;
-		}
 		const open = fenceOpenRe.exec(lines[i]);
 		if (!open) {
 			i++;
@@ -141,17 +95,17 @@ export function fencesIn(lines: string[], openEnded = false): Fence[] {
 			break;
 		}
 		if (close >= 0) {
-			out.push({ open: i, close, info: open[3], indent: open[1].length, math: false });
+			out.push({ open: i, close, info: open[3], indent: open[1].length });
 			i = close + 1;
 		} else if (openEnded) {
-			out.push({ open: i, close: lines.length, info: open[3], indent: open[1].length, math: false });
+			out.push({ open: i, close: lines.length, info: open[3], indent: open[1].length });
 			i = lines.length;
 		} else i++;
 	}
 	return out;
 }
 
-/** The lines of code blocks and formulas, their fences too: what reads to-dos, headings and tasks leaves them alone. */
+/** The lines of code blocks, their fences too: what reads to-dos, headings and tasks leaves them alone. */
 export function fencedLines(text: string, openEnded = false): Set<number> {
 	const lines = text.split('\n');
 	const out = new Set<number>();
@@ -166,7 +120,7 @@ export function fencedLines(text: string, openEnded = false): Set<number> {
 export function closingFence(text: string): string | null {
 	const lines = text.split('\n');
 	const last = fencesIn(lines, true).at(-1);
-	return last && !last.math && last.close === lines.length ? fenceOpenRe.exec(lines[last.open])![2] : null;
+	return last && last.close === lines.length ? fenceOpenRe.exec(lines[last.open])![2] : null;
 }
 
 /** "[id]: https://… "title"": what "[words][id]" opens. Unrolled, so it stays linear without possessive quantifiers. */
@@ -193,117 +147,26 @@ export function noteReferences(text: string): References {
 			if (!links.has(key)) links.set(key, def[2].replace(/^<|>$/g, ''));
 		}
 	});
-	return links.size === 0 ? NO_REFERENCES : { links, footnotes: new Map() };
-}
-
-// ---------- tables ----------
-
-const delimiterRe = /^[ \t]*\|?(?:[ \t]*:?-+:?[ \t]*\|)*[ \t]*:?-+:?[ \t]*\|?[ \t]*$/u;
-
-function formulaRanges(s: string): [number, number][] {
-	return s.includes('$') ? inlinePieces(s).filter((p) => p.kind === 'Math').map((p) => [p.start, p.end]) : [];
-}
-
-/** A cell where its row's line has it: from [start] to [end] between its "|", its words from [from] to [to]; as it reads. */
-export interface TableCell {
-	start: number;
-	end: number;
-	from: number;
-	to: number;
-	text: string;
+	return links.size === 0 ? NO_REFERENCES : { links };
 }
 
 /**
- * The cells of row [line]: what is between the "|"; "\|" is a "|" in a cell, and so is one in `code` or in a $formula$. A
- * "\`" is a "`" that opens no code (tableEdit.ts writes one left alone so, or the "|" after it would be code too).
+ * The lines of code blocks, link definitions and tables ("| a | b |", drawn elsewhere): a merge keeps them whole, and no
+ * task is looked for in them.
  */
-export function tableRow(line: string): TableCell[] {
-	let a = line.length - line.trimStart().length;
-	let b = Math.max(a, line.trimEnd().length);
-	if (line[a] === '|' && a < b) a++;
-	if (b > a && line[b - 1] === '|' && !(b - 1 > a && line[b - 2] === '\\')) b--;
-	const cells: TableCell[] = [];
-	const formulas = formulaRanges(line.slice(a, b));
-	let start = a;
-	let text = '';
-	let code = false;
-	const close = (end: number) => {
-		const within = line.slice(start, end);
-		const words = within.trim();
-		const from = words === '' ? Math.min(start + 1, end) : start + within.indexOf(words);
-		cells.push({ start, end, from, to: from + words.length, text: text.trim() });
-		text = '';
-	};
-	for (let i = a; i < b; i++) {
-		const c = line[i];
-		if (formulas.some(([x, y]) => i - a >= x && i - a < y)) text += c;
-		else if (c === '\\' && i + 1 < b && line[i + 1] === '|') {
-			text += '|';
-			i++;
-		} else if (c === '\\' && !code && i + 1 < b && line[i + 1] === '`') {
-			text += '\\`';
-			i++;
-		} else if (c === '`') {
-			code = !code;
-			text += c;
-		} else if (c === '|' && !code) {
-			close(i);
-			start = i + 1;
-		} else text += c;
-	}
-	close(b);
-	return cells;
-}
-
-/** What the cells of row [line] read as. */
-export const tableCells = (line: string): string[] => tableRow(line).map((c) => c.text);
-
-const rowLike = (line: string) => line.includes('|') && line.trim() !== '';
-
-/** The table starting at [start], with the index of its last line, or null. */
-export function tableAt(lines: string[], start: number): [MarkdownTable, number] | null {
-	if (start + 1 >= lines.length || !rowLike(lines[start]) || !lines[start + 1].includes('|')) return null;
-	if (lines[start + 1].length > 4000 || !delimiterRe.test(lines[start + 1])) return null;
-	const header = tableCells(lines[start]);
-	const aligns: ColumnAlign[] = tableCells(lines[start + 1]).map((c) => {
-		const left = c.startsWith(':');
-		const right = c.endsWith(':');
-		return left && right ? 'Center' : right ? 'End' : 'Start';
-	});
-	if (aligns.length !== header.length) return null;
-	let end = start + 1;
-	const rows: string[][] = [];
-	while (end + 1 < lines.length && rowLike(lines[end + 1])) {
-		end++;
-		const cells = tableCells(lines[end]);
-		rows.push(header.map((_, i) => cells[i] ?? ''));
-	}
-	return [{ header, aligns, rows }, end];
-}
-
-/** The lines of code blocks, tables and link definitions. */
 export function structuredLines(text: string): Set<number> {
-	const lines = text.split('\n');
 	const out = fencedLines(text);
-	lines.forEach((l, i) => {
-		if (!out.has(i) && isLinkDefinition(l)) out.add(i);
+	text.split('\n').forEach((l, i) => {
+		if (l.trimStart().startsWith('|') || isLinkDefinition(l)) out.add(i);
 	});
-	let i = 0;
-	while (i < lines.length) {
-		const t = out.has(i) ? null : tableAt(lines, i);
-		if (t) {
-			for (let k = i; k <= t[1]; k++) out.add(k);
-			i = t[1] + 1;
-		} else i++;
-	}
 	return out;
 }
 
 // ---------- comments ----------
 
 /**
- * [body] without its Markdown comments ("<!-- … -->"), each line still where it was. In code and formulas "<!--" is
- * what it is written. Linear: a line with 5,000 comments is read once.
+ * [body] without its Markdown comments ("<!-- … -->"), each line still where it was. In code "<!--" is what it
+ * is written. Linear: a line with 5,000 comments is read once.
  */
 export function withoutMarkdownComments(body: string): string {
 	if (!body.includes('<!--')) return body;
@@ -398,46 +261,21 @@ function nested(blocks: Block[], lines: string[]): Block[] {
 	});
 }
 
-export const calloutRe = /^\[!([\p{L}][\p{L}\p{N}_-]*)\]([+-]?)[ \t]*(.*)$/u;
-
 /**
- * The lines of a quote, one after the other at the same depth, in one block; "[!TIP]" makes it a callout. What is quoted
- * in a callout is of the callout, with the ">" it has more.
+ * The lines of a quote, one after the other at the same depth, in one block. A line of text right under a quote is part
+ * of it, as in any Markdown.
  */
 function quotes(blocks: Block[]): Block[] {
 	const out: Block[] = [];
 	let lastLine = -2;
-	let inCallout = false;
 	for (const b of blocks) {
 		const prev = out[out.length - 1];
 		const next = b.line === lastLine + 1 && prev?.kind === 'Quote';
-		const deeper = next && inCallout && b.kind === 'Quote' ? b.level! - prev.level! : 0;
-		if (deeper > 0) {
-			out[out.length - 1] = { ...prev, text: `${prev.text}\n${'> '.repeat(deeper)}${b.text}` };
-			lastLine = b.line;
-			continue;
-		}
-		const opensCallout = b.kind === 'Quote' && calloutRe.test(b.text.trim());
-		if (next && !opensCallout && ((b.kind === 'Quote' && prev.level === b.level) || (!inCallout && b.kind === 'Paragraph'))) {
-			out[out.length - 1] = { ...prev, text: prev.text + '\n' + b.text };
-		} else {
-			out.push(next && !inCallout && !opensCallout && b.kind === 'Quote' ? { ...b, joined: true } : b);
-			inCallout = opensCallout;
-		}
+		if (next && ((b.kind === 'Quote' && prev.level === b.level) || b.kind === 'Paragraph')) out[out.length - 1] = { ...prev, text: prev.text + '\n' + b.text };
+		else out.push(next && b.kind === 'Quote' ? { ...b, joined: true } : b);
 		lastLine = b.line;
 	}
-	return out.map((b) => {
-		if (b.kind !== 'Quote') return b;
-		const firstLine = b.text.split('\n', 1)[0].trim();
-		const m = calloutRe.exec(firstLine);
-		if (!m) return b;
-		const nl = b.text.indexOf('\n');
-		return {
-			...b,
-			text: nl < 0 ? '' : b.text.slice(nl + 1),
-			callout: { kind: m[1].toUpperCase(), title: m[3].trim(), fold: (m[2] || null) as '+' | '-' | null }
-		};
-	});
+	return out;
 }
 
 function outdent(line: string, indent: number): string {
@@ -451,19 +289,13 @@ export function parseBlocks(body: string): Block[] {
 	const lines = withoutMarkdownComments(body).split('\n');
 	const fences = new Map<number, Fence>();
 	for (const f of fencesIn(raw)) fences.set(f.open, f);
-	const letters = letteredLines(lines);
 	const out: Block[] = [];
 	let i = 0;
 	while (i < lines.length) {
 		const fence = fences.get(i);
 		if (fence) {
-			const text =
-				fence.open === fence.close
-					? mathLineRe.exec(raw[fence.open])![1].trim()
-					: raw.slice(fence.open + 1, fence.close).map((l) => outdent(l, fence.indent)).join('\n');
-			// a formula with nothing in it has nothing to draw: its "$$" as they are written
-			if (fence.math && text.trim() === '') for (const n of [fence.open, fence.close]) out.push({ kind: 'Paragraph', text: raw[n], line: n });
-			else out.push({ kind: fence.math ? 'Math' : 'Code', text, line: fence.open, marker: fence.info });
+			const text = raw.slice(fence.open + 1, fence.close).map((l) => outdent(l, fence.indent)).join('\n');
+			out.push({ kind: 'Code', text, line: fence.open, marker: fence.info });
 			i = fence.close + 1;
 			continue;
 		}
@@ -472,16 +304,7 @@ export function parseBlocks(body: string): Block[] {
 			i++;
 			continue;
 		}
-		const table = lines[i].includes('|') ? tableAt(lines, i) : null;
-		if (table) {
-			const [t, end] = table;
-			out.push({ kind: 'Table', text: [t.header, ...t.rows].map((r) => r.join(' · ')).join('\n'), line: i, table: t });
-			i = end + 1;
-			continue;
-		}
-		const letter = letters.has(i) ? letterLineRe.exec(lines[i])! : null;
-		// "a." with no space after it is words, as "1." is
-		const b = letter?.[4] ? ({ kind: 'Numbered', text: letter[5], line: i, marker: letter[2] + letter[3], level: listLevel(lines[i]) } satisfies Block as Block) : lineBlock(lines[i], i);
+		const b = lineBlock(lines[i], i);
 		// Comments have already been stripped for display. Only an actual picture can carry a width.
 		if (b?.kind === 'Image' && raw[i] !== lines[i]) {
 			const width = imageLineRe.exec(raw[i])?.[3];
@@ -496,7 +319,7 @@ export function parseBlocks(body: string): Block[] {
 // ---------- prose ----------
 
 /**
- * [text] with what isn't prose blanked out: code blocks, formulas, links, web addresses, `code` and escaped marks.
+ * [text] with what isn't prose blanked out: code blocks, links, web addresses, `code` and escaped marks.
  * Spaces take their place, so lines and positions stay. A "#" or "&" in there isn't a #tag or an &project.
  */
 export function proseOnly(text: string): string {
@@ -519,7 +342,7 @@ export function proseLines(text: string, marker?: '#' | '&'): string[] {
 			if (!marker) out.push(' '.repeat(line.length));
 			continue;
 		}
-		const ranges = /[\\`$[<hHwW*_~=#]/.test(line) ? opaqueRanges(line, refs) : [];
+		const ranges = /[\\`[<hHwW*_]/.test(line) ? opaqueRanges(line, refs) : [];
 		if (ranges.length === 0) {
 			out.push(line);
 			continue;

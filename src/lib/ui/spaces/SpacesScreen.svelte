@@ -7,10 +7,9 @@
 	import { MAX_SPACES, type Person, type Space } from '$lib/data/spaces/Space';
 	import SpaceSharing from '$lib/ui/cloud/SpaceSharing.svelte';
 	import Icon from '$lib/ui/components/Icon.svelte';
-	import { sectionHref, spacesHref } from '$lib/ui/navigation';
+	import { placeHref, spacesHref } from '$lib/ui/navigation';
 	import { phone } from '$lib/ui/phone.svelte';
-	import FolderGlyph from '$lib/ui/shell/FolderGlyph.svelte';
-	import WorkspaceBar from '$lib/ui/shell/WorkspaceBar.svelte';
+	import Page from '$lib/ui/shell/Page.svelte';
 	import { spaceStyle } from '$lib/ui/theme/palettes';
 	import SpaceIcon from './SpaceIcon.svelte';
 	import { shell } from '$lib/ui/context';
@@ -27,7 +26,7 @@
 	const index = $derived(s.spaces.findIndex((space) => space.id === asked));
 	const selected = $derived(s.spaces[index]);
 	$effect(() => {
-		// If a space is deleted here or on another device, return to its parent folder.
+		// If a space is deleted here or on another device, go back to the list.
 		if (asked && s.loaded && !selected) void goto(spacesHref(), { replace: true });
 	});
 
@@ -38,6 +37,12 @@
 	let editing = $state<{ space: SpaceId; person: Person } | null>(null);
 
 	async function save(space: Space, patch: Partial<Space>): Promise<boolean> {
+		// someone else's space: its colour and shape are for this account alone
+		if (patch.palette != null && sharedOf(space.id)?.role === 'member') {
+			const ok = await vm.setLook(space.id, patch.palette);
+			if (!ok) toast('It wasn’t saved');
+			return ok;
+		}
 		const ok = await vm.update({ ...space, ...patch });
 		if (!ok) toast(patch.name?.trim() === '' ? 'A space needs a name' : patch.name != null ? 'Another space has that name' : 'It wasn’t saved');
 		return ok;
@@ -54,7 +59,18 @@
 		if (entry != null) toast(`Deleted “${p.name}”`, () => void vm.putBack(entry));
 	}
 
-	// ---- the list in another order: a space dragged by its handle, or moved a step with ↑ and ↓ on it ----
+	const many = (n: number, one: string, more = `${one}s`) => `${n} ${n === 1 ? one : more}`;
+	function held(space: Space): string {
+		const projects = projectsOf(space.id).length;
+		return [
+			`${shellVm.countIn('tasks', space.id)} to do`,
+			many(shellVm.countIn('notes', space.id), 'note'),
+			...(projects > 0 ? [many(projects, 'project')] : []),
+			...(space.people.length > 0 ? [many(space.people.length, 'person', 'people')] : [])
+		].join(' · ');
+	}
+
+	// ---- the list in another order: a space dragged by its handle, or moved a step with ↑ and ↓ on it (their buttons on a phone) ----
 	/** The order shown while it is being written (and while dragging), until the spaces read come in that order. */
 	let order = $state<SpaceId[] | null>(null);
 	const shown = $derived(order ? order.flatMap((id) => s.spaces.find((x) => x.id === id) ?? []) : s.spaces);
@@ -136,104 +152,79 @@
 	}
 </script>
 
-<svelte:head><title>{selected?.name ?? 'Spaces'} · Pallino</title></svelte:head>
-
-<WorkspaceBar section="home" utility="spaces" scope={{ space: selected?.id ?? null, project: null }} />
-
 {#key asked}
-	<div class="scroll">
-		<div class="content">
-			{#if selected}
-				{@const space = selected}
-				<SpaceCard
-					{space}
-					projects={projectsOf(space.id)}
-					locked={sharedOf(space.id)?.role === 'member'}
-					only={s.spaces.length === 1}
-					onsave={(patch) => save(space, patch)}
-					ondelete={() => (deleting = space)}
-					onaddperson={(name) => void vm.addPerson(space.id, { name, role: '' }).then((ok) => !ok && toast('Someone here has that name'))}
-					oneditperson={(person) => (editing = { space: space.id, person })}
-					onremoveperson={(person) => void vm.removePerson(space.id, person.name)}
-					onaddproject={(name) =>
-						void vm.addProject(space.id, name).then((ok) => !ok && toast(`Up to ${MAX_PROJECTS} projects in a space: delete one to make a new one`))}
-					onrenameproject={renameProject}
-					onprojecticon={(p, icon) => void vm.setProjectIcon(p.id, icon)}
-					ondeleteproject={(p) => void deleteProject(p)}
-				>
-					{#snippet sharing()}<SpaceSharing {space} shared={sharedOf(space.id)} />{/snippet}
-				</SpaceCard>
-			{:else if !asked}
-				{#if !phone.current}
-				<header>
-					<div>
-						<h1>Spaces</h1>
-						{#if s.loaded}<p>{s.spaces.length} of {MAX_SPACES} spaces</p>{/if}
-					</div>
-					{#if s.loaded && s.spaces.length < MAX_SPACES}
-						<button class="new" onclick={openNewSpace}><Icon name="plus" size={18} />New space</button>
-					{/if}
-				</header>
-				{/if}
-				<nav aria-label="Spaces" class="spaces" bind:this={list}>
-					{#each shown as space (space.id)}
-						{@const counts = shellVm.uiState.spaces.find((row) => row.space.id === space.id)?.counts}
-						{@const projects = projectsOf(space.id).length}
-						{@const shared = sharedOf(space.id)}
-						<div
-							class="row"
-							class:dragging={dragId === space.id}
-							data-space={space.id}
-							style:transform={dragId === space.id ? `translateY(${offset}px)` : null}
-						>
-						{#if phone.current}
-							<!-- a folder, as in the path: a tap goes into it; what it is made of is behind the gear -->
-							<a class="open" href={sectionHref('tasks', { space: space.id, project: null })} aria-label={space.name} style={spaceStyle(space)}>
-								<FolderGlyph {space} />
-								<span class="info">
-									<strong>{space.name}</strong>
-									{#if counts}<span>{counts.tasks} open · {counts.notes}&nbsp;{counts.notes === 1 ? 'note' : 'notes'} · {projects}&nbsp;{projects === 1 ? 'project' : 'projects'}</span>{/if}
-									{#if shared?.role === 'member'}<span>Owned by @{shared.owner ?? '…'}</span>{/if}
-								</span>
-							</a>
-							<a class="gear" href={spacesHref(space.id)} aria-label={`${space.name}: settings`}><Icon name="settings" size={20} /></a>
-						{:else}
-						<a href={spacesHref(space.id)} aria-label={space.name} style={spaceStyle(space)}>
-							<span class="symbol"><SpaceIcon {space} size={29} /></span>
+	<Page
+		title={selected?.name ?? 'Spaces'}
+		crumbs={[{ label: 'you', href: '/you' }, { label: 'spaces', href: spacesHref() }, ...(selected ? [{ label: selected.name, space: selected }] : [])]}
+		said={selected ? '' : s.loaded ? `${s.spaces.length} of ${MAX_SPACES}` : ''}
+	>
+		{#snippet actions()}
+			{#if !asked && s.loaded && s.spaces.length < MAX_SPACES}
+				<button class="pill new" onclick={openNewSpace}><Icon name="plus" size={18} />New space</button>
+			{/if}
+		{/snippet}
+		{#if selected}
+			{@const space = selected}
+			{@const member = sharedOf(space.id)?.role === 'member'}
+			<nav class="open-in" aria-label={`Open ${space.name}`}>
+				<a class="pill" href={placeHref('tasks', { space: space.id, tag: null })}>{shellVm.countIn('tasks', space.id)} to do</a>
+				<a class="pill" href={placeHref('notes', { space: space.id, tag: null })}>{many(shellVm.countIn('notes', space.id), 'note')}</a>
+			</nav>
+			<SpaceCard
+				{space}
+				others={s.spaces.filter((x) => x.id !== space.id)}
+				projects={projectsOf(space.id)}
+				locked={member}
+				look={!member ? 'free' : sharedOf(space.id)?.ownLook ? 'mine' : 'theirs'}
+				only={s.spaces.length === 1}
+				onsave={(patch) => save(space, patch)}
+				ondelete={() => (deleting = space)}
+				onaddperson={(name) => void vm.addPerson(space.id, { name, role: '' }).then((ok) => !ok && toast('Someone here has that name'))}
+				oneditperson={(person) => (editing = { space: space.id, person })}
+				onremoveperson={(person) => void vm.removePerson(space.id, person.name)}
+				onaddproject={(name) =>
+					void vm.addProject(space.id, name).then((ok) => !ok && toast(`Up to ${MAX_PROJECTS} projects in a space: delete one to make a new one`))}
+				onrenameproject={renameProject}
+				onprojecticon={(p, icon) => void vm.setProjectIcon(p.id, icon)}
+				ondeleteproject={(p) => void deleteProject(p)}
+			>
+				{#snippet sharing()}<SpaceSharing {space} shared={sharedOf(space.id)} />{/snippet}
+			</SpaceCard>
+		{:else if !asked}
+			<ul bind:this={list}>
+				{#each shown as space, i (space.id)}
+					{@const shared = sharedOf(space.id)}
+					<li class:dragging={dragId === space.id} data-space={space.id} style={spaceStyle(space)} style:transform={dragId === space.id ? `translateY(${offset}px)` : null}>
+						<a href={spacesHref(space.id)} aria-label={space.name}>
+							<SpaceIcon {space} size={26} />
 							<span class="info">
 								<strong>{space.name}</strong>
-								<span>{projects} {projects === 1 ? 'project' : 'projects'} · {space.people.length} {space.people.length === 1 ? 'person' : 'people'}</span>
-								{#if shared?.role === 'member'}<span>Owned by @{shared.owner ?? '…'}</span>{/if}
+								<span>{held(space)}{shared?.role === 'member' ? ` · from @${shared.owner ?? '…'}` : ''}</span>
 							</span>
-							{#if counts}
-								<span class="stat"><Icon name="tasks" size={16} />{counts.tasks} open {counts.tasks === 1 ? 'task' : 'tasks'}</span>
-								<span class="stat"><Icon name="notes" size={16} />{counts.notes} {counts.notes === 1 ? 'note' : 'notes'}</span>
-							{/if}
-							<Icon name="chevronRight" size={18} />
 						</a>
-						{/if}
 						{#if shown.length > 1}
-							<button
-								class="handle"
-								data-handle={space.id}
-								aria-label={`Move ${space.name}`}
-								title="Drag to move (↑ ↓)"
-								onpointerdown={(e) => startDrag(e, space.id)}
-								onpointermove={drag}
-								onpointerup={endDrag}
-								onpointercancel={endDrag}
-								onkeydown={(e) => onHandleKey(e, space.id)}><Icon name="grip" size={18} /></button
-							>
+							{#if phone.current}
+								<button class="step" aria-label={`Move ${space.name} up`} disabled={i === 0} onclick={() => place(space.id, i - 1)}><Icon name="arrowUp" size={18} /></button>
+								<button class="step" aria-label={`Move ${space.name} down`} disabled={i === shown.length - 1} onclick={() => place(space.id, i + 1)}><Icon name="arrowDown" size={18} /></button>
+							{:else}
+								<button
+									class="handle"
+									data-handle={space.id}
+									aria-label={`Move ${space.name}`}
+									title="Drag to move (↑ ↓)"
+									onpointerdown={(e) => startDrag(e, space.id)}
+									onpointermove={drag}
+									onpointerup={endDrag}
+									onpointercancel={endDrag}
+									onkeydown={(e) => onHandleKey(e, space.id)}><Icon name="grip" size={18} /></button
+								>
+							{/if}
 						{/if}
-						</div>
-					{/each}
-				</nav>
-				{#if phone.current && s.loaded && s.spaces.length < MAX_SPACES}
-					<button class="new-row" onclick={openNewSpace}><Icon name="plus" size={20} />New space</button>
-				{/if}
-			{/if}
-		</div>
-	</div>
+					</li>
+				{/each}
+			</ul>
+		{/if}
+	</Page>
 {/key}
 
 {#if deleting}
@@ -269,134 +260,96 @@
 {/if}
 
 <style>
-	.scroll {
-		flex: 1;
-		min-height: 0;
-		overflow-y: auto;
-		scrollbar-gutter: stable both-edges;
-	}
-	.content {
-		width: min(100% - var(--workspace-gutter) * 2, 900px);
-		margin-inline: auto;
-		padding: clamp(24px, 5vh, 58px) 0 42px;
-	}
-	header, .new, a, .stat {
-		display: flex;
-		align-items: center;
-	}
-	header { justify-content: space-between; gap: 12px; margin-bottom: 28px; }
-	h1 {
-		font: 560 clamp(31px, 4vw, 46px)/1.07 var(--display-font);
-		letter-spacing: -.038em;
-		margin: 0 0 8px;
-	}
-	p { margin: 0; color: var(--faint); font-size: 13px; }
 	.new {
-		gap: 6px;
-		min-height: 37px;
-		padding: 0 11px;
-		border: 0;
-		border-radius: 8px;
 		background: var(--accent);
 		color: var(--on-accent);
-		font-size: 13px;
-		font-weight: 570;
 	}
-	.new:hover { opacity: .88; }
-	.spaces { display: grid; gap: 12px; }
-	.row { display: flex; align-items: center; gap: 6px; min-width: 0; }
-	.row.dragging { position: relative; z-index: 1; }
-	.row.dragging a { box-shadow: 0 10px 28px color-mix(in srgb, var(--text) 16%, transparent); border-color: var(--main); }
-	.handle {
+	.new:hover {
+		background: var(--accent);
+		filter: brightness(1.12);
+	}
+	.open-in {
+		display: flex;
+		gap: 8px;
+	}
+	ul {
+		list-style: none;
+		margin: 0 -12px;
+		padding: 0;
+		display: flex;
+		flex-direction: column;
+		gap: 2px;
+	}
+	li {
+		display: flex;
+		align-items: center;
+		border-radius: 16px;
+		background: var(--surface);
+	}
+	li.dragging {
+		position: relative;
+		z-index: 1;
+		box-shadow: 0 10px 28px color-mix(in srgb, var(--text) 16%, transparent);
+	}
+	li a {
+		flex: 1;
+		min-width: 0;
+		min-height: 64px;
+		padding: 8px 12px;
+		border-radius: 16px;
+		text-decoration: none;
+		display: flex;
+		align-items: center;
+		gap: 16px;
+	}
+	li a:hover {
+		background: var(--chip);
+	}
+	.info {
+		flex: 1;
+		min-width: 0;
+		display: flex;
+		flex-direction: column;
+	}
+	.info > * {
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	.info span {
+		font-size: 14px;
+		color: var(--muted);
+	}
+	strong {
+		font-size: 16.5px;
+		font-weight: 600;
+	}
+	.handle,
+	.step {
 		flex: none;
 		width: 40px;
-		height: 44px;
+		height: 48px;
+		border: 0;
+		padding: 0;
+		border-radius: 12px;
+		background: none;
+		color: var(--muted);
 		display: grid;
 		place-items: center;
-		border: 0;
-		border-radius: 10px;
-		background: none;
-		color: var(--text);
-		opacity: .5;
+	}
+	.handle {
 		cursor: grab;
 		touch-action: none;
 	}
-	.handle:hover, .handle:focus-visible { opacity: 1; background: color-mix(in srgb, var(--text) 8%, transparent); }
-	.row.dragging .handle { cursor: grabbing; opacity: 1; }
-	a {
-		flex: 1;
-		min-width: 0;
-		gap: 18px;
-		border: 1px solid var(--line);
-		background: var(--workspace-toolbar);
-		padding: 18px 22px;
-		border-radius: 12px;
-		color: var(--muted);
-		text-decoration: none;
-		font-size: 13px;
-	}
-	a:hover, a:focus-visible { background: var(--tint-faint); border-color: var(--main); }
-	.symbol {
-		display: grid;
-		place-items: center;
-		flex: none;
-		width: 50px;
-		height: 50px;
-		border-radius: 12px;
-		background: color-mix(in srgb, var(--main) 12%, var(--surface));
-	}
-	.info { flex: 1; display: grid; gap: 4px; min-width: 0; overflow-wrap: anywhere; }
-	strong {
+	.handle:hover,
+	.step:hover:enabled {
+		background: var(--chip);
 		color: var(--text);
-		font-size: 18px;
-		font-weight: 640;
-		letter-spacing: -.022em;
 	}
-	.stat { gap: 7px; width: 110px; }
-	@media (max-width: 860px) {
-		.scroll { scrollbar-gutter: auto; scrollbar-width: none; }
-		.content { padding: 14px 0 32px; }
-		.spaces { gap: 8px; }
-		.row { gap: 0; }
-		.open {
-			--glyph: 36px;
-			gap: 14px;
-			min-height: 66px;
-			padding: 10px 14px;
-			border-color: color-mix(in srgb, var(--main) 18%, var(--line));
-			background: color-mix(in srgb, var(--main) 6%, var(--surface));
-			font-size: 12.5px;
-		}
-		.open:active { background: color-mix(in srgb, var(--main) 12%, var(--surface)); }
-		.info { gap: 2px; }
-		strong { font-size: 16px; }
-		.gear {
-			flex: none;
-			justify-content: center;
-			width: 44px;
-			height: 48px;
-			margin-left: 4px;
-			padding: 0;
-			border: 0;
-			background: none;
-		}
-		.handle { width: 32px; margin-right: -8px; }
-		.new-row {
-			display: flex;
-			align-items: center;
-			gap: 14px;
-			width: 100%;
-			min-height: 56px;
-			margin-top: 8px;
-			padding: 0 21px;
-			border: 1px dashed var(--handle);
-			border-radius: 12px;
-			background: none;
-			color: var(--muted);
-			font-size: 15px;
-			font-weight: 550;
-			text-align: left;
-		}
-		.new-row:active { background: var(--chip); }
+	.step:disabled {
+		opacity: 0.3;
+	}
+	.dragging .handle {
+		cursor: grabbing;
 	}
 </style>

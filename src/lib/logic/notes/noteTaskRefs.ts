@@ -1,7 +1,6 @@
 import type { TaskId } from '$lib/data/ids';
 import { headingLineRe, quoteLineRe, ruleLineRe, structuredLines } from './markdownBlocks';
 import { imageLineRe } from './noteImages';
-import { letteredLines } from './letteredLists';
 
 /*
  * A task in a note (logic/notes/NoteTaskRefs.kt): a block of its own, never part of a list, written as a line that
@@ -36,7 +35,7 @@ export function taskRefOf(line: string, index = 0): TaskRef | null {
 	return m ? { line: index, id: m[1] as TaskId, title: m[2] } : null;
 }
 
-/** The task lines of [body], in order; code blocks and tables hold none (what is written there stays as it is). */
+/** The task lines of [body], in order; code blocks hold none (what is written there stays as it is). */
 export function taskRefs(body: string): TaskRef[] {
 	if (!body.includes(TASK_REF_OPEN)) return [];
 	const skip = structuredLines(body);
@@ -109,53 +108,34 @@ export function withRefUnlinked(body: string, id: TaskId, done: boolean): string
 	);
 }
 
-/**
- * A line a task can be made from: its number, its [indent], its [words] without a list's mark or box, and whether it
- * was ticked ([done]).
- */
+/** A line a task is made from: its [words] without a list's mark or box, whether it was ticked, and the line itself ([source]). */
 export interface TaskLine {
-	line: number;
-	indent: string;
 	words: string;
 	done: boolean;
+	source: string;
 }
 
-const emptyItemRe = /^[ \t]*(?:[-*+]|\d{1,9}[.)])(?:[ \t]+\[[ xX]\])?[ \t]*$/;
-const anyItemRe = /^([ \t]*)(?:[-*+]|\d{1,9}[.)])(?:[ \t]+\[([ xX])\])?[ \t]+(.*)$/;
+const anyItemRe = /^[ \t]*(?:[-*+]|\d{1,9}[.)])(?:[ \t]+\[([ xX])\])?[ \t]+(.*)$/;
 
 /**
  * The lines from [fromLine] to [toLine] of [body] that tasks can be made from: to-dos, list items and lines of words,
- * not headings, quotes, rules, code, tables, pictures or lines that are tasks already.
+ * not headings, quotes, rules, code, pictures or lines that are tasks already.
  */
 export function taskLinesIn(body: string, fromLine: number, toLine: number): TaskLine[] {
 	const lines = body.split('\n');
 	const skip = structuredLines(body);
-	const letters = letteredLines(lines);
 	const out: TaskLine[] = [];
 	for (let i = Math.max(0, fromLine); i <= Math.min(toLine, lines.length - 1); i++) {
 		const l = lines[i];
 		if (skip.has(i) || l.trim() === '' || taskRefOf(l) != null) continue;
 		if (headingLineRe.test(l) || ruleLineRe.test(l) || quoteLineRe.test(l) || imageLineRe.test(l)) continue;
-		const item = anyItemRe.exec(letters.has(i) ? l.replace(/[a-z]+(?=[.)])/, '1') : l);
+		const item = anyItemRe.exec(l);
 		if (item) {
-			const words = item[3].trim();
-			if (words !== '') out.push({ line: i, indent: item[1], words, done: (item[2] ?? '').trim() !== '' });
-		} else out.push({ line: i, indent: /^[ \t]*/.exec(l)![0], words: l.trim(), done: false });
+			const words = item[2].trim();
+			if (words !== '') out.push({ words, done: (item[1] ?? '').trim() !== '', source: l.trim() });
+		} else out.push({ words: l.trim(), done: false, source: l.trim() });
 	}
 	return out;
-}
-
-/**
- * [body] with each line of [made] (a line's number → its task's id and title) as that task's block: a line of its
- * own, out of the list it was in, which goes on around it.
- */
-export function withTaskLines(body: string, lines: TaskLine[], made: Map<number, { id: TaskId; title: string }>): string {
-	const out = body.split('\n');
-	for (const l of lines) {
-		const m = made.get(l.line);
-		if (m) out[l.line] = taskRefLine(m.id, m.title);
-	}
-	return out.join('\n');
 }
 
 const refInLineRe = /\[\[ts:[0-9A-Za-z_-]+\|(.*?)\]\]/g;
@@ -180,23 +160,6 @@ export function refsAsTodosIn(piece: string, done: (id: TaskId) => boolean | nul
 				.replace(refOpenRe, '');
 		})
 		.join('\n');
-}
-
-/**
- * [body] with the block of task [id], titled [title], on the line of place [at]: that line when it is empty (or a
- * list's item with nothing written), else a line of its own under it. The text, and the place right after the block.
- */
-export function withTaskBlockAt(body: string, at: number, id: TaskId, title: string): [string, number] {
-	const a = Math.min(Math.max(at, 0), body.length);
-	const start = a === 0 ? 0 : body.lastIndexOf('\n', a - 1) + 1;
-	const nl = body.indexOf('\n', a);
-	const end = nl < 0 ? body.length : nl;
-	const line = body.slice(start, end);
-	const block = taskRefLine(id, title);
-	// an empty line, or a list's item with nothing written yet ("- ", "- [ ] "): the block takes it
-	if (line.trim() === '' || emptyItemRe.test(line)) return [body.slice(0, start) + block + body.slice(end), start + block.length];
-	const gap = body === '' ? '' : '\n';
-	return [body.slice(0, end) + gap + block + body.slice(end), end + gap.length + block.length];
 }
 
 /**

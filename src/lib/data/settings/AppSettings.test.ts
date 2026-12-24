@@ -19,13 +19,6 @@ describe('settings', () => {
 		expect(settingsFromRows(settingsToRows({ ...DEFAULT_SETTINGS, appTheme: 'typewriter' })).appTheme).toBe('typewriter');
 	});
 
-	it('keeps the service of AI in the cloud, Google unless another is chosen (CloudAi.read)', () => {
-		expect(settingsFromRows({ aiMode: 'Cloud' }).cloudAi).toBe('Google');
-		expect(settingsFromRows({ cloudAi: 'Mistral' }).cloudAi).toBe('Mistral');
-		expect(settingsFromRows({ cloudAi: 'mistral' }).cloudAi).toBe('Google');
-		expect(settingsToRows({ ...DEFAULT_SETTINGS, cloudAi: 'Mistral' }).cloudAi).toBe('Mistral');
-	});
-
 	it("keeps the notes' typeface, the theme's unless another is chosen (NoteFont.read)", () => {
 		expect(settingsFromRows({}).noteFont).toBe('theme');
 		expect(settingsFromRows({ noteFont: 'literata' }).noteFont).toBe('literata');

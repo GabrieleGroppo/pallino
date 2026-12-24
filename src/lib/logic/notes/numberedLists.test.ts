@@ -16,8 +16,8 @@ function counted(text: string, at: number, start: number): string {
 
 describe('numbered lists', () => {
 	it('reads an item: its indent and quote marks, its number, its delimiter', () => {
-		expect(numberedItem('3. Three')).toEqual({ lead: '', number: 3, from: 0, to: 1, delim: '.', letters: false });
-		expect(numberedItem('  12) x')).toEqual({ lead: '  ', number: 12, from: 2, to: 4, delim: ')', letters: false });
+		expect(numberedItem('3. Three')).toEqual({ lead: '', number: 3, from: 0, to: 1, delim: '.' });
+		expect(numberedItem('  12) x')).toEqual({ lead: '  ', number: 12, from: 2, to: 4, delim: ')' });
 		expect(numberedItem('> 1. In a quote')?.lead).toBe('> ');
 		expect(numberedItem('1.5 litres')).toBeNull();
 		expect(numberedItem('- one')).toBeNull();
@@ -39,7 +39,7 @@ describe('numbered lists', () => {
 		expect(counted('1. A\n5) B', 0, 1)).toBe('1. A\n5) B');
 	});
 
-	it('counts in a quote or a callout too', () => {
+	it('counts in a quote too', () => {
 		expect(counted('> [!NOTE]\n> 1. A\n> 4. B', 1, 1)).toBe('> [!NOTE]\n> 1. A\n> 2. B');
 	});
 });

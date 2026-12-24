@@ -1,11 +1,18 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { AppContainer } from '$lib/app/AppContainer';
 import { StateFlow } from '$lib/data/Flow';
-import type { NoteId, SpaceId } from '$lib/data/ids';
+import type { NoteId, ProjectId, SpaceId, TaskId } from '$lib/data/ids';
 import type { Note } from '$lib/data/notes/Note';
+import type { Project } from '$lib/data/projects/Project';
+import { DEFAULT_SETTINGS } from '$lib/data/settings/AppSettings';
+import type { Task } from '$lib/data/tasks/Task';
+import { projectsOfNote } from '$lib/logic/notes/noteProjects';
+import { atTime, dateOf } from '$lib/logic/time';
 import { NoteViewModel } from './NoteViewModel.svelte';
 
 const ID = 'n1' as NoteId;
+const TODAY = dateOf(2026, 11, 4);
+const NOW = atTime(TODAY, 600);
 const NOTE: Note = {
 	id: ID,
 	space: 's1' as SpaceId,
@@ -23,22 +30,44 @@ const NOTE: Note = {
 function slowDatabase() {
 	const note = new StateFlow<Note | null>(NOTE);
 	const edits = new StateFlow<Map<NoteId, number>>(new Map());
+	const tasks = new StateFlow<Task[]>([]);
+	const projects = new StateFlow<Project[]>([]);
+	const gone: string[] = [];
 	const saves: { note: Note; done: () => void; joined: (body: string) => void; fail: () => void }[] = [];
+	// what is saved is there for who reads it at once, before the screen hears of it
+	let saved: Note | null = NOTE;
+	note.subscribe((n) => (saved = n));
 	const app = {
-		clock: { nowMs: () => 1_000, today: () => 0, now: () => null },
+		clock: { nowMs: () => 1_000, today: () => TODAY, now: () => NOW },
 		notes: {
-			observeNote: () => note,
+			observeNote: () => ({ subscribe: note.subscribe.bind(note), current: async () => saved }),
 			observeEdits: () => edits,
-			update: (n: Note) => new Promise<Note>((resolve, reject) => saves.push({ note: n, done: () => resolve(n), joined: (body) => resolve({ ...n, body }), fail: () => reject(new Error('disk full')) })),
+			update: (n: Note) => new Promise<Note>((resolve, reject) => saves.push({ note: n, done: () => ((saved = n), resolve(n)), joined: (body) => resolve({ ...n, body }), fail: () => reject(new Error('disk full')) })),
 			commit: async () => {},
-			toggleTodo: async (n: Note) => void toggled.push(n.body)
+			delete: async () => (gone.push('deleted'), 7)
 		},
 		spaces: { observeSpaces: () => new StateFlow([]) },
-		projects: { observeProjects: () => new StateFlow([]) },
-		tasks: { observeNoteTasks: () => new StateFlow([]) }
+		projects: {
+			observeProjects: () => projects,
+			ensure: async (space: SpaceId, name: string) => {
+				if (name === 'Full') return null;
+				const p = { id: `p${projects.value.length}`, space, name } as Project;
+				projects.value = [...projects.value, p];
+				return p;
+			}
+		},
+		tasks: {
+			observeNoteTasks: () => tasks,
+			add: async (t: Task) => {
+				const made = { ...t, id: `t${tasks.value.length}` as TaskId };
+				tasks.value = [...tasks.value, made];
+				return made;
+			}
+		},
+		settings: { observeSettings: () => new StateFlow(DEFAULT_SETTINGS) },
+		trash: { forget: async (entry: number) => void gone.push(`forgot ${entry}`) }
 	} as unknown as AppContainer;
-	const toggled: string[] = [];
-	return { app, note, edits, saves, toggled };
+	return { app, note, edits, saves, tasks, projects, gone };
 }
 
 const settle = async () => {
@@ -100,10 +129,10 @@ describe('a note being written, with a database that takes its time', () => {
 		expect(vm.uiState.body).toBe('from the phone');
 	});
 
-	it('waits for the body to land before renaming, and callers see the last write', async () => {
+	it('waits for the text to land before a change of the note, and callers see the last write', async () => {
 		vm.setBody('Latest text');
 		const first = vm.flush();
-		const renaming = vm.rename('Trip');
+		const adding = vm.addProject('Trip');
 		let finished = false;
 		const exporting = vm.flush().then(() => (finished = true));
 		await settle();
@@ -112,10 +141,9 @@ describe('a note being written, with a database that takes its time', () => {
 		db.saves[0].done();
 		await first;
 		await settle();
-		expect(db.saves[1].note).toMatchObject({ title: 'Trip', body: 'Latest text' });
-		expect(finished).toBe(false);
+		expect(db.saves[1].note).toMatchObject({ projectId: 'p0', body: 'Latest text' });
 		db.saves[1].done();
-		await Promise.all([renaming, exporting]);
+		await Promise.all([adding, exporting]);
 		expect(vm.uiState.body).toBe('Latest text');
 	});
 
@@ -176,86 +204,86 @@ describe('a note being written, with a database that takes its time', () => {
 		expect(vm.uiState.body).toBe('Book the slot. Now\nFrom the phone');
 	});
 
-	it('ticks a to-do on the text as it was saved a moment ago', async () => {
-		vm.setBody('- [ ] photos\n- [ ] stamps');
-		const ticking = vm.toggleTodo(1);
-		db.saves[0].done();
-		await ticking;
-		expect(db.toggled).toEqual(['- [ ] photos\n- [ ] stamps']);
+	it('is named after its text, unless the name is its own', async () => {
+		const save = async (body: string) => {
+			vm.setBody(body);
+			const saving = vm.flush();
+			const last = db.saves[db.saves.length - 1];
+			last.done();
+			await saving;
+			db.note.value = last.note;
+			await settle();
+			return last.note.title;
+		};
+		// "Passport" was given on the phone: the text goes on without it
+		expect(await save('# Visa appointment')).toBe('Passport');
+		db.note.value = { ...NOTE, title: 'Book the slot', body: 'Book the slot' };
+		await settle();
+		expect(await save('# Visa appointment\nBring two photos')).toBe('Visa appointment');
+		expect(await save('Bring two photos')).toBe('Bring two photos');
+		// a day's note is its day
+		db.note.value = { ...NOTE, title: '2026-11-04', body: '' };
+		await settle();
+		expect(await save('# Morning')).toBe('2026-11-04');
 	});
 
-	it('leaves the title as it is being typed, with its space at the end', async () => {
-		vm.setTitle('Passport and ');
-		void vm.flush();
-		db.saves[0].done();
+	it('makes tasks of its lines, that stay, each once', async () => {
+		db.note.value = { ...NOTE, projectId: 'p1' as Note['projectId'], tags: ['admin'] };
 		await settle();
-		db.note.value = { ...NOTE, title: 'Passport and' };
-		await settle();
-		expect(vm.uiState.title).toBe('Passport and ');
+		const text = '# Visa\n- [ ] call the **office**\n- [x] print the form\nwords';
+		expect(await vm.makeTasks(text, 0, 0)).toBe('Write something to do on the line first');
+		expect(await vm.makeTasks(text, 1, 1)).toBe('Task made: “Call the office”');
+		expect(db.tasks.value[0]).toMatchObject({ noteId: ID, projectId: 'p1', space: 's1', done: false, source: '- [ ] call the **office**', tags: ['admin'] });
+		expect(await vm.makeTasks(text, 1, 1)).toBe('Already linked to this note');
+		expect(await vm.makeTasks(text, 0, 3)).toBe('2 tasks made');
+		expect(db.tasks.value.map((t) => [t.title, t.done])).toEqual([['Call the office', false], ['Print the form', true], ['Words', false]]);
+		expect(vm.uiState.body).toBe('Book the slot.');
+		expect(db.saves).toHaveLength(0);
 	});
 
-	it('keeps the saved title stable when editing the body, unless the first line is an H1', async () => {
-		// Initially matches first line ("Book the slot.") — once saved, editing the body keeps that title stable
-		db.note.value = { ...NOTE, title: 'Book the slot.', body: 'Book the slot.' };
-		await settle();
-		vm.setBody('Completely different first line');
-		const p1 = vm.flush();
-		expect(db.saves[0].note.title).toBe('Book the slot.');
-		db.saves[0].done();
-		await p1;
-		await settle();
-		expect(vm.uiState.title).toBe('Book the slot.');
-		expect(vm.uiState.leadingH1).toBe(false);
+	it('takes a task written among the linked ones', async () => {
+		expect(await vm.addLinkedTask('  ')).toBe(false);
+		expect(await vm.addLinkedTask('buy stamps tomorrow !!')).toBe(true);
+		expect(db.tasks.value[0]).toMatchObject({ title: 'Buy stamps', noteId: ID, source: '', day: TODAY + 1 });
+		expect(await vm.addLinkedTask('Buy stamps')).toBe(false);
+	});
 
-		// Adding a leading "# H1" makes the title coincide with that heading
-		vm.setBody('# Visa appointment\nBring two photos');
-		const p2 = vm.flush();
-		expect(db.saves[1].note.title).toBe('Visa appointment');
-		db.saves[1].done();
-		await p2;
-		await settle();
-		expect(vm.uiState.title).toBe('Visa appointment');
-		expect(vm.uiState.leadingH1).toBe(true);
+	it('is in more than one project, and in none', async () => {
+		const put = async (work: Promise<unknown>) => {
+			await settle();
+			const last = db.saves[db.saves.length - 1];
+			last.done();
+			await work;
+			db.note.value = last.note;
+			await settle();
+			return projectsOfNote(last.note.space, last.note.projectId, last.note.tags, db.projects.value).map((p) => p.name);
+		};
+		expect(await put(vm.addProject('Trip'))).toEqual(['Trip']);
+		expect(await put(vm.addProject('Paperwork'))).toEqual(['Trip', 'Paperwork']);
+		expect(await put(vm.toggleProject('p0' as ProjectId))).toEqual(['Paperwork']);
+		expect(await put(vm.toggleProject('p1' as ProjectId))).toEqual([]);
+		expect(await vm.addProject('Full')).toBe(false);
+	});
+});
 
-		// Updating the leading H1 updates the title live
-		vm.setBody('# Passport renewal plan\nBring two photos');
+describe('a note just made', () => {
+	const left = async (note: Partial<Note>, isNew = true, tasks: Task[] = []) => {
+		const db = slowDatabase();
+		db.note.value = { ...NOTE, title: 'New note', body: '', ...note };
+		db.tasks.value = tasks;
+		const vm = new NoteViewModel(db.app, ID, isNew);
 		await settle();
-		expect(vm.uiState.title).toBe('Passport renewal plan');
-		const p3 = vm.flush();
-		expect(db.saves[2].note.title).toBe('Passport renewal plan');
-		db.saves[2].done();
-		await p3;
-
-		// Removing the leading H1 leaves that last title stable
-		vm.setBody('Just plain text now');
-		const p4 = vm.flush();
-		expect(db.saves[3].note.title).toBe('Passport renewal plan');
-		db.saves[3].done();
-		await p4;
-		await settle();
-		expect(vm.uiState.leadingH1).toBe(false);
-		expect(vm.uiState.title).toBe('Passport renewal plan');
-
-		// Explicit rename overrides even a note that starts with a leading H1
-		db.note.value = { ...NOTE, title: 'The long one', body: '# The long one\n\nBody' };
-		await settle();
-		expect(vm.uiState.leadingH1).toBe(true);
-		const p5 = vm.rename('Another name');
-		expect(db.saves[4].note.title).toBe('Another name');
-		db.saves[4].done();
-		db.note.value = { ...NOTE, title: 'Another name', body: '# The long one\n\nBody' };
-		await p5;
-		await settle();
-		expect(vm.uiState.title).toBe('Another name');
-
-		// ...and stays as the text goes on, even with the H1 changed: the name was chosen over it
-		vm.setBody('# The long one, longer\n\nBody');
-		await settle();
-		expect(vm.uiState.title).toBe('Another name');
-		expect(vm.uiState.leadingH1).toBe(false);
-		const p6 = vm.flush();
-		expect(db.saves[5].note.title).toBe('Another name');
-		db.saves[5].done();
-		await p6;
+		await vm.dispose();
+		return db.gone;
+	};
+	it('left empty was never there', async () => {
+		expect(await left({})).toEqual(['deleted', 'forgot 7']);
+	});
+	it('stays with anything in it', async () => {
+		expect(await left({ body: 'x', title: 'x' })).toEqual([]);
+		expect(await left({ title: '2026-11-04' })).toEqual([]);
+		expect(await left({}, true, [{ id: 't1' } as Task])).toEqual([]);
+		// opened from the list, it was there
+		expect(await left({}, false)).toEqual([]);
 	});
 });

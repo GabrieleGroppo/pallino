@@ -33,6 +33,8 @@ export interface ServerCapabilities {
 	agent: { keys: number; actions: Record<string, string[]> } | null;
 	/** sync.project_icons: a project's icon travels with it, whatever the protocol. */
 	projectIcons: boolean;
+	/** sync.space_looks: each member of a space gives it the colour and shape they want, for themselves. */
+	spaceLooks: boolean;
 }
 
 export const PROTOCOL_1: ServerCapabilities = {
@@ -43,7 +45,8 @@ export const PROTOCOL_1: ServerCapabilities = {
 	blobs: false,
 	limits: { bodyBytes: 4 << 20, writes: 200, noteBlobs: 100, noteTextBytes: 1 << 20, noteTitleChars: 500, blobBytes: 10 << 20 },
 	agent: null,
-	projectIcons: false
+	projectIcons: false,
+	spaceLooks: false
 };
 
 function agentOf(o: unknown): ServerCapabilities['agent'] {
@@ -119,6 +122,13 @@ function deletionOf(o: unknown): Deletion & { kind: string } {
 	};
 }
 
+function lookOf(o: unknown): RemoteSpace['look'] {
+	const look = (o as Record<string, unknown>).look;
+	if (look === undefined) return undefined;
+	if (!look || typeof look !== 'object') return null;
+	return { palette: num(look, 'palette'), updatedAt: str(look, 'updated_at') };
+}
+
 export function spaceOf(o: unknown): RemoteSpace {
 	const r = o as Record<string, unknown>;
 	const role = optStr(o, 'role');
@@ -131,6 +141,7 @@ export function spaceOf(o: unknown): RemoteSpace {
 		palette: typeof r.palette === 'number' ? r.palette : 0,
 		prompt: optStr(o, 'prompt') ?? '',
 		updatedAt: str(o, 'updated_at'),
+		look: lookOf(o),
 		owned: role == null || role === 'owner',
 		sharing: members || role ? { membershipId: optStr(o, 'membership_id'), owner: optStr(o, 'owner'), members: members ?? [] } : null
 	};
@@ -217,7 +228,15 @@ export function requestBody(r: SyncRequest): Record<string, unknown> {
 		],
 		spaces: (r.spaces ?? [])
 			.filter((s) => s.remoteId != null)
-			.map((s) => ({ id: s.remoteId, name: s.name, palette: s.palette, prompt: s.prompt, updated_at: s.updatedAt })),
+			.map((s) => ({
+				id: s.remoteId,
+				name: s.name,
+				palette: s.palette,
+				prompt: s.prompt,
+				updated_at: s.updatedAt,
+				// refused by a server without sync.space_looks: it goes only when there is one
+				...(s.look ? { look: { palette: s.look.palette, updated_at: s.look.updatedAt } } : {})
+			})),
 		deleted_spaces: (r.deletedSpaces ?? []).map((d) => ({ id: d.remoteId, deleted_at: d.deletedAt }))
 	};
 	if (r.page) body.page = r.page;
@@ -279,7 +298,8 @@ export function capabilitiesOf(o: unknown): ServerCapabilities {
 			blobBytes: n('blob_bytes', PROTOCOL_1.limits.blobBytes)
 		},
 		agent: agentOf(o),
-		projectIcons: sync.project_icons === true
+		projectIcons: sync.project_icons === true,
+		spaceLooks: sync.space_looks === true
 	};
 }
 

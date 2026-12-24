@@ -1,5 +1,5 @@
 import { liveBlocks } from './liveMarkdown';
-import { calloutRe, quoteLineRe } from './markdownBlocks';
+import { quoteLineRe } from './markdownBlocks';
 import { noteLists } from './noteLists';
 
 /** Source offsets, excluding the line break after the part. Nothing is added to the note. */
@@ -39,12 +39,7 @@ export function noteParts(text: string): NotePart[] {
 		const from = offset;
 		let last = ends.get(i) ?? i;
 		if (last === i && quoteLineRe.test(lines[i])) {
-			// A new callout can immediately follow another one, without a blank line.
-			while (last + 1 < limit && !ends.has(last + 1)) {
-				const quote = quoteLineRe.exec(lines[last + 1]);
-				if (!quote || calloutRe.test(quote[2].trim())) break;
-				last++;
-			}
+			while (last + 1 < limit && !ends.has(last + 1) && quoteLineRe.test(lines[last + 1])) last++;
 		}
 		const blank = !lines[i].trim();
 		while (i < last) offset += lines[i++].length + 1;

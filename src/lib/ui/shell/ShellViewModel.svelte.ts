@@ -1,109 +1,91 @@
 import type { AppContainer } from '$lib/app/AppContainer';
-import type { ProjectId, SpaceId } from '$lib/data/ids';
+import type { SpaceId } from '$lib/data/ids';
 import type { NoteCount } from '$lib/data/notes/Note';
 import type { Project } from '$lib/data/projects/Project';
-import { initialsOf, type AppSettings, DEFAULT_SETTINGS } from '$lib/data/settings/AppSettings';
-import { loadTaskCore } from '$lib/logic/core/sharedCore';
-import type { SearchType } from '$lib/logic/search/Search';
+import { DEFAULT_SETTINGS, initialsOf, settingsFromRows, type AppSettings } from '$lib/data/settings/AppSettings';
 import type { Space } from '$lib/data/spaces/Space';
-import type { TaskCount } from '$lib/data/tasks/Task';
+import type { Task } from '$lib/data/tasks/Task';
+import { loadTaskCore } from '$lib/logic/core/sharedCore';
+import { EVERYWHERE, openIn, Pool, type PoolPlace, type PoolTag } from '$lib/logic/pool/Pool';
+import { statsIn, type PoolStats } from '$lib/logic/pool/sections';
+import { dayOfMoment, type LocalDateTime } from '$lib/logic/time';
 import type { Section } from '$lib/ui/navigation';
 
-export interface SidebarProject {
-	id: ProjectId;
-	name: string;
-	/** Its icon's key ("book"…), empty for none: Project.icon. */
-	icon: string;
-	count: number;
-}
-
-export interface SidebarSpace {
-	space: Space;
-	/** What the section shown has in it. */
-	count: number;
-	/** Its open tasks and its notes, whatever is shown. */
-	counts: Record<Section, number>;
-	projects: SidebarProject[];
-	/** What the section shown has in none of its projects. */
-	inbox: number;
-}
-
-export interface ShellUiState {
-	loaded: boolean;
-	/** 'memory' when the browser can't keep the data (a private window). */
-	storage: 'opfs-sahpool' | 'memory' | null;
-	error: string | null;
-	settings: AppSettings;
-	userName: string;
-	initials: string;
-	/** Open tasks; notes out of the archive. */
-	counts: Record<Section, number>;
-	/** The spaces with what the section shown has in each. */
-	spaces: SidebarSpace[];
-	allCount: number;
-	/** Pallino Cloud, in a word under the name: null when signed out. */
-	cloud: string | null;
-}
-
-/** The frame of every screen: who the user is, the sections and the spaces with their counts. */
+/** What every screen is drawn from: the pool, who the user is, the time it is. One for the app's life. */
 export class ShellViewModel {
-	/** Search filters follow the user between pages during this visit. */
-	searchType = $state<SearchType>('all');
-	searchSpace = $state<SpaceId | null>(null);
+	/** Everything there is to show has been read once. */
+	loaded = $state(false);
+	/** 'memory' when the browser can't keep the data (a private window). */
+	storage = $state<'opfs-sahpool' | 'memory' | null>(null);
+	error = $state<string | null>(null);
+	/** The settings, as they are saved: the rows a screen keeps for itself too. */
+	values = $state.raw<Record<string, string>>({});
+	pool = $state.raw(new Pool());
+	/** What of it is shown, from the page's address; it stays as it was on a page that says nothing of it. */
+	place = $state.raw<PoolPlace>(EVERYWHERE);
+	/** Pallino Cloud, in a word: null when signed out. */
+	cloud = $state<string | null>(null);
+	now = $state<LocalDateTime>(0);
 
-	uiState = $state.raw<ShellUiState>({
-		loaded: false,
-		storage: null,
-		error: null,
-		settings: DEFAULT_SETTINGS,
-		userName: '',
-		initials: '?',
-		counts: { tasks: 0, notes: 0 },
-		spaces: [],
-		allCount: 0,
-		cloud: null
-	});
-	private signedIn: 'in' | 'out' | 'expired' = 'out';
-	private syncWord = 'Synced';
+	settings: AppSettings = $derived(this.loaded ? settingsFromRows(this.values) : DEFAULT_SETTINGS);
+	today = $derived(dayOfMoment(this.now));
+	initials = $derived(initialsOf(this.settings));
+	/** Everything in numbers. */
+	stats: PoolStats = $derived(statsIn(this.pool, this.today));
+	private noteCounts = $state.raw<NoteCount[]>([]);
 
-	private taskCounts: TaskCount[] = [];
-	private noteCounts: NoteCount[] = [];
+	private tasks: Task[] = [];
 	private spaces: Space[] = [];
 	private projects: Project[] = [];
-	private settings: AppSettings = DEFAULT_SETTINGS;
-	private section: Section = 'tasks';
-	private got = { core: false, taskCounts: false, noteCounts: false, spaces: false, projects: false, settings: false };
+	private firstName = '';
+	private readonly waiting = new Set(['core', 'tasks', 'notes', 'spaces', 'projects', 'settings']);
 	private readonly stops: (() => void)[] = [];
 
-	constructor(private readonly app: AppContainer) {
+	constructor(app: AppContainer) {
 		app.ready.then(
-			(info) => this.set({ storage: info.storage }),
-			(e) => this.set({ error: String(e?.message ?? e) })
+			(info) => (this.storage = info.storage),
+			(e) => (this.error = String(e?.message ?? e))
 		);
 		// the shared task core loads with the database: the screens compute with it from their first frame
 		loadTaskCore().then(
-			() => this.got1('core', () => {}),
-			() => this.set({ error: 'the task engine did not load (check the connection, then reload)' })
+			() => this.got('core'),
+			() => (this.error = 'the task engine did not load (check the connection, then reload)')
 		);
-		const cloudWord = () => this.set({ cloud: this.signedIn === 'out' ? null : this.signedIn === 'expired' ? 'Sign in again' : this.syncWord });
+		this.now = app.clock.now();
+		const timer = setInterval(() => (this.now = app.clock.now()), 20_000);
+		let signedIn: 'in' | 'out' | 'expired' = 'out';
+		let word = 'Synced';
+		const say = () => (this.cloud = signedIn === 'out' ? null : signedIn === 'expired' ? 'Sign in again' : word);
 		this.stops.push(
+			() => clearInterval(timer),
 			app.cloud.observeAccount().subscribe((a) => {
-				this.signedIn = a.kind === 'signedIn' ? 'in' : a.kind === 'expired' ? 'expired' : 'out';
-				cloudWord();
+				signedIn = a.kind === 'signedIn' ? 'in' : a.kind === 'expired' ? 'expired' : 'out';
+				say();
 			}),
 			app.cloud.observeStatus().subscribe((st) => {
-				this.syncWord =
-					st.phase === 'syncing' ? 'Syncing…' : st.phase === 'failed' ? (st.error?.kind === 'unreachable' ? 'Offline: will sync' : 'Not synced') : 'Synced';
-				cloudWord();
+				word = st.phase === 'syncing' ? 'Syncing…' : st.phase !== 'failed' ? 'Synced' : st.error?.kind === 'unreachable' ? 'Offline: will sync' : 'Not synced';
+				say();
+			}),
+			app.settings.observeValues().subscribe((v) => {
+				this.values = v;
+				this.got('settings');
+			}),
+			app.spaces.observeSpaces().subscribe((v) => {
+				this.spaces = v;
+				this.got('spaces');
+			}),
+			app.projects.observeProjects().subscribe((v) => {
+				this.projects = v;
+				this.got('projects');
+			}),
+			app.tasks.observeTasks().subscribe((v) => {
+				this.tasks = v;
+				this.got('tasks');
+			}),
+			app.notes.observeNoteCounts().subscribe((v) => {
+				this.noteCounts = v;
+				this.got('notes');
 			})
-		);
-		// the counts come from the database as counts: the frame waits for neither the tasks nor the notes
-		this.stops.push(
-			app.settings.observeSettings().subscribe((v) => this.got1('settings', () => (this.settings = v))),
-			app.spaces.observeSpaces().subscribe((v) => this.got1('spaces', () => (this.spaces = v))),
-			app.projects.observeProjects().subscribe((v) => this.got1('projects', () => (this.projects = v))),
-			app.tasks.observeTaskCounts().subscribe((v) => this.got1('taskCounts', () => (this.taskCounts = v))),
-			app.notes.observeNoteCounts().subscribe((v) => this.got1('noteCounts', () => (this.noteCounts = v)))
 		);
 	}
 
@@ -111,64 +93,38 @@ export class ShellViewModel {
 		this.stops.forEach((s) => s());
 	}
 
-	/** The section shown: the spaces count what it has. */
-	setSection(section: Section) {
-		if (section === this.section) return;
-		this.section = section;
-		this.recompute();
+	/** How many tasks to do, or notes, are in [space], or in all of them. */
+	countIn(section: Section, space: SpaceId | null): number {
+		if (section === 'notes') return this.notesIn((c) => space == null || c.space === space);
+		if (space == null) return this.stats.toDo;
+		const s = this.stats.spaces.find((x) => x.space.id === space);
+		return s ? s.all - s.done : 0;
 	}
 
-	async addSpace(name: string, palette: number): Promise<SpaceId | null> {
-		const r = await this.app.spaces.add(name, palette);
-		return r.kind === 'added' ? r.space.id : null;
+	/** And of those, the ones of a project. */
+	countOf(section: Section, tag: PoolTag, { space }: PoolPlace): number {
+		return section === 'tasks' ? openIn(tag, space) : this.notesIn((c) => (space == null || c.space === space) && tag.projects.some((p) => p.id === c.project));
 	}
 
-	private got1(key: keyof ShellViewModel['got'], assign: () => void) {
-		assign();
-		this.got[key] = true;
-		this.recompute();
+	private notesIn(of: (c: NoteCount) => boolean): number {
+		return this.noteCounts.reduce((n, c) => n + (of(c) ? c.count : 0), 0);
 	}
 
-	private set(patch: Partial<ShellUiState>) {
-		this.uiState = { ...this.uiState, ...patch };
-	}
-
-	private recompute() {
-		if (!Object.values(this.got).every(Boolean)) return;
-		const counts: Record<Section, number> = { tasks: 0, notes: 0 };
-		const bySpace = new Map<string, Record<Section, number>>();
-		const byProject = new Map<string, number>();
-		const inbox = new Map<string, number>();
-		const count = (section: Section, space: string, project: string | null, n: number) => {
-			counts[section] += n;
-			const of = bySpace.get(space) ?? { tasks: 0, notes: 0 };
-			of[section] += n;
-			bySpace.set(space, of);
-			if (section !== this.section) return;
-			if (project) byProject.set(project, (byProject.get(project) ?? 0) + n);
-			else inbox.set(space, (inbox.get(space) ?? 0) + n);
-		};
-		for (const c of this.taskCounts) count('tasks', c.space, c.project, c.count);
-		// the templates have their library: they aren't notes to count
-		for (const c of this.noteCounts) count('notes', c.space, c.project, c.count);
-		const s = this.settings;
-		this.uiState = {
-			...this.uiState,
-			loaded: true,
-			settings: s,
-			userName: [s.firstName, s.lastName].filter(Boolean).join(' '),
-			initials: initialsOf(s),
-			counts,
-			allCount: counts[this.section],
-			spaces: this.spaces.map((space) => ({
-				space,
-				count: bySpace.get(space.id)?.[this.section] ?? 0,
-				counts: bySpace.get(space.id) ?? { tasks: 0, notes: 0 },
-				projects: this.projects
-					.filter((p) => p.space === space.id)
-					.map((p) => ({ id: p.id, name: p.name, icon: p.icon, count: byProject.get(p.id) ?? 0 })),
-				inbox: inbox.get(space.id) ?? 0
-			}))
-		};
+	private scheduled = false;
+	private got(part: string) {
+		this.waiting.delete(part);
+		if (this.waiting.size > 0 || this.scheduled) return;
+		// a burst of changes (a task and the project made for it) is one pool
+		this.scheduled = true;
+		queueMicrotask(() => {
+			this.scheduled = false;
+			const firstName = this.values.user_first ?? '';
+			const { tasks, spaces, projects } = this.pool;
+			if (!this.loaded || tasks !== this.tasks || spaces !== this.spaces || projects !== this.projects || firstName !== this.firstName) {
+				this.firstName = firstName;
+				this.pool = new Pool(this.spaces, this.projects, this.tasks, firstName);
+			}
+			this.loaded = true;
+		});
 	}
 }

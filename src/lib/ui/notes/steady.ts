@@ -2,7 +2,7 @@ import { EditorView } from '@codemirror/view';
 
 /*
  * The words being read stay where they are while what is above them turns out taller or shorter than it was thought (a
- * callout, a picture not drawn before). CodeMirror sees to it, but the page of a note scrolls outside of the editor, and
+ * picture not drawn before). CodeMirror sees to it, but the page of a note scrolls outside of the editor, and
  * there it does only while the editor has the focus or has just seen a wheel or a finger over its text: in a note only
  * read, moved by its keys, its scroll bar or a wheel beside the text, the page jumped. It is told that it is scrolled.
  */

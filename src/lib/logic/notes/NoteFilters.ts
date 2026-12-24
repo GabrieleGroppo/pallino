@@ -1,70 +1,53 @@
 import type { NoteHeader } from '$lib/data/notes/Note';
-import { NO_PROJECT } from '$lib/logic/tasks/TaskFilters';
-import type { NoteStats } from './noteStats';
 
 /*
- * Port of logic/NoteFilters.kt. A note is filtered by the tags it is listed under, worked out as it is saved (its own
- * and the #tags written in it: NoteHeader.filterTags), so the list never reads the text for them. Whether its to-dos
- * match a checklist filter is worked out where the text is (the database's worker, contentMatches below).
+ * Port of logic/NoteFilters.kt. The to-dos of a note are counted where its text is, as it is saved (NoteHeader.todoTotal),
+ * so a list never reads the texts for them.
  */
 
 /** Empty is a deliberate "no tags" choice; null means any. */
 export const NO_TAG = '';
 
-export type NotePin = 'Any' | 'Pinned' | 'Unpinned';
 export type NoteContent = 'Any' | 'Checklist' | 'Open' | 'Done' | 'NoChecklist';
 
 export const NOTE_CONTENT_LABELS: Record<NoteContent, string> = {
 	Any: 'Any',
 	Checklist: 'With a checklist',
-	Open: 'With unchecked items',
-	Done: 'All items checked',
+	Open: 'With something to do',
+	Done: 'All done',
 	NoChecklist: 'No checklist'
 };
 
-/** Whether a text with [s] matches the checklist filter [c]. */
-export function contentMatches(c: NoteContent, s: NoteStats): boolean {
-	switch (c) {
-		case 'Any':
-			return true;
-		case 'Checklist':
-			return s.todos > 0;
-		case 'Open':
-			return s.todosOpen > 0;
-		case 'Done':
-			return s.todos > 0 && s.todosOpen === 0;
-		case 'NoChecklist':
-			return s.todos === 0;
-	}
-}
-
-/** Composable filters for Notes and its archive; templates have their own library. */
+/** What the notes can be narrowed to, besides a space and a project. A [tag] comes only from filters kept before. */
 export interface NoteFilters {
-	pin: NotePin;
-	project: string | null;
-	tag: string | null;
 	content: NoteContent;
+	tag: string | null;
 }
 
-export const NO_NOTE_FILTERS: NoteFilters = { pin: 'Any', project: null, tag: null, content: 'Any' };
+export const NO_NOTE_FILTERS: NoteFilters = { content: 'Any', tag: null };
 
-/** [content]: whether the note's to-dos match [f].content, as the worker found (asked only when it isn't Any). */
-export function noteMatches(f: NoteFilters, note: NoteHeader, content: (note: NoteHeader) => boolean = () => true): boolean {
-	if (note.type === 'template') return false;
-	if (f.pin !== 'Any' && note.pinned !== (f.pin === 'Pinned')) return false;
-	if (f.project != null && (note.projectId ?? NO_PROJECT) !== f.project) return false;
-	if (f.tag != null) {
-		const tags = note.filterTags;
-		if (f.tag === NO_TAG ? tags.length > 0 : !tags.some((t) => t.toLowerCase() === f.tag!.toLowerCase())) return false;
-	}
-	return f.content === 'Any' || content(note);
+type Todos = Pick<NoteHeader, 'todoDone' | 'todoTotal'>;
+
+export function contentMatches(c: NoteContent, { todoDone: done, todoTotal: all }: Todos): boolean {
+	return { Any: true, Checklist: all > 0, Open: done < all, Done: all > 0 && done === all, NoChecklist: all === 0 }[c];
 }
 
-export function anyNoteFilter(f: NoteFilters): boolean {
-	return f.pin !== 'Any' || f.project != null || f.tag != null || f.content !== 'Any';
+const sameTag = (a: string | null, b: string | null) => (a == null ? b == null : b != null && a.toLowerCase() === b.toLowerCase());
+
+export function noteMatches(f: NoteFilters, note: Todos & Pick<NoteHeader, 'filterTags'>): boolean {
+	if (!contentMatches(f.content, note)) return false;
+	if (f.tag == null) return true;
+	return f.tag === NO_TAG ? note.filterTags.length === 0 : note.filterTags.some((t) => sameTag(t, f.tag));
 }
 
-/** Something is chosen besides the project. */
-export function anyBesidesProject(f: NoteFilters): boolean {
-	return f.pin !== 'Any' || f.tag != null || f.content !== 'Any';
+export const anyNoteFilter = (f: NoteFilters) => f.tag != null || f.content !== 'Any';
+
+/** Whether [a] and [b] let the same notes through. */
+export const sameNoteFilters = (a: NoteFilters, b: NoteFilters) => a.content === b.content && sameTag(a.tag, b.tag);
+
+export const tagLabel = (tag: string) => (tag === NO_TAG ? 'No tags' : `#${tag}`);
+
+/** What the filters could be called, from what they let through. */
+export function suggestedName(f: NoteFilters): string {
+	return [f.tag == null ? '' : tagLabel(f.tag), f.content === 'Any' ? '' : NOTE_CONTENT_LABELS[f.content]].filter(Boolean).join(' · ');
 }

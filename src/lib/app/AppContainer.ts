@@ -1,7 +1,5 @@
 import type { AttachmentRepository } from '$lib/data/attachments/AttachmentRepository';
 import { BrowserAttachmentRepository } from '$lib/data/attachments/local/BrowserAttachmentRepository';
-import type { PomodoroRepository } from '$lib/data/focus/PomodoroRepository';
-import { BrowserPomodoroRepository } from '$lib/data/focus/local/BrowserPomodoroRepository';
 import { database, type Database } from '$lib/data/local/Database';
 import { LocalStore } from '$lib/data/local/LocalStore';
 import type { NoteRepository } from '$lib/data/notes/NoteRepository';
@@ -23,8 +21,6 @@ import { newSpaceId } from '$lib/data/ids';
 import type { OpenResult } from '$lib/data/local/protocol';
 import { parseIsoDate } from '$lib/logic/time';
 import { cloudContainer, type CloudContainer } from './CloudContainer';
-import { BrowserAiKeyStore, type AiKeyStore } from '$lib/data/ai/AiKey';
-import type { TidyTask } from '$lib/data/ai/TidyTask';
 
 /**
  * One instance of each repository, the clock and the database, wired once (PallinoApp/AppContainer on Android).
@@ -42,14 +38,8 @@ export interface AppContainer {
 	transfer: TransferRepository;
 	/** The pictures added to the notes in this browser. */
 	attachments: AttachmentRepository;
-	/** The pomodoro going on this computer. */
-	pomodoro: PomodoroRepository;
 	/** Pallino Cloud: the account, the sync, sharing, the versions of notes. */
 	cloud: CloudContainer;
-	/** The user's keys for AI in the cloud, in this browser only. */
-	aiKey: AiKeyStore;
-	/** Tidy: AI puts a task written on Add in order and in its place, with that key. Loaded the first time it is asked. */
-	tidy(): Promise<TidyTask>;
 	/** Where the data is kept, once the database is open. */
 	ready: Promise<OpenResult>;
 }
@@ -65,6 +55,18 @@ function clockFromUrl(): Clock {
 		// no storage (a private window): the real day
 	}
 	return systemClock;
+}
+
+/**
+ * What this browser kept outside the database for features that are gone, and nothing could take away any more: the keys
+ * for AI in the cloud above all.
+ */
+function forgetRemoved() {
+	try {
+		for (const key of ['pallino.aiKey', 'pallino.aiKey.mistral', 'pallino.pomodoro', 'pallino.pomodoro.announced']) localStorage.removeItem(key);
+	} catch {
+		// storage off: nothing was kept
+	}
 }
 
 let container: AppContainer | null = null;
@@ -94,12 +96,7 @@ export function app(): AppContainer {
 	db.onLeader(() => void setTimeout(() => void attachments.forgetUnused().catch(() => 0), 30_000));
 	const tasks = new SqliteTaskRepository(store, projects, spaces);
 	notes.tasks = tasks;
-	const aiKey = new BrowserAiKeyStore();
-	// a key saved before AI was one choice (0.25): AI is in the cloud, as Tidy was
-	void store.settings.current().then((rows) => {
-		if (rows.aiMode == null && aiKey.load('Google')) void settings.update((s) => ({ ...s, aiMode: 'Cloud' }));
-	});
-	let tidy: Promise<TidyTask> | undefined;
+	forgetRemoved();
 	container = {
 		db,
 		clock,
@@ -111,10 +108,7 @@ export function app(): AppContainer {
 		trash,
 		transfer: new SqliteTransferRepository(store, notes, projects, attachments),
 		attachments,
-		pomodoro: new BrowserPomodoroRepository(),
 		cloud: cloudContainer(db, settings),
-		aiKey,
-		tidy: () => (tidy ??= import('$lib/data/ai/TidyTask').then(({ TidyTask }) => new TidyTask(aiKey, settings, spaces, projects, clock))),
 		ready
 	};
 	return container;
