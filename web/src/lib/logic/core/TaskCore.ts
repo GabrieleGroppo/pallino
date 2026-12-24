@@ -6,7 +6,8 @@ import type { LocalDate, LocalDateTime } from '$lib/logic/time';
 
 /*
  * What the shared Kotlin/JS core (the `:core` module of this repository, imported as $core) does for the web: it reads
- * what is written on Add, it has the rules of repeats, streaks, reminders and deadlines. Only plain
+ * what is written on Add, it has the rules of repeats, streaks, reminders and deadlines, those on a note's text (two
+ * versions joined, numbered lists) and the QR codes. Only plain
  * values cross this boundary: no Kotlin object reaches Svelte state, the SQLite worker or a sync message.
  */
 
@@ -81,8 +82,54 @@ export interface ReminderCore {
 	deadlinePassed(t: Pick<Task, 'deadline' | 'deadlineTime'>, now: LocalDateTime): boolean;
 }
 
+/** [from]..[to] of a text replaced by [insert]. */
+export interface TextPatch {
+	from: number;
+	to: number;
+	insert: string;
+}
+
+export interface NumberedItem {
+	/** The indent and the quote marks before the number: the same for the items of one list. */
+	lead: string;
+	number: number;
+	/** Where the number is in the line. */
+	from: number;
+	to: number;
+	delim: string;
+}
+
+/** The number of line [line] to be changed, at its place in the line. */
+export interface NumberChange extends TextPatch {
+	line: number;
+}
+
+export interface NoteTextCore {
+	merge(base: string, mine: string, theirs: string): string;
+	changes(current: string, next: string): TextPatch[];
+	numberedItem(text: string): NumberedItem | null;
+	numberedList(line: (i: number) => string, count: number, at: number): number[] | null;
+	renumbered(line: (i: number) => string, items: number[], start: number): NumberChange[];
+}
+
+export interface QrCode {
+	/** Modules a side (17 + 4 × version), without the quiet zone of four that a reader needs around it. */
+	size: number;
+	/** 1 to 40. */
+	version: number;
+	/** Whether the module at column [x], row [y] is dark. */
+	dark(x: number, y: number): boolean;
+}
+
+export interface QrCore {
+	maxBytes(): number;
+	code(text: string, mask: number | null): QrCode;
+}
+
 export interface TaskCore {
 	readonly recurrence: RecurrenceCore;
 	readonly reminders: ReminderCore;
+	readonly notes: NoteTextCore;
+	readonly qr: QrCore;
 	parse(text: string, now: LocalDateTime, dayParts?: DayParts): ParsedTask;
 }

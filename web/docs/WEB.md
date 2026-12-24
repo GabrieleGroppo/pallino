@@ -182,7 +182,7 @@ fatto, le misure delle soglie, e dove il codice si discosta dal piano, con il pe
   sola per tasto (`docText.ts`). In una nota da 150 KB, con la CPU 4× più lenta, il lavoro di un tasto passa da 35 a
   14 ms, e dal tasto al fotogramma da 59 a 39 ms (mediana): come in una nota di 10 KB.
 - **Due scritture insieme** (22 dicembre): una nota si salva solo se nel database è ancora quella letta
-  (`updateNote(n, at, old)`, `must`); altrimenti i due testi si uniscono (`logic/notes/mergeText.ts`: per righe, poi per
+  (`updateNote(n, at, old)`, `must`); altrimenti i due testi si uniscono (`MergeText.kt`, nel core condiviso: per righe, poi per
   parole) e si riprova. Vale per due schede, per la sincronizzazione e per la bozza ripresa dal browser. Non si scrive
   mai sopra un testo che non si è letto, per quante volte cambi nel frattempo.
 - **Tidy Markdown** (22 dicembre): `data/ai/TidyNote.ts` manda il testo della nota al servizio scelto in Profile;
@@ -501,7 +501,7 @@ questa direzione. Fatto:
   `/spazio`, `&progetto` o Tidy li cambiano. Sul telefono una pressione lunga sul blocco apre il suo menu.
 - **La maniglia per spostare** (`ui/notes/moveHandle.ts`, `logic/notes/noteParts.ts`, solo sul computer): a sinistra
   del paragrafo, dell'elenco o della selezione sotto il puntatore, si trascina; le parti si leggono una volta per
-  versione del testo, al primo passaggio del puntatore. Gli elenchi numerati si rinumerano (`logic/notes/numberedLists.ts`),
+  versione del testo, al primo passaggio del puntatore. Gli elenchi numerati si rinumerano (`NumberedList.kt`, nel core condiviso),
   e una voce trascinata in testa tiene il numero di partenza.
 - **Manage list** al posto della pillola alla fine di un elenco in Live: nel menu *Lists* della barra e nel menu del testo.
 - **In pausa**: il Pomodoro (`POMODORO_ENABLED` in `navigation.ts`: niente route, scorciatoie né avvisi; `/pomodoro`

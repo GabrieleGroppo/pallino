@@ -25,7 +25,7 @@ class QrCode private constructor(val size: Int, private val dark: BooleanArray) 
          */
         fun of(text: String, mask: Int? = null): QrCode {
             require(mask == null || mask in 0..7) { "a mask is 0 to 7" }
-            val bytes = text.toByteArray(Charsets.UTF_8)
+            val bytes = text.encodeToByteArray()
             val version = (1..40).firstOrNull { bitsFor(bytes.size, it) <= dataCodewords(it) * 8 }
                 ?: throw IllegalArgumentException("${bytes.size} bytes don't fit in a QR code")
             val codewords = withCorrection(dataOf(bytes, version), version)
@@ -127,7 +127,7 @@ class QrCode private constructor(val size: Int, private val dark: BooleanArray) 
             val result = IntArray(divisor.size)
             for (b in data) {
                 val factor = b xor result[0]
-                System.arraycopy(result, 1, result, 0, result.size - 1)
+                result.copyInto(result, 0, 1, result.size)
                 result[result.size - 1] = 0
                 for (i in result.indices) result[i] = result[i] xor multiply(divisor[i], factor)
             }

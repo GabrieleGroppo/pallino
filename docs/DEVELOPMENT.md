@@ -48,7 +48,7 @@ un backup dalla vecchia app e ripristinarlo nella nuova. Le installazioni posson
 automaticamente i dati privati delle precedenti.
 
 ```bash
-./gradlew testPlayDebugUnitTest   # test: parser, database, promemoria (Robolectric)
+./gradlew :core:jvmTest testPlayDebugUnitTest   # test: regole comuni, database, promemoria (Robolectric)
 ./gradlew assemblePlayRelease     # APK: app/build/outputs/apk/play/release/app-play-release.apk
 ```
 

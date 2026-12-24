@@ -1,6 +1,6 @@
 # Add, ricorrenze, abitudini, promemoria e scadenze con il core Kotlin
 
-Il modulo [`:core`](../../core/README.md) di questo repository contiene il parser di Add, le regole per ricorrenze, abitudini, promemoria e scadenze e, dal 21 dicembre 2026, l’API di Mistral per l’AI nel cloud. Android usa la build JVM, il web la build Kotlin/JS: dal 20 dicembre 2026 è l'**unico motore** del web per queste parti, e il vecchio codice TypeScript (parser, ricorrenze, promemoria, il selettore per scheda e **Compare**) non c'è più. Il web lo compila dal sorgente: `npm run core` lo fa con Gradle in `../core/build/web` (modulo, tipi e casi di prova) e il codice lo importa come `$core`. Di generato non c’è niente nel repository.
+Il modulo [`:core`](../../core/README.md) di questo repository contiene il parser di Add, le regole per ricorrenze, abitudini, promemoria e scadenze e, dal 24 dicembre 2026, l’unione dei testi di una nota, gli elenchi numerati e i codici QR. Android usa la build JVM, il web la build Kotlin/JS: dal 20 dicembre 2026 è l'**unico motore** del web per queste parti, e il vecchio codice TypeScript (parser, ricorrenze, promemoria, il selettore per scheda e **Compare**) non c'è più. Il web lo compila dal sorgente: `npm run core` lo fa con Gradle in `../core/build/web` (modulo, tipi e casi di prova) e il codice lo importa come `$core`. Di generato non c’è niente nel repository.
 
 Restano in TypeScript ciò che il core non copre ancora: **Tidy** (il protocollo, il confronto fra le letture e Gemini), l'interfaccia Svelte, le primitive di calendario, la risoluzione di persone e progetti, la persistenza e la sincronizzazione. I **luoghi** non ci sono più, né qui né in Android: una frase che il parser condiviso legge ancora come luogo resta nel titolo.
 
@@ -26,7 +26,7 @@ Per una ricorrenza `logic/tasks/completion.ts` calcola l’intero gruppo prima d
 
 Per i promemoria, `TaskCore.reminders` restituisce minuti locali distinti per task e verifica quando una scadenza è superata. La scheda leader controlla gli avvisi ogni 20 secondi se l’app è aperta e ha il permesso di mostrare le notifiche. `reminderWindow` ricalcola il piano al cambio di elenco o di anticipo automatico e converte gli orari nel fuso corrente a ogni controllo.
 
-Per l’AI nel cloud, `TaskCore.mistral` dà gli indirizzi, l’intestazione con la chiave e il corpo della richiesta a Mistral, e dice che cosa significa la risposta (`MistralChat.kt`, `AiStatus.kt`; il JSON è letto e scritto da `Json.kt`, senza librerie). Il core non usa la rete: lo scambio è di `HttpURLConnection` sul telefono e di `fetch` nel browser (`data/ai/mistral.ts`). Con questa parte e con le regole di Tidy già presenti nel modulo, che il web non usa ancora, il chunk passa da 31,6 a 36,3 KB gzip sui 40 della soglia.
+Per le note, `TaskCore.notes` unisce due versioni di un testo (`MergeText.kt`), dice che cosa cambia in un editor e tiene il conto degli elenchi numerati (`NumberedList.kt`); `TaskCore.qr` fa il QR degli inviti (`QrCode.kt`). I file `logic/notes/mergeText.ts`, `logic/notes/numberedLists.ts` e `logic/sharing/qrCode.ts` ne sono solo i punti di ingresso. Le regole di Mistral e di Tidy sono nel modulo ma non nel pacchetto per il web, che non le usa.
 
 I checkpoint qui sotto sono del periodo in cui TypeScript e Kotlin/JS convivevano: i confronti fra i due motori sono rimasti come misurati allora.
 
@@ -48,6 +48,25 @@ npx playwright test tests/reminders-perf.spec.ts
 Per i test browser occorrono Chromium e Firefox di Playwright. `npm run core` esegue `./gradlew :core:exportAdd`, e lo eseguono prima di tutto `dev`, `check`, `test` e `build`: se il Kotlin non è cambiato Gradle non fa niente. Serve un JDK, non l’SDK Android. Con `PALLINO_CORE_READY=1` si usa il core già compilato, come fanno l’immagine e la CI, che lo compila e prova una volta sola.
 
 Due compilazioni dello stesso commit possono dare impronte diverse per `add.mjs`: varia l’ordine delle interfacce nei metadati di sei classi delle collezioni Kotlin, e nient’altro (visto il 18 e il 24 dicembre 2026).
+
+## Testi delle note, elenchi numerati e QR · 24 dicembre 2026
+
+Le tre parti sono passate dal TypeScript al core. Confronto fra le due versioni nello stesso browser, mediane di 24 giri alternati, in millisecondi:
+
+| | Chromium, TypeScript | Chromium, core | Firefox, TypeScript | Firefox, core |
+| :--- | ---: | ---: | ---: | ---: |
+| Unire una nota da 150 KB, 70 modifiche | 0,63 | 0,95 | 0,81 | 1,14 |
+| Unire 50 righe cambiate da entrambe le parti | 0,55 | 1,10 | 0,68 | 1,86 |
+| Portare 35 modifiche nell'editor, 150 KB | 0,28 | 0,49 | 0,31 | 0,52 |
+| Invio in un elenco di 10 voci | 0,0020 | 0,0025 | 0,0020 | 0,0032 |
+| Invio in un elenco di 1.000 voci | 0,20 | 0,28 | 0,25 | 0,32 |
+| QR di un invito | 1,48 | 0,57 | 1,21 | 0,68 |
+| QR più grande possibile (2.331 byte) | 32 | 10 | 26 | 12 |
+
+- Stessi risultati su 30.000 testi a caso (unione, modifiche, elenchi) e 150 QR, nei due browser.
+- Dividere un testo in righe con una `Regex` di Kotlin prendeva circa metà del tempo dell'unione di una nota lunga in Chromium e di più in Firefox: ora è `split('\n')`, con i ritorni a capo sistemati prima solo se ci sono.
+- Peso: il core passa da 34,2 a 38,5 KB compressi (limite 40), senza gli adattatori di Mistral e Tidy, che il web non usa; con quelli sarebbe a 42,7. Il JavaScript iniziale scende da 187,6 a 186,4 KB.
+- App intera (`perf.spec.ts` e `note-perf.spec.ts`, tre giri alternati prima e dopo, Chromium con la CPU rallentata 4 volte e Firefox): stessi tempi, entro la variabilità fra un giro e l'altro. Spuntare una casella in una nota pesante, in Chromium, prende a volte due fotogrammi invece di uno, con tutte e due le versioni (4 volte su 7 dopo, 1 su 7 prima): troppo pochi giri per dire se c'è una differenza.
 
 ## Checkpoint dei promemoria · 19 dicembre 2026
 

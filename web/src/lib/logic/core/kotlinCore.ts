@@ -1,4 +1,16 @@
-import { AddReading, RepeatSchedule, TaskReminders, type Mark } from '$core/dist/add.mjs';
+import {
+	AddReading,
+	QrImage,
+	RepeatSchedule,
+	TaskReminders,
+	mergeText,
+	mostQrBytes,
+	numberedItems,
+	numberedLine,
+	numbersFrom,
+	textChanges,
+	type Mark
+} from '$core/dist/add.mjs';
 import { DEFAULT_DAY_PARTS } from '$lib/data/settings/AppSettings';
 import { emptyTask, type Recurrence, type Reminder, type RepeatUnit } from '$lib/data/tasks/Task';
 import { dateLabel, dateOf, isValidDate, lengthOfMonth, partsOf, weekdayName } from '../time';
@@ -104,6 +116,26 @@ function reading(text: string, p: AddReading): ParsedTask {
 
 /** The shared core, as the web's [TaskCore]. */
 export const kotlinCore: TaskCore = {
+	notes: {
+		merge: mergeText,
+		changes: (current, next) => textChanges(current, next).map(({ from, to, insert }) => ({ from, to, insert })),
+		numberedItem(text) {
+			const it = numberedLine(text);
+			return it == null ? null : { lead: it.lead, number: it.number, from: it.from, to: it.to, delim: it.delimiter };
+		},
+		numberedList(line, count, at) {
+			const items = numberedItems(line, count, at);
+			return items.length === 0 ? null : items;
+		},
+		renumbered: (line, items, start) => numbersFrom(line, items, start).map(({ line: n, from, to, insert }) => ({ line: n, from, to, insert }))
+	},
+	qr: {
+		maxBytes: mostQrBytes,
+		code(text, mask) {
+			const qr = new QrImage(text, mask);
+			return { size: qr.size, version: qr.version, dark: (x, y) => qr.dark(x, y) };
+		}
+	},
 	reminders: {
 		times(t, lead) {
 			const at: number[] = [];
