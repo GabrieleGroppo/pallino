@@ -59,6 +59,7 @@
 
 ### Fixed
 
+- Entrando in uno spazio condiviso, lo spazio e ciò che contiene compaiono subito, anche se una sincronizzazione era già in corso: prima potevano volerci minuti. Vale anche per un cambiamento fatto altrove che arriva in quel momento.
 - Tornando in *Tasks* o *Notes* dopo aver aperto un’altra pagina, la lista non resta più bloccata fino al ricaricamento.
 - Un raggruppamento scelto subito dopo un altro non va più perso.
 - Due scelte veloci di seguito sulla stessa task, o due progetti su una nota, restano entrambe. Le task aggiunte in fila non si perdono chiudendo subito la pagina.

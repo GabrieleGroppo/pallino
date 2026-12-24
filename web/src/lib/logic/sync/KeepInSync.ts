@@ -12,7 +12,8 @@ import type { StreamEvent } from '$lib/data/sync/remote/EventStream';
  *   and is tried again until it has gone;
  * - signing in syncs; so does the tab coming back to the front, the network coming back, and every PERIOD_MS;
  * - while signed in it listens to the account (SSE) and syncs when the account's head moves past the cursor;
- * - a sync that fails for want of the network is tried again, longer each time, up to MAX_RETRY_MS.
+ * - a sync that fails for want of the network is tried again, longer each time, up to MAX_RETRY_MS;
+ * - one asked for while another runs follows it: the one running may have read past what it is asked for.
  * With nothing new, a sync is one small request that writes nothing.
  */
 
@@ -69,6 +70,8 @@ export class KeepInSync {
 	private retryMs = KeepInSync.FIRST_RETRY_MS;
 	private listening: AbortController | null = null;
 	private running: Promise<SyncResult> | null = null;
+	/** The sync that follows the one running, for all who asked meanwhile. */
+	private next: Promise<SyncResult> | null = null;
 	private readonly timers: NonNullable<KeepInSyncDeps['timers']>;
 
 	constructor(private readonly deps: KeepInSyncDeps) {
@@ -106,7 +109,7 @@ export class KeepInSync {
 		this.stops.splice(0).forEach((s) => s());
 	}
 
-	/** A sync now, waiting for it (Sync now in Profile). */
+	/** A sync now, waiting for it (Sync now in Profile, a space just joined). */
 	now(): Promise<SyncResult> {
 		this.retryMs = KeepInSync.FIRST_RETRY_MS;
 		return this.runSync();
@@ -142,8 +145,14 @@ export class KeepInSync {
 		}, KeepInSync.PERIOD_MS);
 	}
 
+	/** A sync that starts from now on: after the one running, if there is one (the app's takes its turn on a Mutex). */
 	private runSync(): Promise<SyncResult> {
-		if (this.running) return this.running;
+		if (this.running) {
+			return (this.next ??= this.settled().then(() => {
+				this.next = null;
+				return this.runSync();
+			}));
+		}
 		if (this.deps.currentAccount().kind !== 'signedIn') return Promise.resolve({ kind: 'notSignedIn' });
 		this.set({ phase: 'syncing' });
 		this.running = (async (): Promise<SyncResult> => {
@@ -186,6 +195,11 @@ export class KeepInSync {
 		return this.running;
 	}
 
+	/** Once the sync running, if there is one, has ended, well or not. */
+	private settled(): Promise<unknown> {
+		return this.running?.catch(() => undefined) ?? Promise.resolve();
+	}
+
 	/**
 	 * Listens to the account while signed in: a revision past the cursor syncs. When the stream ends (the token's end)
 	 * it starts again at once; when it is lost (no network) it waits, longer each time.
@@ -205,7 +219,10 @@ export class KeepInSync {
 						// whatever happened while it wasn't listening
 						void this.runSync();
 					} else if (e.kind === 'revision') {
-						void this.deps.cursor().then((c) => (e.revision > c ? this.runSync() : undefined));
+						// the one running may bring it, or be past it already
+						void this.settled()
+							.then(() => this.deps.cursor())
+							.then((c) => (e.revision > c ? this.runSync() : undefined));
 					} else if (e.kind === 'lost') lost = true;
 				}, control.signal);
 				this.set({ live: false });
