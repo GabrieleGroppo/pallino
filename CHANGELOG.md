@@ -18,7 +18,7 @@ Tests, docs, refactors and CI get no line.
 
 ## [Unreleased]
 
-## [0.31.0] - 2026-12-23
+## [0.31.0] - 2026-12-24
 
 ### Breaking
 
@@ -105,7 +105,7 @@ Tests, docs, refactors and CI get no line.
   page of the space, with its people, its colour and its prompt.
 - Each space has a distinct colour, including spaces from backups and shared accounts. Colours in use are disabled.
   Magenta has a twelve-tooth wheel inspired by Rotaract. Teal has the rounded pentagon.
-- The New task shortcut and widget open the line at the bottom of the tasks, and the app stays open after.
+- The app stays open after a task is written from the New task shortcut or widget.
 - The bar over the keyboard has what a note can be written with: headings, lists, bold, italic, code, link, picture, the
   text from a photo, and the rest under its last button.
 - API keys are in Connections, out of Profile.

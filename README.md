@@ -48,14 +48,16 @@ import [`demo/pallino-demo.json`](demo/pallino-demo.json).
 ## What it does
 
 - **One line**: write as you speak, in English or Italian. `Study graphs tomorrow at 18:00 !! #exams ~1h` becomes a task
-  with day, time, priority, project and duration. The same line finds what is already there, and opens a project or a space.
+  with day, time, priority, project and duration, or tap them on the sheet behind the +. The same line finds what is
+  already there, and opens a project or a space.
+- **By voice**: say all you have to do in one go, and look at the tasks found before they are added.
 - **Tasks**: every space in one list, by day, project, priority or person, with subtasks, recurrences, deadlines, reminders
   and people to assign them to.
 - **Timeline**, a swipe to the right: the day and the week, alongside the phone's calendars.
-- **Notes**, a swipe to the left: plain Markdown drawn as you write it, checklists, images, tasks, a page for each day.
+- **Notes**, a swipe to the left: plain Markdown drawn as you write it, checklists, images and linked tasks.
 - **Focus**, the list pulled down for long: only what can't wait, following each space's prompt, with *Review today*.
 - **Shared spaces**: invite people to a space with a link or a QR code, and assign them tasks.
-- **Optional AI**: extracts tasks from a note or a photo, with an on-device model or your own API key.
+- **Optional AI**: finds the tasks in a note, a photo or what you say, with an on-device model or your own API key.
 - **Themes**: Pallino, Typewriter, Material You and Dracula, light and dark.
 - **Your data stays yours**: automatic backups and export to `.json`, `.md` and `.pallino`.
 
