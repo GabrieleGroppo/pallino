@@ -114,8 +114,8 @@ Tests, docs, refactors and CI get no line.
 
 ### Fixed
 
-- A note changed elsewhere while you write in it (on the web, on another phone) keeps both changes, with the cursor where it
-  was. What came from there was lost at the next save.
+- A change made to a note on the web or on another phone shows in its page also while it is open to be written, with the
+  cursor where it was, and what you write next goes on from it. It was lost at the next save.
 
 ## [0.30.0] - 2026-12-21
 
