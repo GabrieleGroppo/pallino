@@ -135,8 +135,10 @@ cosa manca è in [BACKLOG.md](BACKLOG.md) e [BETA.md](BETA.md).
   c'è accanto): sulle parole selezionate o su quella del cursore, e di
   nuovo lo toglie; il titolo e gli elenchi valgono per tutte le righe selezionate. Si accende quello in cui è il
   cursore. La tastiera resta aperta, anche con un menu aperto (Indietro lo chiude), e la barra scorre di lato quando
-  non ci sta. *Undo* torna indietro di una pausa di scrittura o di un comando, finché si scrive la nota. Dal menu **⋯** di
-  una nota, **Print or PDF** apre la stampa di sistema, dove "Salva come PDF" fa un PDF della nota con le sue immagini.
+  non ci sta. *Undo* torna indietro di una pausa di scrittura o di un comando, finché si scrive la nota. Una modifica
+  che arriva mentre la nota è aperta per scrivere (la sincronizzazione, un'altra pagina) si unisce al testo
+  (`logic/notes/MergeText.kt`), con il cursore dov'era. Se sul telefono c'è già testo non ancora inviato, tra i due vince
+  invece l'ultimo, intero ([SYNC.md](SYNC.md)); l'altro resta in *History*. Dal menu **⋯** di una nota, **Print or PDF** apre la stampa di sistema, dove "Salva come PDF" fa un PDF della nota con le sue immagini.
   **Import** nel Profilo aggiunge le note di un `.md`, di un `.pallino` o di uno zip (con le immagini).
 - **Project** è una tile sotto il testo e nella riga sopra la tastiera. I menu aperti dalla
   riga non chiudono la tastiera.

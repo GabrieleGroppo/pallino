@@ -109,6 +109,11 @@ Tests, docs, refactors and CI get no line.
 - API keys are in Connections, out of Profile.
 - The hours in a task's details and editor are as the phone shows them.
 
+### Fixed
+
+- A change made to a note on the web or on another phone shows in its page also while it is open to be written, with the
+  cursor where it was, and what you write next goes on from it. It was lost at the next save.
+
 ## [0.30.0] - 2026-12-21
 
 ### Breaking

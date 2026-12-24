@@ -10,6 +10,21 @@ import org.junit.Test
 
 /** Undo and Redo while a note is written. */
 class EditHistoryTest {
+    /** A change that came from elsewhere is no step: Undo and Redo go back and forth with it in. */
+    @Test fun aChangeMadeElsewhereStaysThroughUndoAndRedo() {
+        val h = EditHistory(now = { 0L })
+        fun v(t: String) = TextFieldValue(t, TextRange(t.length))
+        h.changed(v("One\n\nTwo"), v("One\n\nTwo!"), step = true)
+        h.joined("One\n\nTwo!", "One, there\n\nTwo!")
+        h.changed(v("One, there\n\nTwo!"), v("One, there\n\nTwo!?"), step = true)
+        val once = h.undo(v("One, there\n\nTwo!?"))!!
+        assertEquals("One, there\n\nTwo!", once.text)
+        val twice = h.undo(once)!!
+        assertEquals("One, there\n\nTwo", twice.text)
+        assertEquals(twice.text.length, twice.selection.end)
+        assertEquals("One, there\n\nTwo!", h.redo(twice)!!.text)
+    }
+
     private var clock = 0L
     private val history = EditHistory(pauseMillis = 1_000) { clock }
 
