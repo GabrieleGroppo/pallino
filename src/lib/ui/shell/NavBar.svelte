@@ -5,7 +5,7 @@
 
 	/** A phone's two places, at the bottom: a tap on the one shown goes back to its top. */
 	let { section, page }: { section: Section | null; /** The page shown is the list itself, not one under it. */ page: boolean } = $props();
-	const { line } = shell();
+	const { vm } = shell();
 
 	const PLACES = [
 		{ id: 'tasks', label: 'Tasks', icon: 'tasks' },
@@ -21,7 +21,7 @@
 
 <nav class="bottom" aria-label="Main">
 	{#each PLACES as p (p.id)}
-		<a href={placeHref(p.id, line.place)} aria-current={section === p.id ? 'page' : undefined} onclick={(e) => onclick(e, p.id)}>
+		<a href={placeHref(p.id, vm.place)} aria-current={section === p.id ? 'page' : undefined} onclick={(e) => onclick(e, p.id)}>
 			<span class="mark"><Icon name={p.icon} size={22} /></span>{p.label}
 		</a>
 	{/each}

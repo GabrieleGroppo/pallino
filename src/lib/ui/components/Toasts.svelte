@@ -10,11 +10,22 @@
 
 <script lang="ts">
 	import Icon from './Icon.svelte';
+	import { topDialog } from './topDialog.svelte';
 
 	let { toasts, ondismiss }: { toasts: Toast[]; ondismiss: (id: number) => void } = $props();
+
+	// over a dialog, they are in it: outside they would be under it, out of reach
+	let el = $state<HTMLDivElement>();
+	let home: HTMLElement | null = null;
+	$effect(() => {
+		if (!el) return;
+		home ??= el.parentElement;
+		const to = topDialog.current ?? home;
+		if (to && el.parentElement !== to) to.append(el);
+	});
 </script>
 
-<div class="toasts" role="status" aria-live="polite">
+<div class="toasts" bind:this={el} role="status" aria-live="polite">
 	{#each toasts as t (t.id)}
 		<div class="toast">
 			<span>{t.message}</span>
@@ -84,6 +95,10 @@
 			bottom: auto;
 			top: calc(84px + var(--safe-top));
 			width: calc(100vw - 32px);
+		}
+		/* over a sheet there is nothing up there */
+		:global(dialog:not(.full)) > .toasts {
+			top: calc(12px + var(--safe-top));
 		}
 		.toast {
 			max-width: none;

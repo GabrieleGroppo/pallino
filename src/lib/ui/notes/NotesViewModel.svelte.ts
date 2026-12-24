@@ -10,7 +10,6 @@ import { projectsOfNote } from '$lib/logic/notes/noteProjects';
 import { noteWhen, type NoteWhen } from '$lib/logic/pool/noteWhen';
 import { tagKey } from '$lib/logic/pool/PoolLine';
 import { localDateOf } from '$lib/logic/time';
-import type { LineViewModel } from '$lib/ui/pool/LineViewModel.svelte';
 import type { ShellViewModel } from '$lib/ui/shell/ShellViewModel.svelte';
 import { lastNoteChange, recentNotes } from './recentNotes';
 
@@ -44,7 +43,7 @@ export class NotesViewModel {
 	archived = $derived(this.all.filter(({ note }) => note.archived && note.type !== 'template'));
 	/** Those of the place shown. */
 	here: ListedNote[] = $derived.by(() => {
-		const { space, tag } = this.line.place;
+		const { space, tag } = this.shell.place;
 		return this.all.filter(
 			({ note, projects }) => !note.archived && note.type !== 'template' && (space == null || note.space === space) && (tag == null || projects.some((p) => tagKey(p.name) === tag))
 		);
@@ -80,8 +79,7 @@ export class NotesViewModel {
 
 	constructor(
 		private readonly app: AppContainer,
-		private readonly shell: ShellViewModel,
-		private readonly line: LineViewModel
+		private readonly shell: ShellViewModel
 	) {
 		this.stops = [
 			app.notes.observeNoteHeaders().subscribe((v) => {
@@ -118,7 +116,7 @@ export class NotesViewModel {
 		const there = (await first(this.app.notes.observeNoteHeaders())).filter((n) => n.title === title && !n.archived && n.type !== 'template');
 		const found = there.find((n) => own.includes(n.space)) ?? there[0];
 		if (found) return found.id;
-		const space = [this.line.place.space, this.shell.settings.currentSpace].find((s) => s != null && own.includes(s)) ?? own[0] ?? spaces[0]?.id;
+		const space = [this.shell.place.space, this.shell.settings.currentSpace].find((s) => s != null && own.includes(s)) ?? own[0] ?? spaces[0]?.id;
 		if (space == null) return null;
 		const made = await this.app.notes.add({ space, title, body: '', pinned: false, projectId: null, type: 'note', archived: false });
 		return made.id;

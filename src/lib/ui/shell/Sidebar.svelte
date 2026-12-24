@@ -14,10 +14,10 @@
 	 */
 	let { section, list, folded, onfold }: { section: Section | null; /** The page is a list: what is chosen here is what it shows. */ list: boolean; folded: boolean; onfold: () => void } = $props();
 
-	const { vm, line, openNewSpace } = shell();
+	const { vm, openNewSpace } = shell();
 	/** The places keep what is chosen; choosing leads to the place shown, or to the tasks. */
 	const here = $derived<Section>(section ?? 'tasks');
-	const place = $derived(line.place);
+	const place = $derived(vm.place);
 	const href = (to: PoolPlace) => placeHref(here, to);
 	const current = (on: boolean) => (list && on ? 'page' : undefined);
 

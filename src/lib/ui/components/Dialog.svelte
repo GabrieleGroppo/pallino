@@ -1,10 +1,12 @@
 <script lang="ts">
-	import type { Snippet } from 'svelte';
+	import { untrack, type Snippet } from 'svelte';
 	import { phone } from '$lib/ui/phone.svelte';
+	import { topDialog } from './topDialog.svelte';
 
 	/**
 	 * A modal on the native <dialog>: the browser keeps the focus inside it and closes it with Esc. [onclose] runs
-	 * however it closes. On a phone it is a sheet that comes up from the bottom, or with [full] a page of its own.
+	 * however it closes. On a phone it is a sheet that comes up from the bottom, or with [full] a page of its own. [high]: near the top
+	 * of the window, for what grows as it is written in.
 	 */
 	let {
 		open,
@@ -14,6 +16,7 @@
 		radius = undefined,
 		plain = false,
 		full = false,
+		high = false,
 		children
 	}: {
 		open: boolean;
@@ -23,6 +26,7 @@
 		radius?: number;
 		plain?: boolean;
 		full?: boolean;
+		high?: boolean;
 		children: Snippet;
 	} = $props();
 
@@ -42,6 +46,13 @@
 			const first = document.activeElement;
 			if (phone.current && first instanceof HTMLElement && el.contains(first) && !first.autofocus) content?.focus({ preventScroll: true });
 		} else if (!open && el.open) el.close();
+	});
+
+	$effect(() => {
+		const box = el;
+		if (!open || !box) return;
+		untrack(() => topDialog.put(box));
+		return () => topDialog.take(box);
 	});
 
 	// a phone's keyboard: what it covers (where the page doesn't get shorter for it, as in Safari) is left free
@@ -69,6 +80,7 @@
 	aria-label={label}
 	class:plain
 	class:full
+	class:high
 	style:--width={`${width}px`}
 	style:--radius={radius != null ? `${radius}px` : undefined}
 	oncancel={() => {
@@ -124,6 +136,9 @@
 		from {
 			opacity: 0;
 		}
+	}
+	dialog.high {
+		margin-top: 9vh;
 	}
 	dialog.plain {
 		background: transparent;

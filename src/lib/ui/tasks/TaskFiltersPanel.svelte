@@ -9,10 +9,10 @@
 
 	/** Tasks can be narrowed by when they are, how much they matter, how far on they are and who they are for. */
 	let { open, list, onclose }: { open: boolean; list: TasksViewModel; onclose: () => void } = $props();
-	const { vm, line, toast } = shell();
+	const { vm, toast } = shell();
 
 	const f = $derived(list.filters);
-	const people = $derived([...new Set(vm.pool.spaces.filter((s) => line.place.space == null || s.id === line.place.space).flatMap((s) => s.people.map((p) => p.name)))]);
+	const people = $derived([...new Set(vm.pool.spaces.filter((s) => vm.place.space == null || s.id === vm.place.space).flatMap((s) => s.people.map((p) => p.name)))]);
 	const days = (Object.keys(DAY_FILTER_LABELS) as DayFilter[]).filter((d) => d !== 'Any').map((value) => ({ value, label: DAY_FILTER_LABELS[value] }));
 
 	/** What is on, chosen again, is taken off. */

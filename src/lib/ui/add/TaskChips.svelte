@@ -6,7 +6,7 @@
 	import { isoDate, isoTime, parseIsoDate, parseIsoTime, type LocalDate, type LocalDateTime } from '$lib/logic/time';
 	import Icon from '$lib/ui/components/Icon.svelte';
 	import { MARK_HUES, taskParts, type PartChoice, type TaskPart } from './taskParts';
-	import SmallMenu, { type SmallChoice } from './SmallMenu.svelte';
+	import SmallMenu, { type SmallChoice } from '$lib/ui/pool/SmallMenu.svelte';
 
 	/**
 	 * All a task can have, on one row: each chip its name or, once the [line] says it, what it says. A click opens a small
@@ -19,7 +19,6 @@
 		space,
 		today,
 		now,
-		up = false,
 		onwrite,
 		onback
 	}: {
@@ -28,7 +27,6 @@
 		space: Space | null;
 		today: LocalDate;
 		now: LocalDateTime;
-		up?: boolean;
 		onwrite: (text: string) => void;
 		/** Gives the cursor back to the words. */
 		onback: () => void;
@@ -149,7 +147,7 @@
 </div>
 {#if open && part}
 	{#key open.label}
-		<SmallMenu anchor={open.anchor} label={part.label} {choices} keys={open.keys} {up} onclose={() => (open = null)} />
+		<SmallMenu anchor={open.anchor} label={part.label} {choices} keys={open.keys} up onclose={() => (open = null)} />
 	{/key}
 {/if}
 
@@ -162,8 +160,8 @@
 	}
 	.chip,
 	.picker {
-		height: 34px;
-		padding: 0 11px 0 9px;
+		height: 38px;
+		padding: 0 14px 0 11px;
 		border: 0;
 		border-radius: 999px;
 		background: var(--chip);
@@ -201,12 +199,5 @@
 		background: none;
 		outline: none;
 		font-size: 14px;
-	}
-	@media (max-width: 860px) {
-		.chip,
-		.picker {
-			height: 38px;
-			padding: 0 14px 0 11px;
-		}
 	}
 </style>

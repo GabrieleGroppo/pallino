@@ -4,22 +4,20 @@
 	import type { NoteId } from '$lib/data/ids';
 	import { NO_NOTE_FILTERS, tagLabel } from '$lib/logic/notes/NoteFilters';
 	import { notesSaid, noteWhenLabel } from '$lib/logic/pool/labels';
-	import { placeHref, noteHref, taskHref } from '$lib/ui/navigation';
+	import { placeHref, noteHref } from '$lib/ui/navigation';
 	import Icon from '$lib/ui/components/Icon.svelte';
 	import VirtualLines from '$lib/ui/components/VirtualLines.svelte';
 	import { shell } from '$lib/ui/context';
 	import { phone } from '$lib/ui/phone.svelte';
-	import Found from '$lib/ui/pool/Found.svelte';
 	import ListTop from '$lib/ui/pool/ListTop.svelte';
 	import NoteRow from './NoteRow.svelte';
 
-	/** Notes: the line, and under it what was written, the last first. An open note ([id]) is beside it, or on a phone in its place. */
+	/** Notes: what was written, the last first. An open note ([id]) is beside it, or on a phone in its place. */
 	let { id, children }: { id: NoteId | null; children: Snippet } = $props();
-	const { vm, line, notesList, newNote } = shell();
+	const { vm, notesList, openAdd } = shell();
 	const list = notesList();
 
-	const place = $derived(line.place);
-	const finding = $derived(line.writing);
+	const place = $derived(vm.place);
 	const shown = $derived(!phone.current || id == null);
 	const projects = $derived(vm.pool.tagsIn(place).filter((t) => t.key === place.tag || list.projects.has(t.key)));
 
@@ -47,7 +45,7 @@
 	/** The arrows go through the notes; Enter opens the one they are on, as any link. */
 	function onkeydown(e: KeyboardEvent) {
 		const el = e.target as HTMLElement;
-		if (e.defaultPrevented || finding || e.ctrlKey || e.metaKey || e.altKey || document.querySelector('dialog[open]')) return;
+		if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || document.querySelector('dialog[open]')) return;
 		if (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName) || el.closest('[data-note-page], [role="toolbar"]')) return;
 		const step = { j: 1, ArrowDown: 1, k: -1, ArrowUp: -1 }[e.key];
 		if (!step) return;
@@ -71,7 +69,7 @@
 				<button class="pill" onclick={() => list.clearFilters()}>Take the filters off</button>
 			{:else}
 				<p>Nothing here yet.</p>
-				<button class="pill" onclick={() => newNote()}>Start a note</button>
+				{#if !phone.current}<button class="pill" onclick={() => openAdd()}>Start a note</button>{/if}
 			{/if}
 		</div>
 	{/if}
@@ -84,7 +82,6 @@
 				section="notes"
 				said={notesSaid(list.here.length)}
 				chipsLabel="Notes"
-				tools={!finding}
 				filtering={list.filters !== NO_NOTE_FILTERS && list.filtering}
 				onfilters={() => (filtersOpen = true)}
 			>
@@ -104,31 +101,27 @@
 					{/each}
 				{/snippet}
 			</ListTop>
-			{#if finding}
-				<Found section="notes" onopen={(t) => void goto(taskHref(place, t.id))} />
-			{:else}
-				<VirtualLines
-					bind:this={drawn}
-					lines={list.lines}
-					size={(l) => (l.kind === 'title' ? 54 : 62)}
-					label="Notes"
-					role="list"
-					start={list.scroll}
-					onscroll={(top) => (list.scroll = top)}
-					{empty}
-				>
-					{#snippet row(l)}
-						{#if l.kind === 'title'}
-							<h2>{noteWhenLabel(l.when, vm.today)}<span aria-label={notesSaid(l.count)}>{l.count}</span></h2>
-						{:else}
-							{@const { note, projects } = l.listed}
-							<div role="listitem">
-								<NoteRow {note} space={vm.pool.space(note.space)} projects={place.tag == null ? projects : []} today={vm.today} selected={note.id === id} />
-							</div>
-						{/if}
-					{/snippet}
-				</VirtualLines>
-			{/if}
+			<VirtualLines
+				bind:this={drawn}
+				lines={list.lines}
+				size={(l) => (l.kind === 'title' ? 54 : 62)}
+				label="Notes"
+				role="list"
+				start={list.scroll}
+				onscroll={(top) => (list.scroll = top)}
+				{empty}
+			>
+				{#snippet row(l)}
+					{#if l.kind === 'title'}
+						<h2>{noteWhenLabel(l.when, vm.today)}<span aria-label={notesSaid(l.count)}>{l.count}</span></h2>
+					{:else}
+						{@const { note, projects } = l.listed}
+						<div role="listitem">
+							<NoteRow {note} space={vm.pool.space(note.space)} projects={place.tag == null ? projects : []} today={vm.today} selected={note.id === id} />
+						</div>
+					{/if}
+				{/snippet}
+			</VirtualLines>
 		</div>
 	{/if}
 	{#if id != null}<div class="note" data-note-page>{@render children()}</div>{/if}

@@ -35,11 +35,6 @@ describe('what is written in the line', () => {
 		expect(line('Colazione #caffè-bar').name).toBe('caffè-bar');
 	});
 
-	it('offers names only for the first hash as it is typed', () => {
-		expect(line('Read #the').typing).toBe('the');
-		expect(line('Read #thesis #ex').typing).toBeNull();
-	});
-
 	it('leaves a number sign and an address alone', () => {
 		expect(line('Ticket #12').title).toBe('Ticket #12');
 		expect(line('Ticket #12').name).toBeNull();
@@ -82,22 +77,6 @@ describe('what is written in the line', () => {
 		expect(l.withPriority(2)).toBe('Dentista 5 gennaio #salute !!');
 		expect(l.withDay('tomorrow')).toBe('Dentista #salute tomorrow');
 		expect(l.withDay(null)).toBe('Dentista #salute');
-		expect(line('Buy bread #gro').withName('groceries')).toBe('Buy bread #groceries');
-		expect(line('Buy bread').withName('groceries')).toBe('Buy bread #groceries');
-	});
-
-	it('knows what is being typed', () => {
-		expect(line('Bread #gro').typing).toBe('gro');
-		expect(line('Bread #').typing).toBe('');
-		expect(line('Bread #gro ').typing).toBeNull();
-		expect(line('Dinner @lu').typingPerson).toBe('lu');
-	});
-
-	it('gives the words of a note, all but its project', () => {
-		expect(line('Ask about the cover #thesis tomorrow at 18').words).toBe('Ask about the cover tomorrow at 18');
-		expect(line('Call Anna !! &thesis').words).toBe('Call Anna !!');
-		expect(line('#thesis').words).toBe('');
-		expect(line('Room #12, #one then #two').words).toBe('Room #12, then #two');
 	});
 });
 

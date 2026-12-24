@@ -97,28 +97,3 @@ export function whenOf(t: When, today: LocalDate, withDay = true): string {
 	if (!due) return said;
 	return said === '' ? 'due' : `by ${said}`;
 }
-
-/** ", with Luca and Marta": who else sees what goes there. */
-export function withPeople(names: string[]): string {
-	if (names.length === 0) return '';
-	if (names.length === 1) return `, with ${names[0]}`;
-	return `, with ${names[0]} and ${names.length === 2 ? names[1] : `${names.length - 1} more`}`;
-}
-
-const projectSaid = (t: PoolTarget) => (t.name == null ? '' : `#${projectSlug(t.name)}${t.fresh ? ' (new)' : ''}`);
-const spaceSaid = (s: Space, manySpaces: boolean) => (manySpaces || s.people.length > 0 ? s.name + withPeople(s.people.map((p) => p.name)) : '');
-
-/** What the line being written will be: "Tomorrow 18:00 · !! · #Dinner · Rotaract, with Luca and Marta". */
-export function previewOf(t: NewTask, target: PoolTarget, today: LocalDate, manySpaces: boolean): string {
-	return [
-		whenOf({ ...t, deadline: null }, today),
-		t.recurrence ? recurrenceLabel(t.recurrence) : '',
-		t.deadline == null ? '' : `by ${dayOf(t.deadline, today)}${t.deadlineTime ? ` ${clockOf(t.deadlineTime)}` : ''}`,
-		prioMarks(t.prio),
-		projectSaid(target),
-		t.who !== '' && t.who !== ME ? `for ${t.who}` : '',
-		spaceSaid(target.space, manySpaces)
-	]
-		.filter(Boolean)
-		.join(' · ');
-}

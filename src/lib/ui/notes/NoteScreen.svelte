@@ -9,13 +9,13 @@
 	import NotePane from './NotePane.svelte';
 
 	let { id }: { id: NoteId } = $props();
-	const { line } = shell();
+	const { vm } = shell();
 
 	let leaving = false;
 	function back() {
 		if (leaving) return;
 		leaving = true;
-		void goto(placeHref('notes', line.place), { replace: true });
+		void goto(placeHref('notes', vm.place), { replace: true });
 	}
 
 	// a note just made opens ready to write

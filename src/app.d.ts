@@ -6,7 +6,10 @@ declare global {
 		// interface Error {}
 		// interface Locals {}
 		// interface PageData {}
-		// interface PageState {}
+		interface PageState {
+			/** The search is open over the page. */
+			search?: boolean;
+		}
 		// interface Platform {}
 	}
 }

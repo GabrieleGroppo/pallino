@@ -238,19 +238,6 @@ export class Pool {
 		return having.length === 1 ? having[0].id : null;
 	}
 
-	/** Only a project or a space is written: Enter opens it instead of adding a task called like it. */
-	placeNamed(line: PoolLine): PoolPlace | null {
-		if (line.hasDay || line.hasPriority || line.hasDuration || line.who != null) return null;
-		if (line.name != null && line.title !== '') return null;
-		const named = line.name ?? line.title;
-		if (named === '') return null;
-		const key = tagKey(named);
-		if (this.tag(key)) return { space: null, tag: key };
-		if (line.name != null) return null;
-		const space = this.spaces.find((s) => tagKey(s.name) === key);
-		return space ? { space: space.id, tag: null } : null;
-	}
-
 	private wordsFor(t: Task): Words {
 		const known = this.wordsMade.get(t.id);
 		if (known) return known;
@@ -310,12 +297,6 @@ export class Pool {
 			.sort((a, b) => Number(a.t.done) - Number(b.t.done) || b.score - a.score)
 			.slice(0, MAX_NEAR)
 			.map((x) => x.t);
-	}
-
-	/** The projects a "#" being typed may be, the ones with most to do first. */
-	tagsTyped(typed: string): PoolTag[] {
-		const key = typed === '' ? '' : tagKey(typed);
-		return this.tags.filter((t) => t.key.startsWith(key) && t.key !== key);
 	}
 
 	private progressMade: Map<TaskId, [number, number]> | null = null;

@@ -1,11 +1,11 @@
 <script lang="ts">
 	import '../app.css';
-	import { onDestroy, tick } from 'svelte';
+	import { onDestroy } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { app } from '$lib/app/AppContainer';
 	import { APP_THEMES, NOTE_FONTS, type AppTheme, type NoteFont } from '$lib/data/settings/AppSettings';
-	import { PoolLine } from '$lib/logic/pool/PoolLine';
+	import { AddViewModel } from '$lib/ui/add/AddViewModel.svelte';
 	import ConfirmDialog from '$lib/ui/components/ConfirmDialog.svelte';
 	import Toasts, { type Toast } from '$lib/ui/components/Toasts.svelte';
 	import { provideShell } from '$lib/ui/context';
@@ -14,7 +14,7 @@
 	import { recoverNoteDrafts } from '$lib/ui/notes/recoverDrafts';
 	import { startReminders } from '$lib/ui/notify/reminders';
 	import { phone } from '$lib/ui/phone.svelte';
-	import { LineViewModel } from '$lib/ui/pool/LineViewModel.svelte';
+	import { SearchViewModel } from '$lib/ui/search/SearchViewModel.svelte';
 	import NavBar from '$lib/ui/shell/NavBar.svelte';
 	import NewButton from '$lib/ui/shell/NewButton.svelte';
 	import { ShellViewModel } from '$lib/ui/shell/ShellViewModel.svelte';
@@ -60,7 +60,8 @@
 	/** The page is the list itself, not a note or another page: what it shows is in its address. */
 	const list = $derived(page.url.pathname === '/tasks' || page.url.pathname === '/notes');
 
-	const line = new LineViewModel(container, vm, toast, (to) => void goto(placeHref(section ?? 'tasks', to)));
+	const add = new AddViewModel(container, vm, toast);
+	const search = new SearchViewModel(container, vm);
 	const tasks = new TaskActions(container, vm, toast);
 	let tasksList: TasksViewModel | null = null;
 	let notesList: NotesViewModel | null = null;
@@ -75,27 +76,53 @@
 	$effect.pre(() => {
 		if (!list) return;
 		const place = placeFrom(page.url, vm.loaded ? vm.pool : null);
-		if (place.space !== line.place.space || place.tag !== line.place.tag) line.place = place;
+		if (place.space !== vm.place.space || place.tag !== vm.place.tag) vm.place = place;
 	});
-	$effect(() => line.keep());
-	let taken = false;
-	$effect(() => {
-		if (!vm.loaded || taken) return;
-		taken = true;
-		void line.takeLeft();
-	});
+	$effect(() => add.keep());
 
-	async function newNote(text = '') {
-		const target = vm.pool.targetOf(new PoolLine('', container.clock.now()), line.place, null, vm.settings.currentSpace);
-		if (!target) return;
-		const project = target.name == null ? null : await container.projects.ensure(target.space.id, target.name);
-		const note = await container.notes.add({ space: target.space.id, title: '', body: text, pinned: false, projectId: project?.id ?? null, type: 'note', archived: false });
-		if (text) line.clear();
-		await goto(noteHref(note.id, { edit: '1' }));
+	/**
+	 * Add, for what the page is of (as it was left, on a page of neither), a task starting from [words]. On a phone a note
+	 * is written on its page: an empty one, or what was left of one.
+	 */
+	async function openAdd(words = '') {
+		if (!phone.current || section !== 'notes') return add.show(section === 'notes' ? 'note' : phone.current || section === 'tasks' ? 'task' : undefined, words);
+		const id = await add.addNote();
+		if (id) await goto(noteHref(id, { edit: '1' }));
+	}
+
+	// the search is a step of the way back: a phone's Back closes it, and from what was opened leads to it again
+	const searching = $derived(page.state.search === true);
+	let closing = false;
+	$effect(() => {
+		if (searching) closing = false;
+	});
+	function openSearch() {
+		if (searching) return;
+		search.everywhere = false;
+		void goto(location.href, { shallow: true, state: { search: true } });
+	}
+	function closeSearch() {
+		if (!searching || closing) return;
+		closing = true;
+		history.back();
 	}
 
 	let newSpaceOpen = $state(false);
 	let shortcutsOpen = $state(false);
+	// Add and the search, loaded as soon as there is a moment: they open at once
+	let AddDialog = $state<typeof import('$lib/ui/add/AddDialog.svelte').default | null>(null);
+	let AddSheet = $state<typeof import('$lib/ui/add/AddSheet.svelte').default | null>(null);
+	let Search = $state<typeof import('$lib/ui/search/Search.svelte').default | null>(null);
+	const idle = new Promise<void>((done) => ('requestIdleCallback' in window ? requestIdleCallback(() => done(), { timeout: 2000 }) : setTimeout(done, 300)));
+	$effect(() => {
+		if (!vm.loaded) return;
+		const [narrow, wanted] = [phone.current, add.open || searching];
+		void (wanted ? Promise.resolve() : idle).then(() => {
+			void import('$lib/ui/search/Search.svelte').then((m) => (Search = m.default));
+			if (narrow) void import('$lib/ui/add/AddSheet.svelte').then((m) => (AddSheet = m.default));
+			else void import('$lib/ui/add/AddDialog.svelte').then((m) => (AddDialog = m.default));
+		});
+	});
 	// New space and the shortcuts, loaded the first time they open, then kept
 	let NewSpaceDialog = $state<typeof import('$lib/ui/spaces/NewSpaceDialog.svelte').default | null>(null);
 	let ShortcutsDialog = $state<typeof import('$lib/ui/shell/ShortcutsDialog.svelte').default | null>(null);
@@ -107,11 +134,13 @@
 	provideShell({
 		app: container,
 		vm,
-		line,
+		add,
+		search,
 		tasks,
-		tasksList: () => (tasksList ??= new TasksViewModel(container, vm, line)),
-		notesList: () => (notesList ??= new NotesViewModel(container, vm, line)),
-		newNote: (text) => void newNote(text),
+		tasksList: () => (tasksList ??= new TasksViewModel(container, vm)),
+		notesList: () => (notesList ??= new NotesViewModel(container, vm)),
+		openAdd: (words) => void openAdd(words),
+		openSearch,
 		openNewSpace: () => (newSpaceOpen = true),
 		toast
 	});
@@ -220,24 +249,18 @@
 		return !!el && (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName) || !!el.closest('.cm-editor'));
 	}
 
-	/** Opens the new task's surface, on the tasks. */
-	async function newTask() {
-		if (page.url.pathname !== '/tasks') await goto(placeHref('tasks', line.place));
-		line.open();
-	}
-
-	async function toLine() {
-		if (!document.querySelector('[data-line]')) await goto(placeHref(section ?? 'tasks', line.place));
-		await tick();
-		document.querySelector<HTMLElement>('[data-line] textarea')?.focus();
-	}
-
 	let pendingG = false;
 	function onKeydown(e: KeyboardEvent) {
-		if (e.defaultPrevented || !vm.loaded || document.querySelector('dialog[open]') || typing(e.target) || e.ctrlKey || e.metaKey || e.altKey) return;
+		if (e.defaultPrevented || !vm.loaded || document.querySelector('dialog[open]')) return;
+		// from anywhere, a note being written too
+		if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'k') {
+			e.preventDefault();
+			return openSearch();
+		}
+		if (typing(e.target) || e.ctrlKey || e.metaKey || e.altKey) return;
 		if (pendingG) {
 			pendingG = false;
-			const to = { t: placeHref('tasks', line.place), n: placeHref('notes', line.place), p: '/profile' }[e.key];
+			const to = { t: placeHref('tasks', vm.place), n: placeHref('notes', vm.place), p: '/profile' }[e.key];
 			if (to) {
 				e.preventDefault();
 				void goto(to);
@@ -245,8 +268,9 @@
 			return;
 		}
 		const does = {
-			n: () => (section === 'notes' ? newNote() : newTask()),
-			'/': toLine,
+			n: () => openAdd(),
+			a: () => section === 'tasks' && openAdd(),
+			'/': openSearch,
 			b: () => !phone.current && fold(),
 			'?': () => (shortcutsOpen = true),
 			s: () => goto('/spaces'),
@@ -278,7 +302,7 @@
 		{:else if !vm.error}
 			<div class="loading" aria-busy="true"></div>
 		{/if}
-		{#if phone.current && list && vm.loaded && !line.writing}<NewButton section={section ?? 'tasks'} />{/if}
+		{#if phone.current && list && vm.loaded}<NewButton section={section ?? 'tasks'} />{/if}
 	</main>
 	{#if phone.current && !noteAlone}<NavBar {section} page={list} />{/if}
 </div>
@@ -286,6 +310,10 @@
 {#if tasks.asked}
 	<ConfirmDialog open title={tasks.asked.title} message={tasks.asked.message} choices={tasks.asked.choices} onclose={() => (tasks.asked = null)} />
 {/if}
+{#if phone.current}
+	{#if AddSheet}<AddSheet />{/if}
+{:else if AddDialog}<AddDialog />{/if}
+{#if Search}<Search open={searching} {section} onclose={closeSearch} />{/if}
 {#if NewSpaceDialog}<NewSpaceDialog open={newSpaceOpen} onclose={() => (newSpaceOpen = false)} />{/if}
 {#if ShortcutsDialog}<ShortcutsDialog open={shortcutsOpen} onclose={() => (shortcutsOpen = false)} />{/if}
 {#if welcome}<Welcome />{/if}

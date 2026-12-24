@@ -16,8 +16,6 @@ const NUMBER_SIGN = '＃';
 
 /** "#thesis", "#caffè-bar", "#2027-trip": a letter at least, and not inside a word or an address. */
 const HASH = /(?<![\p{L}\p{N}#&/])#(?=[\p{N}_-]*\p{L})([\p{L}\p{N}][\p{L}\p{N}_-]*)/u;
-const TYPED_HASH = /(?<!\S)#([\p{L}\p{N}_-]*)$/u;
-const TYPED_AT = /(?<!\S)@([\p{L}\p{N}_]*)$/u;
 const AT_TIME = / at (\d{1,2}:\d{2})/gu;
 
 const escaped = (s: string) => s.replace(/[\\^$.*+?()[\]{}|/]/g, '\\$&');
@@ -54,12 +52,6 @@ export class PoolLine {
 	readonly name: string | null;
 	/** The words left for the title, or "" when there is none: "#thesis" alone, or "tomorrow". */
 	readonly title: string;
-	/** All that is written but its project. */
-	readonly words: string;
-	/** What follows a "#" being typed at the end of the text ("Dinner #din" → "din", "#" → ""), or null; not a second one. */
-	readonly typing: string | null;
-	/** What follows an "@" being typed at the end of the text, or null. */
-	readonly typingPerson: string | null;
 
 	constructor(text: string, now: LocalDateTime, dayParts?: DayParts) {
 		this.text = text;
@@ -77,10 +69,6 @@ export class PoolLine {
 		this.name = this.hash?.name ?? this.parsed.projectToken;
 		const title = this.parsed.title.replaceAll(NUMBER_SIGN, '#');
 		this.title = title === UNTITLED && !text.toLowerCase().includes(UNTITLED.toLowerCase()) ? '' : title;
-		this.words = (this.name == null ? text : text.replace(new RegExp(`(?<!\\S)[#&]${escaped(this.name)}(?![\\p{L}\\p{N}_-])\\s*`, 'u'), '')).trim();
-		const typed = TYPED_HASH.exec(text);
-		this.typing = typed && this.parsed.projectToken == null && (!this.hash || this.hash.start === typed.index) ? typed[1] : null;
-		this.typingPerson = TYPED_AT.exec(text)?.[1] ?? null;
 	}
 
 	/** Who it is for, as written after "@"; null for nobody said. */
@@ -184,16 +172,5 @@ export class PoolLine {
 			.replace(/\s+/g, ' ')
 			.trim();
 		return slug == null ? without : `${without} #${slug}`.trim();
-	}
-
-	/** The text with "#[slug]" in place of the "#" being typed at its end ([typing]), or added to it. */
-	withName(slug: string): string {
-		const before = (this.typing == null ? this.text : this.text.slice(0, this.text.lastIndexOf('#'))).trimEnd();
-		return before === '' ? `#${slug}` : `${before} #${slug}`;
-	}
-
-	/** The text with "@[mention]" in place of the "@" being typed at its end. */
-	withPersonTyped(mention: string): string {
-		return `${this.text.slice(0, this.text.lastIndexOf('@'))}@${mention}`;
 	}
 }

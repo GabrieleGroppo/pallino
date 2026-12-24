@@ -8,7 +8,6 @@ import { atTime, dateOf } from '$lib/logic/time';
 import { EVERYWHERE, openIn, Pool, type PoolPlace } from './Pool';
 import { PoolLine } from './PoolLine';
 import { groupingsIn, poolSections, sectionsIn, statsIn, TASK_GROUPINGS, type PoolSection, type TaskGrouping } from './sections';
-import { typedSuggestions } from './suggestions';
 
 /* Port of logic/pool/PoolTest.kt. */
 
@@ -113,20 +112,10 @@ describe('where a line goes', () => {
 
 	it('takes a hash as a project even when it is called like a space', () => {
 		expect(target('Buy milk #personal')).toMatchObject({ name: 'personal', fresh: true });
-		expect(pool.placeNamed(line('#personal'))).toBeNull();
-		expect(pool.placeNamed(line('personal'))).toEqual(at({ space: home }));
 	});
 
 	it('is about the project chosen', () => {
 		expect(target('Buy glasses', at({ tag: 'thesis' }))).toMatchObject({ space: { id: uni }, name: 'Thesis' });
-	});
-
-	it('is a place to open when only its name is written', () => {
-		expect(pool.placeNamed(line('#thesis'))).toEqual(at({ tag: 'thesis' }));
-		expect(pool.placeNamed(line('charity dinner'))).toEqual(at({ tag: 'charitydinner' }));
-		expect(pool.placeNamed(line('university'))).toEqual(at({ space: uni }));
-		expect(pool.placeNamed(line('thesis tomorrow'))).toBeNull();
-		expect(pool.placeNamed(line('Call the thesis office'))).toBeNull();
 	});
 });
 
@@ -147,16 +136,6 @@ describe('what is found', () => {
 
 	it('is what is on a day written alone', () => {
 		expect(titles(find('tomorrow').tasks)).toEqual(['Book the room']);
-	});
-
-	it('is offered only while a "#" or an "@" is typed', () => {
-		const labels = (text: string, place = EVERYWHERE) => typedSuggestions(pool, line(text), pool.targetOf(line(text), place)?.space ?? null).map((s) => s.label);
-		expect(labels('Finish the chapter')).toEqual([]);
-		expect(labels('Wine #cha')).toEqual(['#Charity-dinner']);
-		expect(labels('Wine #')).toEqual(['#Thesis', '#Charity-dinner', '#Exam']);
-		expect(labels('Poster @', at({ space: club }))).toEqual(['@Luca', '@Marta']);
-		expect(labels('Poster @ma', at({ space: club }))).toEqual(['@Marta']);
-		expect(typedSuggestions(pool, line('Wine #cha'), null)[0].line).toBe('Wine #Charity-dinner');
 	});
 });
 

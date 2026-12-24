@@ -16,13 +16,14 @@
 
 	/**
 	 * Where one is, as a path of plain links ("~ / tasks / University / #Thesis"), with what there is in a few words. At the
-	 * right what the page can do ([actions]) and, on a phone, the user, where their page is.
+	 * right what the page can do ([actions]) and, on a phone, the user, where their page is; [before] is at its left.
 	 */
-	let { crumbs, said = '', actions }: { crumbs: Crumb[]; said?: string; actions?: Snippet } = $props();
+	let { crumbs, said = '', before, actions }: { crumbs: Crumb[]; said?: string; before?: Snippet; actions?: Snippet } = $props();
 	const { vm } = shell();
 </script>
 
 <header>
+	{@render before?.()}
 	<div class="where">
 		<nav aria-label="Where you are">
 			<ol>

@@ -18,7 +18,6 @@
 	import { shell } from '$lib/ui/context';
 	import { noteHref, placeHref, taskHref } from '$lib/ui/navigation';
 	import { phone } from '$lib/ui/phone.svelte';
-	import Found from '$lib/ui/pool/Found.svelte';
 	import ListTop from '$lib/ui/pool/ListTop.svelte';
 	import { spaceStyle } from '$lib/ui/theme/palettes';
 	import TaskBoard from './TaskBoard.svelte';
@@ -28,34 +27,32 @@
 	import type { TaskLine } from './TasksViewModel.svelte';
 	import { taskView } from './taskView.svelte';
 
-	/** Tasks: the line, and under it what there is to do, as a list in sections or, on a wide window, as a board. */
-	const { app, vm, line, tasks, tasksList } = shell();
+	/** Tasks: what there is to do, as a list in sections or, on a wide window, as a board. */
+	const { app, vm, add, openAdd, tasks, tasksList } = shell();
 	const list = tasksList();
 
-	const place = $derived(line.place);
+	const place = $derived(vm.place);
 	const openId = $derived((page.url.searchParams.get('task') as TaskId | null) || null);
 	const opened = $derived(vm.pool.task(openId));
 	/** The task the keyboard is on, without opening it. */
 	let cursorId = $state<TaskId | null>(null);
 	const activeId = $derived(openId ?? cursorId);
-	/** What is written on the line is looked for, in place of the list; on the new task's surface the list stays. */
-	const finding = $derived(line.writing && !line.adding);
 
-	// an address can ask for a view, and for the surface (the manifest's shortcut): once, then it is the user's
+	// an address can ask for a view, and for Add (the manifest's shortcut): once, then it is the user's
 	$effect(() => {
 		const { searchParams } = page.url;
 		const view = searchParams.get('view');
-		const add = searchParams.has('add');
-		if (view == null && !add) return;
+		const adding = searchParams.has('add');
+		if (view == null && !adding) return;
 		if (view === 'board' || view === 'list') taskView.show(view);
-		if (add) line.open();
-		void goto(taskHref(untrack(() => line.place), openId), { replace: true, reset: false });
+		if (adding) openAdd();
+		void goto(taskHref(untrack(() => vm.place), openId), { replace: true, reset: false });
 	});
 
 	// what a new task is hidden by is said when it is added
 	$effect(() => {
-		line.filter = list.filtering ? (t) => list.passes(t) : null;
-		return () => (line.filter = null);
+		add.filter = list.filtering ? (t) => list.passes(t) : null;
+		return () => (add.filter = null);
 	});
 
 	function open(id: TaskId | null) {
@@ -97,11 +94,11 @@
 	// a task just added comes into sight, and shows where it went
 	let shown = $state<TaskId | null>(null);
 	$effect(() => {
-		const id = line.added;
+		const id = add.added;
 		if (!id || list.board) return;
 		const i = list.indexOf(id);
 		if (i < 0) return;
-		line.added = null;
+		add.added = null;
 		shown = id;
 		setTimeout(() => (shown = null), 1600);
 		void tick().then(() => drawn?.show(i));
@@ -253,7 +250,7 @@
 
 	function onkeydown(e: KeyboardEvent) {
 		const el = e.target as HTMLElement;
-		if (e.defaultPrevented || finding || e.ctrlKey || e.metaKey || e.altKey) return;
+		if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
 		if (document.querySelector('dialog[open]')) return;
 		if (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName)) {
 			// out of the open task's line, then out of the task
@@ -307,24 +304,23 @@
 			<p>Nothing that the filters let through.</p>
 			<button class="pill" onclick={() => (list.filters = NO_TASK_FILTERS)}>Take the filters off</button>
 		{:else if vm.pool.tasks.length === 0}
-			<p>Nothing to do yet. Write a task as you would say it:</p>
-			{#each ['Call grandma tomorrow at 18', 'Buy milk #groceries', 'Dentist 12 January at 9:30', 'Water the plants every week'] as words (words)}
-				<button class="pill" onclick={() => line.open(words)}>{words}</button>
-			{/each}
+			<p>Nothing to do yet. Add a task as you would say it:</p>
+			<ul>
+				{#each ['Call grandma tomorrow at 18', 'Buy milk #groceries', 'Water the plants every week'] as words (words)}<li>{words}</li>{/each}
+			</ul>
 		{:else}
 			<p>Nothing here.</p>
 		{/if}
 	</div>
 {/snippet}
 
-<div class="page" class:board={list.board && !finding}>
+<div class="page" class:board={list.board}>
 	<div class="column">
 		<ListTop
 			section="tasks"
 			said={statsSaid(list.here)}
-			actions={phone.current ? undefined : switcher}
+			views={phone.current ? undefined : switcher}
 			chipsLabel="Grouped by"
-			tools={!finding}
 			filtering={list.filtering}
 			onfilters={() => (filtersOpen = true)}
 		>
@@ -335,9 +331,7 @@
 			{/snippet}
 		</ListTop>
 
-		{#if finding}
-			<Found section="tasks" onopen={toggleOpen} />
-		{:else if list.board}
+		{#if list.board}
 			<TaskBoard
 				columns={list.columns}
 				group={list.boardGroup}
@@ -349,7 +343,7 @@
 				onopen={toggleOpen}
 				ontoggle={(t) => void tasks.toggle(t)}
 				onmove={(t, c) => void moveTo(t, c)}
-				onadd={(words) => line.open(words && `${words} `)}
+				onadd={openAdd}
 				onmenu={menuUnder}
 				oncontextmenu={onContextMenu}
 			/>

@@ -13,6 +13,8 @@
 		autofocus = false,
 		el = $bindable(),
 		onwrite,
+		ontyped,
+		oncaret,
 		onenter,
 		onkeydown,
 		onfocus,
@@ -28,6 +30,10 @@
 		el?: HTMLTextAreaElement;
 		/** What it has now; with a line break in it when a list was pasted. */
 		onwrite: (text: string) => void;
+		/** After [onwrite], for what is done only to what is typed. */
+		ontyped?: (e: InputEvent) => void;
+		/** Where the cursor is; null once it is elsewhere. */
+		oncaret?: (at: number | null) => void;
 		onenter: () => void;
 		onkeydown?: (e: KeyboardEvent) => void;
 		onfocus?: () => void;
@@ -47,6 +53,8 @@
 		out.push({ text: value.slice(at), mark: null });
 		return out;
 	});
+
+	const caret = (e: Event) => oncaret?.((e.currentTarget as HTMLTextAreaElement).selectionStart);
 
 	function start(node: HTMLTextAreaElement) {
 		if (!autofocus) return;
@@ -71,11 +79,21 @@
 		spellcheck="false"
 		use:grow={value}
 		use:start
-		{onfocus}
-		{onblur}
+		onfocus={(e) => {
+			caret(e);
+			onfocus?.();
+		}}
+		onblur={() => {
+			oncaret?.(null);
+			onblur?.();
+		}}
+		onclick={caret}
+		onkeyup={(e) => e.key.startsWith('Arrow') || e.key === 'Home' || e.key === 'End' ? caret(e) : undefined}
 		oninput={(e) => {
 			const node = e.currentTarget;
+			caret(e);
 			onwrite(node.value);
+			ontyped?.(e as unknown as InputEvent);
 			// a list pasted left as tasks: what is here is what is written
 			if (node.value.includes('\n')) node.value = value;
 		}}

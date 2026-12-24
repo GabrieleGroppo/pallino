@@ -6,7 +6,7 @@ import type { PoolTag } from '$lib/logic/pool/Pool';
 import { hourAlone, PoolLine, tagKey } from '$lib/logic/pool/PoolLine';
 import { plainDayWord, timeWordFor } from '$lib/logic/pool/taskLine';
 import type { TaskMark } from '$lib/logic/tasks/TaskLanguage';
-import { prioLabel } from '$lib/logic/tasks/TaskLanguage';
+import { prioLabel, prioMarks } from '$lib/logic/tasks/TaskLanguage';
 import { durationLabel, durationSuggestions, durationToken } from '$lib/logic/tasks/durations';
 import { recurrenceLabel } from '$lib/logic/tasks/recurrence';
 import { encodeReminder, reminderLabel, reminderSuggestions, timeOf } from '$lib/logic/tasks/reminders';
@@ -31,6 +31,8 @@ export interface TaskPart {
 	mark: TaskMark;
 	/** What the line says of it; null for nothing. */
 	said: string | null;
+	/** The same where there is little room ("!!"). */
+	short?: string;
 	choices: () => PartChoice[];
 	/** The line without it. */
 	without: () => string;
@@ -84,6 +86,7 @@ export function taskParts(line: PoolLine, tags: PoolTag[], space: Space | null, 
 			icon: 'flag',
 			mark: 'Priority',
 			said: t.prio < 4 ? prioLabel(t.prio) : null,
+			short: prioMarks(t.prio),
 			choices: () => [1, 2, 3].map((p) => ({ label: prioLabel(p), on: t.prio === p, text: () => line.put({ edit: (l) => l.withPriority(p) }) })),
 			without: () => line.put({ edit: (l) => l.withPriority(null) })
 		},

@@ -6,7 +6,7 @@ import { DEFAULT_SETTINGS, initialsOf, settingsFromRows, type AppSettings } from
 import type { Space } from '$lib/data/spaces/Space';
 import type { Task } from '$lib/data/tasks/Task';
 import { loadTaskCore } from '$lib/logic/core/sharedCore';
-import { openIn, Pool, type PoolPlace, type PoolTag } from '$lib/logic/pool/Pool';
+import { EVERYWHERE, openIn, Pool, type PoolPlace, type PoolTag } from '$lib/logic/pool/Pool';
 import { statsIn, type PoolStats } from '$lib/logic/pool/sections';
 import { dayOfMoment, type LocalDateTime } from '$lib/logic/time';
 import type { Section } from '$lib/ui/navigation';
@@ -21,6 +21,8 @@ export class ShellViewModel {
 	/** The settings, as they are saved: the rows a screen keeps for itself too. */
 	values = $state.raw<Record<string, string>>({});
 	pool = $state.raw(new Pool());
+	/** What of it is shown, from the page's address; it stays as it was on a page that says nothing of it. */
+	place = $state.raw<PoolPlace>(EVERYWHERE);
 	/** Pallino Cloud, in a word: null when signed out. */
 	cloud = $state<string | null>(null);
 	now = $state<LocalDateTime>(0);

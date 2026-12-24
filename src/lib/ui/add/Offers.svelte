@@ -2,23 +2,23 @@
 	import { shell } from '$lib/ui/context';
 	import { spaceStyle } from '$lib/ui/theme/palettes';
 
-	/** The projects a "#" being typed may be, or the people an "@" may: a click puts one on the line. */
+	/** What the word being typed may be, on a phone: a tap puts one in its place. */
 	let { onback }: { onback: () => void } = $props();
-	const { vm, line } = shell();
+	const { vm, add } = shell();
 </script>
 
 <div class="row" role="group" aria-label="What it may be">
-	{#each line.typed as s (s.label)}
-		{@const space = vm.pool.space(s.space)}
+	{#each add.offers?.items ?? [] as o, i (o.key)}
+		{@const space = vm.pool.space(o.space)}
 		<button
 			type="button"
 			class:tinted={space}
 			style={space ? spaceStyle(space) : undefined}
 			onpointerdown={(e) => e.preventDefault()}
 			onclick={() => {
-				line.text = `${s.line} `;
+				add.take(i);
 				onback();
-			}}>{s.label}</button
+			}}>{o.label}</button
 		>
 	{/each}
 </div>
@@ -26,16 +26,17 @@
 <style>
 	.row {
 		display: flex;
-		flex-wrap: wrap;
 		gap: 7px;
+		overflow-x: auto;
+		scrollbar-width: none;
 	}
 	button {
-		height: 34px;
+		height: 42px;
 		padding: 0 14px;
 		border: 0;
 		border-radius: 999px;
 		background: var(--chip);
-		font-size: 14px;
+		font-size: 15px;
 		font-weight: 600;
 		white-space: nowrap;
 		flex: none;
@@ -43,20 +44,5 @@
 	.tinted {
 		background: var(--tint);
 		color: var(--ink);
-	}
-	button:hover,
-	button:focus-visible {
-		box-shadow: inset 0 0 0 2px currentColor;
-	}
-	@media (max-width: 860px) {
-		.row {
-			flex-wrap: nowrap;
-			overflow-x: auto;
-			scrollbar-width: none;
-		}
-		button {
-			height: 42px;
-			font-size: 15px;
-		}
 	}
 </style>

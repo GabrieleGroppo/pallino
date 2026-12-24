@@ -3,12 +3,12 @@
 	import { shell } from '$lib/ui/context';
 	import type { Section } from '$lib/ui/navigation';
 
-	/** A phone's +, over the bar: a new one of what the page is of. Round for a task, squared for a note. */
+	/** A phone's +, over the bar, the one thing that adds: a new one of what the page is of. Round for a task, squared for a note. */
 	let { section }: { section: Section } = $props();
-	const { line, newNote } = shell();
+	const { openAdd } = shell();
 </script>
 
-<button class="round-new" class:note={section === 'notes'} aria-label={section === 'notes' ? 'New note' : 'New task'} onclick={() => (section === 'notes' ? newNote() : line.open())}>
+<button class="round-new" class:note={section === 'notes'} aria-label={section === 'notes' ? 'New note' : 'New task'} onclick={() => openAdd()}>
 	<Icon name="plus" size={25} strokeWidth={2.3} />
 </button>
 

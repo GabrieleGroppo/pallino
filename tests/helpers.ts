@@ -28,23 +28,29 @@ export function datasetPath(name: 'dataset' | 'heavy-notes' | 'realistic' = 'dat
 	return path;
 }
 
-/** Writes [texts] as tasks on Add (N), each added with Enter, then closes Add. */
-export async function addTasks(page: Page, ...texts: string[]) {
-	const add = page.getByRole('dialog', { name: 'Add' });
+/** Add (N), open on what the page is of. */
+export async function openAdd(page: Page) {
+	const add = page.getByRole('dialog', { name: 'Add', exact: true });
 	// N does nothing until the page has started: pressed again until Add is there
 	await expect(async () => {
 		if (!(await add.isVisible())) await page.keyboard.press('n');
 		await expect(add).toBeVisible({ timeout: 1_000 });
 	}).toPass();
+	return add;
+}
+
+/** Writes [texts] as tasks on Add, each added with Enter, then closes Add. */
+export async function addTasks(page: Page, ...texts: string[]) {
+	const add = await openAdd(page);
 	await add.getByRole('radio', { name: 'Task' }).click();
 	const field = add.getByRole('textbox', { name: 'Task' });
 	for (const text of texts) {
 		await field.fill(text);
 		await field.press('Enter');
 		await expect(field).toHaveValue('');
-		await expect(add.getByRole('status')).toContainText('Added to');
+		await expect(add.getByText(/^Added/).first()).toBeVisible();
 	}
-	await add.getByRole('button', { name: 'Close' }).click();
+	await add.getByRole('button', { name: 'Close', exact: true }).click();
 	await expect(add).toBeHidden();
 }
 
@@ -98,21 +104,17 @@ export async function markdownMode(page: Page) {
 }
 
 /** Switches the main Tasks view from the view bar. */
-export async function showTasksAs(page: Page, view: 'List' | 'Board' | 'Calendar' | 'Timeline') {
-	await page.getByRole('group', { name: 'Task view' }).getByRole('button', { name: view }).click();
+export async function showTasksAs(page: Page, view: 'List' | 'Board') {
+	await page.getByRole('group', { name: 'View' }).getByRole('button', { name: view }).click();
 }
 
 /** A new start with one note, "Field notes", with [body] under its title, open to be written in. */
 export async function openNewNote(page: Page, body: string) {
 	await start(page, false);
-	const add = page.getByRole('dialog', { name: 'Add' });
-	await expect(async () => {
-		if (!(await add.isVisible())) await page.keyboard.press('n');
-		await expect(add).toBeVisible({ timeout: 1_000 });
-	}).toPass();
+	const add = await openAdd(page);
 	await add.getByRole('radio', { name: 'Note' }).click();
 	await add.getByRole('textbox', { name: 'Note text' }).fill('Field notes\n\n' + body);
-	await add.getByRole('button', { name: 'Save' }).click();
+	await add.getByRole('button', { name: 'Save note' }).click();
 	await expect(page.getByRole('article', { name: 'Field notes' })).toBeVisible();
 	await unlockNote(page);
 }
