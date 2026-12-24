@@ -22,12 +22,12 @@ private const val PREVIEW_MAX = 16_000
 fun cardBlocks(text: String, titleLine: Int?): List<Block> =
     parseBlocks(text).asSequence().filterNot { shownApart(it) || it.line == titleLine }.take(CARD_BLOCKS).toList()
 
-private fun shownApart(b: Block) = b.kind != BlockKind.Code && b.kind != BlockKind.Math && isTagLine(b.text)
+private fun shownApart(b: Block) = b.kind != BlockKind.Code && isTagLine(b.text)
 
 /**
  * The start of [body] a card is made from, so that a long note costs its card no more than a short one: its first
  * lines, cut at the end of one, so they keep their numbers, as many as its first [CARD_BLOCKS] blocks take, and the
- * card's blocks are the ones of the whole text ([cardBlocks]). A code block or a formula the cut goes through is taken
+ * card's blocks are the ones of the whole text ([cardBlocks]). A code block the cut goes through is taken
  * whole (or closed, if it is very long), so is a comment, and the "[id]: https://…" lines further down that its
  * links stand for are added at the end. A short note is its whole text.
  */
@@ -50,7 +50,7 @@ fun previewSource(body: String): String {
 private fun lineEnd(body: String, at: Int): Int = if (at >= body.length) body.length else body.indexOf('\n', at).let { if (it < 0) body.length else it }
 
 /**
- * [end], or further if the start up to it ends inside a code block or a formula: to its end when that is not too far,
+ * [end], or further if the start up to it ends inside a code block: to its end when that is not too far,
  * otherwise [end] with the line that closes it, to add. A fence the whole text never closes isn't a block there
  * either, and nothing is done for it.
  */

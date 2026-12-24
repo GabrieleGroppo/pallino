@@ -6,7 +6,19 @@ import android.graphics.BitmapFactory
 import android.net.Uri
 import androidx.compose.foundation.Image
 import androidx.core.graphics.scale
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Text
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import me.pallino.ui.theme.Ink
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -24,7 +36,7 @@ import me.pallino.data.orNullLogged
 import me.pallino.data.attachments.ImageReduction
 
 /**
- * The profile photo: a square JPEG of [SIZE] px in the app's files, shown in Profile and on Add's profile button
+ * The profile photo: a square JPEG of [SIZE] px in the app's files, shown in Profile and on the button of the user's page
  * instead of the initials. It stays on the phone: backups don't carry it.
  */
 object ProfilePhoto {
@@ -71,4 +83,21 @@ fun ProfilePhotoImage(size: Dp): Boolean {
     val img = ProfilePhoto.image ?: return false
     Image(img, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.size(size).clip(CircleShape))
     return true
+}
+
+/** The user's photo, or their initials, as a button: their page. */
+@Composable
+fun ProfileButton(initials: String, onClick: () -> Unit, description: String = "Profile", action: String = "Open Profile") {
+    Box(
+        Modifier
+            .size(48.dp)
+            .clip(CircleShape)
+            .clickable(role = Role.Button, onClickLabel = action, onClick = onClick)
+            .semantics { contentDescription = description },
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(Modifier.size(38.dp).background(Ink.NeutralContainer, CircleShape), contentAlignment = Alignment.Center) {
+            if (!ProfilePhotoImage(38.dp)) Text(initials, color = Ink.Text, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+        }
+    }
 }

@@ -2,10 +2,7 @@ package me.pallino.ui.notes
 
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import me.pallino.ui.theme.Appearance
 import me.pallino.ui.theme.NoteFamily
 
 /**
@@ -29,11 +26,4 @@ object NoteText {
     /** "####" to "######": the text's size, semibold; the page colour a little lighter tells them apart. */
     val h4: TextStyle get() = TextStyle(fontFamily = NoteFamily, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, lineHeight = 25.sp)
 
-    /** The room above a heading: more for a bigger one, so a section starts where its heading is. */
-    fun spaceAbove(depth: Int): Dp = when (depth) {
-        1 -> 14.dp
-        2 -> 10.dp
-        3 -> 6.dp
-        else -> 4.dp
-    }
 }

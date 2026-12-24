@@ -43,6 +43,8 @@ class VoiceInput(
     private val onText: (String) -> Unit,
     private val onDone: (String) -> Unit,
     private val onFailed: (String) -> Unit,
+    /** How loud one speaks, from 0 to 1. */
+    private val onLoud: (Float) -> Unit = {},
 ) {
     private enum class State { Idle, Listening, Finishing }
 
@@ -241,7 +243,7 @@ class VoiceInput(
         }
 
         override fun onBeginningOfSpeech() = Unit
-        override fun onRmsChanged(rmsdB: Float) = Unit
+        override fun onRmsChanged(rmsdB: Float) = onLoud(((rmsdB + 2) / 12).coerceIn(0f, 1f))
         override fun onBufferReceived(buffer: ByteArray?) = Unit
         override fun onEndOfSpeech() = Unit
         override fun onEvent(eventType: Int, params: Bundle?) = Unit

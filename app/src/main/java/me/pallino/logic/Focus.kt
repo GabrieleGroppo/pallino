@@ -6,6 +6,7 @@ import me.pallino.data.SpaceId
 import me.pallino.data.Task
 import me.pallino.data.tasks.TaskStatus
 import me.pallino.logic.tasks.statusAt
+import java.time.LocalDate
 import java.time.LocalDateTime
 
 // compiled once, not at every call
@@ -163,6 +164,16 @@ fun rankAll(tasks: List<Task>, context: FocusContext = FocusContext()): List<Ran
             r.copy(score = score, reasons = listOf("Part of “${parent.title}”") + r.reasons, bucket = bucketFor(score))
         }
         .sortedWith(compareByDescending<Ranked> { it.score }.thenBy(nullsLast()) { it.task.day }.thenBy(nullsLast()) { it.task.deadline })
+}
+
+/**
+ * What can't wait among these, in their order: urgent, for [today] or late, by day or by deadline, itself or the task it is
+ * a step of; and what ranks among the first for any other reason.
+ */
+fun List<Ranked>.cannotWait(tasks: List<Task>, today: LocalDate): List<Ranked> {
+    val byId = tasks.associateBy { it.id }
+    fun Task.presses() = prio == 1 || day?.isAfter(today) == false || deadline?.isAfter(today) == false
+    return filter { it.bucket == Bucket.Now || it.task.presses() || it.task.parentId?.let(byId::get)?.presses() == true }
 }
 
 /** What [rank] reads beyond the task: each space's prompt and name, whether it has other people, the projects' names. */

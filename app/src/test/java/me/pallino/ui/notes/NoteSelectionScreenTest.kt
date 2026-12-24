@@ -1,6 +1,5 @@
 package me.pallino.ui.notes
 
-import me.pallino.ui.startWriting
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -15,7 +14,6 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
-import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.text.TextLayoutResult
@@ -57,7 +55,6 @@ class NoteSelectionScreenTest {
         val data = TestData()
         val note = data.store.addNote(Note(NoteId.new(), data.store.spaces.first().id, "Thesis", long))
         rule.setContent { Box(Modifier.fillMaxWidth().height(height)) { NoteDetailScreen(data, note.id, Toaster(), onBack = {}) } }
-        rule.startWriting()
         height = 520.dp
         rule.waitForIdle()
         // a tap on the first lines starts writing there
@@ -65,7 +62,7 @@ class NoteSelectionScreenTest {
         rule.waitForIdle()
     }
 
-    private fun field() = rule.onNodeWithContentDescription("Note Markdown")
+    private fun field() = rule.onNodeWithContentDescription("Note")
     private fun fieldTop() = field().fetchSemanticsNode().positionInRoot.y
     private fun selection(): TextRange = field().fetchSemanticsNode().config[SemanticsProperties.TextSelectionRange]
 
@@ -125,12 +122,12 @@ class NoteSelectionScreenTest {
         writing()
         val top = fieldTop()
         val room = rule.onNodeWithContentDescription("Formatting").fetchSemanticsNode().boundsInRoot.top
-        // a line low down, just above the buttons
+        // a line low down, just above the bar
         field().performTouchInput { click(Offset(width / 2f, room - 40f - top)) }
         rule.waitForIdle()
         assertEquals("the page stays where it was under the tap", top, fieldTop(), 1f)
         assertEquals("the cursor's handle", listOf("Cursor"), handles().map { it.kind })
-        // writing there brings the line up, clear of the buttons
+        // writing there brings the line up, clear of the bar
         field().performTextInput("Still ")
         rule.waitForIdle()
         val at = layout().getCursorRect(selection().end)

@@ -2,6 +2,7 @@ package me.pallino.data.local
 
 import androidx.room.InvalidationTracker
 import androidx.room.withTransaction
+import me.pallino.logic.notes.joinedNote
 import me.pallino.data.DataEditor
 import me.pallino.data.Note
 import me.pallino.data.Persistence
@@ -258,38 +259,25 @@ class RoomStore(
         dao.notes(listOf(id.value)).firstOrNull()?.let { rowsOf(dao, it).toModel() }
     }
 
-    /** The templates, whole, again after every change to the notes. */
-    fun observeTemplates(): Flow<List<Note>> = opening { db.invalidationTracker.createFlow("notes", "note_bodies", "note_tags") }
-        .map {
-            db.runInTransaction<List<Note>> {
-                val dao = db.data()
-                val rows = dao.templates()
-                val ids = rows.map { it.id }
-                val tags = ids.chunked(500).flatMap { dao.noteTags(it) }.groupBy { it.noteId }
-                val bodies = ids.chunked(500).flatMap { dao.noteBodies(it) }.associate { it.noteId to it.body }
-                rows.map { NoteRows(it, bodies[it.id].orEmpty(), tags[it.id].orEmpty()).toModel() }
-            }
-        }
-        .flowOn(io)
-        .distinctUntilChanged()
-
     /**
      * Saves a change to one note (its title, text, pin, tags, project) with the rules of [DataEditor.updateNote], reading
-     * and writing that note only: one transaction, its row, its tags and what its text gives.
+     * and writing that note only: one transaction, its row, its tags and what its text gives. Made to the note as it was
+     * [from], the change is joined with what changed since ([joinedNote]). The note as saved; null when there is none.
      */
-    suspend fun updateNote(note: Note) {
+    suspend fun updateNote(note: Note, from: Note? = null): Note? {
         open()
-        db.withTransaction {
+        val result = db.withTransaction {
             val dao = db.data()
-            val entity = dao.notes(listOf(note.id.value)).firstOrNull() ?: return@withTransaction
+            val entity = dao.notes(listOf(note.id.value)).firstOrNull() ?: return@withTransaction null
             val before = rowsOf(dao, entity)
-            val saved = updatedNote(before.toModel(), note) { project -> dao.project(project.value)?.spaceId?.let(::SpaceId) }
+            val now = before.toModel()
+            val saved = updatedNote(now, if (from == null) note else joinedNote(from, note, now)) { project -> dao.project(project.value)?.spaceId?.let(::SpaceId) }
             val rows = saved.toRows(entity.position)
-            if (before.withoutDerived() == rows && entity.previewVersion == NOTE_DERIVED_VERSION) return@withTransaction
+            if (before.withoutDerived() == rows && entity.previewVersion == NOTE_DERIVED_VERSION) return@withTransaction saved
             val unchanged = before.withoutDerived() == rows
-            val now = clock.instant().toString()
-            val written = rows.withDerived(saved, if (unchanged) entity.updatedAt else now)
-            NoteSyncMarks.mark(dao, listOf(before to written), now)
+            val at = clock.instant().toString()
+            val written = rows.withDerived(saved, if (unchanged) entity.updatedAt else at)
+            NoteSyncMarks.mark(dao, listOf(before to written), at)
             dao.upsertNotes(listOf(written.note))
             if (written.body != before.body) dao.upsertNoteBodies(listOf(NoteBodyEntity(entity.id, written.body)))
             dao.deleteNoteTags(listOf(entity.id))
@@ -298,8 +286,10 @@ class RoomStore(
             dao.insertNoteFilterTags(written.filterTags.orEmpty())
             dao.deleteNoteAttachments(listOf(entity.id))
             dao.insertNoteAttachments(attachmentsOf(entity.id, written.body))
+            saved
         }
         changed(Unit)
+        return result
     }
 
     /**

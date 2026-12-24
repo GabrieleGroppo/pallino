@@ -37,20 +37,20 @@ class ExtractNoteTasks(
         return if (rules) null else preferences.aiEngine(AiStep.TaskExtraction)
     }
 
-    suspend operator fun invoke(note: Note, places: List<String>, rules: Boolean = false): NoteExtraction {
+    suspend operator fun invoke(note: Note, rules: Boolean = false): NoteExtraction {
         val preferences = settings.getSettings()
         val now = LocalDateTime.now(clock)
         val existing = tasks.getTasks()
         if (note.isTemplate) return NoteExtraction.Ready(emptyList())
         val engine = if (rules) null else preferences.aiEngine(AiStep.TaskExtraction)
         if (engine == null) {
-            return NoteExtraction.Ready(extractTasks(note, existing, places, preferences.dayParts, now).withTagsOf(note))
+            return NoteExtraction.Ready(extractTasks(note, existing, preferences.dayParts, now).withTagsOf(note))
         }
         val text = textForAi(note)
         if (text.isBlank()) return NoteExtraction.Ready(emptyList())
         val people = spaces?.observeSpaces()?.first()?.firstOrNull { it.id == note.space }?.people.orEmpty().map { it.name }
         val parts = preferences.dayParts
-        val request = TaskExtractionRequest(text, now, clock.zone, people, places, parts.morning, parts.afternoon, parts.evening)
+        val request = TaskExtractionRequest(text, now, clock.zone, people, parts.morning, parts.afternoon, parts.evening)
         val today = now.toLocalDate()
         return when (val result = ai?.extractTasks(engine, request) ?: AiExtraction.Unavailable) {
             is AiExtraction.Success -> {

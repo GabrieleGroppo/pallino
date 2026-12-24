@@ -20,7 +20,7 @@ class AutoBackupTest {
     private val context: Context get() = ApplicationProvider.getApplicationContext()
     private val today = LocalDate.of(2026, 10, 27)
 
-    private fun store() = demoStore().apply { completeOnboarding("Gabriele", "Groppo") }
+    private fun store() = demoStore().apply { isUsedBy("Gabriele", "Groppo") }
 
     /** Today's backup of [s], as the activity asks for it. */
     private fun due(s: DataEditor, day: LocalDate): AutoBackup.Pending? = runBlocking {
@@ -57,7 +57,7 @@ class AutoBackupTest {
         s.autoBackup = false
         assertNull(due(s, today))
         // an empty phone (a new start, after Erase data) doesn't push good backups out
-        assertNull(due(editor().apply { completeOnboarding("G", "G") }, today))
+        assertNull(due(editor().apply { isUsedBy("G", "G") }, today))
         assertNull(due(demoStore(), today)) // no user yet
     }
 }

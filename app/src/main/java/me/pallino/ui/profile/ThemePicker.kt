@@ -52,7 +52,7 @@ internal fun ThemePicker(themes: List<AppTheme>, current: AppTheme, onPick: (App
         Column {
             Text("Theme", color = Ink.Text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
             Text(
-                "The app's colours and typefaces. Material You takes the colours from your wallpaper; Fireworks puts every space's colour on its headers, cards and notes.",
+                "The app's colours and typefaces. Material You takes the colours from your wallpaper.",
                 color = Ink.Muted, fontSize = 13.sp, lineHeight = 18.sp,
             )
         }
@@ -81,7 +81,7 @@ internal fun ThemePicker(themes: List<AppTheme>, current: AppTheme, onPick: (App
                         Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
                             Box(Modifier.width(26.dp).height(12.dp).clip(CircleShape).background(p.accent))
                             Box(Modifier.width(20.dp).height(12.dp).clip(CircleShape).background(p.chip))
-                            Box(Modifier.size(12.dp).clip(CircleShape).background(p.header))
+                            Box(Modifier.size(12.dp).clip(CircleShape).background(p.dot))
                         }
                     }
                     Text(

@@ -1,7 +1,6 @@
 package me.pallino
 
 import me.pallino.data.capture.CaptureDraftRepository
-import me.pallino.data.focus.PomodoroRepository
 import java.time.Clock
 import me.pallino.logic.notes.ExtractNoteTasks
 import me.pallino.logic.notes.ReadPhotoText
@@ -15,8 +14,6 @@ import me.pallino.logic.account.SyncProfile
 import me.pallino.logic.transfer.EraseThisPhone
 import me.pallino.data.notes.NoteRepository
 import me.pallino.data.notes.local.RoomNoteRepository
-import me.pallino.data.places.PlaceRepository
-import me.pallino.data.places.local.RoomPlaceRepository
 import me.pallino.data.projects.ProjectRepository
 import me.pallino.data.projects.local.RoomProjectRepository
 import me.pallino.data.settings.SettingsRepository
@@ -39,7 +36,6 @@ import me.pallino.data.transfer.TransferRepository
 import me.pallino.data.transfer.local.RoomTransferRepository
 import me.pallino.data.trash.TrashRepository
 import me.pallino.data.trash.local.RoomTrashRepository
-import me.pallino.logic.search.ObserveSearchData
 import me.pallino.ui.common.Celebrations
 import me.pallino.ui.common.Messages
 import kotlinx.coroutines.CoroutineScope
@@ -69,14 +65,12 @@ class AppContainer(
     scheduler: SyncScheduler? = null,
     push: PushRegistrar? = null,
     network: kotlinx.coroutines.flow.Flow<Unit>? = null,
-    /** What Add has written and not saved; none in tests that don't need it. */
+    /** What was left on Add by a version that had it; none in tests that don't need it. */
     val drafts: CaptureDraftRepository? = null,
     /** Where the cursor was left in each note, on this phone; none in tests that don't need it. */
     val noteCursors: me.pallino.data.notes.NoteCursorRepository? = null,
     /** How each note's page shows it (locked, Live or Markdown), on this phone; none in tests that don't need it. */
     val noteModes: me.pallino.data.notes.NoteModeRepository? = null,
-    /** The spaces folded away in the side menu, on this phone; none in tests that don't need them (none stays folded). */
-    val foldedSpaces: me.pallino.data.spaces.FoldedSpacesRepository? = null,
     /** The pictures of the notes, in the app's files; none in tests that don't need them. */
     val attachments: me.pallino.data.attachments.AttachmentRepository? = null,
     /** The pictures of the notes on Pallino Cloud; none in tests that don't need them. */
@@ -84,10 +78,6 @@ class AppContainer(
     blobScheduler: me.pallino.data.blobs.BlobScheduler? = null,
     /** The API keys of the Pallino Cloud account; none in tests that don't need them. */
     val keys: me.pallino.data.keys.ApiKeyRepository? = null,
-    /** The pomodoro going on this phone (Focus → the tomato); none in tests that don't need it. */
-    val pomodoro: PomodoroRepository? = null,
-    /** Draws the notes' Mermaid diagrams; none in tests that don't need it (diagrams show as their code). */
-    val diagrams: me.pallino.data.diagrams.DiagramRenderer? = null,
     /** The phone's calendars, whose events Timeline shows; none in tests that don't need them. */
     val calendars: me.pallino.data.calendar.CalendarRepository? = null,
 ) {
@@ -99,7 +89,6 @@ class AppContainer(
     val spaces: SpaceRepository = RoomSpaceRepository(data)
     val spaceConflicts: SpaceConflictRepository = RoomSpaceConflictRepository(data)
     val projects: ProjectRepository = RoomProjectRepository(data)
-    val places: PlaceRepository = RoomPlaceRepository(data)
     val trash: TrashRepository = RoomTrashRepository(data)
     val settings: SettingsRepository = RoomSettingsRepository(data)
     val transfer: TransferRepository = RoomTransferRepository(data)
@@ -114,10 +103,7 @@ class AppContainer(
     val extractNoteTasks = ExtractNoteTasks(settings, tasks, ai, clock, spaces)
     val readPhotoText = ReadPhotoText(settings, ai)
 
-    /** Tidies the tasks written on Add with AI (Tidy), on the phone or in the cloud as the user chose. */
-    val tidyTask = me.pallino.logic.tasks.TidyTask(settings, ai, clock, localModels, aiKeys, spaces, projects)
 
-    val observeSearchData = ObserveSearchData(tasks, notes, spaces, settings, today)
 
     /** Which tasks of others Focus and Timeline leave out. */
     val observeOthersTasks = me.pallino.logic.tasks.ObserveOthersTasks(spaces, sharing, settings)

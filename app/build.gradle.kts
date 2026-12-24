@@ -54,10 +54,10 @@ android {
         applicationId = pallinoApplicationId
         minSdk = 26
         targetSdk = 36
-        versionCode = 35
+        versionCode = 36
         // SemVer, set by scripts/release.sh. CI adds its build number as build metadata (-PbuildNumber=…, "+build.N"),
         // so each published APK says which one it is
-        versionName = "0.29.0" + (project.findProperty("buildNumber")?.let { "+build.$it" } ?: "")
+        versionName = "0.30.0" + (project.findProperty("buildNumber")?.let { "+build.$it" } ?: "")
     }
 
     flavorDimensions += "push"
@@ -134,9 +134,6 @@ dependencies {
     implementation(project(":core"))
     implementation(libs.coil.compose)
     implementation(libs.coil.network)
-    // its tooling-preview would take all of Compose a version further than the library needs; the app has its own
-    implementation(libs.latex.renderer) { exclude(group = "org.jetbrains.compose.ui", module = "ui-tooling-preview") }
-    implementation(libs.latex.fonts.katex)
     implementation(platform(libs.compose.bom))
     implementation(libs.litertlm)
     implementation(libs.core.ktx)

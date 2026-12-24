@@ -3,7 +3,6 @@ package me.pallino.data.notes
 import me.pallino.data.FakeNoteRepository
 import me.pallino.data.Note
 import me.pallino.data.NoteId
-import me.pallino.data.NoteType
 import me.pallino.data.TestData
 import me.pallino.data.sid
 import me.pallino.logic.notes.heavyMath
@@ -54,11 +53,18 @@ abstract class NoteRepositoryContract {
         assertNull(notes.observeNote(note.id).first())
     }
 
-    @Test fun theTemplatesComeWhole() = runBlocking {
+    @Test fun aChangeToANoteChangedElsewhereKeepsBoth() = runBlocking {
         val notes = repository()
-        notes.add(Note(NoteId(""), sid(0), "Plain", "Not one"))
-        val template = notes.add(Note(NoteId(""), sid(0), "Weekly", "## Done\n\n## Next", type = NoteType.Template))
-        assertEquals(listOf(template.id to "## Done\n\n## Next"), notes.observeTemplates().first().map { it.id to it.body })
+        val was = notes.add(Note(NoteId(""), sid(0), "Trip", "First\n\nSecond\n\nThird"))
+        notes.update(was.copy(body = "First, changed here\n\nSecond\n\nThird", pinned = true), was)
+        // written from the note as it was, by another page or the sync
+        val saved = notes.update(was.copy(title = "Trip to Rome", body = "First\n\nSecond\n\nThird, changed there"), was)
+        assertEquals("First, changed here\n\nSecond\n\nThird, changed there", saved?.body)
+        assertEquals("Trip to Rome" to true, saved?.let { it.title to it.pinned })
+        assertEquals(saved, notes.getNote(was.id))
+        // without what it was made to, it is the note
+        assertEquals("Mine alone", notes.update(was.copy(body = "Mine alone"))?.body)
+        assertEquals(null, notes.update(was.copy(id = NoteId("gone")), was))
     }
 }
 

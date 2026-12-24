@@ -9,12 +9,10 @@ import me.pallino.data.account.CloudError
 import me.pallino.data.account.CloudProfile
 import me.pallino.data.account.CloudResult
 import me.pallino.data.notes.NoteRepository
-import me.pallino.data.places.PlaceRepository
 import me.pallino.data.projects.ProjectRepository
 import me.pallino.data.transfer.ImportResult
 import me.pallino.data.transfer.TransferRepository
 import me.pallino.data.trash.TrashRepository
-import me.pallino.data.settings.SearchPreferences
 import me.pallino.data.settings.SettingsRepository
 import me.pallino.data.spaces.AddSpaceResult
 import me.pallino.data.spaces.MAX_SPACES
@@ -108,21 +106,16 @@ class FakeNoteRepository(notes: List<Note> = emptyList()) : NoteRepository {
     override fun observeNoteHeaders() = notes.map { all -> all.map { me.pallino.logic.notes.noteHeader(it) } }
     override fun observeNote(id: NoteId) = notes.map { all -> all.firstOrNull { it.id == id } }.distinctUntilChanged()
     override suspend fun getNote(id: NoteId) = notes.value.firstOrNull { it.id == id }
-    override fun observeTemplates() = notes.map { all -> all.filter { it.isTemplate } }.distinctUntilChanged()
     private fun change(id: NoteId, f: (Note) -> Note) { notes.value = notes.value.map { if (it.id == id) f(it) else it } }
     override suspend fun add(note: Note) = note.copy(id = NoteId.new()).also { notes.value = listOf(it) + notes.value }
-    override suspend fun update(note: Note) = change(note.id) { me.pallino.logic.notes.titleFollowingText(it, note) }
+    override suspend fun update(note: Note, from: Note?): Note? {
+        change(note.id) { now -> me.pallino.logic.notes.titleFollowingText(now, if (from == null) note else me.pallino.logic.notes.joinedNote(from, note, now)) }
+        return getNote(note.id)
+    }
     override suspend fun commit(id: NoteId) = Unit
     override suspend fun archive(id: NoteId, archived: Boolean) = change(id) { it.copy(archived = archived && !it.isTemplate) }
-    override suspend fun archive(ids: List<NoteId>, archived: Boolean) = ids.forEach { archive(it, archived) }
     override suspend fun delete(id: NoteId): Long? = notes.value.firstOrNull { it.id == id }?.let { notes.value -= it; 1L }
-    override suspend fun delete(ids: List<NoteId>): List<Long> = ids.mapNotNull { delete(it) }
-    override suspend fun merge(keepId: NoteId, otherId: NoteId): me.pallino.data.notes.MergeResult? = null
-    override suspend fun saveAsTemplate(id: NoteId) = notes.value.firstOrNull { it.id == id && !it.isTemplate }?.let { add(it.copy(type = NoteType.Template)) }
-    override suspend fun useTemplate(id: NoteId) = notes.value.firstOrNull { it.id == id && it.isTemplate }?.let { add(it.copy(type = NoteType.Note)) }
     override suspend fun toggleTodo(id: NoteId, line: Int) = change(id) { it.copy(body = me.pallino.logic.notes.tickedTodo(it.body, line)) }
-    override suspend fun addTaskBlock(id: NoteId, at: Int, task: TaskId) =
-        change(id) { it.copy(body = me.pallino.logic.notes.withTaskBlockAt(it.body, at, task, "Task").first) }
 }
 
 class FakeSpaceRepository(spaces: List<Space> = emptyList()) : SpaceRepository {
@@ -192,18 +185,6 @@ class FakeProjectRepository(projects: List<Project> = emptyList()) : ProjectRepo
     override suspend fun delete(id: ProjectId): Long? { projects.value = projects.value.filterNot { it.id == id }; return 1L }
 }
 
-class FakePlaceRepository(places: List<Place> = emptyList()) : PlaceRepository {
-    val places = MutableStateFlow(places)
-    override fun observePlaces() = places
-    override suspend fun add(name: String): Boolean {
-        if (name.isBlank() || places.value.any { it.name.equals(name.trim(), true) }) return false
-        places.value += Place(PlaceId.new(), name.trim())
-        return true
-    }
-    override suspend fun rename(id: PlaceId, name: String) { places.value = places.value.map { if (it.id == id) it.copy(name = name) else it } }
-    override suspend fun delete(id: PlaceId) { places.value = places.value.filterNot { it.id == id } }
-}
-
 class FakeTrashRepository : TrashRepository {
     val trash = MutableStateFlow(emptyList<Trashed>())
     val restored = mutableListOf<Long>()
@@ -230,36 +211,20 @@ class FakeTransferRepository : TransferRepository {
     override suspend fun eraseAll() { erased = true }
 }
 
-class FakeSettingsRepository(search: SearchPreferences = SearchPreferences()) : SettingsRepository {
-    val search = MutableStateFlow(search)
-    override fun observeSearchPreferences() = search
+class FakeSettingsRepository : SettingsRepository {
     val capturePreferences = MutableStateFlow(me.pallino.data.settings.CapturePreferences())
     override fun observeCapturePreferences() = capturePreferences
-    override suspend fun setCurrentSpace(space: SpaceId) { capturePreferences.value = capturePreferences.value.copy(currentSpace = space) }
     val tasksPreferences = MutableStateFlow(me.pallino.data.settings.TasksPreferences())
     override fun observeTasksPreferences() = tasksPreferences
-    override suspend fun setTaskFilters(filters: me.pallino.logic.TaskFilters) { tasksPreferences.value = tasksPreferences.value.copy(filters = filters) }
-    override suspend fun setTimelineShowAll(enabled: Boolean) {
-        tasksPreferences.value = tasksPreferences.value.copy(timelineShowAll = enabled)
-    }
-    override suspend fun showInOverviews(space: SpaceId?, project: String?, fromTimeline: Boolean) {
-        val chosen = project.takeIf { space != null }
-        tasksPreferences.value = tasksPreferences.value.let {
-            it.copy(space = space, filters = it.filters.copy(project = chosen), timelineShowAll = it.timelineShowAll && !fromTimeline)
-        }
-        notesPreferences.value = notesPreferences.value.let { it.copy(space = space, filters = it.filters.copy(project = chosen)) }
-    }
-    val notesPreferences = MutableStateFlow(me.pallino.data.settings.NotesPreferences())
-    override fun observeNotesPreferences() = notesPreferences
-    override suspend fun showSpace(space: SpaceId?, fromTimeline: Boolean) {
-        tasksPreferences.value = tasksPreferences.value.let { it.copy(space = space, timelineShowAll = it.timelineShowAll && !fromTimeline) }
-        notesPreferences.value = notesPreferences.value.copy(space = space)
-    }
-    override suspend fun setNoteFilters(filters: me.pallino.logic.NoteFilters) { notesPreferences.value = notesPreferences.value.copy(filters = filters) }
-    override suspend fun setNotesLayout(layout: me.pallino.data.settings.NotesLayout) { notesPreferences.value = notesPreferences.value.copy(layout = layout) }
+    override suspend fun setTaskGrouping(grouping: me.pallino.data.settings.TaskGrouping) { tasksPreferences.value = tasksPreferences.value.copy(grouping = grouping) }
+    val savedNoteFilters = MutableStateFlow(me.pallino.data.settings.SavedNoteFilters())
+    override fun observeSavedNoteFilters() = savedNoteFilters
+    override suspend fun updateSavedTaskFilters(
+        change: (me.pallino.data.settings.SavedTaskFilters) -> me.pallino.data.settings.SavedTaskFilters,
+    ) { tasksPreferences.value = tasksPreferences.value.let { it.copy(savedFilters = change(it.savedFilters)) } }
     override suspend fun updateSavedNoteFilters(
         change: (me.pallino.data.settings.SavedNoteFilters) -> me.pallino.data.settings.SavedNoteFilters,
-    ) { notesPreferences.value = notesPreferences.value.let { it.copy(savedFilters = change(it.savedFilters)) } }
+    ) { savedNoteFilters.value = change(savedNoteFilters.value) }
     val settings = MutableStateFlow(me.pallino.data.settings.AppSettings())
     override fun observeSettings() = settings
     override suspend fun getSettings() = settings.value
@@ -268,11 +233,6 @@ class FakeSettingsRepository(search: SearchPreferences = SearchPreferences()) : 
     override suspend fun openSpaceOf(task: TaskId): SpaceId? = openingSpace
     override suspend fun updateSettings(change: (me.pallino.data.settings.AppSettings) -> me.pallino.data.settings.AppSettings) {
         settings.value = change(settings.value)
-    }
-    override suspend fun recordSearch(query: String) {
-        val text = query.trim().takeIf { it.isNotEmpty() } ?: return
-        val before = search.value
-        search.value = before.copy(recentSearches = (listOf(text) + before.recentSearches.filterNot { it.equals(text, true) }).take(3))
     }
 }
 

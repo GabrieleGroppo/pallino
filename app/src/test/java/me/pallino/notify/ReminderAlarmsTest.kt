@@ -49,6 +49,9 @@ class ReminderAlarmsTest {
         }
     }
 
+    /** The tasks are written beside the app's repositories, which hear of them a moment later (Room's invalidation tracker): waits until [count] are there. */
+    private fun heard(count: Int) = waitFor { runBlocking { (context as PallinoApp).container.tasks.getTasks() }.size == count }
+
     @Before
     fun setUp() {
         (context as PallinoApp).container // starts watching the reminders
@@ -72,8 +75,7 @@ class ReminderAlarmsTest {
     fun dueRemindersShowAndGoAway() {
         runBlocking { ReminderAlarms.reschedule(context, now.minusMinutes(5).atZone(ZoneId.systemDefault())) } // checked until five minutes ago
         val t = store.addTask(Task(tid(0), sid(0), "Call the dentist", reminders = listOf(Reminder.At(now.minusMinutes(1)), Reminder.Before(30))))
-        // written beside the app's repositories, which hear of it a moment later (Room's invalidation tracker)
-        waitFor { runBlocking { (context as PallinoApp).container.tasks.getTasks() }.isNotEmpty() }
+        heard(1)
         runBlocking { ReminderAlarms.fireDue(context, now.atZone(ZoneId.systemDefault())) }
         assertEquals(1, notifications.size)
         assertEquals("Call the dentist", shadowOf(notifications.single()).contentTitle)
@@ -119,6 +121,7 @@ class ReminderAlarmsTest {
     @Test
     fun theMorningSummaryComesWhenItIsOn() {
         store.addTask(Task(tid(0), sid(0), "Call the dentist", day = inDays(0)))
+        heard(1)
         val at = now.minusMinutes(1)
         runBlocking { ReminderAlarms.reschedule(context, now.minusMinutes(5).atZone(ZoneId.systemDefault())) }
         runBlocking { ReminderAlarms.fireDue(context, now.atZone(ZoneId.systemDefault())) }
@@ -137,6 +140,7 @@ class ReminderAlarmsTest {
         val at = now.minusMinutes(1)
         if (at.toLocalDate() != now.toLocalDate()) return // too close to midnight
         store.addTask(Task(tid(0), sid(0), "Water the plants", day = inDays(0)))
+        heard(1)
         store.summaryAt = at.toLocalTime()
         store.eveningAt = at.toLocalTime()
         context.getSharedPreferences("reminders", Context.MODE_PRIVATE).edit().clear().commit()
@@ -153,6 +157,7 @@ class ReminderAlarmsTest {
         val start = early.minusHours(2).atZone(zone)
         val later = store.addTask(Task(tid(0), sid(0), "Gap", reminders = listOf(Reminder.At(gap))))
         store.addTask(Task(tid(0), sid(0), "Early", reminders = listOf(Reminder.At(early))))
+        heard(2)
         val prefs = context.getSharedPreferences("reminders", Context.MODE_PRIVATE)
         prefs.edit().putLong("checkedUntil", start.toInstant().toEpochMilli()).commit()
         runBlocking {
@@ -171,6 +176,7 @@ class ReminderAlarmsTest {
         val first = ZonedDateTime.parse("2026-10-25T02:30+02:00[Europe/Rome]")
         val second = first.withLaterOffsetAtOverlap()
         store.addTask(Task(tid(0), sid(0), "Once", day = first.toLocalDate(), time = "2:30 AM", reminders = listOf(Reminder.Before(0))))
+        heard(1)
         val prefs = context.getSharedPreferences("reminders", Context.MODE_PRIVATE)
         prefs.edit().putLong("checkedUntil", first.minusMinutes(5).toInstant().toEpochMilli()).commit()
         runBlocking {

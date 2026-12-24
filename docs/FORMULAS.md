@@ -1,5 +1,8 @@
 # Formule: il contratto tra Android e la versione web
 
+> **Dalla 0.31 Android non disegna più le formule**: il loro testo resta nella nota com'è scritto. Il documento resta per il
+> web, che le disegna, e per il testo che le due versioni si scambiano. I test e i file citati di Android non ci sono più.
+
 Punto 16 di `docs/PERFORMANCE.md`. Una nota con formule deve dire la stessa cosa su Android e sul web, anche se i motori
 sono due: su Android `io.github.huarangmeng:latex-renderer` (font e metriche di KaTeX), sul web KaTeX. Questo documento è
 il contratto; la parte Android è provata dai test, quella web va scritta con la versione Svelte.

@@ -4,11 +4,9 @@ import me.pallino.data.calendar.local.PhoneCalendarRepository
 import me.pallino.data.capture.local.FileCaptureDraftRepository
 import me.pallino.data.notes.local.FileNoteCursorRepository
 import me.pallino.data.notes.local.FileNoteModeRepository
-import me.pallino.data.spaces.local.FileFoldedSpacesRepository
 import me.pallino.background.AttachmentCleanupWorker
 import me.pallino.background.OldWorkers
 import me.pallino.data.attachments.local.LocalAttachmentRepository
-import me.pallino.data.diagrams.local.WebViewDiagramRenderer
 import me.pallino.background.WorkBlobScheduler
 import me.pallino.data.blobs.local.RoomBlobStore
 import me.pallino.data.blobs.remote.CloudBlobRepository
@@ -60,8 +58,6 @@ import me.pallino.data.remote.UrlConnectionTransport
 import me.pallino.data.local.RoomStore
 import me.pallino.notify.Notifier
 import me.pallino.notify.ReminderAlarms
-import me.pallino.notify.PomodoroAlarms
-import me.pallino.data.focus.local.FilePomodoroRepository
 import me.pallino.logic.alarms
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -123,15 +119,12 @@ open class PallinoApp : Application(), androidx.work.Configuration.Provider {
         AppContainer(data, account, models, ai, CheckedAiKeyRepository(aiVaults, aiApis), contentSync = contentSync, sharing = sharing, noteVersions = versions, scheduler = syncScheduler, push = push, network = NetworkMonitor(this).changes(), drafts = FileCaptureDraftRepository(File(noBackupFilesDir, "add-draft.json")),
             noteCursors = FileNoteCursorRepository(File(noBackupFilesDir, "note-cursors.json")),
             noteModes = FileNoteModeRepository(File(noBackupFilesDir, "note-modes.json")),
-            foldedSpaces = FileFoldedSpacesRepository(File(noBackupFilesDir, "menu-folded-spaces.json")),
             attachments = attachments, blobs = blobs, blobScheduler = blobScheduler, keys = keys,
-            pomodoro = FilePomodoroRepository(File(noBackupFilesDir, "pomodoro.json")),
-            diagrams = WebViewDiagramRenderer(this), calendars = PhoneCalendarRepository(this)).also { c ->
+            calendars = PhoneCalendarRepository(this)).also { c ->
             // before any work is queued again: what was queued under the old package's names
             OldWorkers.forget(this)
             c.appScope.launch(Dispatchers.IO) { open() }
             watchReminders(c)
-            watchPomodoro(c)
             c.keepInSync?.start()
             c.keepPictures?.start()
             // notes saved before version 8: what their text gives, worked out once, in the background
@@ -170,22 +163,6 @@ open class PallinoApp : Application(), androidx.work.Configuration.Provider {
             combine(c.tasks.observeTasks(), c.settings.observeSettings(), c.today.observeToday()) { tasks, s, today ->
                 alarms(tasks, today, s.reminderLead, s.summaryAt, s.eveningAt)
             }.distinctUntilChanged().collect { ReminderAlarms.reschedule(this@PallinoApp) }
-        }
-    }
-
-    /**
-     * Whenever the pomodoro changes, its alarm is set again for the end of its focus or break; a change after the
-     * first one read (the user's: an alarm only reads it) also takes away what was announced of the one before.
-     */
-    private fun watchPomodoro(c: AppContainer) {
-        val pomodoro = c.pomodoro ?: return
-        c.appScope.launch {
-            var first = true
-            pomodoro.observeTimer().distinctUntilChanged().collect { timer ->
-                if (!first) PomodoroAlarms.changed(this@PallinoApp)
-                first = false
-                PomodoroAlarms.schedule(this@PallinoApp, timer)
-            }
         }
     }
 

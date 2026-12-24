@@ -6,7 +6,6 @@ import me.pallino.ui.notes.linkPasted
 import me.pallino.logic.noteProjectToken
 import me.pallino.logic.noteTags
 import me.pallino.logic.plainText
-import me.pallino.logic.portableMarkdown
 import me.pallino.logic.stripProjects
 import me.pallino.logic.stripTags
 import org.junit.Assert.assertEquals
@@ -70,12 +69,6 @@ class MarkdownLinksTest {
     fun takingAProjectOutTidiesOnlyItsLine() {
         assertEquals("Plan\n```\nx   = 1\n```\n- buy milk", stripProjects("Plan &home\n```\nx   = 1\n```\n- buy milk &home"))
         assertEquals("a   b\nc d", stripProjects("a   b\nc &p  d"))
-    }
-
-    @Test
-    fun exportLeavesAddressesAsTheyAre() {
-        assertEquals("https://x.org/_a_/b hi [w](https://y.org/_c_)", portableMarkdown("https://x.org/_a_/b ==hi== [w](https://y.org/_c_)"))
-        assertEquals("plain underline", portableMarkdown("plain _underline_"))
     }
 
     @Test

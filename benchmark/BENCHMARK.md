@@ -11,7 +11,7 @@ I percorsi lavorano sulla nota di prova. Sul dispositivo (un solo dispositivo co
    anche la release è firmata con la chiave di debug, e si installa sopra la debug senza perdere i dati);
 2. completa il benvenuto (un nome basta, offline);
 3. Profilo → Import → `demo/pallino-heavy.json`;
-4. in Notes lascia selezionato **All**, così la card "Analisi – appunti" è nella griglia.
+4. lascia scelti tutti gli spazi, così "Analisi – appunti" è fra le note.
 
 ## Comandi
 
@@ -32,9 +32,9 @@ veloce un telefono.
 
 | Test | Cosa misura |
 |------|-------------|
-| `StartupBenchmark.coldStartWithoutProfile` | Avvio a freddo fino a Tasks, senza compilazione anticipata |
+| `StartupBenchmark.coldStartWithoutProfile` | Avvio a freddo fino alla lista delle task, senza compilazione anticipata |
 | `StartupBenchmark.coldStartWithProfile` | Lo stesso con il Baseline Profile |
-| `NotesBenchmark.openNotes` | Tocco su Notes, card della nota pesante a schermo, griglia scorsa giù e su: durata dei frame |
+| `NotesBenchmark.openNotes` | Dito verso sinistra fino alle note, quella pesante a schermo, lista scorsa giù e su: durata dei frame |
 | `NotesBenchmark.writeInTheHeavyNote` | Dieci lettere scritte e cancellate nella nota da 150 KB: durata dei frame |
 
 La scrittura cancella ciò che scrive: la nota di prova resta com'è.

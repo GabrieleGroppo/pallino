@@ -19,22 +19,23 @@ fun UiDevice.waitFor(selector: BySelector, what: String, timeout: Long = 15_000)
     wait(Until.findObject(selector), timeout)
         ?: error("Not on screen: $what. Set the app up and import demo/pallino-heavy.json first (benchmark/BENCHMARK.md).")
 
-/** The app open on Tasks, with a user: what every journey starts from. */
+/** The app open on its list of tasks, with a user: what every journey starts from. */
 fun MacrobenchmarkScope.startApp() {
     pressHome()
     startActivityAndWait()
-    device.waitFor(By.text("Notes"), "the bottom bar")
+    device.waitFor(By.desc("Write a task, or find anything"), "the line under the tasks")
 }
 
-/** Notes, with the cards of the heavy space on screen. */
+/** The notes, a swipe to the left of the tasks, with the heavy one on screen. */
 fun MacrobenchmarkScope.openNotes() {
-    device.waitFor(By.text("Notes"), "the Notes tab").click()
-    device.waitFor(By.desc(HEAVY_NOTE), "the heavy note's card")
+    val y = device.displayHeight * 3 / 4
+    device.swipe(device.displayWidth * 4 / 5, y, device.displayWidth / 20, y, 12)
+    device.waitFor(By.textContains(HEAVY_NOTE), "the heavy note's row")
 }
 
-/** Down the grid of Notes and back up. */
+/** Down the list of the notes and back up. */
 fun MacrobenchmarkScope.scrollNotes() {
-    device.waitFor(By.scrollable(true), "the grid")
+    device.waitFor(By.scrollable(true), "the list of the notes")
     repeat(3) { swipe(up = true) }
     repeat(3) { swipe(up = false) }
     device.waitForIdle()
@@ -54,36 +55,25 @@ private fun MacrobenchmarkScope.swipe(up: Boolean) {
 
 /** The heavy note's page, from Notes. */
 fun MacrobenchmarkScope.openHeavyNote() {
-    // a note's card is called by its name, which isn't shown over its text
-    device.waitFor(By.desc(HEAVY_NOTE), "the heavy note's card").click()
-    device.waitFor(By.desc("More: export, delete"), "the note's page")
+    device.waitFor(By.textContains(HEAVY_NOTE), "the heavy note's row").click()
+    device.waitFor(By.desc("More"), "the note's page")
 }
 
-/** Down the preview of the open note and back up. */
+/** Down the open note and back up. */
 fun MacrobenchmarkScope.scrollNote() {
-    device.waitFor(By.scrollable(true), "the note's preview")
+    device.waitFor(By.scrollable(true), "the note's text")
     repeat(4) { swipe(up = true) }
     repeat(4) { swipe(up = false) }
     device.waitForIdle()
 }
 
-/**
- * The cursor in the open note's text, which opens ready to be written in (Live): a tap on the first line in sight that
- * a formula or a block doesn't take.
- */
+/** The cursor in the open note's text, which is written where it is read: a tap on a line in sight. */
 fun MacrobenchmarkScope.startWriting() {
     val fields = device.wait(Until.findObjects(By.clazz("android.widget.EditText")), 10_000).orEmpty()
     check(fields.isNotEmpty()) { "The note's text field isn't there" }
     val shown = fields.last().visibleBounds
-    // a tap on a formula or a block opens its editor: closed, and a tap a little lower
-    for (lower in 0 until 4) {
-        device.click(shown.left + 24, shown.top + 24 + lower * 150)
-        device.waitForIdle()
-        val panel = device.wait(Until.findObject(By.desc("Done")), 1_000) ?: return
-        panel.click()
-        device.waitForIdle()
-    }
-    error("Every line tapped opened an editor")
+    device.click(shown.left + 24, shown.top + 24)
+    device.waitForIdle()
 }
 
 /** Ten letters typed and taken away again, one key at a time: the note stays as it was. */

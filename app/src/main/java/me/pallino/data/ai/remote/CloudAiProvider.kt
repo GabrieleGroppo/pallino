@@ -3,14 +3,11 @@ package me.pallino.data.ai.remote
 import me.pallino.data.ai.AiEngine
 import me.pallino.data.ai.AiExtraction
 import me.pallino.data.ai.AiProvider
-import me.pallino.data.ai.AiTidy
 import me.pallino.data.ai.CloudAi
 import me.pallino.data.ai.PhotoReading
 import me.pallino.data.ai.PhotoTextProtocol
 import me.pallino.data.ai.TaskExtractionProtocol
 import me.pallino.data.ai.TaskExtractionRequest
-import me.pallino.data.ai.TaskTidyProtocol
-import me.pallino.data.ai.TaskTidyRequest
 import me.pallino.data.ai.local.AiKeyVault
 import me.pallino.data.ai.remote.CloudAiApi.Reply
 import kotlinx.coroutines.CoroutineDispatcher
@@ -20,8 +17,8 @@ import kotlinx.coroutines.withContext
 /**
  * [AiEngine.Cloud] on [service]: the steps the user delegated, with their own key. Tasks come with every field Pallino
  * keeps ([TaskExtractionProtocol.Full]), the answer checked like the phone's. A photo goes as a JPEG made by [photos]
- * (reduced, without what its camera wrote in it), and its text comes back as Markdown. A task written on Add is tidied
- * with [TaskTidyProtocol], checked as on the phone. What each service wants is in its [CloudAiApi].
+ * (reduced, without what its camera wrote in it), and its text comes back as Markdown.
+ * What each service wants is in its [CloudAiApi].
  */
 class CloudAiProvider internal constructor(
     private val service: CloudAi,
@@ -45,26 +42,6 @@ class CloudAiProvider internal constructor(
             Reply.RateLimited -> AiExtraction.RateLimited
             Reply.Offline -> AiExtraction.Offline
             is Reply.Failed -> AiExtraction.Failed
-        }
-    }
-
-    override suspend fun tidyTask(engine: AiEngine, request: TaskTidyRequest): AiTidy {
-        if (engine != AiEngine.Cloud(service)) return AiTidy.Unavailable
-        if (request.written.toByteArray(Charsets.UTF_8).size > TaskTidyProtocol.MAX_INPUT_BYTES) {
-            return AiTidy.InputTooLong(TaskTidyProtocol.MAX_INPUT_BYTES)
-        }
-        val key = key() ?: return AiTidy.KeyMissing
-        // one task: little to think about, and the answer is wanted while Add is still open
-        val question = AiQuestion(TaskTidyProtocol.SYSTEM, TaskTidyProtocol.input(request), MAX_TIDY_OUTPUT_TOKENS)
-        return when (val reply = api.ask(key, question)) {
-            is Reply.Ok -> reply.text
-                ?.let { runCatching { AiTidy.Success(TaskTidyProtocol.parse(it, request)) }.getOrNull() }
-                ?: AiTidy.InvalidResponse
-            Reply.KeyRejected -> AiTidy.KeyRejected
-            Reply.NoCredit -> AiTidy.NoCredit
-            Reply.RateLimited -> AiTidy.RateLimited
-            Reply.Offline -> AiTidy.Offline
-            is Reply.Failed -> AiTidy.Failed
         }
     }
 
@@ -97,8 +74,6 @@ class CloudAiProvider internal constructor(
         const val MAX_INPUT_BYTES = 60_000
         /** 30 tasks with every field, and the thinking, which counts too. */
         const val MAX_OUTPUT_TOKENS = 16_384
-        /** One task's reading, and a little thinking. */
-        const val MAX_TIDY_OUTPUT_TOKENS = 2_048
         /** A dense page of text, and the thinking. */
         const val MAX_PHOTO_OUTPUT_TOKENS = 8_192
         /** A JPEG of 2048 px is far less; past this a photo isn't sent. */

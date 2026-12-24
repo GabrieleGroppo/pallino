@@ -35,7 +35,7 @@ class DemoFileTest {
     @Test
     fun importingTheDemoKeepsTheUserAndToday() {
         val s = editor(testPersistence(context))
-        s.completeOnboarding("Ada", "")
+        s.isUsedBy("Ada", "")
         s.reminderLead = 10
         val d = Backup.read(file.readText())
         s.replaceAll(d.tasks, d.notes, d.settings, d.spaces, d.projects, d.places)

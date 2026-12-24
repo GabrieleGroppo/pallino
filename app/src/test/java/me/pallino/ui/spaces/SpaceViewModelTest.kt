@@ -2,6 +2,7 @@ package me.pallino.ui.spaces
 
 import androidx.lifecycle.ViewModelStore
 import me.pallino.data.*
+import me.pallino.data.PALETTE_COUNT
 import me.pallino.data.spaces.MAX_SPACES
 import me.pallino.data.sharing.FakeSharingRepository
 import me.pallino.data.sharing.SharingRefusal
@@ -55,7 +56,7 @@ class SpaceViewModelTest {
         assertEquals(1, state.notes)
         assertFalse(state.isEmpty)
         assertEquals(mapOf("Anna" to 1), state.openByPerson)
-        assertEquals(ProjectRow(Project(ProjectId("p"), UNIVERSITY, "Thesis"), openTasks = 0, notes = 1), state.projects.single())
+        assertEquals(ProjectRow(Project(ProjectId("p"), UNIVERSITY, "Thesis"), openTasks = 0), state.projects.single())
         assertEquals(listOf(tid(1)), state.top.map { it.task.id })
         assertTrue(state.nameTaken("personal"))
         assertTrue(state.projectTaken("thesis"))
@@ -95,6 +96,24 @@ class SpaceViewModelTest {
         messages.act(messages.current.value!!.id)
         runCurrent()
         assertEquals(listOf("Anna", "Marco"), model.uiState.value.space?.people?.map { it.name })
+    }
+
+    @Test fun twoSpacesCantLookTheSame() = runTest {
+        val r = Repositories()
+        val model = model(r, UNIVERSITY)
+        assertEquals("Personal", model.uiState.value.paletteUsedBy(1)?.name)
+        assertNull(model.uiState.value.paletteUsedBy(0)) // its own
+        model.onAction(SpaceAction.PaletteChanged(1))
+        runCurrent()
+        assertEquals(0, model.uiState.value.space?.palette)
+        assertEquals("Personal has this one", messages.current.value?.text)
+    }
+
+    @Test fun evenAfterALargeRestoreAColourIsNeverShared() {
+        val all = List(PALETTE_COUNT) { Space("Space $it", palette = it) }
+        val mine = Space("Mine", palette = 0)
+        assertEquals("Space 3", SpaceUiState(space = mine, spaces = all + mine).paletteUsedBy(3)?.name)
+        assertEquals("Space 3", SpaceUiState(space = mine, spaces = all.drop(1) + mine).paletteUsedBy(3)?.name)
     }
 
     @Test fun aNewSpaceIsADraftUntilCreated() = runTest {

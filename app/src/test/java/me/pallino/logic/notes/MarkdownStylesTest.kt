@@ -3,7 +3,6 @@ package me.pallino.logic.notes
 import me.pallino.logic.noteProjectToken
 import me.pallino.logic.noteTags
 import me.pallino.logic.plainText
-import me.pallino.logic.portableMarkdown
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -13,15 +12,15 @@ class MarkdownStylesTest {
     private fun texts(s: String) = inlineSegments(s).map { it.text }
 
     @Test
-    fun strikeBoldItalicAndUnderscoreBold() {
-        val segs = inlineSegments("~~old~~ ***both*** __strong__ _under_")
+    fun boldItalicAndTheirUnderscores() {
+        val segs = inlineSegments("*old* ***both*** __strong__ _under_")
         assertEquals(listOf("old", " ", "both", " ", "strong", " ", "under"), segs.map { it.text })
-        assertTrue(segs[0].strike)
+        assertTrue(segs[0].italic)
         assertTrue(segs[2].bold && segs[2].italic)
-        assertTrue(segs[4].bold && !segs[4].underline)
-        assertTrue(segs[6].underline)
-        // not inside words: snake__case and a~~b stay
-        assertEquals(listOf("snake__case and a~~b and ~~ x ~~"), texts("snake__case and a~~b and ~~ x ~~"))
+        assertTrue(segs[4].bold && !segs[4].italic)
+        assertTrue(segs[6].italic && !segs[6].bold)
+        // not inside words: snake__case stays
+        assertEquals(listOf("snake__case and __ x __"), texts("snake__case and __ x __"))
     }
 
     @Test
@@ -31,7 +30,7 @@ class MarkdownStylesTest {
         assertTrue(segs.all { it.bold })
         assertEquals("https://x.org", segs[1].link)
         assertTrue(segs[3].tag)
-        assertTrue(inlineSegments("~~*gone*~~").single().let { it.strike && it.italic })
+        assertTrue(inlineSegments("__*gone*__").single().let { it.bold && it.italic })
     }
 
     @Test
@@ -57,7 +56,5 @@ class MarkdownStylesTest {
         assertEquals(listOf("real"), noteTags(body))
         assertEquals("mine", noteProjectToken(body))
         assertNull(noteProjectToken("`&p`"))
-        // the export keeps code as it is
-        assertEquals("`==a== _b_` c", portableMarkdown("`==a== _b_` ==c=="))
     }
 }

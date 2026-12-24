@@ -20,9 +20,114 @@ Tests, docs, refactors and CI get no line.
 
 ### Breaking
 
+- Notes are simpler, as CommonMark with to-do boxes. Tables, formulas, Mermaid diagrams, callouts, underline, highlight
+  and strikethrough are no longer drawn: what is written stays in the note as it is, and the web still draws it. `_x_` is
+  italic, as everywhere else, where it was underline.
+- Gone from a note's menu: Merge, Rename, Add to Home and the export of a single note as `.pallino`. The export of every
+  note and of the backups stays where it was.
+- The archive and the templates of the notes are gone for now, with their pages, Archive and Save as template. The notes
+  archived and the templates saved stay as they are, on the phone, in the backups and on Pallino Cloud: they are not among
+  the other notes, but looking for their words finds them, and one archived can be taken out from its menu.
+- A note has no more Edit and Preview. The lock prevents typing while keeping the same layout and scroll position.
+- Make task links tasks to the note and leaves the selected lines intact. Existing task blocks still work.
+  Copying a block now pastes a plain checklist item.
+- The page to add a task or a note is gone, and with it the dots of the spaces, the quick toggles and the AI that tidied
+  tasks as they were saved. A draft left there is now a note.
+- The Pomodoro is gone, with its page, its notifications and the lengths of its focus and break. Tasks and notes stay as
+  they are.
+- In the line at the bottom of the tasks `#` calls up a project, and makes it if it isn't there: `#thesis` where it was
+  `&thesis`, which still works. It is only for projects: tags are no longer shown nor written. Projects, tags and notes
+  saved stay as they are.
+- The app opens on one list with every task, in place of Home, Tasks and Search, and the bottom bar is gone, with the path
+  at the top of the other pages.
+
+### Added
+
+- The + on the page of the tasks opens a sheet over the keyboard to write one, with chips for all it can have: date, time,
+  priority, project, person, reminder, deadline, duration and repeat. A tap opens a small menu on the chip, with the
+  keyboard still up, so no sign has to be known; a chip then says what is chosen. The arrow adds the task and the sheet
+  stays for another. The New task shortcut and widget open it too.
+- Speak your tasks, with the dots beside the line of the tasks and of Timeline: say all you have to do in one go, and the AI chosen in Profile
+  finds each task with its day, time, priority, project and person. You see them before they are added, leave out the
+  wrong ones or say more. With AI off, or when it can't be reached, they are read by the rules, one to a sentence.
+- What is written on the line at the bottom is looked for, and its + opens that sheet with the words in it. Enter, a lens on
+  the keyboard, makes no task: it puts the keyboard away and leaves what was found.
+- The + on the page of the notes opens a new one on the whole screen to write in. Left empty, it is not kept.
+- What is written on the line at the bottom is looked for among tasks and notes: a button goes to the ones on the other page.
+- One line at the bottom finds the tasks there are already, opens a project or a space, and starts a new task. While you
+  write it says what the task will be and where it goes, and proposes the projects or people a "#" or "@" may be.
+- The list of tasks is divided by day, project, priority or person, as you choose, and stays so. By project, the ones with
+  most to do come first, and a tap on the name of one shows only its tasks.
+- Filters, at the right of the chips over the tasks and the notes, opens from the bottom: tasks by when they are, priority,
+  status and person, notes by what is to do in them. Keep the ones you use often under a name: they are at the top of the
+  same sheet, where holding one renames or deletes it. The filters you had kept for the notes are there.
+- The spaces are behind the round button beside the line: hold it, slide to one and let go, or tap it twice to be back in
+  all of them. The list then has only the tasks of that space.
+- Timeline is at the left of the tasks, with a swipe to the right, over the same line. The space or project you choose
+  counts in both: in Timeline the other timed tasks stay faint.
+- Timeline and Focus have the rows of the list: the box in the shape of its space, on the line of the day in Timeline, the
+  project after its `#`, and the hours as the phone shows them.
+- Your notes are at the right of the tasks, with a swipe to the left, the last written first. There the line at the bottom
+  looks for words in all their text, with the same space and project as the tasks.
+- Tasks, Timeline and Notes each have their icon at the top, and while you swipe the three of them show for a moment over
+  the line, with the one you are on.
+- The notes can be narrowed to a project, from the top of their page.
+- A note can be in more than one project: tap them at its top.
+- Order the lists, in a note's menu, has each of its lists to be dragged in order, ticked, and cleared of its ticks.
+- Your initials open your tasks in numbers, how much is done in each space, and the way to spaces, people, Profile,
+  Connections and About, with the version.
+- Pull the list down for long to be in Focus: only what is urgent, late or for today, until you close it.
+- A list pasted on the line is a task for each of its lines.
+- Dates can be written with the month's name, before or after the day: `5 gennaio`, `January 5th`; hours as `at 18`.
+- A task opens over the list as the line it could be written in, to change by writing, with its day, person and
+  priority a tap away. Its space is in Details. Open note takes you to its linked note.
+- The number at the top of a note counts open tasks. Tap it to see all linked tasks, add one, tick it, edit it or unlink it.
+- Pictures in a note can be made narrower, as on the web: tap one while you write and drag a handle on its side, or use
+  the bar that takes the place of the formatting one, with its width, its caption, the whole screen and Delete (with
+  Undo). The width is the same on the web and in print.
+- With a keyboard attached, `/` in a note opens the blocks: headings, lists, to-do, quote, code, line, a picture, today's
+  date. Write some of the name to find one.
+- Numbered lists keep their numbers in order as items are added, moved and taken away.
+
+### Changed
+
+- Every page has the same look: its name at the top over a plain page, the same round buttons, and each space by its shape
+  and colour, also in a task's details, its editor, Profile and settings and the page of a space.
+- Tasks from every space are in one list by time, each with its box in the shape and colour of its space.
+- A swipe to the left on a task no longer snoozes it, unless you had chosen what it does: it goes to the notes. Swipe left
+  in Profile turns it on again.
+- With the keyboard open a swipe no longer changes page.
+- Anytime starts collapsed in Timeline so scheduled tasks stay visible. Tap the heading to show or hide unscheduled tasks.
+- Spaces and people has more room for the list. The shortcut to the task search bar is gone from this settings page.
+- Spaces and projects are shown by their icon alone, without the drawing of a folder around it. In Spaces a tap opens the
+  page of the space, with its people, its colour and its prompt.
+- Each space has a distinct colour, including spaces from backups and shared accounts. Colours in use are disabled.
+  Magenta has a twelve-tooth wheel inspired by Rotaract. Teal has the rounded pentagon.
+- The New task shortcut and widget open the line at the bottom of the tasks, and the app stays open after.
+- The bar over the keyboard has what a note can be written with: headings, lists, bold, italic, code, link, picture, the
+  text from a photo, and the rest under its last button.
+- API keys are in Connections, out of Profile.
+- The hours in a task's details and editor are as the phone shows them.
+- Writing in a long note is quicker: a key no longer reads the styles of all its lines again.
+- With a keyboard attached, Tab and Shift Tab in a note move its lines in and out.
+- Undo in a note goes past the steps that changed nothing.
+
+### Fixed
+
+- A change made to a note on the web or on another phone shows in its page also while it is open to be written, with the
+  cursor where it was, and what you write next goes on from it. It was lost at the next save.
+
+## [0.30.0] - 2026-12-21
+
+### Breaking
+
 - Bookmarks and the old list type are gone: Add writes tasks and notes, Notes has no Bookmarks tab, and Pallino no longer appears when sharing a link. Existing bookmarks and lists become notes with their text unchanged, also from older backups and files.
 - Notes can't be pinned any more: the pin, its filter and the pinned notes at the top are gone. A filter kept for pinned
   notes only goes too. Which notes were pinned stays saved and synced, for the web and for earlier versions.
+- Known locations are gone from Profile: Add no longer suggests them after `at`, nor finds one of several words
+  ("at main library") or an Italian one ("a casa") in what you write. `at library` still sets a task's place, longer
+  ones go in its Location, and tasks keep the place they have. The names saved stay in the backups.
+- The theme Fireworks is gone: who had it finds Pallino, with the grey headers and the neutral cards of the other themes.
 
 ### Added
 
@@ -59,7 +164,9 @@ Tests, docs, refactors and CI get no line.
 - A pull down at the top of a page opens the path instead of Search, with no keyboard until its field is tapped. It can
   still be turned off in Profile → Navigation.
 - A tap on the tab shown goes back to the top of the page and, in Tasks and Notes, from there out of the space or project.
-- The order of the spaces changes on Spaces, no longer with arrows in Profile.
+- Timeline has no Today button at the top: tap today, circled in the week, to go back to it, or Timeline again from
+  another week or month.
+- The spaces are on Spaces (`~/spaces`), no longer in Profile too: their order, their settings (the gear) and New space.
 - Tidy now uses the same rules as the optional Kotlin engine on the web to compare the AI answer with what you wrote and rebuild the editable preview in Add.
 
 ### Fixed
@@ -68,8 +175,8 @@ Tests, docs, refactors and CI get no line.
 - Habit totals and streaks stay at the maximum supported count instead of rolling over to a negative number.
 - Add keeps the year in dates such as `31/12/2028`, including deadlines and dates picked from the calendar.
   An extra deadline stays in the title.
-- Add leaves invalid times and reminders such as `13pm` and `;18:75` in the title. It recognises a place after
-  `in` only when saved, so “Hand in homework” and “Scrivere in inglese” keep all their words.
+- Add leaves invalid times and reminders such as `13pm` and `;18:75` in the title. A word after `in` is no longer taken
+  for a place, so “Hand in homework” and “Scrivere in inglese” keep all their words.
 
 ## [0.29.0] - 2026-12-17
 

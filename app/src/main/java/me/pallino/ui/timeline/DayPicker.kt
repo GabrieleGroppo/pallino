@@ -48,8 +48,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
@@ -86,10 +84,6 @@ private fun monthOf(page: Int): YearMonth = FirstMonth.plusMonths(page.toLong())
 internal class DayPickerState(val weeks: PagerState, val months: PagerState, monthly: MutableState<Boolean>) {
     var monthly by monthly
 
-    /** Whether today is out of sight: another day is shown, or the week or the month shown isn't today's. */
-    fun isAway(shown: LocalDate, today: LocalDate): Boolean =
-        shown != today || if (monthly) months.currentPage != monthPage(today) else weeks.currentPage != weekPage(today)
-
     /** The week or the month of [day] shown, whichever is open. */
     suspend fun showDaysOf(day: LocalDate) = if (monthly) months.goTo(monthPage(day)) else weeks.goTo(weekPage(day))
 }
@@ -106,15 +100,15 @@ internal fun rememberDayPickerState(shown: LocalDate): DayPickerState {
 /**
  * The days at the top of Timeline: the week of the day [shown], from Monday, swiped to the weeks before and after it;
  * pulled down by its handle (or with a tap on it), the month, with its arrows. A day tapped is shown, and the month
- * stays open to look at another one: the handle closes it. A dot under a day: open tasks on it ([openOn]). Back to today
- * is [TodayButton], in the bar at the top.
+ * stays open to look at another one: the handle closes it. A dot under a day: open tasks on it ([openOn]). Today is
+ * circled while another day is shown: a tap on it goes back to it.
  */
 @Composable
 internal fun DayPicker(
     state: DayPickerState, shown: LocalDate, today: LocalDate, openOn: (LocalDate) -> Int, h: Header, onPick: (LocalDate) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
-    // a day picked elsewhere (Today, the month): its week comes along
+    // a day picked elsewhere (the month, the tab tapped again): its week comes along
     LaunchedEffect(shown) { state.weeks.goTo(weekPage(shown)) }
     // the month opens on the day shown
     LaunchedEffect(state.monthly) { if (state.monthly) state.months.scrollToPage(monthPage(shown)) }
@@ -128,29 +122,6 @@ internal fun DayPicker(
             else Week(state.weeks, shown, today, openOn, h, onPick)
         }
         Handle(state.monthly, h) { state.monthly = it }
-    }
-}
-
-/**
- * Back to today, at the top of Timeline beside Search, where the page's own actions are (as Focus's tomato): a
- * calendar with today's date in it, as the phone's calendars have it. It is there only away from today.
- */
-@Composable
-internal fun TodayButton(today: LocalDate, background: Color, tint: Color, onClick: () -> Unit) {
-    Box(
-        Modifier
-            .size(44.dp)
-            .clip(CircleShape)
-            .background(background)
-            .clickable(role = Role.Button, onClickLabel = "Go to today", onClick = onClick)
-            .semantics { contentDescription = "Today, ${dateLabel(today)}" },
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(AppIcons.CalFrame, null, tint = tint, modifier = Modifier.size(24.dp))
-        Text(
-            "${today.dayOfMonth}", color = tint, fontSize = 9.sp, lineHeight = 9.sp, fontWeight = FontWeight.Bold,
-            modifier = Modifier.padding(top = 5.dp),
-        )
     }
 }
 
@@ -276,7 +247,7 @@ private fun Handle(monthly: Boolean, h: Header, onOpen: (Boolean) -> Unit) {
                 .width(120.dp)
                 .height(24.dp)
                 .clip(RoundedCornerShape(12.dp))
-                // it takes the pull: the page's own pull down (Search) is for the rest of the header
+                // a pull opens the month
                 .draggable(
                     rememberDraggableState { dragged += it },
                     Orientation.Vertical,

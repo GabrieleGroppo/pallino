@@ -1,11 +1,7 @@
 package me.pallino.logic
 
-import me.pallino.logic.notes.BOLD_UNDERLINE
 import me.pallino.data.withPlainLineEnds
-import me.pallino.logic.notes.HIGHLIGHT
-import me.pallino.logic.notes.UNDERLINE
 import me.pallino.logic.notes.headingWords
-import me.pallino.logic.notes.replaceInProse
 import me.pallino.data.ImportedNote
 import me.pallino.data.NoteType
 import me.pallino.data.Note
@@ -61,22 +57,8 @@ fun notePallino(note: Note, tasks: List<Task>, project: String? = null): String 
  */
 fun noteMarkdown(note: Note, done: (TaskId) -> Boolean? = { null }): String {
     // a task's line is the to-do it stands for, ticked when the task is done
-    val text = withRefsAsTodos(note.body, done).trim()
-    return portableMarkdown(text) + "\n"
+    return withRefsAsTodos(note.body, done).trim() + "\n"
 }
-
-private val highlightRe = Regex(HIGHLIGHT)
-private val underlineMarkRe = Regex("$BOLD_UNDERLINE|$UNDERLINE")
-
-/**
- * Markdown other apps read the same way: ==highlight== and _underline_ keep only their text (elsewhere
- * there is no highlight, and _x_ would be italic), ___both___ stays bold. **bold**, *italic*, lists, to-dos, quotes and
- * headings stay.
- */
-fun portableMarkdown(body: String): String = body
-    .let { replaceInProse(it, highlightRe) { m -> m.removeSurrounding("==") } }
-    // "_" in a web address ("…/a_b_") is part of it
-    .let { replaceInProse(it, underlineMarkRe) { m -> m.substring(1, m.length - 1) } }
 
 /** The note in the chosen format. */
 fun noteExport(note: Note, tasks: List<Task>, project: String?, format: NoteFormat): String =

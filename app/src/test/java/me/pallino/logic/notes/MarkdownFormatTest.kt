@@ -30,9 +30,6 @@ class MarkdownFormatTest {
         assertEquals("a ‹word› b", mark("a **‹word›** b", FormatMark.Bold))
         assertEquals("a ‹word› b", mark("a ‹**word**› b", FormatMark.Bold))
         assertEquals("a *‹word›* b", mark("a ‹word› b", FormatMark.Italic))
-        assertEquals("a _‹word›_ b", mark("a ‹word› b", FormatMark.Underline))
-        assertEquals("a ==‹word›== b", mark("a ‹word› b", FormatMark.Highlight))
-        assertEquals("a ‹word› b", mark("a ~~‹word›~~ b", FormatMark.Strike))
         assertEquals("a ‹word› b", mark("a `‹word›` b", FormatMark.Code))
     }
 
@@ -41,7 +38,6 @@ class MarkdownFormatTest {
         assertEquals("**‹word›**", mark("***‹word›***", FormatMark.Italic))
         assertEquals("*‹word›*", mark("***‹word›***", FormatMark.Bold))
         assertEquals("***‹word›***", mark("*‹word›*", FormatMark.Bold))
-        assertEquals("==**‹word›**==", mark("==‹word›==", FormatMark.Bold))
     }
 
     @Test fun withNothingSelectedAMarkIsTheWordOfTheCursorOrAPairToWriteIn() {
@@ -49,7 +45,7 @@ class MarkdownFormatTest {
         assertEquals("a **‹›** b", mark("a ‹› b", FormatMark.Bold))
         assertEquals("a ‹› b", mark("a **‹›** b", FormatMark.Bold))
         assertEquals("a two wo‹›rds b", mark("a **two wo‹›rds** b", FormatMark.Bold))
-        assertEquals("==‹›==", mark("‹›", FormatMark.Highlight))
+        assertEquals("*‹›*", mark("‹›", FormatMark.Italic))
     }
 
     @Test fun marksEndWithTheirLineAndLeaveWhatStartsIt() {
@@ -116,14 +112,10 @@ class MarkdownFormatTest {
 
     @Test fun aBlockHasTheEmptyLinesItNeedsAroundIt() {
         fun at(line: String, before: String?, after: String?, b: FormatBlock) = shown(line, blockEdit(line, before, after, b))
-        assertEquals("| ‹Column› | Column |\n| --- | --- |\n|  |  |\n", at("", null, null, FormatBlock.Table))
-        assertEquals("\n| ‹Column› | Column |\n| --- | --- |\n|  |  |\n", at("", "words", "more", FormatBlock.Table))
-        assertEquals("words\n\n| ‹Column› | Column |\n| --- | --- |\n|  |  |", at("words", null, "", FormatBlock.Table))
         assertEquals("words\n\n---\n‹›", at("words", null, null, FormatBlock.Rule))
         assertEquals("```\n‹x = 1›\n```\n", at("x = 1", null, null, FormatBlock.Code))
-        assertEquals("$$\n‹›\n$$\n", at("", "", null, FormatBlock.Formula))
-        assertEquals("\n| ‹Column› | Column |\n| --- | --- |\n|  |  |\n", at("- [ ] ", "- [ ] one", null, FormatBlock.Table))
-        assertEquals("\n> [!NOTE]\n> mind this‹›\n", at("mind this", "words", null, FormatBlock.Callout))
+        assertEquals("\n```\n‹›\n```\n", at("", "words", "more", FormatBlock.Code))
+        assertEquals("\n```\n‹›\n```\n", at("- [ ] ", "- [ ] one", null, FormatBlock.Code))
     }
 
     @Test fun aCommandReadsOnlyTheLinesTheSelectionTouches() {
@@ -132,7 +124,7 @@ class MarkdownFormatTest {
         assertEquals("- ‹one›\ntwo", command("‹one\n›two", FormatCommand.Line(LineKind.Bullet)))
         assertEquals("one\n**‹two›**\nthree", command("one\n‹two›\nthree", FormatCommand.Mark(FormatMark.Bold)))
         // a block sees the lines around it
-        assertEquals("one\n\n| ‹Column› | Column |\n| --- | --- |\n|  |  |\n\nthree", command("one\n‹›\nthree", FormatCommand.Block(FormatBlock.Table)))
+        assertEquals("one\n\n```\n‹›\n```\n\nthree", command("one\n‹›\nthree", FormatCommand.Block(FormatBlock.Code)))
         assertEquals("one\n\n![](img/a.webp)\n‹›\n\nthree", command("one‹›\nthree", FormatCommand.Insert("![](img/a.webp)")))
     }
 

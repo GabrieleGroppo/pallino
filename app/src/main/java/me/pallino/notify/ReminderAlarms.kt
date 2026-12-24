@@ -163,15 +163,13 @@ class AlarmReceiver : BroadcastReceiver() {
 
 /**
  * The phone restarted, the app was updated, the clock or time zone changed, or exact alarms were allowed: system
- * alarms may be gone or wrong, so show what was missed and set the next one again, for reminders and the pomodoro.
+ * alarms may be gone or wrong, so show what was missed and set the next one again.
  */
 class RescheduleReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         // it is exported for the system's broadcasts: anything else is ignored
         if (intent.action in ACTIONS) ReminderAlarms.inBackground(this, context) {
             ReminderAlarms.fireDue(context)
-            // the pomodoro's alarm too: an end missed while the phone was off is said, the next one set again
-            PomodoroAlarms.fireDue(context)
         }
     }
 

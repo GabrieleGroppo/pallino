@@ -27,22 +27,19 @@ data class Neutrals(
 )
 
 /**
- * Everything a theme decides, as values: its neutrals in [light] and [dark], the charcoal [neutralHeader] of Focus,
- * Profile and "all spaces" (white on it), its typefaces, its name in Profile and what its preview shows besides the
- * neutrals ([previewChip], [previewAccent], [previewHeader]: null for the neutrals' own). Screens read these values,
- * never which theme it is; a new theme is one more [ThemeStyle].
+ * Everything a theme decides, as values: its neutrals in [light] and [dark], its typefaces, its name in Profile and what
+ * its preview shows besides the neutrals ([previewDot]; [previewChip], null for the neutrals' own). Screens read these
+ * values, never which theme it is; a new theme is one more [ThemeStyle].
  */
 data class ThemeStyle(
     val label: String,
     val light: Neutrals,
     val dark: Neutrals,
-    val neutralHeader: Color,
+    val previewDot: Color,
     val uiFamily: FontFamily,
     val displayFamily: FontFamily,
     val noteFamily: FontFamily,
     val previewChip: Color? = null,
-    val previewAccent: Color? = null,
-    val previewHeader: Color? = null,
 )
 
 private val Cocoa = Color(0xFF2B2019)
@@ -53,12 +50,8 @@ val AppTheme.style: ThemeStyle
         AppTheme.Pallino -> PallinoStyle
         AppTheme.Typewriter -> TypewriterStyle
         AppTheme.MaterialYou -> MaterialYouStyle
-        AppTheme.Fireworks -> FireworksStyle
         AppTheme.Dracula -> DraculaStyle
     }
-
-/** The header of Focus, Profile and "all spaces" in the theme, with white on it in both light and dark. */
-val AppTheme.neutralHeader: Color get() = style.neutralHeader
 
 /** The theme's neutrals, light or [dark]. Material You falls back on Pallino's where the phone has no wallpaper colours. */
 fun AppTheme.neutrals(dark: Boolean): Neutrals = style.let { if (dark) it.dark else it.light }
@@ -112,7 +105,7 @@ private val DraculaLight = Neutrals(
 /** The app's own text (not notes) in the theme. */
 val AppTheme.uiFamily: FontFamily get() = style.uiFamily
 
-/** The big titles of the overviews and of the welcome screen in the theme. */
+/** The big titles of the pages and of the welcome screen in the theme. */
 val AppTheme.displayFamily: FontFamily get() = style.displayFamily
 
 /** Notes in the theme, unless another typeface is chosen for them. */
@@ -133,19 +126,14 @@ private val TypewriterStyle = ThemeStyle(
 // the wallpaper's colours come in at run time (Appearance.wallpaper); without them, Pallino's
 private val MaterialYouStyle = PallinoStyle.copy(label = "Material You")
 
-// Pallino with the spaces' colours let loose (AppTheme.colour): a pink, a sunny chip and a blue header in its preview
-private val FireworksStyle = PallinoStyle.copy(
-    label = "Fireworks", previewChip = Color(0xFFFFD166), previewAccent = Color(0xFFEF476F), previewHeader = Color(0xFF118AB2),
-)
-
-// Dracula's current line behind its headers, a pink chip in its preview
+// Dracula's current line and a pink chip in its preview
 private val DraculaStyle = ThemeStyle(
     "Dracula", DraculaLight, DraculaDark, Color(0xFF44475A),
     uiFamily = InterFamily, displayFamily = CodeFamily, noteFamily = InterFamily, previewChip = Color(0xFFFF79C6),
 )
 
 /** What a theme's preview in Profile is drawn with: its page, text, chip and main colour, light or [dark]. */
-data class ThemePreview(val surface: Color, val text: Color, val chip: Color, val accent: Color, val header: Color)
+data class ThemePreview(val surface: Color, val text: Color, val chip: Color, val accent: Color, val dot: Color)
 
 /** [ThemePreview] of the theme, whichever is chosen now; Material You with the wallpaper's colours, if the phone has some. */
 fun AppTheme.preview(dark: Boolean): ThemePreview {
@@ -153,5 +141,5 @@ fun AppTheme.preview(dark: Boolean): ThemePreview {
     if (you != null) return ThemePreview(you.surface, you.onSurface, you.surfaceContainerHigh, you.primary, Appearance.wallpaper!!.light.primary)
     val n = neutrals(dark)
     val st = style
-    return ThemePreview(n.surface, n.text, st.previewChip ?: n.chip, st.previewAccent ?: n.accent, st.previewHeader ?: st.neutralHeader)
+    return ThemePreview(n.surface, n.text, st.previewChip ?: n.chip, n.accent, st.previewDot)
 }

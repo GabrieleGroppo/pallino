@@ -4,7 +4,6 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import me.pallino.data.*
-import me.pallino.logic.DayFilter
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
@@ -18,19 +17,19 @@ import me.pallino.ui.tasks.TaskEditor
 class HabitsScreenTest {
     @get:Rule val rule = createComposeRule()
 
-    @Test fun completingAHabitLeavesTodayAndUndoRestoresItsDateAndStats() {
+    @Test fun completingAHabitMovesItAndUndoRestoresItsDateAndStats() {
         val data = TestData()
         val t = data.store.addTask(Task(tid(0), sid(0), "Read", day = inDays(0), recurrence = Recurrence()))
-        data.store.taskFilters = data.store.taskFilters.copy(day = DayFilter.Today)
         val toaster = Toaster()
-        rule.setContent { TasksScreen(data, toaster, onNav = {}) }
-        rule.onNodeWithContentDescription("Complete: Read").performSemanticsAction(SemanticsActions.OnClick)
-        rule.onAllNodesWithText("Read").assertCountEquals(0)
+        rule.setContent { FocusScreen(data, toaster) }
+        rule.onNodeWithText("Only what can’t wait").assertExists()
+        rule.onNodeWithContentDescription("Done: Read").performSemanticsAction(SemanticsActions.OnClick)
+        rule.onAllNodesWithText("Only what can’t wait").assertCountEquals(0)
         assertEquals(inDays(1), data.store.task(t.id)!!.day)
         assertFalse(data.store.task(t.id)!!.done)
         assertEquals(1, data.store.task(t.id)!!.habit.total)
         rule.runOnIdle { toaster.action!!.second() }
-        rule.onNodeWithText("Read").assertExists()
+        rule.onNodeWithText("Only what can’t wait").assertExists()
         assertEquals(t, data.store.task(t.id))
     }
 
@@ -38,7 +37,7 @@ class HabitsScreenTest {
         val data = TestData()
         val t = data.store.addTask(Task(tid(0), sid(0), "Water plants"))
         var saved: Task? = null
-        rule.setContent { TaskEditor(t, emptyList(), emptyList(), onSave = { saved = it }, onCancel = {}, spaces = Spaces.toList()) }
+        rule.setContent { TaskEditor(t, emptyList(), onSave = { saved = it }, onCancel = {}, spaces = Spaces.toList()) }
         rule.onNodeWithContentDescription("Daily").performScrollTo().performClick()
         rule.onNodeWithText("Repeat every N day(s)").performScrollTo().performTextReplacement("3")
         rule.onNodeWithContentDescription("Completion date").performScrollTo().performClick()

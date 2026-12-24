@@ -4,13 +4,10 @@ import android.os.Build
 
 import me.pallino.data.ai.AiEngine
 import me.pallino.data.ai.AiExtraction
-import me.pallino.data.ai.AiTidy
 import me.pallino.data.ai.AiProvider
 import me.pallino.data.ai.LocalModel
 import me.pallino.data.ai.TaskExtractionProtocol
 import me.pallino.data.ai.TaskExtractionRequest
-import me.pallino.data.ai.TaskTidyProtocol
-import me.pallino.data.ai.TaskTidyRequest
 import com.google.ai.edge.litertlm.Backend
 import com.google.ai.edge.litertlm.Contents
 import com.google.ai.edge.litertlm.ConversationConfig
@@ -28,7 +25,7 @@ import kotlinx.coroutines.withContext
 
 /**
  * [AiEngine.OnDevice]: one short-lived engine at a time; the lease also prevents removal during inference. Small
- * models get the short protocols (extraction version 1: title, dates, subtasks; one task to tidy).
+ * models get the short protocol (extraction version 1: title, dates, subtasks).
  */
 class LiteRtAiProvider(
     private val models: FileLocalModelRepository,
@@ -49,20 +46,6 @@ class LiteRtAiProvider(
             Answer.ModelMissing -> AiExtraction.ModelMissing
             Answer.Unavailable -> AiExtraction.Unavailable
             Answer.Failed -> AiExtraction.Failed
-        }
-    }
-
-    override suspend fun tidyTask(engine: AiEngine, request: TaskTidyRequest): AiTidy = withContext(worker) {
-        val model = (engine as? AiEngine.OnDevice)?.model ?: return@withContext AiTidy.Unavailable
-        if (request.written.toByteArray(Charsets.UTF_8).size > TaskTidyProtocol.MAX_INPUT_BYTES) {
-            return@withContext AiTidy.InputTooLong(TaskTidyProtocol.MAX_INPUT_BYTES)
-        }
-        val input = TaskTidyProtocol.input(request)
-        when (val answer = generate(model, TaskTidyProtocol.SYSTEM, input, TaskTidyProtocol.MAX_OUTPUT_TOKENS, TaskTidyProtocol.MAX_RESPONSE_CHARS)) {
-            is Answer.Text -> try { AiTidy.Success(TaskTidyProtocol.parse(answer.text, request)) } catch (_: Exception) { AiTidy.InvalidResponse }
-            Answer.ModelMissing -> AiTidy.ModelMissing
-            Answer.Unavailable -> AiTidy.Unavailable
-            Answer.Failed -> AiTidy.Failed
         }
     }
 

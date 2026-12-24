@@ -67,7 +67,13 @@ jobs:
           distribution: temurin
           java-version: "25" # the same as Android Studio's, which scripts/check.sh uses
       # The Ubuntu runner ships with the Android SDK (ANDROID_HOME is already set).
+      # The cache of Gradle (its distribution, the dependencies, the outputs of the tasks) is written by every branch,
+      # not only by main: GitHub lets a run read its own branch's caches and main's, so from the second push of a
+      # branch Gradle and the libraries aren't downloaded again and the tasks whose inputs didn't change aren't run.
+      # main's is rarely written (releases only), and was old by the time a feature branch read it.
       - uses: gradle/actions/setup-gradle@v5
+        with:
+          cache-read-only: false
 
       - name: Release key
         env:
@@ -94,7 +100,7 @@ jobs:
       # skipped on dev and the feature branches: scripts/check.sh on the computer before a merge into dev
       - name: Tests and lint
         if: env.FULL_GATE == 'true'
-        run: ./gradlew --no-daemon testPlayDebugUnitTest lintPlayDebug
+        run: ./gradlew --no-daemon --build-cache testPlayDebugUnitTest lintPlayDebug
 
       # The release build: R8, and the lint checks Android runs on every release build ("lint vital"), which take most
       # of its time. Where the tests and lint don't run, the vital ones don't either.
@@ -105,7 +111,8 @@ jobs:
         run: |
           skip=""
           [ "$FULL_GATE" = "true" ] || skip="-x lintVitalPlayRelease"
-          ./gradlew --no-daemon assemblePlayRelease $skip -PbuildNumber=${{ github.run_number }}
+          # --build-cache: what a task made, kept in Gradle's cache above, is taken from there when its inputs are the same
+          ./gradlew --no-daemon --build-cache assemblePlayRelease $skip -PbuildNumber=${{ github.run_number }}
 
       - name: Name the APK
         run: |

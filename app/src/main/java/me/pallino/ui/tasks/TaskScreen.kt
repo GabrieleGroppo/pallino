@@ -1,7 +1,14 @@
 package me.pallino.ui.tasks
 
+import android.text.format.DateFormat
+import androidx.compose.ui.platform.LocalContext
+import me.pallino.logic.projectSlug
+import me.pallino.ui.pool.PageTop
+import me.pallino.ui.pool.TaskBox
+import me.pallino.ui.pool.TopButton
+import me.pallino.ui.pool.clockLabel
+import me.pallino.ui.pool.onThisClock
 import me.pallino.ui.projects.ProjectIcons
-import me.pallino.ui.pageSheet
 import me.pallino.ui.common.rememberCollapsingHeaderState
 import me.pallino.ui.common.collapsible
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -10,12 +17,9 @@ import me.pallino.ui.theme.*
 import androidx.activity.compose.BackHandler
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -50,23 +54,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import me.pallino.data.whoLabel
 import me.pallino.data.Reminder
-import me.pallino.data.NoteId
-import me.pallino.data.Note
 import me.pallino.data.Space
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -75,7 +74,6 @@ import me.pallino.logic.focusContextOf
 import me.pallino.logic.tasks.*
 import me.pallino.data.tasks.TaskStatus
 import me.pallino.ui.common.EntryScope
-import me.pallino.data.SpaceId
 import me.pallino.data.TaskId
 import me.pallino.data.Task
 import me.pallino.logic.dateLabel
@@ -84,28 +82,24 @@ import me.pallino.logic.deadlineLabel
 import me.pallino.logic.dayLabel
 import me.pallino.logic.daysFrom
 import me.pallino.logic.whenLabel
-import me.pallino.logic.TaskParse
 import me.pallino.logic.prioLabel
 import me.pallino.logic.prioMarks
 import me.pallino.logic.reminderLabel
-import me.pallino.logic.notes.parseBlocks
-import me.pallino.logic.plainText
 import me.pallino.logic.rank
 import kotlin.math.max
 
-/** Overview of one task: its details, its subtasks (with the path up to the top-level task) and its note. */
+/** Overview of one task: its details, its subtasks (with the path up to the top-level task). */
 /** A task's page, with its own [TaskViewModel] while it is open ([EntryScope]). */
 @Composable
 fun TaskRoute(
     factory: ViewModelProvider.Factory,
     taskId: TaskId,
     onBack: () -> Unit,
-    onOpenNote: (NoteId) -> Unit,
     onOpenTask: (TaskId) -> Unit = {},
 ) = EntryScope("task:${taskId.value}") {
     val viewModel: TaskViewModel = viewModel(factory = factory)
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    TaskScreen(state, viewModel::onAction, onBack, onOpenNote, onOpenTask)
+    TaskScreen(state, viewModel::onAction, onBack, onOpenTask)
 }
 
 @Composable
@@ -113,7 +107,6 @@ fun TaskScreen(
     state: TaskUiState,
     onAction: (TaskAction) -> Unit,
     onBack: () -> Unit,
-    onOpenNote: (NoteId) -> Unit,
     onOpenTask: (TaskId) -> Unit = {},
 ) {
     if (state.isLoading) return
@@ -126,8 +119,6 @@ fun TaskScreen(
     val taskId = t.id
     val tasks = state.tasks
     val byId = remember(tasks) { tasks.associateBy { it.id } }
-    val note = state.notes.firstOrNull { it.id == t.noteId }
-    var picking by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf(false) }
     var confirmComplete by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
@@ -150,81 +141,57 @@ fun TaskScreen(
     }
 
     Box(Modifier.fillMaxSize()) {
-    val h = c.header
     val collapsing = rememberCollapsingHeaderState()
-    Column(Modifier.fillMaxSize().background(h.bg).nestedScroll(collapsing.connection)) {
-        Column(
-            Modifier
-                .statusBarsPadding()
-                .padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                RoundIconButton(AppIcons.Back, "Back", onBack, background = h.fill, tint = h.fg)
-                // space · project; a long name is cut short rather than pushing the buttons off
-                Box(Modifier.weight(1f)) {
-                    Pill(onClick = null, background = h.fill, height = 36.dp, startPad = 12.dp, endPad = 14.dp) {
-                        Box(Modifier.size(8.dp).background(h.accent, CircleShape))
-                        Text(
-                            c.name + (project?.let { " · ${it.name}" } ?: ""), color = h.title, fontSize = 14.sp, fontWeight = FontWeight.Medium,
-                            maxLines = 1, overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                }
-                RoundIconButton(AppIcons.Edit, "Edit task", { editing = true }, background = h.fill, tint = h.fg)
-                RoundIconButton(AppIcons.Trash, "Delete task", {
+    Column(Modifier.fillMaxSize().background(Ink.Surface).nestedScroll(collapsing.connection)) {
+        PageTop(
+            onBack, Modifier.statusBarsPadding(), c,
+            end = {
+                TopButton(AppIcons.Edit, "Edit task", { editing = true })
+                TopButton(AppIcons.Trash, "Delete task", {
                     if (subtasks.isNotEmpty()) {
                         confirmDelete = true
                     } else {
                         onAction(TaskAction.Deleted)
                         onBack()
                     }
-                }, background = h.fill, tint = h.fg)
-            }
+                })
+            },
+        ) {
+            // its project, or its space when it is in none
+            Text(project?.let { "#" + projectSlug(it.name) } ?: c.name, color = c.ink, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        Column(Modifier.padding(start = 8.dp, end = 20.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             // where this subtask sits: tap a step to go up
             if (path.isNotEmpty()) {
                 Row(
-                    Modifier.horizontalScroll(rememberScrollState()),
+                    Modifier.horizontalScroll(rememberScrollState()).padding(start = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     path.forEach { p ->
                         Text(
-                            p.title, color = h.fg, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1,
+                            p.title, color = Ink.Text, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1,
                             modifier = Modifier
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(h.fill)
+                                .clip(CircleShape)
+                                .background(Ink.Chip)
                                 .clickable(onClickLabel = "Open parent task") { onOpenTask(p.id) }
-                                .padding(horizontal = 10.dp, vertical = 6.dp),
+                                .padding(horizontal = 14.dp, vertical = 8.dp),
                         )
-                        Icon(AppIcons.ChevronRight, null, tint = h.fg.copy(alpha = 0.8f), modifier = Modifier.size(16.dp))
+                        Icon(AppIcons.ChevronRight, null, tint = Ink.Muted, modifier = Modifier.size(16.dp))
                     }
                 }
             }
             // the title and the description go up as the page scrolls; Back, Edit and Delete stay
-            Column(Modifier.collapsible(collapsing), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.Top) {
-                    Box(
-                        Modifier
-                            .padding(top = 4.dp)
-                            .size(32.dp)
-                            .clip(CircleShape)
-                            .background(if (t.done) h.accent else Color.Transparent)
-                            .border(2.5.dp, h.accent, CircleShape)
-                            .clickable(role = Role.Checkbox) { toggleDone() }
-                            .semantics { contentDescription = if (t.done) "Mark as not done" else "Mark as done" },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        if (t.done) Icon(AppIcons.CheckBold, null, tint = h.bg, modifier = Modifier.size(18.dp))
-                        else if (status == TaskStatus.InProgress) Icon(AppIcons.HalfDisk, null, tint = h.accent, modifier = Modifier.size(30.dp))
-                    }
+            Column(Modifier.collapsible(collapsing), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(verticalAlignment = Alignment.Top) {
+                    TaskBox(t, c) { toggleDone() }
                     Text(
-                        t.title, color = h.fg, fontSize = HeaderSizes.taskTitle, lineHeight = HeaderSizes.taskTitleLine, fontWeight = FontWeight.Medium, letterSpacing = (-0.3).sp,
+                        t.title, color = if (t.done) Ink.Faint else Ink.Text, fontSize = 24.sp, lineHeight = 30.sp, fontWeight = FontWeight.Bold,
                         textDecoration = if (t.done) TextDecoration.LineThrough else null,
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.weight(1f).padding(top = 9.dp),
                     )
                 }
-                if (t.desc.isNotEmpty()) Text(t.desc, color = h.fg.copy(alpha = 0.9f), fontSize = 16.sp, lineHeight = 22.sp)
+                if (t.desc.isNotEmpty()) Text(t.desc, color = Ink.Text, fontSize = 16.sp, lineHeight = 22.sp, modifier = Modifier.padding(start = 12.dp))
             }
         }
 
@@ -232,32 +199,33 @@ fun TaskScreen(
             Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                .pageSheet()
                 .verticalScroll(rememberScrollState())
                 .navigationBarsPadding()
-                .padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 20.dp),
+                .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 20.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             // no date, no "When"
+            val said = t.onThisClock()
+            val hours24 = DateFormat.is24HourFormat(LocalContext.current)
+            val today = LocalToday.current
             t.day?.let { day ->
-                Detail(AppIcons.Cal, "When", dayLabel(day, LocalToday.current).let { d -> if (daysFrom(LocalToday.current, day) < 0) "$d · ${dateLabel(day)}" else d } + if (t.time.isNotEmpty()) ", ${t.time}" else "")
+                Detail(AppIcons.Cal, "When", dayLabel(day, LocalToday.current).let { d -> if (daysFrom(LocalToday.current, day) < 0) "$d · ${dateLabel(day)}" else d } + if (said.time.isNotEmpty()) ", ${said.time}" else "")
             }
             t.duration?.let { Detail(AppIcons.Hourglass, "Duration", durationLabel(it)) }
-            if (status == TaskStatus.InProgress) Detail(AppIcons.InProgress, "Status", if (onItsOwn) "In progress since ${t.time}" else "In progress")
+            if (status == TaskStatus.InProgress) Detail(AppIcons.InProgress, "Status", if (onItsOwn) "In progress since ${said.time}" else "In progress")
             t.recurrence?.let { repeat ->
                 Detail(AppIcons.Repeat, "Repeat", repeat.label)
                 Detail(AppIcons.TaskCircle, "Habit", "${t.habit.total} completed · Streak ${t.currentStreak(LocalToday.current)} · Best ${t.habit.best}")
             }
-            deadlineLabel(t)?.let { Detail(AppIcons.Deadline, "Deadline", it) }
+            deadlineLabel(said)?.let { Detail(AppIcons.Deadline, "Deadline", it) }
             // the ones set on the task, and the one at its time from Profile
             val reminders = (t.reminders + listOfNotNull(state.reminderLead?.takeIf { t.day != null && t.time.isNotEmpty() }?.let { Reminder.Before(it) })).distinct()
-            if (reminders.isNotEmpty()) Detail(AppIcons.Bell, "Reminders", reminders.joinToString(" · ") { reminderLabel(it) })
+            if (reminders.isNotEmpty()) Detail(AppIcons.Bell, "Reminders", reminders.joinToString(" · ") { reminderLabel(it, today) { time -> clockLabel(time, hours24) } })
             if (t.prio < 4) Detail(AppIcons.FlagFilled, "Priority", prioLabel(t.prio))
             project?.let { Detail(ProjectIcons.of(it), "Project", it.name) }
-            if (t.tags.isNotEmpty()) Detail(AppIcons.Tag, "Tags", t.tags.joinToString("  ") { "#$it" })
             if (t.who.isNotEmpty()) Detail(AppIcons.Person, "Assigned to", listOfNotNull(whoLabel(t.who), c.people.firstOrNull { it.name == t.who }?.role?.ifBlank { null }).joinToString(" · "))
             if (t.location.isNotEmpty()) Detail(AppIcons.Place, "Location", t.location)
-            // what was written on Add, before AI tidied it (a task from a note keeps its words for Extract)
+            // what was written, before AI tidied it (a task from a note keeps its words for Extract)
             if (t.noteId == null && t.source.isNotBlank() && t.source != t.title) Detail(AppIcons.Sparkle, "Written as", "“${t.source}”")
             if (reasons.isNotEmpty()) Detail(AppIcons.Sparkle, "Why it ranks where it does", reasons.joinToString(" · "))
 
@@ -267,7 +235,7 @@ fun TaskScreen(
                 val (doneBelow, totalBelow) = tasks.progressOf(t.id)
                 Text(
                     if (totalBelow > 0) "Subtasks · $doneBelow/$totalBelow" else "Subtasks",
-                    color = Ink.Text, fontSize = 14.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 4.dp),
+                    color = Ink.Text, fontSize = 17.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 4.dp),
                 )
                 if (totalBelow > 0 && openBelow == 0 && !t.done) {
                     Row(
@@ -295,31 +263,15 @@ fun TaskScreen(
                             .padding(vertical = 2.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Box(
-                            Modifier
-                                .size(44.dp)
-                                .clip(CircleShape)
-                                .clickable(role = Role.Checkbox) {
-                                    onAction(TaskAction.SubtaskToggled(sub.id))
-                                }
-                                .semantics { contentDescription = (if (sub.done) "Mark as not done: " else "Complete: ") + sub.title },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Box(
-                                Modifier.size(22.dp).background(if (sub.done) c.main else c.container, CircleShape).border(2.dp, c.main, CircleShape),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                if (sub.done) Icon(AppIcons.CheckBold, null, tint = Color.White, modifier = Modifier.size(13.dp))
-                            }
-                        }
+                        TaskBox(sub, c) { onAction(TaskAction.SubtaskToggled(sub.id)) }
                         Column(Modifier.weight(1f)) {
                             Text(
-                                sub.title, color = if (sub.done) Ink.Faint else Ink.Text, fontSize = 15.sp, fontWeight = FontWeight.Medium,
+                                sub.title, color = if (sub.done) Ink.Faint else Ink.Text, fontSize = 16.sp, fontWeight = FontWeight.Medium,
                                 textDecoration = if (sub.done) TextDecoration.LineThrough else null,
                             )
                             val meta = listOfNotNull(
                                 if (sub.day != t.day && sub.day != null) dayLabel(sub.day, LocalToday.current) else null,
-                                sub.time.ifEmpty { null },
+                                sub.onThisClock().time.ifEmpty { null },
                                 if (sub.prio < 4) prioMarks(sub.prio) else null,
                                 if (st > 0) "$sd/$st subtasks" else null,
                             )
@@ -334,7 +286,7 @@ fun TaskScreen(
 
             // the task above this one, if any: set it, change it or take it away
             Spacer(Modifier.height(12.dp))
-            Text("Parent task", color = Ink.Text, fontSize = 14.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 4.dp))
+            Text("Parent task", color = Ink.Text, fontSize = 17.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 4.dp))
             val parent = byId[t.parentId]
             when {
                 parent != null -> Row(
@@ -371,64 +323,9 @@ fun TaskScreen(
                 )
             }
 
-            // the note this task belongs to: the link lives on the task only
-            Spacer(Modifier.height(12.dp))
-            Row(Modifier.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("Note", color = Ink.Text, fontSize = 14.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                if (note != null) {
-                    Text(
-                        "Change", color = c.ink, fontSize = 14.sp, fontWeight = FontWeight.Medium,
-                        modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button) { picking = true }.padding(8.dp),
-                    )
-                    Text(
-                        "Remove", color = c.ink, fontSize = 14.sp, fontWeight = FontWeight.Medium,
-                        modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button) { onAction(TaskAction.NoteDetached) }.padding(8.dp),
-                    )
-                }
-            }
-            if (note != null) {
-                val nc = state.spaces.firstOrNull { it.id == note.space } ?: c
-                Row(
-                    Modifier
-                        .padding(top = 2.dp)
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(18.dp))
-                        .background(nc.cardBrush)
-                        .clickable(onClickLabel = "Open note") { onOpenNote(note.id) }
-                        .padding(14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    Box(Modifier.size(40.dp).background(Ink.Surface, CircleShape), contentAlignment = Alignment.Center) {
-                        Icon(AppIcons.Link, null, tint = nc.ink, modifier = Modifier.size(20.dp))
-                    }
-                    Column(Modifier.weight(1f)) {
-                        Text(note.title, color = nc.onCard, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                        Text("This task belongs to this note", color = nc.onCard.copy(alpha = 0.85f), fontSize = 13.sp, lineHeight = 18.sp)
-                    }
-                    // the back arrow, pointing forward
-                    Icon(AppIcons.Back, null, tint = nc.onCard, modifier = Modifier.size(18.dp).graphicsLayer { scaleX = -1f })
-                }
-            } else {
-                Row(
-                    Modifier
-                        .padding(top = 2.dp)
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(18.dp))
-                        .background(Ink.Chip)
-                        .clickable(role = Role.Button) { picking = true }
-                        .padding(14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    Icon(AppIcons.Link, null, tint = Ink.Text, modifier = Modifier.size(20.dp))
-                    Text("Attach to a note", color = Ink.Text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
-                }
-            }
-
             Spacer(Modifier.height(16.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                ActionPill(AppIcons.Check, if (t.done) "Not done" else "Done", c.main, Color.White) { toggleDone() }
+                ActionPill(AppIcons.Check, if (t.done) "Not done" else "Done", Ink.Accent, Ink.OnAccent) { toggleDone() }
                 // in progress by its time: only moving it puts it back to do
                 if (!t.done && !onItsOwn) {
                     ActionPill(if (t.started) AppIcons.TaskCircle else AppIcons.InProgress, if (t.started) "To do" else "Start", Ink.Chip, Ink.Text) {
@@ -473,7 +370,6 @@ fun TaskScreen(
         TaskEditor(
             task = t,
             projects = state.projects,
-            places = state.placeNames,
             onSave = {
                 onAction(TaskAction.Saved(it))
                 editing = false
@@ -498,18 +394,6 @@ fun TaskScreen(
             onDismiss = { taskPicker = null },
         )
     }
-    if (picking) {
-        NotePicker(
-            notes = state.notes,
-            space = c,
-            current = t.noteId,
-            onPick = { id ->
-                onAction(TaskAction.NotePicked(id))
-                picking = false
-            },
-            onDismiss = { picking = false },
-        )
-    }
     }
 }
 
@@ -523,60 +407,6 @@ fun CompleteParentDialog(t: Task, openSubtasks: Int, onAll: () -> Unit, onOnlyTh
         confirmButton = { TextButton(onClick = onAll) { Text("Complete all") } },
         dismissButton = { TextButton(onClick = onOnlyThis) { Text("Only this") } },
     )
-}
-
-/** The notes of the task's space, to attach the task to one; archived ones only if it is attached to it already. */
-@Composable
-private fun NotePicker(notes: List<Note>, space: Space, current: NoteId?, onPick: (NoteId) -> Unit, onDismiss: () -> Unit) {
-    val c = space
-    val notes = notes.filter { !it.isTemplate && it.space == space.id && (!it.archived || it.id == current) }
-    BackHandler(onBack = onDismiss)
-    Box(Modifier.fillMaxSize()) {
-        Box(
-            Modifier
-                .fillMaxSize()
-                .background(Color(0x7314141B))
-                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onDismiss),
-        )
-        Column(
-            Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
-                .background(Ink.Elevated)
-                .navigationBarsPadding()
-                .padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Box(Modifier.align(Alignment.CenterHorizontally).size(width = 32.dp, height = 4.dp).background(Ink.Handle, RoundedCornerShape(2.dp)))
-            Text("Attach to a note", color = Ink.Text, fontSize = 22.sp, fontWeight = FontWeight.Medium)
-            Text("Notes in ${c.name}", color = Ink.Muted, fontSize = 14.sp)
-            if (notes.isEmpty()) Text("No notes in this space yet.", color = Ink.Text, fontSize = 15.sp, modifier = Modifier.padding(vertical = 16.dp))
-            Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                notes.forEach { n ->
-                    val on = n.id == current
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(if (on) c.container else Ink.Chip)
-                            .clickable(role = Role.RadioButton) { onPick(n.id) }
-                            .padding(14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        Icon(AppIcons.NoteDoc, null, tint = c.ink, modifier = Modifier.size(20.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text(n.title, color = Ink.Text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
-                            val first = parseBlocks(n.body).firstOrNull { it.text.isNotBlank() }?.text?.let(::plainText)
-                            if (first != null) Text(first, color = Ink.Muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-                        if (on) Icon(AppIcons.Check, null, tint = c.ink, modifier = Modifier.size(18.dp))
-                    }
-                }
-            }
-        }
-    }
 }
 
 /** A row that starts an action: "Attach a task as subtask". */
@@ -663,7 +493,7 @@ internal fun TaskPicker(
                         Column(Modifier.weight(1f)) {
                             Text(task.title, color = Ink.Text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
                             Text(
-                                listOfNotNull(whenLabel(task, LocalToday.current), prioMarks(task.prio).ifEmpty { null }).joinToString(" · "),
+                                listOfNotNull(whenLabel(task.onThisClock(), LocalToday.current), prioMarks(task.prio).ifEmpty { null }).joinToString(" · "),
                                 color = Ink.Muted, fontSize = 13.sp,
                             )
                         }

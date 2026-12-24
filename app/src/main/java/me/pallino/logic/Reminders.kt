@@ -16,7 +16,6 @@ import java.time.LocalDateTime
 import java.time.LocalTime
 
 private val REMINDER = Regex(REMINDER_RE)
-private val REMINDER_AT_CURSOR = Regex("(?<!\\S);([\\p{L}\\p{N}:]*)$")
 
 val MORNING: LocalTime = LocalTime.MIN.plusMinutes(me.pallino.logic.add.MORNING.toLong())
 val DAY_PARTS: Map<String, LocalTime> = me.pallino.logic.add.DAY_PARTS.mapValues { LocalTime.MIN.plusMinutes(it.value.toLong()) }
@@ -46,10 +45,10 @@ internal fun Task.deadlinePassed(now: LocalDateTime): Boolean =
 fun durationLabel(minutes: Int) = me.pallino.logic.add.durationLabel(minutes)
 
 /** "Tomorrow, 9:00 AM", "Fri 30 Oct, 6:00 PM", "30 min before", "At its time". */
-fun reminderLabel(r: Reminder, today: LocalDate = LocalDate.now()): String = when (r) {
+fun reminderLabel(r: Reminder, today: LocalDate = LocalDate.now(), hour: (String) -> String = { it }): String = when (r) {
     is Reminder.At -> {
         val date = r.time.toLocalDate()
-        (if (daysFrom(today, date) in 0..1) dayLabel(date, today) else dateLabel(date)) + ", " + formatTime("%d:%02d".format(r.time.hour, r.time.minute))
+        (if (daysFrom(today, date) in 0..1) dayLabel(date, today) else dateLabel(date)) + ", " + hour(formatTime("%d:%02d".format(r.time.hour, r.time.minute)))
     }
     is Reminder.Before -> if (r.minutes == 0) "At its time" else durationLabel(r.minutes) + " before"
 }
@@ -57,10 +56,6 @@ fun reminderLabel(r: Reminder, today: LocalDate = LocalDate.now()): String = whe
 /** The reminder that [token], typed right after ";", already is as a whole (";22:0" isn't one yet), or null. */
 fun reminderTyped(token: String, now: LocalDateTime = LocalDateTime.now()): Reminder? =
     REMINDER.matchEntire(";" + token.lowercase())?.let { parseReminder(it.groupValues[1], now) }
-
-/** A reminder being typed after ";" right before the cursor: what follows ";" so far, or null. */
-fun reminderTokenAtCursor(text: String, cursor: Int): String? =
-    REMINDER_AT_CURSOR.find(text.substring(0, cursor.coerceIn(0, text.length)))?.groupValues?.get(1)
 
 /**
  * What the bar above the keyboard offers after ";" (a label, and what to write), filtered by what is typed.

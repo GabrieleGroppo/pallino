@@ -39,23 +39,24 @@ devices and people, on our server or on your own. It is in beta (`0.x` versions)
 | Add | Tasks | Focus | Timeline |
 |---|---|---|---|
 | ![Add reads day, time, priority, tag, project and duration as you type](docs/preview/1_add.png) | ![Tasks from every space, by day, with subtasks](docs/preview/2_tasks.png) | ![Focus ranks your tasks and says why](docs/preview/3_focus.png) | ![The week and the day's tasks](docs/preview/4_timeline.png) |
-| **Notes** | **A note** | **Spaces and projects** | **Themes** |
-| ![Notes in a grid, pinned ones on top](docs/preview/5_notes.png) | ![A note with a checklist and formatted text](docs/preview/6_note.png) | ![The side menu with spaces and projects](docs/preview/7_menu.png) | ![Choosing the theme and font in Profile](docs/preview/8_themes.png) |
+| **Notes** | **A note** | **Home** | **Folders** |
+| ![Notes as folders, with the ones written last](docs/preview/5_notes.png) | ![A note with a checklist and formatted text](docs/preview/6_note.png) | ![Home: what is overdue, today and coming up](docs/preview/7_home.png) | ![The path pulled down: every folder, to go to one](docs/preview/8_folders.png) |
 
-Pallino 0.27.0 on a Pixel 10a emulator (Android 17), light **Material You** theme, with the sample data in
+Pallino 0.30.0 on a Pixel 10a emulator (Android 17), light **Material You** theme, with the sample data in
 [`demo/pallino-demo.json`](demo/pallino-demo.json).
 
 ## What it does
 
-- **Add**: write as you speak, in English or Italian. `Study graphs tomorrow at 18:00 !! #exam &Exams ~1h` becomes a
-  task with day, time, priority, tag, project and duration. Notes, lists and bookmarks too.
-- **Tasks**: by day, with subtasks, recurrences, deadlines, reminders, people to assign them to, filters and swipes.
-- **Focus**: your tasks ranked by importance, following each space's prompt, with *Review today* and a Pomodoro.
-- **Timeline**: the day and the week, alongside the phone's calendars.
-- **Notes**: Markdown with a live preview, checklists, formulas, diagrams, images, templates, archive and trash.
+- **One line**: write as you speak, in English or Italian. `Study graphs tomorrow at 18:00 !! #exams ~1h` becomes a task
+  with day, time, priority, project and duration. The same line finds what is already there, and opens a project or a space.
+- **Tasks**: every space in one list, by day, project, priority or person, with subtasks, recurrences, deadlines, reminders
+  and people to assign them to.
+- **Timeline**, a swipe to the right: the day and the week, alongside the phone's calendars.
+- **Notes**, a swipe to the left: plain Markdown drawn as you write it, checklists, images, tasks, a page for each day.
+- **Focus**, the list pulled down for long: only what can't wait, following each space's prompt, with *Review today*.
 - **Shared spaces**: invite people to a space with a link or a QR code, and assign them tasks.
 - **Optional AI**: extracts tasks from a note or a photo, with an on-device model or your own API key.
-- **Themes**: Pallino, Typewriter, Material You, Fireworks and Dracula, light and dark.
+- **Themes**: Pallino, Typewriter, Material You and Dracula, light and dark.
 - **Your data stays yours**: automatic backups and export to `.json`, `.md` and `.pallino`.
 
 The full guide, feature by feature, is in [docs/FEATURES.md](docs/FEATURES.md) (in Italian).
@@ -92,11 +93,12 @@ Without the release key the APK is signed with the debug key. Builds, tests, rel
 
 The project docs are in Italian:
 
-- [FEATURES.md](docs/FEATURES.md): every feature, screen by screen.
+- [FEATURES.md](docs/FEATURES.md): every feature, screen by screen. [POOL.md](docs/POOL.md): how the list, the line
+  and the pages beside them work.
 - [DEVELOPMENT.md](docs/DEVELOPMENT.md): building, testing, branches, versions, releases, CI and signing.
 - [MVVM.md](docs/MVVM.md): architecture and database. [SYNC.md](docs/SYNC.md): Pallino Cloud and self-hosting.
-- [MARKDOWN.md](docs/MARKDOWN.md), [FORMULAS.md](docs/FORMULAS.md), [DIAGRAMS.md](docs/DIAGRAMS.md),
-  [LOCAL_AI.md](docs/LOCAL_AI.md): what you can write in notes, and on-device AI.
+- [MARKDOWN.md](docs/MARKDOWN.md): what you can write in notes. [FORMULAS.md](docs/FORMULAS.md) and
+  [DIAGRAMS.md](docs/DIAGRAMS.md): what only the web draws. [LOCAL_AI.md](docs/LOCAL_AI.md): on-device AI.
 - [BETA.md](docs/BETA.md), [BACKLOG.md](docs/BACKLOG.md), [BUGS.md](docs/BUGS.md),
   [PLAY-STORE.md](docs/PLAY-STORE.md): what is still missing.
 - [CHANGELOG.md](CHANGELOG.md): what each version brings. The icon is in [pallino-icon](pallino-icon/README.md).

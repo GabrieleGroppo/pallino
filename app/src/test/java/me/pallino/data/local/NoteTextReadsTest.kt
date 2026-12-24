@@ -39,11 +39,11 @@ class NoteTextReadsTest {
     @Test
     fun openingNotesReadsNoText() = runBlocking {
         textReads()
-        // what NotesViewModel combines
+        // what the notes beside the tasks combine
         c.notes.observeNoteHeaders().first()
         c.spaces.observeSpaces().first()
         c.projects.observeProjects().first()
-        c.settings.observeNotesPreferences().first()
+        c.settings.observeSavedNoteFilters().first()
         assertEquals(emptyList<String>(), textReads())
         // what needs them still reads them
         c.notes.observeNotes().first()
@@ -56,8 +56,7 @@ class NoteTextReadsTest {
         textReads()
         c.spaces.update(space.copy(name = "Renamed"))
         c.spaces.addPerson(space.id, "Bruno")
-        c.settings.updateSettings { it.copy(firstName = "Ada") }
-        c.settings.setCurrentSpace(space.id)
+        c.settings.updateSettings { it.copy(firstName = "Ada", currentSpace = space.id) }
         c.tasks.getTask(tid(1))
         assertEquals(emptyList<String>(), textReads())
     }

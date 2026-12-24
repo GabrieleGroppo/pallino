@@ -6,7 +6,6 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import me.pallino.AppContainer
 import me.pallino.data.Note
-import me.pallino.data.PALETTE_COUNT
 import me.pallino.data.Project
 import me.pallino.data.ProjectId
 import me.pallino.data.Space
@@ -60,7 +59,7 @@ const val PROJECTS_FULL = "Up to $MAX_PROJECTS projects in a space: delete one t
 const val PEOPLE_FULL = "Up to $MAX_PEOPLE people in a space: remove one to add another"
 
 /** A project of the space, with what it holds. */
-data class ProjectRow(val project: Project, val openTasks: Int, val notes: Int)
+data class ProjectRow(val project: Project, val openTasks: Int)
 
 data class SpaceUiState(
     val isLoading: Boolean = true,
@@ -98,6 +97,9 @@ data class SpaceUiState(
 
     /** Another space has this name. */
     fun nameTaken(name: String): Boolean = spaces.any { it.id != space?.id && sameSpaceName(it.name, name) }
+
+    /** A colour belongs to one space, even with more spaces restored than the app can create. */
+    fun paletteUsedBy(palette: Int): Space? = spaces.firstOrNull { it.id != space?.id && it.palette == palette }
 
     /** Another project of the space has this name ("Charity dinner" and "charity-dinner" are the same). */
     fun projectTaken(name: String, except: ProjectId? = null): Boolean =
@@ -150,12 +152,15 @@ class SpaceViewModel(
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SpaceUiState())
 
     private fun state(l: Lists, d: Space?): SpaceUiState {
-        val space = if (isNew) d ?: Space("", firstFreePalette(l.spaces), id = NEW_SPACE) else l.spaces.firstOrNull { it.id == spaceId }
+        val space = if (isNew) {
+            d?.takeUnless { draft -> l.spaces.any { it.palette == draft.palette } }
+                ?: Space("", firstFreePalette(l.spaces), prompt = d?.prompt.orEmpty(), id = NEW_SPACE)
+        } else l.spaces.firstOrNull { it.id == spaceId }
         val inSpace = l.tasks.filter { it.space == spaceId }
         return SpaceUiState(
             isLoading = false, space = space, isNew = isNew, spaces = l.spaces,
             projects = l.projects.filter { it.space == spaceId }.map { p ->
-                ProjectRow(p, l.tasks.count { it.projectId == p.id && !it.done }, l.notes.count { it.projectId == p.id })
+                ProjectRow(p, l.tasks.count { it.projectId == p.id && !it.done })
             },
             allProjects = l.projects,
             openTasks = inSpace.count { !it.done }, notes = l.notes.count { it.space == spaceId },
@@ -168,7 +173,7 @@ class SpaceViewModel(
     /** The first colour no space uses yet. */
     private fun firstFreePalette(all: List<Space>): Int {
         val used = all.map { it.palette }.toSet()
-        return (0 until PALETTE_COUNT).firstOrNull { it !in used } ?: (all.size % PALETTE_COUNT)
+        return (0..used.size).first { it !in used }
     }
 
     private fun current(): Space? = uiState.value.space
@@ -180,7 +185,10 @@ class SpaceViewModel(
         appScope.launch {
             when (action) {
                 is SpaceAction.Renamed -> rename(action.name)
-                is SpaceAction.PaletteChanged -> change(space.copy(palette = action.palette))
+                is SpaceAction.PaletteChanged -> when (val other = s.paletteUsedBy(action.palette)) {
+                    null -> change(space.copy(palette = action.palette))
+                    else -> messages.show("${other.name} has this one")
+                }
                 is SpaceAction.PromptChanged -> change((current() ?: space).copy(prompt = action.prompt))
                 is SpaceAction.PersonRemoved -> spaces.removePerson(spaceId, action.name)?.let { r ->
                     messages.show(

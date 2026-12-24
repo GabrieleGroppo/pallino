@@ -8,13 +8,10 @@ import me.pallino.data.sid
 import me.pallino.logic.NoteStats
 import me.pallino.ui.notes.continueLists
 import me.pallino.logic.extractTasks
-import me.pallino.logic.mergeNotes
 import me.pallino.logic.noteTags
 import me.pallino.logic.noteTitleFrom
-import me.pallino.logic.portableMarkdown
 import me.pallino.logic.stripProjects
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class MarkdownCodeTest {
@@ -61,7 +58,6 @@ class MarkdownCodeTest {
     fun whatIsInACodeBlockIsNeitherTagsToDosHeadingsNorTasks() {
         assertEquals(listOf("ops"), noteTags(note + "\n```c\n#include <stdio.h>\nint *p = &x;\n```"))
         assertEquals(1, NoteStats(note).todos)
-        assertTrue(!NoteStats("```\n# not a heading\n```").hasHeading)
         val withDates = Note(NoteId("n"), sid(0), "Deploy", "```\ncron: run tomorrow at 9 !!\n- [ ] in code\n```\n- [ ] Ship it")
         assertEquals(listOf("Ship it"), extractTasks(withDates, emptyList()).map { it.task.title })
         // a title taken from the text skips the code: the "# install" in it is a comment
@@ -72,7 +68,6 @@ class MarkdownCodeTest {
     @Test
     fun codeKeepsItsSpacesAndMarks() {
         assertEquals("Plan\n```\nx   = &y\n```", stripProjects("Plan &home\n```\nx   = &y\n```"))
-        assertEquals("a\n```\n==b== _c_\n```", portableMarkdown("==a==\n```\n==b== _c_\n```"))
     }
 
     @Test
@@ -87,12 +82,5 @@ class MarkdownCodeTest {
         val closed = "```\n- a\n```"
         val old = TextFieldValue(closed, TextRange(7))
         assertEquals("```\n- a\n\n```", continueLists(old, TextFieldValue("```\n- a\n\n```", TextRange(8))).text)
-    }
-
-    @Test
-    fun mergingKeepsTheOtherNotesCodeWhole() {
-        val keep = Note(NoteId("k"), sid(0), "A", "fun a() {\n}")
-        val other = Note(NoteId("o"), sid(0), "B", "```\nfun b() {\n}\n```")
-        assertEquals("fun a() {\n}\n\n## B\n```\nfun b() {\n}\n```", mergeNotes(keep, other).body)
     }
 }

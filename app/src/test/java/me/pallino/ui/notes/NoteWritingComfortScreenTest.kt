@@ -12,16 +12,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.performClick
+import org.junit.Assert.assertEquals
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.assertIsNotFocused
-import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
-import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.text.TextLayoutResult
@@ -43,8 +41,8 @@ import org.robolectric.annotation.Config
 
 /**
  * Writing is comfortable at once: the line with the cursor is in the upper part of the room left, clear of the bar at
- * the top, of the buttons floating at the bottom and of the keyboard (a page made shorter, as the keyboard makes it),
- * also while writing on; and Preview, as Live, starts from where the cursor was.
+ * the top, of the one over the keyboard and of the keyboard (a page made shorter, as the keyboard makes it),
+ * also while writing on. Locking preserves the layout of the text.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], qualifiers = "w400dp-h900dp")
@@ -58,7 +56,6 @@ class NoteWritingComfortScreenTest {
     /** The page's height: 900, or less while the keyboard is up. */
     private var height by mutableStateOf(900.dp)
 
-    /** [locked]: opened in its preview, as a note that was locked; else as written (a text in Live). */
     private fun open(body: String, type: NoteType = NoteType.Note, kept: NoteCursor? = null, locked: Boolean = false): Note {
         val data = TestData()
         val note = data.store.addNote(Note(NoteId.new(), data.store.spaces.first().id, "Thesis", body, type = type))
@@ -73,12 +70,11 @@ class NoteWritingComfortScreenTest {
         rule.waitForIdle()
     }
 
-    private fun top(description: String) = rule.onNodeWithContentDescription(description).fetchSemanticsNode().boundsInRoot.top
     private fun bottom(description: String) = rule.onNodeWithContentDescription(description).fetchSemanticsNode().boundsInRoot.bottom
 
     /** The line with the cursor in the text, from its top to its bottom on the screen. */
     private fun cursorLine(): ClosedFloatingPointRange<Float> {
-        val node = rule.onNodeWithContentDescription("Note Markdown").fetchSemanticsNode()
+        val node = rule.onNodeWithContentDescription("Note").fetchSemanticsNode()
         val layouts = mutableListOf<TextLayoutResult>()
         node.config[SemanticsActions.GetTextLayoutResult].action!!.invoke(layouts)
         val at = node.config[SemanticsProperties.TextSelectionRange].end
@@ -87,21 +83,21 @@ class NoteWritingComfortScreenTest {
         return (y + line.top)..(y + line.bottom)
     }
 
-    /** Between the bar at the top and the floating buttons, in the upper part of the room. */
+    /** Between the bar at the top and the one over the keyboard, in the upper part of the room. */
     private fun assertComfortable(what: String = "the cursor's line") {
         rule.waitForIdle()
         val line = cursorLine()
         val roomTop = bottom("Back")
-        val buttons = top("Formatting")
+        val end = rule.onNodeWithContentDescription("Formatting").fetchSemanticsNode().boundsInRoot.top
         assertTrue("$what at $line, under the bar ending at $roomTop", line.start >= roomTop)
-        assertTrue("$what at $line, above the buttons starting at $buttons", line.endInclusive <= buttons)
-        assertTrue("$what at $line, in the upper part of ${roomTop}..$buttons", line.start <= roomTop + (buttons - roomTop) * 0.65f)
+        assertTrue("$what at $line, above the end at $end", line.endInclusive <= end)
+        assertTrue("$what at $line, in the upper part of ${roomTop}..$end", line.start <= roomTop + (end - roomTop) * 0.65f)
     }
 
     @Test fun editPutsTheLineWithTheCursorWhereItIsComfortableToWrite() {
         open(long, kept = NoteCursor(nearTheEnd))
         rule.startWriting()
-        rule.onNodeWithContentDescription("Note Markdown").assertIsFocused()
+        rule.onNodeWithContentDescription("Note").assertIsFocused()
         assertComfortable()
     }
 
@@ -113,12 +109,12 @@ class NoteWritingComfortScreenTest {
         assertComfortable("with the keyboard, the cursor's line")
     }
 
-    @Test fun writingOnTheTextGoesUpAndTheCursorNeverGoesUnderTheButtons() {
+    @Test fun writingOnTheTextGoesUpAndTheCursorNeverGoesUnderTheBar() {
         open(long, kept = NoteCursor(nearTheEnd))
         rule.startWriting()
         keyboardUp()
         repeat(25) { i ->
-            rule.onNodeWithContentDescription("Note Markdown").performTextInput("\nA new line, number $i, written on.")
+            rule.onNodeWithContentDescription("Note").performTextInput("\nA new line, number $i, written on.")
             assertComfortable("after ${i + 1} new lines, the cursor's line")
         }
     }
@@ -128,7 +124,7 @@ class NoteWritingComfortScreenTest {
         rule.startWriting()
         keyboardUp()
         repeat(12) { i ->
-            rule.onNodeWithContentDescription("Note Markdown").performTextInput("\n\nOne more paragraph, $i.")
+            rule.onNodeWithContentDescription("Note").performTextInput("\n\nOne more paragraph, $i.")
             assertComfortable("at the end, after ${i + 1} paragraphs, the cursor's line")
         }
     }
@@ -137,86 +133,67 @@ class NoteWritingComfortScreenTest {
         open(long)
         rule.startWriting()
         // a line low down, at the end of the room the text has
-        val y = rule.onNodeWithContentDescription("Note Markdown").fetchSemanticsNode().boundsInRoot.bottom - 40f
-        rule.onNodeWithContentDescription("Note Markdown").performTouchInput {
-            click(Offset(width / 3f, y - rule.onNodeWithContentDescription("Note Markdown").fetchSemanticsNode().positionInRoot.y))
+        val y = rule.onNodeWithContentDescription("Note").fetchSemanticsNode().boundsInRoot.bottom - 40f
+        rule.onNodeWithContentDescription("Note").performTouchInput {
+            click(Offset(width / 3f, y - rule.onNodeWithContentDescription("Note").fetchSemanticsNode().positionInRoot.y))
         }
-        rule.onNodeWithContentDescription("Note Markdown").assertIsFocused()
+        rule.onNodeWithContentDescription("Note").assertIsFocused()
         assertComfortable("tapped low down, the cursor's line")
         keyboardUp()
         assertComfortable("tapped, with the keyboard, the cursor's line")
     }
 
-    @Test fun previewStartsFromWhereTheCursorWas() {
+    @Test fun lockingAndUnlockingKeepTheSameScrollPosition() {
         open(long, kept = NoteCursor(long.indexOf("Paragraph 20")))
         rule.startWriting()
-        // writing there
-        rule.onNodeWithContentDescription("Note Markdown").performTextInput("Still ")
+        val field = rule.onNodeWithContentDescription("Note")
+        field.performTextInput("Still ")
         rule.waitForIdle()
+        val y = field.fetchSemanticsNode().positionInRoot.y
+        assertTrue(y < 0f)
         rule.lockNote()
-        rule.waitUntil(5_000) { rule.onAllNodesWithText("Paragraph 20 of the thesis notes.", substring = true).fetchSemanticsNodes().isNotEmpty() }
-        rule.onNodeWithText("Paragraph 20 of the thesis notes.", substring = true).assertIsDisplayed()
-        assertTrue(rule.onAllNodesWithText("Paragraph 1 of the thesis notes.").fetchSemanticsNodes().isEmpty())
-        assertInTheUpperPart("Paragraph 20 of the thesis notes.")
+        assertEquals(y, field.fetchSemanticsNode().positionInRoot.y, 1f)
+        rule.onNodeWithContentDescription("Locked").performClick()
+        field.assertIsNotFocused()
+        assertEquals(y, field.fetchSemanticsNode().positionInRoot.y, 1f)
     }
 
-    @Test fun openingTheNoteStartsFromWhereTheCursorWasLeft() {
-        open(long, kept = NoteCursor(long.indexOf("Paragraph 40")), locked = true)
-        rule.waitUntil(5_000) { rule.onAllNodesWithText("Paragraph 40 of the thesis notes.").fetchSemanticsNodes().isNotEmpty() }
-        rule.onNodeWithText("Paragraph 40 of the thesis notes.").assertIsDisplayed()
-        assertTrue(rule.onAllNodesWithText("Paragraph 1 of the thesis notes.").fetchSemanticsNodes().isEmpty())
-        assertInTheUpperPart("Paragraph 40 of the thesis notes.")
-    }
-
-    @Test fun openingInLiveStartsFromWhereTheCursorWasLeft() {
-        open(long, kept = NoteCursor(long.indexOf("Paragraph 40")))
+    private fun opensAtCursor(locked: Boolean) {
+        open(long, kept = NoteCursor(long.indexOf("Paragraph 40")), locked = locked)
         rule.waitForIdle()
-        // not focused, no keyboard: the line where writing stopped near the top of the room
-        rule.onNodeWithContentDescription("Note Markdown").assertIsNotFocused()
-        val node = rule.onNodeWithContentDescription("Note Markdown").fetchSemanticsNode()
-        val layouts = mutableListOf<TextLayoutResult>()
-        node.config[SemanticsActions.GetTextLayoutResult].action!!.invoke(layouts)
-        val line = layouts.first().getCursorRect(long.indexOf("Paragraph 40"))
-        val y = node.positionInRoot.y + line.top
+        rule.onNodeWithContentDescription("Note").assertIsNotFocused()
+        val y = cursorLine().start
         val roomTop = bottom("Back")
         assertTrue("the line at $y, under the bar at $roomTop", y >= roomTop)
         assertTrue("the line at $y, near the top", y <= roomTop + 200f)
     }
 
-    @Test fun nearTheEndThePreviewShowsTheCursorsBlockWithTheEndOfTheNote() {
-        // read, the paragraphs have room between them: near the end is a few from the last
+    @Test fun openingLockedStartsWhereTheCursorWasLeft() = opensAtCursor(true)
+
+    @Test fun openingUnlockedStartsWhereTheCursorWasLeft() = opensAtCursor(false)
+
+    @Test fun nearTheEndTheLockedPageShowsTheLastLine() {
         open(long, kept = NoteCursor(long.indexOf("Paragraph 76")), locked = true)
-        rule.waitUntil(5_000) { rule.onAllNodesWithText("Paragraph 76 of the thesis notes.").fetchSemanticsNodes().isNotEmpty() }
-        rule.onNodeWithText("Paragraph 76 of the thesis notes.").assertIsDisplayed()
-        rule.onNodeWithText("Paragraph 80 of the thesis notes.").assertIsDisplayed()
-        // as high as the end of the text lets it go: the paragraphs before it are in sight too
-        rule.onNodeWithText("Paragraph 72 of the thesis notes.").assertIsDisplayed()
+        val node = rule.onNodeWithContentDescription("Note").fetchSemanticsNode()
+        val room = rule.onRoot().fetchSemanticsNode().size.height
+        assertTrue(cursorLine().start >= bottom("Back"))
+        assertTrue(node.positionInRoot.y + node.size.height <= room)
     }
 
-    /** The block of the preview with [text] is in the upper half of the room, under the bar, with what comes before it above. */
-    private fun assertInTheUpperPart(text: String) {
-        rule.waitForIdle()
-        val y = rule.onNodeWithText(text, substring = true).fetchSemanticsNode().positionInRoot.y
-        val roomTop = bottom("Back")
-        val roomBottom = rule.onRoot().fetchSemanticsNode().size.height.toFloat()
-        assertTrue("$text at $y, in ${roomTop}..$roomBottom: not low down", y <= roomTop + (roomBottom - roomTop) * 0.5f)
-        assertTrue("$text at $y, under $roomTop, with some text above it", y >= roomTop + (roomBottom - roomTop) * 0.15f)
-    }
-
-    @Test fun withNoCursorLeftThePreviewStartsAtTheTop() {
+    @Test fun withNoCursorLeftThePageStartsAtTheTop() {
         open(long, locked = true)
-        rule.onNodeWithText("Paragraph 1 of the thesis notes.").assertIsDisplayed()
-        // unlocked and locked again without writing: still the top
-        rule.startWriting()
+        val field = rule.onNodeWithContentDescription("Note")
+        assertTrue(field.fetchSemanticsNode().positionInRoot.y >= bottom("Back"))
+        rule.onNodeWithContentDescription("Locked").performClick()
         rule.lockNote()
-        rule.onNodeWithText("Paragraph 1 of the thesis notes.").assertIsDisplayed()
+        assertTrue(field.fetchSemanticsNode().positionInRoot.y >= bottom("Back"))
     }
 
     @Test fun theKeyboardGoingDownLeavesTheLineInSight() {
         open(long, kept = NoteCursor(nearTheEnd))
         rule.startWriting()
         keyboardUp()
-        rule.onNodeWithContentDescription("Note Markdown").performTextInput("\nWritten with the keyboard up.")
+        rule.onNodeWithContentDescription("Note").performTextInput("\nWritten with the keyboard up.")
         height = 900.dp
         assertComfortable("with the keyboard down again, the cursor's line")
     }
@@ -225,10 +202,10 @@ class NoteWritingComfortScreenTest {
         val short = "Buy the tickets.\n\nCall Luca about Saturday."
         open(short, kept = NoteCursor(short.length))
         rule.startWriting()
-        rule.onNodeWithContentDescription("Note Markdown").assertIsFocused()
+        rule.onNodeWithContentDescription("Note").assertIsFocused()
         assertComfortable()
         // all of it in sight, from its first line
-        val field = rule.onNodeWithContentDescription("Note Markdown").fetchSemanticsNode()
+        val field = rule.onNodeWithContentDescription("Note").fetchSemanticsNode()
         assertTrue("the text starts under the bar, at ${field.positionInRoot.y}", field.positionInRoot.y >= bottom("Back"))
     }
 }

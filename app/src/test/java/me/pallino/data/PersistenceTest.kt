@@ -13,13 +13,8 @@ import me.pallino.data.legacy.LegacyNote
 import me.pallino.data.legacy.LegacySpace
 import me.pallino.data.legacy.LegacyTask
 import me.pallino.data.local.PallinoDatabase
-import me.pallino.logic.DayFilter
-import me.pallino.logic.NO_PROJECT
-import me.pallino.logic.TaskFilters
 import me.pallino.logic.extractTasks
-import me.pallino.data.settings.ColourMode
 import me.pallino.data.settings.NoteFont
-import me.pallino.data.settings.NotesLayout
 import me.pallino.data.calendar.CalendarId
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -60,15 +55,10 @@ class PersistenceTest {
         val groceries = a.addNote(Note(NoteId(""), sid(1), "Groceries", "- [ ] milk\n- ==eggs== #shopping", pinned = true))
         a.deleteNote(NOTE_PASSPORT)
         a.space = sid(2)
-        a.showKeyboardBar = false
         a.firstName = "Ada"
         a.lastName = "Lovelace"
-        a.showAddTiles = false
-        a.keyboardOnAdd = false
-        assertTrue(a.pullForPath)
-        a.pullForPath = false
-        a.showShortcutTiles = false
-        a.quickToggleOrder = me.pallino.data.settings.QuickToggleOrder(listOf(me.pallino.data.settings.QuickToggle.Repeat))
+        a.autoBackup = false
+        a.speechLanguage = "it"
 
         val b = editor(db()) // "reopen the app"
         assertEquals(a.tasks.toList(), b.tasks.toList())
@@ -84,14 +74,10 @@ class PersistenceTest {
         // the passport task stays, without its note
         assertNull(b.tasks.first { it.id == tid(6) }.noteId)
         assertEquals(sid(2), b.space)
-        assertFalse(b.showKeyboardBar)
         assertEquals("Ada", b.firstName)
         assertEquals("AL", b.initials)
-        assertFalse(b.showAddTiles)
-        assertFalse(b.keyboardOnAdd)
-        assertFalse(b.pullForPath)
-        assertFalse(b.showShortcutTiles)
-        assertEquals(me.pallino.data.settings.QuickToggle.Repeat, b.quickToggleOrder.order.first())
+        assertFalse(b.autoBackup)
+        assertEquals("it", b.speechLanguage)
         // notes get UUIDs; tags stay in the text; to-dos stay text and make no tasks
         val g = b.notes.first { it.title == "Groceries" }
         assertEquals(groceries.id, g.id)
@@ -292,11 +278,6 @@ class PersistenceTest {
             assertEquals(NoteFont.Theme, a.noteFont)
             assertEquals(AppTheme.Pallino, a.appTheme)
             a.theme = ThemeMode.Dark
-            assertEquals(ColourMode.Low, a.colour) // low colour unless the theme is Fireworks
-            a.appTheme = AppTheme.Fireworks
-            assertEquals(ColourMode.Extra, a.colour)
-            assertEquals(NotesLayout.List, a.notesLayout)
-            a.notesLayout = NotesLayout.Grid
             assertTrue(a.timelineCalendars.isEmpty())
             val calendars = setOf(CalendarId("com.google|ada@example.com|ada@example.com"), CalendarId("LOCAL|Phone|#3"))
             a.timelineCalendars = calendars
@@ -305,16 +286,12 @@ class PersistenceTest {
             a.appTheme = AppTheme.MaterialYou
             a.noteFont = NoteFont.Literata
             Appearance.theme = ThemeMode.System // as if the app had been closed
-            Appearance.colour = ColourMode.Low
             val b = editor(db())
             assertEquals(ThemeMode.Dark, b.theme)
-            assertEquals(ColourMode.Low, b.colour) // Material You, chosen after Fireworks
             assertEquals("dark", b.settingsSnapshot()["theme"]) // so it's in the backup too
             assertEquals("low", b.settingsSnapshot()["colour"]) // what a version before themes took the colour reads
             assertEquals("true", b.settingsSnapshot()["lowColour"])
             assertNull(b.settingsSnapshot()["size"]) // Small is gone: the size is no longer kept
-            assertEquals(NotesLayout.Grid, b.notesLayout)
-            assertEquals("grid", b.settingsSnapshot()["notesLayout"])
             assertEquals(calendars, b.timelineCalendars)
             assertEquals("[\"LOCAL|Phone|#3\",\"com.google|ada@example.com|ada@example.com\"]", b.settingsSnapshot()["timelineCalendars"])
             assertTrue(b.othersTasks)
@@ -326,55 +303,20 @@ class PersistenceTest {
             assertEquals("literata", b.settingsSnapshot()["noteFont"])
             b.eraseAll()
             assertEquals(ThemeMode.System, b.theme)
-            assertEquals(ColourMode.Low, b.colour)
-            assertEquals(NotesLayout.List, b.notesLayout)
             assertTrue(b.timelineCalendars.isEmpty())
             assertFalse(b.othersTasks)
             assertEquals(AppTheme.Pallino, b.appTheme)
             assertEquals(NoteFont.Theme, b.noteFont)
         } finally {
             Appearance.theme = ThemeMode.System
-            Appearance.colour = ColourMode.Low
         }
     }
 
     @Test
-    fun theTasksFiltersStayAsTheyWereLeft() {
-        val a = demoStore(db())
-        // a new phone: all spaces, completed tasks hidden
-        assertNull(a.overviewSpace)
-        assertEquals(TaskFilters(), a.taskFilters)
-        assertTrue(a.taskFilters.hideDone)
-        val f = TaskFilters(project = NO_PROJECT, prio = 2, who = "", day = DayFilter.Overdue, hideDone = false)
-        a.overviewSpace = sid(2)
-        a.taskFilters = f
-        val b = editor(db()) // "reopen the app"
-        assertEquals(sid(2), b.overviewSpace)
-        assertEquals(f, b.taskFilters)
-        assertEquals("false", b.settingsSnapshot()["tasksHideDone"]) // so it's in the backup too
-        // a person, and anyone again
-        b.taskFilters = TaskFilters(who = "Luca", project = PROJECT_DINNER.value)
-        assertEquals(TaskFilters(who = "Luca", project = PROJECT_DINNER.value), editor(db()).taskFilters)
-        // Tasks keeps showing the same space when spaces move, and all of them when it goes
-        b.moveSpace(2, 0)
-        assertEquals(b.spaces[0].id, b.overviewSpace)
-        assertEquals(b.spaces[0].id, editor(db()).overviewSpace)
-        assertTrue(b.deleteSpace(b.spaces[0].id, moveTo = b.spaces[1].id))
-        assertNull(b.overviewSpace)
-        b.overviewSpace = b.spaces[1].id
-        b.eraseAll()
-        assertNull(b.overviewSpace)
-        assertEquals(TaskFilters(), b.taskFilters)
-    }
-
-    @Test
-    fun knownLocationsSurviveARestart() {
-        val a = demoStore(db())
-        assertEquals(demoPlaces().map { it.name }, a.placeNames)
-        assertTrue(a.addPlace("Gym"))
-        assertFalse(a.addPlace("gym")) // already there
-        a.renamePlace(a.places.first { it.name == "Home" }.id, "Home, Milan")
-        a.deletePlace(a.places.first { it.name == "Campus" }.id)
-        assertEquals(listOf("Home, Milan", "Main library", "Gym"), editor(db()).placeNames)
+    fun theKnownLocationsOfEarlierVersionsAreKept() {
+        demoStore(db())
+        val reopened = editor(db())
+        reopened.addSpace("Work", 5)
+        assertEquals(demoPlaces(), editor(db()).places)
     }
 }
