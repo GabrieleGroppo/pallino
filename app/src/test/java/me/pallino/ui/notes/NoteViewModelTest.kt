@@ -57,10 +57,10 @@ class NoteViewModelTest {
 
     private fun TestScope.model(
         notes: NoteRepository, tasks: FakeTaskRepository = FakeTaskRepository(), compute: TestDispatcher, settings: FakeSettingsRepository = FakeSettingsRepository(),
-        projects: FakeProjectRepository = FakeProjectRepository(), isNew: Boolean = false, key: String = "note",
+        projects: FakeProjectRepository = FakeProjectRepository(), isNew: Boolean = false, key: String = "note", messages: Messages = Messages(backgroundScope),
     ): NoteViewModel {
         val model = NoteViewModel(dinner.id, notes, tasks, FakeSpaceRepository(listOf(Space("Personal", id = PERSONAL), Space("University", id = UNIVERSITY))),
-            projects, settings, FakeTrashRepository(), Messages(backgroundScope), backgroundScope,
+            projects, settings, FakeTrashRepository(), messages, backgroundScope,
             ExtractNoteTasks(settings, tasks, null, Clock.systemUTC()), compute, isNew = isNew)
         store.put(key, model)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { model.uiState.collect {} }
@@ -301,28 +301,45 @@ class NoteViewModelTest {
     private val party = Project(ProjectId("party"), PERSONAL, "Party")
     private val house = Project(ProjectId("house"), PERSONAL, "New house")
 
-    @Test fun aNoteIsInOneProjectOrMoreAndItsTextStaysAsItIs() = runTest {
-        val notes = FakeNoteRepository(listOf(dinner))
+    @Test fun aNoteIsInOneProjectAtATimeAndItsTextStaysAsItIs() = runTest {
+        // put in two by an earlier version: the first is its project
+        val notes = FakeNoteRepository(listOf(dinner.copy(projectId = party.id, tags = listOf("New-house"))))
         val model = model(notes, compute = StandardTestDispatcher(testScheduler), projects = FakeProjectRepository(listOf(party, house)))
         fun on(a: NoteAction) { model.onAction(a); runCurrent() }
-        fun inside() = model.uiState.value.inProjects.map { it.name }
+        fun inside() = model.uiState.value.project?.name
+        fun saved() = notes.notes.value.single().let { it.projectId to it.tags }
         runCurrent()
-        on(NoteAction.ProjectToggled(party.id))
-        on(NoteAction.ProjectToggled(house.id))
-        assertEquals(listOf("Party", "New house"), inside())
-        assertEquals(party.id to listOf("New-house"), notes.notes.value.single().let { it.projectId to it.tags })
-        // neither shown nor written in the text, which goes on being saved without it
+        assertEquals("Party", inside())
+        // the other is neither shown nor written in the text, which goes on being saved without it
         assertEquals(dinner.body, model.uiState.value.shown!!.body)
         on(NoteAction.Edited("- a cake"))
-        on(NoteAction.FinishedEditing)
-        assertEquals("- a cake" to listOf("Party", "New house"), notes.notes.value.single().body to inside())
-        // the first taken off, the other one takes its place
-        on(NoteAction.ProjectToggled(party.id))
-        assertEquals(house.id to emptyList<String>(), notes.notes.value.single().let { it.projectId to it.tags })
-        on(NoteAction.ProjectToggled(house.id))
-        assertEquals(emptyList<String>(), inside())
+        on(NoteAction.ProjectPicked(house.id))
+        assertEquals("New house" to (house.id to emptyList<String>()), inside() to saved())
+        assertEquals("- a cake", notes.notes.value.single().body)
+        on(NoteAction.ProjectPicked(party.id))
+        assertEquals("Party" to (party.id to emptyList<String>()), inside() to saved())
+        on(NoteAction.ProjectPicked(null))
+        assertEquals(null to (null to emptyList<String>()), inside() to saved())
         // a new one, by its name
         on(NoteAction.ProjectNamed("Garden"))
-        assertEquals(listOf("Garden"), inside())
+        assertEquals("Garden", inside())
+    }
+
+    @Test fun aNoteGoesToAnotherSpaceAndUndoBringsItBackInItsProject() = runTest {
+        val notes = FakeNoteRepository(listOf(dinner.copy(projectId = party.id)))
+        val messages = Messages(backgroundScope)
+        val model = model(notes, compute = StandardTestDispatcher(testScheduler), projects = FakeProjectRepository(listOf(party)), messages = messages)
+        runCurrent()
+        assertEquals(listOf("Personal", "University"), model.uiState.value.spaces.map { it.name })
+        model.onAction(NoteAction.Edited("- a cake"))
+        model.onAction(NoteAction.SpacePicked(UNIVERSITY))
+        runCurrent()
+        // what was being written is in it
+        assertEquals(Triple(UNIVERSITY, null, "- a cake"), notes.notes.value.single().let { Triple(it.space, it.projectId, it.body) })
+        assertEquals("University" to null, model.uiState.value.let { it.space?.name to it.project })
+        assertEquals("Moved to University" to "Undo", messages.current.value!!.let { it.text to it.action })
+        messages.act(messages.current.value!!.id)
+        runCurrent()
+        assertEquals(Triple(PERSONAL, party.id, "- a cake"), notes.notes.value.single().let { Triple(it.space, it.projectId, it.body) })
     }
 }

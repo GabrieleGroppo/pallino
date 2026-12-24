@@ -2,7 +2,7 @@
 	import { onDestroy, tick } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
-	import type { NoteId, TaskId } from '$lib/data/ids';
+	import type { NoteId, SpaceId, TaskId } from '$lib/data/ids';
 	import { withoutRef, withRefsAsTodos } from '$lib/logic/notes/noteTaskRefs';
 	import { projectOfNote } from '$lib/logic/notes/noteProjects';
 	import NoteHistoryDialog from '$lib/ui/cloud/NoteHistoryDialog.svelte';
@@ -167,6 +167,15 @@
 		}
 	};
 
+	/** The note goes to space [to], and its tasks with it. */
+	async function moveTo(to: SpaceId) {
+		await vm.finishEditing();
+		const moved = await vm.setSpace(to);
+		if (!moved) return;
+		const tasks = moved.tasks === 0 ? '' : moved.tasks === 1 ? ' with its task' : ` with its ${moved.tasks} tasks`;
+		toast(`Moved to ${pool.space(to)?.name ?? 'the space'}${tasks}`, moved.undo);
+	}
+
 	/** Task [t] isn't in the note any more: neither its line in the text, nor linked to it. */
 	async function takeOff(t: TaskId) {
 		const text = textHere();
@@ -313,12 +322,14 @@
 	<article class="note-page" style={space ? spaceStyle(space) : undefined} aria-label={s.note.title}>
 		<NoteTop
 			{space}
+			spaces={pool.spaces}
 			{projects}
 			{project}
 			{locked}
 			openTasks={linked.filter((t) => !t.done).length}
 			{menu}
 			onback={() => void back()}
+			onspace={(to) => void moveTo(to)}
 			onproject={(p) => void vm.finishEditing().then(() => vm.setProject(p))}
 			onnewproject={() => (naming = true)}
 			onlock={() => lock(!locked)}

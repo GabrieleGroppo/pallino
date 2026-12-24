@@ -1,3 +1,4 @@
+import type { Task } from '$lib/data/tasks/Task';
 import type { TaskRepository } from '$lib/data/tasks/TaskRepository';
 import { taskRefOf, withRefUnlinked } from '$lib/logic/notes/noteTaskRefs';
 import { first } from '$lib/data/Flow';
@@ -7,7 +8,7 @@ import { deleteNote, insertNote, noteEdited, updateNote } from '$lib/data/local/
 import { SEARCH_INDEX, type SqlValue } from '$lib/data/local/protocol';
 import type { ProjectRepository } from '$lib/data/projects/ProjectRepository';
 import { tickedTodo } from '$lib/logic/notes/noteLists';
-import { callsUp } from '$lib/logic/notes/noteProjects';
+import { callsUp, outOfProjects } from '$lib/logic/notes/noteProjects';
 import { autoTitle, hasAutoTitle, noteProjectToken, stripProjects, tagsFollowingText, titleFollowingText, withTagsWritten, writtenTags } from '$lib/logic/notes/NoteLanguage';
 import type { NoteHit } from '$lib/logic/search/Search';
 import type { Snippet } from '$lib/logic/search/snippet';
@@ -58,8 +59,8 @@ async function joined(old: Note, note: Note, now: Note): Promise<Note> {
  * to-dos are done) and pallino_snippet (a search result's excerpt).
  */
 export class SqliteNoteRepository implements NoteRepository {
-	/** The tasks, for a task's block ticked in a note (set once both are made: each needs the other). */
-	tasks: Pick<TaskRepository, 'toggle'> | null = null;
+	/** The tasks, for a task's block ticked in a note and for those that go where it goes (set once both are made: each needs the other). */
+	tasks: Pick<TaskRepository, 'toggle' | 'moveWithNote'> | null = null;
 
 	constructor(
 		private readonly store: LocalStore,
@@ -209,6 +210,14 @@ export class SqliteNoteRepository implements NoteRepository {
 			const { changes } = await this.store.write(updateNote(settled, undefined, n), noteHints([id]));
 			if (changes > 0) return;
 		}
+	}
+
+	async moveToSpace(id: NoteId, space: SpaceId): Promise<Task[] | null> {
+		const n = await this.find(id);
+		if (!n || n.space === space) return null;
+		const beside = (await first(this.projects.observeProjects())).filter((p) => p.space === n.space);
+		if (!(await this.change({ ...n, ...outOfProjects(n, beside), space }, n))) return null;
+		return (await this.tasks?.moveWithNote(id, n.space, space)) ?? [];
 	}
 
 	async unarchive(id: NoteId): Promise<void> {

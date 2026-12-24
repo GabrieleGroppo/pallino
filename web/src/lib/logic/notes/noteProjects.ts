@@ -8,8 +8,8 @@ import { isTagLine, noteTags } from './NoteLanguage';
 
 /*
  * A note belongs to one project, or to none: the one it is in (Note.projectId), as a task; without it, the first of its
- * tags that calls up a project of its space, as "#" does everywhere. On Android (logic/notes/NoteProjects.kt) the other
- * tags are projects of it too: here they are left as they are, and say nothing.
+ * tags that calls up a project of its space, as "#" does everywhere. The other tags are left as they are, and say nothing.
+ * Android has the same rules (logic/notes/NoteProjects.kt): core/contracts/note-projects.json is what both have to do.
  */
 
 /** The one of [projects] a note of [space] is in: [chosen], or the first its [tags] call up. */
@@ -36,8 +36,13 @@ export type NotePlaces = Pick<Note, 'projectId' | 'tags' | 'body'>;
 
 /** [places] in [project] alone: the tags kept apart from the text for others of [projects] go; what is written stays. */
 export function inProject(places: NotePlaces, project: Project, projects: Project[]): NotePlaces {
+	return { ...outOfProjects(places, projects), projectId: project.id };
+}
+
+/** [places] once the note leaves the space of [projects]: they stay there, and the text is as it was. */
+export function outOfProjects(places: NotePlaces, projects: Project[]): NotePlaces {
 	const written = new Set(noteTags(places.body).map(tagKey));
-	return { ...places, projectId: project.id, tags: places.tags.filter((t) => written.has(tagKey(t)) || !callsUp(t, projects)) };
+	return { body: places.body, projectId: null, tags: places.tags.filter((t) => written.has(tagKey(t)) || !callsUp(t, projects)) };
 }
 
 /**

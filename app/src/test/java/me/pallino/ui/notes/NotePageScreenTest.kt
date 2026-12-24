@@ -37,6 +37,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import me.pallino.data.Note
 import me.pallino.data.NoteId
+import me.pallino.data.Task
+import me.pallino.data.TaskId
 import me.pallino.data.TestData
 import me.pallino.ui.NoteDetailScreen
 import me.pallino.ui.Toaster
@@ -79,7 +81,7 @@ class NotePageScreenTest {
         rule.onNodeWithContentDescription("Linked tasks").assertIsDisplayed()
         // its name isn't on its page: it is what a list calls it
         rule.onAllNodesWithText("Trip").assertCountEquals(0)
-        rule.onNodeWithContentDescription("Projects: none", substring = true).assertIsDisplayed()
+        rule.onNodeWithContentDescription("Project: none", substring = true).assertIsDisplayed()
         rule.onNodeWithContentDescription("More").performClick()
         listOf("Order the lists", "Find tasks in it", "Share", "Print or PDF", "Delete").forEach { rule.onNodeWithText(it).assertExists() }
         listOf("Rename", "Undo", "Add a picture", "Merge", "Save as template", "rchive").forEach { rule.onAllNodesWithText(it, substring = true).assertCountEquals(0) }
@@ -88,17 +90,26 @@ class NotePageScreenTest {
         assertTrue(wentBack)
     }
 
-    @Test fun aNoteIsPutInMoreThanOneProject() {
-        val space = data.store.spaces.first().id
-        val names = listOf("Alpha", "Beta").map { data.store.addProject(space, it).name }
+    @Test fun theProjectAndTheSpaceOfANoteAreChosenOnItsPage() {
+        data.store.addSpace("Shop", 2)
+        val (here, there) = data.store.spaces
+        listOf("Alpha", "Beta").forEach { data.store.addProject(here.id, it) }
         val id = open("Buy milk")
-        rule.onNodeWithContentDescription("Projects: none", substring = true).performClick()
-        names.forEach { rule.onNodeWithText("#$it").performClick() }
-        rule.onNodeWithContentDescription("Projects: #Alpha, #Beta", substring = true).assertExists()
-        assertEquals("Buy milk", data.store.note(id)!!.body)
-        // the menu is still there: one more tap takes it off
-        rule.onNode(hasText("#Alpha") and hasClickAction()).performClick()
-        rule.onNodeWithContentDescription("Projects: #Beta", substring = true).assertExists()
+        val task = data.store.addTask(Task(TaskId.new(), here.id, "Oat milk", noteId = id))
+        fun choose(from: String, what: String) {
+            rule.onNodeWithContentDescription("Project: $from").performClick()
+            rule.onNode(hasText(what) and hasClickAction()).performClick()
+        }
+        choose("none, in ${here.name}", "#Alpha")
+        // one in place of the other
+        choose("#Alpha, in ${here.name}", "#Beta")
+        choose("#Beta, in ${here.name}", "No project")
+        choose("none, in ${here.name}", "#Beta")
+        rule.onNodeWithContentDescription("Project: #Beta, in ${here.name}").assertExists()
+        choose("#Beta, in ${here.name}", there.name)
+        rule.onNodeWithContentDescription("Project: none, in ${there.name}").assertExists()
+        assertEquals(Triple(there.id, null, "Buy milk"), data.store.note(id)!!.let { Triple(it.space, it.projectId, it.body) })
+        assertEquals(there.id to id, data.store.task(task.id)!!.let { it.space to it.noteId })
     }
 
     /** The page's text and the field's part for a frame when the text changes from elsewhere: a key typed then keeps both. */

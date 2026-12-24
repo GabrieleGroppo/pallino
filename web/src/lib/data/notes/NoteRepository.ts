@@ -1,5 +1,6 @@
 import type { Flow } from '$lib/data/Flow';
 import type { NoteId, SpaceId } from '$lib/data/ids';
+import type { Task } from '$lib/data/tasks/Task';
 import type { NoteHit } from '$lib/logic/search/Search';
 import type { NewNote, Note, NoteCount, NoteHeader } from './Note';
 
@@ -30,6 +31,11 @@ export interface NoteRepository {
 	 * note first. Returns the note as saved, null when there is none.
 	 */
 	update(note: Note, before?: Note): Promise<Note | null>;
+	/**
+	 * Moves a note to [space], out of its project, and the tasks linked to it with it (TaskRepository.moveWithNote).
+	 * Returns those as they were, null when there is nothing to move.
+	 */
+	moveToSpace(id: NoteId, space: SpaceId): Promise<Task[] | null>;
 	/** A note archived comes back among the others. */
 	unarchive(id: NoteId): Promise<void>;
 	/** Pins or unpins a note. */

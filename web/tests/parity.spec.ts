@@ -105,3 +105,30 @@ test('a note is put in one project of its space, or in none', async ({ page }) =
 	await page.goto('/notes');
 	await expect(noteRow(page, 'Passport renewal')).toContainText('#Trips');
 });
+
+test('a note goes to another space with its tasks, and Undo brings it back', async ({ page }) => {
+	await start(page);
+	await page.goto(`/notes?today=${TODAY}`);
+	await noteRow(page, 'Passport renewal').click();
+	const [space, project] = [/^Space: /, /^Project: /].map((name) => page.getByRole('button', { name }));
+	await expect(space).toHaveAccessibleName('Space: Personal');
+	await space.click();
+	const menu = page.getByRole('menu', { name: 'Space' });
+	await expect(menu.getByRole('menuitemradio', { name: 'Personal' })).toBeChecked();
+	await menu.getByRole('menuitemradio', { name: 'University' }).click();
+	await expect(menu).toHaveCount(0);
+	await expect(space).toHaveAccessibleName('Space: University');
+	await expect(project).toHaveAccessibleName('Project: none, in University');
+	await expect(page.getByText('Moved to University with its task', { exact: true })).toBeVisible();
+	// its projects are those of the space it is in now
+	await project.click();
+	await expect(page.getByRole('menu', { name: 'Project' }).getByRole('menuitemradio', { name: '#Paperwork' })).toHaveCount(0);
+	await page.keyboard.press('Escape');
+	await page.getByRole('button', { name: 'Undo' }).click();
+	await expect(project).toHaveAccessibleName('Project: #Paperwork, in Personal');
+	await space.click();
+	await menu.getByRole('menuitemradio', { name: 'University' }).click();
+	await expect(space).toHaveAccessibleName('Space: University');
+	await page.reload();
+	await expect(space).toHaveAccessibleName('Space: University');
+});

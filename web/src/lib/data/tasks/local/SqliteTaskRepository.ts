@@ -137,6 +137,19 @@ export class SqliteTaskRepository implements TaskRepository {
 		await this.write(changed);
 	}
 
+	async moveWithNote(note: NoteId, from: SpaceId, to: SpaceId): Promise<Task[]> {
+		const beside = (await this.all()).filter((t) => t.space === from);
+		const linked = new Set(beside.filter((t) => t.noteId === note).map((t) => t.id));
+		const moved = beside.filter((t) => linked.has(t.id) || (t.parentId != null && linked.has(t.parentId)));
+		const going = new Set(moved.map((t) => t.id));
+		const there: Task[] = [];
+		// one at a time: a person new to the space joins it once
+		for (const t of moved)
+			there.push({ ...t, space: to, projectId: null, parentId: t.parentId != null && going.has(t.parentId) ? t.parentId : null, who: await this.resolvePerson(to, t.who) });
+		await this.write(there);
+		return moved;
+	}
+
 	async toggle(id: TaskId): Promise<void> {
 		const tasks = await this.all();
 		const t = tasks.find((x) => x.id === id);

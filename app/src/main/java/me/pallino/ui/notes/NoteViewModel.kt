@@ -12,6 +12,7 @@ import me.pallino.data.NoteId
 import me.pallino.data.Project
 import me.pallino.data.ProjectId
 import me.pallino.data.Space
+import me.pallino.data.SpaceId
 import me.pallino.data.notes.NoteRepository
 import me.pallino.data.notes.NoteCursor
 import me.pallino.data.notes.NoteCursorRepository
@@ -27,9 +28,9 @@ import me.pallino.data.ai.AiExtraction
 import me.pallino.logic.notes.NotePlaces
 import me.pallino.logic.notes.callsUp
 import me.pallino.logic.notes.mergeText
-import me.pallino.logic.notes.projectsOfNote
-import me.pallino.logic.notes.withProject
-import me.pallino.logic.notes.withoutProject
+import me.pallino.logic.notes.inNoProject
+import me.pallino.logic.notes.inProject
+import me.pallino.logic.notes.projectOfNote
 import me.pallino.logic.notes.ExtractNoteTasks
 import me.pallino.logic.notes.ReadPhotoText
 import me.pallino.data.ai.PhotoReading
@@ -90,9 +91,10 @@ data class NoteUiState(
     /** null once loaded: the note isn't there (deleted, merged away). */
     val note: Note? = null,
     val space: Space? = null,
-    /** The projects of the note's space, and those the note is in. */
+    /** Every space, the projects of the note's own, and the one it is in. */
+    val spaces: List<Space> = emptyList(),
     val projects: List<Project> = emptyList(),
-    val inProjects: List<Project> = emptyList(),
+    val project: Project? = null,
     val linkedTasks: List<Task> = emptyList(),
     /** The tasks "Extract tasks" proposes, while its sheet is open. */
     val candidates: List<Proposed>? = null,
@@ -142,8 +144,10 @@ sealed interface NoteAction {
     /** The note is locked or opened for writing: kept, for the next time it opens. */
     data class ModeChanged(val mode: NoteMode) : NoteAction
     data class Archive(val archived: Boolean) : NoteAction
-    /** The note is in the project too, or not any more: it is in one or more. */
-    data class ProjectToggled(val project: ProjectId) : NoteAction
+    /** The note goes to another space, out of its project; the tasks linked to it go too. */
+    data class SpacePicked(val space: SpaceId) : NoteAction
+    /** The note is in the project, in place of the one it was in; null for none. */
+    data class ProjectPicked(val project: ProjectId?) : NoteAction
     /** The note is in a new project of its space, or in the one it has by that name. */
     data class ProjectNamed(val name: String) : NoteAction
     data class DetachTask(val task: TaskId) : NoteAction
@@ -170,7 +174,7 @@ class NoteViewModel(
     private val id: NoteId,
     private val notes: NoteRepository,
     private val tasks: TaskRepository,
-    spaces: SpaceRepository,
+    private val spaces: SpaceRepository,
     private val projects: ProjectRepository,
     private val settings: SettingsRepository,
     private val trash: TrashRepository,
@@ -296,7 +300,7 @@ class NoteViewModel(
         val proposed = a.review
         if (note == null) NoteUiState(isLoading = false) else NoteUiState(
             isLoading = false, note = note, space = spaceList.firstOrNull { it.id == note.space },
-            projects = projectList.filter { it.space == note.space }, inProjects = projectsOfNote(note.space, note.projectId, note.tags, projectList),
+            spaces = spaceList, projects = projectList.filter { it.space == note.space }, project = projectOfNote(note.space, note.projectId, note.tags, projectList),
             linkedTasks = linked, candidates = proposed.proposals,
             extracting = proposed.busy, extractingInCloud = proposed.busy && proposed.inCloud, extractionProblem = proposed.problem,
             extractionStale = proposed.source != null && proposed.source != note, pictures = a.pictures,
@@ -397,15 +401,15 @@ class NoteViewModel(
                 if (action.archived) messages.show("$what archived", "Undo") { notes.archive(id, false) }
                 else messages.show("$what back in Notes")
             }
-            is NoteAction.ProjectToggled -> afterSaving { n ->
-                val here = projects.getProjects().filter { it.space == n.space }
-                val project = here.firstOrNull { it.id == action.project } ?: return@afterSaving
-                val at = NotePlaces(n.projectId, n.tags, n.body)
-                put(n, if (project in projectsOfNote(n.space, n.projectId, n.tags, here)) withoutProject(at, project, here - project) else withProject(at, project))
+            is NoteAction.SpacePicked -> afterSaving { n -> move(n, action.space) }
+            is NoteAction.ProjectPicked -> afterSaving { n ->
+                val here = projectsBeside(n)
+                val project = here.firstOrNull { it.id == action.project }
+                if (project != null) put(n) { inProject(it, project, here) } else if (action.project == null) put(n) { inNoProject(it, here) }
             }
             is NoteAction.ProjectNamed -> afterSaving { n ->
                 when (val made = projects.add(n.space, action.name)) {
-                    is AddProjectResult.Added -> put(n, withProject(NotePlaces(n.projectId, n.tags, n.body), made.project))
+                    is AddProjectResult.Added -> projectsBeside(n).let { here -> put(n) { inProject(it, made.project, here) } }
                     else -> messages.show("There is no room for another project in this space")
                 }
             }
@@ -468,8 +472,25 @@ class NoteViewModel(
         }
     }
 
-    private suspend fun put(n: Note, places: NotePlaces) = 
-        notes.update(n.copy(projectId = places.first, tags = places.tags, body = places.body), from = n)
+    private suspend fun projectsBeside(n: Note) = projects.getProjects().filter { it.space == n.space }
+
+    private suspend fun put(n: Note, change: (NotePlaces) -> NotePlaces) {
+        val places = change(NotePlaces(n.projectId, n.tags, n.body))
+        notes.update(n.copy(projectId = places.project, tags = places.tags, body = places.body), from = n)
+    }
+
+    /** Moves [n] to [space]; Undo puts it back in its project, with its tasks as they were. */
+    private suspend fun move(n: Note, space: SpaceId) {
+        val moved = notes.moveToSpace(id, space) ?: return
+        val name = spaces.getSpaces().firstOrNull { it.id == space }?.name.orEmpty()
+        // as many as its page counts, without their subtasks
+        val with = when (val linked = moved.count { it.noteId == id }) { 0 -> ""; 1 -> " with its task"; else -> " with its $linked tasks" }
+        messages.show("Moved to $name$with", "Undo") {
+            val now = notes.getNote(id)?.takeIf { it.space == space } ?: return@show
+            notes.update(now.copy(space = n.space, projectId = n.projectId, tags = (n.tags + now.tags).distinct()), from = now)
+            if (moved.isNotEmpty()) tasks.restore(moved)
+        }
+    }
 
     private fun extract(source: Note, rules: Boolean) {
         extractionJob?.cancel()
