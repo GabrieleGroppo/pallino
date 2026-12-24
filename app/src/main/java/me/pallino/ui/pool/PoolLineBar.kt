@@ -22,10 +22,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -37,6 +34,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -44,6 +42,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -60,11 +59,12 @@ import me.pallino.ui.theme.ink
 
 /**
  * The one line at the bottom of the pool: what is written in it is found, opened, or made a task. Over it, while something is
- * written, what it will be ("Tomorrow 18:00 · #Dinner · Personal") and the projects or the people a "#" or "@" being typed may be; before that, with the cursor
- * on it, the spaces. The button of the spaces is beside it, on its own. On the page of notes it only looks for
- * what there is ([finds]): a note is written on its own page.
+ * written, what it will be ("Tomorrow 18:00 · #Dinner · Personal") and the projects or the people a "#" or "@" being typed may be. The button of the
+ * spaces is beside it, on its own. On the page of notes it only looks for what there is ([finds]): a note is written on
+ * its own page.
  * At its right, where tasks are and until something is written, the button to speak tasks instead ([onSpeak]).
- * To make a task of what is written, its button, or Enter, opens where one is ([onTask]).
+ * To make a task of what is written, its button opens where one is ([onTask]). Enter is a search, and makes none: what is
+ * written is found already, so it only puts the keyboard away, or opens the place named.
  */
 @Composable
 internal fun PoolLineBar(state: PoolUiState, line: TextFieldValue, finds: Boolean, focus: FocusRequester, switch: SpaceSwitch, onTask: () -> Unit, onSpeak: () -> Unit, onAction: (PoolAction) -> Unit) {
@@ -72,9 +72,9 @@ internal fun PoolLineBar(state: PoolUiState, line: TextFieldValue, finds: Boolea
     val reading = state.reading?.takeIf { line.text.isNotBlank() }
     val target = reading?.target
     val hours24 = DateFormat.is24HourFormat(LocalContext.current)
+    val focusManager = LocalFocusManager.current
     val opens = reading?.opens?.takeIf { reading.text == line.text }
     val said = if (finds) "Find a note or a task" else "Write a task, or find anything"
-    var focused by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth()) {
         // the spaces come out where these are
         val will = if (finds || switch.open || target == null || opens != null) "" else reading.task?.let { previewOf(it, target, LocalToday.current, hours24, state.spaces.size > 1).ifEmpty { "No date" } } ?: previewOf(target, state.spaces.size > 1)
@@ -88,9 +88,7 @@ internal fun PoolLineBar(state: PoolUiState, line: TextFieldValue, finds: Boolea
             }
         }
         val offered = if (finds) reading?.suggestions.orEmpty().filter { it.kind == PoolSuggestion.Kind.Tag } else typedSuggestions(reading, line.text)
-        if (switch.open) Unit
-        else if (focused && line.text.isEmpty() && state.spaces.size > 1) SpacesRow(state, onAction)
-        else if (offered.isNotEmpty()) SuggestionsRow(offered, state.spaces, onAction)
+        if (!switch.open && offered.isNotEmpty()) SuggestionsRow(offered, state.spaces, onAction)
         val shape = RoundedCornerShape(28.dp)
         Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = LinePadding), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             // what is looked for goes nowhere: the space is the one shown
@@ -105,10 +103,10 @@ internal fun PoolLineBar(state: PoolUiState, line: TextFieldValue, finds: Boolea
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 LineField(
-                    line, { onAction(PoolAction.Written(it)) }, { if (finds || opens != null) onAction(PoolAction.Entered) else if (line.text.isNotBlank()) onTask() }, label = said,
+                    line, { onAction(PoolAction.Written(it)) }, { focusManager.clearFocus(); if (opens != null) onAction(PoolAction.Entered) }, label = said,
                     hint = if (finds) said else state.tag?.let { "Write or find in #${it.slug}" } ?: state.space?.let { "Write or find in ${it.name}" } ?: "Write, or find anything",
-                    dayParts = state.capture.dayParts,
-                    modifier = Modifier.weight(1f).padding(vertical = 12.dp).focusRequester(focus).onFocusChanged { focused = it.isFocused; if (it.isFocused) switch.close() },
+                    dayParts = state.capture.dayParts, enter = ImeAction.Search,
+                    modifier = Modifier.weight(1f).padding(vertical = 12.dp).focusRequester(focus).onFocusChanged { if (it.isFocused) switch.close() },
                 )
                 if (line.text.isNotEmpty()) {
                     LineButton(AppIcons.Close, "Clear", filled = false) { onAction(PoolAction.Cleared) }
@@ -163,17 +161,6 @@ internal fun goesTo(state: PoolUiState, reads: Space?, written: Boolean): Space?
 /** With nothing on the line a space is gone to; what is being written goes there, or with none wherever its words say. */
 internal fun pickSpace(space: Space?, text: String, onAction: (PoolAction) -> Unit) =
     onAction(if (text.isBlank()) PoolAction.Went(PoolPlace(space?.id)) else PoolAction.LineSpacePicked(space?.id))
-
-/** The spaces to write in, before anything is: a tap goes to one, another leaves it. */
-@Composable
-private fun SpacesRow(state: PoolUiState, onAction: (PoolAction) -> Unit) = LazyRow(
-    Modifier.fillMaxWidth().padding(top = 8.dp), contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp),
-) {
-    items(state.spaces, key = { it.id.value }) { s ->
-        val on = s.id == state.place.space
-        Chip(s.name, { onAction(PoolAction.Went(PoolPlace(s.id.takeUnless { on }))) }, background = s.container, ink = s.ink, on = on, chosen = on) { SpaceMark(s, 17.dp) }
-    }
-}
 
 @Composable
 internal fun LineButton(icon: ImageVector, label: String, filled: Boolean, onClick: () -> Unit) {

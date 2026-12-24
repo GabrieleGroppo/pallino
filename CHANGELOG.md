@@ -47,7 +47,8 @@ Tests, docs, refactors and CI get no line.
 - Speak your tasks, with the dots beside the line of the tasks and of Timeline: say all you have to do in one go, and the AI chosen in Profile
   finds each task with its day, time, priority, project and person. You see them before they are added, leave out the
   wrong ones or say more. With AI off, or when it can't be reached, they are read by the rules, one to a sentence.
-- What is written on the line at the bottom is looked for, and its + or Enter opens that sheet with the words in it.
+- What is written on the line at the bottom is looked for, and its + opens that sheet with the words in it. Enter, a lens on
+  the keyboard, makes no task: it puts the keyboard away and leaves what was found.
 - The + on the page of the notes opens a new one on the whole screen to write in. Left empty, it is not kept.
 - What is written on the line at the bottom is looked for among tasks and notes: a button goes to the ones on the other page.
 - One line at the bottom finds the tasks there are already, opens a project or a space, and starts a new task. While you
@@ -58,7 +59,7 @@ Tests, docs, refactors and CI get no line.
   status and person, notes by what is to do in them. Keep the ones you use often under a name: they are at the top of the
   same sheet, where holding one renames or deletes it. The filters you had kept for the notes are there.
 - The spaces are behind the round button beside the line: hold it, slide to one and let go, or tap it twice to be back in
-  all of them. With the cursor on the line they are in a row over it. The list then has only the tasks of that space.
+  all of them. The list then has only the tasks of that space.
 - Timeline is at the left of the tasks, with a swipe to the right, over the same line. The space or project you choose
   counts in both: in Timeline the other timed tasks stay faint.
 - Timeline and Focus have the rows of the list: the box in the shape of its space, on the line of the day in Timeline, the

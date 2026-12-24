@@ -30,8 +30,9 @@ le note) sulla stessa riga in basso. Viene dai punti 1, 2, 3, 6 e 7 di *Finding 
   - `#dinner` da solo mostra le sue task; un elenco incollato diventa una task per riga;
   - nessun simbolo è obbligatorio: le date si scrivono anche `5 gennaio`, `January 5th`, `at 18`. Sopra la riga si propone
     solo quello che può essere un `#` o un `@` che si sta scrivendo.
-- **La riga cerca, il + crea.** Il + della riga, o Invio, apre dal basso il riquadro della task (`NewTaskSheet`) con le
-  parole già dentro; il + tondo sulla pagina delle task, la scorciatoia e il widget lo aprono senza passare dalla riga.
+- **La riga cerca, il + crea.** Invio, che sulla tastiera è una lente, non crea niente: chiude la tastiera e lascia quello
+  che si è trovato (o apre il progetto o lo spazio, se c'è scritto solo il suo nome). Il + della riga apre dal basso il
+  riquadro della task (`NewTaskSheet`) con le parole già dentro; il + tondo sulla pagina delle task, la scorciatoia e il widget lo aprono senza passare dalla riga.
   - Una fila di chip ha tutto quello che una task può avere (`TaskChips`): un tocco apre un menù senza chiudere la
     tastiera, e la scelta scrive nel testo quello che si potrebbe scrivere a mano. I luoghi non ci sono: "at" è ambiguo
     con l'ora.
@@ -46,9 +47,8 @@ le note) sulla stessa riga in basso. Viene dai punti 1, 2, 3, 6 e 7 di *Finding 
   - Scrivendo il tondo lascia il posto alle parole. C'è dove si creano task, cioè nella loro pagina e nella Timeline; nelle note no.
 - **Gli spazi stanno in basso**, dietro il tondo accanto alla riga, che dice in quale si è. Tenendolo premuto escono in
   colonna: il dito sale su uno e lo lascia, e si è là, anche da uno spazio a un altro. Un tocco li lascia aperti, due
-  tocchi veloci tornano a tutti gli spazi. Con il
-  cursore sulla riga sono in fila sopra di lei. Mentre si scrive il tondo cambia solo se lo
-  spazio lo dicono le parole (`#progetto`, `@persona`) o lo si sceglie lì; dove andrà la task è scritto sopra la riga.
+  tocchi veloci tornano a tutti gli spazi. Sopra la riga non ci sono, neanche con il cursore dentro. Mentre si scrive il
+  tondo cambia solo se lo spazio lo dicono le parole (`#progetto`, `@persona`) o lo si sceglie lì; dove andrà la task è scritto sopra la riga.
 - **Uno spazio è una vista, non una pagina**: resta tutto fermo, e la lista ha solo le sue task. Back torna a tutte.
 - **A sinistra della lista** (il dito verso destra) c'è la Timeline, con la stessa riga in basso, che non si muove passando
   dall'una all'altra. Quello che si sceglie vale in tutte e due: nella Timeline le task degli altri spazi, o degli altri
