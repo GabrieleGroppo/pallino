@@ -1,0 +1,267 @@
+name: Pallino Web
+
+# Pallino Web (web/) with the core it shares with Android (core/): the checks, the tests on Chromium and Firefox, the
+# sync against a real Pallino Cloud, and the image the server serves the app from. It runs when one of the things the
+# web is made of changes; build-apk.yml has the APK and, for every push, the secret scan.
+# The image comes out of dev, not of main: main holds the releases of the Android app, and the web doesn't wait for
+# them. Nothing goes in front of anybody by itself: the host serves the image pallino-cloud's deploy/compose.yaml names.
+on:
+  push:
+    branches: [dev]
+    paths: &paths
+      - "web/**"
+      - "core/**"
+      - "app/schemas/**"
+      - "gradle/**"
+      - "gradle.properties"
+      - "build.gradle.kts"
+      - "settings.gradle.kts"
+      - "kotlin-js-store/**"
+      - ".github/workflows/web.yml"
+  pull_request:
+    paths: *paths
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: web
+
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "25" # the same as build-apk.yml
+
+      - uses: gradle/actions/setup-gradle@v5
+        with:
+          cache-read-only: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      # built once: the jobs after this one, and the image, take the core these tests have tried
+      - name: The shared core, its tests and its JavaScript
+        working-directory: .
+        run: ./gradlew --no-daemon --build-cache --configure-on-demand :core:check :core:exportAdd
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: core
+          path: core/build/web
+          if-no-files-found: error
+
+      - run: echo "PALLINO_CORE_READY=1" >> "$GITHUB_ENV"
+
+      - run: npm ci
+
+      # the web database is Room's schema: the copy in schema/room must be the app's, and the generated file must be
+      # what it gives
+      - run: node scripts/gen-schema.mjs --room ../app/schemas/me.pallino.data.local.PallinoDatabase
+      - run: npm run check:schema
+
+      - run: npm run check
+
+      - name: Unit tests (logic, Markdown slow cases, the sync's rules)
+        run: npm test
+
+      - run: npm run build
+
+      - run: npx playwright install --with-deps chromium firefox
+
+      - name: Initial JavaScript under 200 KB
+        run: npm run check:size
+
+      - name: End-to-end (Chromium and Firefox)
+        run: npm run test:e2e
+
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-results
+          path: |
+            web/test-results/
+            web/playwright-report/
+          if-no-files-found: ignore
+
+  # The performance thresholds of docs/WEB.md §2, in a job of their own: a measure over its threshold fails the run,
+  # but doesn't hold back the image.
+  # Off for now: what it measures changes with the machine GitHub gives (the same commit opened Notes in 995 and in
+  # 1569 ms), so every run was red. The thresholds are tried on a computer of ours (npm run test:perf) until they are met
+  # (docs/WEB.md, «Differenze e limiti»); then this line goes.
+  perf:
+    if: false
+    needs: web
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      PALLINO_CORE_READY: 1
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: core
+          path: core/build/web
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - run: npm ci
+
+      - run: npm run build
+
+      - run: npx playwright install --with-deps chromium firefox
+
+      - name: Performance thresholds (docs/WEB.md §2)
+        run: npm run test:perf
+
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: perf-results
+          path: |
+            web/test-results/
+            web/playwright-report/
+          if-no-files-found: ignore
+
+  # The image pallino-cloud serves the app from (Dockerfile, README «Immagine»), once the checks and the end-to-end
+  # tests have passed: built and put twice into a volume on every run, as the server's stack does, and published
+  # from dev as ghcr.io/<owner>/pallino-web:sha-<commit> (and :dev). The package is the one pallino-web's own repository
+  # published until December 2026: this repository needs write access to it (Package settings, Manage Actions access).
+  image:
+    needs: web
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write # the image, from dev
+    env:
+      PUBLISH: ${{ github.event_name == 'push' && github.ref == 'refs/heads/dev' }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: core
+          path: core/build/web
+
+      - name: Build the image
+        run: |
+          echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/pallino-web" >> "$GITHUB_ENV"
+          echo "TAG=sha-${GITHUB_SHA::7}" >> "$GITHUB_ENV"
+          docker build --build-context core=../core/build/web --build-arg REVISION="${GITHUB_SHA::7}" \
+            --label org.opencontainers.image.source="https://github.com/$GITHUB_REPOSITORY" \
+            --label org.opencontainers.image.revision="$GITHUB_SHA" \
+            -t pallino-web .
+
+      - name: Put it twice into a volume, as the server's stack does
+        run: |
+          docker volume create web
+          for i in 1 2; do
+            docker run --rm --read-only --cap-drop ALL --security-opt no-new-privileges -v web:/web pallino-web
+          done
+          docker run --rm -v web:/web busybox:1.37.0 sh -c 'test -f /web/index.html && test -f /web/_app/version.json'
+
+      - if: env.PUBLISH == 'true'
+        name: Publish the image
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          docker tag pallino-web "$IMAGE:$TAG"
+          docker tag pallino-web "$IMAGE:dev"
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker push "$IMAGE:$TAG"
+          docker push "$IMAGE:dev"
+          echo "::notice::$IMAGE:$TAG is out: the host serves it once pallino-cloud's deploy/compose.yaml names it (x-web-image)"
+
+  # The sync against a real Pallino Cloud: pallino-cloud's server (dev, or the ref in the variable PALLINO_CLOUD_REF)
+  # with PostgreSQL, serving this build. The engine from Node (test:sync), then two browsers (test:cloud).
+  cloud:
+    needs: web
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      PALLINO_CORE_READY: 1
+      DATABASE_URL: postgres://postgres:pallino-ci@localhost:5432/pallino?sslmode=disable
+      TEST_CLOUD_URL: http://127.0.0.1:8080
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: pallino-ci
+          POSTGRES_DB: pallino
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d pallino"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/checkout@v7
+        with:
+          repository: ${{ github.repository_owner }}/pallino-cloud
+          ref: ${{ vars.PALLINO_CLOUD_REF || 'dev' }}
+          path: pallino-cloud
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: core
+          path: core/build/web
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: pallino-cloud/go.mod
+          cache-dependency-path: pallino-cloud/go.sum
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - run: npm ci && npm run build
+
+      - name: Start pallino-cloud serving this build
+        working-directory: pallino-cloud
+        run: |
+          go build -o "$RUNNER_TEMP/api" ./cmd/api
+          go run ./cmd/migrate
+          mkdir -p "$RUNNER_TEMP/blobs"
+          HTTP_ADDR=127.0.0.1:8080 REGISTRATION_MODE=open PUBLIC_URL=$TEST_CLOUD_URL BLOB_DIR="$RUNNER_TEMP/blobs" \
+            WEB_DIR="$GITHUB_WORKSPACE/web/build" nohup "$RUNNER_TEMP/api" > "$RUNNER_TEMP/api.log" 2>&1 &
+          for i in $(seq 1 30); do curl -sf "$TEST_CLOUD_URL/health/ready" && break; sleep 1; done
+          curl -sf "$TEST_CLOUD_URL/v1/capabilities"
+
+      - name: The engine against the server (Node)
+        run: npm run test:sync
+
+      - run: npx playwright install --with-deps chromium
+
+      # the engine's tests signed up and in many times from this address: the public routes allow 20 a minute
+      - name: Wait for the sign-up limit to start again
+        run: sleep 61
+
+      - name: Two browsers against the server
+        run: npm run test:cloud
+
+      - if: failure()
+        run: cat "$RUNNER_TEMP/api.log"

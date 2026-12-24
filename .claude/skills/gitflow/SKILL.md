@@ -36,9 +36,17 @@ What CI does with them (`.github/workflows/build-apk.yml`, on every branch push;
   refuses a `versionName` that isn't `X.Y.Z`, and a version whose tag is already on another commit (a release
   without a new number). It keeps the last 5 Releases, but every `v*` tag stays.
 - **`dev`:** it publishes a prerelease "dev build N".
+- **A push that touches only `web/`** builds no APK and publishes none, on `dev` and the feature branches: only the
+  secret scan runs. What counts is what changed since the last dev build.
 - **Firebase App Distribution, after those:** the same APK goes to testers outside the repo, with the same notes, to
   the group in the repository variable `PALLINO_DISTRIBUTION_GROUP_RELEASE` (main) or `PALLINO_DISTRIBUTION_GROUP_DEV`
   (dev). Without its secrets, or that branch's group, the step is skipped.
+
+Pallino Web (`web/`) has a workflow of its own, `.github/workflows/web.yml`, on the pushes to `dev` and the pull
+requests that touch `web/`, `core/` or the Room schema: the core's tests, the web's, two browsers, the sync against a
+real server. It ships from `dev`, not from `main`: each of those pushes to `dev` publishes the image
+`ghcr.io/<owner>/pallino-web:sha-<commit>`, and the server serves it only when pallino-cloud's `deploy/compose.yaml`
+names it. The web has no version, tag or release of its own, and `main` stays the Android releases.
 
 GitHub enforces part of this, and its refusals are on purpose:
 
@@ -102,9 +110,12 @@ A feature goes into `dev` when the user says it's done or asks to merge or ship 
    one line per thing a user would notice, in plain words. Tests, docs, refactors and CI get no line.
    - If the change breaks one of the promises in the semver skill, it goes under **Breaking**, and you tell the user
      before merging.
+   - What changes only in Pallino Web goes in `web/CHANGELOG.md` (in Italian), under `[Unreleased]`, and not here: the
+     GitHub Release of the Android app shows this file.
    - Without these lines the release wouldn't know the change exists: `release.sh` and the GitHub Release read the
      CHANGELOG.
-2. **Run `scripts/check.sh`** (tests and lint, the gate CI applies on `main`, `release/*` and `hotfix/*`). CI doesn't
+2. **Run `scripts/check.sh`** (tests and lint, the gate CI applies on `main`, `release/*` and `hotfix/*`), and for a
+   change in `web/` or `core/` the web's checks too (AGENTS.md). CI doesn't
    run them on feature branches or `dev`, so this is the only check before the merge.
 3. **Do the device check** from AGENTS.md, for a behaviour or UI change.
 

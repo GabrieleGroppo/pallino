@@ -1,6 +1,8 @@
 name: Build APK
 
-# Every push to a branch: a secret scan and the APK, as an artifact of the run. The unit tests and lint run only where a
+# Every push to a branch: a secret scan of the whole repository and, when the app can have changed, the APK, as an
+# artifact of the run. What touches only web/ builds no APK and publishes nothing here (web.yml has its checks and its
+# image); main, release/* and hotfix/* always build theirs. The unit tests and lint run only where a
 # version is made, on main, release/* and hotfix/* (scripts/release.sh finish waits for them on the branch before it
 # merges into main); dev and the feature branches are checked on the computer with scripts/check.sh before they merge.
 # They are the quality gate: if one fails, nothing is published. Branches and versions follow .claude/skills/gitflow
@@ -28,9 +30,45 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  scan:
+    runs-on: ubuntu-latest
+    outputs:
+      android: ${{ steps.changed.outputs.android }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      # Shift left: a key or password in a commit stops the build before anything is published.
+      - name: Secret scan
+        uses: gitleaks/gitleaks-action@v3
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_ENABLE_UPLOAD_ARTIFACT: false
+      # Against the last dev build that came out, not the last push: a run replaced by a later one leaves nothing
+      # behind. A branch is compared with where it left dev. In doubt, the APK is built.
+      - name: What changed
+        id: changed
+        run: |
+          case "$GITHUB_EVENT_NAME:$GITHUB_REF_NAME" in
+            workflow_dispatch:* | push:main | push:release/* | push:hotfix/*) base="" ;;
+            push:dev) base=$(git describe --tags --abbrev=0 --match 'dev-build-*' 2>/dev/null || true) ;;
+            *) base=$(git merge-base origin/dev HEAD || true) ;;
+          esac
+          android=true
+          if [ -n "$base" ]; then
+            changed=$(git diff --name-only "$base" HEAD)
+            if [ -n "$changed" ] && ! grep -qvE '^(web/|\.github/workflows/web\.yml$)' <<<"$changed"; then android=false; fi
+          fi
+          echo "android=$android" >> "$GITHUB_OUTPUT"
+          echo "::notice::since ${base:-the start}: APK $android"
+
   build:
+    needs: scan
+    if: needs.scan.outputs.android == 'true'
     runs-on: ubuntu-latest
     env:
+      # where Pallino Web's own history joined this one: its commits are not the app's
+      WEB_IMPORT: 441df93c8ba8e895c4bd501cef6657a91a6da09b
       ON_MAIN: ${{ github.ref == 'refs/heads/main' }}
       ON_DEV: ${{ github.ref == 'refs/heads/dev' }}
       # the whole gate, tests and lint too: where a version is made
@@ -39,12 +77,6 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0 # the release notes list the commits since the last release
-      # Shift left: a key or password in a commit stops the build before anything is published.
-      - name: Secret scan
-        uses: gitleaks/gitleaks-action@v3
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GITLEAKS_ENABLE_UPLOAD_ARTIFACT: false
 
       - name: Version
         run: |
@@ -183,7 +215,7 @@ jobs:
             echo "Install the signed APK over the previous build to keep your data. pallino-demo.json is the optional demo."
             echo
             echo "Changes:"
-            if [ -n "$previous" ]; then git log --no-merges --pretty='- %s' "$previous..HEAD"; else git log --no-merges --pretty='- %s' -n 20; fi
+            if [ -n "$previous" ]; then git log --no-merges --pretty='- %s' "$previous..HEAD" "^$WEB_IMPORT" -- . ':(exclude)web'; else git log --no-merges --pretty='- %s' -n 20; fi
           } > notes.md
           gh release create "dev-build-${{ github.run_number }}" "$APK" demo/pallino-demo.json \
             --target "$GITHUB_SHA" \
