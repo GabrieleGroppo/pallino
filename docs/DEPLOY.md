@@ -111,21 +111,22 @@ e doco-cd scrive nei log a ogni controllo che non lo trova.
 L'API serve pallino-web dalla propria origine (`WEB_DIR`, README «App web»): ogni percorso che non è `/v1/…` né
 `/health/…` è l'app, e il link di un invito aperto in un browser la apre.
 
-- **Da dove arriva.** La CI di pallino-web, a ogni push su `main`, pubblica `ghcr.io/gabrielegroppo/pallino-web:sha-<commit>`
-  (e `:main`), un'immagine con la build e un programma che la copia (README di pallino-web, «Immagine»). La macchina
+- **Da dove arriva.** Pallino Web è la cartella `web/` del repository pallino (fino al 24 dicembre 2026 era
+  pallino-web). La sua CI, a ogni push su `dev` che la tocca, pubblica `ghcr.io/gabrielegroppo/pallino-web:sha-<commit>`
+  (e `:dev`), un'immagine con la build e un programma che la copia (README di Pallino Web, «Immagine»). La macchina
   la scarica con lo stesso login a ghcr.io dell'immagine del server.
 - **Come entra nello stack.** Il servizio `web` di `deploy/compose.yaml` esegue quell'immagine prima dell'API: mette la
   build nel volume `pallino-cloud-release_web_app` ed esce. L'API monta il volume in sola lettura e lo serve con
   `WEB_DIR`. Una build già nel volume è sostituita file per file mentre l'API la serve, senza riavviarla; i file con
   l'hash delle build precedenti restano 30 giorni, per le schede ancora aperte.
 - **Quale versione.** Quella che `x-web-image` nomina, per commit. doco-cd fa un deploy solo quando cambia `main` di
-  questo repository, e non guarda il registro delle immagini: un tag che si sposta (`:main`) non arriverebbe mai sulla
+  questo repository, e non guarda il registro delle immagini: un tag che si sposta (`:dev`) non arriverebbe mai sulla
   macchina. La CI rifiuta un `x-web-image` che non sia `pallino-web:sha-<commit>`.
-- **Aggiornarla.** Quando `main` di pallino-web ha la versione da servire e la sua CI ha pubblicato l'immagine, in
+- **Aggiornarla.** Quando `dev` di pallino ha la versione da servire e la sua CI ha pubblicato l'immagine, in
   `deploy/compose.yaml` metti `sha-<commit>` di quel commit in `x-web-image`, su un feature branch con la sua riga
   nel CHANGELOG, e falla arrivare con una release (o con un hotfix, se non può aspettare). Il web va controllato contro
-  il server di quella release: il job `web` della CI prova pallino-web `dev` (o `PALLINO_WEB_REF`).
-- **Se l'immagine non c'è** (commit sbagliato, CI di pallino-web non ancora finita), `web` non parte, il deploy fallisce
+  il server di quella release: il job `web` della CI prova quello di `dev` (o di `PALLINO_WEB_REF`).
+- **Se l'immagine non c'è** (commit sbagliato, CI di Pallino Web non ancora finita), `web` non parte, il deploy fallisce
   e doco-cd lo riprova a ogni controllo, con la versione prima ancora accesa.
 - **HTTPS.** Fuori da `localhost` un browser dà all'app la sua memoria e il service worker solo su HTTPS: senza, l'app
   si apre ma dice che non può tenere i dati. Serve il reverse proxy di «Che cosa resta fuori», come per i telefoni.
