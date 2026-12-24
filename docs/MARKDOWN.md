@@ -1,4 +1,11 @@
-# Markdown completo nelle note
+# Markdown nelle note
+
+> **Dalla 0.31 le note di Android si fermano a CommonMark con le to-do**: titoli, grassetto, corsivo (`*x*` e `_x_`),
+> codice, citazioni, elenchi, `- [ ]`, linee, link (anche gli indirizzi scritti così come sono), immagini e `#tag`.
+> Sottolineato, `==evidenziato==`, `~~barrato~~`, callout, tabelle, formule e diagrammi restano testo com'è scritto; il web
+> li disegna ancora. Non c'è più nemmeno *Modifica* ↔ *Anteprima*: la nota si scrive dove si legge. Il testo salvato, i
+> backup, i `.pallino` e il sync non cambiano. Quello che segue è il piano di prima, per chi deve sapere perché è fatto
+> così: le fasi 1, 3, 4 e 8 e le regole sui commenti e sui segni valgono ancora.
 
 Piano deciso il 2026-11-05. Branch `markdown`, da `dev`; i bookmark (`experiment/bookmarks`) si integrano dopo
 (sezione in fondo).

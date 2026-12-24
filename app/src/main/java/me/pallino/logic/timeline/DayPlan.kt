@@ -1,9 +1,9 @@
 package me.pallino.logic.timeline
 
+import me.pallino.data.ProjectId
 import me.pallino.data.SpaceId
 import me.pallino.data.Task
 import me.pallino.data.calendar.CalendarEvent
-import me.pallino.logic.NO_PROJECT
 import me.pallino.logic.timeOf
 import java.time.Duration
 import java.time.LocalDate
@@ -44,21 +44,20 @@ data class DayPlan(
     val isEmpty: Boolean get() = tasks.isEmpty()
 }
 
-/** A space's Inbox ([NO_PROJECT]) contains the tasks without a project. No space means all spaces. */
-private fun Task.inPlan(space: SpaceId?, project: String?) =
-    space == null || (this.space == space && (project == null || (projectId?.value ?: NO_PROJECT) == project))
+/** No space means all of them; with [projects], those only, of any space. */
+private fun Task.inPlan(space: SpaceId?, projects: Set<ProjectId>?) = (space == null || this.space == space) && (projects == null || projectId in projects)
 
 /** Open tasks for the calendar dots, including today's overdue tasks and deadlines as in [planDay]. */
-fun openByDay(tasks: List<Task>, now: LocalDateTime, space: SpaceId? = null, project: String? = null): Map<LocalDate, Int> {
+fun openByDay(tasks: List<Task>, now: LocalDateTime, space: SpaceId? = null, projects: Set<ProjectId>? = null): Map<LocalDate, Int> {
     val today = now.toLocalDate()
-    val open = tasks.filter { !it.done && it.day != null && it.inPlan(space, project) }.groupingBy { it.day!! }.eachCount().toMutableMap()
-    planDay(tasks, today, now, space, project = project).open.let { if (it > 0) open[today] = it else open.remove(today) }
+    val open = tasks.filter { !it.done && it.day != null && it.inPlan(space, projects) }.groupingBy { it.day!! }.eachCount().toMutableMap()
+    planDay(tasks, today, now, space, projects = projects).open.let { if (it > 0) open[today] = it else open.remove(today) }
     return open
 }
 
 /**
  * The plan of [day] out of [tasks] and the [events] of the phone's calendars, as it looks at [now], for [space]
- * (null: all spaces) and its [project] (null: the whole space, [NO_PROJECT]: Inbox).
+ * (null: all spaces) and for the [projects] chosen, of any space (null: all of them).
  *
  * - The timeline has the tasks of that day with a time, the earliest first (the same time keeps their order), each
  *   for its duration; between two of them, the free time of [MIN_FREE_MINUTES] or more; on today, where the time it is
@@ -74,7 +73,7 @@ fun openByDay(tasks: List<Task>, now: LocalDateTime, space: SpaceId? = null, pro
  */
 fun planDay(
     tasks: List<Task>, day: LocalDate, now: LocalDateTime, space: SpaceId? = null,
-    events: List<CalendarEvent> = emptyList(), project: String? = null,
+    events: List<CalendarEvent> = emptyList(), projects: Set<ProjectId>? = null,
 ): DayPlan {
     val today = now.toLocalDate()
     val isToday = day == today
@@ -85,7 +84,7 @@ fun planDay(
         val time = if (d == day) timeOf(t.time) else null
         when {
             time != null -> timed += t to time
-            !t.inPlan(space, project) -> Unit
+            !t.inPlan(space, projects) -> Unit
             d == day -> anytime += t
             !isToday || t.done -> Unit
             d != null && d.isBefore(today) -> anytime += t
@@ -100,7 +99,7 @@ fun planDay(
     }
     val sortedAnytime = anytime.sortedWith(compareBy({ group(it) }, { it.prio }, { it.day }, { it.deadline }))
     val blocks = timed.sortedBy { it.second }.map { (t, start) ->
-        TimelineItem.Block(t, start, t.duration?.toMinutes()?.toInt()?.takeIf { it > 0 }, elsewhere = !t.inPlan(space, project))
+        TimelineItem.Block(t, start, t.duration?.toMinutes()?.toInt()?.takeIf { it > 0 }, elsewhere = !t.inPlan(space, projects))
     }
     val (allDay, atTimes) = eventsOf(events, day)
     // a stable sort: at the same time the event, then the tasks in their order

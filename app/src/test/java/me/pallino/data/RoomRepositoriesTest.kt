@@ -6,6 +6,7 @@ import me.pallino.AppContainer
 import me.pallino.data.local.PallinoDatabase
 import me.pallino.data.local.RoomStore
 import me.pallino.data.projects.AddProjectResult
+import me.pallino.data.settings.TaskGrouping
 import me.pallino.data.spaces.AddSpaceResult
 import me.pallino.data.spaces.MAX_SPACES
 import kotlinx.coroutines.CompletableDeferred
@@ -35,15 +36,10 @@ class RoomRepositoriesTest {
         val space = container.spaces.observeSpaces().first().first()
         val task = container.tasks.add(Task(TaskId.new(), space.id, "Room task"))
         val note = container.notes.add(Note(NoteId.new(), space.id, "Room note", "Kept"))
-        container.settings.recordSearch("shared")
-        assertFalse(container.settings.observeTasksPreferences().first().timelineShowAll)
-        container.settings.setTimelineShowAll(true)
-        container.settings.showInOverviews(space.id, null)
-        val seen = container.observeSearchData().first { it.tasks.isNotEmpty() && it.notes.isNotEmpty() && it.preferences.recentSearches.isNotEmpty() }
-        assertEquals(listOf(task), seen.tasks)
-        assertEquals(listOf(note), seen.notes)
-        assertEquals(listOf(space), seen.spaces)
-        assertEquals(listOf("shared"), seen.preferences.recentSearches)
+        assertEquals(TaskGrouping.Day, container.settings.observeTasksPreferences().first().grouping)
+        container.settings.setTaskGrouping(TaskGrouping.Project)
+        assertEquals(listOf(task), container.tasks.observeTasks().first { it.isNotEmpty() })
+        assertEquals(listOf(note), container.notes.observeNotes().first { it.isNotEmpty() })
         container.tasks.update(task.copy(title = "Edited"))
         assertEquals("Edited", container.tasks.observeTasks().first { it.single().title == "Edited" }.single().title)
         // The first start ends, and its readings with it. RoomStore goes on reading for 5 s after its last observer, and
@@ -56,10 +52,7 @@ class RoomRepositoriesTest {
         val again = AppContainer(RoomStore(PallinoDatabase.open(context)), FakeAccountRepository())
         assertEquals("Edited", again.tasks.observeTasks().first().single().title)
         assertEquals(listOf(note), again.notes.observeNotes().first())
-        assertEquals(listOf("shared"), again.settings.observeSearchPreferences().first().recentSearches)
-        assertTrue(again.settings.observeTasksPreferences().first().timelineShowAll)
-        again.settings.showInOverviews(space.id, null, fromTimeline = true)
-        assertFalse(again.settings.observeTasksPreferences().first().timelineShowAll)
+        assertEquals(TaskGrouping.Project, again.settings.observeTasksPreferences().first().grouping)
     }
 
     @Test fun theRepositoriesWaitUntilTheDatabaseIsOpen() = runBlocking {
@@ -168,7 +161,7 @@ class RoomRepositoriesTest {
         assertEquals("Mistral", restored.settings["cloudAi"])
         // as earlier versions read it: AI extraction, every step in the cloud
         assertEquals("Ai", restored.settings["extractionMode"])
-        assertEquals("TaskExtraction,PhotoText,TaskTidy", restored.settings["aiCloudSteps"])
+        assertEquals("TaskExtraction,PhotoText", restored.settings["aiCloudSteps"])
     }
 
     @Test fun aiPreferencesOfEarlierVersionsBecomeOneChoice() = runBlocking {

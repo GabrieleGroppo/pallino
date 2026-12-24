@@ -97,7 +97,7 @@ fun WelcomeScreen(
             "Welcome to Pallino", color = ink, fontSize = 40.sp, lineHeight = 44.sp, fontWeight = FontWeight.SemiBold,
             fontFamily = DisplayFamily, letterSpacing = (-0.8).sp,
         )
-        Text("Tasks and notes, sorted by space. Choose how to start.", color = ink.copy(alpha = 0.85f), fontSize = 16.sp, lineHeight = 22.sp)
+        Text("What you have to do, in one place. Choose how to start.", color = ink.copy(alpha = 0.85f), fontSize = 16.sp, lineHeight = 22.sp)
         Row(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             WelcomeModeCard(true, online, ink, fill, Modifier.weight(1f), animate = !connecting) { online = true }
             WelcomeModeCard(false, !online, ink, fill, Modifier.weight(1f)) { online = false }

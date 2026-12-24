@@ -5,13 +5,10 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import me.pallino.AppContainer
-import me.pallino.data.Note
-import me.pallino.data.NoteId
 import me.pallino.data.Project
 import me.pallino.data.Space
 import me.pallino.data.Task
 import me.pallino.data.TaskId
-import me.pallino.data.notes.NoteRepository
 import me.pallino.data.projects.ProjectRepository
 import me.pallino.data.settings.SettingsRepository
 import me.pallino.data.spaces.SpaceRepository
@@ -38,8 +35,6 @@ data class TaskUiState(
     val task: Task? = null,
     /** Every task, for its subtasks, parent and the candidates to attach. */
     val tasks: List<Task> = emptyList(),
-    /** Every note, for the one it belongs to and the ones it could. */
-    val notes: List<Note> = emptyList(),
     val spaces: List<Space> = emptyList(),
     val projects: List<Project> = emptyList(),
     /** The reminder every task with a time gets, minutes before (null: none). */
@@ -58,8 +53,6 @@ sealed interface TaskAction {
     data object StartToggled : TaskAction
     data class Saved(val task: Task) : TaskAction
     data object Detached : TaskAction
-    data object NoteDetached : TaskAction
-    data class NotePicked(val note: NoteId) : TaskAction
     /** Puts the task under [other] ([asParent]), or [other] under the task. */
     data class Nested(val other: TaskId, val asParent: Boolean) : TaskAction
     data object Deleted : TaskAction
@@ -71,7 +64,6 @@ sealed interface TaskAction {
 class TaskViewModel(
     private val id: TaskId,
     private val tasks: TaskRepository,
-    notes: NoteRepository,
     spaces: SpaceRepository,
     projects: ProjectRepository,
     settings: SettingsRepository,
@@ -82,11 +74,8 @@ class TaskViewModel(
     /** Confetti for a task done; none in tests that don't need it. */
     private val celebrations: Celebrations? = null,
 ) : ViewModel() {
-    private val lists = combine(tasks.observeTasks(), notes.observeNotes(), spaces.observeSpaces(), projects.observeProjects()) {
-        taskList, noteList, spaceList, projectList -> TaskUiState(
-            isLoading = false, task = taskList.firstOrNull { it.id == id }, tasks = taskList, notes = noteList, spaces = spaceList,
-            projects = projectList,
-        )
+    private val lists = combine(tasks.observeTasks(), spaces.observeSpaces(), projects.observeProjects()) { taskList, spaceList, projectList ->
+        TaskUiState(isLoading = false, task = taskList.firstOrNull { it.id == id }, tasks = taskList, spaces = spaceList, projects = projectList)
     }
 
     private val commands = TaskCommands(tasks, messages, celebrations = celebrations)
@@ -129,11 +118,6 @@ class TaskViewModel(
                 tasks.setParent(t.id, null)
                 messages.show("Now a task on its own")
             }
-            TaskAction.NoteDetached -> viewModelScope.launch { tasks.attachToNote(t.id, null) }
-            is TaskAction.NotePicked -> viewModelScope.launch {
-                tasks.attachToNote(t.id, action.note)
-                messages.show("Attached to “${s.notes.firstOrNull { it.id == action.note }?.title}”")
-            }
             is TaskAction.Nested -> viewModelScope.launch {
                 val ok = if (action.asParent) tasks.setParent(t.id, action.other) else tasks.setParent(action.other, t.id)
                 messages.show(if (ok) (if (action.asParent) "Now a subtask" else "Subtask attached") else "Can't nest it: two levels only")
@@ -153,7 +137,7 @@ class TaskViewModel(
         fun factory(container: AppContainer, id: TaskId) = viewModelFactory {
             initializer {
                 TaskViewModel(
-                    id, container.tasks, container.notes, container.spaces, container.projects, container.settings,
+                    id, container.tasks, container.spaces, container.projects, container.settings,
                     container.today, container.trash, container.messages, container.appScope, container.celebrations,
                 )
             }

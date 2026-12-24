@@ -35,8 +35,14 @@ val Palettes = listOf(
     Palette(Color(0xFF505866), Color(0xFFE2E5EA), Color(0xFFF6F7F9), Color(0xFF262B33)), // slate
 )
 
-/** The tones of a space ([Space.palette], kept in range). */
-private val Space.tones get() = Palettes[palette.coerceIn(0, Palettes.lastIndex)]
+/** Imports and shared spaces can exceed the number of colours available in the picker. */
+private fun extraPalette(index: Int): Palette {
+    val hue = ((index * 137.508 + 195) % 360).toFloat()
+    val main = Color.hsv(hue, 0.88f - (index % 4) * 0.08f, 0.45f + (index % 3) * 0.025f)
+    return Palette(main, lerp(main, Color.White, 0.82f), lerp(main, Color.White, 0.95f), lerp(main, Color.Black, 0.45f))
+}
+
+private val Space.tones get() = Palettes.getOrNull(palette) ?: extraPalette((palette - Palettes.size).coerceAtLeast(0))
 
 /** The space's colour: headers, dots, filled buttons (with white on them). */
 val Space.main get() = tones.main
@@ -101,7 +107,7 @@ object Ink {
 
     /** The page: lists, sheets, the bar at the bottom. */
     val Surface get() = you?.surface ?: n.surface
-    /** What floats over the page: sheets, menus, cards on Search, the search field (lighter than the page in the dark). */
+    /** What floats over the page: sheets, menus, the line at the bottom (lighter than the page in the dark). */
     val Elevated get() = you?.let { if (dark) it.surfaceContainerHigh else it.surfaceContainerLowest } ?: n.elevated
     val Text get() = you?.onSurface ?: n.text
     val Muted get() = you?.onSurfaceVariant ?: n.muted
@@ -118,21 +124,13 @@ object Ink {
     val Accent get() = you?.primary ?: n.accent
     /** …and what is written on them. */
     val OnAccent get() = you?.onPrimary ?: n.onAccent
-    /** The grey behind cards and sheets: Search, and the headers. */
+    /** The grey behind cards and sheets, and of the headers. */
     val Backdrop get() = you?.let { if (dark) it.surfaceContainerLowest else it.surfaceContainer } ?: n.backdrop
     /** Messages at the top and the locked microphone, with white on them in both themes. */
     val Toast get() = Appearance.youLight?.inverseSurface ?: n.toast
     val Danger get() = you?.error ?: n.danger
     /** The word pallino on sheets and pages (not on a space's header): the brand's brown, white in the dark. */
     val Wordmark get() = if (dark) Color.White else Brand.Brown
-}
-
-/** The pomodoro's tomato in red and green, whatever the theme. */
-object PomodoroColours {
-    /** The tomato. */
-    val Focus = Color(0xFFE5483B)
-    /** Its leaves. */
-    val Break = Color(0xFF34A853)
 }
 
 /**

@@ -85,8 +85,6 @@ data class ProfileUiState(
     val picturesAvailable: Boolean = false,
     /** The pictures of notes come in advance, on Wi-Fi, instead of when a note shows them. */
     val picturesInAdvance: Boolean = false,
-    /** Signed in to a server with API keys: they can be made and revoked. */
-    val keysAvailable: Boolean = false,
     /** The server offered for signing in (the development one in debug builds). */
     val defaultServer: String = "",
     val models: Map<LocalModel, ModelState> = emptyMap(),
@@ -103,7 +101,7 @@ data class ProfileUiState(
 sealed interface ProfileAction {
     /** Any preference: [change] gets them as they are and gives them back as they should be. */
     class Settings(val change: (AppSettings) -> AppSettings) : ProfileAction
-    /** A file picked with Import: notes go to Add's space at once, a backup waits to be confirmed. */
+    /** A file picked with Import: notes go to the usual space at once, a backup waits to be confirmed. */
     class FileImported(val name: String, val bytes: ByteArray) : ProfileAction
     data class AutoBackupPicked(val contents: Backup.Contents) : ProfileAction
     data object BackupConfirmed : ProfileAction
@@ -198,7 +196,6 @@ class ProfileViewModel(
             openTasks = l.tasks.count { !it.done }, doneTasks = l.tasks.count { it.done }, notes = l.notes.size,
             trash = t, pendingBackup = p, cloud = cloud, refused = if (cloud is CloudAccount.SignedIn) refused else emptyList(),
             sharingAvailable = offered.sharing, picturesAvailable = offered.pictures, picturesInAdvance = offered.picturesInAdvance,
-            keysAvailable = offered.keys,
             defaultServer = defaultServer, models = modelStates, aiKeys = savedKeys,
             calendarsAvailable = calendars != null, calendarAccess = here.calendarAccess, phoneCalendars = here.calendars,
         )

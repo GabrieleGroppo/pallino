@@ -21,6 +21,16 @@ data class NoteList(
 
     /** Its lines, as they are written. */
     val lines: List<String> get() = items.flatMap { it.lines }
+
+    /** Where item [index] starts in the text; for the one after the last, where it would. */
+    fun startOf(index: Int): Int = start + items.take(index).sumOf { item -> item.lines.sumOf { it.length + 1 } }
+
+    /** The index past item [index] and the items under it. */
+    fun endOfItem(index: Int): Int {
+        var end = index + 1
+        while (end < items.size && items[end].depth > items[index].depth) end++
+        return end
+    }
 }
 
 /**
@@ -36,6 +46,12 @@ data class NoteListItem(val line: Int, val depth: Int, val lines: List<String>) 
 
     /** Its number, for a numbered item ("3." is 3), else null. */
     val number: Int? get() = match?.groupValues?.get(MARK)?.takeIf { it.first().isDigit() }?.dropLast(1)?.toIntOrNull()
+
+    /** Where its words start on its line, after its mark and box. */
+    val wordsAt: Int get() {
+        val words = match?.groups?.get(WORDS) ?: return lines.first().length
+        return words.range.first + words.value.takeWhile { it == ' ' || it == '\t' }.length
+    }
 
     /** Its words, without its mark and box: what it says. */
     val words: String get() = match?.groupValues?.get(WORDS)?.trim().orEmpty()
@@ -171,13 +187,6 @@ fun listMove(depths: List<Int>, index: Int, down: Boolean): ListMove? {
     val to = maxOf(end, passed.last + 1)
     return ListMove((0 until from).toList() + swapped + (to until depths.size).toList(), passed)
 }
-
-/**
- * [items] with the one at [index] (and the items under it) moved one step [down] or up ([listMove]); null when it
- * can't go that way. The numbers stay where they were ([reordered]).
- */
-fun movedItem(items: List<NoteListItem>, index: Int, down: Boolean): List<NoteListItem>? =
-    listMove(items.map { it.depth }, index, down)?.let { m -> reordered(items, m.order) }
 
 /** For each of [items], the index of the item it is under (-1: the list itself). */
 private fun parentsOf(items: List<NoteListItem>): IntArray {

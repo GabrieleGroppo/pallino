@@ -2,7 +2,6 @@ package me.pallino.logic
 
 import me.pallino.data.settings.DayParts
 import me.pallino.data.Note
-import me.pallino.data.withPlainLineEnds
 import me.pallino.data.NoteId
 import me.pallino.data.SpaceId
 import me.pallino.data.NoteType
@@ -31,10 +30,8 @@ private val RUN_OF_BLANKS = Regex("[ \\t]{2,}")
 private val BLANK_LINES = Regex("\n{3,}")
 private val SPACES = Regex("\\s+")
 
-
 /** Plain text of a line for a task title: no Markdown marks, a link's words. */
 fun plainText(s: String) = inlinePlainText(s).trim()
-
 
 /** Version 0.5 linked to-dos with a "^12" at the end of the line; this takes those markers out. */
 fun stripLinkMarkers(body: String): String = body.split('\n').joinToString("\n") { it.replace(LINK_MARKER, "") }
@@ -108,21 +105,22 @@ private fun writable(tag: String) = tagWordRe.matches(tag)
 /**
  * A note's tags are the #tags written in its title and text: the ones it [had] that are still written keep their
  * place, then the others in the order they are written, while there is room ([MAX_TAGS]). A tag that can't be
- * written as a #tag stays as it was.
+ * written as a #tag stays as it was, and so does one [apart] from the text: a project the note is in too.
  */
-fun writtenTags(had: List<String>, title: String, body: String): List<String> {
+fun writtenTags(had: List<String>, title: String, body: String, apart: (String) -> Boolean = { false }): List<String> {
     val written = noteTags("$title $body")
     val keys = written.map { it.lowercase() }.toSet()
-    return capTags(had.filter { !writable(it) || it.lowercase() in keys } + written)
+    return capTags(had.filter { !writable(it) || it.lowercase() in keys || apart(it) } + written)
 }
 
 /**
  * [note] with its tags written in it, where they are read and changed. Older versions took the #tags out of the text
- * and kept them apart: the ones its title and text don't mention go back, on a last line of its text.
+ * and kept them apart: the ones its title and text don't mention go back, on a last line of its text, but those that
+ * stay [apart] from it.
  */
-fun withTagsWritten(note: Note): Note {
+fun withTagsWritten(note: Note, apart: (String) -> Boolean = { false }): Note {
     val written = noteTags(note.title + " " + note.body).map { it.lowercase() }.toSet()
-    val missing = note.tags.filter { writable(it) && it.lowercase() !in written }
+    val missing = note.tags.filter { writable(it) && it.lowercase() !in written && !apart(it) }
     if (missing.isEmpty()) return note
     val line = missing.joinToString(" ") { "#$it" }
     return note.copy(body = if (note.body.isBlank()) line else note.body.trimEnd() + "\n\n" + line)
@@ -167,13 +165,12 @@ fun stripTags(text: String): String = text.split('\n').zip(replaceInProse(text, 
 /** A list item with nothing in it: "- ", "- [ ]". */
 private val emptyItemRe = Regex("^\\s*[-*+]( \\[[ xX]])?\\s*$")
 
-/** What the note uses, for the feedback chips. */
+/** The to-dos of a note, and how many are open. */
 class NoteStats(body: String) {
     // a "- [ ]" or a "# " in a code block is code
     private val lines = MarkdownText.of(body).let { t -> t.lines.filterIndexed { i, _ -> !t.fenced[i] } }
     val todos = lines.count { todoLineRe.matches(it) }
     val todosOpen = lines.count { todoLineRe.matches(it) && it.contains("[ ]") }
-    val hasHeading = lines.any { headingLineRe.matches(it) }
 }
 
 /** Flips "- [ ]" ↔ "- [x]" on one line of the body. */
@@ -184,7 +181,6 @@ fun toggleTodoLine(body: String, line: Int): String {
     ls[line] = ls[line].replaceRange(m.range, if (m.groupValues[1] == " ") "[x]" else "[ ]")
     return ls.joinToString("\n")
 }
-
 
 /** How long a title taken from the note's text can be. */
 const val TITLE_CHARS = 25
@@ -197,14 +193,14 @@ private const val TITLE_TRIM = ",;:.- "
  * when there is no text.
  */
 fun noteTitleFrom(body: String): String {
-    val blocks = parseBlocks(stripProjects(stripTags(body))).filter { it.kind !in notTitles }
+    val blocks = parseBlocks(stripProjects(stripTags(body))).filter { it.kind != BlockKind.Code && !drawnElsewhereRe.containsMatchIn(it.text) }
     fun words(b: Block) = plainText(b.text).replace(SPACES, " ").trimEnd { it in TITLE_TRIM }.takeIf { it.isNotBlank() }
     blocks.filter { it.kind == BlockKind.H1 }.firstNotNullOfOrNull(::words)?.let { return it }
     return blocks.firstNotNullOfOrNull(::words)?.let(::shortTitle) ?: "New note"
 }
 
-/** Code, a formula or a table isn't what a title is taken from. */
-private val notTitles = setOf(BlockKind.Code, BlockKind.Math, BlockKind.Table)
+/** A table's or a formula's line: only text here, but not what a note is called by. */
+private val drawnElsewhereRe = Regex("""^\s*(?:\||\$\$)""")
 
 /** [s] as it is if it fits in [TITLE_CHARS]; otherwise up to the last word that fits (cut mid-word if one word is longer), and "…". */
 fun shortTitle(s: String): String {

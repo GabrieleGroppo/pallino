@@ -12,7 +12,6 @@ private val BLANK_RUNS = Regex("\n{3,}")
 
 /**
  * The text of a photo, for a note: on the phone, or in the cloud when the user chose AI there in Profile.
- * Shared by the note's page (at the cursor), Notes (a new note) and Add (in the note being written).
  */
 class ReadPhotoText(private val settings: SettingsRepository, private val ai: AiProvider?) {
     /** Where a photo goes now: the phone, or the cloud. With AI off it is read on the phone. */

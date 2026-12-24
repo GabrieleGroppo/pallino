@@ -12,7 +12,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
-import java.time.LocalDate
 import java.time.LocalDateTime
 
 @RunWith(RobolectricTestRunner::class)
@@ -64,15 +63,23 @@ class TrashTest {
         assertEquals(before, everything(s))
     }
 
+    /** Two notes could be made into one before 0.31: the one that went can still be in the trash. */
     @Test
-    fun aMergedNoteComesBackWithItsTasks() {
-        val s = demoStore()
+    fun aNoteMergedByAnEarlierVersionComesBackWithItsTasks() {
+        val s = demoStore(testPersistence(context))
+        val ideas = s.note(NOTE_DINNER_IDEAS)!!
         val tasks = s.tasks.filter { it.noteId == NOTE_DINNER_IDEAS || it.noteId == NOTE_DINNER }.associate { it.id to it.noteId }
-        s.mergeNotes(NOTE_DINNER, NOTE_DINNER_IDEAS)
-        assertNull(s.note(NOTE_DINNER_IDEAS))
-        assertTrue(s.restore(s.trash[0].id))
-        assertNotNull(s.note(NOTE_DINNER_IDEAS))
-        assertEquals(tasks, s.tasks.filter { it.id in tasks }.associate { it.id to it.noteId })
+        val moved = tasks.filterValues { it == NOTE_DINNER_IDEAS }.keys
+        moved.forEach { s.attachTask(it, NOTE_DINNER) }
+        s.deleteNote(NOTE_DINNER_IDEAS)
+        testPersistence(context).saveTrash(listOf(s.trash.single().copy(
+            relinks = moved.map { Relink(LinkField.Note, NOTE_DINNER_IDEAS.value, NOTE_DINNER.value, taskId = it) },
+        )))
+        val again = editor(testPersistence(context))
+        assertNull(again.note(NOTE_DINNER_IDEAS))
+        assertTrue(again.restore(again.trash.single().id))
+        assertEquals(ideas, again.note(NOTE_DINNER_IDEAS))
+        assertEquals(tasks, again.tasks.filter { it.id in tasks }.associate { it.id to it.noteId })
     }
 
     @Test

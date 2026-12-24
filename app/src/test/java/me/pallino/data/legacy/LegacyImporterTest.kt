@@ -3,7 +3,6 @@ package me.pallino.data.legacy
 import me.pallino.data.editor
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
-import me.pallino.data.DataEditor
 import me.pallino.data.Backup
 import me.pallino.data.HabitProgress
 import me.pallino.data.ME
@@ -125,7 +124,6 @@ class LegacyImporterTest {
         // the preferences that named a space by position name it by id
         assertEquals("Ada", s.firstName)
         assertEquals(rotaract.id, s.space)
-        assertNull(s.overviewSpace) // Tasks' then: Notes had its own
         assertNull(s.settingsSnapshot()["spaceOpening"]) // the space schedules (Labs) are gone
         // the trash comes too, and putting it back puts the step back under its parent, in Rotaract
         val entry = s.trash.single()
@@ -175,7 +173,9 @@ class LegacyImporterTest {
         val old = Backup.read(text)
         assertEquals(demoSpaces().map { it.name to it.prompt }, old.spaces.map { it.name to it.prompt })
         assertEquals(demoProjects().map { it.id to it.name }, old.projects.map { it.id to it.name })
-        assertEquals(demoNotes().map { it.copy(space = old.spaces[0].id) }, old.notes.map { it.copy(space = old.spaces[0].id) })
+        // it was written when a note could highlight: its text is read as it is
+        assertTrue(old.notes.any { "==trade-offs==" in it.body })
+        assertEquals(demoNotes().map { it.copy(space = old.spaces[0].id) }, old.notes.map { it.copy(space = old.spaces[0].id, body = it.body.replace("==", "**")) })
         val byTitle = old.tasks.associateBy { it.title }
         demoTasks().forEach { t ->
             val m = byTitle.getValue(t.title)

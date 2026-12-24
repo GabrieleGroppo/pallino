@@ -1,5 +1,7 @@
 package me.pallino.data
 
+import me.pallino.data.spaces.withDistinctPalettes
+import me.pallino.logic.focusContextOf
 import me.pallino.logic.rank
 import me.pallino.logic.spaceGuide
 import org.junit.Assert.assertEquals
@@ -9,6 +11,26 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SpaceTest {
+    @Test fun creatingOrEditingASpaceCannotTakeAnotherColour() {
+        val s = demoStore()
+        val taken = s.spaces.first().palette
+        val fourth = s.addSpace("Office", taken)
+        val office = s.spaces.single { it.id == fourth }
+        assertTrue(office.palette != taken)
+        s.updateSpace(fourth, office.copy(palette = taken, name = "Work"))
+        assertEquals(office.copy(name = "Work"), s.spaces.single { it.id == fourth })
+        assertEquals(s.spaces.size, s.spaces.map { it.palette }.distinct().size)
+    }
+
+    @Test fun sharedColoursAreResolvedLocallyAndRemainStableWhenMoved() {
+        val original = List(12) { Space("Space $it", if (it == 2) 5 else 1) }
+        val visible = original.withDistinctPalettes()
+        assertEquals(5, visible[2].palette)
+        assertEquals(original.size, visible.map { it.palette }.toSet().size)
+        assertEquals(visible.reversed(), original.reversed().withDistinctPalettes())
+        assertEquals(2, original.map { it.palette }.distinct().size)
+    }
+
     @Test
     fun projectsBelongToOneSpace() {
         val s = demoStore()
@@ -70,7 +92,7 @@ class SpaceTest {
     }
 
     private fun rankAllFirstReason(s: DataEditor, taskId: TaskId) =
-        me.pallino.logic.rank(s.task(taskId)!!, s.focusContext()).reasons.first { "prompt" in it }
+        me.pallino.logic.rank(s.task(taskId)!!, focusContextOf(s.spaces, s.projects)).reasons.first { "prompt" in it }
 
     @Test
     fun notesTakeTheirProjectFromAmpersand() {
@@ -157,7 +179,7 @@ class SpaceTest {
     @Test
     fun focusRanksWithThePrompt() {
         val s = demoStore()
-        val ctx = s.focusContext()
+        val ctx = focusContextOf(s.spaces, s.projects)
         val slides = s.task(tid(17))!! // "Prepare slides for the reading group"
         val thesis = s.task(tid(7))!! // in the Thesis project
         assertTrue(rank(slides, ctx).score < rank(slides).score)
@@ -166,6 +188,6 @@ class SpaceTest {
         assertEquals("University prompt: thesis first", rank(thesis, ctx).reasons.last())
         // no prompt, no change
         s.updateSpace(sid(0), Spaces[0].copy(prompt = ""))
-        assertEquals(rank(thesis).score, rank(thesis, s.focusContext()).score)
+        assertEquals(rank(thesis).score, rank(thesis, focusContextOf(s.spaces, s.projects)).score)
     }
 }

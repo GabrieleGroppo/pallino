@@ -142,14 +142,12 @@ val NeutralHeader: Header
         strong = Ink.Accent, onStrong = Ink.OnAccent, title = Ink.Text, accent = Ink.Text,
     )
 
-/** Behind a card (a note, a linked note): a neutral chip, light or dark with the theme. */
-val Space.cardBg: Color get() = Ink.Chip
-
-/** The fine edge of a card: a faint handle grey. */
-val Space.cardEdge: Color get() = Ink.Handle.copy(alpha = if (Appearance.dark) 0.35f else 0.55f)
-
-/** Text on [cardBg]. The space's name and dots have the space's colour ([Space.ink]). */
-val Space.onCard: Color get() = Ink.Text
+/** What sits on a page of tasks or days: its text, its chips and buttons, the chosen ones in the theme's accent. */
+val PageHeader: Header
+    get() = Header(
+        bg = Ink.Surface, fg = Ink.Text, fill = Ink.Chip, line = Ink.Outline,
+        strong = Ink.Accent, onStrong = Ink.OnAccent, title = Ink.Text, accent = Ink.Text,
+    )
 
 /** Behind a wide row of a space (Profile, its settings): a neutral chip. */
 val Space.rowBg: Color get() = Ink.Chip

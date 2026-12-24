@@ -48,19 +48,19 @@ class NoteLanguageTest {
 
     @Test
     fun tagsAreStyledInline() {
-        val segs = inlineSegments("Ask **Luca** about #dinner and ==budget==")
+        val segs = inlineSegments("Ask **Luca** about #dinner and `budget`")
         assertEquals(listOf("Ask ", "Luca", " about ", "#dinner", " and ", "budget"), segs.map { it.text })
         assertTrue(segs[3].tag)
         assertTrue(segs[1].bold)
-        assertTrue(segs[5].highlight)
+        assertTrue(segs[5].code)
     }
 
     @Test
-    fun starIsItalicAndUnderscoreUnderlines() {
+    fun aStarAndAnUnderscoreAreItalic() {
         val segs = inlineSegments("A *soft* and _firm_ **bold** word")
         assertEquals(listOf("A ", "soft", " and ", "firm", " ", "bold", " word"), segs.map { it.text })
-        assertTrue(segs[1].italic && !segs[1].underline)
-        assertTrue(segs[3].underline && !segs[3].italic)
+        assertTrue(segs[1].italic && !segs[1].bold)
+        assertTrue(segs[3].italic && !segs[3].bold)
         assertTrue(segs[5].bold)
         // not inside words or numbers
         assertEquals(listOf("snake_case_name and 2*3*4"), inlineSegments("snake_case_name and 2*3*4").map { it.text })
@@ -101,12 +101,12 @@ class ExportTest {
     @Test
     fun markdownIsCleanForOtherApps() {
         val note = me.pallino.data.Note(
-            NoteId("n-2"), sid(0), "Thesis ideas", "- Privacy ==trade-offs==\n- [ ] Ask _Rossi_ about **datasets**, *soon*\nsnake_case stays",
+            NoteId("n-2"), sid(0), "Thesis ideas", "- Privacy trade-offs\n- [ ] Ask _Rossi_ about **datasets**, *soon*\nsnake_case stays",
             tags = listOf("thesis"),
         )
         val md = noteMarkdown(note)
         // the text alone: the note's name is its file's, never a heading over the text
-        assertEquals("- Privacy trade-offs\n- [ ] Ask Rossi about **datasets**, *soon*\nsnake_case stays\n", md)
+        assertEquals("- Privacy trade-offs\n- [ ] Ask _Rossi_ about **datasets**, *soon*\nsnake_case stays\n", md)
         assertFalse("---" in md)
         // read back from its file, it takes the name again
         val back = parseNoteMarkdown(md, "Thesis ideas")

@@ -1,18 +1,9 @@
 package me.pallino.ui.focus
 
-import me.pallino.ui.common.TopOnNewChoice
-import me.pallino.ui.spaces.SpaceRail
-import me.pallino.ui.spaces.SpaceShapes
-import me.pallino.ui.workspace.PathBar
-import me.pallino.ui.workspace.Workspace
-import me.pallino.ui.workspace.WorkspaceSection
-import me.pallino.ui.workspace.crumbs
+import android.text.format.DateFormat
+import androidx.compose.ui.platform.LocalContext
+import me.pallino.ui.pool.clockLabel
 
-import me.pallino.ui.common.rememberCollapsingHeaderState
-import me.pallino.ui.common.HoldPageGestures
-import androidx.compose.ui.input.nestedscroll.nestedScroll
-import java.time.LocalDate
-import java.time.LocalDateTime
 import me.pallino.ui.*
 import me.pallino.ui.theme.*
 import androidx.activity.compose.BackHandler
@@ -21,8 +12,6 @@ import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -38,11 +27,8 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -56,7 +42,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -64,12 +49,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -78,51 +59,28 @@ import androidx.compose.ui.zIndex
 import me.pallino.data.Space
 import me.pallino.data.Task
 import me.pallino.data.TaskId
-import me.pallino.data.tasks.TaskStatus
-import me.pallino.logic.tasks.statusAt
 import me.pallino.logic.deadlineLabel
-import me.pallino.logic.Bucket
 import me.pallino.logic.Ranked
 import me.pallino.logic.rank
-import me.pallino.logic.dateLabel
-import me.pallino.logic.dayLabel
-import me.pallino.logic.deadlinePassed
-import me.pallino.logic.prioLabel
 import me.pallino.logic.prioMarks
-import me.pallino.logic.rankAll
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlin.math.abs
-import kotlin.math.max
 import me.pallino.logic.tasks.durationLabel
 
-/** Focus: open tasks grouped by the AI's sense of importance, plus a swipe review of today's tasks. */
+/** Focus: the tasks that can't wait, plus a swipe review of today's. */
 @Composable
 fun FocusRoute(
     viewModel: FocusViewModel,
-    onNav: (NavTab) -> Unit,
     onOpenTask: (TaskId) -> Unit = {},
     startReview: Boolean = false,
     onReviewStarted: () -> Unit = {},
-    workspace: Workspace,
+    /** Leaves Focus, which is a mode of the tasks and not a page of its own. */
+    onExit: () -> Unit,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    FocusScreen(state, viewModel, onNav, onOpenTask, startReview, onReviewStarted, workspace)
-}
-
-@Composable
-fun FocusScreen(
-    state: FocusUiState,
-    viewModel: FocusViewModel,
-    onNav: (NavTab) -> Unit,
-    onOpenTask: (TaskId) -> Unit = {},
-    startReview: Boolean = false,
-    onReviewStarted: () -> Unit = {},
-    /** The path bar at the top; Focus has no +, Add is on Tasks and Notes. */
-    workspace: Workspace,
-) {
     var reviewing by remember { mutableStateOf(false) }
     // the evening summary opens the review straight away
     LaunchedEffect(startReview) {
@@ -132,153 +90,9 @@ fun FocusScreen(
         }
     }
     BackHandler(enabled = reviewing) { reviewing = false }
-    // the review's cards are swiped every way
-    HoldPageGestures(reviewing)
     if (state.isLoading) return
-    if (reviewing) {
-        ReviewDeck(state, viewModel, onExit = { reviewing = false })
-    } else {
-        FocusList(state, viewModel::onAction, onReview = { reviewing = true }, onNav = onNav, onOpenTask = onOpenTask, workspace = workspace)
-    }
-}
-
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun FocusList(
-    state: FocusUiState, onAction: (FocusAction) -> Unit, onReview: () -> Unit, onNav: (NavTab) -> Unit, onOpenTask: (TaskId) -> Unit,
-    workspace: Workspace,
-) {
-    val selectedSpace = state.space
-    val ranked = state.ranked
-    val today = state.todayQueue.size
-
-    val h = WorkspaceInk.header
-    val scroll = rememberScrollState()
-    val again = rememberCoroutineScope()
-    TopOnNewChoice(Triple(selectedSpace?.id, state.project?.id, state.inbox)) { scroll.scrollTo(0) }
-    // The space and project stay above Pallino as the ranking scrolls.
-    val collapsing = rememberCollapsingHeaderState()
-    Box(Modifier.fillMaxSize()) {
-    Column(Modifier.fillMaxSize().background(WorkspaceInk.Page).nestedScroll(collapsing.connection)) {
-        // where it is, staying as the ranking scrolls
-        PathBar(workspace, crumbs(WorkspaceSection.Focus, selectedSpace, state.project, state.inbox))
-        Column(
-            Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(18.dp),
-        ) {
-            // Pallino, and beside it why it feels so with Review today (Tinder style) under: it stays as the ranking scrolls
-            PallinoCard(state.pallino, h, forToday = today, onReview = onReview)
-        }
-        Box(Modifier.fillMaxWidth().height(1.dp).background(WorkspaceInk.Line))
-
-        Column(
-            Modifier
-                .weight(1f)
-                .fillMaxWidth()
-                .verticalScroll(scroll)
-                .padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 16.dp),
-        ) {
-            if (ranked.isEmpty()) {
-                Text(
-                    "All done. Nothing needs you right now.",
-                    color = Ink.Muted, fontSize = 16.sp, textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 64.dp, horizontal = 24.dp),
-                )
-            }
-            var n = 0
-            Bucket.entries.forEach { b ->
-                val items = ranked.filter { it.bucket == b }
-                if (items.isNotEmpty()) {
-                    Row(Modifier.padding(start = 12.dp, end = 12.dp, top = 20.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text("${b.title} · ${items.size}", color = Ink.Text, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                        Spacer(Modifier.size(8.dp))
-                        Text(b.hint, color = Ink.Muted, fontSize = 13.sp)
-                    }
-                    items.forEach { r ->
-                        n++
-                        FocusRow(
-                            n, r.task, state.spaceOf(r.task.space), state.context.now,
-                            onOpen = { onOpenTask(r.task.id) },
-                        ) { onAction(FocusAction.Toggled(r.task.id)) }
-                    }
-                }
-            }
-            Text(
-                "The ranking weighs priority, due dates, deadlines, who the task is assigned to and each space's prompt (Spaces → its settings).",
-                color = Ink.Faint, fontSize = 12.sp, lineHeight = 17.sp,
-                modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 24.dp),
-            )
-        }
-
-        Box(Modifier.fillMaxWidth().height(1.dp).background(WorkspaceInk.Line))
-        BottomNav(
-            preferences = state.navigation,
-            selected = NavTab.Focus,
-            activeBg = selectedSpace?.container ?: Ink.NeutralContainer,
-            activeFg = selectedSpace?.ink ?: Ink.Text,
-            onSelect = onNav,
-            modifier = Modifier.fillMaxWidth(),
-            onAgain = { again.launch { scroll.animateScrollTo(0) } },
-        )
-    }
-    if (state.spaceDots) SpaceRail(state.spaces, selectedSpace?.id, { onAction(FocusAction.SpacePicked(it)) }, Modifier.align(Alignment.CenterEnd))
-    }
-}
-
-/**
- * A task of the ranking, in two lines: its title, and in icons its space, its priority and the day that counts most, in
- * red when it has gone. The rest of why it is there is on its page.
- */
-@Composable
-internal fun FocusRow(n: Int, t: Task, c: Space, now: LocalDateTime, onOpen: () -> Unit, onToggle: () -> Unit) {
-    val inProgress = t.statusAt(now) == TaskStatus.InProgress
-    Row(verticalAlignment = Alignment.Top) {
-        Text(
-            "$n", color = Ink.Faint, fontSize = 13.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.End,
-            modifier = Modifier.padding(top = 14.dp).size(width = 20.dp, height = 20.dp),
-        )
-        Box(
-            Modifier
-                .padding(top = 2.dp)
-                .size(44.dp)
-                .clip(CircleShape)
-                .clickable(role = Role.Checkbox, onClick = onToggle)
-                .semantics { contentDescription = (if (inProgress) "In progress. Complete: " else "Complete: ") + t.title },
-            contentAlignment = Alignment.Center,
-        ) {
-            Box(Modifier.size(24.dp).background(c.container, CircleShape).border(2.dp, c.main, CircleShape), contentAlignment = Alignment.Center) {
-                if (inProgress) Icon(AppIcons.HalfDisk, null, tint = c.main, modifier = Modifier.size(24.dp))
-            }
-        }
-        Column(
-            Modifier.weight(1f).clickable(onClickLabel = "Open task", onClick = onOpen).padding(top = 11.dp, end = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(5.dp),
-        ) {
-            Text(t.title, color = Ink.Text, fontSize = 16.sp, lineHeight = 22.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                Icon(SpaceShapes.of(c.palette).fill, c.name, tint = c.main, modifier = Modifier.size(15.dp))
-                if (t.prio in 1..3) {
-                    Icon(AppIcons.FlagFilled, null, tint = Ink.Muted, modifier = Modifier.padding(start = 7.dp).size(13.dp))
-                    Text(prioMarks(t.prio), color = Ink.Muted, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.semantics { contentDescription = prioLabel(t.prio) })
-                }
-                // the deadline, else the day it is for
-                val day = t.deadline ?: t.day
-                if (day != null) {
-                    val late = if (t.deadline != null) t.deadlinePassed(now) else day.isBefore(now.toLocalDate())
-                    val time = if (t.deadline != null) t.deadlineTime else t.time
-                    val tint = if (late) Ink.Danger else Ink.Muted
-                    Icon(if (t.deadline != null) AppIcons.Deadline else AppIcons.CalSmall, if (t.deadline != null) "Deadline" else null, tint = tint, modifier = Modifier.padding(start = 7.dp).size(14.dp))
-                    Text(
-                        // today its time says more than the date
-                        if (late) dateLabel(day) else if (day == now.toLocalDate() && time.isNotEmpty()) time else dayLabel(day, now.toLocalDate()),
-                        color = tint, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1,
-                    )
-                }
-            }
-            Box(Modifier.padding(top = 5.dp).fillMaxWidth().height(1.dp).background(Ink.Line))
-        }
-    }
+    if (reviewing) ReviewDeck(state, viewModel, onExit = { reviewing = false })
+    else FocusMode(state, viewModel::onAction, onReview = { reviewing = true }, onOpenTask, onExit)
 }
 
 // ---------------------------------------------------------------- swipe review
@@ -481,9 +295,10 @@ private fun TaskCard(t: Task, c: Space, r: Ranked, position: Int, total: Int, pl
             Text(t.title, color = h.fg, fontSize = 30.sp, lineHeight = 36.sp, fontWeight = FontWeight.Medium, letterSpacing = (-0.3).sp)
             if (t.desc.isNotEmpty()) Text(t.desc, color = h.fg.copy(alpha = 0.9f), fontSize = 16.sp, lineHeight = 22.sp)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                if (t.time.isNotEmpty()) CardMeta(AppIcons.Clock, t.time, h)
+                val hours24 = DateFormat.is24HourFormat(LocalContext.current)
+                if (t.time.isNotEmpty()) CardMeta(AppIcons.Clock, clockLabel(t.time, hours24), h)
                 t.duration?.let { CardMeta(AppIcons.Hourglass, durationLabel(it), h) }
-                deadlineLabel(t)?.let { CardMeta(AppIcons.Deadline, "Deadline $it", h) }
+                deadlineLabel(t.copy(deadlineTime = clockLabel(t.deadlineTime, hours24)))?.let { CardMeta(AppIcons.Deadline, "Deadline $it", h) }
                 if (t.prio < 4) CardMeta(AppIcons.FlagFilled, prioMarks(t.prio), h)
                 t.tags.forEach { Text("#$it", color = h.fg, fontSize = 14.sp) }
             }

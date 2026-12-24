@@ -16,8 +16,8 @@ import androidx.compose.ui.platform.PlatformTextInputInterceptor
 import androidx.compose.ui.platform.PlatformTextInputMethodRequest
 
 /**
- * The text fields of [content] with a keyboard that leaves what is written as it is while [plain] says so: code, a
- * formula, a diagram. No corrections, suggestions or grammar checks, no capital letter by itself. When [plain] changes
+ * The text fields of [content] with a keyboard that leaves what is written as it is while [plain] says so: code. No
+ * corrections, suggestions or grammar checks, no capital letter by itself. When [plain] changes
  * with a field being written in, the keyboard is asked again, so that it changes at once.
  */
 @OptIn(ExperimentalComposeUiApi::class)

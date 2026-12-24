@@ -16,7 +16,7 @@ class SpeechLanguagesTest {
             listOf(SpeechChoice("en-US", true), SpeechChoice("en-US", false), SpeechChoice("it-IT", false)),
             c,
         )
-        assertEquals(listOf("en", "it"), speechLanguages(c))
+        assertEquals(listOf("en", "it"), c.map { it.language }.distinct())
     }
 
     @Test
@@ -42,7 +42,7 @@ class SpeechLanguagesTest {
         // known lists without Italian: Italian is still tried, as a guess, after English
         val c = speechChoices(listOf(enIT, itIT), offline = listOf("en-US"))
         assertEquals("en-US", c.first().tag)
-        assertEquals(listOf("en", "it"), speechLanguages(c))
+        assertEquals(listOf("en", "it"), c.map { it.language }.distinct())
     }
 
     @Test

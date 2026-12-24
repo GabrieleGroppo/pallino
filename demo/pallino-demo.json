@@ -565,7 +565,7 @@
       "id": "6f1c2b9e-3a4d-4e1f-9b7a-1d2c3e4f5a01",
       "space": "5e0a1c2d-0000-4000-8000-000000000001",
       "title": "Thesis ideas",
-      "body": "- Federated learning on edge devices\n- Privacy budget ==trade-offs==\n- [ ] Ask Prof. Rossi about datasets",
+      "body": "- Federated learning on edge devices\n- Privacy budget **trade-offs**\n- [ ] Ask Prof. Rossi about datasets",
       "pinned": true,
       "tags": [
         "thesis",
@@ -592,7 +592,7 @@
       "id": "6f1c2b9e-3a4d-4e1f-9b7a-1d2c3e4f5a03",
       "space": "5e0a1c2d-0000-4000-8000-000000000002",
       "title": "Passport renewal",
-      "body": "Book the slot online. Bring ==two photos== and the old passport.",
+      "body": "Book the slot online. Bring **two photos** and the old passport.",
       "pinned": false,
       "tags": [],
       "projectId": "0b6e3d52-8c1f-4a7e-a2d9-5f4c3b2a1e03",

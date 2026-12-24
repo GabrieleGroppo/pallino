@@ -10,7 +10,6 @@ import me.pallino.data.Reminder
 import me.pallino.data.SpaceId
 import me.pallino.data.settings.DayParts
 import me.pallino.logic.TaskMark
-import me.pallino.logic.dateWordFor
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import java.time.LocalDate
@@ -53,13 +52,13 @@ class AddContractTest {
         assertEquals(listOf(Reminder.Before(30), Reminder.At(LocalDateTime.of(2028, 12, 31, 17, 0))), task.reminders)
         assertEquals("domani", text.substring(read.marks.single { it.first == TaskMark.Day }.second))
         assertEquals("#docs", text.substring(read.marks.single { it.first == TaskMark.Tag }.second))
-        assertEquals("Sun 31 Dec 2028", TaskParse("Pagare 31/12/2028", now = now).dateVal)
+        assertEquals(LocalDate.of(2028, 12, 31), TaskParse("Pagare 31/12/2028", now = now).toTask(SpaceId("test")).day)
     }
 
-    @Test fun datePickerRoundTripsPastAndDistantDates() {
+    @Test fun aWrittenDateIsReadAsTheTasksDayAndDeadline() {
         val today = LocalDate.of(2026, 12, 17)
         for (day in listOf(today.minusDays(2), today.plusDays(2), LocalDate.of(2028, 12, 31))) {
-            val word = dateWordFor(day, today)
+            val word = "${day.dayOfMonth}/${day.monthValue}/${day.year}"
             val read = TaskParse("Test $word by $word", now = today.atStartOfDay())
             val task = read.toTask(SpaceId("test"))
             assertEquals(day, task.day)

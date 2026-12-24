@@ -8,8 +8,6 @@ import me.pallino.data.FakeTaskRepository
 import me.pallino.data.FakeTodayRepository
 import me.pallino.data.FakeTrashRepository
 import me.pallino.data.ME
-import me.pallino.data.Project
-import me.pallino.data.ProjectId
 import me.pallino.data.Space
 import me.pallino.data.SpaceId
 import me.pallino.data.Task
@@ -18,7 +16,6 @@ import me.pallino.data.sharing.SpaceMember
 import me.pallino.data.sharing.SpaceRole
 import me.pallino.data.sharing.SpaceSharing
 import me.pallino.data.tid
-import me.pallino.logic.NO_PROJECT
 import me.pallino.logic.tasks.ObserveOthersTasks
 import me.pallino.logic.focus.Mood
 import me.pallino.ui.common.Celebrations
@@ -69,57 +66,15 @@ class FocusViewModelTest {
 
     private val celebrations = Celebrations(Clock.fixed(day.atTime(12, 0).toInstant(ZoneOffset.UTC), ZoneOffset.UTC))
 
-    /** A Focus that follows the folders' choice ([inFolders]), as before it was free. */
-    private fun TestScope.model(inFolders: Boolean = true): FocusViewModel {
+    private fun TestScope.model(): FocusViewModel {
         val model = FocusViewModel(
-            tasks, spaces, projects, settings, FakeTodayRepository(day), FakeTrashRepository(), Messages(backgroundScope),
-            ObserveOthersTasks(spaces, sharing, settings), celebrations, inFolders,
+            tasks, spaces, projects, FakeTodayRepository(day), FakeTrashRepository(), Messages(backgroundScope),
+            ObserveOthersTasks(spaces, sharing, settings), celebrations,
         )
         models.put("focus", model)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { model.uiState.collect {} }
         runCurrent()
         return model
-    }
-
-    @Test fun aFreeFocusRanksEverySpaceWhateverTheFoldersShow() = runTest {
-        settings.showInOverviews(home, NO_PROJECT)
-        settings.tasksPreferences.value = settings.tasksPreferences.value.copy(spaceDots = true)
-        with(model(inFolders = false).uiState.value) {
-            assertNull(space)
-            assertEquals(false, inbox)
-            assertEquals(false, spaceDots)
-            assertEquals(setOf(home, club), ranked.map { it.task.space }.toSet())
-        }
-    }
-
-    @Test fun rankingReviewAndMoodFollowTheProjectInboxAndWholeSpace() = runTest {
-        val project = Project(ProjectId("repairs"), home, "Repairs")
-        projects.projects.value = listOf(project)
-        tasks.tasks.value += Task(tid(6), home, "Fix tap", day = day.minusDays(1), projectId = project.id)
-        val model = model()
-        settings.showInOverviews(home, project.id.value)
-        runCurrent()
-        with(model.uiState.value) {
-            assertEquals(project, this.project)
-            assertEquals(listOf(tid(6)), ranked.map { it.task.id })
-            assertEquals(ranked, todayQueue)
-            assertEquals(1, pallino.overdue)
-        }
-        settings.showInOverviews(home, NO_PROJECT)
-        runCurrent()
-        with(model.uiState.value) {
-            assertEquals(true, inbox)
-            assertEquals(setOf(tid(1), tid(3)), ranked.map { it.task.id }.toSet())
-            assertEquals(ranked, todayQueue)
-            assertEquals(0, pallino.overdue)
-        }
-        settings.showInOverviews(home, null)
-        runCurrent()
-        assertEquals(3, model.uiState.value.ranked.size)
-        settings.showInOverviews(club, project.id.value)
-        runCurrent()
-        assertNull(model.uiState.value.project)
-        assertEquals(listOf(tid(5)), model.uiState.value.ranked.map { it.task.id })
     }
 
     @Test fun tasksOfOthersAreLeftOutAndTheOwnerCanHaveThemBack() = runTest {
