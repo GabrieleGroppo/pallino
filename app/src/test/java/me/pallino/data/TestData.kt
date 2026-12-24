@@ -31,11 +31,5 @@ class TestData(context: Context = ApplicationProvider.getApplicationContext()) {
 /** [TestData] with the demo's spaces, projects, places, tasks and notes. */
 fun demoData(): TestData = TestData().also { demoStore(RoomPersistence(it.database)) }
 
-/**
- * The bar with Tasks first, so that the app opens on Tasks: for the tests of the whole app written when it always did
- * (it opens on the first tab of the bar, Home unless it was moved).
- */
-val TASKS_FIRST = NavigationPreferences(listOf(NavDestination.Tasks, NavDestination.Focus, NavDestination.Timeline, NavDestination.Notes))
-
 /** The app's own database, once the app has opened it, as [TestData.store] reads it: what the app's repositories see. */
 val PallinoApp.store: DataEditor get() = runBlocking { awaitOpen() }.let { editor(RoomPersistence(database)) }

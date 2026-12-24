@@ -3,7 +3,6 @@ package me.pallino.data.notes
 import me.pallino.data.FakeNoteRepository
 import me.pallino.data.Note
 import me.pallino.data.NoteId
-import me.pallino.data.NoteType
 import me.pallino.data.TestData
 import me.pallino.data.sid
 import me.pallino.logic.notes.heavyMath
@@ -52,13 +51,6 @@ abstract class NoteRepositoryContract {
         val note = notes.add(Note(NoteId(""), sid(0), "Gone", "Soon"))
         notes.delete(note.id)
         assertNull(notes.observeNote(note.id).first())
-    }
-
-    @Test fun theTemplatesComeWhole() = runBlocking {
-        val notes = repository()
-        notes.add(Note(NoteId(""), sid(0), "Plain", "Not one"))
-        val template = notes.add(Note(NoteId(""), sid(0), "Weekly", "## Done\n\n## Next", type = NoteType.Template))
-        assertEquals(listOf(template.id to "## Done\n\n## Next"), notes.observeTemplates().first().map { it.id to it.body })
     }
 }
 

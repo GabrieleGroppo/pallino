@@ -2,7 +2,6 @@ package me.pallino.logic.tasks
 
 import me.pallino.data.sid
 import me.pallino.logic.TaskParse
-import me.pallino.logic.reminderTokenAtCursor
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -39,21 +38,12 @@ class DurationsTest {
         assertEquals(60L, minutes("~1h 3 apples"))
     }
 
-    @Test fun typedOnItsOwnAndWrittenBack() {
-        assertEquals(Duration.ofMinutes(90), parseDuration("1h30"))
-        assertEquals(Duration.ofMinutes(45), parseDuration(" 45m "))
-        assertNull(parseDuration("45"))
-        assertEquals(Duration.ofMinutes(45), parseDuration("45", bareMinutes = true))
-        assertNull(parseDuration("0", bareMinutes = true))
+    @Test fun writtenBackAsATokenOrInWords() {
         assertEquals(listOf("15m", "1h", "1h30", "24h"), listOf(15L, 60L, 90L, 1440L).map { durationToken(Duration.ofMinutes(it)) })
         assertEquals(listOf("15 min", "1 h", "1 h 30 min"), listOf(15L, 60L, 90L).map { durationLabel(Duration.ofMinutes(it)) })
     }
 
-    @Test fun theBarOffersTheUsualOnesAfterATilde() {
-        assertEquals("", durationTokenAtCursor("Read ~", 6))
-        assertEquals("1", durationTokenAtCursor("Read ~1", 7))
-        assertNull(durationTokenAtCursor("Read a~1", 8))
-        assertNull(durationTokenAtCursor("Read ~1h now", 12))
+    @Test fun theUsualOnesAreOfferedAfterATilde() {
         assertEquals(listOf(15L, 30L, 60L, 120L), durationSuggestions("").map { it.toMinutes() })
         assertEquals(listOf(15L), durationSuggestions("1").map { it.toMinutes() }.filter { it < 60 })
         assertEquals(listOf(60L), durationSuggestions("1h").map { it.toMinutes() })
@@ -77,7 +67,6 @@ class DurationsTest {
         assertEquals("Studiare", q.toTask(sid(0)).title)
         assertEquals("Leggere ~30 pagine", TaskParse("Leggere ~30 pagine", now = now).toTask(sid(0)).title)
         assertNull(TaskParse("Leggere ~30 pagine", now = now).duration)
-        assertEquals(";30m", ";" + reminderTokenAtCursor("Studiare ;30m", 13))
     }
 
     @Test fun theDurationCanBeReplaced() {

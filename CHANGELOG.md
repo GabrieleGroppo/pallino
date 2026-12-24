@@ -71,8 +71,7 @@ Tests, docs, refactors and CI get no line.
   looks for words in all their text, with the same space and project as the tasks.
 - Tasks, Timeline and Notes each have their icon at the top, and while you swipe the three of them show for a moment over
   the line, with the one you are on.
-- Today opens the note of the day, as a page of a diary. The notes can be narrowed to the diary, to those with something to
-  do, or to a project.
+- The notes can be narrowed to a project, from the top of their page.
 - A note can be in more than one project: tap them at its top.
 - Order the lists, in a note's menu, has each of its lists to be dragged in order, ticked, and cleared of its ticks.
 - Your initials open your tasks in numbers, how much is done in each space, and the way to spaces, people, Profile,

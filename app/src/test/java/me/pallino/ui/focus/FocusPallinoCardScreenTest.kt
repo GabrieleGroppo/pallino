@@ -9,8 +9,6 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performTouchInput
-import androidx.compose.ui.test.swipeUp
 import me.pallino.data.Task
 import me.pallino.data.TestData
 import me.pallino.data.inDays
@@ -42,36 +40,17 @@ class FocusPallinoCardScreenTest {
     }
 
     @Test fun underPallinoReviewTodaySaysHowManyAndStartsTheReview() {
-        rule.setContent { FocusScreen(week(), Toaster(), onNav = {}) }
+        rule.setContent { FocusScreen(week(), Toaster()) }
         rule.onNodeWithText("A deadline is close").assertExists()
         rule.onAllNodesWithText("Send the slides", substring = true).assertCountEquals(1) // in the list only, not on the card
         shot("focus")
-        // Pallino and Review today stay as the ranking scrolls
-        // on a task well inside the list: the last one is at its bottom edge, by the bar
-        rule.onNodeWithText("Call the bank").performTouchInput { swipeUp() }
-        rule.onNodeWithText("A deadline is close").assertIsDisplayed()
-        rule.onNodeWithText("Ranked by importance", substring = true).assertDoesNotExist()
-        shot("focus-scrolled")
         rule.onNodeWithText("Review today").assertIsDisplayed().performClick()
         rule.onNodeWithText("1 of 3").assertExists()
     }
 
-    @Test fun focusIsFreeOfTheProjectTasksAndNotesShow() {
-        val data = week()
-        val project = data.store.addProject(sid(0), "Conference")
-        data.store.addTask(Task(tid(0), sid(0), "Reserve hall", day = inDays(0), projectId = project.id))
-        data.store.showInOverviews(sid(0), project.id.value)
-        rule.setContent { FocusScreen(data, Toaster(), onNav = {}) }
-        // for now Focus ranks every task, whatever folder is open in Tasks and Notes
-        rule.onAllNodesWithText("Conference").assertCountEquals(0)
-        rule.onNodeWithText("Reserve hall").assertExists()
-        rule.onNodeWithText("Call the bank").assertExists()
-        shot("focus-free")
-    }
-
     @Test fun withNothingForTodayThereIsNoReviewButton() {
         val data = TestData().apply { store.addTask(Task(tid(0), sid(0), "Book the dentist", day = inDays(3))) }
-        rule.setContent { FocusScreen(data, Toaster(), onNav = {}) }
+        rule.setContent { FocusScreen(data, Toaster()) }
         rule.onNodeWithText("All calm").assertExists()
         rule.onAllNodesWithText("Review today").assertCountEquals(0)
         shot("focus-nothing-today")

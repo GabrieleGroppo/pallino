@@ -55,7 +55,6 @@ interface DataDao {
     @Query("DELETE FROM note_bodies WHERE note_id IN (:noteIds)") fun deleteNoteBodies(noteIds: List<String>)
     @Query("SELECT * FROM note_tags WHERE note_id IN (:noteIds) ORDER BY note_id, position") fun noteTags(noteIds: List<String>): List<NoteTagEntity>
     @Query("SELECT id FROM notes WHERE preview_version < :version LIMIT :limit") fun notesToDerive(version: Int, limit: Int): List<String>
-    @Query("SELECT * FROM notes WHERE type = 'template' ORDER BY position") fun templates(): List<NoteEntity>
     @Query("SELECT * FROM projects WHERE id = :id") fun project(id: String): ProjectEntity?
     @Query(
         """UPDATE notes SET preview = :preview, preview_version = :version, todo_total = :todoTotal, todo_done = :todoDone,

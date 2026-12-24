@@ -7,7 +7,6 @@ import me.pallino.ui.pool.TopButton
 import me.pallino.ui.pool.clockLabel
 import me.pallino.ui.projects.ProjectIcons
 import me.pallino.ui.theme.*
-import me.pallino.ui.common.HoldPageGestures
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -62,8 +61,6 @@ import androidx.compose.ui.unit.sp
 import me.pallino.data.ME
 import me.pallino.data.Space
 import me.pallino.data.Task
-import me.pallino.data.MAX_TAGS
-import me.pallino.data.capTags
 import me.pallino.data.Project
 import me.pallino.data.Recurrence
 import me.pallino.data.RepeatUnit
@@ -87,11 +84,6 @@ import me.pallino.ui.Pill
 import me.pallino.ui.LocalToday
 import me.pallino.ui.DayPickerDialog
 import me.pallino.ui.AppIcons
-import me.pallino.ui.pool.notesAndTags
-
-// compiled once, not at every call
-private val TAG_WORD = Regex("[\\p{L}\\p{N}_-]+")
-
 
 /**
  * Full-screen form to change every field of a task; nothing is saved until "Save". With [now], an open task's status can
@@ -119,8 +111,6 @@ fun TaskEditor(
     var prio by remember { mutableIntStateOf(task.prio) }
     var started by remember { mutableStateOf(task.started) }
     var who by remember { mutableStateOf(task.who) }
-    var tags by remember { mutableStateOf(task.tags.joinToString(" ") { "#$it" }) }
-    val tagList = remember(tags) { TAG_WORD.findAll(tags).map { it.value }.distinctBy { it.lowercase() }.toList() }
     var location by remember { mutableStateOf(task.location) }
     var reminders by remember { mutableStateOf(task.reminders) }
     var recurrence by remember { mutableStateOf(task.recurrence) }
@@ -146,7 +136,6 @@ fun TaskEditor(
                 prio = prio,
                 started = started,
                 who = who,
-                tags = capTags(tagList),
                 location = location.trim(),
                 reminders = reminders,
                 recurrence = recurrence?.let { it.copy(
@@ -165,8 +154,6 @@ fun TaskEditor(
     fun hour(time: String) = clockLabel(time, hours24)
 
     BackHandler(onBack = onCancel)
-    // nothing is saved until Save
-    HoldPageGestures()
     Column(
         Modifier
             .fillMaxSize()
@@ -348,13 +335,6 @@ fun TaskEditor(
                 }
             }
 
-            // more than three: only the first ones are kept
-            val tooManyTags = tagList.size > MAX_TAGS
-            if (notesAndTags) OutlinedTextField(
-                value = tags, onValueChange = { tags = it }, label = { Text("Tags") }, placeholder = { Text("#exam #thesis") },
-                colors = fieldColors, modifier = Modifier.fillMaxWidth(), singleLine = true, isError = tooManyTags,
-                supportingText = if (tooManyTags) ({ Text("$MAX_TAGS tags at most: the first ones are kept") }) else null,
-            )
             OutlinedTextField(
                 value = location, onValueChange = { location = it }, label = { Text("Location") },
                 colors = fieldColors, modifier = Modifier.fillMaxWidth(), singleLine = true,

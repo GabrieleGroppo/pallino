@@ -7,7 +7,7 @@ import java.time.LocalDate
 data class Reworded(val range: IntRange, val short: String)
 
 /**
- * The ways people write a day or an hour that Add's reading doesn't know ("5 gennaio", "January 5th", "il 3 marzo 2027",
+ * The ways people write a day or an hour that the shared reading doesn't know ("5 gennaio", "January 5th", "il 3 marzo 2027",
  * "at 18"), written as it does ("5/1", "3/3/2027", "18:00"). The reading is shared with the web, so it stays as it is.
  * What is written instead is never longer, and spaces fill the rest: every letter after it keeps its place.
  */

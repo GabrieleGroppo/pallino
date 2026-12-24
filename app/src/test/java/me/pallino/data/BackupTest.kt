@@ -49,7 +49,7 @@ class BackupTest {
         val store = editor(db())
         assertFalse(store.hasUser)
         assertFalse(store.hasOwnData)
-        store.completeOnboarding(" Ada ", "Lovelace")
+        store.isUsedBy(" Ada ", "Lovelace")
         assertTrue(store.hasUser)
         assertTrue(store.tasks.isEmpty())
         // no sample data: only Personal, no projects
@@ -66,20 +66,14 @@ class BackupTest {
     @Test
     fun eraseDeletesEverythingAndForgetsTheUser() {
         val store = demoStore(db())
-        store.completeOnboarding("Ada", "")
-        store.showAddTiles = false
-        store.keyboardOnAdd = false
-        store.pullForPath = false
-        store.showShortcutTiles = false
-        store.quickToggleOrder = me.pallino.data.settings.QuickToggleOrder(listOf(me.pallino.data.settings.QuickToggle.Repeat))
+        store.isUsedBy("Ada", "")
+        store.autoBackup = false
+        store.speechLanguage = "it"
         store.eraseAll()
         assertFalse(store.hasUser)
         assertTrue(store.tasks.isEmpty() && store.notes.isEmpty())
-        assertTrue(store.showAddTiles) // the preferences back to their defaults
-        assertTrue(store.keyboardOnAdd)
-        assertTrue(store.pullForPath)
-        assertTrue(store.showShortcutTiles)
-        assertEquals(me.pallino.data.settings.QuickToggleOrder(), store.quickToggleOrder)
+        assertTrue(store.autoBackup) // the preferences back to their defaults
+        assertEquals("", store.speechLanguage)
         assertEquals(listOf("Personal"), Spaces.map { it.name })
         assertTrue(store.projects.isEmpty())
         val again = editor(db())
@@ -90,9 +84,8 @@ class BackupTest {
     @Test
     fun backupRoundTripsTasksNotesAndPreferences() {
         val a = demoStore(db())
-        a.completeOnboarding("Ada", "Lovelace")
-        a.showKeyboardBar = false
-        a.pullForPath = false
+        a.isUsedBy("Ada", "Lovelace")
+        a.autoBackup = false
         val work = a.addSpace("Work", 5)
         a.updateSpace(work, spaceFor(work).copy(prompt = "Clients first"))
         val clients = a.addProject(work, "Clients")
@@ -105,7 +98,7 @@ class BackupTest {
         val b = Backup.read(text)
         a.replaceAll(b.tasks, b.notes, b.settings, b.spaces, b.projects, b.places)
         assertEquals("Lovelace", a.lastName)
-        assertFalse(a.showKeyboardBar)
+        assertFalse(a.autoBackup)
         val reopened = editor(db())
         assertEquals(demoTasks().size + 1, reopened.tasks.size)
         assertEquals(sub.parentId, reopened.task(sub.id)?.parentId)
@@ -114,14 +107,33 @@ class BackupTest {
         assertEquals(NoteType.Note, reopened.note(list.id)!!.type)
         assertEquals(NoteType.Note, reopened.note(NOTE_THESIS)!!.type)
         assertEquals(a.tasks.map { it.noteId }, reopened.tasks.map { it.noteId })
-        assertFalse(reopened.showKeyboardBar)
-        assertFalse(reopened.pullForPath)
+        assertFalse(reopened.autoBackup)
         assertEquals("Clients first", spaceFor(work).prompt)
         assertEquals(clients, reopened.project(clients.id))
         assertEquals(demoPlaces(), reopened.places) // the known locations of earlier versions: only carried
         assertEquals(PROJECT_EXAMS, reopened.task(tid(4))!!.projectId)
         assertEquals(null, reopened.task(tid(8))!!.day) // a task with no date
         assertEquals(PROJECT_THESIS, reopened.note(NOTE_THESIS)!!.projectId)
+    }
+
+    /** What the pages before 0.31 kept (the bar, Home, Add's tiles, the folder shown, Tidy) is in every backup made then. */
+    @Test
+    fun aBackupWithThePreferencesOfThePagesThatAreGoneIsReadWithoutThem() {
+        val a = demoStore(db())
+        a.isUsedBy("Ada", "Lovelace")
+        val b = Backup.read(Backup.write(a))
+        val then = b.settings!! - "aiMode" + mapOf(
+            "keyboardBar" to "false", "taskTiles" to "false", "shortcutTiles" to "false", "quickToggleOrder" to "Repeat", "notesLayout" to "grid",
+            "homeSections" to "Today", "navigationOrder" to "Notes,Focus", "sharedSpaceNavigation" to "true", "tasksSpace" to sid(2).value, "tasksPrio" to "1",
+            "notesTag" to "shopping", "recentSearches" to "[\"rent\"]", "timelineShowAll" to "true", "tidyAiWins" to "true", "tidyOnSave" to "true",
+        )
+        a.eraseAll()
+        a.replaceAll(b.tasks, b.notes, then, b.spaces, b.projects, b.places)
+        val reopened = editor(db())
+        assertEquals("Lovelace", reopened.lastName)
+        assertEquals(demoTasks().size to demoNotes().size, reopened.tasks.size to reopened.notes.size)
+        // Tidy on every task meant AI was on
+        assertEquals(me.pallino.data.ai.AiMode.read(null, then["extractionMode"], then["aiCloudSteps"], tidyOnSave = true), reopened.aiMode)
     }
 
     /** Each task as "space · title < parent · note · project", to compare stores whatever their ids. */
@@ -135,7 +147,7 @@ class BackupTest {
         val theirs = shapes(demo)
         val text = Backup.write(demo, withSettings = false)
         val phone = editor(db())
-        phone.completeOnboarding("Ada", "")
+        phone.isUsedBy("Ada", "")
         phone.updateSpace(sid(0), Spaces[0].copy(prompt = "Me first"))
         val work = phone.addSpace("Work", 5)
         val mine = phone.addNote(Note(NoteId(""), sid(0), "Mine", "keep me"))
@@ -161,7 +173,7 @@ class BackupTest {
     fun aNoteChangedSinceComesInAsACopy() {
         val text = Backup.write(demoStore(), withSettings = false)
         val phone = editor(db())
-        phone.completeOnboarding("Ada", "")
+        phone.isUsedBy("Ada", "")
         phone.importBackup(Backup.read(text))
         val thesis = phone.note(NOTE_THESIS)!!
         phone.updateNote(thesis.copy(body = "Rewritten"))
@@ -177,8 +189,8 @@ class BackupTest {
     @Test
     fun anEmptyPhoneTakesTheBackupAsItIs() {
         val a = demoStore(db())
-        a.completeOnboarding("Ada", "Lovelace")
-        a.showKeyboardBar = false
+        a.isUsedBy("Ada", "Lovelace")
+        a.autoBackup = false
         val text = Backup.write(a)
         a.eraseAll()
 
@@ -186,7 +198,7 @@ class BackupTest {
         // the spaces in their order, not after Personal; with no user yet, the preferences too
         assertEquals(demoSpaces().map { it.name }, Spaces.map { it.name })
         assertEquals("Lovelace", a.lastName)
-        assertFalse(a.showKeyboardBar)
+        assertFalse(a.autoBackup)
     }
 
     @Test

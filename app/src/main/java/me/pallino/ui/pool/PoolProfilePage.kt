@@ -42,21 +42,30 @@ import me.pallino.ui.theme.Brand
 import me.pallino.ui.theme.Ink
 import me.pallino.ui.theme.container
 import me.pallino.ui.theme.main
-import me.pallino.ui.workspace.PathTarget
-import me.pallino.ui.workspace.PlaceTile
+import me.pallino.ui.spaces.SpacesColour
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Icon
+import androidx.compose.ui.graphics.vector.ImageVector
 
-/** What there is to set up, and which Pallino this is. */
-@Composable
-private fun places() = listOf(
-    Triple("Spaces and people", "Who you share with", PathTarget.Spaces),
-    Triple("Profile and settings", "Account, backup, looks", PathTarget.Profile),
-    Triple("Connections", "API keys for other programs", PathTarget.Connections),
-    Triple("About", "Version ${appVersion()}", PathTarget.About),
-)
+/** Where the user's page leads: what there is to set up, and which Pallino this is. */
+enum class UserPlace(internal val label: String, internal val icon: ImageVector, internal val colour: Color) {
+    Spaces("Spaces and people", AppIcons.Layers, SpacesColour),
+    Profile("Profile and settings", AppIcons.Person, Color(0xFF6C7683)),
+    Connections("Connections", AppIcons.Plug, Color(0xFF5F7B3C)),
+    About("About", AppIcons.Info, Color(0xFF3B8A9C));
+
+    internal val what: String
+        @Composable get() = when (this) {
+            Spaces -> "Who you share with"
+            Profile -> "Account, backup, looks"
+            Connections -> "API keys for other programs"
+            About -> "Version ${appVersion()}"
+        }
+}
 
 /** The user's page, which opens from their picture: the tasks in numbers, and what there is to set up. */
 @Composable
-internal fun PoolProfilePage(state: PoolUiState, onGo: (PathTarget) -> Unit, onClose: () -> Unit) {
+internal fun PoolProfilePage(state: PoolUiState, onGo: (UserPlace) -> Unit, onClose: () -> Unit) {
     Column(
         Modifier.fillMaxSize().background(Ink.Surface).statusBarsPadding().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -70,15 +79,17 @@ internal fun PoolProfilePage(state: PoolUiState, onGo: (PathTarget) -> Unit, onC
         // one space says no more than the numbers do
         if (state.stats.spaces.size > 1) Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { state.stats.spaces.forEach { Share(it) } }
         Column {
-            places().forEach { (name, what, target) ->
+            UserPlace.entries.forEach { place ->
                 Row(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable(role = Role.Button) { onGo(target) }.heightIn(min = 64.dp).padding(horizontal = 4.dp, vertical = 8.dp),
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable(role = Role.Button) { onGo(place) }.heightIn(min = 64.dp).padding(horizontal = 4.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
-                    PlaceTile(target, 38.dp)
+                    Box(Modifier.size(38.dp).background(place.colour, RoundedCornerShape(11.4.dp)), contentAlignment = Alignment.Center) {
+                        Icon(place.icon, null, tint = Color.White, modifier = Modifier.size(23.5.dp))
+                    }
                     Column(Modifier.weight(1f)) {
-                        Text(name, color = Ink.Text, fontSize = 17.sp, fontWeight = FontWeight.Medium)
-                        Text(what, color = Ink.Muted, fontSize = 14.sp)
+                        Text(place.label, color = Ink.Text, fontSize = 17.sp, fontWeight = FontWeight.Medium)
+                        Text(place.what, color = Ink.Muted, fontSize = 14.sp)
                     }
                 }
             }

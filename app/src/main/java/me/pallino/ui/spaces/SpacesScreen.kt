@@ -30,38 +30,37 @@ import me.pallino.data.SpaceId
 import me.pallino.ui.AppIcons
 import me.pallino.ui.common.DragHandle
 import me.pallino.ui.common.ReorderableColumn
-import me.pallino.ui.menu.MenuSpace
+import me.pallino.ui.pool.PageTitle
 import me.pallino.ui.theme.Ink
-import me.pallino.ui.theme.WorkspaceInk
 import me.pallino.ui.theme.main
-import me.pallino.ui.workspace.Crumb
-import me.pallino.ui.workspace.CrumbKind
-import me.pallino.ui.workspace.FolderGlyph
-import me.pallino.ui.workspace.PathBar
-import me.pallino.ui.workspace.PathTarget
-import me.pallino.ui.workspace.Workspace
-import me.pallino.ui.pool.notesAndTags
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.material3.Icon
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+
+/** The green of the spaces, as on the user's page. */
+internal val SpacesColour = Color(0xFF438776)
 
 /** The room between two spaces of the list. */
 private val Gap = 10.dp
 
 /**
- * Spaces, ~/spaces in the path: every space with what it holds. A tap opens its page (its people, its colour and prompt);
- * the handle at the right drags it to another place ([onMove], the order of the folders and of the dots on Add), as do the
- * Move up and Move down actions of a screen reader.
+ * Every space with what it holds. A tap opens its page (its people, its colour and prompt); the handle at the right drags
+ * it to another place ([onMove], the order they have everywhere), as do the Move up and Move down actions of a screen reader.
  */
 @Composable
 fun SpacesScreen(
-    workspace: Workspace,
+    spaces: List<SpaceSummary>,
+    onBack: () -> Unit,
     onMove: (from: Int, to: Int) -> Unit,
     onOpenSettings: (SpaceId) -> Unit,
     onNewSpace: () -> Unit,
 ) {
-    val spaces = workspace.folders.spaces
     val byId = spaces.associateBy { it.space.id }
 
-    Column(Modifier.fillMaxSize().background(WorkspaceInk.Page)) {
-        PathBar(workspace, listOf(Crumb("spaces", PathTarget.Spaces, CrumbKind.Section)))
+    Column(Modifier.fillMaxSize().background(Ink.Surface)) {
+        PageTitle("Spaces", onBack, Modifier.statusBarsPadding())
         Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(top = 16.dp, bottom = 24.dp)) {
             Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(Gap)) {
                 ReorderableColumn(spaces.map { it.space.id }, onMove, gap = Gap) { id, modifier, handle ->
@@ -83,30 +82,28 @@ private fun NewSpaceRow(onClick: () -> Unit) {
         Modifier
             .fillMaxWidth()
             .clip(shape)
-            .border(1.dp, WorkspaceInk.Line, shape)
+            .border(1.dp, Ink.Line, shape)
             .clickable(role = Role.Button, onClick = onClick)
             .heightIn(min = 64.dp)
             .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        FolderGlyph(WorkspaceInk.SpacesFolder, AppIcons.Plus)
+        Glyph(SpacesColour, AppIcons.Plus)
         Text("New space", color = Ink.Text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
     }
 }
 
 /** A space of the list: its shape, name and what it holds, and the handle to drag it by. */
 @Composable
-private fun SpaceRow(s: MenuSpace, modifier: Modifier, onOpen: () -> Unit, handle: Modifier) {
+private fun SpaceRow(s: SpaceSummary, modifier: Modifier, onOpen: () -> Unit, handle: Modifier) {
     val shape = RoundedCornerShape(12.dp)
-    val tasks = s.count.tasks
-    val notes = s.count.notes
     Row(
         modifier
             .fillMaxWidth()
             .clip(shape)
-            .background(lerp(WorkspaceInk.Page, s.space.main, 0.06f))
-            .border(1.dp, lerp(WorkspaceInk.Line, s.space.main, 0.18f), shape),
+            .background(lerp(Ink.Surface, s.space.main, 0.06f))
+            .border(1.dp, lerp(Ink.Line, s.space.main, 0.18f), shape),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Row(
@@ -118,16 +115,21 @@ private fun SpaceRow(s: MenuSpace, modifier: Modifier, onOpen: () -> Unit, handl
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            FolderGlyph(s.space.main, SpaceShapes.of(s.space.palette).fill)
+            Glyph(s.space.main, SpaceShapes.of(s.space.palette).fill)
             Column(Modifier.weight(1f)) {
                 Text(s.space.name, color = Ink.Text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(
-                    "$tasks open ${if (tasks == 1) "task" else "tasks"}" + (if (notesAndTags) " · $notes ${if (notes == 1) "note" else "notes"}" else "") +
-                        if (s.projects.isNotEmpty()) " · ${s.projects.size} proj." else "",
+                    "${s.openTasks} open ${if (s.openTasks == 1) "task" else "tasks"}" + if (s.projects > 0) " · ${s.projects} proj." else "",
                     color = Ink.Muted, fontSize = 12.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
             }
         }
         DragHandle(s.space.name, handle)
     }
+}
+
+/** What is at the start of a row: the shape of a space, or the plus of the one that isn't there yet. */
+@Composable
+private fun Glyph(color: Color, icon: ImageVector) = Box(Modifier.size(34.dp), contentAlignment = Alignment.Center) {
+    Icon(icon, null, tint = color, modifier = Modifier.size(27.dp))
 }

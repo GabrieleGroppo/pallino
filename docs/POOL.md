@@ -59,8 +59,7 @@ le note) sulla stessa riga in basso. Viene dai punti 1, 2, 3, 6 e 7 di *Finding 
   cerca soltanto, nel testo intero delle note; lo spazio e il progetto scelti sono gli stessi. Il + ne apre una vuota a
   tutto schermo, e se resta vuota non si tiene. Quello che si cerca si cerca anche fra le task (e al contrario): un bottone
   porta all'altra pagina. Ciò che porta a una nota ha gli angoli squadrati.
-  In alto *Today* apre la nota del giorno (si chiama con la sua data, `2026-12-23`, ed è una sola), poi i filtri: *To do*,
-  *Diary*, un progetto.
+  In alto ci sono i progetti, per vedere solo le note di uno, e il bottone dei filtri.
 - **Archivio e modelli, per ora, non ci sono**: niente pagine, e niente *Archive* nel menu di una nota. Le note già
   archiviate e i modelli già salvati restano come sono (telefono, backup, sync): non stanno fra le altre note, ma cercando
   le loro parole si trovano, dopo le altre, e una nota archiviata ha *Take out of the archive* nel suo menu.
@@ -102,12 +101,11 @@ un'altra (`savedTaskFilters`): le altre versioni le ignorano.
 
 ## Che cosa manca
 
-- Le pagine Home, Tasks, Search e Add ci sono ancora nel codice ma non ci si arriva più (Tasks solo da una nota, per le sue
-  task): da togliere.
 - `#` sul web e nel parser condiviso; le guide dentro l'app dicono ancora `&progetto`.
 - Sul web le note hanno ancora tabelle, formule e diagrammi: qui il loro testo resta com'è scritto.
-- L'archivio e i modelli, tolti per ora: la loro pagina (`NotesScreen` con `NotesMode`) c'è ancora nel codice, ma non ci si
-  arriva più. Rimetterli o togliere anche quella.
+- L'archivio e i modelli: se tornano, le loro pagine sono da rifare. Le note archiviate e i modelli ci sono ancora
+  (`Note.archived`, `NoteType.Template`).
+- Tidy, l'AI che riordina una task: tolto con Add, da rifare per la riga in basso (vedi [BACKLOG.md](BACKLOG.md)).
 - Le statistiche dicono quello che c'è adesso. Per "fatte questa settimana" una task dovrebbe salvare quando è stata
   fatta: è un campo nuovo, anche per il sync.
 - I webhook, accanto alle chiavi API in *Connections*: prima servono sul server.
@@ -120,4 +118,5 @@ pagina dietro le iniziali (`PoolProfilePage`), quello che la Timeline riceve dal
 note a destra (`PoolNotesPage`, con il suo `PoolNotesViewModel`), le icone delle pagine (`PageMarks`) e la testa delle
 altre (`PageTitle`). `ui/notes/NotePage.kt`: una nota. `ui/focus/FocusMode.kt`: Focus. `ui/App.kt` apre il pool per primo.
 
-`LocalPoolLine` dice alle altre pagine che il pool c'è: lì hanno il nome al posto del percorso e non parlano di note né di tag.
+Le pagine di prima (Home, Tasks, Search, Add, l'elenco delle note a schede) non sono più nel codice: sono nella storia di
+git, fino alla 0.30. Restano `logic/pool/LeftOnAdd.kt` e `data/capture/`, che fanno una nota della bozza lasciata su Add.

@@ -115,8 +115,7 @@ ideas still to decide. All of them are for the web too.
 6. **Add notices the same task** (idea). A title that an open task of the space already has offers *Add to that one* or
    *A new one*; it never merges by itself, and a task is still its id.
 7. **Add suggests the project** (idea), from the tasks written before, without AI: one tap accepts it. Never by itself
-   into a shared space. Tidy can do that today: it is given every space (`logic/tasks/TidyTask.kt`), so with *Tidy as
-   tasks are saved* on and AI winning, a private task can end up where others see it. To fix first, on its own.
+   into a shared space.
 
 ## Product, order to choose
 
@@ -207,11 +206,11 @@ ideas still to decide. All of them are for the web too.
   the local `AiProvider`/LiteRT-LM implementation exists, and Gemini 3.5 Flash-Lite or Mistral Small 4 with the user's key: compare
   the two on the same notes. Gemini Nano
   (AICore) remains future work; a choice of cloud model (3.8 Flash) if Flash-Lite falls short.
-- Tidy, next: a real handling of disagreements between the AI and the rules, field by field (today one of the two
-  readings wins whole: the AI's first on the card of Add, a tap from the rules'; Profile's for those saved), and the ones of the tasks tidied as they are saved, kept to
-  be looked at later instead of being decided by Profile alone. An audio straight into a task, read by the AI.
-  Tidy on Pallino on the web. Its quality on the phone's small models, measured on a corpus as Extract's, now with
-  the spaces in the input too (their prompts make it longer). The space prompts for Extract and Focus as well.
+- Tidy, to be made again for the line at the bottom: it went with Add in 0.31 (the last code is in 0.30.0:
+  `logic/tasks/TidyTask.kt`, `data/ai/TaskTidyProtocol.kt`; the comparison of the two readings is still in `:core`,
+  `logic/tidy`, for the web). What it left open: disagreements between the AI and the rules field by field, instead of
+  one reading winning whole; a private task must never move by itself into a shared space; its quality on the phone's
+  small models, measured on a corpus as Extract's; an audio straight into a task. The space prompts for Extract and Focus as well.
 - Real voice input: Whisper on the phone for dictation and meetings.
 
 ## Data

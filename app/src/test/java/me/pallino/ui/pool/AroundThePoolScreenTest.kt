@@ -203,18 +203,14 @@ class AroundThePoolScreenTest {
         shows("Profile and settings")
     }
 
-    @Test fun theNoteOfTheDayIsATapAwayAndIsThereAgain() = withTheDemo { app ->
+    @Test fun overTheNotesThereAreOnlyTheirProjectsAndTheFilters() = withTheDemo { app ->
         rule.goFromPool("Notes")
-        rule.onNodeWithContentDescription("Today’s note").performClick()
-        rule.waitUntil(10_000) { rule.notePageShown() }
-        rule.onNodeWithContentDescription("Note").performTextInput("A quiet day.")
-        app.shot("22-day")
-        app.onActivity { it.onBackPressedDispatcher.onBackPressed() }
-        rule.waitUntil(10_000) { rule.onAllNodesWithText("A quiet day.").fetchSemanticsNodes().isNotEmpty() }
-        rule.onPage("Notes")
-        rule.onNodeWithContentDescription("Today’s note").performClick()
-        rule.waitUntil(10_000) { rule.notePageShown() }
-        rule.onNodeWithText("A quiet day.").assertIsDisplayed()
+        rule.waitUntil(10_000) { rule.onAllNodesWithContentDescription("Only #", substring = true).fetchSemanticsNodes().isNotEmpty() }
+        app.shot("22-notes-chips")
+        listOf("Today’s note", "Diary", "To do").forEach { word ->
+            rule.onAllNodesWithContentDescription(word).assertCountEquals(0)
+            rule.onAllNodes(hasTextExactly(word) and hasClickAction()).assertCountEquals(0)
+        }
     }
 
     @Test fun theNoteKeepsItsTextAsTasksAreMadeCheckedAndDetached() = withTheDemo { scenario ->

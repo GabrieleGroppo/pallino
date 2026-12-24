@@ -88,7 +88,7 @@ import me.pallino.ui.WritingGutter
 import me.pallino.ui.reachIntoMargin
 
 /**
- * The text of a note being written, the one editor of the app: on a note's page and on Add, for a note and for a task.
+ * The text of a note being written, on its page.
  * One page that scrolls, the whole height for writing: the field is as tall as its text, and a tap anywhere under it
  * writes at the end. Writing stays comfortable ([comfortableScroll]): the line with the cursor is kept in the upper part of the
  * room left, clear of the keyboard and of what floats at the bottom ([floatingTop], in the window), as the text or the

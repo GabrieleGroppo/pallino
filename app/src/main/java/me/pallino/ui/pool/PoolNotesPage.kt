@@ -23,7 +23,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -34,7 +33,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import kotlinx.coroutines.launch
 import me.pallino.data.NoteId
 import me.pallino.data.Space
 import me.pallino.logic.NoteFilters
@@ -49,20 +47,17 @@ import me.pallino.ui.theme.ink
 /** The notes at the right of the tasks, of the space and project chosen in the [pool], and what its line looks for in them. */
 @Composable
 internal fun PoolNotesRoute(viewModel: PoolNotesViewModel, state: PoolNotesUiState, pool: PoolUiState, list: LazyListState, onUser: () -> Unit, onOpen: (NoteId) -> Unit, onTasks: () -> Unit, onAction: (PoolAction) -> Unit) {
-    val scope = rememberCoroutineScope()
-    if (!state.isLoading && !pool.isLoading) PoolNotesPage(state, pool, list, onUser, onOpen, onTasks, onAction, viewModel::onAction) {
-        scope.launch { viewModel.dayNote()?.let(onOpen) }
-    }
+    if (!state.isLoading && !pool.isLoading) PoolNotesPage(state, pool, list, onUser, onOpen, onTasks, onAction, viewModel::onAction)
 }
 
 @Composable
-private fun PoolNotesPage(state: PoolNotesUiState, pool: PoolUiState, list: LazyListState, onUser: () -> Unit, onOpen: (NoteId) -> Unit, onTasks: () -> Unit, onAction: (PoolAction) -> Unit, onNotes: (PoolNotesAction) -> Unit, onDay: () -> Unit) {
+private fun PoolNotesPage(state: PoolNotesUiState, pool: PoolUiState, list: LazyListState, onUser: () -> Unit, onOpen: (NoteId) -> Unit, onTasks: () -> Unit, onAction: (PoolAction) -> Unit, onNotes: (PoolNotesAction) -> Unit) {
     val row: @Composable (PoolNoteUi) -> Unit = { n -> pool.spaces.firstOrNull { it.id == n.space }?.let { PoolNoteRow(n, it, state.words, named = pool.tag == null || state.found != null) { onOpen(n.id) } } }
     state.found?.let { return FoundNotes(it, state, pool.reading?.finding?.takeIf { f -> f.kind != PoolFinding.Kind.Near }?.tasks.orEmpty().size, onTasks, row) }
     val tint = pool.space?.bg ?: Ink.Surface
     LazyColumn(Modifier.fillMaxSize().background(tint).statusBarsPadding().background(Ink.Surface), list, contentPadding = PaddingValues(bottom = 72.dp)) {
         item("top") { Top(PoolPages.NOTES, pool, whereOne(pool), notesSaid(state.count), Modifier.background(tint), onUser) }
-        item("filters") { NoteChips(state, pool, Modifier.background(tint), onAction, onNotes, onDay) }
+        item("filters") { NoteChips(state, pool, Modifier.background(tint), onAction, onNotes) }
         if (state.count == 0 && state.filters.any) item("none") { NothingFiltered("No note is like that here.") { onNotes(PoolNotesAction.FiltersPut(NoteFilters())) } }
         else if (state.count == 0) item("none") { Quiet("Nothing here yet. + starts a note.") }
         state.sections.forEach { s ->
@@ -72,19 +67,12 @@ private fun PoolNotesPage(state: PoolNotesUiState, pool: PoolUiState, list: Lazy
     }
 }
 
-/** The note of today to write in, as a page of a diary; then what the notes can be narrowed to: what is to do, the diary, a project. */
+/** What the notes can be narrowed to: a project, and the filters at the end. */
 @Composable
-private fun NoteChips(state: PoolNotesUiState, pool: PoolUiState, modifier: Modifier, onAction: (PoolAction) -> Unit, onNotes: (PoolNotesAction) -> Unit, onDay: () -> Unit) {
+private fun NoteChips(state: PoolNotesUiState, pool: PoolUiState, modifier: Modifier, onAction: (PoolAction) -> Unit, onNotes: (PoolNotesAction) -> Unit) {
     var filtering by rememberSaveable { mutableStateOf(false) }
     ChipsRow(modifier, filtered = state.filters.any, onFilters = { filtering = true }) {
-        item("today") {
-            Chip("Today", onDay, background = Ink.Accent, ink = Ink.OnAccent, said = "Today’s note", shape = NoteShape) { Icon(AppIcons.Edit, null, tint = Ink.OnAccent, modifier = Modifier.size(16.dp)) }
-        }
         pool.tag?.let { t -> item("tag") { TagChip(t, pool, onAction, counted = false) } }
-        items(state.kinds, key = { it.name }) { f ->
-            val on = f == state.filter
-            Chip(f.label, { onNotes(PoolNotesAction.Filtered(f)) }, background = if (on) Ink.Accent else Ink.Chip, ink = if (on) Ink.OnAccent else Ink.Text, chosen = on)
-        }
         if (pool.tag == null) items(pool.tags.filter { t -> t.projects.any { it.id in state.projects } }, key = { "#" + it.key }) { t ->
             Chip("#" + t.slug, { onAction(PoolAction.Went(pool.place.copy(tag = t.key))) }, said = "Only #${t.slug}")
         }

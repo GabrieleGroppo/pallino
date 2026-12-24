@@ -2,7 +2,6 @@ package me.pallino.ui.profile
 
 import me.pallino.data.settings.AppTheme
 import me.pallino.ui.appVersion
-import me.pallino.ui.pool.LocalPoolLine
 import me.pallino.ui.common.rememberCollapsingHeaderState
 import me.pallino.ui.common.collapsible
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -109,7 +108,6 @@ import kotlinx.coroutines.launch
 import me.pallino.logic.NoteFormat
 import me.pallino.logic.notesZip
 import java.time.LocalDate
-import me.pallino.ui.pool.notesAndTags
 
 /** The profile: name, a few numbers, the settings and the data on this phone. */
 @Composable
@@ -138,7 +136,6 @@ fun ProfileScreen(
     var confirmErase by remember { mutableStateOf(false) }
     var showTrash by remember { mutableStateOf(false) }
     var showAutoBackups by remember { mutableStateOf(false) }
-    var showNavigation by remember { mutableStateOf(false) }
     var exportNotes by remember { mutableStateOf(false) }
     var signingIn by remember { mutableStateOf(false) }
     var deletingCloudAccount by remember { mutableStateOf(false) }
@@ -300,36 +297,14 @@ fun ProfileScreen(
                 listOf(ThemeMode.System to "System", ThemeMode.Light to "Light", ThemeMode.Dark to "Dark"),
                 settings.theme,
             ) { change { s -> s.copy(theme = it) } }
-            if (notesAndTags) NoteFontCard(settings) { change { s -> s.copy(noteFont = it) } }
 
             Spacer(Modifier.height(8.dp))
-            // the pool has no bar to arrange, and no path to pull down
-            if (LocalPoolLine.current == null) {
-                Section("Navigation")
-                ActionRow(AppIcons.Sliders, "Navigation bar", "Choose up to 5 places, and their order") { showNavigation = true }
-                SettingSwitch(
-                    "Pull down for the path",
-                    "A pull down at the top of a page opens the path, to go to another folder. Off, only a tap on the path does.",
-                    settings.pullForPath,
-                ) { change { s -> s.copy(pullForPath = it) } }
-
-                Spacer(Modifier.height(8.dp))
-            }
-            // the pool's line has the keyboard when it is touched, and nothing tidies what is written on it
-            val add = LocalPoolLine.current == null
-            Section(if (add) "Add" else "Times of the day")
-            if (add) SettingSwitch(
-                "Keyboard on Add",
-                "Add opens ready to write a task, with the keyboard up: from the +, and from the New task shortcut and widget.",
-                settings.keyboardOnAdd,
-            ) { change { s -> s.copy(keyboardOnAdd = it) } }
-            // Quick toggles and their order are put away for now, with the tiles they were made for: Add keeps what
-            // was set (QuickTogglesSheet, QuickToggleOrderSheet bring them back)
+            Section("Times of the day")
             DayPartsCard(settings.dayParts) { change { s -> s.copy(dayParts = it) } }
 
             Spacer(Modifier.height(8.dp))
             Section("AI")
-            // one choice for all that AI does: the tasks in a note, Tidy on Add, the text of a photo
+            // one choice for all that AI does: the tasks in a note, the text of a photo
             OptionsCard(
                 "AI",
                 when (settings.aiMode) {
@@ -353,18 +328,6 @@ fun ProfileScreen(
                     onRemove = { viewModel.onAction(ProfileAction.RemoveModel(it)) },
                 )
             }
-            // Tidy on Add's bar is always there where AI is; this tidies every task as it is saved
-            if (add && settings.aiMode != AiMode.Off) SettingSwitch(
-                "Tidy as tasks are saved",
-                "AI tidies each task written on Add once it is saved: “devo ritirare il pane domani alle 7” becomes “Ritira il pane”, tomorrow at 7. What you wrote stays on its page; Undo on the toast puts it back.",
-                settings.tidyOnSave, icon = AppIcons.Sparkle,
-            ) { change { s -> s.copy(tidyOnSave = it) } }
-            // only for the tasks tidied as they are saved: Tidy on Add shows the AI's reading first, the rules' a tap away
-            if (add && settings.aiMode != AiMode.Off && settings.tidyOnSave) OptionsCard(
-                "When AI and rules disagree",
-                "The reading a task gets as it is saved. With Rules it stays as you wrote it.",
-                listOf(false to "Rules", true to "AI"), settings.tidyAiWins,
-            ) { change { s -> s.copy(tidyAiWins = it) } }
 
             Spacer(Modifier.height(8.dp))
             Section("Pallino Cloud")
@@ -404,9 +367,6 @@ fun ProfileScreen(
 
             Spacer(Modifier.height(8.dp))
             Section("Data")
-            if (notesAndTags) ActionRow(AppIcons.Export, "Export all notes", "A .zip with one file per note: Markdown for other apps, or Pallino to keep everything") {
-                exportNotes = true
-            }
             ActionRow(AppIcons.Export, "Export backup", "One .json file with every task, note and preference") {
                 scope.launch {
                     val file = viewModel.backupFile()
@@ -434,20 +394,10 @@ fun ProfileScreen(
             }
 
             Spacer(Modifier.height(8.dp))
-            // where the pool is, what there is of notes besides their page
-            if (!notesAndTags) {
-                Section("Notes")
-                NoteFontCard(settings) { change { s -> s.copy(noteFont = it) } }
-                ActionRow(AppIcons.Export, "Export all notes", "A .zip with one file per note: Markdown for other apps, or Pallino to keep everything") { exportNotes = true }
-                Spacer(Modifier.height(8.dp))
-            }
-            // the test tube marks the whole section as experiments, not each card
-            if (add) Section("Labs", icon = AppIcons.TestTube)
-            if (add) SettingSwitch(
-                "Space dots (experimental)",
-                "The dots of Add on Tasks, Notes, Focus and Timeline too, at the right edge: a tap or a slide shows another space on every tab. All spaces is in the menu.",
-                settings.spaceDots,
-            ) { change { s -> s.copy(spaceDots = it) } }
+            Section("Notes")
+            NoteFontCard(settings) { change { s -> s.copy(noteFont = it) } }
+            ActionRow(AppIcons.Export, "Export all notes", "A .zip with one file per note: Markdown for other apps, or Pallino to keep everything") { exportNotes = true }
+            Spacer(Modifier.height(8.dp))
             Text(
                 "Pallino $version\nEverything is saved on this phone. With Pallino Cloud on, your profile is kept in your account too.",
                 color = Ink.Faint, fontSize = 12.sp, lineHeight = 17.sp, textAlign = TextAlign.Center,
@@ -480,10 +430,6 @@ fun ProfileScreen(
             onDelete = viewModel::deleteCloudAccount, onDone = { deletingCloudAccount = false },
         )
     }
-
-    if (showNavigation) NavigationSettingsSheet(
-        preferences = settings.navigation, onChange = { n -> change { s -> s.copy(navigation = n) } }, onDismiss = { showNavigation = false },
-    )
 
     if (exportNotes) {
         fun export(format: NoteFormat) {

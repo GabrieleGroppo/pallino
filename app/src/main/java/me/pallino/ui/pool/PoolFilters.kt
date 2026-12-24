@@ -59,7 +59,6 @@ import me.pallino.logic.NoteFilters
 import me.pallino.logic.TaskFilters
 import me.pallino.logic.prioLabel
 import me.pallino.ui.AppIcons
-import me.pallino.ui.notes.suggestedName
 import me.pallino.ui.theme.Ink
 
 /** What opens the filters, always at the right of the chips over a list: full while some are on. */
@@ -122,6 +121,11 @@ private fun whoName(who: String) = when (who) {
     "" -> "Nobody"
     else -> who
 }
+
+/** What a filter could be called, from what it lets through: "#shopping · With unchecked items". */
+internal fun NoteFilters.suggestedName(): String = listOfNotNull(
+    tag?.let { if (it == NO_TAG) "No tags" else "#$it" }, content.label.takeIf { content != NoteContent.Any },
+).joinToString(" · ")
 
 /** What a filter could be called, from what it lets through: "Overdue · !!! Urgent". */
 internal fun TaskFilters.suggestedName(): String = listOfNotNull(

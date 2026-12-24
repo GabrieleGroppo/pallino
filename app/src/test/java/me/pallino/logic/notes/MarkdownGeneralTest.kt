@@ -1,6 +1,5 @@
 package me.pallino.logic.notes
 
-import me.pallino.logic.NoteStats
 import me.pallino.logic.noteProjectToken
 import me.pallino.logic.noteTags
 import me.pallino.logic.noteTitleFrom
@@ -228,7 +227,6 @@ class MarkdownGeneralTest {
         assertEquals(listOf(BlockKind.H1), kinds("  # Title"))
         assertEquals("Title", parseBlocks("   ## Title").single().text)
         assertEquals(listOf(BlockKind.Paragraph), kinds("    # Four spaces"))
-        assertEquals(true, NoteStats("  # Title").hasHeading)
         assertEquals(emptyList<String>(), noteTags("  # Title"))
     }
 

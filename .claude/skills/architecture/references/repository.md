@@ -76,12 +76,16 @@ performs several writes in a row to keep relations consistent.
 `logic/<domain>/<Verb><Noun>.kt`, when logic combines several repositories or is shared by several ViewModels:
 
 ```kotlin
-class ObserveSearchData(
-    private val tasks: TaskRepository, private val notes: NoteRepository,
-    private val spaces: SpaceRepository, private val settings: SettingsRepository,
+class ObserveOthersTasks(
+    private val spaces: SpaceRepository,
+    private val sharing: SharingRepository?,
+    private val settings: SettingsRepository,
 ) {
-    operator fun invoke(): Flow<SearchData> =
-        combine(tasks.observeTasks(), notes.observeNotes(), spaces.observeSpaces(), settings.observeSearch(), ::SearchData)
+    operator fun invoke(): Flow<OthersTasks> =
+        combine(memberOf(), settings.observeSettings().map { it.othersTasks }.distinctUntilChanged(), ::OthersTasks)
+
+    // the spaces shared with them, not theirs
+    private fun memberOf(): Flow<Set<SpaceId>> { /* … */ }
 }
 ```
 

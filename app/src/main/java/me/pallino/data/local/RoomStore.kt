@@ -258,21 +258,6 @@ class RoomStore(
         dao.notes(listOf(id.value)).firstOrNull()?.let { rowsOf(dao, it).toModel() }
     }
 
-    /** The templates, whole, again after every change to the notes. */
-    fun observeTemplates(): Flow<List<Note>> = opening { db.invalidationTracker.createFlow("notes", "note_bodies", "note_tags") }
-        .map {
-            db.runInTransaction<List<Note>> {
-                val dao = db.data()
-                val rows = dao.templates()
-                val ids = rows.map { it.id }
-                val tags = ids.chunked(500).flatMap { dao.noteTags(it) }.groupBy { it.noteId }
-                val bodies = ids.chunked(500).flatMap { dao.noteBodies(it) }.associate { it.noteId to it.body }
-                rows.map { NoteRows(it, bodies[it.id].orEmpty(), tags[it.id].orEmpty()).toModel() }
-            }
-        }
-        .flowOn(io)
-        .distinctUntilChanged()
-
     /**
      * Saves a change to one note (its title, text, pin, tags, project) with the rules of [DataEditor.updateNote], reading
      * and writing that note only: one transaction, its row, its tags and what its text gives.

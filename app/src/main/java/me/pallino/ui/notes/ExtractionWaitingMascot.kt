@@ -40,7 +40,7 @@ internal fun ExtractionWaitingMascot(colour: Color, inCloud: Boolean = false) {
     }
 }
 
-/** Pallino with its dots going round, in [colour]: while AI works (Extract, Tidy). Its size is [modifier]'s. */
+/** Pallino with its dots going round, in [colour]: while AI works (Extract). Its size is [modifier]'s. */
 @Composable
 internal fun PallinoThinking(colour: Color, modifier: Modifier = Modifier) {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
