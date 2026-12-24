@@ -39,7 +39,7 @@ internal fun PallinoInfoSheet(counts: DataCounts, onDismiss: () -> Unit) {
             Text("Version ${appVersion()}", color = Ink.Muted)
             Text("Your data on this device", color = Ink.Text, fontSize = 17.sp, fontWeight = FontWeight.Medium)
             Text("Tasks: ${counts.openTasks} open · ${counts.doneTasks} completed", color = Ink.Muted)
-            Text("${counts.notes} notes · ${counts.archived} archived · ${counts.templates} templates", color = Ink.Muted)
+            Text("${counts.notes + counts.archived + counts.templates} notes", color = Ink.Muted)
             Text("${counts.spaces} spaces · ${counts.projects} projects", color = Ink.Muted)
             Pill(onClick = onDismiss, background = Ink.Accent, height = 48.dp, modifier = Modifier.fillMaxWidth()) {
                 Spacer(Modifier.weight(1f))

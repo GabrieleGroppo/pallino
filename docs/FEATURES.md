@@ -472,7 +472,7 @@ scritto a mano prima della 0.31 resta. Un `#tag` nel nome conta come uno nel tes
 **titolo** sopra gli elementi, perché gli elementi da soli non dicono cos'è: si scrive lì, nella sua pagina e su Add,
 con i suoi `#tag`; lasciato vuoto si vede in trasparenza quello preso dagli elementi, che li segue. Le schede, le righe e
 la stampa lo mostrano, il Markdown esportato quando è scritto e non preso dagli elementi. La nota si scrive dove si legge: il lucchetto blocca la scrittura mantenendo la stessa impaginazione e la stessa posizione. In alto si trova il menu ⋯ (*Order the
-lists*, *Find tasks in it*, *Share*, *Print or PDF*, *History*, *Archive*, *Delete*). In alto, accanto alla freccia indietro,
+lists*, *Find tasks in it*, *Share*, *Print or PDF*, *History*, *Delete*). In alto, accanto alla freccia indietro,
 ci sono i progetti in cui sta (fino a quattro): un tocco li apre tutti, per metterla in un altro o toglierla. Sotto il testo non c'è niente: quando non si
 scrive e niente è selezionato la nota ha tutto lo schermo; con la
 tastiera aperta compare la barra della formattazione, con un'immagine selezionata la sua. I tag restano nel testo.
@@ -509,6 +509,9 @@ sono riservati. I template con lo stesso nome appaiono come scelte separate. Per
 modifica usa i commenti Markdown `<!-- istruzioni -->`; i segnaposto come `%luogo%` restano visibili. Un `@date` o
 `@datetime` scritto nel template diventa la data (o data e ora) del momento in cui lo si usa: inserito con `@nome` o
 con la tile *Template* su Add, o con **New note from it** (anche nel titolo); il template li tiene per la volta dopo.
+
+> **Template e archivio per ora non ci sono** (0.31): quello che segue, fino a *Cestino*, descrive com'erano. Quelli già
+> salvati restano, e cercando le loro parole fra le note si trovano: vedi [POOL.md](POOL.md).
 
 **Template per le note**: nel Profilo **Templates** (quando ce n'è almeno uno) apre la raccolta di
 note Markdown riutilizzabili, filtrabile per spazio, progetto e tag. **New template** (il +) crea un modello
@@ -711,7 +714,7 @@ una nota non cambiano.
 **Logo e colore dell'app**: due pallini bianchi semitrasparenti e una pillola bianca su beige (marrone chiaro,
 `#CBAE8B`), come l'icona. In alto a sinistra su Add e in `~/about` il logo è affiancato dalla scritta
 **pallino** in DM Sans, con il punto ingrandito sulla “i”. `~/about` ha anche la versione
-e i conteggi di task, note, template, spazi e progetti. La scritta segue il contrasto della pagina, anche con tema scuro. Il beige
+e i conteggi di task, note (archiviate e template compresi), spazi e progetti. La scritta segue il contrasto della pagina, anche con tema scuro. Il beige
 è anche il colore del benvenuto e della schermata d'avvio. I colori sono in `Brand` (codice) e `@color/brand` (icona).
 
 **Promemoria e notifiche**: una task con giorno e ora avvisa da sola all'ora della task (Profilo → *Reminders*:

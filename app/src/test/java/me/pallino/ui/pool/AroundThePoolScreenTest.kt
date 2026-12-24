@@ -177,16 +177,16 @@ class AroundThePoolScreenTest {
 
     @Test fun theSettingsHaveWhatThereIsOfNotesAndNothingOfPagesNoLongerThere() = withTheDemo { app ->
         rule.goFromPool("Profile and settings")
-        shows("Archived notes")
-        listOf("Open notes", "Navigation bar", "Keyboard on Add", "Labs", "Developers", "API keys").forEach { rule.onAllNodesWithText(it).assertCountEquals(0) }
+        shows("Export all notes")
+        listOf("Archived notes", "Templates", "Open notes", "Navigation bar", "Keyboard on Add", "Labs", "Developers", "API keys").forEach { rule.onAllNodesWithText(it).assertCountEquals(0) }
         app.shot("15-settings")
         rule.onNodeWithText("Ada", substring = true).performClick()
         shows("First name")
         app.shot("15-account")
         rule.onNodeWithContentDescription("Back").performClick()
-        shows("Archived notes")
+        shows("Export all notes")
         rule.waitForIdle()
-        rule.onNodeWithText("Archived notes").performScrollTo()
+        rule.onNodeWithText("Export all notes").performScrollTo()
         app.shot("16-settings-notes")
     }
 

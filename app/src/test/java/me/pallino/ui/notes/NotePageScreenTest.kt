@@ -64,8 +64,8 @@ class NotePageScreenTest {
         rule.onAllNodesWithText("Trip").assertCountEquals(0)
         rule.onNodeWithContentDescription("Projects: none", substring = true).assertIsDisplayed()
         rule.onNodeWithContentDescription("More").performClick()
-        listOf("Order the lists", "Find tasks in it", "Share", "Print or PDF", "Archive", "Delete").forEach { rule.onNodeWithText(it).assertExists() }
-        listOf("Rename", "Undo", "Add a picture", "Merge", "Save as template").forEach { rule.onAllNodesWithText(it, substring = true).assertCountEquals(0) }
+        listOf("Order the lists", "Find tasks in it", "Share", "Print or PDF", "Delete").forEach { rule.onNodeWithText(it).assertExists() }
+        listOf("Rename", "Undo", "Add a picture", "Merge", "Save as template", "rchive").forEach { rule.onAllNodesWithText(it, substring = true).assertCountEquals(0) }
         rule.onAllNodesWithText("allino", substring = true).assertCountEquals(0)
         rule.onNodeWithText("Delete").performClick()
         assertTrue(wentBack)

@@ -76,6 +76,25 @@ class PoolNotesViewModelTest {
         assertEquals(null, state.found)
     }
 
+    @Test fun theArchivedAndTheTemplatesAreFoundByTheirWordsAfterTheOthers() = runTest {
+        s.notes.notes.value += listOf(
+            Note(NoteId("old"), s.home.id, "Boiler", "Kept away.", archived = true, projectId = s.house.id),
+            Note(NoteId("form"), s.uni.id, "Form", "Name of the plumber:", type = NoteType.Template, projectId = s.thesis.id),
+        )
+        open()
+        on(PoolNotesAction.LookedFor(listOf("boiler"), null))
+        assertEquals(listOf("n3", "old"), ids(state.found))
+        // a project alone has the ones its list has
+        on(PoolNotesAction.LookedFor(emptyList(), setOf(s.thesis.id)))
+        assertEquals(listOf("n1", "n2"), ids(state.found))
+        // where one is there is only a template: it doesn't hide the note elsewhere
+        on(PoolNotesAction.Narrowed(s.uni.id, null))
+        on(PoolNotesAction.LookedFor(listOf("plumber"), null))
+        assertEquals(PoolFinding.Kind.Elsewhere to listOf("n3", "form"), state.kind to ids(state.found))
+        on(PoolNotesAction.LookedFor(listOf("name", "plumber"), null))
+        assertEquals(PoolFinding.Kind.Here to listOf("form"), state.kind to ids(state.found))
+    }
+
     @Test fun aNoteIsInEveryProjectItsTagsCallUp() = runTest {
         s.notes.notes.value += Note(NoteId("both"), s.home.id, "Shelves", "For the #books room.", tags = listOf("books"), projectId = s.house.id)
         open()

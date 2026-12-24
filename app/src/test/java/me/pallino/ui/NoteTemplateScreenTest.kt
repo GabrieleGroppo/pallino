@@ -54,29 +54,17 @@ class NoteTemplateScreenTest {
         assertFalse(templates)
     }
 
-    @Test fun aNewTemplateCanBeEditedUsedAndFilledWithoutChangingTheOriginal() {
+    @Test fun aTemplateSavedIsWrittenInAndNoLongerMakesNotes() {
         val data = TestData()
         val template = data.store.addNote(Note(NoteId(""), sid(0), "Meeting", "", type = NoteType.Template))
-        var noteId by mutableStateOf(template.id)
-        rule.setContent {
-            NoteDetailScreen(data, noteId, Toaster(), onBack = {}, initialEditing = true,
-                onUseTemplate = { id -> noteId = data.store.useTemplate(id)!!.id })
-        }
+        rule.setContent { NoteDetailScreen(data, template.id, Toaster(), onBack = {}, initialEditing = true) }
         rule.onNodeWithContentDescription("Note").performTextReplacement(markdown)
         rule.lockNote()
         rule.onNodeWithText("Agenda", substring = true).assertExists()
         rule.onNodeWithContentDescription("More").performClick()
-        rule.onAllNodesWithText("Find tasks in it").assertCountEquals(0)
-        rule.onAllNodesWithText("Archive").assertCountEquals(0)
-        rule.onNodeWithText("New note from it").performClick()
-        rule.onNodeWithContentDescription("Note").performTextReplacement("## Decisions\nThe proposal was approved.")
-        rule.lockNote()
-        rule.onNodeWithText("Decisions", substring = true).assertExists()
+        listOf("Find tasks in it", "Archive", "New note from it").forEach { rule.onAllNodesWithText(it).assertCountEquals(0) }
         assertEquals(markdown, data.store.note(template.id)!!.body)
         assertTrue(data.store.note(template.id)!!.isTemplate)
-        assertFalse(data.store.note(noteId)!!.isTemplate)
-        assertEquals("Meeting", data.store.note(noteId)!!.title)
-        assertEquals(2, data.store.notes.size)
     }
 
     @Test fun deletingATemplateCanBeUndoneAndKeepsNotesCreatedFromIt() {

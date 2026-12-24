@@ -27,7 +27,7 @@ class PallinoInfoScreenTest {
         var closed = false
         rule.setContent { PallinoInfoSheet(DataCounts(openTasks = 1, notes = 2, archived = 1, templates = 3, spaces = 2, projects = 4)) { closed = true } }
         rule.onNodeWithText("Tasks: 1 open · 0 completed").assertExists()
-        rule.onNodeWithText("2 notes · 1 archived · 3 templates").assertExists()
+        rule.onNodeWithText("6 notes").assertExists()
         rule.onNodeWithText("2 spaces · 4 projects").assertExists()
         rule.onNodeWithText("Done").performClick()
         assertTrue(closed)

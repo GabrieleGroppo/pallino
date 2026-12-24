@@ -17,7 +17,6 @@ import me.pallino.data.NOTE_THESIS
 import me.pallino.data.demoStore
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -54,22 +53,6 @@ class ArchiveScreenTest {
         rule.onAllNodesWithContentDescription("Archived").assertCountEquals(1) // the mark on its card
         rule.onNodeWithContentDescription("Close the archive").performClick()
         assertFalse(archive)
-    }
-
-    @Test
-    fun archivingFromTheNotesPageGoesBackWithUndo() {
-        val data = demoData()
-        val toaster = Toaster()
-        var back = 0
-        rule.setContent { NoteDetailScreen(data, NOTE_THESIS, toaster, onBack = { back++ }) }
-        rule.onNodeWithContentDescription("More").performClick()
-        rule.onNodeWithText("Archive").performClick()
-        assertTrue(data.store.note(NOTE_THESIS)!!.archived)
-        assertEquals(1, back)
-        rule.waitForIdle() // the message comes through the app's channel, on the next frame
-        assertEquals("Note archived", toaster.message)
-        toaster.action!!.second() // Undo
-        assertFalse(data.store.note(NOTE_THESIS)!!.archived)
     }
 
     @Test

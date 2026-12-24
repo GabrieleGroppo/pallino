@@ -115,7 +115,7 @@ class FirstTabScreenTest {
             rule.waitForIdle()
             // the settings: to the page under one's picture they were opened from, then to the tasks, and from there it leaves the app
             rule.goFromPool("Profile and settings")
-            rule.waitUntil(10_000) { rule.onAllNodesWithText("Archived notes").fetchSemanticsNodes().isNotEmpty() }
+            rule.waitUntil(10_000) { rule.onAllNodesWithText("Export all notes").fetchSemanticsNodes().isNotEmpty() }
             assertFalse(back(scenario))
             rule.waitUntil(10_000) { rule.onAllNodesWithText("Profile and settings").fetchSemanticsNodes().isNotEmpty() }
             rule.waitForIdle()

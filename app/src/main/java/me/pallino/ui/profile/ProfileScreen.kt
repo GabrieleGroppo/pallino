@@ -114,14 +114,14 @@ import me.pallino.ui.pool.notesAndTags
 /** The profile: name, a few numbers, the settings and the data on this phone. */
 @Composable
 fun ProfileRoute(factory: ViewModelProvider.Factory, toaster: Toaster, onBack: () -> Unit, onOpenAccount: () -> Unit = {},
-    onJoinSpace: () -> Unit = {}, onOpenArchive: () -> Unit = {}, onOpenTemplates: () -> Unit = {}) =
+    onJoinSpace: () -> Unit = {}) =
     // its dialogs (a backup waiting to be confirmed) go when Profile is left
     EntryScope("profile") {
         val viewModel: ProfileViewModel = viewModel(factory = factory)
         val state by viewModel.uiState.collectAsStateWithLifecycle()
         // the page fades in once its data is there, rather than appearing all at once after a blank screen
         AnimatedVisibility(!state.isLoading, enter = fadeIn()) {
-            ProfileScreen(state, viewModel, toaster, onBack, onOpenAccount, onJoinSpace, onOpenArchive, onOpenTemplates)
+            ProfileScreen(state, viewModel, toaster, onBack, onOpenAccount, onJoinSpace)
         }
     }
 
@@ -131,9 +131,6 @@ fun ProfileScreen(
     onOpenAccount: () -> Unit = {},
     /** Joining a shared space with an invitation's link (the root of the UI asks for it). */
     onJoinSpace: () -> Unit = {},
-    /** The notes put away, and the ones other notes start from. */
-    onOpenArchive: () -> Unit = {},
-    onOpenTemplates: () -> Unit = {},
 ) {
     val focus = LocalFocusManager.current
     val settings = state.settings
@@ -440,8 +437,6 @@ fun ProfileScreen(
             // where the pool is, what there is of notes besides their page
             if (!notesAndTags) {
                 Section("Notes")
-                ActionRow(AppIcons.Archive, "Archived notes", if (state.archived == 0) "None" else "${state.archived}, out of the way of the others", onClick = onOpenArchive)
-                if (state.templates > 0) ActionRow(AppIcons.NoteDoc, "Templates", "${state.templates}, to start a note from", onClick = onOpenTemplates)
                 NoteFontCard(settings) { change { s -> s.copy(noteFont = it) } }
                 ActionRow(AppIcons.Export, "Export all notes", "A .zip with one file per note: Markdown for other apps, or Pallino to keep everything") { exportNotes = true }
                 Spacer(Modifier.height(8.dp))

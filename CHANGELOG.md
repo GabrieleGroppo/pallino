@@ -23,8 +23,11 @@ Tests, docs, refactors and CI get no line.
 - Notes are simpler, as CommonMark with to-do boxes. Tables, formulas, Mermaid diagrams, callouts, underline, highlight
   and strikethrough are no longer drawn: what is written stays in the note as it is, and the web still draws it. `_x_` is
   italic, as everywhere else, where it was underline.
-- Gone from a note's menu: Merge, Rename, Save as template, Add to Home and the export of a single note as `.pallino`.
-  Templates saved, and the export of every note and of the backups, stay where they were.
+- Gone from a note's menu: Merge, Rename, Add to Home and the export of a single note as `.pallino`. The export of every
+  note and of the backups stays where it was.
+- The archive and the templates of the notes are gone for now, with their pages, Archive and Save as template. The notes
+  archived and the templates saved stay as they are, on the phone, in the backups and on Pallino Cloud: they are not among
+  the other notes, but looking for their words finds them, and one archived can be taken out from its menu.
 - A note has no more Edit and Preview. The lock prevents typing while keeping the same layout and scroll position.
 - Make task links tasks to the note and leaves the selected lines intact. Existing task blocks still work.
   Copying a block now pastes a plain checklist item.
@@ -36,7 +39,7 @@ Tests, docs, refactors and CI get no line.
   `&thesis`, which still works. It is only for projects: tags are no longer shown nor written. Projects, tags and notes
   saved stay as they are.
 - The app opens on one list with every task, in place of Home, Tasks and Search, and the bottom bar is gone, with the path
-  at the top of the other pages. The archive and the templates are opened from Profile.
+  at the top of the other pages.
 
 ### Added
 

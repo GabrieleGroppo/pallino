@@ -98,8 +98,6 @@ fun NoteRoute(
     initialEditing: Boolean = false,
     /** The note's history on Pallino Cloud, when the server keeps it. */
     history: ViewModelProvider.Factory? = null,
-    /** A note made from the template shown. */
-    onUseTemplate: (NoteId) -> Unit = {},
     /** The task tapped in it, over the note, with what takes it off the note. */
     openedTask: @Composable (takeOff: (Task) -> Unit) -> Unit = {},
 ) = EntryScope("note:${noteId.value}") {
@@ -113,7 +111,7 @@ fun NoteRoute(
     NoteDetailScreen(
         state, viewModel::onAction, toaster, onBack, initialEditing,
         makeTasks = viewModel::makeTasks, addLinkedTask = viewModel::addLinkedTask, addPicture = viewModel::addPicture, readPhoto = viewModel::readPhoto,
-        onHistory = history?.let { { showingHistory = true } }, onUseTemplate = { onUseTemplate(noteId) }, openedTask = openedTask,
+        onHistory = history?.let { { showingHistory = true } }, openedTask = openedTask,
     )
 }
 
@@ -138,7 +136,6 @@ fun NoteDetailScreen(
     readPhoto: suspend (String) -> String? = { null },
     /** The earlier texts Pallino Cloud keeps of the note; null where there are none to ask for. */
     onHistory: (() -> Unit)? = null,
-    onUseTemplate: () -> Unit = {},
     openedTask: @Composable (takeOff: (Task) -> Unit) -> Unit = {},
 ) {
     if (state.isLoading) return
@@ -314,7 +311,6 @@ fun NoteDetailScreen(
 
     /** What the menu has, for the note as it is when it opens. */
     fun menu(): List<NoteMenuItem> = listOfNotNull(
-        NoteMenuItem("New note from it", AppIcons.Plus, run = onUseTemplate).takeIf { note.isTemplate },
         (if (editing) noteLists(body.text).filter { it.items.size > 1 } else emptyList()).takeIf { it.isNotEmpty() }?.let { lists ->
             NoteMenuItem("Order the lists", AppIcons.Grip) {
                 focusManager.clearFocus()
@@ -328,13 +324,10 @@ fun NoteDetailScreen(
             scope.launch { printer(note.title, withContext(Dispatchers.Default) { noteHtml(note) }) }
         },
         onHistory?.let { NoteMenuItem("History", AppIcons.History, run = it) },
-        NoteMenuItem(if (note.archived) "Take out of the archive" else "Archive", AppIcons.Archive, apart = true) {
-            onAction(NoteAction.Archive(!note.archived))
-            // out of the way: back to where it was opened from, with Undo
-            if (!note.archived) onBack()
-        }.takeIf { !note.isTemplate },
+        // nothing is archived any more, but one that was can come back among the others
+        NoteMenuItem("Take out of the archive", AppIcons.Archive, apart = true) { onAction(NoteAction.Archive(false)) }.takeIf { note.archived },
         // with Undo, and in the trash for a while
-        NoteMenuItem("Delete", AppIcons.Trash, danger = true, apart = note.isTemplate) {
+        NoteMenuItem("Delete", AppIcons.Trash, danger = true, apart = !note.archived) {
             onAction(NoteAction.Delete)
             onBack()
         },

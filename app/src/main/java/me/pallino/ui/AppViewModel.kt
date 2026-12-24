@@ -10,8 +10,6 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import me.pallino.AppContainer
 import me.pallino.data.Note
 import me.pallino.data.NoteId
-import me.pallino.data.NoteType
-import me.pallino.data.SpaceId
 import me.pallino.data.Task
 import me.pallino.data.TaskId
 import me.pallino.data.ThemeMode
@@ -85,18 +83,8 @@ class AppViewModel(
         return true
     }
 
-    /** An empty template in [space], to write at once. */
-    suspend fun newTemplate(space: SpaceId): NoteId =
-        notes.add(Note(NoteId.new(), space, "New template", "", type = NoteType.Template)).id
-
-    /** A note from template [id]; null when it is gone. */
-    suspend fun useTemplate(id: NoteId): NoteId? =
-        notes.useTemplate(id)?.id?.also { messages.show("Note created from template") }
-
     /** Note [id] as it is now, or null. */
     suspend fun note(id: NoteId): Note? = notes.getNote(id)
-
-    suspend fun isTemplate(id: NoteId): Boolean = notes.getNote(id)?.isTemplate == true
 
     companion object {
         fun factory(container: AppContainer) = viewModelFactory {
