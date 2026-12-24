@@ -12,7 +12,7 @@ import { SqliteProjectRepository } from '$lib/data/projects/local/SqliteProjectR
 import { dayClock } from '$lib/data/time/Clock';
 import { SqliteTrashRepository } from '$lib/data/trash/local/SqliteTrashRepository';
 import { hits } from '$lib/logic/search/Search';
-import { NOTE_PREVIEW_CHARS, type Note } from '../Note';
+import { NOTE_PREVIEW_CHARS, putAway, type Note } from '../Note';
 import { SqliteNoteRepository } from './SqliteNoteRepository';
 
 /*
@@ -74,7 +74,7 @@ let notes: SqliteNoteRepository;
 function expected(all: Note[], words: string[], space: SpaceId | null = null): string[] {
 	return all
 		.filter((x) => (space == null || x.space === space) && hits(words, `${x.title} ${x.body} ${x.tags.map((t) => '#' + t).join(' ')}`))
-		.sort((a, b) => Number(a.archived) - Number(b.archived))
+		.sort((a, b) => Number(putAway(a)) - Number(putAway(b)) || Number(a.archived) - Number(b.archived))
 		.map((x) => x.id);
 }
 
@@ -112,7 +112,7 @@ describe('note headers', () => {
 	it('are read without the rows of the notes, so without their text', () => {
 		const plan = (q: string) => sql.selectArrays(`EXPLAIN QUERY PLAN ${q}`).map((r) => String(r[3])).join(' · ');
 		expect(plan(`${NOTE_HEADER_SELECT} ORDER BY n.position`)).toMatch(/SCAN n USING COVERING INDEX web_notes_list/);
-		expect(plan('SELECT space_id, project_id, COUNT(*) FROM notes GROUP BY +space_id, +project_id')).toMatch(
+		expect(plan("SELECT space_id, project_id, COUNT(*) FROM notes WHERE archived = 0 AND type != 'template' GROUP BY space_id, project_id")).toMatch(
 			/COVERING INDEX web_notes_(list|by_position)/
 		);
 		expect(plan('SELECT space_id, project_id, COUNT(*) FROM tasks WHERE done = 0 GROUP BY space_id, project_id')).toMatch(/COVERING INDEX web_tasks_open/);
@@ -137,10 +137,10 @@ describe('note headers', () => {
 		expect(sql.selectValue('SELECT COUNT(*) FROM web_note_previews')).toBe(sql.selectValue('SELECT COUNT(*) FROM notes'));
 	});
 
-	it('count what the sidebar shows: every note', async () => {
+	it('count what the sidebar shows: the notes put away aside', async () => {
 		const counts = await first(notes.observeNoteCounts());
 		const total = (space?: SpaceId) => counts.filter((c) => !space || c.space === space).reduce((s, c) => s + c.count, 0);
-		expect(total()).toBe(9);
+		expect(total()).toBe(7);
 		expect(total(WORK)).toBe(1);
 	});
 });
@@ -193,7 +193,7 @@ describe('search', () => {
 		});
 	}
 
-	it('finds every note with no words, archived last, regardless of pin state', async () => {
+	it('finds every note with no words, the ones put away last, regardless of pin state', async () => {
 		const found = await notes.search([], null, 40);
 		expect(found.map((h) => h.id)).toEqual(expected(NOTES, []));
 		expect(found[0].id).toBe(NOTES[0].id);
@@ -289,7 +289,21 @@ describe('what the web keeps beside the notes', () => {
 });
 
 describe('a template and a note put away in an earlier version', () => {
-	it('are notes as the others, and stay what they are saved as when they are written', async () => {
+	it('are found after the others, as many as there is room for', async () => {
+		const ids = async (limit: number) => (await notes.search(['budget'], null, limit)).map((h) => h.id);
+		const [first, code, away, pinned, template] = [0, 3, 4, 5, 6].map((i) => NOTES[i].id);
+		expect(await ids(40)).toEqual([first, code, pinned, template, away]);
+		expect(await ids(4)).toEqual([first, code, pinned, template]);
+		expect(await ids(2)).toEqual([first, code]);
+	});
+
+	it('one archived comes back among the others', async () => {
+		const before = (await store.readNote(NOTES[4].id))!;
+		await notes.unarchive(before.id);
+		expect(await store.readNote(before.id)).toEqual({ ...before, archived: false });
+	});
+
+	it('stay what they are saved as when they are written', async () => {
 		const [away, template] = [NOTES[4], NOTES[6]];
 		for (const n of [away, template]) {
 			const seen = (await store.readNote(n.id))!;

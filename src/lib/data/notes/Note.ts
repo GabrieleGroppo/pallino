@@ -2,7 +2,7 @@ import type { NoteId, ProjectId, SpaceId } from '$lib/data/ids';
 
 /**
  * What a note is, saved with it ("type" in the database, the backup and the .pallino front matter): text, or a
- * template of earlier versions, listed and written as any note. Any other type read is a note.
+ * template of earlier versions, out of the lists ([putAway]). Any other type read is a note.
  */
 export type NoteType = 'note' | 'template';
 
@@ -21,7 +21,7 @@ export interface Note {
 	tags: string[];
 	projectId: ProjectId | null;
 	type: NoteType;
-	/** Put away in an earlier version, or on the phone: kept as it is, and listed as any note. */
+	/** Put away in an earlier version: out of the lists ([putAway]), until it is taken out. */
 	archived: boolean;
 	/** When the note was made, ISO-8601 (an Instant); null for notes from before it was kept. */
 	createdAt: string | null;
@@ -41,7 +41,7 @@ export interface NoteHeader extends Omit<Note, 'body'> {
 	todoDone: number;
 }
 
-/** How many notes a space has in a project (or none). */
+/** How many notes a space has in a project (or none), without the ones [putAway]. */
 export interface NoteCount {
 	space: SpaceId;
 	project: ProjectId | null;
@@ -52,3 +52,6 @@ export interface NoteCount {
 export const NOTE_PREVIEW_CHARS = 701;
 
 export type NewNote = Omit<Note, 'id' | 'createdAt' | 'tags'> & { tags?: string[] };
+
+/** A note archived and a template saved, while there is no page for them: not among the others, but found by their words. */
+export const putAway = (n: Pick<Note, 'archived' | 'type'>) => n.archived || n.type === 'template';

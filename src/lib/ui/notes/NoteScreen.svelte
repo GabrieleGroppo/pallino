@@ -41,6 +41,8 @@
 	// svelte-ignore state_referenced_locally (a page is made again for another note: see {#key})
 	const vm = new NoteViewModel(app, id, isNew);
 	const s = $derived(vm.uiState);
+	/** One saved in an earlier version: its text is there, and nothing of it is a task. */
+	const isTemplate = $derived(s.note?.type === 'template');
 	const pool = $derived(frame.pool);
 	const space = $derived(s.note ? pool.space(s.note.space) : null);
 	const projects = $derived(pool.projects.filter((p) => p.space === s.note?.space));
@@ -102,6 +104,12 @@
 		});
 	}
 
+	async function unarchive() {
+		if (!(await vm.finishEditing())) return;
+		await app.notes.unarchive(id);
+		toast('Note back in Notes');
+	}
+
 	async function saveMarkdown() {
 		const f = await vm.exportFile();
 		if (!f) return;
@@ -127,6 +135,8 @@
 			{ label: 'Print or PDF', icon: 'printer', hint: 'Ctrl P', onclick: () => void print() },
 			...(versionsOn ? [{ label: 'History', icon: 'history', onclick: () => (historyOpen = true) }] : []),
 			{ kind: 'rule' },
+			// nothing is archived any more, but one that was can come back among the others
+			...(s.note?.archived ? [{ label: 'Take out of the archive', icon: 'archive', onclick: () => void unarchive() }] : []),
 			{ label: 'Delete', icon: 'trash', danger: true, onclick: () => void remove() }
 		];
 	}
@@ -315,7 +325,7 @@
 			onproject={(p) => void vm.finishEditing().then(() => vm.toggleProject(p))}
 			onnewproject={() => (naming = true)}
 			onlock={() => lock(!locked)}
-			ontasks={() => (settle(), (showingTasks = true))}
+			ontasks={isTemplate ? undefined : () => (settle(), (showingTasks = true))}
 		/>
 
 		{#if s.saveFailed}
@@ -341,7 +351,7 @@
 					onpictures={w.addPictures}
 					live={w.live}
 					editable={!locked}
-					slash={() => w.slash(() => formatBar?.pickPictures(), [{ label: 'Task', icon: 'taskCircle', names: 'make attività compito', act: () => void makeTask() }])}
+					slash={() => w.slash(() => formatBar?.pickPictures(), isTemplate ? [] : [{ label: 'Task', icon: 'taskCircle', names: 'make attività compito', act: () => void makeTask() }])}
 					autofocus={isNew}
 				/>
 			</div>
@@ -352,7 +362,7 @@
 			<div class="foot">
 				{#if w.shortcuts}<NoteShortcuts writing={w} />{/if}
 				<div class="format">
-					<FormatBar bind:this={formatBar} state={w.formatting} busy={w.adding} oncommand={(c) => editor?.format(c)} onpictures={w.addPictures} ontask={() => void makeTask()} />
+					<FormatBar bind:this={formatBar} state={w.formatting} busy={w.adding} oncommand={(c) => editor?.format(c)} onpictures={w.addPictures} ontask={isTemplate ? undefined : () => void makeTask()} />
 				</div>
 			</div>
 		{/if}

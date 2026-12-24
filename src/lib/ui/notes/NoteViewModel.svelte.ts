@@ -85,7 +85,7 @@ export class NoteViewModel {
 	/** Gone for good, not to the trash, when it has no text, no name of its own and no task. */
 	private async dropIfEmpty() {
 		const n = await first(this.app.notes.observeNote(this.id));
-		if (!n || n.body.trim() !== '' || !hasAutoTitle(n)) return;
+		if (!n || n.body.trim() !== '' || n.type === 'template' || !hasAutoTitle(n)) return;
 		if ((await first(this.app.tasks.observeNoteTasks(this.id))).length > 0) return;
 		const entry = await this.app.notes.delete(this.id);
 		if (entry != null) await this.app.trash.forget(entry);

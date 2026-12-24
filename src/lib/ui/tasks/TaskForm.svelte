@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onDestroy, untrack } from 'svelte';
 	import type { NoteId, ProjectId, SpaceId, TaskId } from '$lib/data/ids';
-	import type { NoteHeader } from '$lib/data/notes/Note';
+	import { putAway, type NoteHeader } from '$lib/data/notes/Note';
 	import { personKey } from '$lib/data/spaces/Space';
 	import { ME, type Recurrence, type Reminder, type RepeatUnit, type Task } from '$lib/data/tasks/Task';
 	import { parseTask, taskCore } from '$lib/logic/core/sharedCore';
@@ -57,7 +57,7 @@
 		return app.notes.observeNoteHeaders().subscribe((v) => (notes = v));
 	});
 	const note = $derived(notes.find((n) => n.id === t.noteId) ?? null);
-	const spaceNotes = $derived(notes.filter((n) => n.space === t.space));
+	const spaceNotes = $derived(notes.filter((n) => n.space === t.space && (!putAway(n) || n.id === t.noteId)));
 	const parents = $derived(details ? parentCandidates(pool.tasks, t.id).filter((p) => p.space === t.space && !p.done) : []);
 
 	const patch = (p: Partial<Task>) => void edit.put(p);

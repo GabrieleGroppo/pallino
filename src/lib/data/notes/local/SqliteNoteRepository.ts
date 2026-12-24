@@ -86,7 +86,7 @@ export class SqliteNoteRepository implements NoteRepository {
 		const db = this.store.db;
 		// until the index is complete (made the first time, or again after a restore) the texts alone tell
 		const indexed = (await db.query("SELECT 1 FROM web_meta WHERE key = 'search' AND value = ?", [SEARCH_INDEX])).rows.length > 0;
-		const where = ['1'];
+		const where: string[] = [];
 		const bind: SqlValue[] = [];
 		if (space) {
 			where.push('m.space_id = ?');
@@ -106,22 +106,27 @@ export class SqliteNoteRepository implements NoteRepository {
 			where.push(`pallino_has(${HAY}, ?)`);
 			bind.push(w);
 		}
-		const { rows } = await db.query(
-			`SELECT n.id, n.space_id, n.title, n.type, n.archived, n.pinned, pallino_snippet(${bodyOf('n.id')}, ?)
-			 FROM (SELECT m.rowid AS hit, m.archived AS a, m.position AS pos FROM notes m INDEXED BY web_notes_by_position
-			       WHERE ${where.join(' AND ')} ORDER BY m.archived, m.position LIMIT ?) h
-			 JOIN notes n ON n.rowid = h.hit ORDER BY h.a, h.pos`,
-			[words.join(' '), ...bind, limit]
-		);
-		return rows.map((r) => ({
-			id: r[0] as NoteId,
-			space: r[1] as SpaceId,
-			title: String(r[2]),
-			type: noteTypeOf(r[3] as string),
-			archived: r[4] === 1,
-			pinned: r[5] === 1,
-			snippet: JSON.parse(String(r[6] ?? 'null')) as Snippet | null
-		}));
+		const found = async (which: string, most: number) => {
+			const { rows } = await db.query(
+				`SELECT n.id, n.space_id, n.title, n.type, n.archived, n.pinned, pallino_snippet(${bodyOf('n.id')}, ?)
+				 FROM (SELECT m.rowid AS hit, m.archived AS a, m.position AS pos FROM notes m INDEXED BY web_notes_by_position
+				       WHERE ${[which, ...where].join(' AND ')} ORDER BY m.archived, m.position LIMIT ?) h
+				 JOIN notes n ON n.rowid = h.hit ORDER BY h.a, h.pos`,
+				[words.join(' '), ...bind, most]
+			);
+			return rows.map((r) => ({
+				id: r[0] as NoteId,
+				space: r[1] as SpaceId,
+				title: String(r[2]),
+				type: noteTypeOf(r[3] as string),
+				archived: r[4] === 1,
+				pinned: r[5] === 1,
+				snippet: JSON.parse(String(r[6] ?? 'null')) as Snippet | null
+			}));
+		};
+		const out = await found("m.archived = 0 AND m.type != 'template'", limit);
+		// then the ones put away, that are only found so
+		return out.length < limit ? [...out, ...(await found("(m.archived = 1 OR m.type = 'template')", limit - out.length))] : out;
 	}
 
 	private find(id: NoteId): Promise<Note | null> {
@@ -204,6 +209,10 @@ export class SqliteNoteRepository implements NoteRepository {
 			const { changes } = await this.store.write(updateNote(settled, undefined, n), noteHints([id]));
 			if (changes > 0) return;
 		}
+	}
+
+	async unarchive(id: NoteId): Promise<void> {
+		await this.store.write([{ sql: 'UPDATE notes SET archived = 0 WHERE id = ?', bind: [id] }], noteHints([id]));
 	}
 
 	async setPinned(id: NoteId, pinned: boolean): Promise<void> {

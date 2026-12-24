@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
+	import { putAway } from '$lib/data/notes/Note';
 	import type { NoteHit } from '$lib/logic/search/Search';
 	import { plainText } from '$lib/logic/notes/NoteLanguage';
 	import { mentionOf } from '$lib/logic/pool/people';
@@ -64,8 +65,8 @@
 	const notes = $derived.by((): Found[] => {
 		if (search.tasksOnly) return [];
 		if (words !== '') return inProject ? hits.filter((n) => inProject.has(n.id)) : hits;
-		// a project alone: all of its notes
-		return search.project == null || !inProject ? [] : list.all.filter(({ note: n }) => inProject.has(n.id) && (space == null || n.space === space)).map(({ note }) => ({ ...note, snippet: null }));
+		// a project alone: the notes its list has
+		return search.project == null || !inProject ? [] : list.all.filter(({ note: n }) => !putAway(n) && inProject.has(n.id) && (space == null || n.space === space)).map(({ note }) => ({ ...note, snippet: null }));
 	});
 
 	const todo = $derived(f.tasks.filter((t) => !t.done).length);

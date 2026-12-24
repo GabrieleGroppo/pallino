@@ -1,7 +1,7 @@
 import type { AppContainer } from '$lib/app/AppContainer';
 import { first } from '$lib/data/Flow';
 import type { NoteId } from '$lib/data/ids';
-import type { NoteHeader } from '$lib/data/notes/Note';
+import { putAway, type NoteHeader } from '$lib/data/notes/Note';
 import type { Project } from '$lib/data/projects/Project';
 import { SAVED_NOTE_FILTERS, savedNoteFilters } from '$lib/data/settings/SavedFilters';
 import { dayNoteTitle, dayOfNote } from '$lib/logic/notes/dayNote';
@@ -34,7 +34,7 @@ export class NotesViewModel {
 	private notes = $state.raw<NoteHeader[]>([]);
 	private edits = $state.raw<ReadonlyMap<NoteId, number>>(new Map());
 
-	/** Every note, the last one written first. */
+	/** Every note, the ones put away too (putAway in data/notes/Note.ts), the last one written first. */
 	all: ListedNote[] = $derived.by(() => {
 		const { projects } = this.shell.pool;
 		return recentNotes(this.notes, this.edits).map((note) => ({ note, projects: projectsOfNote(note.space, note.projectId, note.tags, projects) }));
@@ -42,7 +42,7 @@ export class NotesViewModel {
 	/** Those of the place shown. */
 	here: ListedNote[] = $derived.by(() => {
 		const { space, tag } = this.shell.place;
-		return this.all.filter(({ note, projects }) => (space == null || note.space === space) && (tag == null || projects.some((p) => tagKey(p.name) === tag)));
+		return this.all.filter(({ note, projects }) => !putAway(note) && (space == null || note.space === space) && (tag == null || projects.some((p) => tagKey(p.name) === tag)));
 	});
 	/** What some of them are, to be chosen. */
 	someToDo = $derived(this.here.some(({ note }) => note.todoDone < note.todoTotal));
@@ -109,7 +109,7 @@ export class NotesViewModel {
 		const title = dayNoteTitle(this.shell.today);
 		const { spaces } = this.shell.pool;
 		const own = spaces.filter((s) => s.people.length === 0).map((s) => s.id);
-		const there = (await first(this.app.notes.observeNoteHeaders())).filter((n) => n.title === title);
+		const there = (await first(this.app.notes.observeNoteHeaders())).filter((n) => n.title === title && !putAway(n));
 		const found = there.find((n) => own.includes(n.space)) ?? there[0];
 		if (found) return found.id;
 		const space = [this.shell.place.space, this.shell.settings.currentSpace].find((s) => s != null && own.includes(s)) ?? own[0] ?? spaces[0]?.id;

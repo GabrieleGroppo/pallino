@@ -27,7 +27,7 @@
 
 ### Changed
 
-- Il riferimento è l’app Android di oggi (`feature/new-task-sheet`, `7b368a7`), disposta per il computer. La versione di prima, con il Markdown ricco, resta al tag `markino-base`: da lì parte **Markino**, l’app per le note.
+- Il riferimento è l’app Android di oggi (`dev`, `d819a13`), disposta per il computer. La versione di prima, con il Markdown ricco, resta al tag `markino-base`: da lì parte **Markino**, l’app per le note.
 - Il titolo di una nota è la sua prima riga, finché non le dai un altro nome.
 - Una nota è una pagina sola: il testo, i progetti, le task e il lucchetto. Il Markdown disegnato è quello di Android: titoli, grassetto, corsivo, codice, citazioni, elenchi, to-do, link e immagini. Tabelle, formule, diagrammi, callout ed evidenziazioni restano nel testo come sono scritti, senza perdere niente.
 - Rinominare un progetto aggiorna il suo `#tag` nelle note, che così restano nel progetto. Un `#tag` tolto dal testo toglie la nota dal progetto.
@@ -45,7 +45,7 @@
 - **Go to folder**, le cartelle e la pagina della ricerca.
 - **Tidy** e le chiavi dei servizi di AI, che vengono cancellate dal browser.
 - Nelle note: formule, diagrammi Mermaid, callout, tabelle da scrivere nelle celle, colori del codice, evidenziazioni ed elenchi con le lettere.
-- Per il momento **i template e l’archivio**. Le note che c’erano stanno fra le altre, e nei backup e nella sincronizzazione restano segnate com’erano.
+- Per il momento **i template e l’archivio**, come su Android. Le note archiviate e i template già salvati restano com’erano, qui, nei backup e nella sincronizzazione: non stanno fra le altre note, ma cercando le loro parole si trovano, e una archiviata torna fra le altre dal suo menu.
 - I bookmark, il tipo lista e i luoghi (*places*).
 
 ### Security

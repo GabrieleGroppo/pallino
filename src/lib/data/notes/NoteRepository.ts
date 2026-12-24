@@ -13,13 +13,13 @@ export interface NoteRepository {
 	observeNoteHeaders(): Flow<NoteHeader[]>;
 	/** One note with its text, as it changes; null when there is none (deleted, or a wrong address). */
 	observeNote(id: NoteId): Flow<Note | null>;
-	/** How many notes each space has in each project (or none). */
+	/** How many notes each space has in each project (or none), without the ones put away. */
 	observeNoteCounts(): Flow<NoteCount[]>;
 	/** When each note was last changed here (epoch ms): a web-only fact, for "Edited 2 min ago". */
 	observeEdits(): Flow<Map<NoteId, number>>;
 	/**
 	 * The notes of [space], or of all, with each of [words] (in lower case) in their title, text or
-	 * #tags: in list order with archived notes last; at most [limit].
+	 * #tags: in list order, the ones put away last; at most [limit].
 	 */
 	search(words: string[], space: SpaceId | null, limit: number): Promise<NoteHit[]>;
 	/** Adds a note with a new id; its #tags become its tags and an &project its project. Returns it as saved. */
@@ -30,6 +30,8 @@ export interface NoteRepository {
 	 * note first. Returns the note as saved, null when there is none.
 	 */
 	update(note: Note, before?: Note): Promise<Note | null>;
+	/** A note archived comes back among the others. */
+	unarchive(id: NoteId): Promise<void>;
 	/** Pins or unpins a note. */
 	setPinned(id: NoteId, pinned: boolean): Promise<void>;
 	/** Settles a note after editing: the #tags written become its tags, an &project its project. */

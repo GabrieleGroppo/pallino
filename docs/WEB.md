@@ -7,7 +7,7 @@ questa: Home, Timeline, calendario, Focus, Pomodoro, Go to folder, Tidy, templat
 tabelle nelle celle e colori del codice, di cui sotto si parla ancora, non ci sono più. La versione che li aveva è al tag
 `markino-base` (`d8620af`): da lì parte Markino.
 
-Il riferimento è Android `feature/new-task-sheet` (`7b368a7`). Quello che Android non ha è stato tolto; il disegno è lo
+Il riferimento è Android `dev` (`d819a13`, con dentro `feature/new-task-sheet`). Quello che Android non ha è stato tolto; il disegno è lo
 stesso, disposto per il computer.
 
 ### Le pagine
@@ -29,8 +29,11 @@ una task, che cosa somiglia a ciò che si cerca (`Pool.find`), le sezioni (`sect
 - Niente Focus, niente Timeline e niente gesture; sul telefono una barra in basso con Tasks e Notes.
 - Sul computer la board (kanban) e Add a finestra; sul telefono il foglio della nuova task.
 - La riga in alto non aggiunge: la ricerca è un pulsante e cerca soltanto, il **+** è l'unica cosa che aggiunge.
-- Template e archivio tolti per il momento. Una nota che era un template o in archivio sta fra le altre; `type` e
-  `archived` restano salvati com'erano (`tests/kept.spec.ts`), e `/templates` e `/archive` portano a Notes.
+
+Template e archivio sono tolti per il momento, come su Android (`d819a13`): le note archiviate e i template già salvati non
+stanno fra le altre (`putAway` in `data/notes/Note.ts`), ma cercando le loro parole si trovano, dopo le altre, e una
+archiviata ha *Take out of the archive* nel suo menu. `type` e `archived` restano salvati com'erano
+(`tests/kept.spec.ts`); `/templates` e `/archive` portano a Notes.
 
 Android ha in più, e qui manca: la voce, il testo da una foto, *Find tasks* in una nota.
 
