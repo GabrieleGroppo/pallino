@@ -8,7 +8,7 @@
 - Gli spazi hanno le forme di Android, una per colore, e due spazi non sono mai uguali.
 - Una barra laterale con *Tasks*, *Notes* e gli spazi con quante cose da fare hanno; si riduce alle sole icone con **B**. Uno spazio o un progetto scelto vale sia per le task sia per le note. Sul telefono c’è una barra in basso con *Tasks* e *Notes*.
 - Le task si dividono per giorno, progetto, priorità o persona, in lista o, sul computer, in una **board** che ha anche lo stato (*To do*, *In progress*, *Done*). Una task si apre di lato o al centro: lo scegli con il pulsante accanto a *Close*, e la lista resta ferma dov’è. Finché non scegli, si apre di lato solo dove c’è spazio.
-- Le note stanno in ordine di quando sono state scritte, con i progetti in vista e il resto in *Filters*. Sul computer una nota si apre accanto all’elenco.
+- Le note stanno in ordine di quando sono state scritte, con i progetti in vista e il resto in *Filters*. Una nota si apre a pagina intera, al centro, e **Esc** torna alla sua riga nell’elenco.
 - **Add** a finestra sul computer, con una riga sola: le parole che Pallino capisce si colorano, e una barra ha tutto ciò che una task può avere. Sul telefono lo stesso è un foglio dal basso, aperto dal **+**.
 - La ricerca è un pulsante (o **/**, **Ctrl K**) e cerca soltanto: task, note, `#progetti` e `@persone`, nello spazio in cui sei o ovunque.
 - In una nota **/** apre l’elenco dei blocchi: titoli, elenchi, codice, citazione, linea, data, task e immagine. Si filtra scrivendo, anche in italiano (`/elenco`), e si sceglie con le frecce e **Invio**, **Tab** o un clic.

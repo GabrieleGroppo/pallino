@@ -12,13 +12,12 @@
 	import ListTop from '$lib/ui/pool/ListTop.svelte';
 	import NoteRow from './NoteRow.svelte';
 
-	/** Notes: what was written, the last first. An open note ([id]) is beside it, or on a phone in its place. */
+	/** Notes: what was written, the last first. An open note ([id]) takes its place, the whole page. */
 	let { id, children }: { id: NoteId | null; children: Snippet } = $props();
 	const { vm, notesList, openAdd } = shell();
 	const list = notesList();
 
 	const place = $derived(vm.place);
-	const shown = $derived(!phone.current || id == null);
 	const projects = $derived(vm.pool.tagsIn(place).filter((t) => t.key === place.tag || list.projects.has(t.key)));
 
 	let filtersOpen = $state(false);
@@ -48,9 +47,12 @@
 		const from = left;
 		left = id;
 		if (id != null || from == null || phone.current) return;
-		void tick().then(() => {
+		// the list is made again, its rows drawn a moment after it
+		void tick().then(async () => {
+			const row = () => document.querySelector<HTMLElement>(`[data-note="${CSS.escape(from)}"]`);
+			for (let i = 0; i < 10 && !row(); i++) await new Promise((r) => requestAnimationFrame(r));
 			if (document.activeElement == null || document.activeElement === document.body) {
-				document.querySelector<HTMLElement>(`[data-note="${CSS.escape(from)}"]`)?.focus({ preventScroll: true });
+				row()?.focus({ preventScroll: true });
 			}
 		});
 	});
@@ -58,14 +60,14 @@
 	/** The arrows go through the notes; Enter opens the one they are on, as any link. */
 	function onkeydown(e: KeyboardEvent) {
 		const el = e.target as HTMLElement;
-		if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || document.querySelector('dialog[open]')) return;
+		if (id != null || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || document.querySelector('dialog[open]')) return;
 		if (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName) || el.closest('[data-note-page], [role="toolbar"]')) return;
 		const step = { j: 1, ArrowDown: 1, k: -1, ArrowUp: -1 }[e.key];
 		if (!step) return;
 		const notes = list.lines.flatMap((l, i) => (l.kind === 'note' ? [{ key: l.key, i }] : []));
 		if (notes.length === 0) return;
 		e.preventDefault();
-		const at = notes.findIndex((n) => n.key === (el.closest<HTMLElement>('[data-note]')?.dataset.note ?? id));
+		const at = notes.findIndex((n) => n.key === (el.closest<HTMLElement>('[data-note]')?.dataset.note));
 		const next = notes[Math.min(notes.length - 1, Math.max(0, at < 0 ? 0 : at + step))];
 		drawn?.show(next.i);
 		requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-note="${CSS.escape(next.key)}"]`)?.focus({ preventScroll: true }));
@@ -89,8 +91,8 @@
 	{/if}
 {/snippet}
 
-<div class="page" class:beside={id != null}>
-	{#if shown}
+<div class="page">
+	{#if id == null}
 		<div class="column">
 			<ListTop
 				section="notes"
@@ -125,14 +127,15 @@
 					{:else}
 						{@const { note, project } = l.listed}
 						<div role="listitem">
-							<NoteRow {note} space={vm.pool.space(note.space)} project={place.tag == null ? project : null} selected={note.id === id} />
+							<NoteRow {note} space={vm.pool.space(note.space)} project={place.tag == null ? project : null} />
 						</div>
 					{/if}
 				{/snippet}
 			</VirtualLines>
 		</div>
+	{:else}
+		<div class="note" data-note-page>{@render children()}</div>
 	{/if}
-	{#if id != null}<div class="note" data-note-page>{@render children()}</div>{/if}
 </div>
 
 {#if FiltersPanel}<FiltersPanel open={filtersOpen} {list} onclose={() => (filtersOpen = false)} />{/if}
@@ -155,13 +158,6 @@
 		min-height: 0;
 		display: flex;
 		flex-direction: column;
-	}
-	@media (min-width: 861px) {
-		.beside .column {
-			flex: 0 0 clamp(270px, 28vw, 380px);
-			--workspace-gutter: 16px;
-			border-right: 1px solid var(--line);
-		}
 	}
 	a.on {
 		background: var(--accent);

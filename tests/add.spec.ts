@@ -144,6 +144,8 @@ test('N in Notes opens Add on a note, in the project of the page', async ({ page
 	await add.getByRole('textbox', { name: 'Note text' }).pressSequentially('Questions for the committee');
 	await add.getByRole('button', { name: 'Save note' }).click();
 	await expect(page).toHaveURL(/\/note\//);
+	// and it is in the list of the project
+	await page.getByRole('button', { name: 'Back to the notes' }).click();
 	await expect(page.getByRole('link', { name: /Questions for the committee/ })).toBeVisible();
 });
 

@@ -13,14 +13,12 @@
 		note,
 		space,
 		project = null,
-		selected = false,
 		onpick
 	}: {
 		note: NoteHeader;
 		space: Space | null | undefined;
 		/** The one to say: none where the list says it. */
 		project?: Project | null;
-		selected?: boolean;
 		/** A click opens it in the page, which knows how; without it, the link does. */
 		onpick?: (e: MouseEvent) => void;
 	} = $props();
@@ -28,7 +26,7 @@
 	const lines = $derived(noteLines(note));
 </script>
 
-<a class="row" class:selected href={noteHref(note.id)} style={space ? spaceStyle(space) : undefined} data-note={note.id} aria-current={selected ? 'page' : undefined} onclick={onpick}>
+<a class="row" href={noteHref(note.id)} style={space ? spaceStyle(space) : undefined} data-note={note.id} onclick={onpick}>
 	{#if space}<span class="mark" role="img" aria-label={space.name}><SpaceIcon {space} size={14} /></span>{/if}
 	<span class="words">
 		<span class="head">
@@ -52,9 +50,6 @@
 	}
 	.row:hover {
 		background: var(--chip);
-	}
-	.row.selected {
-		background: var(--tint);
 	}
 	.mark {
 		flex: none;

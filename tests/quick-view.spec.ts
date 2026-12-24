@@ -12,16 +12,18 @@ const card = (page: Page, title: string) => noteRow(page, title);
 const pane = (page: Page) => page.locator('article.note-page');
 
 test.describe('A note chosen in the list', () => {
-	test('opens beside the list, its row marked, and Esc returns to it', async ({ page }) => {
+	test('opens on the whole page, and Esc returns to its row in the list', async ({ page }) => {
 		await notes(page);
 		await card(page, 'Passport renewal').click();
 		const note = page.getByRole('article', { name: 'Passport renewal' });
 		await expect(note).toBeVisible();
 		await expect(page).toHaveURL(/\/note\/[\w-]+$/);
 		await expect(page).toHaveTitle('Passport renewal · Pallino');
-		const list = (await card(page, 'Passport renewal').boundingBox())!;
-		expect((await note.boundingBox())!.x).toBeGreaterThanOrEqual(list.x + list.width);
-		// another one takes its place
+		await expect(page.locator('[data-note]')).toHaveCount(0);
+		const main = (await page.getByRole('main').boundingBox())!;
+		expect((await note.boundingBox())!.width).toBe(main.width);
+		await page.keyboard.press('Escape');
+		await expect(card(page, 'Passport renewal')).toBeFocused();
 		await card(page, 'Thesis ideas').click();
 		await expect(page.getByRole('article', { name: 'Thesis ideas' })).toBeVisible();
 		await expect(pane(page)).toHaveCount(1);

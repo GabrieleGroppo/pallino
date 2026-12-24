@@ -111,7 +111,8 @@
 		display: flex;
 		align-items: center;
 		gap: 4px;
-		padding: calc(10px + var(--safe-top)) 14px 4px;
+		/* as wide as the lists' header, in the middle */
+		padding: 14px max(14px, calc((100% - 860px) / 2)) 4px;
 		flex: none;
 	}
 	button {

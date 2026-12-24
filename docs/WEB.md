@@ -17,7 +17,7 @@ il disegno è lo stesso, disposto per il computer.
 | :--- | :--- | :--- |
 | Cornice | `routes/+layout.svelte`, `ui/shell/` | Barra laterale (anche a sole icone); sotto 860 px barra in basso, `NavBar.svelte` |
 | Tasks | `ui/tasks/TasksScreen.svelte` | Lista e board; `TasksViewModel` divide e filtra |
-| Notes | `ui/notes/NotesScreen.svelte`, `NoteScreen.svelte` | Elenco e nota accanto; una pagina sola sul telefono |
+| Notes | `ui/notes/NotesScreen.svelte`, `NoteScreen.svelte` | Elenco, e la nota a pagina intera al suo posto |
 | Add | `ui/add/AddDialog.svelte`, e il foglio sul telefono | Una bozza sola per i due (`AddViewModel`) |
 | Ricerca | `ui/search/` | Cerca e basta; sopra la pagina, o al suo posto sul telefono |
 | Spazi | `ui/spaces/` | Con l'aspetto personale di quelli condivisi |
