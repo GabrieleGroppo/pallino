@@ -78,6 +78,11 @@
 	let asked: FormatCommand[] = [];
 	// svelte-ignore state_referenced_locally (what the editor starts with; later changes come through the effect)
 	let lastSent = text;
+	/**
+	 * What went out and hasn't come back yet as [text]. Two changes right after one another (a character composed over a
+	 * selection) can bring the first back after the second went out: it is no change from elsewhere, the last is on its way.
+	 */
+	const onTheWay = new Set<string>();
 
 	onMount(async () => {
 		const { createEditor } = await import('./codemirror');
@@ -89,6 +94,7 @@
 			text,
 			(t) => {
 				lastSent = t;
+				onTheWay.add(t);
 				onchange(t);
 			},
 			placeholder,
@@ -162,7 +168,9 @@
 	// a change from elsewhere (another tab, a to-do ticked) comes into the editor; its own echo doesn't
 	$effect(() => {
 		const t = text;
-		if (!editor || t === lastSent) return;
+		if (!editor || (t !== lastSent && onTheWay.has(t))) return;
+		onTheWay.clear();
+		if (t === lastSent) return;
 		menu = null;
 		lastSent = t;
 		editor.setText(t);
