@@ -34,19 +34,15 @@ export class NotesViewModel {
 	private notes = $state.raw<NoteHeader[]>([]);
 	private edits = $state.raw<ReadonlyMap<NoteId, number>>(new Map());
 
-	/** Every note, templates and archive too, the last one written first. */
+	/** Every note, the last one written first. */
 	all: ListedNote[] = $derived.by(() => {
 		const { projects } = this.shell.pool;
 		return recentNotes(this.notes, this.edits).map((note) => ({ note, projects: projectsOfNote(note.space, note.projectId, note.tags, projects) }));
 	});
-	templates = $derived(this.all.filter(({ note }) => note.type === 'template'));
-	archived = $derived(this.all.filter(({ note }) => note.archived && note.type !== 'template'));
 	/** Those of the place shown. */
 	here: ListedNote[] = $derived.by(() => {
 		const { space, tag } = this.shell.place;
-		return this.all.filter(
-			({ note, projects }) => !note.archived && note.type !== 'template' && (space == null || note.space === space) && (tag == null || projects.some((p) => tagKey(p.name) === tag))
-		);
+		return this.all.filter(({ note, projects }) => (space == null || note.space === space) && (tag == null || projects.some((p) => tagKey(p.name) === tag)));
 	});
 	/** What some of them are, to be chosen. */
 	someToDo = $derived(this.here.some(({ note }) => note.todoDone < note.todoTotal));
@@ -113,7 +109,7 @@ export class NotesViewModel {
 		const title = dayNoteTitle(this.shell.today);
 		const { spaces } = this.shell.pool;
 		const own = spaces.filter((s) => s.people.length === 0).map((s) => s.id);
-		const there = (await first(this.app.notes.observeNoteHeaders())).filter((n) => n.title === title && !n.archived && n.type !== 'template');
+		const there = (await first(this.app.notes.observeNoteHeaders())).filter((n) => n.title === title);
 		const found = there.find((n) => own.includes(n.space)) ?? there[0];
 		if (found) return found.id;
 		const space = [this.shell.place.space, this.shell.settings.currentSpace].find((s) => s != null && own.includes(s)) ?? own[0] ?? spaces[0]?.id;

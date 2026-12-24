@@ -27,7 +27,9 @@
 	<div class="where">
 		<nav aria-label="Where you are">
 			<ol>
-				<li><a href="/tasks" aria-label="All tasks">~</a></li>
+				<li>
+					<a href="/tasks" aria-label="All tasks">{#if phone.current}<img src="/icons/logo.svg" alt="" width="24" height="24" />{:else}~{/if}</a>
+				</li>
 				{#each crumbs as c, i (i)}
 					<li class:last={i === crumbs.length - 1} style={c.space ? spaceStyle(c.space) : undefined} class:tinted={c.space}>
 						<span class="sep" aria-hidden="true">/</span>
@@ -78,6 +80,14 @@
 	}
 	li:first-child {
 		flex: none;
+	}
+	/* on a phone, with no sidebar, the path starts from Pallino's icon */
+	img {
+		display: block;
+		margin: -2px 0;
+	}
+	li:has(img) {
+		align-self: center;
 	}
 	/* where one is stays whole; what is before it gives way */
 	li.last {

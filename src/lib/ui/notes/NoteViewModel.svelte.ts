@@ -85,7 +85,7 @@ export class NoteViewModel {
 	/** Gone for good, not to the trash, when it has no text, no name of its own and no task. */
 	private async dropIfEmpty() {
 		const n = await first(this.app.notes.observeNote(this.id));
-		if (!n || n.body.trim() !== '' || n.type === 'template' || !hasAutoTitle(n)) return;
+		if (!n || n.body.trim() !== '' || !hasAutoTitle(n)) return;
 		if ((await first(this.app.tasks.observeNoteTasks(this.id))).length > 0) return;
 		const entry = await this.app.notes.delete(this.id);
 		if (entry != null) await this.app.trash.forget(entry);
@@ -199,12 +199,6 @@ export class NoteViewModel {
 		return done;
 	}
 
-	async archive(archived: boolean) {
-		if (!(await this.flush())) return false;
-		await this.app.notes.archive(this.id, archived);
-		return true;
-	}
-
 	async delete(): Promise<number | null> {
 		if (!(await this.flush())) return null;
 		this.draft = null;
@@ -255,7 +249,7 @@ export class NoteViewModel {
 	/** In the note's space, its first project and its tags; one the note has already isn't made again. */
 	private async linkTasks(lines: TaskLine[]): Promise<Task[] | null> {
 		const n = await this.settled();
-		if (!n || n.type === 'template') return null;
+		if (!n) return null;
 		const [settings, linked] = await Promise.all([first(this.app.settings.observeSettings()), first(this.app.tasks.observeNoteTasks(this.id))]);
 		const known = new Set(linked.map((t) => t.title.trim().toLowerCase()));
 		const made: Task[] = [];

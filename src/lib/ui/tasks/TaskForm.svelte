@@ -57,7 +57,7 @@
 		return app.notes.observeNoteHeaders().subscribe((v) => (notes = v));
 	});
 	const note = $derived(notes.find((n) => n.id === t.noteId) ?? null);
-	const spaceNotes = $derived(notes.filter((n) => n.space === t.space && ((n.type !== 'template' && !n.archived) || n.id === t.noteId)));
+	const spaceNotes = $derived(notes.filter((n) => n.space === t.space));
 	const parents = $derived(details ? parentCandidates(pool.tasks, t.id).filter((p) => p.space === t.space && !p.done) : []);
 
 	const patch = (p: Partial<Task>) => void edit.put(p);

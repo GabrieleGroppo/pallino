@@ -230,7 +230,7 @@ test.describe('Notes', () => {
 		await expect(page.locator('.note-page')).toHaveCount(1);
 	});
 
-	test('⋯ archives a note and deletes it, each with Undo; the archive and the trash are behind Profile', async ({ page }) => {
+	test('⋯ deletes a note, with Undo; there is no archive and no template, and their old pages lead to the notes', async ({ page }) => {
 		await start(page);
 		await page.goto('/notes');
 		const more = async (what: string) => {
@@ -243,15 +243,17 @@ test.describe('Notes', () => {
 		await expect(noteRow(page, 'Passport renewal')).toHaveCount(0);
 		await page.getByRole('button', { name: 'Undo' }).click();
 		await noteRow(page, 'Passport renewal').click();
-		await more('Archive');
-		await expect(page.getByText('Note archived')).toBeVisible();
+		await page.getByRole('button', { name: 'More', exact: true }).click();
+		await expect(page.getByRole('menuitem', { name: 'Delete' })).toBeVisible();
+		await expect(page.getByRole('menuitem', { name: /archive|template/i })).toHaveCount(0);
 		await page.goto('/profile');
-		await page.getByRole('main').getByRole('link', { name: /archive/i }).click();
-		await expect(page.getByRole('heading', { name: 'archive', level: 1 })).toBeVisible();
-		await page.getByRole('listitem').filter({ has: noteRow(page, 'Passport renewal') }).getByRole('button', { name: 'Put back' }).click();
-		await expect(noteRow(page, 'Passport renewal')).toHaveCount(0);
-		await page.goto('/notes');
-		await expect(noteRow(page, 'Passport renewal')).toBeVisible();
+		await expect(page.getByRole('main').getByRole('link', { name: /trash/i })).toBeVisible();
+		await expect(page.getByRole('main').getByRole('link', { name: /archive|template/i })).toHaveCount(0);
+		for (const old of ['/archive', '/templates']) {
+			await page.goto(old);
+			await expect(page).toHaveURL(/\/notes$/);
+			await expect(noteRow(page, 'Passport renewal')).toBeVisible();
+		}
 	});
 
 	test('is printed as a page of its own, whole, from ⋯ and with Ctrl P', async ({ page, context }) => {

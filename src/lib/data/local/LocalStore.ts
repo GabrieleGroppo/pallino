@@ -97,9 +97,8 @@ export class LocalStore {
 			(current, hints) => patchRows(db, current, hints, NOTE_HEADER_SELECT, 'n', noteHeaderFromRow)
 		);
 		this.noteCounts = new LiveQuery(db, ['notes'], async () => {
-			const { rows } = await db.query(
-				"SELECT space_id, project_id, COUNT(*) FROM notes WHERE archived = 0 AND type != 'template' GROUP BY space_id, project_id"
-			);
+			// "+": not by the index of the spaces, which would read every note's row, its text too
+			const { rows } = await db.query('SELECT space_id, project_id, COUNT(*) FROM notes GROUP BY +space_id, +project_id');
 			return rows.map((r) => ({ space: r[0] as SpaceId, project: (r[1] as ProjectId | null) ?? null, count: Number(r[2]) }));
 		});
 		this.edits = new LiveQuery(db, ['web_note_edits'], async () => {

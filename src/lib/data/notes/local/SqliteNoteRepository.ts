@@ -11,7 +11,6 @@ import { callsUp } from '$lib/logic/notes/noteProjects';
 import { autoTitle, hasAutoTitle, noteProjectToken, stripProjects, tagsFollowingText, titleFollowingText, withTagsWritten, writtenTags } from '$lib/logic/notes/NoteLanguage';
 import type { NoteHit } from '$lib/logic/search/Search';
 import type { Snippet } from '$lib/logic/search/snippet';
-import { fillTemplateDates } from '$lib/logic/notes/templates';
 import { projectNameFrom } from '$lib/logic/tasks/TaskLanguage';
 import { noteTypeOf, type NewNote, type Note } from '../Note';
 import type { NoteRepository } from '../NoteRepository';
@@ -87,7 +86,7 @@ export class SqliteNoteRepository implements NoteRepository {
 		const db = this.store.db;
 		// until the index is complete (made the first time, or again after a restore) the texts alone tell
 		const indexed = (await db.query("SELECT 1 FROM web_meta WHERE key = 'search' AND value = ?", [SEARCH_INDEX])).rows.length > 0;
-		const where = ["m.type != 'template'"];
+		const where = ['1'];
 		const bind: SqlValue[] = [];
 		if (space) {
 			where.push('m.space_id = ?');
@@ -165,25 +164,6 @@ export class SqliteNoteRepository implements NoteRepository {
 		return n;
 	}
 
-	/** Saves a separate reusable Markdown copy; the source note and its linked tasks stay as they are (DataEditor.kt). */
-	async saveAsTemplate(id: NoteId): Promise<Note | null> {
-		const source = await this.find(id);
-		if (!source || source.type === 'template') return null;
-		return this.add({ ...this.copyOf(source), type: 'template' });
-	}
-
-	/** Each use gets a new id and independent text, with the template's space, project and tags (DataEditor.kt). */
-	async useTemplate(id: NoteId): Promise<Note | null> {
-		const source = await this.find(id);
-		if (!source || source.type !== 'template') return null;
-		const now = this.store.clock.now();
-		return this.add({ ...this.copyOf(source), type: 'note', title: fillTemplateDates(source.title, now), body: fillTemplateDates(source.body, now) });
-	}
-
-	private copyOf(n: Note): NewNote {
-		return { space: n.space, title: n.title, body: n.body, pinned: false, projectId: n.projectId, type: n.type, archived: false, tags: [...n.tags] };
-	}
-
 	async update(note: Note, before?: Note): Promise<Note | null> {
 		const old = before ?? (await this.find(note.id));
 		if (!old) return null;
@@ -230,10 +210,6 @@ export class SqliteNoteRepository implements NoteRepository {
 		await this.store.write([{ sql: 'UPDATE notes SET pinned = ? WHERE id = ?', bind: [pinned ? 1 : 0, id] }], noteHints([id]));
 	}
 
-	async archive(id: NoteId, archived: boolean): Promise<void> {
-		await this.store.write([{ sql: "UPDATE notes SET archived = ? WHERE id = ? AND type != 'template'", bind: [archived ? 1 : 0, id] }], noteHints([id]));
-	}
-
 	async delete(id: NoteId): Promise<number | null> {
 		const n = await this.find(id);
 		if (!n) return null;
@@ -242,7 +218,7 @@ export class SqliteNoteRepository implements NoteRepository {
 			this.store.db.query('SELECT COUNT(*) FROM notes WHERE position < (SELECT position FROM notes WHERE id = ?)', [id])
 		]);
 		const { id: entry, statement } = await this.store.trashEntry({
-			label: `${n.type === 'template' ? 'Template' : 'Note'} “${n.title}”`,
+			label: `Note “${n.title}”`,
 			tasks: [],
 			taskIndex: 0,
 			notes: [n],

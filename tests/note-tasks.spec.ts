@@ -105,13 +105,4 @@ test.describe('The tasks of a note', () => {
 		await expect(block).toHaveCount(0);
 		await expect.poll(() => noteText(page)).toBe(`Before\n- [ ] ${title}\nAfter\n\n#research`);
 	});
-
-	test('a template has none', async ({ page }) => {
-		await start(page);
-		await page.goto('/templates');
-		await page.getByRole('button', { name: 'New template' }).click();
-		await expect(page.locator('.cm-content')).toBeVisible();
-		await expect(page.getByRole('button', { name: /^Linked tasks/ })).toHaveCount(0);
-		await lockNote(page);
-	});
 });

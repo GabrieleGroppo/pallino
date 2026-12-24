@@ -34,7 +34,7 @@ const doneAmong = (tasks: Task[]) => {
 };
 
 export function notePallino(note: Note, tasks: Task[], project: string | null, allTasks: Task[] = tasks): string {
-	const linked = note.type === 'template' ? [] : tasks.filter((t) => t.noteId === note.id);
+	const linked = tasks.filter((t) => t.noteId === note.id);
 	let out = '---\n';
 	out += `Title: ${note.title.replace(/\n/g, ' ')}\n`;
 	if (note.type !== 'note') out += `Type: ${note.type}\n`;

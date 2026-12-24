@@ -282,7 +282,6 @@ describe('a note just made', () => {
 	it('stays with anything in it', async () => {
 		expect(await left({ body: 'x', title: 'x' })).toEqual([]);
 		expect(await left({ title: '2026-11-04' })).toEqual([]);
-		expect(await left({ type: 'template' })).toEqual([]);
 		expect(await left({}, true, [{ id: 't1' } as Task])).toEqual([]);
 		// opened from the list, it was there
 		expect(await left({}, false)).toEqual([]);

@@ -15,7 +15,6 @@
 		space,
 		projects,
 		inProjects,
-		archived,
 		locked,
 		openTasks,
 		menu,
@@ -29,7 +28,6 @@
 		/** Those of its space. */
 		projects: Project[];
 		inProjects: Project[];
-		archived: boolean;
 		locked: boolean;
 		openTasks: number;
 		menu: () => MenuEntry[];
@@ -37,7 +35,6 @@
 		onproject: (id: ProjectId) => void;
 		onnewproject: () => void;
 		onlock: () => void;
-		/** None for a template: it has no tasks. */
 		ontasks?: () => void;
 	} = $props();
 
@@ -51,7 +48,7 @@
 	<!-- it stays open: a note can be in more than one -->
 	<button
 		class="projects"
-		aria-label={`Projects: ${names || 'none'}${space ? `, in ${space.name}` : ''}${archived ? '. Archived' : ''}`}
+		aria-label={`Projects: ${names || 'none'}${space ? `, in ${space.name}` : ''}`}
 		title="Projects"
 		aria-haspopup="menu"
 		aria-expanded={picking != null}
@@ -60,7 +57,6 @@
 		{#if space}<SpaceIcon {space} size={16} />{/if}
 		{#each inProjects as p (p.id)}<span class="tag">#{projectSlug(p.name)}</span>{:else}<span class="none"># Project</span>{/each}
 		{#if inProjects.length > 0 && inProjects.length < MAX_NOTE_PROJECTS}<Icon name="plus" size={15} />{/if}
-		{#if archived}<small>Archived</small>{/if}
 	</button>
 	{#if ontasks}
 		<button class="tasks" aria-label={`Linked tasks: ${openTasks} open`} title="Linked tasks" onclick={ontasks}><Icon name="taskCircle" size={19} />{openTasks}</button>
@@ -166,9 +162,6 @@
 	.none {
 		font-size: 14.5px;
 		font-weight: 500;
-	}
-	small {
-		font-size: 13px;
 	}
 	.tasks {
 		height: 40px;

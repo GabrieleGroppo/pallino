@@ -188,10 +188,8 @@
 		</section>
 
 		<section>
-			<h2>Kept apart</h2>
+			<h2>What you deleted</h2>
 			<ul class="links">
-				<li><a href="/archive"><Icon name="archive" size={20} />Archived notes<Icon name="chevronRight" size={18} /></a></li>
-				<li><a href="/templates"><Icon name="template" size={20} />Note templates<Icon name="chevronRight" size={18} /></a></li>
 				<li><a href="/trash"><Icon name="trash" size={20} />Trash<Icon name="chevronRight" size={18} /></a></li>
 			</ul>
 		</section>

@@ -8,7 +8,7 @@
 	const count = (n: number, one: string, more = `${one}s`) => `${n} ${n === 1 ? one : more}`;
 	const kept = $derived([
 		`Tasks: ${vm.stats.toDo} open, ${vm.stats.done} completed`,
-`${count(notes.all.length - notes.archived.length - notes.templates.length, 'note')}, ${notes.archived.length} archived, ${count(notes.templates.length, 'template')}`,
+		count(notes.all.length, 'note'),
 		`${count(vm.pool.spaces.length, 'space')}, ${count(vm.pool.projects.length, 'project')}`
 	]);
 </script>

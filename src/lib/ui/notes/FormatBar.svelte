@@ -21,7 +21,7 @@
 		busy?: boolean;
 		oncommand: (c: FormatCommand) => void;
 		onpictures: (files: File[]) => void;
-		/** The lines written made tasks; none in a template. */
+		/** The lines written made tasks; none in Add. */
 		ontask?: () => void;
 	} = $props();
 	let picker = $state<HTMLInputElement>();

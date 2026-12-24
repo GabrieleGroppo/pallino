@@ -36,7 +36,7 @@ test('the path is links: each step leads where it says', async ({ page }) => {
 	await expect(title(page)).toHaveText('University');
 	await path(page).getByRole('link', { name: 'tasks', exact: true }).click();
 	await expect(title(page)).toHaveText('tasks');
-	await page.goto('/archive');
+	await page.goto('/trash');
 	await path(page).getByRole('link', { name: 'All tasks' }).click();
 	await expect(page).toHaveURL(/\/tasks/);
 });
@@ -109,7 +109,7 @@ test('the task open stays beside the list, and beside the board', async ({ page 
 test('in a narrower window nothing goes out of it', async ({ page }) => {
 	await page.setViewportSize({ width: 1024, height: 768 });
 	await start(page);
-	for (const at of ['/tasks', '/notes', '/you', '/profile', '/spaces', '/archive', '/templates', '/trash']) {
+	for (const at of ['/tasks', '/notes', '/you', '/profile', '/spaces', '/trash']) {
 		await page.goto(`${at}?today=${TODAY}`);
 		await expect(title(page)).toBeInViewport();
 		expect(await page.evaluate(() => [document.documentElement.scrollWidth <= innerWidth, document.documentElement.scrollHeight <= innerHeight]), at).toEqual([true, true]);

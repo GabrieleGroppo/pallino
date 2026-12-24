@@ -31,7 +31,10 @@
 
 <nav class="side" class:folded aria-label="Main">
 	<div class="top">
-		{#if !folded}<a class="brand" href="/tasks" aria-label="Pallino: all tasks"><Wordmark height={26} /></a>{/if}
+		<a class="brand" href="/tasks" aria-label="Pallino: all tasks" title={folded ? 'Pallino' : undefined}>
+			<img src="/icons/logo.svg" alt="" width="30" height="30" />
+			{#if !folded}<Wordmark height={26} />{/if}
+		</a>
 		<button class="fold" aria-label={fold} title={`${fold} (B)`} aria-expanded={!folded} onclick={onfold}><Icon name="sidebar" size={19} /></button>
 	</div>
 
@@ -97,8 +100,16 @@
 		margin-bottom: 8px;
 	}
 	.brand {
-		padding: 4px 10px 0;
-		border-radius: 8px;
+		padding: 3px 6px;
+		border-radius: 10px;
+		color: inherit;
+		display: flex;
+		align-items: center;
+		gap: 9px;
+	}
+	/* the letters stand on the icon's middle: the wordmark has the tails of its p under them */
+	.brand :global(svg) {
+		margin-top: 5px;
 	}
 	.fold {
 		width: 36px;
@@ -243,6 +254,10 @@
 		justify-content: center;
 	}
 	.folded .top {
-		justify-content: center;
+		flex-direction: column;
+		gap: 4px;
+	}
+	.folded .brand {
+		padding: 3px;
 	}
 </style>

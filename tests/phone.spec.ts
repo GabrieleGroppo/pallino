@@ -119,7 +119,7 @@ test('the initials lead to everything else; no page is wider or taller than the 
 	await start(page);
 	await page.getByRole('link', { name: /^You: / }).click();
 	for (const name of [/^Spaces and people/, /^Profile and settings/, /^Connections/, /^About/]) await expect(page.getByRole('navigation', { name: 'Set up' }).getByRole('link', { name })).toBeVisible();
-	for (const path of ['/tasks', '/notes', '/you', '/profile', '/spaces', '/connections', '/about', '/archive', '/templates', '/trash']) {
+	for (const path of ['/tasks', '/notes', '/you', '/profile', '/spaces', '/connections', '/about', '/trash']) {
 		await page.goto(`${path}?today=${TODAY}`);
 		await expect(page.locator('h1'), path).toHaveCount(1);
 		await expect(page.locator('h1')).toBeInViewport();

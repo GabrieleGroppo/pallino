@@ -1,8 +1,8 @@
 import type { NoteId, ProjectId, SpaceId } from '$lib/data/ids';
 
 /**
- * What a note is, saved with it ("type" in the database, the backup and the .pallino front matter): text, or a reusable
- * Markdown template. Any other type read (one the phone writes) is a note.
+ * What a note is, saved with it ("type" in the database, the backup and the .pallino front matter): text, or a
+ * template of earlier versions, listed and written as any note. Any other type read is a note.
  */
 export type NoteType = 'note' | 'template';
 
@@ -21,7 +21,7 @@ export interface Note {
 	tags: string[];
 	projectId: ProjectId | null;
 	type: NoteType;
-	/** In the archive: out of Notes, still searched. */
+	/** Put away in an earlier version, or on the phone: kept as it is, and listed as any note. */
 	archived: boolean;
 	/** When the note was made, ISO-8601 (an Instant); null for notes from before it was kept. */
 	createdAt: string | null;
@@ -41,7 +41,7 @@ export interface NoteHeader extends Omit<Note, 'body'> {
 	todoDone: number;
 }
 
-/** How many notes a space has in a project (or none): out of the archive, templates aside. */
+/** How many notes a space has in a project (or none). */
 export interface NoteCount {
 	space: SpaceId;
 	project: ProjectId | null;
@@ -52,5 +52,3 @@ export interface NoteCount {
 export const NOTE_PREVIEW_CHARS = 701;
 
 export type NewNote = Omit<Note, 'id' | 'createdAt' | 'tags'> & { tags?: string[] };
-
-export const isTemplate = (n: Note) => n.type === 'template';

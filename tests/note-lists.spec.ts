@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { noteRow, start, unlockNote } from './helpers';
+import { noteRow, noteText, openNewNote, start, unlockNote } from './helpers';
 
 async function openList(page: Page, item: string) {
 	await page.locator('.cm-line', { hasText: item }).click();
@@ -94,23 +94,15 @@ test.describe('A list in a note', () => {
 		await expect(bottom).not.toBeChecked();
 	});
 
-	test('a note can be archived, and taken out of the archive, from its menu', async ({ page }) => {
-		await start(page);
-		await page.goto('/notes');
-		const row = noteRow(page, 'Thesis ideas');
-		await row.click();
-		await page.getByRole('button', { name: 'More', exact: true }).click();
-		await page.getByRole('menuitem', { name: 'Archive', exact: true }).click();
-		// out of the way: back to the notes, without it
-		await expect(page.getByText('Note archived')).toBeVisible();
-		await expect(page).toHaveURL(/\/notes/);
-		await expect(row).toHaveCount(0);
-		await page.goto('/archive');
-		await row.click();
-		await expect(page.getByRole('button', { name: /Archived$/ })).toBeVisible();
-		await page.getByRole('button', { name: 'More', exact: true }).click();
-		await page.getByRole('menuitem', { name: 'Take out of the archive' }).click();
-		await expect(page.getByText('Note back in Notes')).toBeVisible();
-		await expect(page.getByRole('button', { name: /Archived$/ })).toHaveCount(0);
+	test('"@" offers the dates, and writes the one chosen', async ({ page }) => {
+		await openNewNote(page, 'Seen');
+		await page.locator('.cm-content').click();
+		await page.keyboard.press('Control+End');
+		await page.keyboard.type(' @');
+		const bar = page.getByRole('toolbar', { name: 'Shortcuts' });
+		await expect(bar.getByRole('button')).toHaveText(['@date', '@datetime']);
+		await bar.getByRole('button', { name: '@datetime' }).click();
+		await expect(bar).toHaveCount(0);
+		expect(await noteText(page)).toMatch(/\nSeen \d{4}-\d{2}-\d{2} \d{2}:\d{2}$/);
 	});
 });

@@ -57,12 +57,12 @@
 		});
 		return () => (gone = true);
 	});
-	type Found = Pick<NoteHit, 'id' | 'title' | 'space' | 'archived' | 'snippet'>;
+	type Found = Pick<NoteHit, 'id' | 'title' | 'space' | 'snippet'>;
 	const notes = $derived.by((): Found[] => {
 		if (search.tasksOnly) return [];
 		if (words !== '') return inProject ? hits.filter((n) => inProject.has(n.id)) : hits;
 		// a project alone: all of its notes
-		return search.project == null || !inProject ? [] : list.all.filter(({ note: n }) => n.type !== 'template' && inProject.has(n.id) && (space == null || n.space === space)).map(({ note }) => ({ ...note, snippet: null }));
+		return search.project == null || !inProject ? [] : list.all.filter(({ note: n }) => inProject.has(n.id) && (space == null || n.space === space)).map(({ note }) => ({ ...note, snippet: null }));
 	});
 
 	const todo = $derived(f.tasks.filter((t) => !t.done).length);
@@ -117,7 +117,6 @@
 							<span class="title"><Marked text={n.title} words={f.words} /></span>
 							{#if n.snippet}<span class="snippet"><Marked text={n.snippet.text} words={f.words} /></span>{/if}
 						</span>
-						{#if n.archived}<span class="kept">Archive</span>{/if}
 					</a>
 				</div>
 			{/each}
@@ -248,11 +247,6 @@
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
-	}
-	.kept {
-		margin-top: 13px;
-		font-size: 12.5px;
-		color: var(--faint);
 	}
 	.note:hover {
 		background: var(--chip);

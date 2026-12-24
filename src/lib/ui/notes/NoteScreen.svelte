@@ -6,13 +6,12 @@
 	import { dayOfNote, noteName } from '$lib/logic/notes/dayNote';
 	import { withoutRef, withRefsAsTodos } from '$lib/logic/notes/noteTaskRefs';
 	import { projectsOfNote } from '$lib/logic/notes/noteProjects';
-	import { templateShortcut } from '$lib/logic/notes/templates';
 	import NoteHistoryDialog from '$lib/ui/cloud/NoteHistoryDialog.svelte';
 	import ContextMenu, { type ContextMenuState, type MenuEntry } from '$lib/ui/components/ContextMenu.svelte';
 	import Dialog from '$lib/ui/components/Dialog.svelte';
 	import { shell } from '$lib/ui/context';
 	import { download, withoutPictures } from '$lib/ui/download';
-	import { noteHref, placeHref } from '$lib/ui/navigation';
+	import { placeHref } from '$lib/ui/navigation';
 	import TaskForm from '$lib/ui/tasks/TaskForm.svelte';
 	import { spaceStyle } from '$lib/ui/theme/palettes';
 	import type { EditorPlace, FormatCommand } from './codemirror';
@@ -47,7 +46,6 @@
 	const projects = $derived(pool.projects.filter((p) => p.space === s.note?.space));
 	const inProjects = $derived(s.note ? projectsOfNote(s.note.space, s.note.projectId, s.note.tags, pool.projects) : []);
 	const linked = $derived(pool.tasks.filter((t) => t.noteId === id).sort((a, b) => Number(a.done) - Number(b.done)));
-	const isTemplate = $derived(s.note?.type === 'template');
 	/** A day's note has it over its text, as a page of a diary. */
 	const day = $derived(s.note && dayOfNote(s.note.title) != null ? noteName(s.note.title, frame.today) : null);
 
@@ -91,16 +89,7 @@
 	}
 
 	// ---- what the menu has ----
-	async function archive(on: boolean) {
-		if (!(await vm.archive(on))) return;
-		if (!on) return toast('Note back in Notes');
-		toast('Note archived', () => app.notes.archive(id, false));
-		// out of the way: back to the notes
-		leave();
-	}
-
 	async function remove() {
-		const was = isTemplate ? 'Template' : 'Note';
 		const entry = await vm.delete();
 		if (entry == null) return;
 		if (keeping) clearTimeout(keeping);
@@ -108,18 +97,9 @@
 		forgetPlaces(id);
 		forgetLocks(id);
 		leave();
-		toast(`${was} deleted`, async () => {
+		toast('Note deleted', async () => {
 			if (await app.trash.restore(entry)) toast('Put back');
 		});
-	}
-
-	/** A note made from this template, opened to write in it. */
-	async function useTemplate() {
-		if (!(await vm.finishEditing())) return;
-		const made = await app.notes.useTemplate(id);
-		if (!made) return;
-		toast('Note created from template');
-		void goto(noteHref(made.id, { edit: '1' }));
 	}
 
 	async function saveMarkdown() {
@@ -142,14 +122,11 @@
 
 	function menu(): MenuEntry[] {
 		if (!locked) settle();
-		const archived = s.note!.archived;
 		return [
-			...(isTemplate ? [{ label: 'New note from it', icon: 'plus', onclick: () => void useTemplate() }] : []),
 			{ label: 'Save as Markdown', icon: 'download', onclick: () => void saveMarkdown() },
 			{ label: 'Print or PDF', icon: 'printer', hint: 'Ctrl P', onclick: () => void print() },
 			...(versionsOn ? [{ label: 'History', icon: 'history', onclick: () => (historyOpen = true) }] : []),
 			{ kind: 'rule' },
-			...(isTemplate ? [] : [{ label: archived ? 'Take out of the archive' : 'Archive', icon: 'archive', onclick: () => void archive(!archived) }]),
 			{ label: 'Delete', icon: 'trash', danger: true, onclick: () => void remove() }
 		];
 	}
@@ -234,13 +211,11 @@
 		text: () => s.body,
 		// its pictures come from its space on Pallino Cloud, when this browser hasn't them
 		space: () => s.note?.space ?? null,
-		spaceName: (sp) => pool.spaces.find((x) => x.id === sp)?.name,
 		canInsert: () => !locked,
 		writingNow: () => writingNow,
 		tasks: noteTasks,
 		toast
 	});
-	onDestroy(w.watchTemplates());
 
 	/**
 	 * A click in the room beside the text puts the cursor on that line: out of the text, the words typed next would be
@@ -333,7 +308,6 @@
 			{space}
 			{projects}
 			{inProjects}
-			archived={s.note.archived}
 			{locked}
 			openTasks={linked.filter((t) => !t.done).length}
 			{menu}
@@ -341,7 +315,7 @@
 			onproject={(p) => void vm.finishEditing().then(() => vm.toggleProject(p))}
 			onnewproject={() => (naming = true)}
 			onlock={() => lock(!locked)}
-			ontasks={isTemplate ? undefined : () => (settle(), (showingTasks = true))}
+			ontasks={() => (settle(), (showingTasks = true))}
 		/>
 
 		{#if s.saveFailed}
@@ -354,12 +328,6 @@
 		<!-- svelte-ignore a11y_no_static_element_interactions, a11y_click_events_have_key_events (the text itself has the keyboard) -->
 		<div class="scroll" class:locked data-scroller onpointerdown={(e) => (pressed = { x: e.clientX, y: e.clientY })} onclick={besideText}>
 			{#if day}<h1>{day}</h1>{/if}
-			{#if isTemplate}
-				<div class="said">
-					<p>Write <code>@{templateShortcut(s.note.title)}</code> in a note to put this text in it.</p>
-					<button class="pill" onclick={() => void useTemplate()}>New note from it</button>
-				</div>
-			{/if}
 			<div class="text" onfocusin={() => (writingNow = true)} {onfocusout}>
 				<NoteEditor
 					bind:this={editor}
@@ -373,7 +341,7 @@
 					onpictures={w.addPictures}
 					live={w.live}
 					editable={!locked}
-					slash={() => w.slash(() => formatBar?.pickPictures(), isTemplate ? [] : [{ label: 'Task', icon: 'taskCircle', names: 'make attività compito', act: () => void makeTask() }])}
+					slash={() => w.slash(() => formatBar?.pickPictures(), [{ label: 'Task', icon: 'taskCircle', names: 'make attività compito', act: () => void makeTask() }])}
 					autofocus={isNew}
 				/>
 			</div>
@@ -384,7 +352,7 @@
 			<div class="foot">
 				{#if w.shortcuts}<NoteShortcuts writing={w} />{/if}
 				<div class="format">
-					<FormatBar bind:this={formatBar} state={w.formatting} busy={w.adding} oncommand={(c) => editor?.format(c)} onpictures={w.addPictures} ontask={isTemplate ? undefined : () => void makeTask()} />
+					<FormatBar bind:this={formatBar} state={w.formatting} busy={w.adding} oncommand={(c) => editor?.format(c)} onpictures={w.addPictures} ontask={() => void makeTask()} />
 				</div>
 			</div>
 		{/if}
@@ -466,10 +434,6 @@
 	.said p {
 		flex: 1 1 220px;
 		margin: 0;
-	}
-	code {
-		font-family: var(--code-font);
-		font-size: 0.92em;
 	}
 	.foot {
 		position: absolute;

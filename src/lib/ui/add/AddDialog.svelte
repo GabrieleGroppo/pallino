@@ -234,11 +234,9 @@
 		editor: () => editor,
 		text: () => add.body,
 		space: () => space?.id ?? null,
-		spaceName: (id) => vm.pool.spaces.find((s) => s.id === id)?.name,
 		canInsert: () => add.open && add.mode === 'note',
 		toast
 	});
-	$effect(() => (add.open && !task ? writing.watchTemplates() : undefined));
 	/** Where the cursor starts in a note: after what is there already. */
 	const end = $derived.by(() => {
 		void [add.open, add.mode];
