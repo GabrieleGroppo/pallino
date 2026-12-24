@@ -19,6 +19,25 @@ Tests, docs, refactors and CI get no line.
 
 ## [Unreleased]
 
+### Added
+
+- The release stack serves pallino-web `05413d0`. On the web a task opens at the side of the list or in the middle, as
+  one chooses with a button of the task; the list stays where it is.
+- On the web a task in progress has its icon full to the middle, in the list, on the board and in the task.
+
+### Changed
+
+- On the web a note opens on the whole page, in the middle, no longer beside the list; **Esc** goes back to its row.
+- On the web a note is in one project of its space, or in none, chosen at the top of the note. A note that was in more
+  shows the first; the others stay written in it until another project is chosen.
+- On the web the board starts from the middle, with wider columns, and the filters look as *Add* does.
+- The web has no day's note any more, nor its **Today** button: the notes named after a day stay, with that name.
+
+### Fixed
+
+- On the web *Tasks* and *Notes* no longer stop following what is chosen once they are left and opened again: the page
+  had to be loaded again. A choice made right after another is kept.
+
 ## [0.23.0] - 2026-12-24
 
 ### Added
