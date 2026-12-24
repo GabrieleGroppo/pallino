@@ -1,27 +1,28 @@
 <script lang="ts">
 	import '../app.css';
-	import { onDestroy } from 'svelte';
+	import { onDestroy, tick } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { app } from '$lib/app/AppContainer';
-	import { provideShell, type ForNote } from '$lib/ui/context';
-	import { ALL, CALENDAR_ENABLED, lastSpace, PHONE_TASK_VIEWS_ENABLED, POMODORO_ENABLED, rememberPlace, scopeFrom, sectionOf, type Scope, type Section } from '$lib/ui/navigation';
-	import { phone } from '$lib/ui/phone.svelte';
-	import { spaceStyle } from '$lib/ui/theme/palettes';
-	import type { Space } from '$lib/data/spaces/Space';
-	import type { SpaceId } from '$lib/data/ids';
-	import { ShellViewModel } from '$lib/ui/shell/ShellViewModel.svelte';
-	import { NotesViewModel } from '$lib/ui/notes/NotesViewModel.svelte';
-	import AddFab from '$lib/ui/shell/AddFab.svelte';
-	import BottomNav from '$lib/ui/shell/BottomNav.svelte';
-	import Toasts, { type Toast } from '$lib/ui/components/Toasts.svelte';
-	import AddDialog from '$lib/ui/add/AddDialog.svelte';
-	import Welcome from '$lib/ui/welcome/Welcome.svelte';
-	import UpdatePrompt from '$lib/ui/shell/UpdatePrompt.svelte';
-	import { startPomodoroEnds } from '$lib/ui/notify/pomodoroEnds';
-	import { startReminders } from '$lib/ui/notify/reminders';
-	import { recoverNoteDrafts } from '$lib/ui/notes/recoverDrafts';
 	import { APP_THEMES, NOTE_FONTS, type AppTheme, type NoteFont } from '$lib/data/settings/AppSettings';
+	import { PoolLine } from '$lib/logic/pool/PoolLine';
+	import ConfirmDialog from '$lib/ui/components/ConfirmDialog.svelte';
+	import Toasts, { type Toast } from '$lib/ui/components/Toasts.svelte';
+	import { provideShell } from '$lib/ui/context';
+	import { noteHref, placeFrom, placeHref, sectionOf } from '$lib/ui/navigation';
+	import { NotesViewModel } from '$lib/ui/notes/NotesViewModel.svelte';
+	import { recoverNoteDrafts } from '$lib/ui/notes/recoverDrafts';
+	import { startReminders } from '$lib/ui/notify/reminders';
+	import { phone } from '$lib/ui/phone.svelte';
+	import { LineViewModel } from '$lib/ui/pool/LineViewModel.svelte';
+	import NavBar from '$lib/ui/shell/NavBar.svelte';
+	import NewButton from '$lib/ui/shell/NewButton.svelte';
+	import { ShellViewModel } from '$lib/ui/shell/ShellViewModel.svelte';
+	import Sidebar from '$lib/ui/shell/Sidebar.svelte';
+	import UpdatePrompt from '$lib/ui/shell/UpdatePrompt.svelte';
+	import { TaskActions } from '$lib/ui/tasks/TaskActions.svelte';
+	import { TasksViewModel } from '$lib/ui/tasks/TasksViewModel.svelte';
+	import Welcome from '$lib/ui/welcome/Welcome.svelte';
 
 	/** Where this browser keeps the theme and the notes' typeface, for the first paint of the next visit. */
 	const LOOK_KEY = 'pallino.look';
@@ -43,25 +44,56 @@
 
 	const container = app();
 	const vm = new ShellViewModel(container);
-	let notesList: NotesViewModel | null = null;
 	const stopReminders = startReminders(container);
 	// what a note page wrote down and never saved (a tab closed at once) goes into its note
 	const stopDrafts = recoverNoteDrafts(container);
+
+	let toasts = $state.raw<Toast[]>([]);
+	let nextToast = 1;
+	function toast(message: string, undo?: () => void | Promise<void>, label?: string) {
+		const id = nextToast++;
+		toasts = [...toasts.slice(-2), { id, message, undo, label }];
+		setTimeout(() => (toasts = toasts.filter((t: Toast) => t.id !== id)), undo ? 6000 : 3500);
+	}
+
+	const section = $derived(sectionOf(page.url.pathname));
+	/** The page is the list itself, not a note or another page: what it shows is in its address. */
+	const list = $derived(page.url.pathname === '/tasks' || page.url.pathname === '/notes');
+
+	const line = new LineViewModel(container, vm, toast, (to) => void goto(placeHref(section ?? 'tasks', to)));
+	const tasks = new TaskActions(container, vm, toast);
+	let tasksList: TasksViewModel | null = null;
+	let notesList: NotesViewModel | null = null;
 	onDestroy(() => {
 		vm.dispose();
 		notesList?.dispose();
 		stopReminders();
-		stopPomodoroEnds?.();
 		stopDrafts();
 	});
 
-	let toasts = $state.raw<Toast[]>([]);
-	let nextToast = 1;
-	let addOpen = $state(false);
-	let addMode = $state<'task' | 'note' | null>(null);
-	/** The day (and time) Add writes in a task, from the calendar; null for none. */
-	let addWhen = $state.raw<{ day: number; time?: number | null } | null>(null);
-	let addForNote = $state.raw<ForNote | null>(null);
+	// a note, and the other pages, say no space: the one shown before stays
+	$effect.pre(() => {
+		if (!list) return;
+		const place = placeFrom(page.url, vm.loaded ? vm.pool : null);
+		if (place.space !== line.place.space || place.tag !== line.place.tag) line.place = place;
+	});
+	$effect(() => line.keep());
+	let taken = false;
+	$effect(() => {
+		if (!vm.loaded || taken) return;
+		taken = true;
+		void line.takeLeft();
+	});
+
+	async function newNote(text = '') {
+		const target = vm.pool.targetOf(new PoolLine('', container.clock.now()), line.place, null, vm.settings.currentSpace);
+		if (!target) return;
+		const project = target.name == null ? null : await container.projects.ensure(target.space.id, target.name);
+		const note = await container.notes.add({ space: target.space.id, title: '', body: text, pinned: false, projectId: project?.id ?? null, type: 'note', archived: false });
+		if (text) line.clear();
+		await goto(noteHref(note.id, { edit: '1' }));
+	}
+
 	let newSpaceOpen = $state(false);
 	let shortcutsOpen = $state(false);
 	// New space and the shortcuts, loaded the first time they open, then kept
@@ -71,75 +103,43 @@
 		if (newSpaceOpen && !NewSpaceDialog) void import('$lib/ui/spaces/NewSpaceDialog.svelte').then((m) => (NewSpaceDialog = m.default));
 		if (shortcutsOpen && !ShortcutsDialog) void import('$lib/ui/shell/ShortcutsDialog.svelte').then((m) => (ShortcutsDialog = m.default));
 	});
-	let pageTint = $state.raw<Space | null>(null);
-
-	function toast(message: string, undo?: () => void | Promise<void>, label?: string) {
-		const id = nextToast++;
-		toasts = [...toasts.slice(-2), { id, message, undo, label }];
-		setTimeout(() => (toasts = toasts.filter((t: Toast) => t.id !== id)), undo ? 6000 : 3500);
-	}
-	const stopPomodoroEnds = POMODORO_ENABLED
-		? startPomodoroEnds(container, (title) => toast(title, () => void goto('/pomodoro'), 'Open'))
-		: null;
 
 	provideShell({
 		app: container,
 		vm,
-		notesList: () => (notesList ??= new NotesViewModel(container)),
-		openAdd(mode, when, forNote) {
-			addMode = mode ?? null;
-			addWhen = when ?? null;
-			addForNote = forNote ?? null;
-			addOpen = true;
-		},
-		openNewSpace() {
-			newSpaceOpen = true;
-		},
-		toast,
-		tint(space) {
-			pageTint = space;
-		}
+		line,
+		tasks,
+		tasksList: () => (tasksList ??= new TasksViewModel(container, vm, line)),
+		notesList: () => (notesList ??= new NotesViewModel(container, vm, line)),
+		newNote: (text) => void newNote(text),
+		openNewSpace: () => (newSpaceOpen = true),
+		toast
 	});
 
-	const section = $derived<Section | null>(sectionOf(page.url.pathname));
-	const noteDetail = $derived(page.url.pathname.startsWith('/note/'));
-	const noteBrowser = $derived(section === 'notes' || noteDetail);
-	const home = $derived(page.url.pathname === '/home');
-	const workspace = $derived(phone.current || home || noteBrowser || section === 'tasks' || page.url.pathname === '/spaces');
-	const ui = $derived(vm.uiState);
-	// a note, Profile and the trash say no space: the one chosen before stays (the project too), and at the first page
-	// the one chosen last on this computer
-	let before = $state.raw<Scope>({ space: lastSpace(), project: null });
-	const wanted = $derived(section ? scopeFrom(page.url) : home ? ALL : before);
-	const known = (space: SpaceId | null) => !ui.loaded || space == null || ui.spaces.some((r) => r.space.id === space);
-	const scope = $derived<Scope>(known(wanted.space) ? wanted : ALL);
-	$effect(() => {
-		if (section) before = scopeFrom(page.url);
-	});
-	$effect(() => vm.setSection(section ?? (page.url.pathname.startsWith('/note') ? 'notes' : 'tasks')));
-	// the next start opens here
-	$effect(() => {
-		if (!section || !ui.loaded) return;
-		rememberPlace(section, scope.space);
-	});
+	const welcome = $derived(vm.loaded && vm.settings.firstName.trim() === '');
+	/** A note on a phone is the whole screen. */
+	const noteAlone = $derived(phone.current && page.url.pathname.startsWith('/note/'));
 
-	// the frame has the colour of the space chosen on its name; on a phone, where a note is the whole screen, of the note's
-	const chosen = $derived(ui.spaces.find((r) => r.space.id === scope.space)?.space ?? null);
-	const tint = $derived(pageTint ?? (section || !phone.current ? chosen : null));
-	const fullscreen = $derived(phone.current && noteDetail);
-	// a phone's +: a note from Notes, a task from Tasks (today's, from today's). The archive and the templates have none
-	const adds = $derived(phone.current && ui.loaded && (home || (!!section && !page.url.searchParams.has('archived') && !page.url.searchParams.has('templates'))));
-	function addHere() {
-		addMode = section === 'notes' ? 'note' : 'task';
-		addWhen = section === 'tasks' && page.url.searchParams.get('when') === 'today' ? { day: container.clock.today() } : null;
-		addForNote = null;
-		addOpen = true;
+	// the sidebar as it was left on this computer; on a small window it starts folded
+	const FOLDED = 'pallino.sidebar';
+	let folded = $state(false);
+	try {
+		folded = (localStorage.getItem(FOLDED) ?? (innerWidth < 1100 ? 'folded' : 'open')) === 'folded';
+	} catch {
+		// a private window: open
 	}
-	const welcome = $derived(ui.loaded && ui.settings.firstName.trim() === '');
+	function fold() {
+		folded = !folded;
+		try {
+			localStorage.setItem(FOLDED, folded ? 'folded' : 'open');
+		} catch {
+			// as long as the page is open
+		}
+	}
 
 	// the theme: the user's choice, or the computer's
 	$effect(() => {
-		const choice = ui.settings.theme;
+		const choice = vm.settings.theme;
 		const media = matchMedia('(prefers-color-scheme: dark)');
 		const apply = () => {
 			const dark = choice === 'dark' || (choice === 'system' && media.matches);
@@ -153,8 +153,8 @@
 	// the theme (its colours and typefaces, app.css) and the notes' typeface, on the root. Kept in this browser, so that
 	// the next visit starts in them
 	$effect(() => {
-		if (!ui.loaded) return;
-		const { appTheme, noteFont } = ui.settings;
+		if (!vm.loaded) return;
+		const { appTheme, noteFont } = vm.settings;
 		applyLook(appTheme, noteFont);
 		try {
 			localStorage.setItem(LOOK_KEY, JSON.stringify({ appTheme, noteFont }));
@@ -163,18 +163,18 @@
 		}
 	});
 
-	// the browser's bar (the phone's status bar, installed) goes with the header
+	// the browser's bar (the phone's status bar, installed) goes with the page
 	let frameEl = $state<HTMLDivElement>();
 	$effect(() => {
 		// what the frame's colour comes from
-		void [tint, workspace, ui.settings.appTheme, ui.settings.theme, phone.current];
+		void [vm.settings.appTheme, vm.settings.theme, phone.current];
 		const el = frameEl;
 		if (!el) return;
 		const media = matchMedia('(prefers-color-scheme: dark)');
 		const paint = () =>
 			requestAnimationFrame(() => {
 				const probe = document.createElement('span');
-				probe.style.cssText = 'position:absolute;visibility:hidden;background:var(--workspace-toolbar)';
+				probe.style.cssText = 'position:absolute;visibility:hidden;background:var(--surface)';
 				el.append(probe);
 				const colour = getComputedStyle(probe).backgroundColor;
 				document.querySelector('meta[name="theme-color"]')?.setAttribute('content', colour);
@@ -215,108 +215,96 @@
 		};
 	});
 
-	const anyDialog = $derived(addOpen || newSpaceOpen || shortcutsOpen || welcome);
-
 	function typing(target: EventTarget | null): boolean {
 		const el = target as HTMLElement | null;
 		return !!el && (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName) || !!el.closest('.cm-editor'));
 	}
 
+	/** Opens the new task's surface, on the tasks. */
+	async function newTask() {
+		if (page.url.pathname !== '/tasks') await goto(placeHref('tasks', line.place));
+		line.open();
+	}
+
+	async function toLine() {
+		if (!document.querySelector('[data-line]')) await goto(placeHref(section ?? 'tasks', line.place));
+		await tick();
+		document.querySelector<HTMLElement>('[data-line] textarea')?.focus();
+	}
+
 	let pendingG = false;
 	function onKeydown(e: KeyboardEvent) {
-		if (e.defaultPrevented || anyDialog || typing(e.target) || e.ctrlKey || e.metaKey || e.altKey) return;
+		if (e.defaultPrevented || !vm.loaded || document.querySelector('dialog[open]') || typing(e.target) || e.ctrlKey || e.metaKey || e.altKey) return;
 		if (pendingG) {
 			pendingG = false;
-			const to = { h: '/home', t: '/tasks', n: '/notes', d: CALENDAR_ENABLED || PHONE_TASK_VIEWS_ENABLED ? '/tasks?view=timeline' : null, f: POMODORO_ENABLED ? '/pomodoro' : null, p: '/profile' }[e.key];
+			const to = { t: placeHref('tasks', line.place), n: placeHref('notes', line.place), p: '/profile' }[e.key];
 			if (to) {
 				e.preventDefault();
-				goto(to);
+				void goto(to);
 			}
 			return;
 		}
-		switch (e.key) {
-			case 'n':
-			case 'N':
-				e.preventDefault();
-				addMode = null;
-				addWhen = null;
-				addOpen = true;
-				break;
-			case '?':
-				e.preventDefault();
-				shortcutsOpen = true;
-				break;
-			case 's':
-				e.preventDefault();
-				void goto('/spaces');
-				break;
-			case 'g':
+		const does = {
+			n: () => (section === 'notes' ? newNote() : newTask()),
+			'/': toLine,
+			b: () => !phone.current && fold(),
+			'?': () => (shortcutsOpen = true),
+			s: () => goto('/spaces'),
+			g: () => {
 				pendingG = true;
 				setTimeout(() => (pendingG = false), 1200);
-				break;
-		}
+			}
+		}[e.key.toLowerCase()];
+		if (!does) return;
+		e.preventDefault();
+		void does();
 	}
 </script>
 
 <svelte:window onkeydown={onKeydown} />
 
-<div
-	class="frame"
-	class:workspace
-	bind:this={frameEl}
-	data-tint={tint ? '' : undefined}
-	style={tint ? spaceStyle(tint) : undefined}
->
-	<div class="main">
-		{#if ui.error}
-			<div class="banner error" role="alert">Pallino couldn't open its data: {ui.error}</div>
-		{:else if ui.storage === 'memory'}
+<div class="frame" bind:this={frameEl}>
+	{#if !phone.current && vm.loaded}<Sidebar {section} {list} {folded} onfold={fold} />{/if}
+	<main>
+		{#if vm.error}
+			<div class="banner error" role="alert">Pallino couldn't open its data: {vm.error}</div>
+		{:else if vm.storage === 'memory'}
 			<div class="banner" role="status">
 				This browser window can't keep data: what you write here goes when you close it. Open Pallino in a normal window to keep it.
 			</div>
 		{/if}
-		{#if ui.loaded}
+		{#if vm.loaded}
 			{@render children()}
-		{:else if !ui.error}
+		{:else if !vm.error}
 			<div class="loading" aria-busy="true"></div>
 		{/if}
-		{#if adds}<AddFab onclick={addHere} />{/if}
-	</div>
-	{#if phone.current && !fullscreen}
-		<BottomNav {section} {scope} space={tint} {home} />
-	{/if}
+		{#if phone.current && list && vm.loaded && !line.writing}<NewButton section={section ?? 'tasks'} />{/if}
+	</main>
+	{#if phone.current && !noteAlone}<NavBar {section} page={list} />{/if}
 </div>
 
-<!-- Remember N during startup, but wait for the user's settings and spaces before accepting a draft. -->
-<AddDialog open={addOpen && ui.loaded && !welcome} mode={addMode} when={addWhen} forNote={addForNote} {scope} onclose={() => (addOpen = false)} />
+{#if tasks.asked}
+	<ConfirmDialog open title={tasks.asked.title} message={tasks.asked.message} choices={tasks.asked.choices} onclose={() => (tasks.asked = null)} />
+{/if}
 {#if NewSpaceDialog}<NewSpaceDialog open={newSpaceOpen} onclose={() => (newSpaceOpen = false)} />{/if}
 {#if ShortcutsDialog}<ShortcutsDialog open={shortcutsOpen} onclose={() => (shortcutsOpen = false)} />{/if}
-{#if welcome}
-	<Welcome />
-{/if}
+{#if welcome}<Welcome />{/if}
 <UpdatePrompt />
 <Toasts {toasts} ondismiss={(id) => (toasts = toasts.filter((t: Toast) => t.id !== id))} />
 
 <style>
 	.frame {
 		display: grid;
-		grid-template-columns: minmax(0, 1fr);
+		grid-template-columns: auto minmax(0, 1fr);
 		height: 100vh;
 		height: 100dvh;
-		background: var(--frame);
-		transition: background-color 0.3s ease;
-		--workspace-toolbar: color-mix(in srgb, var(--surface) 72%, var(--backdrop));
-		--workspace-content: 1080px;
-		--workspace-gutter: clamp(24px, 5vw, 64px);
+		background: var(--surface);
+		/* what is read in one look, and the room beside it */
+		--workspace-content: 860px;
+		--workspace-gutter: clamp(20px, 3vw, 44px);
 	}
-	.frame.workspace { background: var(--surface); }
-	@media (min-width: 861px) {
-		.frame:not(.workspace) :global(.panel) { margin-inline: 12px; }
-	}
-	@media (max-width: 860px) {
-		.frame.workspace { --workspace-gutter: 19px; }
-	}
-	.main {
+	main {
+		grid-column: 2;
 		position: relative;
 		min-width: 0;
 		min-height: 0;
@@ -325,7 +313,7 @@
 		overflow: hidden;
 	}
 	.banner {
-		margin: 12px 24px 0 20px;
+		margin: 12px 20px 0;
 		padding: 10px 16px;
 		border-radius: 14px;
 		background: #4a3a14;
@@ -346,10 +334,14 @@
 			height: var(--app-height, var(--screen));
 			grid-template-columns: minmax(0, 1fr);
 			grid-template-rows: minmax(0, 1fr) auto;
+			--workspace-gutter: 14px;
 		}
-		/* while a field of the page is being written, the keyboard has the bottom */
-		:global(.frame:has(.main input:not([type='checkbox']):focus, .main textarea:focus) > .bottom),
-		:global(.frame:has(.main input:not([type='checkbox']):focus, .main textarea:focus) .fab) {
+		main {
+			grid-column: 1;
+		}
+		/* while something is being written, the keyboard has the bottom */
+		:global(.frame:has(main input:not([type='checkbox']):focus, main textarea:focus) > .bottom),
+		:global(.frame:has(main input:not([type='checkbox']):focus, main textarea:focus) .new) {
 			display: none;
 		}
 		.banner {

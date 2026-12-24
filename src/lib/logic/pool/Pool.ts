@@ -318,6 +318,24 @@ export class Pool {
 		return this.tags.filter((t) => t.key.startsWith(key) && t.key !== key);
 	}
 
+	private progressMade: Map<TaskId, [number, number]> | null = null;
+
+	/** How many of the subtasks of [task] are done, and how many there are; null without any. */
+	progressOf(task: TaskId): [done: number, all: number] | null {
+		if (!this.progressMade) {
+			this.progressMade = new Map();
+			for (const t of this.tasks) {
+				if (t.parentId == null) continue;
+				const p = this.progressMade.get(t.parentId);
+				if (p) {
+					p[0] += Number(t.done);
+					p[1]++;
+				} else this.progressMade.set(t.parentId, [Number(t.done), 1]);
+			}
+		}
+		return this.progressMade.get(task) ?? null;
+	}
+
 	/** The subtasks of [task], in their order. */
 	subtasksOf(task: TaskId): Task[] {
 		return this.tasks.filter((t) => t.parentId === task);

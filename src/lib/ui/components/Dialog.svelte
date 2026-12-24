@@ -62,22 +62,6 @@
 			view.removeEventListener('scroll', fit);
 		};
 	});
-
-	// ---- a sheet goes down with a finger on its handle ----
-	let drag = $state<number | null>(null);
-	let from = 0;
-	function down(e: PointerEvent) {
-		from = e.clientY;
-		drag = 0;
-		(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-	}
-	function move(e: PointerEvent) {
-		if (drag != null) drag = Math.max(0, e.clientY - from);
-	}
-	function up() {
-		if (drag != null && drag > 80) onclose();
-		drag = null;
-	}
 </script>
 
 <dialog
@@ -85,10 +69,8 @@
 	aria-label={label}
 	class:plain
 	class:full
-	class:dragging={drag != null}
 	style:--width={`${width}px`}
 	style:--radius={radius != null ? `${radius}px` : undefined}
-	style:--drag={drag ? `${drag}px` : undefined}
 	oncancel={() => {
 		// Esc (or a phone's Back): told at once, not a moment after with the close event; asked for again right away
 		// (Ctrl / in Add, as soon as its guide is closed), the dialog opens again instead of staying closed
@@ -110,9 +92,6 @@
 	}}
 >
 	{#if open}
-		{#if phone.current && !full}
-			<div class="grip" role="presentation" onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up}><span></span></div>
-		{/if}
 		<div class="content" tabindex="-1" bind:this={content}>{@render children()}</div>
 	{/if}
 </dialog>
@@ -170,11 +149,6 @@
 			margin: auto 0 var(--keyboard, 0px);
 			border-radius: 28px 28px 0 0;
 			box-shadow: none;
-			transform: translateY(var(--drag, 0));
-			transition: transform 0.2s ease;
-		}
-		dialog.dragging {
-			transition: none;
 		}
 		dialog[open] {
 			display: flex;
@@ -186,26 +160,13 @@
 				transform: translateY(100%);
 			}
 		}
-		.grip {
-			flex: none;
-			display: flex;
-			justify-content: center;
-			padding: 12px 0 10px;
-			touch-action: none;
-			cursor: grab;
-		}
-		.grip span {
-			width: 32px;
-			height: 4px;
-			border-radius: 2px;
-			background: var(--handle);
-		}
 		.content {
 			flex: 1 1 auto;
 			min-height: 0;
 			max-height: none;
 			overflow: auto;
 			overscroll-behavior: contain;
+			padding-top: 12px;
 			padding-bottom: var(--safe-bottom);
 		}
 		dialog.plain,
@@ -220,7 +181,7 @@
 			background: var(--surface);
 		}
 		.full .content {
-			padding-bottom: 0;
+			padding: 0;
 			display: flex;
 			flex-direction: column;
 		}

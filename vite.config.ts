@@ -53,7 +53,10 @@ const staticRevisions: Plugin = {
 	}
 };
 
+const { version } = JSON.parse(readFileSync('package.json', 'utf8')) as { version: string };
+
 export default defineConfig({
+	define: { __APP_VERSION__: JSON.stringify(version) },
 	plugins: [
 		katexWoff2Only,
 		coreChunk,

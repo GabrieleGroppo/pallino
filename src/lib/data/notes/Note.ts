@@ -36,6 +36,9 @@ export interface NoteHeader extends Omit<Note, 'body'> {
 	preview: string;
 	/** The tags it is listed under: its own and the #tags written in it (filterTags), worked out as it was saved. */
 	filterTags: string[];
+	/** Its to-dos, and how many are done. */
+	todoTotal: number;
+	todoDone: number;
 }
 
 /** How many notes a space has in a project (or none): out of the archive, templates aside. */

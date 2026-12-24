@@ -5,6 +5,7 @@ import { memoryDatabase } from '$lib/data/local/testing/memoryDatabase';
 import { LocalStore } from '$lib/data/local/LocalStore';
 import { NOTE_HEADER_SELECT, insertNote, updateNote, deleteNote } from '$lib/data/local/codecs';
 import { SETUP, TABLES } from '$lib/data/local/schema.generated';
+import { contentMatches, type NoteContent } from '$lib/logic/notes/NoteFilters';
 import { addFunctions, dropSearchIndex, indexNotes, prepareSearchIndex, setUpWebSchema } from '$lib/data/local/webSchema';
 import { first } from '$lib/data/Flow';
 import { SqliteProjectRepository } from '$lib/data/projects/local/SqliteProjectRepository';
@@ -143,14 +144,15 @@ describe('note headers', () => {
 	});
 });
 
-describe('checklist filters', () => {
-	it('read the to-dos where the text is, code blocks aside', async () => {
-		const ids = async (c: 'Checklist' | 'Open' | 'Done' | 'NoChecklist') => [...(await first(notes.observeContentMatches(c)))].sort();
-		expect(await ids('Open')).toEqual([NOTES[0].id]);
-		expect(await ids('Done')).toEqual([NOTES[7].id]);
-		expect(await ids('Checklist')).toEqual([NOTES[0].id, NOTES[7].id].sort());
-		expect(await ids('NoChecklist')).toContain(NOTES[3].id);
-		expect(await ids('NoChecklist')).not.toContain(NOTES[0].id);
+describe('the to-dos of a header', () => {
+	it('are counted where the text is, code blocks aside', async () => {
+		const headers = await first(notes.observeNoteHeaders());
+		const ids = (c: NoteContent) => headers.filter((n) => contentMatches(c, n)).map((n) => n.id).sort();
+		expect(ids('Open')).toEqual([NOTES[0].id]);
+		expect(ids('Done')).toEqual([NOTES[7].id]);
+		expect(ids('Checklist')).toEqual([NOTES[0].id, NOTES[7].id].sort());
+		expect(ids('NoChecklist')).toContain(NOTES[3].id);
+		expect(ids('NoChecklist')).not.toContain(NOTES[0].id);
 	});
 });
 

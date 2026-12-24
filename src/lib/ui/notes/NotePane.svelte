@@ -32,7 +32,7 @@
 	import { TASK_REF_OPEN, taskLinesIn, taskRefOf, withRefsAsTodos, withTaskBlockAt, withTaskLines, withoutRef } from '$lib/logic/notes/noteTaskRefs';
 	import { dayOfMoment } from '$lib/logic/time';
 	import { celebrateDone } from '$lib/ui/components/celebrate';
-	import { ALL } from '$lib/ui/navigation';
+	import { EVERYWHERE } from '$lib/logic/pool/Pool';
 	import { NoteTaskLookup, provideNoteTasks, type NoteTaskActions } from './noteTasks.svelte';
 	import ContextMenu, { type ContextMenuState } from '$lib/ui/components/ContextMenu.svelte';
 	import AttachTaskDialog from './AttachTaskDialog.svelte';
@@ -50,7 +50,7 @@
 		header: Snippet<[actions: Snippet, back: () => void]>;
 	} = $props();
 
-	const { app, toast, openAdd } = shell();
+	const { app, toast } = shell();
 	// svelte-ignore state_referenced_locally (a pane is made again for another note: see {#key})
 	const vm = new NoteViewModel(app, id);
 	onDestroy(() => void vm.dispose());
@@ -152,42 +152,6 @@
 		if (f.missing > 0) toast(`Saved ${withoutPictures(f.missing)}`);
 	}
 
-	// ---- Tidy Markdown: AI lays out the note's text, its words the same; there with AI in the cloud (Profile → AI) ----
-	let aiCloud = $state(false);
-	onDestroy(app.settings.observeSettings().subscribe((x) => (aiCloud = x.aiMode === 'Cloud')));
-	let tidying = $state.raw<AbortController | null>(null);
-	onDestroy(() => tidying?.abort());
-
-	async function tidyMarkdown() {
-		menuOpen = false;
-		if (tidying) return;
-		const stop = (tidying = new AbortController());
-		const text = textHere().text;
-		toast('Tidying the Markdown…', () => stop.abort(), 'Cancel');
-		try {
-			const { tidyNote } = await import('$lib/data/ai/TidyNote');
-			const result = await tidyNote(app.aiKey, app.settings, text, stop.signal);
-			if (stop.signal.aborted) return;
-			if (result.kind === 'problem') toast(result.message, result.profile ? () => void goto('/profile#tidy') : undefined, 'Profile');
-			else if (result.text === text) toast('Already tidy');
-			// what was written meanwhile isn't the AI's to put back
-			else if (!editing || textHere().text !== text) toast('The note changed meanwhile: tidy it again');
-			else {
-				writeText(result.text);
-				toast('Markdown tidied', () => {
-					if (textHere().text === result.text) writeText(text);
-				});
-			}
-		} catch (e) {
-			if (!stop.signal.aborted) {
-				console.error(e);
-				toast("Couldn't tidy the note. It stays as it was.");
-			}
-		} finally {
-			if (tidying === stop) tidying = null;
-		}
-	}
-
 	/** The note as a page of its own, to the browser's print: "Save as PDF" in Chrome. */
 	async function exportPdf() {
 		menuOpen = false;
@@ -261,7 +225,7 @@
 			if (!was.done) celebrateDone(was.prio);
 			void app.tasks.toggle(t);
 		},
-		open: (t) => void goto(taskHref(ALL, t)),
+		open: (t) => void goto(taskHref(EVERYWHERE, t)),
 		menu: (t, kept, x, y) => {
 			const task = lookup.byId.get(t);
 			taskMenu = {
@@ -319,27 +283,23 @@
 	const lineOf = (text: string, at: number) => text.slice(0, at).split('\n').length - 1;
 
 	/** Task [t] in the note where [at] was: its block, the task attached to the note when it was to none, with its tags. */
-	function putTask(t: Task, at: number, fresh: boolean) {
+	function putTask(t: Task, at: number) {
 		const n = s.note;
 		if (!n || n.type === 'template') return;
 		if (t.space !== n.space || (t.projectId ?? null) !== (n.projectId ?? null)) return;
 		const [next, end] = withTaskBlockAt(textHere().text, at, t.id, t.title);
 		writeText(next, end);
-		if (fresh) void app.tasks.update({ ...t, noteId: n.id, tags: capTags([...t.tags, ...n.tags]) });
-		else if (t.noteId == null) void app.tasks.attachToNote(t.id, n.id);
+		if (t.noteId == null) void app.tasks.attachToNote(t.id, n.id);
 	}
 
 	/** Tasks → Attach task: where the cursor was when it was asked. */
 	let attachAt = $state<number | null>(null);
 
-	function onTasks(what: 'new' | 'attach' | 'make') {
+	function onTasks(what: 'attach' | 'make') {
 		const n = s.note;
 		if (!n || n.type === 'template') return toast('A template has no tasks: they are made from its notes');
 		const here = textHere();
-		if (what === 'new') {
-			const at = here.from;
-			openAdd('task', null, { space: n.space, project: n.projectId, onadded: (t) => putTask(t, at, true) });
-		} else if (what === 'attach') attachAt = here.from;
+		if (what === 'attach') attachAt = here.from;
 		else void makeTasks(here);
 	}
 
@@ -562,14 +522,6 @@
 							renaming = true;
 						}}><Icon name="edit" size={18} />Rename</button
 					>
-					{#if aiCloud && editing}
-						<button role="menuitem" disabled={tidying != null} title="AI in the cloud puts the Markdown in order: the words stay the same" onclick={tidyMarkdown}
-							><Icon name="sparkle" size={18} />{tidying ? 'Tidying…' : 'Tidy Markdown'}</button
-						>
-					{/if}
-					{#if s.linkedTasks > 0}
-						<button role="menuitem" onclick={() => goto(`/tasks?note=${id}`)}><Icon name="tasks" size={18} />{s.linkedTasks} {s.linkedTasks === 1 ? 'task' : 'tasks'}</button>
-					{/if}
 					{#if s.note.type !== 'template'}
 						<button role="menuitem" onclick={saveAsTemplate}><Icon name="copy" size={18} />Save as template</button>
 					{/if}
@@ -713,7 +665,6 @@
 						live={writing === 'live' || !editing ? w.live : null}
 						editable={editing}
 						slash={() => w.slash(() => formatBar?.pickPictures(), s.note?.type === 'template' ? [] : [
-							{ label: 'New task', icon: 'plus', names: 'nuova task attività', act: () => onTasks('new') },
 							{ label: 'Attach task', icon: 'link', names: 'allega collega task attività', act: () => onTasks('attach') }
 						])}
 						{autofocus}
@@ -756,7 +707,7 @@
 		onpick={(t) => {
 			const where = at;
 			attachAt = null;
-			putTask(t, where, false);
+			putTask(t, where);
 		}}
 	/>
 {/if}

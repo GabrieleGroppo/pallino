@@ -36,12 +36,25 @@ const tagWordRe = /^[\p{L}\p{N}_-]+$/u;
 /**
  * A note's tags are the #tags written in its title and text: the ones it [had] that are still written keep their
  * place, then the others in the order they are written, while there is room. A tag that can't be written as a #tag
- * stays as it was.
+ * stays as it was, and so does one [apart] from the text: a project the note is in too (noteProjects.ts).
  */
-export function writtenTags(had: string[], title: string, body: string): string[] {
+export function writtenTags(had: string[], title: string, body: string, apart: (tag: string) => boolean = () => false): string[] {
 	const written = noteTags(`${title} ${body}`);
 	const keys = new Set(written.map((t) => t.toLowerCase()));
-	return capTags([...had.filter((t) => !tagWordRe.test(t) || keys.has(t.toLowerCase())), ...written]);
+	return capTags([...had.filter((t) => !tagWordRe.test(t) || keys.has(t.toLowerCase()) || apart(t)), ...written]);
+}
+
+/**
+ * [note] with its tags written in it, where they are read and changed. Older versions took the #tags out of the text
+ * and kept them apart: the ones its title and text don't mention go back, on a last line of its text, but those that
+ * stay [apart] from it.
+ */
+export function withTagsWritten<N extends Pick<Note, 'title' | 'body' | 'tags'>>(note: N, apart: (tag: string) => boolean = () => false): N {
+	const written = new Set(noteTags(`${note.title} ${note.body}`).map((t) => t.toLowerCase()));
+	const missing = note.tags.filter((t) => tagWordRe.test(t) && !written.has(t.toLowerCase()) && !apart(t));
+	if (missing.length === 0) return note;
+	const line = missing.map((t) => `#${t}`).join(' ');
+	return { ...note, body: note.body.trim() === '' ? line : `${note.body.trimEnd()}\n\n${line}` };
 }
 
 /** The first &project written in a note ("&thesis"), as typed. */

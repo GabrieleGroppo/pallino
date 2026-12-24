@@ -1,10 +1,14 @@
-import type { Space } from '$lib/data/spaces/Space';
+import type { Pool, PoolPlace } from '$lib/logic/pool/Pool';
+import { placeHref, type Section } from '$lib/ui/navigation';
+import type { Crumb } from './PathHeader.svelte';
 
-/** A part of the path a page is at: ~, a place of Pallino's, a space, a folder in it, a library of Notes, or the page's own title. */
-export interface Crumb {
-	kind: 'root' | 'place' | 'space' | 'folder' | 'library' | 'title';
-	name: string;
-	href: string;
-	space?: Space;
-	icon?: string;
+/** The path to [place] in a section: "tasks / University / #thesis". */
+export function crumbsOf(section: Section, place: PoolPlace, pool: Pool): Crumb[] {
+	const space = pool.space(place.space);
+	const tag = pool.tag(place.tag);
+	return [
+		{ label: section, href: placeHref(section) },
+		...(space ? [{ label: space.name, href: placeHref(section, { space: space.id, tag: null }), space }] : []),
+		...(tag ? [{ label: `#${tag.slug}` }] : [])
+	];
 }

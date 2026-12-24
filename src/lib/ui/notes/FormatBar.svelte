@@ -22,7 +22,7 @@
 		oncommand: (c: FormatCommand) => void;
 		onpictures: (files: File[]) => void;
 		/** A new task, one attached, or the lines made tasks, where the cursor is. */
-		ontasks?: (what: 'new' | 'attach' | 'make') => void;
+		ontasks?: (what: 'attach' | 'make') => void;
 	} = $props();
 	let picker = $state<HTMLInputElement>();
 
@@ -71,8 +71,7 @@
 			{ label: 'Code block', icon: 'codeBlock', hint: '```', command: { block: 'code' } },
 			{ label: 'Formula', icon: 'formula', hint: '$$', command: { block: 'formula' } },
 			...(ontasks ? [
-				{ label: 'New task', icon: 'plus', divider: true, act: () => ontasks?.('new') },
-				{ label: 'Attach task', icon: 'link', act: () => ontasks?.('attach') },
+				{ label: 'Attach task', icon: 'link', divider: true, act: () => ontasks?.('attach') },
 				{ label: 'Make task', icon: 'taskCircle', hint: 'from lines', act: () => ontasks?.('make') }
 			] : []),
 			{ label: 'Undo', icon: 'undo', hint: 'Ctrl Z', divider: true, command: { do: 'undo' } },

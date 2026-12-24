@@ -206,12 +206,13 @@ export function noteFromRow(r: SqlValue[]): Note {
  */
 export const NOTE_HEADER_SELECT = `SELECT n.id, n.space_id, n.title, coalesce(p.preview, ''), n.pinned, n.project_id, n.type, n.archived, n.created_at,
  (SELECT group_concat(tag, char(31) ORDER BY position) FROM note_tags WHERE note_id = n.id) AS tags,
- (SELECT group_concat(tag, char(31) ORDER BY position) FROM note_filter_tags WHERE note_id = n.id) AS filter_tags
+ (SELECT group_concat(tag, char(31) ORDER BY position) FROM note_filter_tags WHERE note_id = n.id) AS filter_tags, p.todos
  FROM notes n LEFT JOIN web_note_previews p ON p.note_id = n.id`;
 
 export function noteHeaderFromRow(r: SqlValue[]): NoteHeader {
 	const { body, ...rest } = noteFromRow(r);
-	return { ...rest, preview: body, filterTags: split(r[10]) };
+	const [done, all] = String(r[11] ?? '0/0').split('/').map(Number);
+	return { ...rest, preview: body, filterTags: split(r[10]), todoDone: done, todoTotal: all };
 }
 
 /** A note's text lives in note_bodies (Room 10): written only when it differs. */

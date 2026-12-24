@@ -1,6 +1,5 @@
 import { suggestProjectIcon } from '$lib/logic/projects/projectIcons';
 import type { Database } from '@sqlite.org/sqlite-wasm';
-import { contentMatches, type NoteContent } from '$lib/logic/notes/NoteFilters';
 import { filterTags } from '$lib/logic/notes/NoteLanguage';
 import { noteStats } from '$lib/logic/notes/noteStats';
 import { snippet } from '$lib/logic/search/snippet';
@@ -18,13 +17,13 @@ import { SEARCH_INDEX } from './protocol';
 
 /**
  * Web-only tables, next to Room's (never one of Room's names): when a note was last edited, for its footer; the start
- * of each note's text, for the lists (below); and what the worker keeps for itself (web_meta: which of the things it
+ * of each note's text and its to-dos ("2/5" done), for the lists (below); and what the worker keeps for itself (web_meta: which of the things it
  * makes are complete).
  */
 export const WEB_TABLES = [
 	'CREATE TABLE IF NOT EXISTS `web_note_edits` (`note_id` TEXT NOT NULL, `edited_at` INTEGER NOT NULL, PRIMARY KEY(`note_id`))',
 	'CREATE TABLE IF NOT EXISTS `web_meta` (`key` TEXT NOT NULL, `value` TEXT NOT NULL, PRIMARY KEY(`key`))',
-	'CREATE TABLE IF NOT EXISTS `web_note_previews` (`note_id` TEXT NOT NULL, `preview` TEXT NOT NULL, PRIMARY KEY(`note_id`)) WITHOUT ROWID'
+	'CREATE TABLE IF NOT EXISTS `web_note_previews` (`note_id` TEXT NOT NULL, `preview` TEXT NOT NULL, `todos` TEXT, PRIMARY KEY(`note_id`)) WITHOUT ROWID'
 ];
 
 /*
@@ -45,18 +44,18 @@ const WEB_INDICES = [
 const bodyOf = (id: string) => `coalesce((SELECT body FROM main.note_bodies WHERE note_id = ${id}), '')`;
 
 /** What web_meta says under 'previews' once web_note_previews has every note: a change to the previews changes it. */
-const PREVIEWS = 'previews-3';
+const PREVIEWS = 'previews-4';
 /*
  * Each trigger deletes a row before writing it again rather than INSERT OR REPLACE: in a trigger, the conflict clause of
  * the statement that fired it (an INSERT OR IGNORE, say) would take the place of its own, and a start would stay old.
  */
 /** The start of note [id]'s text, written again from its text [body] (SQL expressions). */
 const writePreview = (id: string, body: string) =>
-	`DELETE FROM web_note_previews WHERE note_id = ${id}; INSERT INTO web_note_previews (note_id, preview) VALUES (${id}, ${notePreviewSql(body)});`;
+	`DELETE FROM web_note_previews WHERE note_id = ${id}; INSERT INTO web_note_previews (note_id, preview, todos) VALUES (${id}, ${notePreviewSql(body)}, pallino_todos(${body}));`;
 /** The start of the note of text [row] ("new" of note_bodies) written again; nothing while there is no note. */
 const writePreviewByText = (row: string) =>
 	`DELETE FROM web_note_previews WHERE note_id = ${row}.note_id AND EXISTS (SELECT 1 FROM main.notes WHERE id = ${row}.note_id);
-	 INSERT INTO web_note_previews (note_id, preview) SELECT n.id, ${notePreviewSql(`${row}.body`)} FROM main.notes n WHERE n.id = ${row}.note_id;`;
+	 INSERT INTO web_note_previews (note_id, preview, todos) SELECT n.id, ${notePreviewSql(`${row}.body`)}, pallino_todos(${row}.body) FROM main.notes n WHERE n.id = ${row}.note_id;`;
 
 const PREVIEW_TRIGGERS: [string, string][] = [
 	// a note, with its text if that came first
@@ -78,7 +77,7 @@ const PREVIEW_TRIGGERS: [string, string][] = [
 		`AFTER UPDATE OF body, note_id ON main.note_bodies WHEN old.body IS NOT new.body OR old.note_id IS NOT new.note_id
 		 BEGIN ${writePreviewByText('new')} END`
 	],
-	['web_preview_body_delete', "AFTER DELETE ON main.note_bodies BEGIN UPDATE web_note_previews SET preview = '' WHERE note_id = old.note_id; END"]
+	['web_preview_body_delete', "AFTER DELETE ON main.note_bodies BEGIN UPDATE web_note_previews SET preview = '', todos = NULL WHERE note_id = old.note_id; END"]
 ];
 
 /**
@@ -111,14 +110,18 @@ export function beforeRoomMigrations(db: Database) {
  */
 export function setUpWebSchema(db: Database) {
 	db.transaction(() => {
+		db.exec(WEB_TABLES[1]);
+		const complete = db.selectValue("SELECT value FROM web_meta WHERE key = 'previews'") === PREVIEWS;
+		// one of an earlier web can miss a column: it is made again from the texts
+		if (!complete) db.exec('DROP TABLE IF EXISTS main.web_note_previews');
 		for (const q of WEB_TABLES) db.exec(q);
 		for (const q of WEB_INDICES) db.exec(q);
 		for (const [name, body] of PREVIEW_TRIGGERS) db.exec(`CREATE TEMP TRIGGER IF NOT EXISTS ${name} ${body}`);
-		if (db.selectValue("SELECT value FROM web_meta WHERE key = 'previews'") === PREVIEWS) return;
+		if (complete) return;
 		db.exec('DELETE FROM web_note_previews');
 		db.exec(
-			`INSERT INTO web_note_previews (note_id, preview)
-			 SELECT n.id, ${notePreviewSql("coalesce(b.body, '')")} FROM notes n LEFT JOIN note_bodies b ON b.note_id = n.id`
+			`INSERT INTO web_note_previews (note_id, preview, todos)
+			 SELECT n.id, ${notePreviewSql("coalesce(b.body, '')")}, pallino_todos(b.body) FROM notes n LEFT JOIN note_bodies b ON b.note_id = n.id`
 		);
 		db.exec({ sql: "INSERT OR REPLACE INTO web_meta (key, value) VALUES ('previews', ?)", bind: [PREVIEWS] });
 	});
@@ -195,14 +198,21 @@ const SEARCH_TRIGGERS: [string, string][] = [
 /**
  * What the notes' queries call (SqliteNoteRepository): they read every text, and the text stays here.
  * - pallino_has(text, word): [word] (in lower case) is in [text], in any case, as Search.kt compares;
- * - pallino_content(body, filter): the note's to-dos match a checklist filter (NoteFilters);
+ * - pallino_todos(body): its to-dos done and all of them ("2/5"), null without any;
  * - pallino_snippet(body, words): a search result's excerpt, as JSON (null when no word is in the text).
  */
 export function addFunctions(db: Database) {
 	const text = (v: unknown) => (v == null ? '' : String(v));
 	const options = { arity: 2, deterministic: true } as const;
 	db.createFunction('pallino_has', (_ctx, hay, word) => (text(hay).toLowerCase().includes(text(word)) ? 1 : 0), options);
-	db.createFunction('pallino_content', (_ctx, body, filter) => (contentMatches(text(filter) as NoteContent, noteStats(text(body))) ? 1 : 0), options);
+	db.createFunction(
+		'pallino_todos',
+		(_ctx, body) => {
+			const { todos, todosOpen } = noteStats(text(body));
+			return todos === 0 ? null : `${todos - todosOpen}/${todos}`;
+		},
+		{ arity: 1, deterministic: true }
+	);
 	// the icon a project's name suggests, for the migration to 16 (PallinoDatabase.SuggestProjectIcons)
 	db.createFunction('pallino_project_icon', (_ctx, name) => suggestProjectIcon(text(name)) ?? '', { arity: 1, deterministic: true });
 	db.createFunction('pallino_snippet', (_ctx, body, words) => JSON.stringify(snippet(text(body), text(words).split(' '))), options);

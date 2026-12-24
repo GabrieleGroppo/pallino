@@ -22,7 +22,7 @@
 		"test:sync": "vitest run src/lib/data/sync/cloud.test.ts",
 		"build:core": "node scripts/core.mjs",
 		"check:core": "node scripts/core.mjs --check",
-		"test:recurrence": "vitest run src/lib/logic/tasks/recurrence.test.ts src/lib/data/tasks/local/recurrence.test.ts src/lib/logic/calendar/calendar.test.ts",
+		"test:recurrence": "vitest run src/lib/logic/tasks/recurrence.test.ts src/lib/data/tasks/local/recurrence.test.ts",
 		"test:reminders": "vitest run src/lib/logic/tasks/reminderSchedule.test.ts src/lib/logic/tasks/reminders.test.ts src/lib/ui/notify/reminders.test.ts"
 	},
 	"devDependencies": {

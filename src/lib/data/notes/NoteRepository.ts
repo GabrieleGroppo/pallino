@@ -1,6 +1,5 @@
 import type { Flow } from '$lib/data/Flow';
 import type { NoteId, SpaceId } from '$lib/data/ids';
-import type { NoteContent } from '$lib/logic/notes/NoteFilters';
 import type { NoteHit } from '$lib/logic/search/Search';
 import type { NewNote, Note, NoteCount, NoteHeader } from './Note';
 
@@ -16,8 +15,6 @@ export interface NoteRepository {
 	observeNote(id: NoteId): Flow<Note | null>;
 	/** How many notes each space has in each project (or none), out of the archive. */
 	observeNoteCounts(): Flow<NoteCount[]>;
-	/** The notes whose to-dos match [content] (With unchecked items, …), as they change. */
-	observeContentMatches(content: NoteContent): Flow<Set<NoteId>>;
 	/** When each note was last changed here (epoch ms): a web-only fact, for "Edited 2 min ago". */
 	observeEdits(): Flow<Map<NoteId, number>>;
 	/**

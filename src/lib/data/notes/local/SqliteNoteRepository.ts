@@ -1,14 +1,14 @@
 import type { TaskRepository } from '$lib/data/tasks/TaskRepository';
 import { taskRefOf, withRefUnlinked } from '$lib/logic/notes/noteTaskRefs';
+import { first } from '$lib/data/Flow';
 import { newNoteId, type NoteId, type SpaceId } from '$lib/data/ids';
-import { LiveQuery } from '$lib/data/local/LiveQuery';
 import { noteHints, taskHints, type LocalStore } from '$lib/data/local/LocalStore';
 import { deleteNote, insertNote, noteEdited, updateNote } from '$lib/data/local/codecs';
 import { SEARCH_INDEX, type SqlValue } from '$lib/data/local/protocol';
 import type { ProjectRepository } from '$lib/data/projects/ProjectRepository';
-import type { NoteContent } from '$lib/logic/notes/NoteFilters';
 import { tickedTodo } from '$lib/logic/notes/noteLists';
-import { autoTitle, followedH1, leadingH1Title, noteProjectToken, stripProjects, writtenTags } from '$lib/logic/notes/NoteLanguage';
+import { callsUp } from '$lib/logic/notes/noteProjects';
+import { autoTitle, followedH1, leadingH1Title, noteProjectToken, stripProjects, withTagsWritten, writtenTags } from '$lib/logic/notes/NoteLanguage';
 import type { NoteHit } from '$lib/logic/search/Search';
 import type { Snippet } from '$lib/logic/search/snippet';
 import { fillTemplateDates } from '$lib/logic/notes/templates';
@@ -55,8 +55,8 @@ async function joined(old: Note, note: Note, now: Note): Promise<Note> {
 
 /**
  * The notes, in Room's tables, with the web's "edited at" beside them. The worker adds three functions for the
- * queries that read every text (db.worker.ts): pallino_has (a word in a text, in any case), pallino_content (a
- * checklist filter) and pallino_snippet (a search result's excerpt).
+ * queries that read every text (db.worker.ts): pallino_has (a word in a text, in any case), pallino_todos (how many of its
+ * to-dos are done) and pallino_snippet (a search result's excerpt).
  */
 export class SqliteNoteRepository implements NoteRepository {
 	/** The tasks, for a task's block ticked in a note (set once both are made: each needs the other). */
@@ -77,23 +77,6 @@ export class SqliteNoteRepository implements NoteRepository {
 
 	observeNoteCounts() {
 		return this.store.noteCounts;
-	}
-
-	observeContentMatches(content: NoteContent) {
-		const db = this.store.db;
-		return new LiveQuery(
-			db,
-			['notes', 'note_bodies'],
-			async () => {
-				const { rows } = await db.query(
-					"SELECT n.id FROM notes n JOIN note_bodies b ON b.note_id = n.id WHERE n.type != 'template' AND pallino_content(b.body, ?)",
-					[content]
-				);
-				return new Set(rows.map((r) => r[0] as NoteId));
-			},
-			undefined,
-			false
-		);
 	}
 
 	observeEdits() {
@@ -148,10 +131,14 @@ export class SqliteNoteRepository implements NoteRepository {
 
 	/**
 	 * [note] settled: the #tags written in its title and text as its tags, an &project as its project (the word then
-	 * leaves the text).
+	 * leaves the text). The projects it is in too are tags kept apart from the text; any other tag that isn't in it goes
+	 * back there, so none is lost.
 	 */
 	private async settled(note: Note): Promise<Note> {
-		let n: Note = { ...note, tags: writtenTags(note.tags, note.title, note.body) };
+		const here = (await first(this.projects.observeProjects())).filter((p) => p.space === note.space);
+		const apart = (tag: string) => callsUp(tag, here);
+		const whole = withTagsWritten(note, apart);
+		let n: Note = { ...whole, tags: writtenTags(whole.tags, whole.title, whole.body, apart) };
 		const token = noteProjectToken(`${n.title}\n${n.body}`);
 		if (token) {
 			const project = await this.projects.ensure(n.space, projectNameFrom(token));

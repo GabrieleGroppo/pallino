@@ -61,17 +61,16 @@ function keyOf(g: PoolGroup): string {
 
 const DONE: PoolGroup = { by: 'when', time: 'done', month: null };
 
-function startOf(t: Task): number {
-	return timeOf(t.time || (t.day == null ? t.deadlineTime : '')) ?? Infinity;
-}
+/** A day after any, and an hour after any: where the tasks without one go. */
+const NO_DAY = 999_999;
+const NO_HOUR = 1441;
 
-/** By day, then the ones with an hour first, by hour, then the most urgent; else as they are in the list. */
-export function byWhen(a: Task, b: Task): number {
-	const [da, db] = [firstDay(a) ?? Infinity, firstDay(b) ?? Infinity];
-	if (da !== db) return da < db ? -1 : 1;
-	const [ta, tb] = [startOf(a), startOf(b)];
-	if (ta !== tb) return ta < tb ? -1 : 1;
-	return a.prio - b.prio;
+/** [tasks] by day, then the ones with an hour first, by hour, then the most urgent; else as they were. */
+export function inTime(tasks: Task[]): Task[] {
+	return tasks
+		.map((t) => ({ t, at: ((firstDay(t) ?? NO_DAY) * (NO_HOUR + 1) + (timeOf(t.time || (t.day == null ? t.deadlineTime : '')) ?? NO_HOUR)) * 5 + t.prio }))
+		.sort((a, b) => a.at - b.at)
+		.map((x) => x.t);
 }
 
 function grouped(tasks: Task[], groupOf: (t: Task) => PoolGroup): PoolSection[] {
@@ -106,7 +105,7 @@ export function poolSections(tasks: Task[], today: LocalDate): PoolSection[] {
 	};
 	const place = (g: PoolGroup) => (g.by === 'when' ? TIMES.indexOf(g.time) * 1e6 + (g.month ?? 0) : 0);
 	const sections = grouped(tasks, at).sort((a, b) => place(a.group) - place(b.group));
-	for (const s of sections) if (!isDone(s)) s.tasks.sort(byWhen);
+	for (const s of sections) if (!isDone(s)) s.tasks = inTime(s.tasks);
 	return sections;
 }
 
@@ -126,7 +125,7 @@ export function groupingsIn(pool: Pool, place: PoolPlace): TaskGrouping[] {
 export function sectionsIn(pool: Pool, place: PoolPlace, grouping: TaskGrouping, today: LocalDate): PoolSection[] {
 	const listed = pool.tasksIn(place);
 	if (grouping === 'day') return poolSections(listed, today);
-	const open = listed.filter((t) => !t.done).sort(byWhen);
+	const open = inTime(listed.filter((t) => !t.done));
 	const done = listed.filter((t) => t.done);
 	const order = new Map(pool.tagsIn(place).map((t, i) => [t.key, i]));
 	const sections = grouped(open, (t) =>

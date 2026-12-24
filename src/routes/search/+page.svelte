@@ -1,12 +1,13 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
-	import SearchScreen from '$lib/ui/search/SearchScreen.svelte';
-	import { phone } from '$lib/ui/phone.svelte';
+	import { page } from '$app/state';
+	import { shell } from '$lib/ui/context';
 
-	// a page of a phone's: a computer searches in the bar at the top of every page
+	// a page of earlier versions: things are looked for on the line, over the tasks and the notes
+	const { line } = shell();
 	$effect(() => {
-		if (!phone.current) void goto('/home', { replace: true });
+		const words = page.url.searchParams.get('q')?.trim();
+		if (words) line.write(words);
+		void goto('/tasks', { replace: true });
 	});
 </script>
-
-{#if phone.current}<SearchScreen />{/if}

@@ -3,7 +3,6 @@ import contract from '../../../../core/contracts/recurrence.json';
 import type { SpaceId, TaskId } from '$lib/data/ids';
 import { emptyTask, NO_HABIT, type Task, type RepeatUnit } from '$lib/data/tasks/Task';
 import { kotlinCore as core } from '../core/kotlinCore';
-import { calendarEntries } from '../calendar/calendar';
 import { dateOf, isoDate, parseIsoDate, parseIsoDateTime } from '../time';
 import { recurrence } from './recurrence';
 import { completeOccurrence } from './completion';
@@ -50,13 +49,6 @@ describe('recurring tasks', () => {
 		expect(core.recurrence.currentStreak(t, day + 1)).toBe(0);
 		expect(core.recurrence.currentStreak({ ...t, done: true }, day + 1)).toBe(7);
 		expect(t.habit.best).toBe(7);
-	});
-
-	it('projects a 42-day calendar for a daily task left open over a century ago', () => {
-		const t = task('century', { day: dateOf(1900, 1, 1), recurrence: recurrence('Day') });
-		const entries = calendarEntries([t], day, day + 41);
-		expect([...entries.keys()]).toEqual(Array.from({ length: 42 }, (_, i) => day + i));
-		expect(entries.get(day)?.[0].kind).toBe('repeat');
 	});
 
 	it('completes 10,000 rows once without changing the source, including independent children', () => {

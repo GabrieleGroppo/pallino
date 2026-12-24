@@ -1,70 +1,58 @@
 <script lang="ts">
-	import { onDestroy, type Snippet } from 'svelte';
+	import type { Snippet } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import type { NoteId } from '$lib/data/ids';
-	import type { NoteHeader } from '$lib/data/notes/Note';
+	import Icon from '$lib/ui/components/Icon.svelte';
 	import { shell } from '$lib/ui/context';
-	import { ALL, sectionHref, type Scope } from '$lib/ui/navigation';
-	import { spaceStyle } from '$lib/ui/theme/palettes';
-	import PhoneNoteBar from '$lib/ui/shell/PhoneNoteBar.svelte';
-	import WorkspaceBar from '$lib/ui/shell/WorkspaceBar.svelte';
+	import { placeHref } from '$lib/ui/navigation';
 	import NotePane from './NotePane.svelte';
 
 	let { id }: { id: NoteId } = $props();
-	const { app, tint } = shell();
-
-	let notes = $state.raw<NoteHeader[]>([]);
-	$effect(() => app.notes.observeNoteHeaders().subscribe((v) => (notes = v)));
-	const me = $derived(notes.find((n) => n.id === id));
-	const spaces = $derived(shell().vm.uiState.spaces);
-	const space = $derived(spaces.find((r) => r.space.id === me?.space)?.space ?? null);
-	const parent = $derived<Scope>(me && space
-		? { space: space.id, project: me.projectId, inbox: me.projectId == null }
-		: ALL);
-	const library = $derived(me?.type === 'template' ? 'Templates' : me?.archived ? 'Archive' : undefined);
-
-	function listHref(): string {
-		return sectionHref('notes', parent, {
-			templates: library === 'Templates' ? '1' : null,
-			archived: library === 'Archive' ? '1' : null
-		});
-	}
+	const { line } = shell();
 
 	let leaving = false;
 	function back() {
 		if (leaving) return;
 		leaving = true;
-		if (page.state.fromNotes) history.back();
-		else void goto(listHref(), { replace: true });
+		void goto(placeHref('notes', line.place), { replace: true });
 	}
 
-	// a note just made (a template used, a new template) opens ready to write
+	// a note just made opens ready to write
 	const startEditing = page.url.searchParams.get('edit') === '1';
-
-	// the frame around it is in its space's colour
-	$effect(() => tint(space));
-	onDestroy(() => tint(null));
 </script>
 
-<svelte:head><title>{me?.title ?? 'Note'} · Pallino</title></svelte:head>
-
 {#snippet header(actions: Snippet, onback: () => void)}
-	<WorkspaceBar scope={parent} {library} title={me?.title || 'Note'} {actions} {onback}>
-		{#snippet phoneBar(at)}<PhoneNoteBar {...at} title={me?.title || 'Note'} {actions} {onback} />{/snippet}
-	</WorkspaceBar>
+	<header>
+		<button class="back" aria-label="Back to the notes" title="Back (Esc)" onclick={onback}><Icon name="back" size={21} /></button>
+		<span></span>
+		{@render actions()}
+	</header>
 {/snippet}
 
-<div class="area" style={spaceStyle(space)}>
-	<NotePane {id} {startEditing} {header} onback={back} />
-</div>
+<NotePane {id} {startEditing} {header} onback={back} />
 
 <style>
-	.area {
-		flex: 1;
-		min-height: 0;
+	header {
 		display: flex;
-		flex-direction: column;
-		background: var(--surface);
+		align-items: center;
+		gap: 4px;
+		padding: calc(8px + var(--safe-top)) 14px 4px;
+		flex: none;
+	}
+	span {
+		flex: 1;
+	}
+	.back {
+		width: 42px;
+		height: 42px;
+		border: 0;
+		border-radius: 50%;
+		background: none;
+		display: grid;
+		place-items: center;
+	}
+	.back:hover {
+		background: var(--chip);
 	}
 </style>

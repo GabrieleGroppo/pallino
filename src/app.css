@@ -419,6 +419,53 @@ input[type='checkbox'].toggle:checked::after {
 	display: none;
 }
 
+/* a choice, over a list or beside a text; the one on is filled */
+.pill {
+	height: 34px;
+	padding: 0 14px;
+	border: 0;
+	border-radius: 999px;
+	background: var(--chip);
+	color: var(--text);
+	font-size: 14px;
+	font-weight: 500;
+	white-space: nowrap;
+	text-decoration: none;
+	display: flex;
+	align-items: center;
+	gap: 7px;
+	flex: none;
+}
+.pill:hover {
+	background: var(--neutral-container);
+}
+.pill[aria-pressed='true'] {
+	background: var(--accent);
+	color: var(--on-accent);
+	font-weight: 600;
+}
+@media (max-width: 860px) {
+	.pill {
+		height: 40px;
+		padding: 0 16px;
+		font-size: 14.5px;
+	}
+}
+
+/* what a list says when it has nothing to show */
+.nothing-here {
+	padding: 40px 10px;
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: 9px;
+	color: var(--muted);
+	font-size: 15.5px;
+}
+.nothing-here p {
+	margin: 0 0 4px;
+}
+
 .visually-hidden {
 	position: absolute;
 	width: 1px;
