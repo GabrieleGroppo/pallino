@@ -12,10 +12,10 @@ TEST_DATABASE_URL='postgres://utente:password@localhost:5432/database?sslmode=di
 
 - Senza `TEST_DATABASE_URL` i test di `internal/httpapi` si saltano: **non** è un esito valido per consegnare una
   fase. Serve un PostgreSQL vero (16 o successivo); ogni test crea uno schema temporaneo e lo elimina.
-- Stato a oggi: 173 test passano (137 in `internal/httpapi`, 17 in `internal/cloud`, 4 in `internal/blob`, 3 in
-  `internal/webapp`, 12 fra `auth`, `config`, `push` e `version`) e nessuno è saltato: le cinque fasi, le chiavi API
-  e l'icona dei progetti sono scritte. Senza `TEST_DATABASE_URL` si saltano 125 dei 137 di `internal/httpapi`:
-  restano quelli che non aprono il database.
+- Stato a oggi: 184 test passano (146 in `internal/httpapi`, 18 in `internal/cloud`, 4 in `internal/blob`, 3 in
+  `internal/webapp`, 13 fra `auth`, `config`, `push` e `version`) e nessuno è saltato: le cinque fasi, le chiavi API,
+  l'icona dei progetti e quella di ciascuno per uno space sono scritte. Senza `TEST_DATABASE_URL` si saltano 133 dei
+  146 di `internal/httpapi`: restano quelli che non aprono il database.
 - La CI esegue anche staticcheck (`go run honnef.co/go/tools/cmd/staticcheck@2026.2.2 ./...`).
 - `TestNewDir` prova una directory che non si può scrivere solo se i test non girano come root: i permessi non
   fermano root.
@@ -249,6 +249,23 @@ più `sync.project_icons`.
 | `TestProjectIconInvalid` | Un'icona che non è una chiave è `invalid` con `reason` `icon`, da sola |
 | `TestKeyProjectIcons` | Una chiave crea con l'icona, cambia solo l'icona o solo il nome, la vede negli elenchi; un'icona sbagliata è `400` |
 | `TestMigrationToProjectIconsKeepsProjects` | Dalla `015` i progetti restano, con icona `null`; `Ready` vuole la colonna |
+
+### Icona e colore di ciascuno (9, scritti)
+
+Il `look` di un membro, con la migrazione `017`, in `space_looks_test.go`. `cloud.TestCan` ha la riga di `ActLook`, e
+`TestCapabilitiesAnnounceSyncAndLimits` vuole in più `sync.space_looks`.
+
+| Test | Che cosa prova |
+| --- | --- |
+| `cloud.TestLookValid` | Le otto palette, 0 compresa, e un istante: il resto non è un `look` |
+| `TestMemberLookIsTheirsAlone` | Chi sceglie lo vede in ogni risposta; owner, altri membri e anteprima dell'invito no; lo space non cambia versione |
+| `TestOldClientNeitherMakesNorLosesALook` | La copia intera di un client di prima non diventa una scelta e non la toglie; la riceve come `palette` |
+| `TestLatestLookWins` | Vince l'istante del `look`, non quello dello space; un istante futuro conta come adesso; la stessa palette non muove la testa |
+| `TestOwnersPaletteAndTheLooks` | Il `look` dell'owner è ignorato; un colore nuovo dell'owner arriva a chi non ha scelto e non a chi ha scelto |
+| `TestLookWakesOnlyItsAccount` | Avanza la testa e si sveglia lo stream del solo account che ha scelto |
+| `TestLookGoesWithTheMembership` | Chi esce o è rimosso e rientra riparte dalla palette dello space |
+| `TestLookValidation` | Palette o istante mancanti o sbagliati: `400`, e non si scrive nulla |
+| `TestMigrationToSpaceLooksKeepsMembers` | Dalla `016` space e membri restano, senza `look`; `Ready` vuole la colonna; il server di prima scrive ancora |
 
 ### Documento OpenAPI (5, scritti)
 

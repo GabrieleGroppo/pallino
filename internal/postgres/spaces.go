@@ -18,7 +18,7 @@ func validSpace(c cloud.Command) bool {
 	return validFields(c.Name, c.Palette, c.Prompt)
 }
 func validFields(name string, palette int, prompt string) bool {
-	return validName(name) && palette >= 0 && palette <= 7 && utf8.ValidString(prompt) && utf8.RuneCountInString(prompt) <= 10000 && !strings.ContainsRune(prompt, 0)
+	return validName(name) && cloud.ValidPalette(palette) && utf8.ValidString(prompt) && utf8.RuneCountInString(prompt) <= 10000 && !strings.ContainsRune(prompt, 0)
 }
 
 // Access to a space always goes through a membership: the owner's, made with
@@ -31,19 +31,26 @@ func membership(ctx context.Context, tx *sql.Tx, userID, spaceID string) (string
 	}
 	return role, err
 }
+
+// spaceList reads the spaces an account is in, or the one with that ID, as the account sees them: its role, its
+// membership, and its own look over the space's palette.
 func spaceList(ctx context.Context, tx *sql.Tx, userID, id string) ([]cloud.Space, error) {
-	rows, err := tx.QueryContext(ctx, `SELECT s.id::text,s.name,s.palette,s.prompt,s.version,m.role,m.id::text,s.updated_at FROM spaces s JOIN space_memberships m ON m.space_id=s.id WHERE m.user_id=$1 AND ($2='' OR s.id=nullif($2,'')::uuid) ORDER BY s.id`, userID, id)
+	rows, err := tx.QueryContext(ctx, `SELECT s.id::text,s.name,coalesce(m.look_palette,s.palette),m.look_updated_at,s.prompt,s.version,m.role,m.id::text,s.updated_at FROM spaces s JOIN space_memberships m ON m.space_id=s.id WHERE m.user_id=$1 AND ($2='' OR s.id=nullif($2,'')::uuid) ORDER BY s.id`, userID, id)
 	if err != nil {
 		return nil, err
 	}
 	result := []cloud.Space{}
 	for rows.Next() {
 		var v cloud.Space
-		if err = rows.Scan(&v.ID, &v.Name, &v.Palette, &v.Prompt, &v.Version, &v.Role, &v.MembershipID, &v.UpdatedAt); err != nil {
+		var chosen sql.NullTime
+		if err = rows.Scan(&v.ID, &v.Name, &v.Palette, &chosen, &v.Prompt, &v.Version, &v.Role, &v.MembershipID, &v.UpdatedAt); err != nil {
 			rows.Close()
 			return nil, err
 		}
 		v.UpdatedAt = v.UpdatedAt.UTC()
+		if chosen.Valid {
+			v.Look = &cloud.Look{Palette: v.Palette, UpdatedAt: chosen.Time.UTC()}
+		}
 		result = append(result, v)
 	}
 	err = rows.Err()
@@ -83,6 +90,27 @@ func changedSpace(ctx context.Context, tx *sql.Tx, w *writing, id string) error 
 		return err
 	}
 	return w.touchSpace(ctx, tx, id, rev)
+}
+
+// setLook keeps the icon and colour an account chose for a space it is in, if it chose them after the ones it has.
+// Only that account sees them: the revision is its own, and no other member's device is woken. The same palette with
+// a later time only moves the time.
+func setLook(ctx context.Context, tx *sql.Tx, w *writing, userID, spaceID string, look cloud.Look) error {
+	var changed bool
+	err := tx.QueryRowContext(ctx, `UPDATE space_memberships m SET look_palette=$3,look_updated_at=$4 FROM space_memberships old
+WHERE m.space_id=$1 AND m.user_id=$2 AND old.id=m.id AND (m.look_updated_at IS NULL OR m.look_updated_at<$4) RETURNING old.look_palette IS DISTINCT FROM $3`,
+		spaceID, userID, look.Palette, look.UpdatedAt).Scan(&changed)
+	if errors.Is(err, sql.ErrNoRows) || (err == nil && !changed) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	rev, err := w.next(ctx, tx)
+	if err != nil {
+		return err
+	}
+	return w.touchUser(ctx, tx, userID, rev)
 }
 
 // deleteSpace removes a space and leaves a tombstone for every member, with reason "deleted", keeping the latest
@@ -157,12 +185,14 @@ func spaceKindOf(ctx context.Context, tx *sql.Tx, userID, id string) (kind space
 //
 // Roles: only the owner changes or deletes a space (cloud.Can). What a member
 // sends about the space is ignored, not rejected: rejected would tell its
-// device to give its copy a new ID. So is the deletion of a space the caller
+// device to give its copy a new ID. The look is the member's own and is kept
+// (setLook), whatever the time of the rest; the owner's is ignored, as its
+// palette is the space's. Ignored too is the deletion of a space the caller
 // left or was removed from. A deleted space comes back with a later copy only
 // from its owner; for the others its ID is taken.
 func syncSpaces(ctx context.Context, tx *sql.Tx, w *writing, userID string, c cloud.Command) (cloud.SyncResult, error) {
 	for _, s := range c.Spaces {
-		if !validFields(s.Name, s.Palette, s.Prompt) || s.UpdatedAt.IsZero() {
+		if !validFields(s.Name, s.Palette, s.Prompt) || s.UpdatedAt.IsZero() || (s.Look != nil && !s.Look.Valid()) {
 			return cloud.SyncResult{}, cloud.ErrInvalid
 		}
 	}
@@ -217,6 +247,11 @@ func syncSpaces(ctx context.Context, tx *sql.Tx, w *writing, userID string, c cl
 		case foreignSpace:
 			rejected = append(rejected, s.ID)
 		case liveSpace:
+			if s.Look != nil && cloud.Can(role, cloud.ActLook) {
+				if err = setLook(ctx, tx, w, userID, s.ID, cloud.Look{Palette: s.Look.Palette, UpdatedAt: clamp(s.Look.UpdatedAt)}); err != nil {
+					return cloud.SyncResult{}, err
+				}
+			}
 			if !at.After(current) || !cloud.Can(role, cloud.ActSpaceMeta) {
 				continue
 			}

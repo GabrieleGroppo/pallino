@@ -19,6 +19,20 @@ Tests, docs, refactors and CI get no line.
 
 ## [Unreleased]
 
+### Added
+
+- Everyone in a space gives it the icon and colour they like, those who were invited too, and nobody else sees their
+  choice: `look` with a space in `POST /v1/sync` and `POST /v1/spaces/sync`, and `sync.space_looks` in
+  `/v1/capabilities` to say so. It follows the account on all its devices, and the latest choice wins. The palette the
+  owner gives the space stays for who hasn't chosen.
+- Apps from before this show the choice too: `palette` is what the account that asks sees. The copy of the space they
+  send back at every sync doesn't change it.
+
+### Changed
+
+- Migration 017 adds each member's icon and colour, null for those there are. `migrate` applies it before the API
+  starts, as always: nothing to do by hand, and the previous version still runs on the new schema.
+
 ## [0.22.0] - 2026-12-22
 
 ### Added

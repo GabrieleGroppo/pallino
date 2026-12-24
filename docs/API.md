@@ -121,7 +121,8 @@ Uno space come lo vede chi chiama:
 
 ```json
 {
-  "id": "…", "name": "Casa", "palette": 2, "prompt": "", "version": 4, "updated_at": "2026-11-16T10:00:00Z",
+  "id": "…", "name": "Casa", "palette": 5, "prompt": "", "version": 4, "updated_at": "2026-11-16T10:00:00Z",
+  "look": {"palette": 5, "updated_at": "2026-12-23T18:00:00Z"},
   "role": "member", "membership_id": "…",
   "owner": "gabriele",
   "members": [{"id": "…", "name": "Gabriele", "role": "owner"}, {"id": "…", "name": "Anna", "role": "member"}]
@@ -130,6 +131,9 @@ Uno space come lo vede chi chiama:
 
 - `role` e `membership_id` sono quelli di chi chiama. `owner` è lo username dell'owner. `members` elenca tutti, chi
   chiama compreso: l'owner per primo, poi per istante d'ingresso.
+- `palette` è l'icona e il colore **come li vede chi chiama**: quelli che ha scelto per sé (`look`), altrimenti quelli
+  dello space. `look` è `null` per l'owner e per chi non ha mai scelto. Vedi
+  [Icona e colore di ciascuno](#icona-e-colore-di-ciascuno).
 - `PATCH` sostituisce tutti i metadati; omettere `prompt` lo svuota. La versione parte da 1 e aumenta a ogni
   modifica; una versione superata produce `409 conflict`.
 - Nome: 1–100 caratteri, senza a capo, spazi esterni rimossi. Prompt: massimo 10.000 caratteri.
@@ -147,6 +151,7 @@ Uno space si condivide fra account **dello stesso server**. Tutto ciò che conti
 | Leggere, creare, modificare, eliminare progetti, note, task, immagini; leggere e ripristinare versioni | sì | sì |
 | Vedere i membri | sì | sì |
 | Modificare nome, palette, prompt dello space | sì | no |
+| Scegliere per sé l'icona e il colore dello space (`look`) | con la palette dello space | sì |
 | Creare, elencare, revocare inviti | sì | no |
 | Rimuovere un altro membro | sì | no |
 | Eliminare lo space | sì | no |
@@ -160,6 +165,35 @@ membri è `404`.
 Nella sincronizzazione un membro che manda una modifica o un'eliminazione **dello space** non riceve un errore: la
 scrittura è ignorata, lo space resta nell'istantanea com'è sul server e il suo ID **non** compare in `rejected`
 (che direbbe al client di dare un nuovo ID alla propria copia). Il client deve offrire «esci», non «elimina».
+Fa eccezione `look`, che è suo.
+
+### Icona e colore di ciascuno
+
+Ogni persona di uno space, anche invitata, gli dà l'icona e il colore che vuole. Nelle app sono una scelta sola, la
+`palette` (0–7). La scelta è personale: nessun altro la vede, e segue l'account su tutti i suoi dispositivi.
+
+- **L'owner** sceglie la `palette` dello space, come sempre: è quella che vede chi non ne ha scelta una sua, e quella
+  dell'anteprima di un invito. Un `look` mandato dall'owner è ignorato.
+- **Un membro** sceglie mandando `look` con lo space, in `POST /v1/sync` o in `POST /v1/spaces/sync`:
+
+```json
+{"id": "…", "name": "Casa", "palette": 2, "prompt": "", "updated_at": "…",
+ "look": {"palette": 5, "updated_at": "2026-12-23T18:00:00Z"}}
+```
+
+- Vince il `look` con l'`updated_at` più recente; a parità resta quello del server, e un istante futuro conta come
+  adesso. L'`updated_at` dello space non c'entra: non viene confrontato e non cambia.
+- `look` assente o `null` non dice nulla: la scelta che c'è resta. Il resto della copia di un membro è ignorato,
+  `palette` compresa: i client di prima di `look` la mandano a ogni giro, e non è una scelta.
+- Una `palette` fuori da 0–7 o assente, o un `look` senza `updated_at`, è `400 invalid_input` per l'intera richiesta.
+- Un `look` che cambia la palette fa avanzare la testa del solo account che l'ha scelto, e avvisa solo i suoi
+  dispositivi.
+- Chi non ha mai scelto continua a seguire la palette dell'owner, anche quando cambia. Una scelta fatta non si toglie:
+  se ne fa un'altra.
+- Il `look` appartiene alla membership: chi esce o viene rimosso lo perde, e se rientra riparte dalla palette dello
+  space.
+- Il client manda `look` solo a un server che annuncia `sync.space_looks` ([Capacità](#capacità)): uno di prima rifiuta
+  il campo.
 
 ### Inviti
 
@@ -277,7 +311,8 @@ Body fino a 4 MiB. Ogni lista può mancare.
   server non ha mai visto.
 - `kind` in `deleted`: `project`, `note` o `task`; assente vale `project`.
 - `spaces` e `deleted_spaces` seguono le regole di [`/v1/spaces/sync`](#sincronizzazione-dei-soli-space): al massimo
-  100 e 1000.
+  100 e 1000. Uno space può portare il `look` di chi lo manda
+  ([Icona e colore di ciascuno](#icona-e-colore-di-ciascuno)).
 - Al massimo **200 scritture** per richiesta, contando insieme `projects`, `notes`, `tasks` e `deleted`.
 - Il client manda le scritture in ordine di dipendenza, anche fra richieste successive: progetti, note, task senza
   padre, sottotask.
@@ -856,7 +891,7 @@ sta ancora scrivendo.
   "push_project_id": "",
   "sync": {
     "protocol": 2, "kinds": ["project", "note", "task"], "sharing": true, "versions": true, "blobs": true,
-    "project_icons": true,
+    "project_icons": true, "space_looks": true,
     "limits": {
       "body_bytes": 4194304, "writes": 200, "page_records": 500, "page_bytes": 2097152,
       "note_title_chars": 500, "note_text_bytes": 1048576, "note_data_bytes": 4096, "task_data_bytes": 16384,
@@ -877,8 +912,10 @@ sta ancora scrivendo.
 - `blobs` è vero quando il server ha un posto per le immagini (`BLOB_DIR`).
 - `project_icons` è vero: l'icona di un progetto viaggia con lui (`icon`, vedi [Progetti](#progetti)). Un server
   senza il campo non la conosce e rifiuta `icon`.
+- `space_looks` è vero: ogni membro sceglie per sé l'icona e il colore di uno space (`look`, vedi
+  [Icona e colore di ciascuno](#icona-e-colore-di-ciascuno)). Un server senza il campo rifiuta `look`.
 - Il client manda solo i tipi in `kinds`, mostra inviti e membri solo con `sharing`, versioni solo con `versions`,
-  l'icona dei progetti solo con `project_icons`, e rispetta i limiti prima di inviare.
+  l'icona dei progetti solo con `project_icons`, `look` solo con `space_looks`, e rispetta i limiti prima di inviare.
 - `push_project_id` è vuoto se FCM non è configurato.
 - `agent`: le [chiavi API](#chiavi-api). `keys` è quante ne può avere un account, `page` quanti record al massimo
   dà un elenco, `actions` il vocabolario dei permessi per tipo, nell'ordine in cui mostrarli. Un server senza
@@ -905,7 +942,7 @@ data: {"revision": 42}
 ```
 
 - Un evento iniziale, poi uno ogni volta che la **testa** dell'account avanza: per una modifica sua da un altro
-  dispositivo e per qualsiasi cambiamento in uno dei suoi space fatto da un altro membro, per un
+  dispositivo (il suo `look` compreso) e per qualsiasi cambiamento in uno dei suoi space fatto da un altro membro, per un
   ingresso, un'uscita o una rimozione. I commenti di heartbeat non sono eventi.
 - Gli eventi sono avvisi senza contenuti e senza storico: alla ricezione, all'avvio e alla riconnessione il client
   esegue una sincronizzazione. Non usare `Last-Event-ID`.
@@ -935,8 +972,10 @@ contenuti; chi usa `/v1/sync` manda gli space lì. Body fino a 1 MiB:
 - Un'eliminazione cancella lo space se chi la manda è l'owner e non è più vecchia dell'ultima modifica sul server.
   Una copia modificata dopo la traccia ricrea lo space con lo stesso ID, solo se la manda chi ne era l'owner: per un
   ex membro l'ID è di un altro, e torna in `rejected`.
-- Ciò che un membro manda dello space (una modifica o un'eliminazione) è ignorato e non torna in `rejected`; così
-  l'eliminazione di uno space da cui si è usciti o si è stati rimossi.
+- Ogni space può avere `look`: l'icona e il colore scelti per sé da un membro, con il loro istante
+  ([Icona e colore di ciascuno](#icona-e-colore-di-ciascuno)).
+- Ciò che un membro manda dello space, `look` a parte (una modifica o un'eliminazione), è ignorato e non torna in
+  `rejected`; così l'eliminazione di uno space da cui si è usciti o si è stati rimossi.
 - Gli istanti successivi all'orologio del database contano come adesso.
 - Gli ID di space di cui chi chiama non è membro tornano in `rejected`: il client usa un nuovo ID.
 
@@ -968,3 +1007,7 @@ e progetti; un client vecchio contro un server nuovo funziona finché un giro st
 L'icona dei progetti (`icon`, migrazione `016`) si aggiunge senza toccare il protocollo: un client che non la conosce
 non la manda e non la legge, e le sue scritture tengono quella che c'è; un client che la conosce la manda solo con
 `sync.project_icons`, e contro un server di prima tiene le icone sul dispositivo, come prima.
+
+L'icona e il colore di ciascuno (`look`, migrazione `017`) si aggiungono allo stesso modo. Un client di prima non manda
+`look` e ignora quello che riceve, ma mostra già la scelta fatta altrove, perché la legge in `palette`; la copia che
+rimanda non la cambia.

@@ -103,7 +103,7 @@ richiede di leggere righe sta in `postgres`, nella transazione dell'operazione; 
 | `errors.go` | I rifiuti del dominio (`ErrForbidden`, `ErrGone`, `ErrQuota`…) e `ResetRequired` | fatto |
 | `session.go` | `Principal`, `Tokens` | fatto |
 | `command.go` | `Command`: il comando generico delle prime route (vedi 4) | fatto |
-| `space.go` | `Space` (con owner e membri), `SpaceState`, `Tombstone` con il motivo, `SyncResult` | fatto |
+| `space.go` | `Space` (con owner e membri), `Look` (icona e colore di un membro), `SpaceState`, `Tombstone` con il motivo, `SyncResult` | fatto |
 | `member.go` | Ruoli, `Can` (la tabella dei permessi), `Member`, `Invitation`, `InvitationPreview` | fatto |
 | `project.go` | `ProjectState`, `Project` | fatto |
 | `note.go` | `NoteState`, `NoteText`, `Note`, `StoredText`, `NoteVersion`; `NoteFault`, `TextHash` | fatto |
@@ -150,7 +150,7 @@ richiede di leggere righe sta in `postgres`, nella transazione dell'operazione; 
 | `revisions.go` | Il contatore delle revisioni e chi viene avvisato: `writing.next`, `touchSpace`, `touchUser` | fatto |
 | `accounts.go` | Utenti, password, eliminazione dell'account, rotazione delle epoche | fatto; `leaveAll` prima della cascata |
 | `sessions.go` | Principal, emissione e rinnovo dei token, pulizia | fatto |
-| `spaces.go` | Space: membership del chiamante, elenco, creazione, eliminazione con le tombstone, unione di `spaces.sync` | fatto: ruoli attraverso `cloud.Can`, una tombstone per membro |
+| `spaces.go` | Space: membership del chiamante, elenco, creazione, eliminazione con le tombstone, unione di `spaces.sync`, `setLook` | fatto: ruoli attraverso `cloud.Can`, una tombstone per membro |
 | `members.go` | Inviti e membri; `membersOf`; `leaveAll` | fatto |
 | `sync.go` | Una sincronizzazione: controlli di reset, ordine nella transazione, esiti riletti, pagina e istantanea | fatto per space e progetti; ogni fase aggiunge il suo tipo |
 | `sync_projects.go` | Scritture (nome e icona), eliminazioni, unione per nome e alias dei progetti | fatto |
@@ -174,7 +174,7 @@ richiede di leggere righe sta in `postgres`, nella transazione dell'operazione; 
 | `internal/blob/dir.go` | `Dir`: l'implementazione su una directory, con scrittura atomica | fatto |
 | `internal/push/fcm.go` | Mittente FCM: ascolta gli avvisi dopo il commit e li accorpa | fatto |
 | `internal/webapp/webapp.go` | `New`: la build di pallino-web (`WEB_DIR`), file com'è e `index.html` per ogni altro percorso, cache e intestazioni, niente file nascosti; `Routes`: `/v1/` e `/health/` all'API, il resto all'app | fatto |
-| `migrations/*.sql` | Lo schema, una migrazione per file, incorporate nel binario | fatto fino a `016` |
+| `migrations/*.sql` | Lo schema, una migrazione per file, incorporate nel binario | fatto fino a `017` |
 
 ## 4. Due modi di chiamare lo store
 
@@ -246,6 +246,10 @@ Il modello è in [API.md](API.md#condivisione); qui le responsabilità.
   membro rimosso, membro uscito. `space_tombstones` ha chiave `(space, account)` e un motivo.
 - **Chi viene avvisato.** Ogni scrittura in uno space porta `users.revision` di tutti i suoi membri alla nuova
   revisione (`touchSpace`). È ciò che sveglia SSE e FCM, e che fa da testa al cursore.
+- **Icona e colore di ciascuno.** La scelta di un membro sta sulla sua membership (`look_palette`, `look_updated_at`,
+  migrazione `017`), quella dell'owner è `spaces.palette`. `spaceList`, da cui passa ogni space restituito, mette la
+  prima sopra la seconda per chi chiama. `setLook` è l'unica scrittura in uno space che non passa da `touchSpace`: la
+  revisione muove la testa del solo account che ha scelto (`touchUser`), perché gli altri non la vedono.
 - **Account eliminato.** La cascata del database non scrive tombstone e non avvisa nessuno: `leaveAll` lo fa prima.
 
 ## 8. Revisioni e sincronizzazione
