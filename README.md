@@ -36,26 +36,28 @@ devices and people, on our server or on your own. It is in beta (`0.x` versions)
 > [!NOTE]
 > The self-hostable Pallino Cloud server will be released as open source in the coming weeks.
 
-| Add | Tasks | Focus | Timeline |
+| One line | Tasks | Timeline | Notes |
 |---|---|---|---|
-| ![Add reads day, time, priority, tag, project and duration as you type](docs/preview/1_add.png) | ![Tasks from every space, by day, with subtasks](docs/preview/2_tasks.png) | ![Focus ranks your tasks and says why](docs/preview/3_focus.png) | ![The week and the day's tasks](docs/preview/4_timeline.png) |
-| **Notes** | **A note** | **Home** | **Folders** |
-| ![Notes as folders, with the ones written last](docs/preview/5_notes.png) | ![A note with a checklist and formatted text](docs/preview/6_note.png) | ![Home: what is overdue, today and coming up](docs/preview/7_home.png) | ![The path pulled down: every folder, to go to one](docs/preview/8_folders.png) |
+| ![The line at the bottom reads day, time, priority and project as you type](docs/preview/1_line.png) | ![Tasks from every space, by day](docs/preview/2_tasks.png) | ![The week and the day's tasks at their hours](docs/preview/3_timeline.png) | ![Notes, the last written first](docs/preview/4_notes.png) |
+| **A note** | **Filters** | **Spaces** | **A task** |
+| ![A note with a checklist, in its project](docs/preview/5_note.png) | ![Filters from the bottom, with one kept under a name](docs/preview/6_filters.png) | ![The spaces, over the button beside the line](docs/preview/7_spaces.png) | ![A task open: the line it could be written in, with its day, person and priority a tap away](docs/preview/8_task.png) |
 
-Pallino 0.30.0 on a Pixel 10a emulator (Android 17), light **Material You** theme, with the sample data in
-[`demo/pallino-demo.json`](demo/pallino-demo.json).
+Pallino 0.31.0, light **Pallino** theme, with made-up data, as the app's own tests draw it. To try it with some data,
+import [`demo/pallino-demo.json`](demo/pallino-demo.json).
 
 ## What it does
 
 - **One line**: write as you speak, in English or Italian. `Study graphs tomorrow at 18:00 !! #exams ~1h` becomes a task
-  with day, time, priority, project and duration. The same line finds what is already there, and opens a project or a space.
+  with day, time, priority, project and duration, or tap them on the sheet behind the +. The same line finds what is
+  already there, and opens a project or a space.
+- **By voice**: say all you have to do in one go, and look at the tasks found before they are added.
 - **Tasks**: every space in one list, by day, project, priority or person, with subtasks, recurrences, deadlines, reminders
   and people to assign them to.
 - **Timeline**, a swipe to the right: the day and the week, alongside the phone's calendars.
-- **Notes**, a swipe to the left: plain Markdown drawn as you write it, checklists, images, tasks, a page for each day.
+- **Notes**, a swipe to the left: plain Markdown drawn as you write it, checklists, images and linked tasks.
 - **Focus**, the list pulled down for long: only what can't wait, following each space's prompt, with *Review today*.
 - **Shared spaces**: invite people to a space with a link or a QR code, and assign them tasks.
-- **Optional AI**: extracts tasks from a note or a photo, with an on-device model or your own API key.
+- **Optional AI**: finds the tasks in a note, a photo or what you say, with an on-device model or your own API key.
 - **Themes**: Pallino, Typewriter, Material You and Dracula, light and dark.
 - **Your data stays yours**: automatic backups and export to `.json`, `.md` and `.pallino`.
 

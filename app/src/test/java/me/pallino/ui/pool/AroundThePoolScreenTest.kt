@@ -122,7 +122,7 @@ class AroundThePoolScreenTest {
         app.shot("19-notes-demo")
         rule.onAllNodes(hasText("Federated learning", substring = true) and hasClickAction()).onFirst().performClick()
         rule.waitUntil(10_000) { rule.onAllNodesWithContentDescription("Find a note or a task").fetchSemanticsNodes().isEmpty() }
-        rule.waitForIdle()
+        rule.waitUntil(10_000) { rule.notePageShown() }
         app.shot("19-note-open")
         app.onActivity { it.onBackPressedDispatcher.onBackPressed() }
         rule.waitUntil(10_000) { rule.onAllNodesWithContentDescription("Find a note or a task").fetchSemanticsNodes().isNotEmpty() }
