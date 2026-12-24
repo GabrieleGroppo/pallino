@@ -29,6 +29,20 @@ test.describe('Welcome', () => {
 });
 
 test.describe('Tasks', () => {
+	test('with nothing to do there is a picture, and no task suggested', async ({ page }) => {
+		await start(page, false);
+		const picture = page.getByRole('img', { name: 'Nothing to do' });
+		await expect(picture).toBeVisible();
+		await expect(page.getByText('Buy milk')).toHaveCount(0);
+		await addTasks(page, 'Buy bread');
+		await expect(row(page, 'Buy bread')).toBeVisible();
+		await expect(picture).toHaveCount(0);
+		// all done: the picture again, over what is done
+		await page.getByRole('button', { name: 'Complete “Buy bread”' }).click();
+		await expect(picture).toBeVisible();
+		await expect(page.getByRole('listbox', { name: 'Tasks' }).getByRole('button', { name: 'Done', exact: true })).toBeVisible();
+	});
+
 	test('shows the demo day by day, and by project, priority or person', async ({ page }) => {
 		await start(page);
 		await expect(page.getByRole('heading', { name: 'tasks', level: 1 })).toBeVisible();

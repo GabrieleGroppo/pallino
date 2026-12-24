@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
@@ -89,6 +90,7 @@ import me.pallino.ui.DayPickerDialog
 import me.pallino.ui.LocalToday
 import me.pallino.ui.SwipeRow
 import me.pallino.ui.Toaster
+import me.pallino.ui.common.EmptyDesert
 import me.pallino.ui.theme.Ink
 import me.pallino.ui.theme.bg
 import me.pallino.ui.theme.container
@@ -218,7 +220,7 @@ fun PoolScreen(
                 else -> if (!state.isLoading) AnimatedContent(
                     state, Modifier.leaving { line }, contentKey = { it.place.space }, label = "space",
                     transitionSpec = { fadeIn(tween(SWITCH)) togetherWith fadeOut(tween(SWITCH)) },
-                ) { s -> PoolList(s, pages.list(s.place.space), row, onUser, onFocus, onAction) { onAction(PoolAction.Written(written(it))); focus.requestFocus() } }
+                ) { s -> PoolList(s, pages.list(s.place.space), row, onUser, onFocus, onAction) }
             }
         }
         Column(Modifier.fillMaxSize().covered(pages.onUser || draft.adding || speaks)) {
@@ -277,7 +279,7 @@ private fun Modifier.leaving(taken: () -> Int) = layout { content, room ->
 @Composable
 private fun PoolList(
     state: PoolUiState, list: LazyListState, row: @Composable (PoolUiState, Task, PoolSection) -> Unit, onUser: () -> Unit, onFocus: () -> Unit,
-    onAction: (PoolAction) -> Unit, onTry: (String) -> Unit,
+    onAction: (PoolAction) -> Unit,
 ) {
     val today = LocalToday.current
     val tint = state.space?.bg ?: Ink.Surface
@@ -292,9 +294,9 @@ private fun PoolList(
         LazyColumn(Modifier.fillMaxSize().background(Ink.Surface), list, contentPadding = PaddingValues(bottom = 72.dp)) {
             item("top") { Top(PoolPages.TASKS, state, whereOne(state), if (state.isNew) "" else if (state.filters.any) tasksSaid(state.here.toDo) + ", filtered" else state.here.said(), Modifier.background(tint), onUser) }
             if (!state.isNew) item("groupings") { GroupingsRow(state, onAction, Modifier.background(tint)) }
-            if (state.isNew) item("new") { FirstTime(onTry) }
+            if (state.isNew) item("new") { NothingToDo(Modifier.fillParentMaxHeight(0.7f)) }
             else if (state.filters.any && state.sections.isEmpty()) item("clear") { NothingFiltered("No task is like that here.") { onAction(PoolAction.Filtered(TaskFilters())) } }
-            else if (state.sections.all { it.isDone }) item("clear") { Quiet(if (state.done > 0) "All done here." else "Nothing to do here.") }
+            else if (state.sections.all { it.isDone }) item("clear") { NothingToDo() }
             state.sections.forEach { s ->
                 stickyHeader(s.key) { SectionHead(s, state, onAction) }
                 if (!s.isDone || state.showDone) items(s.tasks, key = { it.id.value }) { row(state, it, s) }
@@ -307,7 +309,7 @@ private fun PoolList(
 
 /** How many rows are over the first section. */
 private fun headRows(state: PoolUiState): Int =
-    // the top, then what the list is divided by or, with nothing written yet, how to begin
+    // the top, then what the list is divided by or, with nothing written yet, the picture that says so
     2 + (if (!state.isNew && state.sections.all { it.isDone }) 1 else 0)
 
 private fun shownRows(s: PoolSection, state: PoolUiState): Int = if (s.isDone && !state.showDone) 0 else s.tasks.size
@@ -412,21 +414,10 @@ private fun SectionHead(s: PoolSection, state: PoolUiState, onAction: (PoolActio
 @Composable
 internal fun Quiet(text: String) = Text(text, color = Ink.Muted, fontSize = 16.sp, modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 28.dp, bottom = 12.dp))
 
-/** The first tasks one could write: tapped, they are on the line to change. They show how a day, a person and a "#" are said. */
-private val EXAMPLES = listOf("Call grandma tomorrow at 18", "Buy milk #groceries", "Dentist 12 January at 9:30", "Water the plants every week")
-
+/** Nothing to do: a picture says it, with no words and nothing to tap. */
 @Composable
-private fun FirstTime(onTry: (String) -> Unit) {
-    Column(Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 28.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text("Nothing to do yet", color = Ink.Text, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-        Text("Write it below the way you would say it. For example:", color = Ink.Muted, fontSize = 16.sp, lineHeight = 23.sp)
-        EXAMPLES.forEach { e ->
-            Text(
-                e, color = Ink.Text, fontSize = 16.sp,
-                modifier = Modifier.clip(RoundedCornerShape(16.dp)).background(Ink.Chip).clickable(role = Role.Button) { onTry(e) }.padding(horizontal = 16.dp, vertical = 13.dp),
-            )
-        }
-    }
+private fun NothingToDo(modifier: Modifier = Modifier) = Box(modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 40.dp), Alignment.Center) {
+    EmptyDesert(Modifier.widthIn(max = 360.dp).fillMaxWidth())
 }
 
 /** What there is already like the line being written: places to open, and tasks. */

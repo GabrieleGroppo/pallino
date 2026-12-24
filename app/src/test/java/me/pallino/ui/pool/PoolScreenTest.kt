@@ -656,13 +656,11 @@ class PoolScreenTest {
         until { model.uiState.value.savedFilters.isEmpty() }
     }
 
-    @Test fun aFirstTimeSaysHowToBegin() {
+    @Test fun withNoTaskThereIsAPictureAndNothingSuggested() {
         show(PoolSample(empty = true))
-        rule.onNodeWithText("Nothing to do yet").assertIsDisplayed()
+        rule.onNodeWithContentDescription("Nothing to do").assertIsDisplayed()
+        rule.onNodeWithText("Buy milk #groceries").assertDoesNotExist()
         shot("8-first")
-        rule.onNodeWithText("Buy milk #groceries").performClick()
-        until { model.uiState.value.reading?.target != null }
-        rule.onNodeWithText("#groceries (new)", substring = true, ignoreCase = true).assertIsDisplayed()
     }
 
     @Test fun withLargeTextNothingIsLost() {

@@ -23,6 +23,7 @@ Tests, docs, refactors and CI get no line.
 - Writing in a long note is quicker: a key no longer reads the styles of all its lines again.
 - With a keyboard attached, Tab and Shift Tab in a note move its lines in and out.
 - Undo in a note goes past the steps that changed nothing.
+- With nothing to do, Tasks shows Pallino in an empty desert. The examples to tap are gone.
 
 ### Fixed
 

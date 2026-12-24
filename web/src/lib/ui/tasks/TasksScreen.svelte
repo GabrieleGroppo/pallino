@@ -13,6 +13,7 @@
 	import { plannedOn } from '$lib/logic/tasks/tasks';
 	import { dateLabel } from '$lib/logic/time';
 	import ContextMenu, { menuTarget, type ContextMenuState } from '$lib/ui/components/ContextMenu.svelte';
+	import EmptyDesert from '$lib/ui/components/EmptyDesert.svelte';
 	import Icon from '$lib/ui/components/Icon.svelte';
 	import VirtualLines from '$lib/ui/components/VirtualLines.svelte';
 	import { shell } from '$lib/ui/context';
@@ -101,7 +102,7 @@
 	/** How tall the lines are; on a phone, a task with something in small under it. */
 	const size = $derived.by(() => {
 		const [title, task] = phone.current ? [49, 71] : [53, 45];
-		return (l: TaskLine) => (l.kind === 'title' ? title : task);
+		return (l: TaskLine) => (l.kind === 'title' ? title : l.kind === 'nothing' ? 300 : task);
 	});
 
 	// a task just added comes into sight, and shows where it went
@@ -313,17 +314,8 @@
 
 {#snippet empty()}
 	<div class="nothing-here">
-		{#if list.filtering}
-			<p>Nothing that the filters let through.</p>
-			<button class="pill" onclick={() => (list.filters = NO_TASK_FILTERS)}>Take the filters off</button>
-		{:else if vm.pool.tasks.length === 0}
-			<p>Nothing to do yet. Add a task as you would say it:</p>
-			<ul>
-				{#each ['Call grandma tomorrow at 18', 'Buy milk #groceries', 'Water the plants every week'] as words (words)}<li>{words}</li>{/each}
-			</ul>
-		{:else}
-			<p>Nothing here.</p>
-		{/if}
+		<p>Nothing that the filters let through.</p>
+		<button class="pill" onclick={() => (list.filters = NO_TASK_FILTERS)}>Take the filters off</button>
 	</div>
 {/snippet}
 
@@ -364,7 +356,9 @@
 		{:else}
 			<VirtualLines bind:this={drawn} lines={list.lines} {size} label="Tasks" role="listbox" {empty} oncontextmenu={onContextMenu}>
 				{#snippet row(l)}
-					{#if l.kind === 'title'}
+					{#if l.kind === 'nothing'}
+						<EmptyDesert />
+					{:else if l.kind === 'title'}
 						{@const label = sectionLabel(l.section, vm.today)}
 						{@const date = sectionDate(l.section, vm.today)}
 						{@const href = leads(l.section)}
