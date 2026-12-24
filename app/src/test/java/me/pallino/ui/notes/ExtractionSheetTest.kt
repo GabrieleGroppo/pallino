@@ -115,10 +115,10 @@ class ExtractionSheetTest {
         assertEquals(NoteAction.ExtractTasks, actions.single())
     }
 
-    @Test fun missingModelOffersExplicitRecovery() {
+    @Test fun aProblemOffersExplicitRecovery() {
         val actions = mutableListOf<NoteAction>()
-        rule.setContent { MaterialTheme { ExtractSheet(NoteUiState(extractionProblem = AiExtraction.ModelMissing), space, actions::add) } }
-        rule.onNodeWithText("Download it in Profile → AI", substring = true).assertExists()
+        rule.setContent { MaterialTheme { ExtractSheet(NoteUiState(extractionProblem = AiExtraction.InvalidResponse), space, actions::add) } }
+        rule.onNodeWithText("invalid response", substring = true).assertExists()
         rule.onNodeWithText("AI settings").assertDoesNotExist()
         rule.onNodeWithText("Use rules").performClick()
         assertEquals(NoteAction.ExtractWithRules, actions.single())

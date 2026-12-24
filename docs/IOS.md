@@ -2,7 +2,7 @@
 
 Data: 5 novembre 2026. Obiettivo: riutilizzare l'architettura MVVM e i contratti esistenti (`docs/MVVM.md`) per portare Pallino su iOS con **Kotlin Multiplatform (KMP)** e **Compose Multiplatform**, senza regressioni di prestazioni, sicurezza o stabilità su Android.
 
-L'AI on-device (`litertlm`) è fuori dal perimetro iniziale su iOS (`AiExtraction.RuntimeUnavailable`); le regole locali e l'AI Cloud (`CloudAiProvider`) restano invece attive e condivise su entrambe le piattaforme.
+Le regole locali e l'AI Cloud (`CloudAiProvider`) sono condivise su entrambe le piattaforme; un modello sul telefono non c'è più nemmeno su Android ([AI.md](AI.md)).
 
 ---
 
@@ -60,9 +60,9 @@ Le **Fasi 1–4** si eseguono e verificano interamente su Linux (test unitari + 
 ### Fase 2 — Pulizia di `data/` per `commonMain` (eseguibile su Linux)
 - Convertire tutti gli usi di `org.json.*` (`Backup.kt`, `DataEditor.kt`, `Recurrence.kt`, `SpaceSchedules.kt`, `Trash.kt`, `TaskExtractionProtocol.kt`, `GeminiApi.kt`) a `kotlinx.serialization.json`.
 - Sostituire `org.jsoup` in `WebBookmarkPreviewRepository.kt` con un parser Kotlin puro per `<title>` e `<meta>` e rimuovere `jsoup` da `gradle/libs.versions.toml`.
-- Sostituire `java.util.UUID` con `kotlin.uuid.Uuid` e `java.security.MessageDigest` (se usato solo nei modelli locali) con implementazione `expect`/`actual`.
+- Sostituire `java.util.UUID` con `kotlin.uuid.Uuid` e `java.security.MessageDigest` con implementazione `expect`/`actual`.
 - Isolare `PallinoDatabase` builder con `BundledSQLiteDriver` / factory per piattaforma, lasciando `Entities.kt`, `DataDao.kt`, `RoomPersistence.kt`, `RoomStore.kt` e `DataEditor.kt` privi di import `android.*`.
-- Lasciare `data/legacy/` (`LegacyImporter`, `LegacyDatabase`) e `data/ai/local/LiteRtAiProvider.kt` nel solo source set Android.
+- Lasciare `data/legacy/` (`LegacyImporter`, `LegacyDatabase`) nel solo source set Android.
 - Aggiornare `ArchitectureTest.kt` per vietare nuovi import `java.*`, `android.*` e `org.json.*` nei file destinati a `commonMain`.
 - **Verifica**: tutti i test di backup (v1–v8), sync, merge e Room verdi; prova su `Pixel_10`.
 
@@ -78,7 +78,7 @@ Separare le chiamate Android dirette nei 10 file UI tramite interfacce / funzion
 ### Fase 4 — Riorganizzazione dei source set KMP (`commonMain`, `androidMain`, `iosMain`)
 - Configurare il modulo condiviso con `commonMain`, `commonTest`, `androidMain` e `iosMain`.
 - Spostare `logic/`, `data/` (esclusi `legacy`, `secure` e `ai/local`), ViewModel e schermate Compose in `commonMain`.
-- Mantenere in `androidMain`: `MainActivity`, `PallinoApp`, `KeystoreCipher`, `LiteRtAiProvider`, `LegacyImporter`, `HttpURLConnection` transport, `AlarmManager`/`Notifier`, `WorkManager` (`SyncWorker`) e `SpeechRecognizer`.
+- Mantenere in `androidMain`: `MainActivity`, `PallinoApp`, `KeystoreCipher`, `LegacyImporter`, `HttpURLConnection` transport, `AlarmManager`/`Notifier`, `WorkManager` (`SyncWorker`) e `SpeechRecognizer`.
 - **Verifica**: build Play/FOSS Android identiche alle attuali, tutti i test e controllo su `Pixel_10`.
 
 ### Fase 5 — Implementazioni native iOS (`iosMain`) e target Xcode (richiede macOS)
@@ -89,5 +89,5 @@ Implementare i contratti di piattaforma in `iosMain` (~600–700 righe totali):
 4. **Notifiche e Promemoria (`Notifier`, `ReminderAlarms`)**: `UNUserNotificationCenter` con azioni interattive (`Done` / `Snooze`) registrate sulle categorie iOS.
 5. **Background Sync e Push**: `BGAppRefreshTaskRequest` (`BGTaskScheduler`) e registrazione token APNs verso `/v1/devices/me`.
 6. **Voce (`SpeechCapture`)**: `SFSpeechRecognizer` + `AVAudioEngine`.
-7. **AI Locale (`LocalModelRepository`, `AiProvider`)**: stub che restituisce `AiExtraction.RuntimeUnavailable` (mentre regole e Gemini Cloud funzionano da `commonMain`).
+7. **Testo delle foto sul telefono (`MlKitAiProvider`)**: stub che restituisce `PhotoReading.Unavailable` (mentre regole e AI Cloud funzionano da `commonMain`).
 8. **Target iOS (`iosApp`)**: `MainViewController` con `ComposeUIViewController` e verifica su iOS Simulator.

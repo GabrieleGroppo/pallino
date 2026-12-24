@@ -35,8 +35,6 @@
         </provider>
         <!-- Macrobenchmark and the Baseline Profile read a release build's traces (the :benchmark module) -->
         <profileable android:shell="true" tools:targetApi="29" />
-        <uses-native-library android:name="libvndksupport.so" android:required="false" />
-        <uses-native-library android:name="libOpenCL.so" android:required="false" />
         <activity
             android:name=".MainActivity"
             android:exported="true"

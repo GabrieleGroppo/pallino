@@ -2,7 +2,6 @@ package me.pallino.data.ai
 
 sealed interface AiExtraction {
     data class Success(val tasks: List<AiTask>) : AiExtraction
-    data object ModelMissing : AiExtraction
     data object Unavailable : AiExtraction
     data class InputTooLong(val maxUtf8Bytes: Int) : AiExtraction
     data object InvalidResponse : AiExtraction

@@ -2,7 +2,6 @@ package me.pallino.data.settings
 
 import me.pallino.data.ai.AiEngine
 import me.pallino.data.ai.AiStep
-import me.pallino.data.ai.LocalModel
 import me.pallino.data.ai.AiMode
 import me.pallino.data.ai.CloudAi
 import me.pallino.data.SpaceId
@@ -41,19 +40,17 @@ data class AppSettings(
     val currentSpace: SpaceId? = null,
     /** A name typed before 0.9 (one field), offered on the welcome screen. */
     val legacyName: String? = null,
-    /** AI off, on the phone ([localModel]) or in the cloud with the user's key: one choice for every step. */
+    /** AI off, or in the cloud with the user's key: one choice for every step. */
     val aiMode: AiMode = AiMode.Off,
-    val localModel: LocalModel = LocalModel.Gemma4E2B,
     /** The service AI in the cloud runs on, with the user's key for it. */
     val cloudAi: CloudAi = CloudAi.Google,
 ) {
     /**
-     * Where [step] runs: on the phone with the model picked, or on the service picked in the cloud, as [aiMode] says; null with AI off. The text
-     * of a photo is read on the phone then, which needs no language model.
+     * Where [step] runs: on the service picked in the cloud; with AI off nowhere (null: the rules do it), but for the text
+     * of a photo, which the phone reads without a language model.
      */
     fun aiEngine(step: AiStep): AiEngine? = when (aiMode) {
-        AiMode.Off -> if (step == AiStep.PhotoText) AiEngine.OnDevice(localModel) else null
-        AiMode.OnDevice -> AiEngine.OnDevice(localModel)
+        AiMode.Off -> if (step == AiStep.PhotoText) AiEngine.OnDevice else null
         AiMode.Cloud -> AiEngine.Cloud(cloudAi)
     }
 

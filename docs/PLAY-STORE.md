@@ -41,7 +41,7 @@ Il lavoro sul server va in parallelo e non blocca niente.
   finché l'utente non lo concede.
 - [ ] **AI.** La policy sui contenuti generati dall'AI chiede una segnalazione nell'app, ma per ora esclude le app di
   produttività che usano l'AI per migliorare una funzione che hanno già. Estrarre attività e leggere il testo da una
-  foto (Gemini o Mistral con la chiave dell'utente, modelli locali da Hugging Face) dovrebbe rientrarci: da confermare nel
+  foto (Gemini o Mistral con la chiave dell'utente) dovrebbe rientrarci: da confermare nel
   modulo.
 
 ## Il server
@@ -64,7 +64,6 @@ Il lavoro sul server va in parallelo e non blocca niente.
     - Pallino Cloud: email, nome, note, attività, foto;
     - Firebase Cloud Messaging per le notifiche;
     - Gemini e Mistral, con la chiave dell'utente;
-    - i modelli scaricati da Hugging Face;
     - le anteprime dei segnalibri, che aprono le pagine salvate;
     - il calendario, letto solo sul telefono;
     - la dettatura vocale.
@@ -95,7 +94,7 @@ Il lavoro sul server va in parallelo e non blocca niente.
 | Link incollato in Join | Conta solo il segreto, mandato al server dell'account di chi entra. |
 | Logout | Cancella sessione e server; il login propone `cloud.pallino.me`. Una sessione scaduta propone il server su cui era (voluto, 0.15.1). |
 | `targetSdk` 36 | Emulatore Pixel 10a, Android 17, build di debug: avvio, Indietro (anche a metà gesto) sulla pagina di una task, il menù laterale, i filtri, Add e la prima pagina, che esce mostrando la Home. Nessun crash. |
-| Pagine da 16 KB | Le librerie native dell'APK (LiteRT-LM, DataStore, graphics-path) hanno i segmenti allineati a 16 KB e lo zip passa `zipalign -P 16`: il requisito di Google Play per `targetSdk` 35 e oltre è già rispettato. |
+| Pagine da 16 KB | Le librerie native dell'APK (DataStore, graphics-path) hanno i segmenti allineati a 16 KB e lo zip passa `zipalign -P 16`: il requisito di Google Play per `targetSdk` 35 e oltre è già rispettato. |
 | Self-hosting | Funziona senza `assetlinks.json`: QR code, o il link incollato in Join. Chi invita e chi entra devono essere sullo stesso server. |
 
 ## Fonti

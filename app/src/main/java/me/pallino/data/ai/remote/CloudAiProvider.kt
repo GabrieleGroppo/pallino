@@ -16,7 +16,7 @@ import kotlinx.coroutines.withContext
 
 /**
  * [AiEngine.Cloud] on [service]: the steps the user delegated, with their own key. Tasks come with every field Pallino
- * keeps ([TaskExtractionProtocol.Full]), the answer checked like the phone's. A photo goes as a JPEG made by [photos]
+ * keeps, the answer checked ([TaskExtractionProtocol]). A photo goes as a JPEG made by [photos]
  * (reduced, without what its camera wrote in it), and its text comes back as Markdown.
  * What each service wants is in its [CloudAiApi].
  */
@@ -32,10 +32,10 @@ class CloudAiProvider internal constructor(
         if (engine != AiEngine.Cloud(service)) return AiExtraction.Unavailable
         if (request.text.toByteArray(Charsets.UTF_8).size > MAX_INPUT_BYTES) return AiExtraction.InputTooLong(MAX_INPUT_BYTES)
         val key = key() ?: return AiExtraction.KeyMissing
-        val question = AiQuestion(TaskExtractionProtocol.Full.SYSTEM, TaskExtractionProtocol.Full.input(request), MAX_OUTPUT_TOKENS, careful = true)
+        val question = AiQuestion(TaskExtractionProtocol.SYSTEM, TaskExtractionProtocol.input(request), MAX_OUTPUT_TOKENS, careful = true)
         return when (val reply = api.ask(key, question)) {
             is Reply.Ok -> reply.text
-                ?.let { runCatching { AiExtraction.Success(TaskExtractionProtocol.Full.parse(it, request)) }.getOrNull() }
+                ?.let { runCatching { AiExtraction.Success(TaskExtractionProtocol.parse(it, request)) }.getOrNull() }
                 ?: AiExtraction.InvalidResponse
             Reply.KeyRejected -> AiExtraction.KeyRejected
             Reply.NoCredit -> AiExtraction.NoCredit
@@ -70,7 +70,7 @@ class CloudAiProvider internal constructor(
     private suspend fun key(): String? = withContext(io) { vault.load() }
 
     internal companion object {
-        /** Far more than the phone takes, still a bounded request on the user's quota. */
+        /** Far more than a note usually has, still a bounded request on the user's quota. */
         const val MAX_INPUT_BYTES = 60_000
         /** 30 tasks with every field, and the thinking, which counts too. */
         const val MAX_OUTPUT_TOKENS = 16_384

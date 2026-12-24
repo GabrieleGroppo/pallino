@@ -27,11 +27,7 @@ class ReadPhotoTextTest {
         val reader = Reader(PhotoReading.Read("Ciao"))
         val read = ReadPhotoText(settings, reader)
         assertEquals(PhotoReading.Read("Ciao"), read("content://a"))
-        assertTrue(reader.asked.single().first is AiEngine.OnDevice)
-        // AI on the phone: the photo stays there too
-        settings.settings.value = settings.settings.value.copy(aiMode = AiMode.OnDevice)
-        read("content://b")
-        assertTrue(reader.asked.last().first is AiEngine.OnDevice)
+        assertEquals(AiEngine.OnDevice to "content://a", reader.asked.single())
         settings.settings.value = settings.settings.value.copy(aiMode = AiMode.Cloud)
         read("content://c")
         assertEquals(AiEngine.Cloud(CloudAi.Google) to "content://c", reader.asked.last())

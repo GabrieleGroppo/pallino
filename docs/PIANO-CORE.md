@@ -28,7 +28,7 @@ Il core calcola i minuti locali. I client li convertono in istanti prima di ordi
 
 Il [contratto di Tidy](../core/contracts/tidy.json) riproduce 20 risposte sintetiche del protocollo v2 senza chiamare servizi esterni. Dopo la validazione della risposta, il core confronta otto campi, applica la preferenza in caso di disaccordo e ricostruisce il testo modificabile. Il parser di Add verifica la collocazione delle parole prima di proporre l’anteprima. Le 256 combinazioni dei campi sono coperte su JVM e JS.
 
-I client conservano la gestione dei provider, gli identificativi, il salvataggio e il ripristino del testo. Android mantiene i modelli locali e il cloud. Nel browser il profilo offre solo *Off* e *Cloud*. Una risposta già ottenuta può essere riutilizzata senza inviare di nuovo la bozza.
+I client conservano la gestione dei provider, gli identificativi, il salvataggio e il ripristino del testo. Android, come il web, usa solo il cloud. Nel browser il profilo offre solo *Off* e *Cloud*. Una risposta già ottenuta può essere riutilizzata senza inviare di nuovo la bozza.
 
 ## Caso ancora da decidere
 

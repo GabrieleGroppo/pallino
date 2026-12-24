@@ -35,7 +35,7 @@ class RoomSettingsRepository(private val data: RoomStore) : SettingsRepository {
     }
 
     private fun DataEditor.current() = AppSettings(
-        aiMode = aiMode, localModel = localModel, cloudAi = cloudAi,
+        aiMode = aiMode, cloudAi = cloudAi,
         firstName = firstName, lastName = lastName, theme = theme, appTheme = appTheme, noteFont = noteFont,
         swipeLeft = swipeLeft, reminderLead = reminderLead, summaryAt = summaryAt,
         eveningAt = eveningAt, speechLanguage = speechLanguage, dayParts = dayParts,
@@ -54,7 +54,6 @@ class RoomSettingsRepository(private val data: RoomStore) : SettingsRepository {
         val after = change(before)
         // each preference changed is set on its own, with what setting it does (the alarms)
         if (after.aiMode != before.aiMode) aiMode = after.aiMode
-        if (after.localModel != before.localModel) localModel = after.localModel
         if (after.cloudAi != before.cloudAi) cloudAi = after.cloudAi
         if (after.firstName != before.firstName) firstName = after.firstName
         if (after.lastName != before.lastName) lastName = after.lastName

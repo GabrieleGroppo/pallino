@@ -3,7 +3,6 @@ package me.pallino.logic.pool
 import me.pallino.data.Note
 import me.pallino.data.NoteId
 import me.pallino.data.SpaceId
-import me.pallino.data.ai.AiEngine
 import me.pallino.data.settings.DayParts
 import me.pallino.logic.fromSpeech
 import me.pallino.logic.notes.ExtractNoteTasks
@@ -22,23 +21,13 @@ class ReadSpokenTasks(private val extract: ExtractNoteTasks, private val clock: 
     suspend operator fun invoke(said: String, space: SpaceId, projects: List<String>, dayParts: DayParts): SpokenTasks {
         fun line(text: String) = PoolLine(fromSpeech(text, projects, LocalDateTime.now(clock)).replace(" &", " #"), LocalDateTime.now(clock), dayParts)
         fun byRules() = spokenTasks(said).map(::line).filter { it.title.isNotEmpty() }.map { SpokenTask(it.task(space), it.name) }
-        val engine = extract.engineFor() ?: return SpokenTasks(byRules())
+        if (extract.engineFor() == null) return SpokenTasks(byRules())
         val read = when (val result = extract(Note(NoteId("spoken"), space, "", named(said, projects)))) {
             is NoteExtraction.Problem -> return SpokenTasks(byRules(), problem = result.reason)
             is NoteExtraction.Ready -> result.proposals
         }
         return SpokenTasks(read.map { p ->
-            // the phone's models give only the days: the rest is in the words they quote, unless another task has the same
-            val own = p.evidence?.takeIf { e -> engine is AiEngine.OnDevice && read.count { it.evidence == e } == 1 }?.let(::line)
-            val more = own?.task(space)
-            val t = p.task
-            SpokenTask(
-                t.copy(
-                    noteId = null, projectId = null, tags = emptyList(), source = "",
-                    day = t.day ?: more?.day, time = t.time.ifEmpty { more?.time.orEmpty() }, prio = if (t.prio == 4) more?.prio ?: 4 else t.prio, who = t.who.ifEmpty { more?.who.orEmpty() },
-                ),
-                name = t.tags.firstOrNull() ?: own?.name, parent = p.parent,
-            )
+            SpokenTask(p.task.copy(noteId = null, projectId = null, tags = emptyList(), source = ""), name = p.task.tags.firstOrNull(), parent = p.parent)
         }, byAi = true)
     }
 

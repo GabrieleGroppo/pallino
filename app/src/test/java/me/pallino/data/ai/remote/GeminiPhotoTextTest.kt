@@ -2,7 +2,6 @@ package me.pallino.data.ai.remote
 
 import me.pallino.data.ai.AiEngine
 import me.pallino.data.ai.CloudAi
-import me.pallino.data.ai.LocalModel
 import me.pallino.data.ai.PhotoReading
 import me.pallino.data.ai.PhotoTextProtocol
 import me.pallino.data.remote.HttpRequest
@@ -74,7 +73,7 @@ class GeminiPhotoTextTest {
         assertEquals(PhotoReading.KeyMissing, provider(google, key = null).readPhoto(AiEngine.Cloud(CloudAi.Google), photo))
         assertEquals(PhotoReading.Unreadable, provider(google, photos = { null }).readPhoto(AiEngine.Cloud(CloudAi.Google), photo))
         assertEquals(PhotoReading.Unavailable, provider(google, photos = null).readPhoto(AiEngine.Cloud(CloudAi.Google), photo))
-        assertEquals(PhotoReading.Unavailable, provider(google).readPhoto(AiEngine.OnDevice(LocalModel.Gemma4E2B), photo))
+        assertEquals(PhotoReading.Unavailable, provider(google).readPhoto(AiEngine.OnDevice, photo))
         assertTrue(google.requests.isEmpty())
         assertEquals(PhotoReading.KeyRejected, provider(Google { HttpResponse(403, "{}") }).readPhoto(AiEngine.Cloud(CloudAi.Google), photo))
         assertEquals(PhotoReading.RateLimited, provider(Google { HttpResponse(429, "{}") }).readPhoto(AiEngine.Cloud(CloudAi.Google), photo))

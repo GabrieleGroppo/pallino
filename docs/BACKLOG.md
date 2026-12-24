@@ -127,7 +127,7 @@ ideas still to decide. All of them are for the web too.
   place (there are no known locations to tell it by any more); phrases that stay in the title ("hand in", "check in", "in the morning",
   "in inglese"); Add showing the title it will save when it took something out; a table test over all these sentences,
   so that fixing one doesn't break another. What already works keeps its meaning (promise 4 of the semver skill). The
-  local AI may do it better later (`docs/BETA.md`). (Requested 2026-11-28.)
+  AI may do it better later (`docs/BETA.md`). (Requested 2026-11-28.)
 - **Add and back-to-top buttons on the lists.** In Tasks and Notes, a button on the right opens Add, already in the
   matching mode (a task from Tasks, a note from Notes), without going through the bottom bar (where Add can be
   hidden). A small one on the left takes the list back to the top; also in Focus. It shows only once the page has
@@ -196,21 +196,20 @@ ideas still to decide. All of them are for the web too.
 ## AI and Focus
 
 - Send each space's prompt to the real AI (now matched by words on the phone), and an AI section in
-  Profile for Focus (on/off, local or cloud). Profile → AI already has the choice between phone and cloud
+  Profile for Focus (on/off). Profile → AI already has the choice between off and cloud
   (Google or Mistral, bring your own key); new AI functions add their `AiStep` and their function to `AiProvider`.
-- An AI-centric Focus: an on-device ranking model instead of rules, with a short reason per task.
+- An AI-centric Focus: a ranking model instead of rules, with a short reason per task.
 - Semantic Ask: search by meaning (embeddings) for tasks and notes, not just words.
 - Location from Wi-Fi (home, university) to bring up tasks with "at …".
 - A chat assistant inside Focus.
-- Validate task extraction quality, peak memory and latency for Gemma 4 E2B and Qwen3 0.6B on a Pixel 10a;
-  the local `AiProvider`/LiteRT-LM implementation exists, and Gemini 3.5 Flash-Lite or Mistral Small 4 with the user's key: compare
-  the two on the same notes. Gemini Nano
-  (AICore) remains future work; a choice of cloud model (3.8 Flash) if Flash-Lite falls short.
+- Compare Gemini 3.5 Flash-Lite and Mistral Small 4 on the same notes, with the user's key (the corpus is in
+  `docs/AI.md`). The models on the phone went in 0.32; Gemini Nano (AICore), which adds nothing to the app's size,
+  remains future work; a choice of cloud model (3.8 Flash) if Flash-Lite falls short.
 - Tidy, to be made again for the line at the bottom: it went with Add in 0.31 (the last code is in 0.30.0:
   `logic/tasks/TidyTask.kt`, `data/ai/TaskTidyProtocol.kt`; the comparison of the two readings is still in `:core`,
   `logic/tidy`, for the web). What it left open: disagreements between the AI and the rules field by field, instead of
-  one reading winning whole; a private task must never move by itself into a shared space; its quality on the phone's
-  small models, measured on a corpus as Extract's; an audio straight into a task. The space prompts for Extract and Focus as well.
+  one reading winning whole; a private task must never move by itself into a shared space; its quality,
+  measured on a corpus as Extract's; an audio straight into a task. The space prompts for Extract and Focus as well.
 - Real voice input: Whisper on the phone for dictation and meetings.
 
 ## Data

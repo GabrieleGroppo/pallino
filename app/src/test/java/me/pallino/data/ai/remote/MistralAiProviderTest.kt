@@ -67,11 +67,11 @@ class MistralAiProviderTest {
         val messages = body.getJSONArray("messages")
         assertEquals(2, messages.length())
         assertEquals("system", messages.getJSONObject(0).getString("role"))
-        assertEquals(TaskExtractionProtocol.Full.SYSTEM, messages.getJSONObject(0).getString("content"))
+        assertEquals(TaskExtractionProtocol.SYSTEM, messages.getJSONObject(0).getString("content"))
         assertEquals("user", messages.getJSONObject(1).getString("role"))
-        assertEquals(TaskExtractionProtocol.Full.input(note), messages.getJSONObject(1).getString("content"))
+        assertEquals(TaskExtractionProtocol.input(note), messages.getJSONObject(1).getString("content"))
         // JSON mode is refused when the prompt doesn't name JSON
-        assertTrue(TaskExtractionProtocol.Full.SYSTEM.contains("JSON"))
+        assertTrue(TaskExtractionProtocol.SYSTEM.contains("JSON"))
     }
 
     @Test fun anAnswerInChunksIsReadWithoutItsThoughts() = runTest {
