@@ -41,6 +41,17 @@ class EditHistoryTest {
         return now
     }
 
+    @Test fun lettersTypedAndTakenBackAtOnceAreNoStep() {
+        type("a", "ab")
+        clock += 5_000
+        val now = type("ab", "abc", "ab")
+        // one press of Undo always changes something
+        val back = history.undo(now)!!
+        assertEquals("a", back.text)
+        assertFalse(history.canUndo)
+        assertEquals("ab", history.redo(back)!!.text)
+    }
+
     @Test fun typingWithoutAPauseIsOneStep() {
         val now = type("", "a", "ab", "abc")
         assertTrue(history.canUndo)

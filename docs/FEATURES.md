@@ -127,7 +127,8 @@ cosa manca è in [BACKLOG.md](BACKLOG.md) e [BETA.md](BETA.md).
   la riga successiva riparte con lo stesso prefisso; su un elemento vuoto la lista si chiude. Gli elenchi numerati si
   rinumerano da soli quando un elemento si aggiunge, si sposta o si toglie.
   **`/`** all'inizio di una riga o dopo uno spazio, con una tastiera vera, apre l'elenco dei blocchi (titoli, elenchi, to-do,
-  citazione, codice, linea, immagine, data), che si filtra scrivendo; nel codice `/` è solo `/`.
+  citazione, codice, linea, immagine, data), che si filtra scrivendo; nel codice `/` è solo `/`. **Tab** e
+  **Maiusc+Tab** spostano dentro e fuori le righe del cursore o selezionate.
   Una nota non ha titolo sopra il testo: è il suo testo (vedi **Notes**). Scrivendo una nota, sopra la tastiera c'è la
   **barra della formattazione**: il titolo (*Heading 1–3*, *Text*), gli elenchi (puntato, numerato, to-do, *Further in* e
   *Further out* di due spazi), grassetto, corsivo, codice, link, **Picture**, il testo da una foto e **⋯** con citazione,

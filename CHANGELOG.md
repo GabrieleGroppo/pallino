@@ -108,6 +108,9 @@ Tests, docs, refactors and CI get no line.
   text from a photo, and the rest under its last button.
 - API keys are in Connections, out of Profile.
 - The hours in a task's details and editor are as the phone shows them.
+- Writing in a long note is quicker: a key no longer reads the styles of all its lines again.
+- With a keyboard attached, Tab and Shift Tab in a note move its lines in and out.
+- Undo in a note goes past the steps that changed nothing.
 
 ### Fixed
 
