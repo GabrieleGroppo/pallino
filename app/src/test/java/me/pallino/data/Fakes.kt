@@ -108,7 +108,10 @@ class FakeNoteRepository(notes: List<Note> = emptyList()) : NoteRepository {
     override suspend fun getNote(id: NoteId) = notes.value.firstOrNull { it.id == id }
     private fun change(id: NoteId, f: (Note) -> Note) { notes.value = notes.value.map { if (it.id == id) f(it) else it } }
     override suspend fun add(note: Note) = note.copy(id = NoteId.new()).also { notes.value = listOf(it) + notes.value }
-    override suspend fun update(note: Note) = change(note.id) { me.pallino.logic.notes.titleFollowingText(it, note) }
+    override suspend fun update(note: Note, from: Note?): Note? {
+        change(note.id) { now -> me.pallino.logic.notes.titleFollowingText(now, if (from == null) note else me.pallino.logic.notes.joinedNote(from, note, now)) }
+        return getNote(note.id)
+    }
     override suspend fun commit(id: NoteId) = Unit
     override suspend fun archive(id: NoteId, archived: Boolean) = change(id) { it.copy(archived = archived && !it.isTemplate) }
     override suspend fun delete(id: NoteId): Long? = notes.value.firstOrNull { it.id == id }?.let { notes.value -= it; 1L }

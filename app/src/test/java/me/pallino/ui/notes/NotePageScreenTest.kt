@@ -28,6 +28,7 @@ import me.pallino.ui.NoteDetailScreen
 import me.pallino.ui.Toaster
 import me.pallino.ui.lockNote
 import me.pallino.ui.startWriting
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -82,6 +83,20 @@ class NotePageScreenTest {
         // the menu is still there: one more tap takes it off
         rule.onNode(hasText("#Alpha") and hasClickAction()).performClick()
         rule.onNodeWithContentDescription("Projects: #Beta", substring = true).assertExists()
+    }
+
+    @Test fun aChangeThatComesWhileWritingIsTakenInWhereItIs() {
+        val id = open("First\n\nSecond")
+        val field = rule.onNodeWithContentDescription("Note")
+        rule.startWriting()
+        field.performTextInputSelection(TextRange(written().length))
+        field.performTextInput("!")
+        val was = data.store.note(id)!!.copy(body = "First\n\nSecond")
+        runBlocking { data.container.notes.update(was.copy(body = "First, from the phone\n\nSecond"), was) }
+        rule.waitUntil(5_000) { "from the phone" in written() }
+        field.performTextInput("?")
+        assertEquals("First, from the phone\n\nSecond!?", written())
+        rule.waitUntil(5_000) { data.store.note(id)!!.body == "First, from the phone\n\nSecond!?" }
     }
 
     @Test fun lockedItIsReadAndItsBoxesAreStillTicked() {
