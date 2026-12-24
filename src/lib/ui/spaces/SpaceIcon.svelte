@@ -31,7 +31,7 @@
 
 {#if space}
 	<svg class="shape" class:on viewBox="0 0 24 24" width={size} height={size} aria-hidden="true" style:--tone={paletteOf(space).main}>
-		<path d={spaceShape(space.palette)} />
+		<path d={spaceShape(space.palette).fill} fill-rule="evenodd" />
 	</svg>
 {:else}
 	<span class="dot" aria-hidden="true" style={`width:${size}px;height:${size}px;${dot}`}></span>

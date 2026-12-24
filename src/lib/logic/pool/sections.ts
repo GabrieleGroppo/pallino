@@ -1,0 +1,191 @@
+import type { SpaceId } from '$lib/data/ids';
+import type { Space } from '$lib/data/spaces/Space';
+import { ME, type Task } from '$lib/data/tasks/Task';
+import { timeOf } from '$lib/logic/tasks/reminders';
+import { mondayOf, partsOf, type LocalDate } from '$lib/logic/time';
+import { EVERYWHERE, firstDay, type Pool, type PoolPlace, type PoolTag } from './Pool';
+
+/* Port of logic/pool/PoolSection.kt, PoolGroup.kt, PoolStats.kt and data/settings/TaskGrouping.kt. */
+
+/** What the list of every task is divided by; the key it is saved under is Android's. */
+export type TaskGrouping = 'day' | 'project' | 'priority' | 'person';
+
+export const TASK_GROUPINGS: TaskGrouping[] = ['day', 'project', 'priority', 'person'];
+
+/** The one saved as [key]; never chosen, or one unknown here, the usual one. */
+export function readGrouping(key: string | undefined): TaskGrouping {
+	return TASK_GROUPINGS.find((g) => g === key) ?? 'day';
+}
+
+/** When the tasks of a section are, in the order the list shows them. */
+export type PoolTime = 'overdue' | 'today' | 'tomorrow' | 'thisWeek' | 'nextWeek' | 'month' | 'noDate' | 'done';
+
+const TIMES: PoolTime[] = ['overdue', 'today', 'tomorrow', 'thisWeek', 'nextWeek', 'month', 'noDate', 'done'];
+
+/** What the tasks of a section have in common. */
+export type PoolGroup =
+	/** One stretch of time; [month] (year × 12 + month - 1) for the ones further than next week. What is done is one too. */
+	| { by: 'when'; time: PoolTime; month: number | null }
+	/** A project; null for the tasks that are in none. */
+	| { by: 'project'; tag: PoolTag | null }
+	/** 1 is the most urgent; 4 is none. */
+	| { by: 'priority'; priority: number }
+	/** The tasks of [person]; null for the user's. */
+	| { by: 'person'; person: string | null };
+
+export interface PoolSection {
+	key: string;
+	group: PoolGroup;
+	tasks: Task[];
+}
+
+export const isDone = (s: PoolSection) => s.group.by === 'when' && s.group.time === 'done';
+
+export const monthOf = (day: LocalDate): number => {
+	const { year, month } = partsOf(day);
+	return year * 12 + month - 1;
+};
+
+function keyOf(g: PoolGroup): string {
+	switch (g.by) {
+		case 'when':
+			return g.time + (g.month ?? '');
+		case 'project':
+			return `#${g.tag?.key ?? ''}`;
+		case 'priority':
+			return `!${g.priority}`;
+		case 'person':
+			return `@${g.person ?? ''}`;
+	}
+}
+
+const DONE: PoolGroup = { by: 'when', time: 'done', month: null };
+
+function startOf(t: Task): number {
+	return timeOf(t.time || (t.day == null ? t.deadlineTime : '')) ?? Infinity;
+}
+
+/** By day, then the ones with an hour first, by hour, then the most urgent; else as they are in the list. */
+export function byWhen(a: Task, b: Task): number {
+	const [da, db] = [firstDay(a) ?? Infinity, firstDay(b) ?? Infinity];
+	if (da !== db) return da < db ? -1 : 1;
+	const [ta, tb] = [startOf(a), startOf(b)];
+	if (ta !== tb) return ta < tb ? -1 : 1;
+	return a.prio - b.prio;
+}
+
+function grouped(tasks: Task[], groupOf: (t: Task) => PoolGroup): PoolSection[] {
+	const out = new Map<string, PoolSection>();
+	for (const t of tasks) {
+		const group = groupOf(t);
+		const key = keyOf(group);
+		const s = out.get(key);
+		if (s) s.tasks.push(t);
+		else out.set(key, { key, group, tasks: [t] });
+	}
+	return [...out.values()];
+}
+
+/**
+ * [tasks] by when they are, all in one list: the first of a task's day and its deadline says where it goes, so nothing due
+ * is left out for having no day. Weeks end on Sunday.
+ */
+export function poolSections(tasks: Task[], today: LocalDate): PoolSection[] {
+	const sunday = mondayOf(today) + 6;
+	const when = (time: PoolTime, month: number | null = null): PoolGroup => ({ by: 'when', time, month });
+	const at = (t: Task): PoolGroup => {
+		if (t.done) return DONE;
+		const day = firstDay(t);
+		if (day == null) return when('noDate');
+		if (day < today) return when('overdue');
+		if (day === today) return when('today');
+		if (day === today + 1) return when('tomorrow');
+		if (day <= sunday) return when('thisWeek');
+		if (day <= sunday + 7) return when('nextWeek');
+		return when('month', monthOf(day));
+	};
+	const place = (g: PoolGroup) => (g.by === 'when' ? TIMES.indexOf(g.time) * 1e6 + (g.month ?? 0) : 0);
+	const sections = grouped(tasks, at).sort((a, b) => place(a.group) - place(b.group));
+	for (const s of sections) if (!isDone(s)) s.tasks.sort(byWhen);
+	return sections;
+}
+
+/** What the tasks of [place] can be divided by: by project where there is one to choose, by person where there are others. */
+export function groupingsIn(pool: Pool, place: PoolPlace): TaskGrouping[] {
+	return TASK_GROUPINGS.filter((by) => {
+		if (by === 'project') return place.tag == null && pool.tagsIn(place).length > 0;
+		if (by === 'person') return pool.spaces.some((s) => s.people.length > 0 && (place.space == null || s.id === place.space));
+		return true;
+	});
+}
+
+/**
+ * The tasks of [place] divided by [grouping], all of them whatever it is, each section by when its tasks are: the projects
+ * with most to do first, the most urgent first, the user's before the others'. What has none of it, and what is done, last.
+ */
+export function sectionsIn(pool: Pool, place: PoolPlace, grouping: TaskGrouping, today: LocalDate): PoolSection[] {
+	const listed = pool.tasksIn(place);
+	if (grouping === 'day') return poolSections(listed, today);
+	const open = listed.filter((t) => !t.done).sort(byWhen);
+	const done = listed.filter((t) => t.done);
+	const order = new Map(pool.tagsIn(place).map((t, i) => [t.key, i]));
+	const sections = grouped(open, (t) =>
+		grouping === 'project'
+			? { by: 'project', tag: pool.tag(pool.keyOf(t)) }
+			: grouping === 'person'
+				? { by: 'person', person: t.who === '' || t.who === ME ? null : t.who }
+				: { by: 'priority', priority: t.prio }
+	);
+	/** What has none of it goes last, the user before the others, priorities in their order. */
+	const rank = (g: PoolGroup) => (g.by === 'priority' ? g.priority : g.by === 'project' ? Number(g.tag == null) : Number(g.by === 'person' && g.person != null));
+	const rankAmong = (g: PoolGroup) => (g.by === 'project' && g.tag ? (order.get(g.tag.key) ?? 0) : 0);
+	const person = (g: PoolGroup) => (g.by === 'person' ? (g.person ?? '') : '');
+	sections.sort(
+		(a, b) => rank(a.group) - rank(b.group) || b.tasks.length - a.tasks.length || rankAmong(a.group) - rankAmong(b.group) || person(a.group).localeCompare(person(b.group))
+	);
+	return done.length === 0 ? sections : [...sections, { key: keyOf(DONE), group: DONE, tasks: done }];
+}
+
+/** How much of a [space]'s work is done. */
+export interface SpaceShare {
+	space: Space;
+	done: number;
+	all: number;
+}
+
+/** The pool in numbers, as its list counts them: a subtask is part of its task. */
+export interface PoolStats {
+	today: number;
+	overdue: number;
+	toDo: number;
+	done: number;
+	/** The spaces with tasks, in their order. */
+	spaces: SpaceShare[];
+}
+
+export const NO_STATS: PoolStats = { today: 0, overdue: 0, toDo: 0, done: 0, spaces: [] };
+
+/** What is in [place] in numbers. */
+export function statsIn(pool: Pool, today: LocalDate, place: PoolPlace = EVERYWHERE): PoolStats {
+	const stats: PoolStats = { ...NO_STATS };
+	const shares = new Map<SpaceId, SpaceShare>();
+	for (const t of pool.tasksIn(place)) {
+		const space = pool.space(t.space);
+		if (space) {
+			const s = shares.get(t.space) ?? { space, done: 0, all: 0 };
+			s.all++;
+			if (t.done) s.done++;
+			shares.set(t.space, s);
+		}
+		if (t.done) {
+			stats.done++;
+			continue;
+		}
+		stats.toDo++;
+		const day = firstDay(t);
+		if (day != null && day < today) stats.overdue++;
+		else if (day === today) stats.today++;
+	}
+	stats.spaces = pool.spaces.flatMap((s) => shares.get(s.id) ?? []);
+	return stats;
+}

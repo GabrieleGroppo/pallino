@@ -1,10 +1,12 @@
+import { mapped, type Flow } from '$lib/data/Flow';
 import { newSpaceId, type SpaceId } from '$lib/data/ids';
 import type { LocalStore } from '$lib/data/local/LocalStore';
 import { taskHints } from '$lib/data/local/LocalStore';
 import { deleteNote, deleteTask } from '$lib/data/local/codecs';
 import type { Statement } from '$lib/data/local/protocol';
-import { MAX_SPACES, freeSpaceName, personKey, sameSpaceName, type Person, type Space } from '../Space';
+import { MAX_SPACES, PALETTE_COUNT, freeSpaceName, personKey, sameSpaceName, type Person, type Space } from '../Space';
 import { sameProjectName } from '$lib/data/projects/Project';
+import { availablePalette, withDistinctPalettes } from '../spacePalettes';
 import type { AddSpaceResult, SpaceRepository } from '../SpaceRepository';
 
 /** The most people a space can have, as on the phone. */
@@ -24,16 +26,21 @@ export function spaceStatements(s: Space, position: number): Statement[] {
 }
 
 export class SqliteSpaceRepository implements SpaceRepository {
-	constructor(private readonly store: LocalStore) {}
+	private readonly spaces: Flow<Space[]>;
+
+	constructor(private readonly store: LocalStore) {
+		// no two look the same here, whatever colours a backup or a shared space brings: what is saved stays as it is
+		this.spaces = mapped(store.spaces, withDistinctPalettes);
+	}
 
 	observeSpaces() {
-		return this.store.spaces;
+		return this.spaces;
 	}
 
 	async add(name: string, palette: number): Promise<AddSpaceResult> {
 		const spaces = await this.store.spaces.current();
 		if (spaces.length >= MAX_SPACES) return { kind: 'tooMany' };
-		const space: Space = { id: newSpaceId(), name: freeSpaceName(name.trim() || 'New space', spaces.map((s) => s.name)), palette, prompt: '', people: [] };
+		const space: Space = { id: newSpaceId(), name: freeSpaceName(name.trim() || 'New space', spaces.map((s) => s.name)), palette: availablePalette(spaces, palette), prompt: '', people: [] };
 		await this.store.write(spaceStatements(space, spaces.length));
 		// The caller can open the returned id immediately, including from the existing Spaces page.
 		await this.store.spaces.current();
@@ -50,13 +57,16 @@ export class SqliteSpaceRepository implements SpaceRepository {
 	}
 
 	async update(space: Space): Promise<boolean> {
-		const before = (await this.store.spaces.current()).find((s) => s.id === space.id);
-		const metadata = before && (before.name !== space.name || before.palette !== space.palette || before.prompt !== space.prompt);
-		if (metadata && (await this.sharedWithYou(space.id))) return false;
 		const spaces = await this.store.spaces.current();
 		const i = spaces.findIndex((s) => s.id === space.id);
 		if (i < 0 || space.name.trim() === '' || spaces.some((s) => s.id !== space.id && sameSpaceName(s.name, space.name))) return false;
-		await this.store.write(spaceStatements({ ...space, name: space.name.trim() }, i));
+		// a colour drawn here only because another space has the same isn't a choice, nor is one another space is drawn in
+		const shown = withDistinctPalettes(spaces);
+		const chosen = space.palette >= 0 && space.palette < PALETTE_COUNT && space.palette !== shown[i].palette && !shown.some((s) => s.palette === space.palette);
+		const next: Space = { ...space, name: space.name.trim(), palette: chosen ? space.palette : spaces[i].palette };
+		const metadata = spaces[i].name !== next.name || spaces[i].palette !== next.palette || spaces[i].prompt !== next.prompt;
+		if (metadata && (await this.sharedWithYou(space.id))) return false;
+		await this.store.write(spaceStatements(next, i));
 		return true;
 	}
 

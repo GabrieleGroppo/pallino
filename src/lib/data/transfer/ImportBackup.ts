@@ -3,6 +3,7 @@ import type { Note } from '$lib/data/notes/Note';
 import type { Place } from '$lib/data/places/Place';
 import { sameProjectName, type Project } from '$lib/data/projects/Project';
 import { PALETTE_COUNT, freeSpaceName, personKey, sameSpaceName, type Space } from '$lib/data/spaces/Space';
+import { availablePalette } from '$lib/data/spaces/spacePalettes';
 import { ME, type Task } from '$lib/data/tasks/Task';
 import type { BackupContents } from './Backup';
 
@@ -80,7 +81,7 @@ export function planImport(here: Here, b: BackupContents, ids = { space: newSpac
 		const i = spaces.findIndex((x) => sameSpaceName(x.name, s.name));
 		if (i < 0) {
 			const id = spaces.some((x) => x.id === s.id) || here.spaces.some((x) => x.id === s.id) ? ids.space() : s.id;
-			spaces.push({ ...s, id, name: freeSpaceName(s.name.trim() || `Space ${spaces.length + 1}`, spaces.map((x) => x.name)) });
+			spaces.push({ ...s, id, palette: availablePalette(spaces, s.palette), name: freeSpaceName(s.name.trim() || `Space ${spaces.length + 1}`, spaces.map((x) => x.name)) });
 			return id;
 		}
 		const x = spaces[i];

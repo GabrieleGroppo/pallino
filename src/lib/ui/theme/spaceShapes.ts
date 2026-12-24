@@ -95,36 +95,62 @@ function pathOf(points: Point[], rounding: number): string {
 
 const round = (v: number) => Number(v.toFixed(2));
 
+/**
+ * A shape: [solid] all full, as a box under its tick needs, and [fill] with what is cut out of it, for the icon alone
+ * (drawn even-odd); [outline] is drawn with a line, or full where the shape is a ring already.
+ */
+export interface SpaceShape {
+	solid: string;
+	fill: string;
+	ring: boolean;
+}
+
+const full = (path: string): SpaceShape => ({ solid: path, fill: path, ring: false });
+
+/** A simplified Rotaract wheel (ui/spaces/RotaractWheel.kt): twelve broad teeth keep the rim legible at 16 px. */
+function wheel(): SpaceShape {
+	const at = (radius: number, degrees: number) => {
+		const [x, y] = onCircle(radius, (degrees * Math.PI) / 180);
+		return `${round(12 + x)} ${round(12 + y)}`;
+	};
+	const teeth = Array.from({ length: 12 }, (_, i) => i * 30).flatMap((a) => [at(11.9, a - 6), at(11.9, a + 6), at(10, a + 9), at(10, a + 21)]);
+	const rim = `M${at(10, -9)}L${teeth.join('L')}Z`;
+	return { solid: rim, fill: `${rim}M12 4A8 8 0 0 1 12 20A8 8 0 0 1 12 4Z`, ring: true };
+}
+
 // in the order of the palettes
-const SHAPES: (() => string)[] = [
+const SHAPES: (() => SpaceShape)[] = [
 	// a cookie: nine soft scallops
-	() => pathOf(star(9, 0.8), 0.5),
+	() => full(pathOf(star(9, 0.8), 0.5)),
 	// four soft leaves
-	() => pathOf(star(4, 0.42), 0.36),
-	// a soft pentagon
-	() => pathOf(polygon(5), 0.28),
+	() => full(pathOf(star(4, 0.42), 0.36)),
+	// the Rotaract wheel
+	wheel,
 	// a sun: eight soft points
-	() => pathOf(star(8, 0.76), 0.14),
+	() => full(pathOf(star(8, 0.76), 0.14)),
 	// a gem: a rounded diamond, taller than wide
-	() => pathOf([[0, 0.5], [0.5, 0.1], [1, 0.5], [0.5, 0.9]], 0.2),
-	// six soft petals
-	() => pathOf(star(6, 0.66), 0.36),
+	() => full(pathOf([[0, 0.5], [0.5, 0.1], [1, 0.5], [0.5, 0.9]], 0.2)),
+	// a soft pentagon
+	() => full(pathOf(polygon(5), 0.28)),
 	// a soft triangle
-	() => pathOf(polygon(3), 0.3),
+	() => full(pathOf(polygon(3), 0.3)),
 	// a soft square
-	() => pathOf([[0, 0], [1, 0], [1, 1], [0, 1]], 0.32)
+	() => full(pathOf([[0, 0], [1, 0], [1, 1], [0, 1]], 0.32))
 ];
+
+/** The shapes of the colours past the eight there are to choose (theme/palettes.ts, extraPalette). */
+const EXTRA = 8;
 
 export const SHAPE_COUNT = SHAPES.length;
 
-const made = new Map<number, string>();
+const made = new Map<number, SpaceShape>();
 
-/** The shape of the spaces in the colour [palette], as an SVG path in a 24 × 24 box; made the first time it is drawn. */
-export function spaceShape(palette: number): string {
-	const i = ((palette % SHAPES.length) + SHAPES.length) % SHAPES.length;
-	let path = made.get(i);
-	if (path == null) made.set(i, (path = SHAPES[i]()));
-	return path;
+/** The shape of the spaces in the colour [palette], as SVG paths in a 24 × 24 box; made the first time it is drawn. */
+export function spaceShape(palette: number): SpaceShape {
+	const i = palette < SHAPES.length ? Math.max(0, palette) : SHAPES.length + (palette % EXTRA);
+	let shape = made.get(i);
+	if (!shape) made.set(i, (shape = i < SHAPES.length ? SHAPES[i]() : full(pathOf(star(5 + i - SHAPES.length, 0.63), 0.32))));
+	return shape;
 }
 
 function hue(colour: string): number {

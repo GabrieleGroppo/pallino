@@ -35,6 +35,11 @@ export function combine<A, B, R>(a: Flow<A>, b: Flow<B>, f: (a: A, b: B) => R): 
 	};
 }
 
+/** [flow] with each of its values made another by [f]. */
+export function mapped<A, B>(flow: Flow<A>, f: (a: A) => B): Flow<B> {
+	return { subscribe: (collector) => flow.subscribe((v) => collector(f(v))) };
+}
+
 /** The first value of [flow]. */
 export function first<T>(flow: Flow<T>): Promise<T> {
 	return new Promise((resolve) => {
