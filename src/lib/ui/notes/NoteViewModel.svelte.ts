@@ -187,7 +187,16 @@ export class NoteViewModel {
 
 	/** The note as saved, with what is written in it: what a command on the note starts from. */
 	private async settled(): Promise<Note | null> {
-		return (await this.flush()) ? this.note : null;
+		return (await this.flush()) ? first(this.app.notes.observeNote(this.id)) : null;
+	}
+
+	private choosing: Promise<unknown> = Promise.resolve();
+
+	/** Runs [change] once the choice before it is saved: two quick ones are both kept. */
+	private inTurn<T>(change: () => Promise<T>): Promise<T> {
+		const done = this.choosing.then(change);
+		this.choosing = done.catch(() => {});
+		return done;
 	}
 
 	async archive(archived: boolean) {
@@ -205,7 +214,11 @@ export class NoteViewModel {
 	}
 
 	/** Puts the note in [project] too, or takes it off: it is in one or more. */
-	async toggleProject(project: ProjectId): Promise<void> {
+	toggleProject(project: ProjectId): Promise<void> {
+		return this.inTurn(() => this.toggle(project));
+	}
+
+	private async toggle(project: ProjectId): Promise<void> {
 		const n = await this.settled();
 		if (!n) return;
 		const here = (await first(this.app.projects.observeProjects())).filter((p) => p.space === n.space);
@@ -216,12 +229,14 @@ export class NoteViewModel {
 	}
 
 	/** Puts the note in the project of its space called [name], made if there is none; false when there is no room for it. */
-	async addProject(name: string): Promise<boolean> {
-		const n = await this.settled();
-		if (!n) return true;
-		const project = await this.app.projects.ensure(n.space, name);
-		if (project) await this.app.notes.update({ ...n, ...withProject(n, project) }, n);
-		return project != null;
+	addProject(name: string): Promise<boolean> {
+		return this.inTurn(async () => {
+			const n = await this.settled();
+			if (!n) return true;
+			const project = await this.app.projects.ensure(n.space, name);
+			if (project) await this.app.notes.update({ ...n, ...withProject(n, project) }, n);
+			return project != null;
+		});
 	}
 
 	/** Tasks of the lines from [from] to [to] of [text], linked to the note; the lines stay. What there is to say about it. */

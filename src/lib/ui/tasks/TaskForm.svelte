@@ -271,7 +271,7 @@
 				<label class="wide check"
 					>Count from when it is completed<input class="toggle" type="checkbox" checked={t.recurrence.fromCompletion} onchange={(e) => repeat(t.recurrence!.unit, t.recurrence!.interval, e.currentTarget.checked)} /></label
 				>
-				{#if t.habit.total > 0}<p class="wide said">Done {t.habit.total} times, {taskCore().recurrence.currentStreak(t, vm.today)} in a row now, {t.habit.best} at best</p>{/if}
+				{#if t.habit.total > 0}<p class="wide said">Done {t.habit.total} {t.habit.total === 1 ? 'time' : 'times'}, {taskCore().recurrence.currentStreak(t, vm.today)} in a row now, {t.habit.best} at best</p>{/if}
 			{/if}
 			<label
 				>Project<select value={t.projectId ?? ''} onchange={(e) => patch({ projectId: (e.currentTarget.value || null) as ProjectId | null })}>

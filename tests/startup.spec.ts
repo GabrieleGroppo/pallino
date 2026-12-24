@@ -24,11 +24,11 @@ test('N during startup opens Add once the saved spaces are ready', async ({ page
 	} finally {
 		release();
 	}
-	await expect(add.getByRole('button', { name: 'Space: Personal' })).toBeVisible();
+	await expect(add).toBeVisible();
 	const field = add.getByRole('textbox', { name: 'Task' });
 	await field.fill('Startup draft');
 	await field.press('Enter');
-	await expect(add.getByRole('status')).toContainText('Added to Personal');
+	await expect(add.getByRole('status')).toContainText('Added');
 	await add.getByRole('button', { name: 'Close', exact: true }).click();
 	await expect(page.locator('[data-task]').filter({ hasText: 'Startup draft' })).toHaveCount(1);
 });

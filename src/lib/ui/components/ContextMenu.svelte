@@ -33,7 +33,7 @@
 	/**
 	 * What a right click [e] in a list was on: the element matching [selector] (a row, a card) and where its menu goes.
 	 * null when the browser's own menu is the one, with Shift or on words selected there (to copy them), and on a phone,
-	 * where a long press is a right click: there the menu is opened by longPress (longPress.ts).
+	 * where a long press is a right click: a task is opened there with a tap, and has everything on its page.
 	 */
 	export function menuTarget(e: MouseEvent, selector: string): { el: HTMLElement; x: number; y: number } | null {
 		if (phone.current || e.shiftKey) return null;

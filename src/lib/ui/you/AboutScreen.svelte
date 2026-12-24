@@ -17,7 +17,7 @@
 	<div class="name">
 		<img src="/icons/logo.svg" alt="" width="52" height="52" />
 		<div>
-			<h1>Pallino</h1>
+			<h2>Pallino</h2>
 			<p>Version {__APP_VERSION__}</p>
 		</div>
 	</div>
@@ -33,7 +33,7 @@
 		align-items: center;
 		gap: 16px;
 	}
-	h1 {
+	.name h2 {
 		margin: 0;
 		font-size: 24px;
 		line-height: 30px;

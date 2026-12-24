@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { untrack, type Snippet } from 'svelte';
+	import { tick, untrack, type Snippet } from 'svelte';
 	import { goto } from '$app/navigation';
 	import type { NoteId } from '$lib/data/ids';
 	import { NO_NOTE_FILTERS, tagLabel } from '$lib/logic/notes/NoteFilters';
@@ -37,6 +37,19 @@
 		before = place;
 	});
 
+	// a note left goes back to its row, where the keyboard goes on from
+	let left: string | null = null;
+	$effect(() => {
+		const from = left;
+		left = id;
+		if (id != null || from == null || phone.current) return;
+		void tick().then(() => {
+			if (document.activeElement == null || document.activeElement === document.body) {
+				document.querySelector<HTMLElement>(`[data-note="${CSS.escape(from)}"]`)?.focus({ preventScroll: true });
+			}
+		});
+	});
+
 	async function today() {
 		const note = await list.todayNote();
 		if (note) await goto(noteHref(note, { edit: '1' }));
@@ -59,6 +72,7 @@
 	}
 </script>
 
+<svelte:head>{#if id == null}<title>Notes · Pallino</title>{/if}</svelte:head>
 <svelte:window {onkeydown} />
 
 {#snippet empty()}

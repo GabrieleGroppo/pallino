@@ -25,7 +25,7 @@ async function sample(page: Page) {
 		}
 		return (performance.now() - begin) / n;
 	});
-	await expect(page.locator('.mk[data-mark="Tag"]')).toHaveText('#docs');
+	await expect(page.getByRole('button', { name: /^Project: / })).toHaveAccessibleName(/docs/i);
 	return average;
 }
 

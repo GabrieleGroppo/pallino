@@ -34,12 +34,15 @@ function slowDatabase() {
 	const projects = new StateFlow<Project[]>([]);
 	const gone: string[] = [];
 	const saves: { note: Note; done: () => void; joined: (body: string) => void; fail: () => void }[] = [];
+	// what is saved is there for who reads it at once, before the screen hears of it
+	let saved: Note | null = NOTE;
+	note.subscribe((n) => (saved = n));
 	const app = {
 		clock: { nowMs: () => 1_000, today: () => TODAY, now: () => NOW },
 		notes: {
-			observeNote: () => note,
+			observeNote: () => ({ subscribe: note.subscribe.bind(note), current: async () => saved }),
 			observeEdits: () => edits,
-			update: (n: Note) => new Promise<Note>((resolve, reject) => saves.push({ note: n, done: () => resolve(n), joined: (body) => resolve({ ...n, body }), fail: () => reject(new Error('disk full')) })),
+			update: (n: Note) => new Promise<Note>((resolve, reject) => saves.push({ note: n, done: () => ((saved = n), resolve(n)), joined: (body) => resolve({ ...n, body }), fail: () => reject(new Error('disk full')) })),
 			commit: async () => {},
 			delete: async () => (gone.push('deleted'), 7)
 		},

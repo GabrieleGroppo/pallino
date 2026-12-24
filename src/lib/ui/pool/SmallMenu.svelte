@@ -81,7 +81,7 @@
 <div bind:this={box} class="menu" role="menu" tabindex="-1" aria-label={label} style:left={`${at.x}px`} style:top={`${at.y}px`} {onkeydown}>
 	{#each choices as c (c.label)}
 		<!-- the cursor stays where it is written -->
-		<button type="button" role="menuitemradio" aria-checked={c.on ?? false} class:quiet={c.quiet} disabled={c.disabled} onpointerdown={(e) => e.preventDefault()} onclick={c.onpick}>
+		<button type="button" role={c.on == null ? 'menuitem' : 'menuitemradio'} aria-checked={c.on} class:quiet={c.quiet} disabled={c.disabled} onpointerdown={(e) => e.preventDefault()} onclick={c.onpick}>
 			{#if c.space}<SpaceIcon space={c.space} size={18} />{:else if c.icon}<Icon name={c.icon} size={18} />{/if}
 			<span>{c.label}</span>
 			{#if c.on}<Icon name="check" size={17} />{/if}

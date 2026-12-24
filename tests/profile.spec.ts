@@ -3,15 +3,16 @@ import { start } from './helpers';
 
 test('Profile saves both names together and keeps them after a reload', async ({ page }) => {
 	await start(page, false);
-	const profile = page.getByRole('link', { name: 'Profile & settings' });
-	await profile.click();
+	const you = page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Gabriele Groppo' });
+	await you.click();
+	await page.getByRole('link', { name: /^Profile and settings/ }).click();
 	const first = page.getByLabel('First name');
 	const last = page.getByLabel('Last name');
 	const save = page.getByRole('button', { name: 'Save name' });
 	await expect(save).toBeDisabled();
 	await first.fill('  Ada  ');
 	await last.fill(' Lovelace ');
-	await expect(profile).toHaveAttribute('title', /Gabriele Groppo/);
+	await expect(you).toBeVisible();
 
 	// Writing another preference leaves the draft alone.
 	const dark = page.getByRole('radio', { name: 'Dark', exact: true });
@@ -19,8 +20,7 @@ test('Profile saves both names together and keeps them after a reload', async ({
 	await expect(dark).toBeChecked();
 	await save.click();
 	await expect(page.getByText('Name saved', { exact: true })).toBeVisible();
-	await expect(profile).toHaveAttribute('title', /Ada Lovelace/);
-	await expect(profile).toHaveText('AL');
+	await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Ada Lovelace' })).toBeVisible();
 	await expect(save).toBeDisabled();
 	await page.reload();
 	await expect(first).toHaveValue('Ada');
@@ -30,7 +30,8 @@ test('Profile saves both names together and keeps them after a reload', async ({
 test('on a phone Enter saves a local profile with just a first name', async ({ page }) => {
 	await page.setViewportSize({ width: 390, height: 844 });
 	await start(page, false);
-	await page.goto('/profile');
+	await page.getByRole('link', { name: /^You: / }).click();
+	await page.getByRole('link', { name: /^Profile and settings/ }).click();
 	const first = page.getByLabel('First name');
 	await first.fill('   ');
 	await expect(page.getByRole('button', { name: 'Save name' })).toBeDisabled();
@@ -39,8 +40,10 @@ test('on a phone Enter saves a local profile with just a first name', async ({ p
 	const last = page.getByLabel('Last name');
 	await last.fill('');
 	await last.press('Enter');
+	await expect(page.getByText('Name saved', { exact: true })).toBeVisible();
+	await page.goto('/you');
 	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Ada');
-	await page.reload();
+	await page.goto('/profile');
 	await expect(first).toHaveValue('Ada');
 	await expect(last).toHaveValue('');
 });

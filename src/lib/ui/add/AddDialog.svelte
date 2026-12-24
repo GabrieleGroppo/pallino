@@ -215,7 +215,8 @@
 		switched = cleared = null;
 		opened = null;
 		kept = '';
-		if (!add.ready || add.saving) return;
+		// a note is one at a time; the next task doesn’t wait for the one before
+		if (!add.ready || (add.saving && !task)) return;
 		if (task) {
 			void add.addTask();
 			return back();

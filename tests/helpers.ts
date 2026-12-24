@@ -52,6 +52,8 @@ export async function addTasks(page: Page, ...texts: string[]) {
 	}
 	await add.getByRole('button', { name: 'Close', exact: true }).click();
 	await expect(add).toBeHidden();
+	// all of them saved, not just the first
+	await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('pallino.addDraft') ?? '{}').text ?? '')).toBe('');
 }
 
 /** Imports [file] from Profile, as a user would: it is added to what is there (the phone's Import). */
@@ -64,12 +66,11 @@ export async function restoreBackup(page: Page, file: string) {
 	await expect(page.getByText(/Added \d+ tasks/)).toBeVisible({ timeout: 60_000 });
 }
 
-/** Open one space's settings from the Spaces folder: on a phone they are behind its gear. */
+/** Open one space's settings from the page of the spaces. */
 export async function openSpace(page: Page, name: string) {
 	await page.goto('/spaces');
 	const card = page.getByRole('article', { name, exact: true });
-	const phone = page.viewportSize()!.width <= 860;
-	await page.getByRole('link', { name: phone ? `${name}: settings` : name, exact: true }).click();
+	await page.getByRole('main').getByRole('listitem').filter({ has: page.locator('strong').getByText(name, { exact: true }) }).getByRole('link').click();
 	await expect(card.getByLabel('Space name')).toBeVisible();
 	return card;
 }

@@ -63,7 +63,8 @@ test('the text handle keeps code intact, and moves a line of a table, that is te
 	await dragText(page, 'const sample', 'End');
 	expect(await lines(page)).toEqual(['Field notes', '', ...table, '', 'End', '', ...code]);
 	await dragText(page, 'One', 'End');
-	expect(await lines(page)).toEqual(['Field notes', '', '| A | B |', '| --- | --- |', '', 'End', '| One | Two |', '', ...code]);
+	// the empty lines stay where they are, as for any other line
+	expect(await lines(page)).toEqual(['Field notes', '', '| A | B |', '| --- | --- |', 'End', '', '| One | Two |', '', ...code]);
 });
 
 test('the text handle is absent on phones and locked notes, including on resize', async ({ page }) => {

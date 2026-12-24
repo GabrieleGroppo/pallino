@@ -99,11 +99,14 @@ export class AddViewModel {
 
 	/** On its way to the database: until it is there, it is kept here. */
 	saving = $state(false);
+	/** The tasks added and not yet saved, as they were written: kept with the rest until they are. */
+	private waiting: string[] = [];
 
 	/** Writes down what is there, as it changes. */
 	keep() {
-		if (this.saving) return;
-		const { mode, picked: space, text, body } = this;
+		const { mode, picked: space, body } = this;
+		const text = [...this.waiting, this.text].filter((t) => t.trim()).join('\n');
+		if (this.saving && this.waiting.length === 0) return;
 		try {
 			if (text.trim() || body.trim()) localStorage.setItem(KEPT, JSON.stringify({ mode, space, text, body } satisfies Draft));
 			else localStorage.removeItem(KEPT);
@@ -230,15 +233,32 @@ export class AddViewModel {
 
 	// ---- saving ----
 
+	/** The tasks added go one after the other, in their order: two may name the same new project. */
+	private last: Promise<unknown> = Promise.resolve();
+
 	/** Adds the task written, and is ready for another. */
 	async addTask() {
-		const { line, target } = this;
+		const { line, target, text, picked } = this;
 		if (line.title === '' || !target) return;
-		// at once: a second Enter finds nothing to add
+		// at once: a second Enter finds nothing to add, and the next task can be written and added while this one is saved
+		this.waiting.push(text);
 		this.saving = true;
 		this.empty();
 		const before = this.vm.pool.projects;
-		const added = await this.make(line, target).finally(() => (this.saving = false));
+		const made = this.last.then(() => this.make(line, target));
+		this.last = made.catch(() => undefined);
+		const added = await made.catch(() => null);
+		this.waiting.splice(this.waiting.indexOf(text), 1);
+		if (this.waiting.length === 0) this.saving = false;
+		this.keep();
+		if (!added) {
+			// back where it was written, unless another is being written by now
+			if (this.text === '') {
+				this.picked = picked;
+				this.put(text);
+			}
+			return this.toast(`Couldn’t add “${line.title}”: try again`);
+		}
 		const { task, project, noRoom } = added;
 		this.added = task.id;
 		const day = firstDay(task);

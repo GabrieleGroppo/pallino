@@ -107,7 +107,7 @@
 			keys={menu.keys}
 			choices={[
 				{ label: 'Rename', icon: 'edit', onpick: () => ((naming = { id, name }), (menu = null)) },
-				{ label: 'Delete', icon: 'trash', onpick: () => ((menu = null), ondelete(id)) }
+				{ label: 'Delete', icon: 'trash', onpick: () => (ondelete(id), (menu = null)) }
 			]}
 			onclose={() => (menu = null)}
 		/>

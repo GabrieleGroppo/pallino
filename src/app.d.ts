@@ -9,6 +9,8 @@ declare global {
 		interface PageState {
 			/** The search is open over the page. */
 			search?: boolean;
+			/** A task was opened over the list, on a phone. */
+			task?: boolean;
 		}
 		// interface Platform {}
 	}

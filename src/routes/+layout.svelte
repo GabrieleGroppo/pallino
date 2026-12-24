@@ -1,6 +1,6 @@
 <script lang="ts">
 	import '../app.css';
-	import { onDestroy } from 'svelte';
+	import { onDestroy, untrack } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { app } from '$lib/app/AppContainer';
@@ -249,8 +249,18 @@
 		return !!el && (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName) || !!el.closest('.cm-editor'));
 	}
 
+	// N or / while the data is still being opened: done as soon as it is there
+	let early = '';
+	$effect(() => {
+		if (!vm.loaded || !early) return;
+		const key = early;
+		early = '';
+		if (!welcome) untrack(() => (key === '/' ? openSearch() : void openAdd()));
+	});
+
 	let pendingG = false;
 	function onKeydown(e: KeyboardEvent) {
+		if (!vm.loaded && !e.ctrlKey && !e.metaKey && !e.altKey && ['n', '/'].includes(e.key.toLowerCase())) early = e.key;
 		if (e.defaultPrevented || !vm.loaded || document.querySelector('dialog[open]')) return;
 		// from anywhere, a note being written too
 		if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'k') {

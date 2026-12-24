@@ -55,9 +55,12 @@
 		return () => (add.filter = null);
 	});
 
+	/** On a phone a task open is a step of the way back: Back closes it. */
 	function open(id: TaskId | null) {
 		if (id == null) cursorId = openId;
-		void goto(taskHref(place, id), { replace: true, reset: false });
+		if (id == null && page.state.task) return history.back();
+		const step = page.state.task || (phone.current && openId == null);
+		void goto(taskHref(place, id), { replace: openId != null || !phone.current, reset: false, state: step ? { task: true } : {} });
 	}
 	const toggleOpen = (t: Task) => open(t.id === openId ? null : t.id);
 

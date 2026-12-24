@@ -12,31 +12,35 @@ const card = (page: Page, title: string) => noteRow(page, title);
 const pane = (page: Page) => page.locator('article.note-page');
 
 test.describe('A note chosen in the list', () => {
-	test('opens directly on its own page, Esc returns to its card', async ({ page }) => {
+	test('opens beside the list, its row marked, and Esc returns to it', async ({ page }) => {
 		await notes(page);
 		await card(page, 'Passport renewal').click();
-		await expect(page.getByRole('article', { name: 'Passport renewal' })).toBeVisible();
+		const note = page.getByRole('article', { name: 'Passport renewal' });
+		await expect(note).toBeVisible();
 		await expect(page).toHaveURL(/\/note\/[\w-]+$/);
 		await expect(page).toHaveTitle('Passport renewal · Pallino');
-		await expect(page.locator('[data-note]')).toHaveCount(0);
+		const list = (await card(page, 'Passport renewal').boundingBox())!;
+		expect((await note.boundingBox())!.x).toBeGreaterThanOrEqual(list.x + list.width);
+		// another one takes its place
+		await card(page, 'Thesis ideas').click();
+		await expect(page.getByRole('article', { name: 'Thesis ideas' })).toBeVisible();
+		await expect(pane(page)).toHaveCount(1);
 		await page.keyboard.press('Escape');
 		await expect(page).toHaveURL(/\/notes$/);
 		await expect(page).toHaveTitle('Notes · Pallino');
-		await expect(card(page, 'Passport renewal')).toBeFocused();
+		await expect(card(page, 'Thesis ideas')).toBeFocused();
 	});
 
-	test('its button and browser Back and Forward keep filters', async ({ page }) => {
+	test('its button and browser Back and Forward keep the filters', async ({ page }) => {
 		await notes(page);
-		await page.getByRole('button', { name: 'Filters', exact: true }).click();
-		const sheet = page.getByRole('dialog', { name: 'Filters' });
-		await sheet.getByRole('radiogroup', { name: 'Checklist' }).getByRole('radio', { name: 'With unchecked items', exact: true }).click();
-		await sheet.getByRole('button', { name: 'Done' }).click();
-		await expect(page).toHaveURL(/content=Open/);
+		await page.getByRole('group', { name: 'Notes' }).getByRole('button', { name: 'To do' }).click();
+		await expect(page.getByRole('button', { name: 'Filters: on' })).toBeVisible();
 		const count = await page.locator('[data-note]').count();
 		expect(count).toBeGreaterThan(0);
+		expect(count).toBeLessThan(7);
 		const closed = async () => {
 			await expect(pane(page)).toHaveCount(0);
-			await expect(page).toHaveURL(/\/notes\?content=Open$/);
+			await expect(page.getByRole('button', { name: 'Filters: on' })).toBeVisible();
 			await expect(page.locator('[data-note]')).toHaveCount(count);
 		};
 		await card(page, 'Thesis ideas').click();
@@ -91,17 +95,13 @@ test.describe('A note chosen in the list', () => {
 		await expect(card(page, 'Passport renewal')).toBeVisible();
 	});
 
-	test('the path bar opens a space, resizing keeps the same note', async ({ page }) => {
+	test('the sidebar leads to a space, and a narrower window keeps the same note', async ({ page }) => {
 		await notes(page);
 		await card(page, 'Thesis ideas').click();
 		await expect(pane(page)).toBeVisible();
-		await page.keyboard.press('Alt+l');
-		const path = page.getByRole('combobox', { name: 'Folder path' });
-		await path.fill('~/notes/Personal/');
-		await path.press('Enter');
+		await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: /^Personal/ }).click();
 		await expect(page.getByRole('heading', { name: 'Personal', level: 1 })).toBeVisible();
 		await expect(pane(page)).toHaveCount(0);
-		await page.locator('[data-folder]').filter({ hasText: 'Paperwork' }).click();
 		await card(page, 'Passport renewal').click();
 		await expect(pane(page)).toBeVisible();
 		await page.setViewportSize({ width: 700, height: 900 });
