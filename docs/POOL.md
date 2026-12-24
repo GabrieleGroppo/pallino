@@ -30,8 +30,9 @@ le note) sulla stessa riga in basso. Viene dai punti 1, 2, 3, 6 e 7 di *Finding 
   - `#dinner` da solo mostra le sue task; un elenco incollato diventa una task per riga;
   - nessun simbolo è obbligatorio: le date si scrivono anche `5 gennaio`, `January 5th`, `at 18`. Sopra la riga si propone
     solo quello che può essere un `#` o un `@` che si sta scrivendo.
-- **La riga cerca, il + crea.** Il + della riga, o Invio, apre dal basso il riquadro della task (`NewTaskSheet`) con le
-  parole già dentro; il + tondo sulla pagina delle task, la scorciatoia e il widget lo aprono senza passare dalla riga.
+- **La riga cerca, il + crea.** Invio, che sulla tastiera è una lente, non crea niente: chiude la tastiera e lascia quello
+  che si è trovato (o apre il progetto o lo spazio, se c'è scritto solo il suo nome). Il + della riga apre dal basso il
+  riquadro della task (`NewTaskSheet`) con le parole già dentro; il + tondo sulla pagina delle task, la scorciatoia e il widget lo aprono senza passare dalla riga.
   - Una fila di chip ha tutto quello che una task può avere (`TaskChips`): un tocco apre un menù senza chiudere la
     tastiera, e la scelta scrive nel testo quello che si potrebbe scrivere a mano. I luoghi non ci sono: "at" è ambiguo
     con l'ora.
@@ -46,9 +47,8 @@ le note) sulla stessa riga in basso. Viene dai punti 1, 2, 3, 6 e 7 di *Finding 
   - Scrivendo il tondo lascia il posto alle parole. C'è dove si creano task, cioè nella loro pagina e nella Timeline; nelle note no.
 - **Gli spazi stanno in basso**, dietro il tondo accanto alla riga, che dice in quale si è. Tenendolo premuto escono in
   colonna: il dito sale su uno e lo lascia, e si è là, anche da uno spazio a un altro. Un tocco li lascia aperti, due
-  tocchi veloci tornano a tutti gli spazi. Con il
-  cursore sulla riga sono in fila sopra di lei. Mentre si scrive il tondo cambia solo se lo
-  spazio lo dicono le parole (`#progetto`, `@persona`) o lo si sceglie lì; dove andrà la task è scritto sopra la riga.
+  tocchi veloci tornano a tutti gli spazi. Sopra la riga non ci sono, neanche con il cursore dentro. Mentre si scrive il
+  tondo cambia solo se lo spazio lo dicono le parole (`#progetto`, `@persona`) o lo si sceglie lì; dove andrà la task è scritto sopra la riga.
 - **Uno spazio è una vista, non una pagina**: resta tutto fermo, e la lista ha solo le sue task. Back torna a tutte.
 - **A sinistra della lista** (il dito verso destra) c'è la Timeline, con la stessa riga in basso, che non si muove passando
   dall'una all'altra. Quello che si sceglie vale in tutte e due: nella Timeline le task degli altri spazi, o degli altri
@@ -60,7 +60,10 @@ le note) sulla stessa riga in basso. Viene dai punti 1, 2, 3, 6 e 7 di *Finding 
   tutto schermo, e se resta vuota non si tiene. Quello che si cerca si cerca anche fra le task (e al contrario): un bottone
   porta all'altra pagina. Ciò che porta a una nota ha gli angoli squadrati.
   In alto *Today* apre la nota del giorno (si chiama con la sua data, `2026-12-23`, ed è una sola), poi i filtri: *To do*,
-  *Diary*, un progetto. Archivio e modelli sono nel Profilo.
+  *Diary*, un progetto.
+- **Archivio e modelli, per ora, non ci sono**: niente pagine, e niente *Archive* nel menu di una nota. Le note già
+  archiviate e i modelli già salvati restano come sono (telefono, backup, sync): non stanno fra le altre note, ma cercando
+  le loro parole si trovano, dopo le altre, e una nota archiviata ha *Take out of the archive* nel suo menu.
 - **Una nota** è il suo testo, da scrivere dove si legge: niente titolo sopra (il nome serve solo negli elenchi) e niente
   *Edit* e *Preview*. In alto i progetti in cui sta (anche più di uno), il contatore delle task aperte, il lucchetto e un menu corto. Mentre si
   scrive, sopra la tastiera c'è la barra; `/` è solo per chi ha una tastiera vera. *Order the lists* apre una lista per volta
@@ -103,7 +106,8 @@ un'altra (`savedTaskFilters`): le altre versioni le ignorano.
   task): da togliere.
 - `#` sul web e nel parser condiviso; le guide dentro l'app dicono ancora `&progetto`.
 - Sul web le note hanno ancora tabelle, formule e diagrammi: qui il loro testo resta com'è scritto.
-- I modelli: chi ne ha li usa e ne aggiunge dalla loro pagina, ma il primo non si può più fare (era *Save as template*).
+- L'archivio e i modelli, tolti per ora: la loro pagina (`NotesScreen` con `NotesMode`) c'è ancora nel codice, ma non ci si
+  arriva più. Rimetterli o togliere anche quella.
 - Le statistiche dicono quello che c'è adesso. Per "fatte questa settimana" una task dovrebbe salvare quando è stata
   fatta: è un campo nuovo, anche per il sync.
 - I webhook, accanto alle chiavi API in *Connections*: prima servono sul server.

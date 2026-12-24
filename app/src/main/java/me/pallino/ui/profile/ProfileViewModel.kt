@@ -74,8 +74,6 @@ data class ProfileUiState(
     val openTasks: Int = 0,
     val doneTasks: Int = 0,
     val notes: Int = 0,
-    val archived: Int = 0,
-    val templates: Int = 0,
     val trash: List<Trashed> = emptyList(),
     val pendingBackup: PendingBackup? = null,
     val cloud: CloudAccount = CloudAccount.SignedOut,
@@ -196,7 +194,6 @@ class ProfileViewModel(
         ProfileUiState(
             isLoading = false, settings = s, spaces = l.spaces,
             openTasks = l.tasks.count { !it.done }, doneTasks = l.tasks.count { it.done }, notes = l.notes.size,
-            archived = l.notes.count { it.archived }, templates = l.notes.count { it.isTemplate },
             trash = t, pendingBackup = p, cloud = cloud, refused = if (cloud is CloudAccount.SignedIn) refused else emptyList(),
             sharingAvailable = offered.sharing, picturesAvailable = offered.pictures, picturesInAdvance = offered.picturesInAdvance,
             defaultServer = defaultServer, models = modelStates, aiKeys = savedKeys,

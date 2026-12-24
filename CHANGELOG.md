@@ -23,8 +23,11 @@ Tests, docs, refactors and CI get no line.
 - Notes are simpler, as CommonMark with to-do boxes. Tables, formulas, Mermaid diagrams, callouts, underline, highlight
   and strikethrough are no longer drawn: what is written stays in the note as it is, and the web still draws it. `_x_` is
   italic, as everywhere else, where it was underline.
-- Gone from a note's menu: Merge, Rename, Save as template, Add to Home and the export of a single note as `.pallino`.
-  Templates saved, and the export of every note and of the backups, stay where they were.
+- Gone from a note's menu: Merge, Rename, Add to Home and the export of a single note as `.pallino`. The export of every
+  note and of the backups stays where it was.
+- The archive and the templates of the notes are gone for now, with their pages, Archive and Save as template. The notes
+  archived and the templates saved stay as they are, on the phone, in the backups and on Pallino Cloud: they are not among
+  the other notes, but looking for their words finds them, and one archived can be taken out from its menu.
 - A note has no more Edit and Preview. The lock prevents typing while keeping the same layout and scroll position.
 - Make task links tasks to the note and leaves the selected lines intact. Existing task blocks still work.
   Copying a block now pastes a plain checklist item.
@@ -36,7 +39,7 @@ Tests, docs, refactors and CI get no line.
   `&thesis`, which still works. It is only for projects: tags are no longer shown nor written. Projects, tags and notes
   saved stay as they are.
 - The app opens on one list with every task, in place of Home, Tasks and Search, and the bottom bar is gone, with the path
-  at the top of the other pages. The archive and the templates are opened from Profile.
+  at the top of the other pages.
 
 ### Added
 
@@ -47,7 +50,8 @@ Tests, docs, refactors and CI get no line.
 - Speak your tasks, with the dots beside the line of the tasks and of Timeline: say all you have to do in one go, and the AI chosen in Profile
   finds each task with its day, time, priority, project and person. You see them before they are added, leave out the
   wrong ones or say more. With AI off, or when it can't be reached, they are read by the rules, one to a sentence.
-- What is written on the line at the bottom is looked for, and its + or Enter opens that sheet with the words in it.
+- What is written on the line at the bottom is looked for, and its + opens that sheet with the words in it. Enter, a lens on
+  the keyboard, makes no task: it puts the keyboard away and leaves what was found.
 - The + on the page of the notes opens a new one on the whole screen to write in. Left empty, it is not kept.
 - What is written on the line at the bottom is looked for among tasks and notes: a button goes to the ones on the other page.
 - One line at the bottom finds the tasks there are already, opens a project or a space, and starts a new task. While you
@@ -58,7 +62,7 @@ Tests, docs, refactors and CI get no line.
   status and person, notes by what is to do in them. Keep the ones you use often under a name: they are at the top of the
   same sheet, where holding one renames or deletes it. The filters you had kept for the notes are there.
 - The spaces are behind the round button beside the line: hold it, slide to one and let go, or tap it twice to be back in
-  all of them. With the cursor on the line they are in a row over it. The list then has only the tasks of that space.
+  all of them. The list then has only the tasks of that space.
 - Timeline is at the left of the tasks, with a swipe to the right, over the same line. The space or project you choose
   counts in both: in Timeline the other timed tasks stay faint.
 - Timeline and Focus have the rows of the list: the box in the shape of its space, on the line of the day in Timeline, the

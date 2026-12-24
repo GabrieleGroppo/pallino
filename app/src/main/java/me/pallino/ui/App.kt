@@ -14,10 +14,6 @@ import me.pallino.ui.notes.LocalNoteTasks
 import me.pallino.ui.notes.NoteTasks
 import me.pallino.ui.notes.NoteViewModel
 import me.pallino.data.settings.HomeSection
-import me.pallino.ui.notes.NotesMode
-import me.pallino.ui.notes.NotesRoute
-import me.pallino.ui.notes.NotesViewModel
-import me.pallino.ui.notes.rememberNotesScroll
 import me.pallino.ui.focus.FocusRoute
 import me.pallino.ui.focus.FocusViewModel
 import me.pallino.ui.timeline.TimelineRoute
@@ -140,7 +136,7 @@ import me.pallino.logic.focus.Mood
 import me.pallino.ui.notes.PictureFiles
 import me.pallino.ui.notes.LocalPictureFiles
 
-enum class Screen { Pool, Search, Home, Spaces, Focus, Tasks, Archive, Templates, Note, Task, Profile, Account, Space, Keys }
+enum class Screen { Pool, Search, Home, Spaces, Focus, Tasks, Note, Task, Profile, Account, Space, Keys }
 
 /** The page of a tab of the bar: the pool is Home, Tasks and Search in one, with Timeline and Notes beside. */
 private fun screenOf(tab: NavTab) = when (tab) {
@@ -205,11 +201,6 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
         if (Appearance.noteFont != app.noteFont) Appearance.noteFont = app.noteFont
     }
     val search: SearchViewModel = viewModel(factory = SearchViewModel.factory(container))
-    val archiveModel: NotesViewModel = viewModel(key = "archive", factory = NotesViewModel.factory(container, NotesMode.Archive))
-    val templatesModel: NotesViewModel = viewModel(key = "templates", factory = NotesViewModel.factory(container, NotesMode.Templates))
-    // where each list of notes is, kept here: the screens come and go, a note opened from a list comes back to it
-    val archiveScroll = rememberNotesScroll()
-    val templatesScroll = rememberNotesScroll()
     val tasksModel: TasksViewModel = viewModel(factory = TasksViewModel.factory(container))
     val focusModel: FocusViewModel = viewModel(factory = FocusViewModel.factory(container))
     val timelineModel: TimelineViewModel = viewModel(factory = TimelineViewModel.factory(container))
@@ -418,7 +409,7 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
             // with the tasks of one note shown: back to the note
             Screen.Tasks -> if (tasksNoteFilter != null) screen = Screen.Note.also { tasksNoteFilter = null } else screen = navigation.home
             Screen.Space -> screen = Screen.Spaces
-            Screen.Account, Screen.Archive, Screen.Templates -> screen = Screen.Profile
+            Screen.Account -> screen = Screen.Profile
             else -> screen = navigation.home
         }
     }
@@ -532,8 +523,6 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
                     onJoinSpace = { container.openedInvite.value = "" },
                     onBack = { screen = navigation.home },
                     onOpenAccount = { screen = Screen.Account },
-                    onOpenArchive = { screen = Screen.Archive },
-                    onOpenTemplates = { screen = Screen.Templates },
                 )
                 Screen.Account -> AccountRoute(
                     factory = AccountViewModel.factory(container),
@@ -557,22 +546,6 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
                     workspace = workspace(),
                     onExit = { screen = Screen.Pool },
                 )
-                // the archived notes and lists: a note opened from here comes back here
-                Screen.Archive -> NotesRoute(
-                    archiveModel, onNav = ::nav, onOpenNote = { openNoteFrom(Screen.Archive, it) },
-                    onBack = { screen = Screen.Profile },
-                    scroll = archiveScroll,
-                    workspace = workspace(),
-                )
-                Screen.Templates -> NotesRoute(
-                    templatesModel, onNav = ::nav, onOpenNote = { openNoteFrom(Screen.Templates, it) },
-                    onBack = { screen = Screen.Profile },
-                    scroll = templatesScroll,
-                    workspace = workspace(),
-                    onCreateTemplate = { space ->
-                        scope.launch { openNoteFrom(Screen.Templates, appModel.newTemplate(space), edit = true) }
-                    },
-                )
                 Screen.Note -> NoteRoute(
                     factory = NoteViewModel.factory(container, openNote, isNew = noteStartEditing),
                     noteId = openNote,
@@ -580,9 +553,6 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
                     history = if (versionsAvailable) NoteHistoryViewModel.factory(container, openNote) else null,
                     onBack = navigation::backFromNote,
                     initialEditing = noteStartEditing,
-                    onUseTemplate = { id ->
-                        scope.launch { appModel.useTemplate(id)?.let { created -> openNoteFrom(Screen.Pool, created, edit = true) } }
-                    },
                     openedTask = { takeOff ->
                         val pool by poolModel.uiState.collectAsStateWithLifecycle()
                         OpenedTask(pool, poolModel.draft.edit, poolModel::onAction, onDetails = { openTaskFrom(Screen.Note, it) }, takeOff)

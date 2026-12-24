@@ -237,11 +237,8 @@ fun PoolScreen(
             }
             Column(Modifier.fillMaxWidth().onSizeChanged { line = it.height }.background(Ink.Surface).navigationBarsPadding().imePadding()) {
                 PoolLineBar(state, draft.line, finds, focus, switch, onTask = add, onSpeak = { switch.close(); focusManager.clearFocus(); voice.toggle() }) { a ->
-                    if (finds) {
-                        // nothing is added from here: Enter opens a place, or is done with the keyboard, and what is pasted is looked for
-                        if (a == PoolAction.Entered && reading?.takeIf { it.text == draft.line.text }?.opens == null) return@PoolLineBar focusManager.clearFocus()
-                        if (a is PoolAction.Written && '\n' in a.value.text) return@PoolLineBar onAction(PoolAction.Written(written(a.value.text.split('\n').filter { it.isNotBlank() }.joinToString(" "))))
-                    }
+                    // nothing is added from the notes: what is pasted is looked for
+                    if (finds && a is PoolAction.Written && '\n' in a.value.text) return@PoolLineBar onAction(PoolAction.Written(written(a.value.text.split('\n').filter { it.isNotBlank() }.joinToString(" "))))
                     if (a == PoolAction.Entered) opens(reading?.takeIf { it.text == draft.line.text }?.opens)
                     onAction(a)
                 }

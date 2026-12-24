@@ -88,7 +88,10 @@ sealed interface PoolNotesAction {
     data object Left : PoolNotesAction
 }
 
-/** The notes beside the tasks: the last written first, without the archived ones and the templates. The line is the pool's. */
+/**
+ * The notes beside the tasks: the last written first. The ones archived and the templates saved, which have no page of
+ * their own any more, are only found by their words, after the others. The line is the pool's.
+ */
 @OptIn(ExperimentalCoroutinesApi::class)
 class PoolNotesViewModel(
     private val notes: NoteRepository, projects: ProjectRepository, private val spaces: SpaceRepository, private val settings: SettingsRepository, private val today: TodayRepository, private val messages: Messages, private val zone: ZoneId = ZoneId.systemDefault(), dispatcher: CoroutineDispatcher = Dispatchers.Default,
@@ -103,7 +106,9 @@ class PoolNotesViewModel(
     private data class Chosen(val kind: NoteFilter?, val filters: NoteFilters, val saved: List<SavedNoteFilter>)
     private val chosen = combine(filter, filters, settings.observeNotesPreferences().map { it.savedFilters.all }.distinctUntilChanged(), ::Chosen)
 
-    private class Listed(val header: NoteHeader, val row: PoolNoteUi, val projects: Set<ProjectId>)
+    private class Listed(val header: NoteHeader, val row: PoolNoteUi, val projects: Set<ProjectId>) {
+        val putAway: Boolean get() = header.archived || header.isTemplate
+    }
 
     /** A note's text, its words worked out once and kept while one goes on typing. */
     private class Text(note: Note) {
@@ -112,7 +117,7 @@ class PoolNotesViewModel(
     }
 
     private val listed = combine(notes.observeNoteHeaders(), projects.observeProjects(), today.observeToday()) { all, p, day ->
-        day to all.filter { !it.archived && !it.isTemplate }.map { n ->
+        day to all.map { n ->
             val own = projectsOfNote(n.space, n.projectId, n.tags, p)
             Listed(n, poolNoteUi(n, own, day), own.mapTo(mutableSetOf()) { it.id })
         }
@@ -124,8 +129,9 @@ class PoolNotesViewModel(
     }
 
     val uiState: StateFlow<PoolNotesUiState> = combine(listed, narrowed, lookedFor, texts, chosen) { (day, all), at, asked, texts, only ->
-        val here = all.filter { n -> (at.space == null || n.header.space == at.space) && (at.projects == null || n.projects.any(at.projects::contains)) }
-        if (asked != null) return@combine find(asked, here, all, texts::get, day)
+        val there = all.filter { n -> (at.space == null || n.header.space == at.space) && (at.projects == null || n.projects.any(at.projects::contains)) }
+        if (asked != null) return@combine find(asked, there, all, texts::get, day)
+        val here = there.filterNot { it.putAway }
         val kinds = NoteFilter.entries.filter { f -> here.any { f.takes(it.header) } }
         // the one chosen has none here: all of them, and it is there again where it has some
         val on = only.kind?.takeIf { it in kinds }
@@ -141,15 +147,16 @@ class PoolNotesViewModel(
     private fun find(asked: PoolNotesAction.LookedFor, here: List<Listed>, all: List<Listed>, textOf: (NoteId) -> Text?, today: LocalDate): PoolNotesUiState {
         fun has(n: Listed): Boolean {
             if (asked.projects != null && n.projects.none(asked.projects::contains)) return false
-            if (asked.words.isEmpty()) return true
+            if (asked.words.isEmpty()) return !n.putAway
             // while the texts are being read, what the list has of them
             val words = textOf(n.header.id)?.words ?: wordsOf(n.header.title + "\n" + n.header.preview)
             return asked.words.all { a -> words.any { it.startsWith(a) } }
         }
         fun missing(n: Listed) = asked.words.count { placeOf(it, n.row.title) == null }
         val everywhere = all.filter(::has)
-        val hits = here.filter(::has)
-        val shown = hits.ifEmpty { everywhere }.sortedWith(compareBy<Listed>(::missing).thenByDescending { it.header.updatedAt ?: it.header.createdAt })
+        // one put away here doesn't stand for the others elsewhere
+        val hits = here.filter(::has).takeUnless { l -> l.all { it.putAway } && everywhere.any { !it.putAway } }.orEmpty()
+        val shown = hits.ifEmpty { everywhere }.sortedWith(compareBy<Listed> { it.putAway }.thenBy(::missing).thenByDescending { it.header.updatedAt ?: it.header.createdAt })
         return PoolNotesUiState(
             isLoading = false, words = asked.words, today = today,
             // the line of the text that has the words, when the first doesn't

@@ -46,20 +46,12 @@ class AppViewModelTest {
         assertFalse(model.uiState.value.pullForPath)
     }
 
-    @Test fun opensATaskOnlyWhileItIsThereAndMakesTemplates() = runTest {
-        val notes = FakeNoteRepository(listOf(Note(NoteId("t"), UNIVERSITY, "Minutes", "Who:", type = NoteType.Template)))
-        val messages = Messages(backgroundScope)
+    @Test fun opensATaskOnlyWhileItIsThere() = runTest {
         val model = AppViewModel(
-            FakeTaskRepository(listOf(Task(tid(1), UNIVERSITY, "Read thesis"))), notes, FakeSettingsRepository(), FakeTodayRepository(),
-            messages, clock,
+            FakeTaskRepository(listOf(Task(tid(1), UNIVERSITY, "Read thesis"))), FakeNoteRepository(), FakeSettingsRepository(), FakeTodayRepository(),
+            Messages(backgroundScope), clock,
         ).also { models.put("app", it) }
         assertTrue(model.openTask(tid(1)))
         assertFalse(model.openTask(tid(2)))
-        assertTrue(model.isTemplate(NoteId("t")))
-        val made = model.newTemplate(PERSONAL)
-        assertTrue(model.isTemplate(made))
-        val note = model.useTemplate(NoteId("t"))!!
-        assertFalse(model.isTemplate(note))
-        assertEquals("Note created from template", messages.current.value?.text)
     }
 }

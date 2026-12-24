@@ -15,17 +15,19 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasAnyDescendant
-import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescriptionExactly
 import androidx.compose.ui.test.hasScrollToNodeAction
+import androidx.compose.ui.test.hasImeAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.isRoot
@@ -47,6 +49,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -287,24 +290,25 @@ class PoolScreenTest {
         rule.onNodeWithText("Personal").assertIsDisplayed()
         space("All spaces").performClick()
         rule.onAllNodesWithText("Personal").assertCountEquals(0)
-        // or until one writes: then they are in the row over the line, and only there
+        // or until one writes
         space("All spaces").performClick()
         line.performClick()
         rule.waitForIdle()
-        rule.onAllNodesWithText("Personal").assertCountEquals(1)
+        rule.onAllNodesWithText("Personal").assertCountEquals(0)
     }
 
-    @Test fun withTheCursorOnTheLineTheSpacesAreOverItThenWhereItGoes() {
+    @Test fun withTheCursorOnTheLineNothingIsOverItAndTheButtonSaysWhereItGoes() {
         val s = PoolSample()
         show(s)
-        rule.onAllNodesWithText("University").assertCountEquals(0)
-        line.performClick()
-        rule.onNodeWithText("University").assertIsNotSelected().performClick()
+        space("All spaces").performClick()
+        rule.onNodeWithText("University").performClick()
         inSpace("University")
-        rule.onNode(hasText("University") and hasClickAction()).assertIsSelected()
-        shot("5-cursor")
-        // the cursor is still there to write; now the button says where, and changes it without losing the words
+        line.performClick()
         rule.onNodeWithContentDescription("Write a task, or find anything").assertIsFocused()
+        // the spaces are only behind their button
+        listOf("Personal", "Rotaract").forEach { rule.onAllNodesWithText(it).assertCountEquals(0) }
+        shot("5-cursor")
+        // it says where, and changes it without losing the words
         write("Return the books")
         rule.onNodeWithContentDescription("Goes in University").performClick()
         rule.onNodeWithText("Personal").performClick()
@@ -497,9 +501,13 @@ class PoolScreenTest {
         val s = PoolSample()
         show(s)
         write("Send the draft")
-        // the line only finds, until one asks for a task: Enter does too
+        // the line only finds, until one asks for a task: Enter is a search, which puts the keyboard away with the words still there
+        line.assert(hasImeAction(ImeAction.Search)).performImeAction()
+        rule.waitForIdle()
+        line.assertIsNotFocused()
+        assertEquals("Send the draft", model.draft.line.text)
         rule.onAllNodesWithContentDescription("Date: none").assertCountEquals(0)
-        line.performImeAction()
+        rule.onNodeWithContentDescription("Make it a task").performClick()
         rule.waitForIdle()
         fun tap(chip: String) {
             rule.onNodeWithContentDescription("All a task can have").performScrollToNode(hasContentDescription(chip))
