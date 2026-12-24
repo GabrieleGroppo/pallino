@@ -1,0 +1,223 @@
+name: CI
+
+on:
+  push:
+    branches: [main, dev]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      # the web database is Room's schema: the generated file must be what schema/room gives
+      - run: npm run check:schema
+
+      - run: npm run check
+
+      - name: Unit tests (logic, Markdown slow cases, the sync's rules)
+        run: npm test
+
+      - run: npm run build
+
+      - run: npx playwright install --with-deps chromium firefox
+
+      - name: Initial JavaScript under 200 KB
+        run: npm run check:size
+
+      - name: End-to-end (Chromium and Firefox)
+        run: npm run test:e2e
+
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results
+          path: |
+            test-results/
+            playwright-report/
+          if-no-files-found: ignore
+
+  # The performance thresholds of docs/WEB.md §2, in a job of their own: a measure over its threshold fails the run,
+  # but doesn't hold back the image.
+  # Off for now: what it measures changes with the machine GitHub gives (the same commit opened Notes in 995 and in
+  # 1569 ms), so every run was red. The thresholds are tried on a computer of ours (npm run test:perf) until they are met
+  # (docs/WEB.md, «Differenze e limiti»); then this line goes.
+  perf:
+    if: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - run: npm run build
+
+      - run: npx playwright install --with-deps chromium firefox
+
+      - name: Performance thresholds (docs/WEB.md §2)
+        run: npm run test:perf
+
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: perf-results
+          path: |
+            test-results/
+            playwright-report/
+          if-no-files-found: ignore
+
+  # The image pallino-cloud serves the app from (Dockerfile, README «Immagine»), once the checks and the end-to-end
+  # tests have passed: built and put twice into a volume on every run, as the server's stack does, and published
+  # from main as ghcr.io/<owner>/pallino-web:sha-<commit> (and :main). pallino-cloud's deploy/compose.yaml names the
+  # sha-<commit> the host serves, so a push here changes nothing there until a release of the server names it.
+  image:
+    needs: web
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write # the image, from main
+    env:
+      PUBLISH: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build the image
+        run: |
+          echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_ENV"
+          echo "TAG=sha-${GITHUB_SHA::7}" >> "$GITHUB_ENV"
+          docker build --build-arg REVISION="${GITHUB_SHA::7}" \
+            --label org.opencontainers.image.source="https://github.com/$GITHUB_REPOSITORY" \
+            --label org.opencontainers.image.revision="$GITHUB_SHA" \
+            -t pallino-web .
+
+      - name: Put it twice into a volume, as the server's stack does
+        run: |
+          docker volume create web
+          for i in 1 2; do
+            docker run --rm --read-only --cap-drop ALL --security-opt no-new-privileges -v web:/web pallino-web
+          done
+          docker run --rm -v web:/web busybox:1.37.0 sh -c 'test -f /web/index.html && test -f /web/_app/version.json'
+
+      - if: env.PUBLISH == 'true'
+        name: Publish the image
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          docker tag pallino-web "$IMAGE:$TAG"
+          docker tag pallino-web "$IMAGE:main"
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker push "$IMAGE:$TAG"
+          docker push "$IMAGE:main"
+          echo "::notice::$IMAGE:$TAG is out: the host serves it once pallino-cloud's deploy/compose.yaml names it (x-web-image)"
+
+  # Room's latest schema, from the app's repository: it fails when the app has moved on and the web hasn't.
+  # Needs a read token for GabrieleGroppo/pallino in the secret PALLINO_APP_TOKEN; skipped without it.
+  room-schema:
+    runs-on: ubuntu-latest
+    env:
+      HAS_TOKEN: ${{ secrets.PALLINO_APP_TOKEN != '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - if: env.HAS_TOKEN == 'true'
+        uses: actions/checkout@v4
+        with:
+          repository: GabrieleGroppo/pallino
+          token: ${{ secrets.PALLINO_APP_TOKEN }}
+          path: pallino
+          sparse-checkout: app/schemas
+      - if: env.HAS_TOKEN == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - if: env.HAS_TOKEN == 'true'
+        run: node scripts/gen-schema.mjs --room pallino/app/schemas/me.pallino.data.local.PallinoDatabase
+
+  # The sync against a real Pallino Cloud: pallino-cloud's server (dev, or the ref in PALLINO_CLOUD_REF) with
+  # PostgreSQL, serving this build. The engine from Node (test:sync), then two browsers (test:cloud).
+  # Needs a read token for GabrieleGroppo/pallino-cloud in the secret PALLINO_CLOUD_TOKEN; skipped without it.
+  cloud:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      HAS_TOKEN: ${{ secrets.PALLINO_CLOUD_TOKEN != '' }}
+      DATABASE_URL: postgres://postgres:pallino-ci@localhost:5432/pallino?sslmode=disable
+      TEST_CLOUD_URL: http://127.0.0.1:8080
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: pallino-ci
+          POSTGRES_DB: pallino
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d pallino"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - if: env.HAS_TOKEN == 'true'
+        uses: actions/checkout@v4
+        with:
+          repository: GabrieleGroppo/pallino-cloud
+          ref: ${{ vars.PALLINO_CLOUD_REF || 'dev' }}
+          token: ${{ secrets.PALLINO_CLOUD_TOKEN }}
+          path: pallino-cloud
+      - if: env.HAS_TOKEN == 'true'
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: pallino-cloud/go.mod
+          cache-dependency-path: pallino-cloud/go.sum
+      - if: env.HAS_TOKEN == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - if: env.HAS_TOKEN == 'true'
+        run: npm ci && npm run build
+      - if: env.HAS_TOKEN == 'true'
+        name: Start pallino-cloud serving this build
+        working-directory: pallino-cloud
+        run: |
+          go build -o "$RUNNER_TEMP/api" ./cmd/api
+          go run ./cmd/migrate
+          mkdir -p "$RUNNER_TEMP/blobs"
+          HTTP_ADDR=127.0.0.1:8080 REGISTRATION_MODE=open PUBLIC_URL=$TEST_CLOUD_URL BLOB_DIR="$RUNNER_TEMP/blobs" \
+            WEB_DIR="$GITHUB_WORKSPACE/build" nohup "$RUNNER_TEMP/api" > "$RUNNER_TEMP/api.log" 2>&1 &
+          for i in $(seq 1 30); do curl -sf "$TEST_CLOUD_URL/health/ready" && break; sleep 1; done
+          curl -sf "$TEST_CLOUD_URL/v1/capabilities"
+      - if: env.HAS_TOKEN == 'true'
+        name: The engine against the server (Node)
+        run: npm run test:sync
+      - if: env.HAS_TOKEN == 'true'
+        run: npx playwright install --with-deps chromium
+      # the engine's tests signed up and in many times from this address: the public routes allow 20 a minute
+      - if: env.HAS_TOKEN == 'true'
+        name: Wait for the sign-up limit to start again
+        run: sleep 61
+      - if: env.HAS_TOKEN == 'true'
+        name: Two browsers against the server
+        run: npm run test:cloud
+      - if: failure() && env.HAS_TOKEN == 'true'
+        run: cat "$RUNNER_TEMP/api.log"

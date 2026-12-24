@@ -1,0 +1,482 @@
+/*
+ * Pallino's colours (ui/theme/Colors.kt, Themes.kt): the theme's neutrals (data-app-theme on the root: Pallino's paper
+ * and cocoa unless another is chosen in Profile), each in light and dark (data-theme), and each space drawn in its
+ * palette's tones (--main, --container, --bg, --dark, set where a space is shown). The dark theme mixes the spaces'
+ * tones with the dark page, as the app does.
+ *
+ * The frame and the headers are the page's grey (--backdrop) with the page's text, and cards a neutral chip; a space's
+ * colour stays for its name, its dots and the main buttons (low colour, ui/theme/Theme.kt).
+ */
+@import './lib/fonts/fonts.css';
+
+:root {
+	color-scheme: light;
+	/* the frame: the page's grey, with the page's text; its strong pill is the accent */
+	--frame: var(--backdrop);
+	--frame-raised: var(--neutral-container);
+	--frame-strong: var(--neutral-container);
+	--frame-strong-hover: color-mix(in srgb, var(--neutral-container) 88%, var(--text));
+	--frame-deep: var(--line);
+	--frame-text: var(--text);
+	--frame-muted: var(--muted);
+	--frame-faint: var(--faint);
+	--frame-outline: var(--outline);
+	/* on the frame: titles and chosen items, a hover, the strong pill (Add, a chip that is on) */
+	--frame-title: var(--text);
+	--frame-hover: color-mix(in srgb, var(--text) 5%, transparent);
+	--frame-pill: var(--accent);
+	--frame-on-pill: var(--on-accent);
+	--frame-pill-hover: color-mix(in srgb, var(--accent) 88%, var(--surface));
+	--frame-pill-faint: var(--handle);
+
+	/* the theme's neutrals (ui/theme/Themes.kt): Pallino's paper and cocoa, from the brand's beige and brown */
+	--surface: #fffcf8;
+	--elevated: #ffffff;
+	--text: #221a13;
+	--muted: #584c41;
+	--faint: #74685c;
+	--line: #efe8df;
+	--chip: #f3ede5;
+	--handle: #d3c8bb;
+	--neutral-container: #ede4d8;
+	--danger: #b3261e;
+	--toast: #1e1712;
+	--scrim: rgba(22, 18, 15, 0.55);
+	/* a chosen neutral control on the page (a segment, the main button of a dialog) */
+	--accent: #2b2019;
+	--on-accent: #fff;
+	/* behind cards and sheets; the headers */
+	--backdrop: #f4eee6;
+	--outline: #93877b;
+	--placeholder: color-mix(in srgb, var(--faint) 72%, var(--surface));
+
+	/* the space shown, when none is: neutral */
+	--main: #505866;
+	--container: #e2e5ea;
+	--bg: #f6f7f9;
+	--dark: #262b33;
+	--tint: var(--container);
+	--tint-faint: var(--bg);
+	--ink: var(--dark);
+
+	/*
+	 * The typefaces (ui/theme/Fonts.kt): the app's own text, the big titles, notes (the theme's unless another is chosen
+	 * in Profile: data-note-font) and code, always JetBrains Mono. Pallino: Inter, and Literata, a warm serif, for titles.
+	 */
+	--code-font: 'JetBrains Mono Variable', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+	--ui-font: 'Inter Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
+	--display-font: 'Literata Variable', Georgia, serif;
+	--theme-note-font: var(--ui-font);
+	--note-font: var(--theme-note-font);
+
+	--radius-page: 28px;
+	/* the room the phone keeps for itself: the status bar above, the gesture bar below */
+	--safe-top: env(safe-area-inset-top, 0px);
+	--safe-bottom: env(safe-area-inset-bottom, 0px);
+	/* the height of a phone's screen */
+	--screen: 100dvh;
+	--shadow-float: 0 1px 2px rgba(34, 26, 19, 0.08), 0 6px 20px rgba(34, 26, 19, 0.14);
+	--shadow-menu: 0 0 0 1px rgba(34, 26, 19, 0.06), 0 12px 36px rgba(34, 26, 19, 0.26);
+	font-family: var(--ui-font);
+	font-size: 14px;
+	line-height: 1.4;
+	-webkit-font-smoothing: antialiased;
+}
+
+/* a space's tones on the page: pale tints in the light theme, deep mixes in the dark */
+[style*='--main'] {
+	--tint: var(--container);
+	--tint-faint: var(--bg);
+	--ink: var(--dark);
+}
+
+:root[data-theme='dark'] {
+	color-scheme: dark;
+	--surface: #16120f;
+	--elevated: #241e19;
+	--text: #f4ede5;
+	--muted: #c4b8ab;
+	--faint: #9a8d80;
+	--line: #2e2620;
+	--chip: #2b241e;
+	--handle: #4e443b;
+	--neutral-container: #3a3129;
+	--danger: #ff8a80;
+	--toast: #3d342c;
+	--backdrop: #110e0b;
+	--outline: #7e7266;
+	--accent: #e9d6bd;
+	--on-accent: #2b2019;
+	--shadow-float: 0 1px 2px rgba(0, 0, 0, 0.4), 0 6px 20px rgba(0, 0, 0, 0.45);
+	--shadow-menu: 0 0 0 1px rgba(255, 255, 255, 0.08), 0 12px 36px rgba(0, 0, 0, 0.6);
+	--tint: var(--neutral-container);
+	--tint-faint: var(--elevated);
+	--ink: var(--text);
+}
+
+/* Typewriter: paper and ink, no warmth and no tint, the page a little off white as a sheet; everything in Quattro */
+:root[data-app-theme='typewriter'] {
+	--surface: #fbfbf8;
+	--elevated: #ffffff;
+	--text: #141414;
+	--muted: #474747;
+	--faint: #666666;
+	--line: #e7e7e2;
+	--chip: #f0f0eb;
+	--handle: #cfcfca;
+	--neutral-container: #e3e3de;
+	--toast: #1b1b1b;
+	--accent: #1b1b1b;
+	--on-accent: #fff;
+	--backdrop: #f2f2ee;
+	--outline: #8a8a86;
+	--scrim: rgba(20, 20, 20, 0.55);
+	--ui-font: 'iA Writer Quattro', ui-monospace, monospace;
+	--display-font: var(--ui-font);
+	--theme-note-font: var(--ui-font);
+}
+:root[data-app-theme='typewriter'][data-theme='dark'] {
+	--surface: #121212;
+	--elevated: #1e1e1e;
+	--text: #ededea;
+	--muted: #bdbdb9;
+	--faint: #8f8f8b;
+	--line: #2a2a2a;
+	--chip: #232323;
+	--handle: #474745;
+	--neutral-container: #333333;
+	--toast: #333333;
+	--accent: #ededea;
+	--on-accent: #141414;
+	--backdrop: #0c0c0c;
+	--outline: #777773;
+}
+
+/*
+ * Dracula's palette (draculatheme.com; MIT, static/licenses/Dracula-MIT.txt): its background, current line, foreground,
+ * the comments' blue-grey and the purple, lightened or darkened only where a text has to reach its contrast; Alucard,
+ * its light twin, in light. JetBrains Mono for titles, Inter.
+ */
+:root[data-app-theme='dracula'] {
+	--surface: #fffbeb;
+	--elevated: #ffffff;
+	--text: #1f1f1f;
+	--muted: #4f4a35;
+	--faint: #635d44;
+	--line: #ede8d2;
+	--chip: #f2eed9;
+	--handle: #cfcfde;
+	--neutral-container: #e6e2cc;
+	--toast: #2b2d3a;
+	--accent: #5235b0;
+	--on-accent: #fff;
+	--backdrop: #f5f0da;
+	--outline: #8c8670;
+	--danger: #b3261e;
+	--display-font: var(--code-font);
+}
+:root[data-app-theme='dracula'][data-theme='dark'] {
+	--surface: #282a36;
+	--elevated: #343746;
+	--text: #f8f8f2;
+	--muted: #c3c8e0;
+	--faint: #9aa4cc;
+	--line: #343746;
+	--chip: #383a4a;
+	--handle: #44475a;
+	--neutral-container: #44475a;
+	--toast: #44475a;
+	--accent: #bd93f9;
+	--on-accent: #191a21;
+	--backdrop: #21222c;
+	--outline: #7a84ae;
+	--danger: #ff8f8f;
+}
+
+/* the notes' typeface, chosen in Profile: the theme's unless another is */
+:root[data-note-font='system'] {
+	--note-font: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+}
+:root[data-note-font='inter'] {
+	--note-font: 'Inter Variable', system-ui, sans-serif;
+}
+:root[data-note-font='atkinson'] {
+	--note-font: 'Atkinson Hyperlegible Next Variable', system-ui, sans-serif;
+}
+:root[data-note-font='literata'] {
+	--note-font: 'Literata Variable', Georgia, serif;
+}
+:root[data-note-font='quattro'] {
+	--note-font: 'iA Writer Quattro', ui-monospace, monospace;
+}
+
+:root[data-theme='dark'] [style*='--main'] {
+	--tint: color-mix(in srgb, var(--main) 30%, var(--surface));
+	--tint-faint: color-mix(in srgb, var(--main) 14%, var(--surface));
+	--ink: color-mix(in srgb, var(--main) 45%, white);
+}
+
+/* before the app has read the theme (data-theme), the computer's: a dark one doesn't start with a white page */
+@media (prefers-color-scheme: dark) {
+	:root:not([data-theme]) {
+		--frame: #110e0b;
+	}
+}
+
+/* the space shown (data-tint on .frame, with the space's tones: routes/+layout.svelte): its name takes its colour */
+[data-tint] {
+	--frame-title: var(--ink);
+}
+
+@media (max-width: 860px) {
+	:root {
+		--radius-page: 32px;
+	}
+}
+
+*,
+*::before,
+*::after {
+	box-sizing: border-box;
+	-webkit-tap-highlight-color: transparent;
+}
+
+html,
+body {
+	margin: 0;
+	height: 100%;
+	/* the frame's colour of the moment (routes/+layout.svelte): what shows beyond the page, and what Safari's bar takes */
+	background: var(--frame-now, var(--frame));
+	color: var(--text);
+}
+
+html {
+	-webkit-text-size-adjust: 100%;
+	text-size-adjust: 100%;
+}
+
+/*
+ * Installed on an iPhone the page starts under the status bar, but dvh (and the height of the page, 100%) is the screen
+ * without it: a strip of the frame, as high as the status bar, stayed under the sections (WebKit 254868, 301994). vh is
+ * the whole screen. Where the system draws the status bar itself the page starts under it and --safe-top is 0: there vh
+ * is too much, and dvh is the page.
+ */
+@media (display-mode: standalone) and (max-width: 860px) {
+	@supports (-webkit-touch-callout: none) {
+		:root {
+			--screen: min(100vh, calc(100dvh + var(--safe-top)));
+		}
+		html,
+		body {
+			height: var(--screen);
+		}
+	}
+}
+
+@media (max-width: 860px) {
+	/* the lists scroll, not the page: no bounce of the whole app, no reload by a pull */
+	html,
+	body {
+		overflow: hidden;
+		overscroll-behavior: none;
+	}
+	button,
+	a,
+	label,
+	summary {
+		touch-action: manipulation;
+	}
+}
+
+/* Safari on the iPhone zooms the page in on a field with smaller letters than these, and stays there */
+@supports (-webkit-touch-callout: none) {
+	input:not(.big, .line, .title-input),
+	select,
+	textarea:not(.big, .text) {
+		font-size: 16px !important;
+	}
+}
+
+button,
+input,
+textarea,
+select {
+	font: inherit;
+	color: inherit;
+}
+
+button {
+	cursor: pointer;
+}
+
+button:disabled {
+	cursor: default;
+}
+
+a {
+	color: inherit;
+}
+
+input::placeholder,
+textarea::placeholder {
+	color: var(--placeholder);
+}
+
+:focus-visible {
+	outline: 2px solid #8fb0ff;
+	outline-offset: 2px;
+}
+
+/* installed on an iPhone the status bar is white on the page: a light header gets a shade under it */
+@media (display-mode: standalone) and (max-width: 860px) {
+	@supports (-webkit-touch-callout: none) {
+		:root:not([data-theme='dark']) body::before {
+			content: '';
+			position: fixed;
+			z-index: 70;
+			inset: 0 0 auto;
+			height: var(--safe-top);
+			background: rgba(16, 16, 22, 0.55);
+			pointer-events: none;
+		}
+	}
+}
+
+/* a switch, as the phone's: a checkbox drawn so */
+input[type='checkbox'].toggle {
+	appearance: none;
+	position: relative;
+	width: 46px;
+	height: 28px;
+	margin: 0;
+	padding: 0;
+	border: 2px solid var(--outline);
+	border-radius: 14px;
+	background: var(--neutral-container);
+	flex: none;
+	cursor: pointer;
+	transition:
+		background-color 0.16s ease,
+		border-color 0.16s ease;
+}
+input[type='checkbox'].toggle::after {
+	content: '';
+	position: absolute;
+	left: 4px;
+	top: 4px;
+	width: 16px;
+	height: 16px;
+	border-radius: 50%;
+	background: var(--faint);
+	transition:
+		transform 0.16s ease,
+		background-color 0.16s ease;
+}
+input[type='checkbox'].toggle:checked {
+	background: var(--pick, var(--accent));
+	border-color: var(--pick, var(--accent));
+}
+input[type='checkbox'].toggle:checked::after {
+	transform: translateX(18px) scale(1.2);
+	background: var(--on-pick, var(--on-accent));
+}
+
+/* a row that scrolls sideways, without a bar: chips and tabs on a narrow screen */
+.scroll-row {
+	display: flex;
+	gap: 8px;
+	overflow-x: auto;
+	scrollbar-width: none;
+	overscroll-behavior-x: contain;
+}
+.scroll-row::-webkit-scrollbar {
+	display: none;
+}
+
+/* a choice, over a list or beside a text; the one on is filled */
+.pill {
+	height: 34px;
+	padding: 0 14px;
+	border: 0;
+	border-radius: 999px;
+	background: var(--chip);
+	color: var(--text);
+	font-size: 14px;
+	font-weight: 500;
+	white-space: nowrap;
+	text-decoration: none;
+	display: flex;
+	align-items: center;
+	gap: 7px;
+	flex: none;
+}
+.pill:hover {
+	background: var(--neutral-container);
+}
+.pill[aria-pressed='true'] {
+	background: var(--accent);
+	color: var(--on-accent);
+	font-weight: 600;
+}
+@media (max-width: 860px) {
+	.pill {
+		height: 40px;
+		padding: 0 16px;
+		font-size: 14.5px;
+	}
+}
+
+/* what a list says when it has nothing to show */
+.nothing-here {
+	padding: 40px 10px;
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: 9px;
+	color: var(--muted);
+	font-size: 15.5px;
+}
+.nothing-here p {
+	margin: 0 0 4px;
+}
+
+.visually-hidden {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip: rect(0 0 0 0);
+	white-space: nowrap;
+}
+
+.kbd {
+	font-size: 12px;
+	color: var(--faint);
+	border: 1px solid var(--handle);
+	border-radius: 6px;
+	padding: 1px 6px;
+	line-height: 1.4;
+	white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	* {
+		animation-duration: 0.01ms !important;
+		transition-duration: 0.01ms !important;
+	}
+	/* the note editor's cursor blinks by an animation: that fast it would hardly be seen. It stays still */
+	.cm-cursorLayer {
+		animation: none !important;
+	}
+}
+
+/* a list of choices looks the same in every browser (Safari draws its own, grey and square) */
+select {
+	appearance: none;
+	-webkit-appearance: none;
+	background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='%238a8a96' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") !important;
+	background-repeat: no-repeat !important;
+	background-position: right 10px center !important;
+	padding-right: 34px !important;
+	text-overflow: ellipsis;
+}
