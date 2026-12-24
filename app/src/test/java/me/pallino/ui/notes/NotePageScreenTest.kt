@@ -4,7 +4,10 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
@@ -14,6 +17,9 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.test.withKeyDown
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
@@ -97,6 +103,20 @@ class NotePageScreenTest {
         field.performTextInput("?")
         assertEquals("First, from the phone\n\nSecond!?", written())
         rule.waitUntil(5_000) { data.store.note(id)!!.body == "First, from the phone\n\nSecond!?" }
+    }
+
+    @OptIn(ExperimentalTestApi::class)
+    @Test fun tabMovesALineInAndOutAndTheKeyboardStaysInTheText() {
+        open("- milk\n- oat")
+        val field = rule.onNodeWithContentDescription("Note")
+        rule.startWriting()
+        field.performTextInputSelection(TextRange(written().length))
+        field.performKeyInput { pressKey(Key.Tab) }
+        assertEquals("- milk\n  - oat", written())
+        field.assertIsFocused()
+        field.performKeyInput { withKeyDown(Key.ShiftLeft) { pressKey(Key.Tab) } }
+        assertEquals("- milk\n- oat", written())
+        field.assertIsFocused()
     }
 
     @Test fun lockedItIsReadAndItsBoxesAreStillTicked() {

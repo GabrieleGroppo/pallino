@@ -5,6 +5,15 @@ import androidx.compose.foundation.text.contextmenu.builder.TextContextMenuBuild
 import androidx.compose.foundation.text.contextmenu.builder.item
 import androidx.compose.foundation.text.contextmenu.modifier.appendTextContextMenuComponents
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isAltPressed
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isMetaPressed
+import androidx.compose.ui.input.key.isShiftPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.AwaitPointerEventScope
 import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -428,6 +437,13 @@ internal fun NoteWritingField(
             keyboardOptions = keyboardOptions,
             // a tap in the margin puts the cursor at the start of the line (reachIntoMargin)
             modifier = Modifier.reachIntoMargin().fillMaxWidth().onPlaced { top = it.positionInParent().y }
+                // the lines further in or out, as on the web: the keyboard doesn't leave the text
+                .onPreviewKeyEvent { e ->
+                    val format = onFormatNow
+                    if (format == null || e.key != Key.Tab || e.isAltPressed || e.isCtrlPressed || e.isMetaPressed) return@onPreviewKeyEvent false
+                    if (e.type == KeyEventType.KeyDown) format(FormatCommand.Indent(more = !e.isShiftPressed))
+                    true
+                }
                 .focusRequester(focusRequester)
                 .onFocusChanged {
                     focused = it.isFocused
