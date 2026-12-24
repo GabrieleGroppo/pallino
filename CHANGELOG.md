@@ -18,6 +18,19 @@ Tests, docs, refactors and CI get no line.
 
 ## [Unreleased]
 
+### Changed
+
+- Writing in a long note is quicker: a key no longer reads the styles of all its lines again.
+- With a keyboard attached, Tab and Shift Tab in a note move its lines in and out.
+- Undo in a note goes past the steps that changed nothing.
+
+### Fixed
+
+- A change made to a note on the web or on another phone shows in its page also while it is open to be written, with the
+  cursor where it was, and what you write next goes on from it. It was lost at the next save.
+
+## [0.31.0] - 2026-12-24
+
 ### Breaking
 
 - Notes are simpler, as CommonMark with to-do boxes. Tables, formulas, Mermaid diagrams, callouts, underline, highlight
@@ -103,19 +116,11 @@ Tests, docs, refactors and CI get no line.
   page of the space, with its people, its colour and its prompt.
 - Each space has a distinct colour, including spaces from backups and shared accounts. Colours in use are disabled.
   Magenta has a twelve-tooth wheel inspired by Rotaract. Teal has the rounded pentagon.
-- The New task shortcut and widget open the line at the bottom of the tasks, and the app stays open after.
+- The app stays open after a task is written from the New task shortcut or widget.
 - The bar over the keyboard has what a note can be written with: headings, lists, bold, italic, code, link, picture, the
   text from a photo, and the rest under its last button.
 - API keys are in Connections, out of Profile.
 - The hours in a task's details and editor are as the phone shows them.
-- Writing in a long note is quicker: a key no longer reads the styles of all its lines again.
-- With a keyboard attached, Tab and Shift Tab in a note move its lines in and out.
-- Undo in a note goes past the steps that changed nothing.
-
-### Fixed
-
-- A change made to a note on the web or on another phone shows in its page also while it is open to be written, with the
-  cursor where it was, and what you write next goes on from it. It was lost at the next save.
 
 ## [0.30.0] - 2026-12-21
 
