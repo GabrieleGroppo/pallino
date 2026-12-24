@@ -15,6 +15,9 @@ class Patch internal constructor(val from: Int, val to: Int, val insert: String,
 fun mergeText(base: String, mine: String, theirs: String): String = me.pallino.logic.notes.mergeText(base, mine, theirs)
 
 @JsExport
+fun mergeNoteWords(base: String, mine: String, theirs: String): String = me.pallino.logic.notes.mergeNoteWords(base, mine, theirs)
+
+@JsExport
 fun textChanges(current: String, next: String): Array<Patch> =
     me.pallino.logic.notes.textChanges(current, next).map { Patch(it.from, it.to, it.insert, 0) }.toTypedArray()
 

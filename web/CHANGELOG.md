@@ -59,6 +59,7 @@
 
 ### Fixed
 
+- Una nota cambiata qui e su un altro dispositivo prima che uno dei due la inviasse tiene ciò che hanno scritto entrambi. Prima il testo più recente prendeva il posto dell’altro, che a volte non restava neanche nella cronologia.
 - Entrando in uno spazio condiviso, lo spazio e ciò che contiene compaiono subito, anche se una sincronizzazione era già in corso: prima potevano volerci minuti. Vale anche per un cambiamento fatto altrove che arriva in quel momento.
 - Tornando in *Tasks* o *Notes* dopo aver aperto un’altra pagina, la lista non resta più bloccata fino al ricaricamento.
 - Un raggruppamento scelto subito dopo un altro non va più perso.

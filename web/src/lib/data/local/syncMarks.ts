@@ -41,7 +41,7 @@ const markProject = (id: string) =>
 const markNoteWhole = (id: string) =>
 	`INSERT INTO note_sync (note_id, base_revision, text_base_revision, updated_at, text_updated_at, deleted_at, pending, text_pending, raw, error)
 	 VALUES (${id}, 0, 0, ${NOW}, ${NOW}, NULL, 1, 1, NULL, NULL)
-	 ON CONFLICT(note_id) DO UPDATE SET updated_at = ${NOW}, text_updated_at = ${NOW}, deleted_at = NULL, pending = 1, text_pending = 1, error = NULL;`;
+	 ON CONFLICT(note_id) DO UPDATE SET updated_at = ${NOW}, text_updated_at = ${NOW}, deleted_at = NULL, pending = 1, text_pending = 1, error = NULL, text_base = NULL;`;
 
 /** The header changed; one deleted on the sync's side (a row that shouldn't be) comes back whole. */
 const markNoteHeader = (id: string) =>
@@ -51,12 +51,20 @@ const markNoteHeader = (id: string) =>
 	   text_pending = CASE WHEN deleted_at IS NOT NULL THEN 1 ELSE text_pending END,
 	   text_updated_at = CASE WHEN deleted_at IS NOT NULL THEN ${NOW} ELSE text_updated_at END, deleted_at = NULL;`;
 
-/** The text changed: it goes, with the header's mark (the account answers a note whole). */
-const markNoteText = (id: string) =>
+/**
+ * The text changed: it goes, the header as it was (a pin put elsewhere meanwhile stays). [before]: its words until now,
+ * as the core's noteWords has them. At the first change since the account's text they are what this one goes on from (a
+ * text the account refused was never its own).
+ */
+const markNoteText = (id: string, before = 'NULL') =>
 	`INSERT INTO note_sync (note_id, base_revision, text_base_revision, updated_at, text_updated_at, deleted_at, pending, text_pending, raw, error)
 	 VALUES (${id}, 0, 0, ${NOW}, ${NOW}, NULL, 1, 1, NULL, NULL)
-	 ON CONFLICT(note_id) DO UPDATE SET text_updated_at = ${NOW}, pending = 1, text_pending = 1, error = NULL,
+	 ON CONFLICT(note_id) DO UPDATE SET text_updated_at = ${NOW}, pending = max(pending, deleted_at IS NOT NULL), text_pending = 1, error = NULL,
+	   text_base = CASE WHEN deleted_at IS NOT NULL THEN NULL WHEN text_pending = 0 AND error IS NULL AND text_base_revision > 0 THEN ${before} ELSE text_base END,
 	   updated_at = CASE WHEN deleted_at IS NOT NULL THEN ${NOW} ELSE updated_at END, deleted_at = NULL;`;
+
+/** A note's title and text in one, as the core's noteWords. */
+const wordsOf = (title: string, body: string) => `replace(${title}, char(10), ' ') || char(10) || coalesce(${body}, '')`;
 
 const markTask = (id: string) =>
 	`INSERT INTO task_sync (task_id, base_revision, updated_at, deleted_at, pending, raw, who, error) VALUES (${id}, 0, ${NOW}, NULL, 1, NULL, NULL, NULL)
@@ -123,12 +131,12 @@ export const SYNC_MARKS: string[] = [
 	// notes: the header and the text apart
 	trigger('sync_note_insert', `AFTER INSERT ON main.notes WHEN ${LOUD}`, markNoteWhole('new.id')),
 	trigger('sync_note_header', `AFTER UPDATE OF ${NOTE_HEADER.join(', ')} ON main.notes WHEN ${LOUD} AND (${changed(NOTE_HEADER)})`, markNoteHeader('new.id')),
-	trigger('sync_note_title', `AFTER UPDATE OF title ON main.notes WHEN ${LOUD} AND old.title IS NOT new.title`, markNoteText('new.id')),
+	trigger('sync_note_title', `AFTER UPDATE OF title ON main.notes WHEN ${LOUD} AND old.title IS NOT new.title`, markNoteText('new.id', wordsOf('old.title', '(SELECT body FROM main.note_bodies WHERE note_id = new.id)'))),
 	trigger(
 		'sync_note_delete',
 		`AFTER DELETE ON main.notes WHEN ${LOUD}`,
 		`DELETE FROM note_sync WHERE note_id = old.id AND base_revision = 0;
-		 UPDATE note_sync SET deleted_at = ${NOW}, pending = 1, text_pending = 0, error = NULL WHERE note_id = old.id AND base_revision > 0;`
+		 UPDATE note_sync SET deleted_at = ${NOW}, pending = 1, text_pending = 0, error = NULL, text_base = NULL WHERE note_id = old.id AND base_revision > 0;`
 	),
 	trigger(
 		'sync_note_body_insert',
@@ -138,7 +146,7 @@ export const SYNC_MARKS: string[] = [
 	trigger(
 		'sync_note_body_update',
 		`AFTER UPDATE OF body ON main.note_bodies WHEN ${LOUD} AND old.body IS NOT new.body`,
-		markNoteText('new.note_id')
+		markNoteText('new.note_id', wordsOf('(SELECT title FROM main.notes WHERE id = new.note_id)', 'old.body'))
 	),
 	trigger(
 		'sync_note_tag_insert',

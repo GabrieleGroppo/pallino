@@ -119,7 +119,7 @@ interface DataDao {
     @Upsert fun upsertNoteSync(rows: List<NoteSyncEntity>)
     @Query("DELETE FROM note_sync WHERE note_id IN (:ids)") fun deleteNoteSync(ids: List<String>)
     @Query("DELETE FROM note_sync") fun clearNoteSync()
-    @Query("UPDATE note_sync SET base_revision = 0, text_base_revision = 0, pending = 1, text_pending = deleted_at IS NULL") fun sendAllNotesAgain()
+    @Query("UPDATE note_sync SET base_revision = 0, text_base_revision = 0, text_base = NULL, pending = 1, text_pending = deleted_at IS NULL") fun sendAllNotesAgain()
     @Query("SELECT EXISTS(SELECT 1 FROM note_sync WHERE pending OR text_pending) OR EXISTS(SELECT 1 FROM notes WHERE id NOT IN (SELECT note_id FROM note_sync))")
     fun observeNotesToSync(): Flow<Boolean>
     @Query("SELECT * FROM task_sync WHERE task_id IN (:ids)") fun taskSync(ids: List<String>): List<TaskSyncEntity>

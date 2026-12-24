@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { expect, test, type Browser, type Locator, type Page } from '@playwright/test';
 import { PALETTE_NAMES } from '../src/lib/ui/theme/palettes';
-import { addTasks, openAdd, openSpace, unlockNote } from './helpers';
+import { addTasks, noteText, openAdd, openSpace, unlockNote } from './helpers';
 
 /*
  * The web app signed in to Pallino Cloud, in a real browser, as the server serves it (playwright.cloud.config.ts):
@@ -261,6 +261,44 @@ test('a picture added on one computer is drawn on another of the account', async
 		await expect(a.locator('.cm-live-picture img')).toHaveCount(2, { timeout: 6_000 });
 	}).toPass({ timeout: 60_000 });
 	await expect.poll(() => a.locator('.cm-live-picture img').nth(1).evaluate((img) => (img as HTMLImageElement).naturalHeight)).toBe(50);
+});
+
+test('a note written on two computers at once has what both wrote, also after a pause', async ({ browser }) => {
+	const who = unique('two');
+	const a = await computer(browser);
+	await startEmpty(a, 'Ada');
+	await a.goto(`/notes?today=${TODAY}`);
+	const add = await openAdd(a);
+	await add.getByRole('radio', { name: 'Note' }).click();
+	await add.getByRole('textbox', { name: 'Note text' }).fill('Trip\n\nHotel\n\nTickets');
+	await add.getByRole('button', { name: 'Save note' }).click();
+	await expect(a.locator('.cm-content')).toBeVisible();
+	await register(a, who, 'Ada');
+
+	const b = await computer(browser);
+	await b.goto(`/tasks?today=${TODAY}`);
+	await b.getByRole('button', { name: /I have a Pallino Cloud account/ }).click();
+	await b.getByLabel('Username or email').fill(who);
+	await b.getByLabel('Password').fill(PASSWORD);
+	await b.getByRole('button', { name: 'Sign in to Pallino Cloud' }).click();
+	await expect(b.getByRole('dialog', { name: 'Welcome to Pallino' })).toBeHidden();
+	for (const page of [a, b]) {
+		await page.goto(`/notes?today=${TODAY}`);
+		await page.locator('[data-note]').filter({ hasText: 'Trip' }).click();
+		await unlockNote(page);
+	}
+	await a.locator('.cm-line').filter({ hasText: 'Hotel' }).click();
+	await a.keyboard.press('End');
+	await a.keyboard.type(' in Rome');
+	// its text rests some seconds before it goes: written meanwhile, and saved, this one is still here when that comes
+	await b.waitForTimeout(6_000);
+	await b.locator('.cm-line').filter({ hasText: 'Tickets' }).click();
+	await b.keyboard.press('End');
+	await b.keyboard.type(' bought');
+	for (const page of [b, a]) await expect.poll(() => noteText(page), { timeout: 60_000 }).toContain('Hotel in Rome\n\nTickets bought');
+	await b.keyboard.type('!');
+	await expect.poll(() => noteText(a), { timeout: 60_000 }).toContain('Hotel in Rome\n\nTickets bought!');
+	expect(await noteText(b)).toBe(await noteText(a));
 });
 
 test('an API key made in Connections does what it was allowed, is renamed, changed with the password, and revoked', async ({ browser }) => {

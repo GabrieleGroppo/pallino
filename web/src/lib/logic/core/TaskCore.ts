@@ -106,6 +106,8 @@ export interface NumberChange extends TextPatch {
 
 export interface NoteTextCore {
 	merge(base: string, mine: string, theirs: string): string;
+	/** The same for a note's title and text in one, the title on the first line. */
+	mergeWords(base: string, mine: string, theirs: string): string;
 	changes(current: string, next: string): TextPatch[];
 	numberedItem(text: string): NumberedItem | null;
 	numberedList(line: (i: number) => string, count: number, at: number): number[] | null;

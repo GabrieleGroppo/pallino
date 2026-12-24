@@ -3,6 +3,7 @@ import {
 	QrImage,
 	RepeatSchedule,
 	TaskReminders,
+	mergeNoteWords,
 	mergeText,
 	mostQrBytes,
 	numberedItems,
@@ -118,6 +119,7 @@ function reading(text: string, p: AddReading): ParsedTask {
 export const kotlinCore: TaskCore = {
 	notes: {
 		merge: mergeText,
+		mergeWords: mergeNoteWords,
 		changes: (current, next) => textChanges(current, next).map(({ from, to, insert }) => ({ from, to, insert })),
 		numberedItem(text) {
 			const it = numberedLine(text);

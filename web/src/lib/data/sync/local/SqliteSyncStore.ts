@@ -10,6 +10,7 @@ import { sameProjectName, type Project } from '$lib/data/projects/Project';
 import { PALETTE_COUNT, freeSpaceName, personKey, type Space } from '$lib/data/spaces/Space';
 import { MAX_TAGS, ME, capTags, type Task } from '$lib/data/tasks/Task';
 import { trashedJson, type Relink, type Trashed } from '$lib/data/trash/Trash';
+import { taskCore, taskCoreLoaded } from '$lib/logic/core/sharedCore';
 import { isoDateTime, localDateTimeOf } from '$lib/logic/time';
 import { noteHeaderOf, parseRaw, readNoteData, readTaskData, whoOf, writeNoteData, writeTaskData } from '../DataCodecs';
 import { mergePlan, remoteIdsFor, type SpaceStep } from '../SpaceMerge';
@@ -42,6 +43,9 @@ import { ACCOUNT, CURSOR, EPOCH, INITIALIZED, KINDS, LOOKS, PICTURES, PROJECT_IC
  * is (the worker), synchronously: each call is one transaction, so nothing the user writes can come between what a call
  * reads and what it writes. What the account sends is written quietly (syncMarks.ts): it is nobody's change here.
  */
+
+/** A note's title and text in one, the title on the first line: as the core's noteWords, and the marks (syncMarks.ts). */
+const wordsOf = (n: { title: string; body: string }) => `${n.title.replaceAll('\n', ' ')}\n${n.body}`;
 
 const WRITE_RE = /^\s*(?:INSERT(?:\s+OR\s+\w+)?\s+INTO|REPLACE\s+INTO|UPDATE(?:\s+OR\s+\w+)?|DELETE\s+FROM)\s+[`"]?(\w+)/i;
 export { imageFiles } from '$lib/logic/notes/noteImages';
@@ -77,6 +81,8 @@ interface NoteSyncRow {
 	text_pending: number;
 	raw: string | null;
 	error: string | null;
+	/** While the text waits to go, the words (title and text) it was changed from; null when not known. */
+	text_base: string | null;
 }
 interface TaskSyncRow {
 	task_id: string;
@@ -129,7 +135,10 @@ export class SqliteSyncStore {
 	constructor(
 		private readonly db: Database,
 		private readonly newId: () => string = uuid,
-		private readonly now: () => string = () => new Date().toISOString()
+		private readonly now: () => string = () => new Date().toISOString(),
+		/** Two texts of a note joined, title and text in one: the shared core's; null while it isn't loaded. */
+		private readonly mergeWords: (base: string, mine: string, theirs: string) => string | null = (b, m, t) =>
+			taskCoreLoaded() ? taskCore().notes.mergeWords(b, m, t) : null
 	) {}
 
 	// ---- running
@@ -289,7 +298,7 @@ export class SqliteSyncStore {
 		this.run('UPDATE project_sync SET base_revision = 0, pending = 1 WHERE remote_id IS NOT NULL');
 		this.run('UPDATE space_sync SET pending = 1 WHERE remote_id IS NOT NULL');
 		this.keepLooks(new Map([...this.looks()].map(([id, l]) => [id, { ...l, pending: true }])));
-		this.run('UPDATE note_sync SET base_revision = 0, text_base_revision = 0, pending = 1, text_pending = deleted_at IS NULL');
+		this.run('UPDATE note_sync SET base_revision = 0, text_base_revision = 0, text_base = NULL, pending = 1, text_pending = deleted_at IS NULL');
 		this.run('UPDATE task_sync SET base_revision = 0, pending = 1');
 		this.run('DELETE FROM blob_sync');
 	}
@@ -1311,6 +1320,12 @@ export class SqliteSyncStore {
 		for (const d of delta.deleted) remove(d);
 	}
 
+	/** Whether [delta] has a text for a note changed here too, from one it knows: applying it needs the core. */
+	joinsTexts(delta: SyncDelta): boolean {
+		const ids = [...delta.notes, ...delta.outcomes.flatMap((o) => (o.note ? [o.note] : []))].filter((n) => n.text != null).map((n) => n.id);
+		return this.chunked('SELECT note_id FROM note_sync WHERE note_id IN (#) AND text_pending AND text_base IS NOT NULL', ids).length > 0;
+	}
+
 	private applyNotes(
 		delta: SyncDelta,
 		sent: PendingNote[],
@@ -1359,12 +1374,20 @@ export class SqliteSyncStore {
 			// a note this browser hasn't got comes only with its text
 			if (!old && !text) return;
 			const header = readNoteData(r.data);
-			const keepText = old != null && (textHere || text == null);
+			const words = text && wordsOf(text);
+			// changed here and on the account since the same text: both in one, which goes on from the account's. Also
+			// when the account set this browser's aside, the older of the two
+			const both = old && words != null && row?.text_pending === 1 && row.text_base != null ? this.mergeWords(row.text_base, wordsOf(old), words) : null;
+			const joined = both !== words ? both : null;
+			// the text stays this browser's when none came, or when it changed here from one not known any more: it goes
+			// as written without having seen the account's, which keeps the one that loses among the note's versions
+			const keepText = old != null && joined == null && (text == null || (textHere && both == null && wordsOf(old) !== words));
+			const waits = joined != null || (keepText && textHere);
 			const note: Note = {
 				id: r.id as NoteId,
 				space: (headerHere && old ? old.space : space) as SpaceId,
-				title: keepText ? old!.title : text!.title,
-				body: keepText ? old!.body : text!.body,
+				title: joined != null ? joined.slice(0, joined.indexOf('\n')) : keepText ? old!.title : text!.title,
+				body: joined != null ? joined.slice(joined.indexOf('\n') + 1) : keepText ? old!.body : text!.body,
 				pinned: headerHere && old ? old.pinned : header.pinned,
 				tags: headerHere && old ? old.tags : header.tags,
 				projectId: headerHere && old ? old.projectId : r.projectId ? ((projectIds.get(r.projectId) ?? null) as ProjectId | null) : null,
@@ -1374,17 +1397,20 @@ export class SqliteSyncStore {
 			};
 			taken.set(r.id, note);
 			if (!keepText && text) came.push({ space, body: text.body, blobs: text.blobs });
-			const sentText = sentById.get(r.id)?.withText === true;
+			// with no text in its outcome, the one sent is the account's now
+			const went = sentById.get(r.id);
+			const sentText = outcome && text == null && went?.withText ? went : null;
 			written.set(r.id, {
 				note_id: r.id,
-				base_revision: Math.max(Number(row?.base_revision ?? 0), r.revision),
-				// the text here is the account's only when it came, or when this browser's was the one kept
-				text_base_revision: text != null || (acknowledged && sentText) ? r.textRevision : Number(row?.text_base_revision ?? 0),
+				// a header changed here goes as one that hasn't seen the account's new one: the later of the two stays
+				base_revision: headerHere && !outcome ? Number(row!.base_revision) : Math.max(Number(row?.base_revision ?? 0), r.revision),
+				text_base_revision: (text != null && !keepText) || sentText ? r.textRevision : Number(row?.text_base_revision ?? 0),
+				text_base: !waits ? null : joined != null ? words : sentText ? wordsOf(sentText) : (row?.text_base ?? null),
 				updated_at: headerHere ? row!.updated_at : r.updatedAt,
-				text_updated_at: textHere ? row!.text_updated_at : (text?.updatedAt ?? row?.text_updated_at ?? r.updatedAt),
+				text_updated_at: waits ? row!.text_updated_at : (text?.updatedAt ?? row?.text_updated_at ?? r.updatedAt),
 				deleted_at: null,
 				pending: headerHere ? 1 : 0,
-				text_pending: textHere ? 1 : 0,
+				text_pending: waits ? 1 : 0,
 				raw: JSON.stringify(r.data),
 				error: null
 			});
@@ -1395,7 +1421,7 @@ export class SqliteSyncStore {
 			if (!outcome && row && d.revision <= Number(row.base_revision) && row.deleted_at != null) return;
 			const acknowledged = outcome && unchanged(row);
 			// changed here since: what this browser sends decides
-			if (row && row.pending === 1 && !acknowledged && row.deleted_at == null) return;
+			if (row && (row.pending === 1 || row.text_pending === 1) && !acknowledged && row.deleted_at == null) return;
 			if (here.has(d.id) || taken.has(d.id)) toTrash.push(d.id);
 			taken.delete(d.id);
 			written.set(d.id, {
@@ -1411,7 +1437,8 @@ export class SqliteSyncStore {
 				base_revision: d.revision,
 				pending: 0,
 				text_pending: 0,
-				error: null
+				error: null,
+				text_base: null
 			} as NoteSyncRow);
 		};
 
@@ -1430,7 +1457,7 @@ export class SqliteSyncStore {
 				// a deletion of what the account doesn't have: nothing more to say
 				if (row && row.deleted_at != null && unchanged(row)) written.set(o.id, { ...row, pending: 0 });
 			} else if (o.code === 'text_required') {
-				if (row && unchanged(row)) written.set(o.id, { ...row, pending: 1, text_pending: 1, text_base_revision: 0 });
+				if (row && unchanged(row)) written.set(o.id, { ...row, pending: 1, text_pending: 1, text_base_revision: 0, text_base: null });
 			} else if (o.code === 'id_taken') {
 				if (row && unchanged(row)) renew.push(o.id);
 			} else if (o.code === 'invalid' || o.code === 'invalid_space') {
@@ -1449,12 +1476,12 @@ export class SqliteSyncStore {
 		}
 		for (const w of written.values()) {
 			this.run(
-				`INSERT INTO note_sync (note_id, base_revision, text_base_revision, updated_at, text_updated_at, deleted_at, pending, text_pending, raw, error)
-				 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+				`INSERT INTO note_sync (note_id, base_revision, text_base_revision, updated_at, text_updated_at, deleted_at, pending, text_pending, raw, error, text_base)
+				 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 				 ON CONFLICT(note_id) DO UPDATE SET base_revision = excluded.base_revision, text_base_revision = excluded.text_base_revision,
 				 updated_at = excluded.updated_at, text_updated_at = excluded.text_updated_at, deleted_at = excluded.deleted_at, pending = excluded.pending,
-				 text_pending = excluded.text_pending, raw = excluded.raw, error = excluded.error`,
-				[w.note_id, w.base_revision, w.text_base_revision, w.updated_at, w.text_updated_at, w.deleted_at, w.pending, w.text_pending, w.raw, w.error]
+				 text_pending = excluded.text_pending, raw = excluded.raw, error = excluded.error, text_base = excluded.text_base`,
+				[w.note_id, w.base_revision, w.text_base_revision, w.updated_at, w.text_updated_at, w.deleted_at, w.pending, w.text_pending, w.raw, w.error, w.text_base]
 			);
 		}
 		for (const c of came) if (c.blobs.length > 0 || c.body.includes('img/')) this.picturesCame(c.space, c.body, c.blobs);

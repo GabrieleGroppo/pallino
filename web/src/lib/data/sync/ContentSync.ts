@@ -184,6 +184,9 @@ export class ContentSync {
 			await this.store.assignSpaces(listed.value);
 		}
 		let initial = !(await this.store.initialized());
+		const quietSince = () => new Date(this.now() - TEXT_QUIET_MS).toISOString();
+		// a text changed here goes once what the account has new is here: one changed there too is joined to it first
+		let asking = !initial;
 		const writes = abilities.limits.writes;
 		const budget = Math.floor((abilities.limits.bodyBytes * 3) / 4);
 		let blockedAt = -1;
@@ -196,15 +199,15 @@ export class ContentSync {
 			local = await this.store.readSpaces();
 			const ids = new Map(local.spaces.map((s) => [s.id, s.remoteId]));
 			const projects = initial ? [] : (await this.store.prepareProjects()).filter((p) => p.local == null || ids.get(p.local.space) != null).slice(0, writes);
-			const quietSince = new Date(this.now() - TEXT_QUIET_MS).toISOString();
-			const allNotes = initial || !notesToo || projects.length >= writes ? [] : await this.store.prepareNotes(quietSince, abilities.limits.noteBlobs);
+			const rested = initial || !notesToo || projects.length >= writes ? [] : await this.store.prepareNotes(quietSince(), abilities.limits.noteBlobs);
+			const allNotes = asking ? rested.filter((n) => !(n.withText && n.textBaseRevision > 0)) : rested;
 			const notes = batch(allNotes, writes - projects.length, budget);
 			const allTasks =
 				initial || !tasksToo || notes.length < allNotes.length || projects.length + notes.length >= writes ? [] : await this.store.prepareTasks();
 			const noteIds = new Set(notes.map((n) => n.id));
 			const tasks = batchTasks(allTasks, noteIds, writes - projects.length - notes.length, budget - notes.reduce((s, n) => s + n.bytes, 0));
 			// space removals wait until every project, note and task movement has been sent
-			const drained = notes.length === allNotes.length && tasks.length === sendableTasks(allTasks, noteIds).length;
+			const drained = notes.length === rested.length && tasks.length === sendableTasks(allTasks, noteIds).length;
 			const deletedSpaces = initial || !drained || projects.length + notes.length + tasks.length >= writes ? [] : local.deleted.filter((d) => d.pending);
 			const request: SyncRequest = {
 				since,
@@ -282,7 +285,8 @@ export class ContentSync {
 			roundSince = since;
 			if (!delta.more) {
 				initial = false;
-				const notesLeft = notesToo && (await this.store.prepareNotes(new Date(this.now() - TEXT_QUIET_MS).toISOString(), abilities.limits.noteBlobs)).length > 0;
+				asking = false;
+				const notesLeft = notesToo && (await this.store.prepareNotes(quietSince(), abilities.limits.noteBlobs)).length > 0;
 				// a task that waits for a note still resting isn't left to send now
 				const tasksLeft = tasksToo && !notesLeft && sendableTasks(await this.store.prepareTasks(), new Set()).length > 0;
 				const projectsLeft = (await this.store.prepareProjects()).some((p) => p.local == null || ids.get(p.local.space) != null);

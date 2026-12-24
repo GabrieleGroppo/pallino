@@ -129,7 +129,7 @@ cloud('sync with a real Pallino Cloud', () => {
 		expect(trash.map((t) => t.label).sort()).toEqual(['Note “Gone”', 'Task “Parent”']);
 	}, SLOW);
 
-	it('the same text written in two browsers: the later stays, the other is in the versions', async () => {
+	it('a text written in two browsers: the note has both, and only one that has not seen the other’s leaves it in the versions', async () => {
 		const cy = someone('cy');
 		const a = await signedIn(cy, false);
 		const personal = a.space('Personal');
@@ -147,12 +147,34 @@ cloud('sync with a real Pallino Cloud', () => {
 		await a.synced();
 		await b.synced();
 		await a.synced();
-		expect(a.note('Shared')!.body).toBe('from B, later');
-		expect(b.note('Shared')!.body).toBe('from B, later');
+		expect(a.note('Shared')!.body).toBe('from A\nfrom B, later');
+		expect(b.note('Shared')!.body).toBe('from A\nfrom B, later');
+		// one that comes while another is being written here, with a pause in between: joined at once
+		a.updateNote({ ...a.note('Shared')!, body: 'from A, again\nfrom B, later' });
+		a.rest();
+		await a.synced();
+		b.updateNote({ ...b.note('Shared')!, body: 'from A\nfrom B, later, and more' });
+		await b.synced();
+		expect(b.note('Shared')!.body).toBe('from A, again\nfrom B, later, and more');
+		b.rest();
+		await b.synced();
+		await a.synced();
+		expect(a.note('Shared')!.body).toBe('from A, again\nfrom B, later, and more');
+		// as marks from before version 18: the later stays, the other is in the versions
+		a.updateNote({ ...a.note('Shared')!, body: 'A alone' });
+		await new Promise((r) => setTimeout(r, 20));
+		b.updateNote({ ...b.note('Shared')!, body: 'B alone' });
+		for (const x of [a, b]) x.write([{ sql: 'UPDATE note_sync SET text_base = NULL' }]);
+		a.rest();
+		b.rest();
+		await a.synced();
+		await b.synced();
+		await a.synced();
+		expect([a.note('Shared')!.body, b.note('Shared')!.body]).toEqual(['B alone', 'B alone']);
 		const versions = await a.session.authorized((s, t) => new VersionsApi().list(s, t, n.id));
 		if (!versions.ok) throw new Error(JSON.stringify(versions.error));
 		const bodies = await Promise.all(versions.value.map((v) => a.session.authorized((s, t) => new VersionsApi().get(s, t, n.id, v.id))));
-		expect(bodies.map((v) => (v.ok ? v.value.body : null))).toContain('from A');
+		expect(bodies.map((v) => (v.ok ? v.value.body : null))).toContain('A alone');
 	}, SLOW);
 
 	it('each gives a shared space the look they want: the owner’s is the space’s, a member’s is theirs on all their devices', async () => {
