@@ -19,6 +19,23 @@ Tests, docs, refactors and CI get no line.
 
 ## [Unreleased]
 
+## [0.26.0] - 2026-12-25
+
+### Added
+
+- The release stack serves Pallino Web `8f0599c`, from pallino's repository, where the web app now lives next to the
+  Android app: its image is `ghcr.io/gabrielegroppo/pallino/web`, no longer `pallino-web`. On the web the top of a note
+  moves it to another space too, with its linked tasks, and *Undo* puts everything back.
+
+### Changed
+
+- On the web, with nothing to do, *Tasks* shows Pallino in an empty desert; the example tasks are gone.
+
+### Fixed
+
+- On the web a note changed here and on another device before either was sent keeps what both wrote.
+- On the web a space just joined shows at once with what it holds, also while a sync is running.
+
 ## [0.25.0] - 2026-12-24
 
 ### Added

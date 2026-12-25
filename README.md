@@ -91,20 +91,20 @@ ciò che ha solo lui torna sul server.
 
 ## App web
 
-Il server può servire [pallino-web](https://github.com/GabrieleGroppo/pallino-web) dalla propria origine, accanto
-all'API: con `WEB_DIR` impostata alla build dell'app (`npm run build` in pallino-web, cartella `build/`), ogni percorso
+Il server può servire [Pallino Web](https://github.com/GabrieleGroppo/pallino/tree/dev/web) dalla propria origine, accanto
+all'API: con `WEB_DIR` impostata alla build dell'app (`npm run build` nella cartella `web/` di pallino, che la mette in `web/build/`), ogni percorso
 che non è `/v1/…`, `/health/…` o `/mcp` è l'app. L'app parla solo con la propria origine (CSP `connect-src 'self'`),
 quindi non servono CORS né cookie, e il link di un invito (`PUBLIC_URL/invite#…`) aperto in un browser la apre su
 «Join».
 
 ```sh
-WEB_DIR=/percorso/pallino-web/build go run ./cmd/api
+WEB_DIR=/percorso/pallino/web/build go run ./cmd/api
 ```
 
 Con Compose, il file aggiuntivo `compose.web.yaml` monta la build nel container dell'API:
 
 ```sh
-WEB_BUILD_DIR=/percorso/pallino-web/build docker compose -f compose.yaml -f compose.web.yaml up --build -d --wait
+WEB_BUILD_DIR=/percorso/pallino/web/build docker compose -f compose.yaml -f compose.web.yaml up --build -d --wait
 ```
 
 - Un file della build è servito com'è; qualsiasi altro percorso riceve `index.html` (l'app è una single-page app). Un
@@ -118,10 +118,10 @@ WEB_BUILD_DIR=/percorso/pallino-web/build docker compose -f compose.yaml -f comp
   gli hash dei suoi script.
 - Una `WEB_DIR` senza `index.html` ferma il server all'avvio. Senza `WEB_DIR` il server serve solo l'API, come prima:
   l'immagine del server non la imposta e non contiene la build.
-- Sulla macchina della release la imposta `deploy/compose.yaml`: prima dell'API esegue l'immagine di pallino-web del
+- Sulla macchina della release la imposta `deploy/compose.yaml`: prima dell'API esegue l'immagine di Pallino Web del
   commit nominato in `x-web-image`, che mette la build nel volume `web_app` (docs/DEPLOY.md, «App web»).
 
-Il job `web` della CI prova pallino-web contro questo server.
+Il job `web` della CI prova Pallino Web contro questo server.
 
 ## API v1
 
@@ -238,9 +238,8 @@ cambiamenti.
 La [CI](.github/workflows/ci.yml) viene eseguita a ogni push su un branch: cerca segreti finiti nei commit
 (gitleaks), poi formattazione, moduli, vet, lint (staticcheck), test con race detector e PostgreSQL reale,
 compilazione, build e smoke test dell'intero Compose. Se uno di questi passi fallisce non si pubblica niente. Il job
-`web`, fuori da questo cancello, compila pallino-web (`dev`, o il ref in `PALLINO_WEB_REF`), lo fa servire da questo
-server (`WEB_DIR`) e ne esegue il motore di sync da Node e due browser contro di esso; serve un token in lettura per
-pallino-web nel secret `PALLINO_WEB_TOKEN`, altrimenti è saltato. Su
+`web`, fuori da questo cancello, compila Pallino Web (la cartella `web/` di pallino, `dev` o il ref in `PALLINO_WEB_REF`), lo fa servire da questo
+server (`WEB_DIR`) e ne esegue il motore di sync da Node e due browser contro di esso. Su
 `main`, che riceve solo i merge di release e hotfix, pubblica la versione: l'immagine
 `ghcr.io/<owner>/pallino-cloud:X.Y.Z` (e `:latest`) e una **Release** "vX.Y.Z" del repository con la sezione di quella
 versione del CHANGELOG come note. Si ferma se `internal/version` non dice `X.Y.Z` o se quel tag è già su un altro
