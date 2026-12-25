@@ -19,6 +19,8 @@ Tests, docs, refactors and CI get no line.
 
 ## [Unreleased]
 
+## [0.26.0] - 2026-12-25
+
 ### Added
 
 - The release stack serves Pallino Web `8f0599c`, from pallino's repository, where the web app now lives next to the
