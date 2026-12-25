@@ -68,8 +68,8 @@ jobs:
           # doco-cd deploys when git changes, so the web app is named by its commit, never by a tag that moves
           web=$(sed -n 's/^x-web-image: &web-image //p' deploy/compose.yaml)
           echo "web app $web"
-          if ! [[ "$web" =~ ^ghcr\.io/[a-z0-9-]+/pallino-web:sha-[0-9a-f]{7,40}$ ]]; then
-            echo "::error::deploy/compose.yaml serves '$web': name the image of a commit of the web app, ghcr.io/<owner>/pallino-web:sha-<commit>"
+          if ! [[ "$web" =~ ^ghcr\.io/[a-z0-9-]+/pallino/web:sha-[0-9a-f]{7,40}$ ]]; then
+            echo "::error::deploy/compose.yaml serves '$web': name the image of a commit of the web app, ghcr.io/<owner>/pallino/web:sha-<commit>"
             exit 1
           fi
           if [ "$ON_MAIN" = "true" ]; then
