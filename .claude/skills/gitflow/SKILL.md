@@ -45,7 +45,7 @@ What CI does with them (`.github/workflows/build-apk.yml`, on every branch push;
 Pallino Web (`web/`) has a workflow of its own, `.github/workflows/web.yml`, on the pushes to `dev` and the pull
 requests that touch `web/`, `core/` or the Room schema: the core's tests, the web's, two browsers, the sync against a
 real server. It ships from `dev`, not from `main`: each of those pushes to `dev` publishes the image
-`ghcr.io/<owner>/pallino-web:sha-<commit>`, and the server serves it only when pallino-cloud's `deploy/compose.yaml`
+`ghcr.io/<owner>/pallino/web:sha-<commit>`, and the server serves it only when pallino-cloud's `deploy/compose.yaml`
 names it. The web has no version, tag or release of its own, and `main` stays the Android releases.
 
 GitHub enforces part of this, and its refusals are on purpose:

@@ -1,6 +1,6 @@
 # pallino-web's build in an image, for the server that serves it: pallino-cloud's deploy/compose.yaml runs it once
 # before the API, with a volume at /web, and it puts the build there and exits (deploy/publish.sh). CI publishes it
-# from dev as ghcr.io/<owner>/pallino-web:sha-<commit> (README, «Immagine»).
+# from dev as ghcr.io/<owner>/pallino/web:sha-<commit> (README, «Immagine»).
 #
 # The shared Kotlin core comes already compiled (npm run core), as a build context of its own: no JDK in here.
 #
