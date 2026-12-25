@@ -49,6 +49,7 @@ import me.pallino.logic.pool.PoolSuggestion
 import me.pallino.logic.pool.PoolTag
 import me.pallino.logic.pool.PoolTarget
 import me.pallino.logic.pool.ReadSpokenTasks
+import me.pallino.logic.pool.SpokenEdit
 import me.pallino.logic.pool.SpokenTask
 import me.pallino.logic.pool.changed
 import me.pallino.logic.pool.groupingsIn
@@ -58,7 +59,7 @@ import me.pallino.logic.pool.sections
 import me.pallino.logic.pool.stats
 import me.pallino.logic.pool.suggestionsFor
 import me.pallino.logic.pool.tagKey
-import me.pallino.logic.pool.without
+import me.pallino.logic.pool.wholeLineOf
 import me.pallino.logic.pool.wordsOf
 import me.pallino.logic.projectSlug
 import me.pallino.logic.tasks.descendantsOf
@@ -116,6 +117,8 @@ data class PoolUiState(
     val tag: PoolTag? = null,
     /** The tags to choose from here, the ones with most to do first. */
     val tags: List<PoolTag> = emptyList(),
+    /** And everywhere, whatever is shown. */
+    val allTags: List<PoolTag> = emptyList(),
     val sections: List<PoolSection> = emptyList(),
     /** What the list is divided by, and what else it can be here. */
     val grouping: TaskGrouping = TaskGrouping.Default,
@@ -166,10 +169,16 @@ sealed interface PoolAction {
     data class Hearing(val words: String) : PoolAction
     /** Heard by voice, to the end: the tasks in it are found, with the ones said before ([Spoken]). */
     data class Said(val words: String) : PoolAction
-    /** One of them is left out, by its place. */
-    data class SpokenDropped(val index: Int) : PoolAction
+    /** One of them is left out ([SpokenCard.id]). */
+    data class SpokenDropped(val id: Int) : PoolAction
     /** It goes to that space, whatever was understood. */
-    data class SpokenSpacePicked(val index: Int, val space: SpaceId) : PoolAction
+    data class SpokenSpacePicked(val id: Int, val space: SpaceId) : PoolAction
+    /** One of them is opened, to change it: its line, and what is under it. */
+    data class SpokenOpened(val id: Int) : PoolAction
+    data class SpokenWritten(val value: TextFieldValue) : PoolAction
+    data class SpokenDescribed(val value: TextFieldValue) : PoolAction
+    /** It is closed, and what was changed is kept. */
+    data object SpokenKept : PoolAction
     /** The ones left are added. */
     data object SpokenAdded : PoolAction
     data object SpokenClosed : PoolAction
@@ -287,7 +296,7 @@ class PoolViewModel(
         // the one chosen says nothing here: a project has no projects in it
         val grouping = d.prefs.grouping.takeIf { it in groupings } ?: TaskGrouping.Default
         return PoolUiState(
-            isLoading = false, place = at, spaces = pool.spaces, tag = tag, tags = pool.tagsIn(at),
+            isLoading = false, place = at, spaces = pool.spaces, tag = tag, tags = pool.tagsIn(at), allTags = pool.tags,
             sections = here.sections(at, grouping, d.today), grouping = grouping, groupings = groupings,
             savedFilters = d.prefs.savedFilters.all,
             people = (pool.spaces.filter { at.space == null || it.id == at.space }.flatMap { s -> s.people.map { it.name } } + listOfNotNull(filters.who?.takeIf { it != ME && it.isNotEmpty() })).distinct(),
@@ -327,8 +336,12 @@ class PoolViewModel(
             is PoolAction.LineSpacePicked -> page.value = page.value.copy(picked = action.space)
             is PoolAction.Hearing -> rambler.hear(action.words)
             is PoolAction.Said -> rambler.heard(action.words)
-            is PoolAction.SpokenDropped -> rambler.leaveOut(action.index)
-            is PoolAction.SpokenSpacePicked -> rambler.pick(action.index, action.space)
+            is PoolAction.SpokenDropped -> rambler.leaveOut(action.id)
+            is PoolAction.SpokenSpacePicked -> rambler.pick(action.id, action.space)
+            is PoolAction.SpokenOpened -> openSpoken(action.id)
+            is PoolAction.SpokenWritten -> draft.card = draft.card?.copy(line = action.value.copy(text = action.value.text.replace('\n', ' ')))
+            is PoolAction.SpokenDescribed -> draft.card = draft.card?.copy(desc = action.value)
+            PoolAction.SpokenKept -> keepSpoken()
             PoolAction.SpokenAdded -> addSpoken()
             PoolAction.SpokenClosed -> closeSpoken()
             is PoolAction.Went -> go(action.place)
@@ -499,22 +512,46 @@ class PoolViewModel(
     val spoken: StateFlow<Spoken?> = rambler.spoken
 
     /** Where each goes: the space picked on it, or on the sheet; or the one the AI understood; or what its "#" and "@" say, as on the line. */
-    private suspend fun placed(tasks: List<SpokenTask>, picked: (SpokenTask) -> SpaceId?): List<SpokenCard> {
+    private suspend fun placed(tasks: List<SpokenTask>, picked: List<SpaceId?>): List<SpokenCard> {
         val d = data.first { it != null }!!
         val cards = mutableListOf<SpokenCard>()
-        tasks.forEach { t ->
-            val chosen = picked(t)?.takeIf { d.pool.space(it) != null }
+        tasks.forEachIndexed { i, t ->
+            val chosen = picked[i]?.takeIf { d.pool.space(it) != null }
             val space = chosen ?: page.value.picked ?: t.space
             fun isElsewhere(tag: String?) = space != null && d.pool.tag(tag)?.let { it.projectIn(space) == null } == true
             // moved to another space it leaves its project, which isn't made again there; nor is the one looked at
-            val name = t.name?.takeUnless { chosen != null && isElsewhere(tagKey(it)) }
-            val at = here(d).let { if (isElsewhere(it.tag)) it.copy(tag = null) else it }
+            val name = t.name?.takeUnless { it.isEmpty() || chosen != null && isElsewhere(tagKey(it)) }
+            val at = here(d).let { if (t.name?.isEmpty() == true || isElsewhere(it.tag)) it.copy(tag = null) else it }
             val anchor = PoolLine(listOfNotNull(name?.let { "#" + projectSlug(it) }, t.task.who.takeIf { it.isNotEmpty() }?.let { "@" + it.substringBefore(' ') }).joinToString(" "), now(), d.capture.dayParts)
             // what is under a task goes with it
             val target = t.parent?.let { cards[it].target } ?: d.pool.targetOf(anchor, at, space, d.capture.currentSpace) ?: return emptyList()
             cards += SpokenCard(t, target, personFor(target.space, d.capture.firstName, t.task.who))
         }
         return cards
+    }
+
+    private fun openSpoken(id: Int) {
+        val d = data.value ?: return
+        val card = rambler.card(id) ?: return
+        val at = now()
+        val mention = card.who.takeIf { it.isNotEmpty() && it != ME }?.let { who -> mentionOf(who, card.target.space.people.map { it.name }) }
+        // what is under a task goes with it, whatever its project
+        val project = card.target.name.takeIf { card.task.parent == null }
+        draft.card = CardDraft(id, wholeLineOf(card.task.task, project, mention, at) { PoolLine(it, at, d.capture.dayParts) }, card.task.task.desc, at, d.capture.dayParts)
+    }
+
+    private fun keepSpoken() {
+        val open = draft.card ?: return
+        draft.card = null
+        val d = data.value ?: return
+        val card = rambler.card(open.id) ?: return
+        val edit = SpokenEdit(open.before, open.after, open.desc.text.trim().takeIf { it != open.descBefore })
+        if (edit.isEmpty) return
+        // a project, or a person, that is only elsewhere takes it there, as on the line
+        val calls = listOfNotNull(edit.name?.ifEmpty { null }?.let { "#$it" }, edit.who?.ifEmpty { null }?.let { "@$it" }).joinToString(" ")
+        val now = card.target.space.id
+        val space = d.pool.targetOf(PoolLine(calls, now(), d.capture.dayParts), PoolPlace(now))?.space?.id
+        rambler.change(open.id, edit, space.takeIf { it != now })
     }
 
     /** A slip of the finger doesn't lose all that was said. */

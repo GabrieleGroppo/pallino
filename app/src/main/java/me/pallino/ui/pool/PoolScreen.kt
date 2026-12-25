@@ -253,7 +253,7 @@ fun PoolScreen(
         }
         // it comes over the words of a new task, and they are there again when it is left. Nothing of it stays to go away slowly
         AnimatedVisibility(speaks, enter = slideInVertically(tween(RAMBLER)) { it / 6 } + fadeIn(tween(RAMBLER)), exit = ExitTransition.None) {
-            RamblerPage(voice, spoken, state.spaces, onAction = { a ->
+            RamblerPage(voice, spoken, state, draft.card, onAction = { a ->
                 // all that was said is added at once: the list shows it
                 if (a == PoolAction.SpokenAdded) draft.adding = false
                 onAction(a)
@@ -282,7 +282,7 @@ private const val USER = 200
 private const val RAMBLER = 260
 
 /** Not read aloud nor found while it is [under] something else. */
-private fun Modifier.covered(under: Boolean) = if (under) clearAndSetSemantics {} else this
+internal fun Modifier.covered(under: Boolean) = if (under) clearAndSetSemantics {} else this
 
 /** Leaves at its bottom the room [taken] by what is over it, read as it is laid out: a line growing redraws nothing else. */
 private fun Modifier.leaving(taken: () -> Int) = layout { content, room ->

@@ -1,15 +1,19 @@
 package me.pallino.logic.pool
 
 import me.pallino.data.ME
+import me.pallino.data.Reminder
+import me.pallino.data.SpaceId
 import me.pallino.data.Task
 import me.pallino.logic.dayOffset
 import me.pallino.logic.parseRecurrence
 import me.pallino.logic.prioMarks
 import me.pallino.logic.projectSlug
+import me.pallino.logic.reminderTyped
 import me.pallino.logic.tasks.durationToken
 import me.pallino.logic.timeOf
 import me.pallino.logic.timeWordFor
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.util.Locale
@@ -41,6 +45,28 @@ fun lineOf(task: Task, project: String?, mention: String?, today: LocalDate): St
     // last: a time after it would be its own
     task.deadline?.let { add("by " + plainDayWord(it, today) + (timeOf(task.deadlineTime)?.let { t -> " " + timeWordFor(t) } ?: "")) }
 }.joinToString(" ")
+
+/**
+ * [lineOf] with the place and the reminders as well, for a task that has no page of its own yet to change them on. What
+ * would be read as something else ("at 7 Gold Street") isn't in it, and [changed] leaves it as it is.
+ */
+fun wholeLineOf(task: Task, project: String?, mention: String?, now: LocalDateTime, read: (String) -> PoolLine): PoolLine {
+    val line = read(lineOf(task, project, mention, now.toLocalDate()))
+    val words = task.reminders.mapNotNull { reminderWord(it, now) }
+    val reminded = if (words.isEmpty() || words.size < task.reminders.size) line else read(line.put(reminder = words.joinToString(" ;")))
+    if (task.location.isEmpty()) return reminded
+    val placed = read(reminded.put(place = task.location))
+    fun PoolLine.says() = task(SpaceId("")).let { listOf(it.title, it.day, it.time, it.deadline, it.deadlineTime, it.reminders, name, who) }
+    return if (placed.task(SpaceId("")).location.equals(task.location, ignoreCase = true) && placed.says() == reminded.says()) placed else reminded
+}
+
+/** What to write after ";" for [reminder]: "30m", "tomorrow 9:00"; null when it can't be said there. */
+private fun reminderWord(reminder: Reminder, now: LocalDateTime): String? = when (reminder) {
+    is Reminder.Before -> reminder.minutes.let { m -> if (m > 0 && m % DAY == 0) "${m / DAY}d" else if (m > 0 && m % 60 == 0) "${m / 60}h" else "${m}m" }
+    is Reminder.At -> plainDayWord(reminder.time.toLocalDate(), now.toLocalDate()) + " " + timeWordFor(reminder.time.toLocalTime())
+}.takeIf { reminderTyped(it, now) == reminder }
+
+private const val DAY = 24 * 60
 
 /**
  * [this] with what changed in its line, from [before] to [after]: only what reads differently is touched, so whatever

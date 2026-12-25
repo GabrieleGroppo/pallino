@@ -10,15 +10,16 @@ import kotlinx.coroutines.launch
 import me.pallino.data.SpaceId
 import me.pallino.data.ai.AiExtraction
 import me.pallino.logic.pool.PoolTarget
+import me.pallino.logic.pool.SpokenEdit
 import me.pallino.logic.pool.SpokenTask
 import me.pallino.logic.pool.SpokenTasks
+import me.pallino.logic.pool.among
 import me.pallino.logic.pool.and
-import me.pallino.logic.pool.isAgain
 import me.pallino.logic.pool.without
 
 /**
- * A task heard and where it would go: the space understood, or picked on it. [who] it is for, as that space calls them.
- * [id] stays the same as the task is read again, with more said after it.
+ * A task heard, with what was changed in it by hand, and where it would go: the space understood, or picked on it. [who] it is
+ * for, as that space calls them. [id] stays the same as the task is read again, with more said after it.
  */
 data class SpokenCard(val task: SpokenTask, val target: PoolTarget, val who: String = "", val id: Int = 0)
 
@@ -47,10 +48,32 @@ private fun String.then(words: String): String = when {
 
 private val SPACES = Regex("\\s+")
 
+/** All the tasks heard, with the id each keeps, and what was done to them by hand. */
+private data class Heard(
+    val tasks: List<SpokenTask> = emptyList(), val ids: List<Int> = emptyList(),
+    /** Not in the last reading: they can be in the next. */
+    val gone: List<Pair<Int, SpokenTask>> = emptyList(),
+    val leftOut: Set<Int> = emptySet(), val picked: Map<Int, SpaceId> = emptyMap(), val edits: Map<Int, List<SpokenEdit>> = emptyMap(),
+) {
+    /** With what is [found] in all that was said by now: each is the one it was already, or a [fresh] one. */
+    fun again(found: List<SpokenTask>, fresh: () -> Int): Heard {
+        val before = ids.zip(tasks) + gone
+        val now = found.among(before.map { it.second }).map { at -> at?.let { before[it].first } ?: fresh() }
+        return copy(tasks = found, ids = now, gone = before.filter { it.first !in now })
+    }
+
+    /** The ones there are to add, changed as they were by hand, with their ids. */
+    fun shown(): Pair<List<Int>, List<SpokenTask>> {
+        var tasks = tasks.mapIndexed { i, t -> edits[ids[i]].orEmpty().fold(t) { now, edit -> edit.on(now) } }
+        ids.indices.reversed().filter { ids[it] in leftOut }.forEach { tasks = tasks.without(it) }
+        return ids.filter { it !in leftOut } to tasks
+    }
+}
+
 /**
  * Rambler: one speaks, and the tasks come as they go on. At every pause all that was said is read again from the start, not
  * only what is new: the last words can change the ones before ("anzi, venerdì"), and a task can be said with a pause in the
- * middle. So what is changed of the tasks meanwhile, one left out or its space picked, is kept apart and done again.
+ * middle. So what is done to the tasks meanwhile, one left out or changed or its space picked, is kept apart and done again.
  *
  * One reading at a time, and in the cloud each is a request on the user's key: they wait for a pause ([PAUSE_MS]), or, for
  * who never makes one, for [LONG_MS], and for [GAP_MS] to be gone since the last. When the AI can't be asked (no connection,
@@ -61,8 +84,8 @@ internal class Rambler(
     /** The tasks in what was said; by the rules, if asked. */
     private val read: suspend (said: String, rules: Boolean) -> SpokenTasks,
     private val inCloud: suspend () -> Boolean,
-    /** Where each goes, with the spaces picked; none when there is no space at all. */
-    private val place: suspend (tasks: List<SpokenTask>, picked: (SpokenTask) -> SpaceId?) -> List<SpokenCard>,
+    /** Where each goes, with the space picked for it, if one is; none when there is no space at all. */
+    private val place: suspend (tasks: List<SpokenTask>, picked: List<SpaceId?>) -> List<SpokenCard>,
 ) {
     private val state = MutableStateFlow<Spoken?>(null)
     val spoken: StateFlow<Spoken?> = state.asStateFlow()
@@ -70,8 +93,7 @@ internal class Rambler(
     /** What was said before the microphone was last turned on. */
     private var before = ""
     private var listening = false
-    private val leftOut = mutableListOf<SpokenTask>()
-    private val picked = mutableListOf<Pair<SpokenTask, SpaceId>>()
+    private var all = Heard()
 
     private var job: Job? = null
     private var jobReads = ""
@@ -110,40 +132,43 @@ internal class Rambler(
         start(last = true)
     }
 
-    fun leaveOut(index: Int) {
+    fun card(id: Int): SpokenCard? = state.value?.cards?.firstOrNull { it.id == id }
+
+    fun leaveOut(id: Int) {
         val now = state.value ?: return
-        val gone = now.cards.getOrNull(index)?.task ?: return
-        // two can be in the same words: then they are told apart by what they are called
-        leftOut += if (now.cards.count { it.task.said.equals(gone.said, ignoreCase = true) } > 1) gone.copy(said = "") else gone
-        val left = now.cards.map { it.task }.without(index)
-        if (left.isEmpty() && !listening) { close(); return }
-        show(left)
+        all = all.copy(leftOut = all.leftOut + id)
+        // the last one, with nothing more to come
+        if (!listening && !now.reading && now.cards.all { it.id == id }) { close(); return }
+        show()
     }
 
-    fun pick(index: Int, space: SpaceId) {
-        val now = state.value ?: return
-        picked += (now.cards.getOrNull(index)?.task ?: return) to space
-        show(now.cards.map { it.task })
+    fun pick(id: Int, space: SpaceId) {
+        all = all.copy(picked = all.picked + (id to space))
+        show()
+    }
+
+    /** Changed by hand, and sent to [space] if what was changed calls for another. */
+    fun change(id: Int, edit: SpokenEdit, space: SpaceId?) {
+        all = all.copy(edits = all.edits + (id to all.edits[id].orEmpty() + edit), picked = if (space == null) all.picked else all.picked + (id to space))
+        show()
     }
 
     /** Nothing is said any more. What it gives brings all of it back, as it was, when there were tasks in it, or there could be. */
     fun close(): (() -> Unit)? {
         val now = state.value?.takeIf { it.cards.isNotEmpty() || it.unread.isNotEmpty() }
-        val (out, spaces) = leftOut.toList() to picked.toList()
+        val kept = all
         stopWaiting()
         job?.cancel()
         before = ""
         listening = false
         stuck = false
         understood = null
-        leftOut.clear()
-        picked.clear()
+        all = Heard()
         state.value = null
         return now?.let {
             {
                 close()
-                leftOut += out
-                picked += spaces
+                all = kept
                 state.value = it
                 // the end of it may not have been read
                 heard(it.said)
@@ -155,20 +180,16 @@ internal class Rambler(
 
     private fun stopWaiting() { pause?.cancel(); long?.cancel() }
 
-    private fun show(tasks: List<SpokenTask>) {
+    private fun show() {
         scope.launch {
-            val cards = placed(tasks)
+            val cards = placed()
             state.value = state.value?.copy(cards = cards)
         }
     }
 
-    private suspend fun placed(tasks: List<SpokenTask>): List<SpokenCard> {
-        val cards = place(tasks) { t -> picked.lastOrNull { it.first.isAgain(t) }?.second }
-        val before = state.value?.cards.orEmpty().toMutableList()
-        return cards.map { card ->
-            val same = before.firstOrNull { it.task.isAgain(card.task) }?.also(before::remove)
-            card.copy(id = same?.id ?: ++lastId)
-        }
+    private suspend fun placed(): List<SpokenCard> {
+        val (ids, tasks) = all.shown()
+        return place(tasks, ids.map(all.picked::get)).mapIndexed { i, card -> card.copy(id = ids[i]) }
     }
 
     /** At a pause: a reading already going on is let finish, and the next one has all there is by then. */
@@ -190,9 +211,9 @@ internal class Rambler(
             // an answer that isn't one says nothing of the next
             stuck = found.problem != null && found.problem != AiExtraction.InvalidResponse || stuck && !found.byAi
             // what the AI understood already is better than the rules: they only add what was said since
-            var tasks = understood?.takeIf { !found.byAi }?.let { (words, tasks) -> tasks.and(read(said.after(words), true).tasks) } ?: found.tasks
-            leftOut.forEach { gone -> while (true) tasks = tasks.without(tasks.indexOfFirst { it.isAgain(gone) }.takeIf { it >= 0 } ?: break) }
-            val cards = placed(tasks)
+            val tasks = understood?.takeIf { !found.byAi }?.let { (words, tasks) -> tasks.and(read(said.after(words), true).tasks) } ?: found.tasks
+            all = all.again(tasks) { ++lastId }
+            val cards = placed()
             // words may have come meanwhile: they are for the next reading
             val then = state.value ?: return@launch
             state.value = then.copy(read = said, cards = cards, reading = !listening && then.said != said, byAi = found.byAi, problem = found.problem)

@@ -45,6 +45,8 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import me.pallino.data.Reminder
+import java.time.LocalTime
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class PoolViewModelTest {
@@ -357,7 +359,7 @@ class PoolViewModelTest {
         on(PoolAction.Said("Water the plants tomorrow, then call Anna, then write the notes project thesis"))
         assertEquals(listOf(s.home, s.home, s.uni), model.spoken.value!!.cards.map { it.target.space })
         assertEquals(0, s.tasks.tasks.value.count { it.title == "Call Anna" })
-        on(PoolAction.SpokenDropped(1))
+        on(PoolAction.SpokenDropped(card(1)))
         // more is said: what was left out stays out
         on(PoolAction.Said("Buy balloons assign to Marta"))
         on(PoolAction.SpokenAdded)
@@ -375,6 +377,9 @@ class PoolViewModelTest {
         val asked = mutableListOf<TaskExtractionRequest>()
         override suspend fun extractTasks(engine: AiEngine, request: TaskExtractionRequest): AiExtraction { asked += request; delay(500); return answers(request) }
     }
+
+    /** The id of the card at [index]. */
+    private fun card(index: Int) = model.spoken.value!!.cards[index].id
 
     private fun TestScope.wait(ms: Long) { advanceTimeBy(ms); settle() }
     private fun found(vararg tasks: AiTask) = AiExtraction.Success(tasks.toList())
@@ -429,10 +434,10 @@ class PoolViewModelTest {
         on(PoolAction.Said("send the budget and buy milk"))
         wait(600)
         assertEquals(PoolTarget(s.uni, "Thesis"), model.spoken.value!!.cards[0].target)
-        on(PoolAction.SpokenSpacePicked(0, s.club.id))
+        on(PoolAction.SpokenSpacePicked(card(0), s.club.id))
         // the project is of the other space: it isn't made again here
         assertEquals(PoolTarget(s.club), model.spoken.value!!.cards[0].target)
-        on(PoolAction.SpokenDropped(1))
+        on(PoolAction.SpokenDropped(card(1)))
         on(PoolAction.Said("and call Marta"))
         wait(600)
         assertEquals("send the budget and buy milk. and call Marta", ai.asked.last().text)
@@ -441,6 +446,104 @@ class PoolViewModelTest {
         on(PoolAction.SpokenAdded)
         assertEquals(listOf(s.club.id, null), s.task("Send the budget").let { listOf(it.space, it.projectId) })
         assertEquals(1, s.projects.projects.value.count { it.name == "Thesis" })
+    }
+
+    /** Opens the card at [index], writes what [line] and [desc] make of what is there, and closes it. */
+    private fun TestScope.changes(index: Int, desc: (String) -> String = { it }, line: (String) -> String = { it }) {
+        on(PoolAction.SpokenOpened(card(index)))
+        on(PoolAction.SpokenWritten(written(line(model.draft.card!!.line.text))))
+        on(PoolAction.SpokenDescribed(written(desc(model.draft.card!!.desc.text))))
+        on(PoolAction.SpokenKept)
+        assertEquals(null, model.draft.card)
+    }
+
+    @Test fun aCardIsChangedAsItsLineAndStaysSoAsMoreIsSaid() = runTest {
+        var day = LocalDate.of(2026, 12, 24)
+        val ai = FakeAi { r -> found(*listOfNotNull(
+            AiTask("Study the tower of computation", description = "Start from the sofixoray", evidence = "study the tower of computation", day = day, reminders = listOf(Reminder.Before(30)), location = "Library", space = 1, project = "Thesis"),
+            AiTask("Buy milk", evidence = "buy milk").takeIf { "milk" in r.text },
+        ).toTypedArray()) }
+        val s = PoolSample(ai = ai)
+        open(s)
+        on(PoolAction.Said("study the tower of computation"))
+        wait(600)
+        on(PoolAction.SpokenOpened(card(0)))
+        assertEquals("Study the tower of computation tomorrow #Thesis at Library ;30m", model.draft.card!!.line.text)
+        on(PoolAction.SpokenKept)
+        changes(0, desc = { it.replace("sofixoray", "suffix array") }) { it.replace("tower", "theory") + " !!" }
+        fun shown() = model.spoken.value!!.cards[0].task.task.run { listOf(title, desc, day, prio, location, reminders) }
+        val changed = listOf("Study the theory of computation", "Start from the suffix array", day, 2, "Library", listOf(Reminder.Before(30)))
+        assertEquals(changed, shown())
+        assertEquals(PoolTarget(s.uni, "Thesis"), model.spoken.value!!.cards[0].target)
+        // all of it is read again: what was changed stays, and what wasn't can still be corrected by voice
+        day = LocalDate.of(2026, 12, 25)
+        on(PoolAction.Said("no on Friday and buy milk"))
+        wait(600)
+        assertEquals(changed.map { if (it is LocalDate) day else it }, shown())
+        assertEquals("Buy milk", model.spoken.value!!.cards[1].task.task.title)
+        // left and taken back, it is still so
+        on(PoolAction.SpokenClosed)
+        undo()
+        assertEquals(changed.map { if (it is LocalDate) day else it }, shown())
+        on(PoolAction.SpokenAdded)
+        assertEquals(listOf("Start from the suffix array", day, 2, s.thesis.id), s.task("Study the theory of computation").run { listOf(desc, this.day, prio, projectId) })
+    }
+
+    @Test fun whatIsTakenOffACardIsGone() = runTest {
+        val s = PoolSample(ai = FakeAi { found(AiTask("Call the hall", evidence = "call the hall", day = LocalDate.of(2026, 12, 24), time = LocalTime.of(9, 0), reminders = listOf(Reminder.Before(30)), assignee = "Marta", space = 2, project = "Charity dinner")) })
+        open(s)
+        on(PoolAction.Said("call the hall"))
+        wait(600)
+        changes(0) { "Call the hall" }
+        assertEquals(listOf(null, "", emptyList<Reminder>()), model.spoken.value!!.cards.single().task.task.run { listOf(day, time, reminders) })
+        assertEquals(PoolTarget(s.club), model.spoken.value!!.cards.single().target)
+        // emptied, it is still called something
+        changes(0) { "" }
+        on(PoolAction.SpokenAdded)
+        assertEquals(listOf(s.club.id, null, ME), s.task("Call the hall").run { listOf(space, projectId, who) })
+    }
+
+    @Test fun aProjectOrAPersonWrittenOnACardTakesItWhereTheyAre() = runTest {
+        val s = PoolSample()
+        open(s)
+        on(PoolAction.Went(PoolPlace(s.home.id, "house")))
+        on(PoolAction.Said("Buy balloons, then write the notes, then call Anna"))
+        assertEquals(List(3) { PoolTarget(s.home, "house") }, model.spoken.value!!.cards.map { it.target })
+        changes(0) { it.replace("#house", "@Marta") }
+        changes(1) { it.replace("#house", "#thesis") }
+        // out of its project, it isn't in the one looked at either
+        changes(2) { it.replace("#house", "") }
+        assertEquals(listOf(PoolTarget(s.club), PoolTarget(s.uni, "Thesis"), PoolTarget(s.home)), model.spoken.value!!.cards.map { it.target })
+        // a new one is made where the task is
+        changes(2) { "$it #Phone-calls" }
+        assertEquals(PoolTarget(s.home, "Phone-calls", fresh = true), model.spoken.value!!.cards[2].target)
+        on(PoolAction.SpokenAdded)
+        assertEquals(listOf(s.club.id, "Marta"), s.task("Buy balloons").run { listOf(space, who) })
+        assertEquals(s.thesis.id, s.task("Write the notes").projectId)
+    }
+
+    @Test fun whatIsDoneToOneOfTwoSaidInTheSameWordsIsNotDoneToTheOther() = runTest {
+        val s = PoolSample(ai = FakeAi { found(AiTask("Buy milk", evidence = "milk and eggs"), AiTask("Buy eggs", evidence = "milk and eggs"), AiTask("Buy bread", evidence = "milk and eggs")) })
+        open(s)
+        on(PoolAction.Said("milk and eggs"))
+        wait(600)
+        on(PoolAction.SpokenSpacePicked(card(1), s.club.id))
+        changes(0) { "Get oat milk" }
+        on(PoolAction.SpokenDropped(card(2)))
+        on(PoolAction.Said("that is all"))
+        wait(600)
+        assertEquals(listOf("Get oat milk" to s.home, "Buy eggs" to s.club), model.spoken.value!!.cards.map { it.task.task.title to it.target.space })
+    }
+
+    @Test fun theOnlyOneLeftOutWhileTheRestIsReadDoesntEndIt() = runTest {
+        val ai = FakeAi { r -> found(*listOfNotNull(AiTask("Buy milk", evidence = "buy milk"), AiTask("Call Anna", evidence = "call Anna").takeIf { "Anna" in r.text }).toTypedArray()) }
+        open(PoolSample(ai = ai))
+        on(PoolAction.Hearing("buy milk"))
+        wait(1600)
+        on(PoolAction.Said("buy milk and call Anna"))
+        on(PoolAction.SpokenDropped(card(0)))
+        wait(600)
+        assertEquals(listOf("Call Anna"), model.spoken.value!!.cards.map { it.task.task.title })
     }
 
     @Test fun whatTheAiUnderstoodStaysWhenItCanNoLongerBeReached() = runTest {
@@ -499,8 +602,8 @@ class PoolViewModelTest {
         val s = PoolSample()
         open(s)
         on(PoolAction.Said("Water the plants, then call Anna, then buy milk"))
-        on(PoolAction.SpokenDropped(0))
-        on(PoolAction.SpokenSpacePicked(0, s.uni.id))
+        on(PoolAction.SpokenDropped(card(0)))
+        on(PoolAction.SpokenSpacePicked(card(0), s.uni.id))
         val before = model.spoken.value
         on(PoolAction.SpokenClosed)
         assertEquals(null, model.spoken.value)

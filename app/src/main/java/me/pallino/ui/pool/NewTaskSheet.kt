@@ -24,6 +24,8 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import me.pallino.data.Space
+import me.pallino.data.SpaceId
 import me.pallino.logic.pool.PoolLine
 import me.pallino.ui.AppIcons
 import me.pallino.ui.LocalClock
@@ -44,7 +46,6 @@ internal fun NewTaskSheet(state: PoolUiState, line: TextFieldValue, speaks: Bool
     val clock = LocalClock.current
     val keyboard = LocalSoftwareKeyboardController.current
     var lineHeight by remember { mutableIntStateOf(0) }
-    var spacesShown by remember { mutableStateOf(false) }
     val writing = line.text.isNotBlank()
     val reading = state.reading?.takeIf { writing }
     val read = remember(line.text, state.capture.dayParts) { PoolLine(line.text, LocalDateTime.now(clock), state.capture.dayParts) }
@@ -59,18 +60,24 @@ internal fun NewTaskSheet(state: PoolUiState, line: TextFieldValue, speaks: Bool
         if (typed.isNotEmpty()) SuggestionsRow(typed, state.spaces, onAction)
         else TaskChips(read, state.tags, goesTo(state, reading?.target?.space, writing), { lineHeight }) { onAction(PoolAction.Written(written(it))) }
         Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 8.dp, top = 4.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (state.spaces.size > 1) Box {
-                val at = goesTo(state, reading?.target?.space, true)
-                Chip(at?.name ?: ANY_SPACE, { spacesShown = !spacesShown }, background = at?.container ?: Ink.Chip, ink = at?.ink ?: Ink.Text, on = spacesShown, said = "Goes in ${at?.name ?: "a space of yours"}", end = AppIcons.ChevronDown, mark = at?.let { { SpaceMark(it, 17.dp) } })
-                if (spacesShown) ChipMenu({ 0 }, onDismiss = { spacesShown = false }) {
-                    state.spaces.forEach { s -> MenuChoice(s.name, s.id == at?.id) { spacesShown = false; onAction(PoolAction.LineSpacePicked(s.id)) } }
-                    if (state.picked != null) MenuChoice(ANY_SPACE, false, Ink.Muted) { spacesShown = false; onAction(PoolAction.LineSpacePicked(null)) }
-                }
-            }
+            if (state.spaces.size > 1) SpaceChip(state.spaces, goesTo(state, reading?.target?.space, true), onAny = if (state.picked == null) null else ({ onAction(PoolAction.LineSpacePicked(null)) })) { onAction(PoolAction.LineSpacePicked(it)) }
             Spacer(Modifier.weight(1f))
             if (writing) LineButton(AppIcons.ArrowUp, "Add task", filled = true) { onAction(PoolAction.Entered) }
             else LineButton("Speak with Rambler", filled = true, onSpeak) { Icon(AppIcons.Rambler, null, tint = Ink.OnAccent, modifier = Modifier.size(26.dp)) }
         }
     }
-    BackHandler(spacesShown) { spacesShown = false }
+}
+
+/** Where a task goes, at the bottom of its sheet: a tap opens the spaces over it. [onAny], once one is picked, leaves it to the words again. */
+@Composable
+internal fun SpaceChip(spaces: List<Space>, at: Space?, onAny: (() -> Unit)? = null, onPick: (SpaceId) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        Chip(at?.name ?: ANY_SPACE, { open = !open }, background = at?.container ?: Ink.Chip, ink = at?.ink ?: Ink.Text, on = open, said = "Goes in ${at?.name ?: "a space of yours"}", end = AppIcons.ChevronDown, mark = at?.let { { SpaceMark(it, 17.dp) } })
+        if (open) ChipMenu({ 0 }, onDismiss = { open = false }) {
+            spaces.forEach { s -> MenuChoice(s.name, s.id == at?.id) { open = false; onPick(s.id) } }
+            if (onAny != null) MenuChoice(ANY_SPACE, false, Ink.Muted) { open = false; onAny() }
+        }
+    }
+    BackHandler(open) { open = false }
 }

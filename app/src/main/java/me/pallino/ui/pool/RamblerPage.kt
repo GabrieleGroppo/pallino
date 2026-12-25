@@ -19,7 +19,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -53,11 +53,21 @@ import me.pallino.ui.theme.Ink
 
 /**
  * Rambler: one says all there is to do, and the tasks come as cards while they speak ([RamblerCard]), the last words under
- * them until they are read too. Once it is over they are looked at, one can be left out or sent to another space, more can
- * be said after them, and one tap adds them all: nothing is saved before. [onLeave] adds none.
+ * them until they are read too. Once it is over they are looked at, one can be left out, sent to another space or opened to
+ * change it ([RamblerCardSheet]), more can be said after them, and one tap adds them all: nothing is saved before. [onLeave]
+ * adds none.
  */
 @Composable
-internal fun RamblerPage(voice: PoolVoice, spoken: Spoken?, spaces: List<Space>, onAction: (PoolAction) -> Unit, onLeave: () -> Unit) {
+internal fun RamblerPage(voice: PoolVoice, spoken: Spoken?, state: PoolUiState, draft: CardDraft?, onAction: (PoolAction) -> Unit, onLeave: () -> Unit) {
+    val open = draft?.let { d -> spoken?.cards?.firstOrNull { it.id == d.id } }
+    Box(Modifier.fillMaxSize()) {
+        Box(Modifier.fillMaxSize().covered(open != null)) { Cards(voice, spoken, state.spaces, onAction, onLeave) }
+        if (open != null) RamblerCardSheet(open, draft, state, onAction)
+    }
+}
+
+@Composable
+private fun Cards(voice: PoolVoice, spoken: Spoken?, spaces: List<Space>, onAction: (PoolAction) -> Unit, onLeave: () -> Unit) {
     val cards = spoken?.cards.orEmpty()
     val listens = voice.phase == PoolVoice.Phase.Listening
     val busy = voice.on || spoken?.reading == true
@@ -81,10 +91,12 @@ internal fun RamblerPage(voice: PoolVoice, spoken: Spoken?, spaces: List<Space>,
             // what comes is seen as it comes
             LaunchedEffect(cards.size, words, busy) { if (busy) list.animateScrollToItem(if (words.isEmpty()) cards.lastIndex else cards.size, scrollOffset = TO_THE_END) }
             LazyColumn(Modifier.fillMaxWidth().weight(1f), list, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                itemsIndexed(cards, key = { _, c -> c.id }) { i, card ->
+                items(cards, key = { it.id }) { card ->
                     RamblerCard(
                         card, spaces, Modifier.animateItem(),
-                        onSpace = { onAction(PoolAction.SpokenSpacePicked(i, it)) }, onLeaveOut = { onAction(PoolAction.SpokenDropped(i)) },
+                        // one can't write and speak at once: what was said so far is read meanwhile, and more can be said after
+                        onOpen = { if (listens) voice.toggle(); onAction(PoolAction.SpokenOpened(card.id)) },
+                        onSpace = { onAction(PoolAction.SpokenSpacePicked(card.id, it)) }, onLeaveOut = { onAction(PoolAction.SpokenDropped(card.id)) },
                     )
                 }
                 if (busy && words.isNotEmpty()) item("words") { Text(words, color = Ink.Muted, fontSize = 18.sp, lineHeight = 26.sp, modifier = Modifier.animateItem().padding(horizontal = 6.dp, vertical = 4.dp)) }

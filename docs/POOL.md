@@ -48,8 +48,14 @@ le note) sulla stessa riga in basso. Viene dai punti 1, 2, 3, 6 e 7 di *Finding 
     prima (`Rambler`). In cloud ogni lettura è una richiesta con la propria chiave: una alla volta, e non più di una ogni 4
     secondi. Alla fine, se l'ultima lettura aveva già tutto, non se ne fa un'altra.
   - *Done* (o "indietro") finisce di ascoltare. Poi una × lascia fuori una task, un tocco sullo spazio lo cambia, *Say more* ne
-    dice altre e *Add N tasks* le salva, con Undo. Quello che si è lasciato fuori o spostato resta così anche se si dice altro.
-  - La × in alto torna a scrivere e non aggiunge niente; se c'erano delle task, un messaggio con Undo le riporta.
+    dice altre e *Add N tasks* le salva, con Undo.
+  - **Un tocco su una scheda la apre per modificarla** (`RamblerCardSheet`), come si scrive una task: la riga in cui si sarebbe
+    potuta scrivere, luogo e promemoria compresi (`wholeLineOf`), la descrizione, i chip e lo spazio. La tastiera esce solo
+    toccando il testo, dove c'è la parola da correggere. Comunque si chiuda, le modifiche restano. Se si sta ancora
+    ascoltando, il tocco finisce l'ascolto. Un `#progetto` o una `@persona` che stanno solo in un altro spazio ci portano la task.
+  - Quello che si è lasciato fuori, spostato o modificato resta così anche se si dice altro: di una task modificata si rifà
+    solo ciò che si è toccato (`SpokenEdit`), e il resto si corregge ancora a voce.
+  - La × in alto torna a scrivere e non aggiunge niente; se si era detto qualcosa, un messaggio con Undo lo riporta.
   - **Lo spazio lo capisce l'AI**: da come si chiamano gli spazi, dai progetti che hanno e da chi c'è (`RamblerProtocol`), anche
     se non lo si nomina. In uno spazio condiviso va solo quello che parla di ciò che si condivide o di chi c'è; nel dubbio, dove
     andrebbe una task scritta. Se si è scelto uno spazio nel riquadro prima di parlare, vanno tutte lì. Le istruzioni proprie di uno
@@ -136,7 +142,7 @@ un'altra (`savedTaskFilters`): le altre versioni le ignorano.
 
 `logic/pool/`: che cosa vuol dire una riga (`PoolLine`), che cosa c'è e dove va (`Pool`), come si divide (`PoolSection`), i
 numeri (`PoolStats`). `ui/pool/`: la lista (`PoolScreen`), la riga (`PoolLineBar`), il
-riquadro del + (`NewTaskSheet`), la voce (`Rambler`, con `RamblerPage` e `RamblerCard`), gli spazi in basso (`SpaceSwitch`), la pagina dietro le iniziali (`PoolProfilePage`), quello che la Timeline riceve dalla lista (`PoolBeside`), le
+riquadro del + (`NewTaskSheet`), la voce (`Rambler`, con `RamblerPage`, `RamblerCard` e `RamblerCardSheet`), gli spazi in basso (`SpaceSwitch`), la pagina dietro le iniziali (`PoolProfilePage`), quello che la Timeline riceve dalla lista (`PoolBeside`), le
 note a destra (`PoolNotesPage`, con le schede di `PoolNoteCard` e il suo `PoolNotesViewModel`), le icone delle pagine (`PageMarks`) e la testa delle
 altre (`PageTitle`). `ui/notes/NotePage.kt`: una nota. `ui/focus/FocusMode.kt`: Focus. `ui/App.kt` apre il pool per primo.
 

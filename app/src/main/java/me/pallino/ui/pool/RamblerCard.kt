@@ -56,12 +56,12 @@ import java.time.LocalDate
 
 /**
  * A task that was said, as it will be: its title, what was said of it, each thing in the colour it has when it is written,
- * and at the bottom where it goes. The space is what was understood, so a tap corrects it. One that is part of another is
- * under it, a step to the right, and goes where that does.
+ * and at the bottom where it goes. The space is what was understood, so a tap corrects it; a tap anywhere else opens all of it,
+ * to change. One that is part of another is under it, a step to the right, and goes where that does.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun RamblerCard(card: SpokenCard, spaces: List<Space>, modifier: Modifier = Modifier, onSpace: (SpaceId) -> Unit, onLeaveOut: () -> Unit) {
+internal fun RamblerCard(card: SpokenCard, spaces: List<Space>, modifier: Modifier = Modifier, onOpen: () -> Unit, onSpace: (SpaceId) -> Unit, onLeaveOut: () -> Unit) {
     val today = LocalToday.current
     val hours24 = DateFormat.is24HourFormat(LocalContext.current)
     val t = card.task.task
@@ -69,7 +69,7 @@ internal fun RamblerCard(card: SpokenCard, spaces: List<Space>, modifier: Modifi
     Surface(
         modifier.fillMaxWidth().padding(start = if (under) 28.dp else 0.dp), shape = RoundedCornerShape(18.dp), color = Ink.Elevated, border = BorderStroke(1.dp, Ink.Line), shadowElevation = 3.dp,
     ) {
-        Box {
+        Box(Modifier.clickable(onClickLabel = "Change", onClick = onOpen)) {
             Row(Modifier.padding(start = 14.dp, top = 14.dp)) {
                 SpaceMark(card.target.space, 24.dp, filled = false)
                 Column(Modifier.weight(1f).padding(start = 12.dp, bottom = if (under) 14.dp else 0.dp)) {

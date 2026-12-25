@@ -82,11 +82,18 @@ class ReadSpokenTasksTest {
     }
 
     @Test fun aTaskReadAgainIsTheSameWithMoreWordsOrAnotherName() = runTest {
-        val task = read("call Luca", AiMode.Off).tasks.single()
-        assertTrue(read("call Luca tomorrow at 9", AiMode.Off).tasks.single().isAgain(task))
-        assertTrue(task.copy(task = task.task.copy(title = "Phone Luca")).isAgain(task))
-        assertTrue(!read("call Lucas", AiMode.Off).tasks.single().isAgain(task))
-        assertTrue(!read("buy milk", AiMode.Off).tasks.single().isAgain(task))
-        assertTrue(!read("buy milk", AiMode.Off).tasks.single().copy(said = "").isAgain(task.copy(said = "")))
+        suspend fun heard(said: String) = read(said, AiMode.Off).tasks
+        fun SpokenTask.called(title: String) = copy(task = task.copy(title = title))
+        val task = heard("call Luca")
+        assertEquals(listOf(0), heard("call Luca tomorrow at 9").among(task))
+        assertEquals(listOf(0), task.map { it.called("Phone Luca") }.among(task))
+        assertEquals(listOf(null), heard("call Lucas").among(task))
+        assertEquals(listOf(null), heard("buy milk").among(task))
+        assertEquals(listOf(null), heard("buy milk").map { it.copy(said = "") }.among(task.map { it.copy(said = "") }))
+        // two in the same words stay two, each the one it was, whatever their order and their names
+        val (a, b) = listOf("Buy milk", "Buy eggs").map { heard("milk and eggs").single().called(it) }
+        assertEquals(listOf(1, 0), listOf(b, a).among(listOf(a, b)))
+        assertEquals(listOf(0, 1), listOf(a.called("Get milk"), b).among(listOf(a, b)))
+        assertEquals(listOf(0, 1, null), listOf(a, b, a).among(listOf(a, b)))
     }
 }

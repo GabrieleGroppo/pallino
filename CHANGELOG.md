@@ -26,6 +26,9 @@ Tests, docs, refactors and CI get no line.
   corrects the space. For this, with the AI in the cloud, the names of your spaces, projects and people go to the service you
   chose, with what you say.
 
+- A tap on a spoken task opens it, to change before you add it: its words, description, date, priority, project and all the rest.
+  What you change stays as you go on speaking.
+
 ### Changed
 
 - Rambler opens from the +: its sheet has the button for it until something is written. The line at the bottom is longer, up

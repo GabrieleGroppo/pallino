@@ -701,6 +701,80 @@ class PoolScreenTest {
         assertEquals(s.club.id, s.task("Pay the gas bill").space)
     }
 
+    private val spokenTask get() = rule.onNodeWithContentDescription("The spoken task")
+
+    @Test fun aCardIsATapToChange() {
+        hears()
+        val s = PoolSample(ai = knowing)
+        show(s)
+        rule.onNodeWithContentDescription("New task").performClick()
+        speak.performClick()
+        heard(speech.joinToString(" "))
+        until { model.spoken.value?.cards?.size == 4 }
+        // while one speaks: it is over, to write
+        rule.onNodeWithText("Ask the restaurant for the menu").performClick()
+        heard(speech.joinToString(" "), last = true)
+        until { model.spoken.value?.reading == false }
+        rule.waitForIdle()
+        spokenTask.assertIsDisplayed().assertIsNotFocused()
+        assertEquals("Ask the restaurant for the menu #Charity-dinner @Marta", model.draft.card!!.line.text)
+        // what is under it isn't there to be tapped, or read aloud
+        rule.onAllNodesWithText("Go to the gym").assertCountEquals(0)
+        shot("52-change")
+        // one word of it, with what it can have on the chips
+        spokenTask.performTextReplacement("Ask the bistro for the menu #Charity-dinner @Marta")
+        rule.onNodeWithContentDescription("Date: none").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("Tomorrow").performClick()
+        rule.onNodeWithContentDescription("Its description").performTextReplacement("Something with no meat")
+        rule.waitForIdle()
+        shot("53-changed")
+        rule.onNodeWithContentDescription("Done").performClick()
+        rule.waitForIdle()
+        noNode("The spoken task")
+        rule.onNodeWithText("Ask the bistro for the menu").assertIsDisplayed()
+        rule.onNodeWithText("Something with no meat").assertIsDisplayed()
+        shot("54-cards-changed")
+        // Back keeps it too, and only closes it
+        rule.onNodeWithText("Pay the gas bill").performClick()
+        rule.waitForIdle()
+        // the projects are those of its space, or none
+        rule.onNodeWithContentDescription("Project: #house").performClick()
+        rule.waitForIdle()
+        rule.onAllNodes(isSelectable()).assertCountEquals(3)
+        rule.onNodeWithText("#books").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithContentDescription("Goes in Personal").performClick()
+        rule.waitForIdle()
+        rule.onNode(hasText("University") and isSelectable()).performClick()
+        rule.waitForIdle()
+        rule.onNodeWithContentDescription("Goes in University").assertIsDisplayed()
+        spokenTask.performTextReplacement("Pay the gas by friday")
+        back()
+        rule.waitForIdle()
+        noNode("The spoken task")
+        rule.onNodeWithText("Add 4 tasks").performClick()
+        until { s.tasks.tasks.value.any { it.title == "Go to the gym" } }
+        assertEquals(listOf(s.club.id, s.dinner.id, "Marta", s.today.plusDays(1), "Something with no meat"), s.task("Ask the bistro for the menu").run { listOf(space, projectId, who, day, desc) })
+        assertEquals(listOf(s.uni.id, null, s.today.plusDays(2)), s.task("Pay the gas").run { listOf(space, projectId, deadline) })
+    }
+
+    @Test @Config(sdk = [35], qualifiers = "w640dp-h360dp-land-420dpi") fun aLongTaskIsChangedWhereThereIsLittleRoomToo() {
+        show(PoolSample(ai = object : AiProvider {
+            override suspend fun extractTasks(engine: AiEngine, request: TaskExtractionRequest) = AiExtraction.Success(listOf(AiTask("Prepare all there is to say to the advisor about the third chapter ".repeat(2).trim(), description = "The figures are to be made again, and the tables go in the appendix. ".repeat(6).trim(), evidence = "prepare", space = 1)))
+        }), fontScale = 1.5f)
+        model.onAction(PoolAction.Said("prepare"))
+        until { model.spoken.value?.reading == false }
+        rule.waitForIdle()
+        rule.onNodeWithText("Prepare all", substring = true).performClick()
+        rule.waitForIdle()
+        shot("55-change-little-room")
+        rule.onNodeWithContentDescription("Date: none").assertIsDisplayed()
+        rule.onNodeWithContentDescription("Done").assertIsDisplayed().performClick()
+        rule.waitForIdle()
+        noNode("The spoken task")
+    }
+
     @Test fun theCardsStandOutInTheDarkToo() {
         hears()
         Appearance.theme = ThemeMode.Dark
@@ -712,6 +786,9 @@ class PoolScreenTest {
             until { model.spoken.value?.cards?.size == 4 }
             shot("46-cards-dark")
             rule.onNodeWithText("Go to the gym").assertIsDisplayed()
+            rule.onNodeWithText("Send chapter 3 to the advisor").performClick()
+            rule.waitForIdle()
+            shot("52-change-dark")
         } finally { Appearance.theme = ThemeMode.System }
     }
 
