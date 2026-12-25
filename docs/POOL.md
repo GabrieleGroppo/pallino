@@ -60,6 +60,9 @@ le note) sulla stessa riga in basso. Viene dai punti 1, 2, 3, 6 e 7 di *Finding 
     se non lo si nomina. In uno spazio condiviso va solo quello che parla di ciò che si condivide o di chi c'è; nel dubbio, dove
     andrebbe una task scritta. Se si è scelto uno spazio nel riquadro prima di parlare, vanno tutte lì. Le istruzioni proprie di uno
     spazio, o di un progetto, non ci sono ancora.
+  - **Due progetti con lo stesso nome in due spazi** li distingue lo spazio: quello capito, poi quello della persona, poi quello
+    che si sta guardando. Se non lo dice niente, la task va in quello che vede solo l'utente, e lo spazio sulla scheda la
+    porta nell'altro, sempre nel progetto con quel nome.
   - Le trova l'AI scelta nel Profilo (`ReadSpokenTasks`); spenta, o se non risponde, ci pensano le regole: una task per frase o dopo
     un "poi", nello spazio che dicono "#" e "@", e la pagina lo dice. Quello che l'AI aveva già capito resta. Con l'AI in cloud
     vanno a quel servizio, con la propria chiave, le parole dette e i nomi di spazi, progetti e persone; il riconoscimento

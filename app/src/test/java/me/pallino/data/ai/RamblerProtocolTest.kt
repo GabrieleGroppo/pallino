@@ -67,6 +67,18 @@ class RamblerProtocolTest {
         assertEquals(2, read("Marco prenota la sala", "space" to "s3", "assignee" to "Marco Bianchi").space)
     }
 
+    @Test fun aProjectOfTwoSpacesLeavesTheSpaceUnderstoodAsItIs() {
+        val eventi = listOf(casa, uni.copy(projects = uni.projects + "Eventi"), band.copy(projects = listOf("eventi")))
+        fun read(vararg fields: Pair<String, Any>) =
+            RamblerProtocol.parse(answer(task("Marco manda gli inviti", "project" to "Eventi", *fields)), said("Marco manda gli inviti").copy(spaces = eventi)).single().let { it.space to it.project }
+        assertEquals(1 to "Eventi", read("space" to "s2"))
+        assertEquals(2 to "Eventi", read("space" to "s3"))
+        assertEquals(null to "Eventi", read())
+        // Casa has none, and Marco is only in the band
+        assertEquals(null to "Eventi", read("space" to "s1"))
+        assertEquals(null to "Eventi", read("space" to "s2", "assignee" to "Marco Bianchi"))
+    }
+
     @Test fun aQuoteThatIsntOneDoesntLoseTheOthers() {
         val tasks = RamblerProtocol.parse(answer(task("comprare latte"), task("invented")), said("comprare il pane e comprare latte"))
         assertEquals(listOf("comprare latte", ""), tasks.map { it.evidence })

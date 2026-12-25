@@ -1,5 +1,8 @@
 package me.pallino.ui.pool
 
+import me.pallino.logic.pool.PoolPlace
+import me.pallino.data.ProjectId
+import me.pallino.data.Project
 import me.pallino.ui.theme.Appearance
 import me.pallino.data.ThemeMode
 import androidx.compose.foundation.Canvas
@@ -699,6 +702,29 @@ class PoolScreenTest {
         rule.onNodeWithText("Add 4 tasks").performClick()
         until { s.tasks.tasks.value.any { it.title == "Pay the gas bill" } }
         assertEquals(s.club.id, s.task("Pay the gas bill").space)
+    }
+
+    @Test fun twoProjectsOfOneNameAreToldApartByTheirSpace() {
+        val s = PoolSample(ai = object : AiProvider {
+            override suspend fun extractTasks(engine: AiEngine, request: TaskExtractionRequest) = AiExtraction.Success(listOf(
+                AiTask("Book the aula magna", evidence = "book the aula magna", space = 1, project = "Events"), AiTask("Call the sponsors", evidence = "call the sponsors", space = 2, project = "Events"),
+            ))
+        })
+        s.projects.projects.value += listOf(Project(ProjectId("uni-events"), s.uni.id, "Events"), Project(ProjectId("club-events"), s.club.id, "Events"))
+        show(s)
+        model.onAction(PoolAction.Said("book the aula magna and call the sponsors"))
+        until { model.spoken.value?.reading == false }
+        rule.waitForIdle()
+        rule.onAllNodesWithText("#Events").assertCountEquals(2)
+        rule.onNodeWithContentDescription("Goes in University").assertIsDisplayed()
+        rule.onNodeWithContentDescription("Goes in Rotaract").assertIsDisplayed()
+        shot("56-one-name")
+        rule.onNodeWithText("Add 2 tasks").performClick()
+        until { s.tasks.tasks.value.any { it.title == "Call the sponsors" } }
+        assertEquals(listOf("uni-events", "club-events"), listOf("Book the aula magna", "Call the sponsors").map { s.task(it).projectId?.value })
+        model.onAction(PoolAction.Went(PoolPlace(tag = "events")))
+        rule.waitForIdle()
+        shot("57-one-name-list")
     }
 
     private val spokenTask get() = rule.onNodeWithContentDescription("The spoken task")

@@ -522,6 +522,52 @@ class PoolViewModelTest {
         assertEquals(s.thesis.id, s.task("Write the notes").projectId)
     }
 
+    /** University and Rotaract both have a project called "Events". */
+    private fun twoOfOneName(ai: AiProvider?) = PoolSample(ai = ai).apply {
+        projects.projects.value += listOf(Project(ProjectId("uni-events"), uni.id, "Events"), Project(ProjectId("club-events"), club.id, "Events"))
+    }
+
+    @Test fun ofTwoProjectsOfOneNameItIsTheOneOfTheSpace() = runTest {
+        fun event(title: String, space: Int?, who: String? = null) = AiTask(title, evidence = title, space = space, project = "Events", assignee = who)
+        val s = twoOfOneName(FakeAi { found(event("Book the aula magna", 1), event("Call the sponsors", 2), event("Print the badges", null), event("Order the flowers", null, "Marta")) })
+        open(s)
+        on(PoolAction.Said("book the aula magna call the sponsors print the badges and Marta orders the flowers"))
+        wait(600)
+        fun spaces() = model.spoken.value!!.cards.map { c -> assertEquals("Events" to false, c.target.name to c.target.fresh); c.target.space }
+        // with no space understood it goes where only the user sees it, unless who it is for says more
+        assertEquals(listOf(s.uni, s.club, s.uni, s.club), spaces())
+        // a tap moves it to the other one, still in the project of that name
+        on(PoolAction.SpokenSpacePicked(card(2), s.club.id))
+        assertEquals(listOf(s.uni, s.club, s.club, s.club), spaces())
+        // and so does who it is for; the words alone move nothing
+        changes(0) { "$it @Marta" }
+        changes(1) { it.replace("sponsors", "sponsor") }
+        assertEquals(listOf(s.club, s.club, s.club, s.club), spaces())
+        on(PoolAction.SpokenSpacePicked(card(1), s.uni.id))
+        on(PoolAction.SpokenAdded)
+        assertEquals(listOf("club-events", "uni-events", "club-events", "club-events"), listOf("Book the aula magna", "Call the sponsor", "Print the badges", "Order the flowers").map { s.task(it).projectId?.value })
+        assertEquals("none was made", 2, s.projects.projects.value.count { it.name == "Events" })
+    }
+
+    @Test fun ofTwoProjectsOfOneNameItIsTheOneLookedAt() = runTest {
+        val s = twoOfOneName(FakeAi { found(AiTask("Print the badges", evidence = "print the badges", project = "Events")) })
+        open(s)
+        on(PoolAction.Went(PoolPlace(s.club.id)))
+        on(PoolAction.Said("print the badges"))
+        wait(600)
+        assertEquals(PoolTarget(s.club, "Events"), model.spoken.value!!.cards.single().target)
+        // in a space with none of that name it is in no project, and none is made
+        on(PoolAction.SpokenSpacePicked(card(0), s.home.id))
+        assertEquals(PoolTarget(s.home), model.spoken.value!!.cards.single().target)
+    }
+
+    @Test fun withoutTheAiAProjectOfTwoSpacesGoesWhereOnlyTheUserSeesIt() = runTest {
+        val s = twoOfOneName(null)
+        open(s)
+        on(PoolAction.Said("print the badges project events, then call the sponsors project events assign to Marta"))
+        assertEquals(listOf(PoolTarget(s.uni, "Events"), PoolTarget(s.club, "Events")), model.spoken.value!!.cards.map { it.target })
+    }
+
     @Test fun whatIsDoneToOneOfTwoSaidInTheSameWordsIsNotDoneToTheOther() = runTest {
         val s = PoolSample(ai = FakeAi { found(AiTask("Buy milk", evidence = "milk and eggs"), AiTask("Buy eggs", evidence = "milk and eggs"), AiTask("Buy bread", evidence = "milk and eggs")) })
         open(s)
