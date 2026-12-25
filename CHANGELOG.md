@@ -18,6 +18,8 @@ Tests, docs, refactors and CI get no line.
 
 ## [Unreleased]
 
+## [0.32.0] - 2026-12-25
+
 ### Breaking
 
 - The AI on the phone is gone, with its models (Gemma and Qwen): it was slow, and took most of the app's size, now about 5
@@ -39,6 +41,8 @@ Tests, docs, refactors and CI get no line.
 - Notes are cards in two columns, each with the start of its text, its project and the day it was written. The page is
   called Notes, and the projects over it have the colour of their space. Your picture is over the tasks only.
 - A note is in one project, as a task is. One that was in more stays in the first.
+- The database goes from version 17 to 18 (the text a note waiting to be sent was changed from), migrated automatically as
+  the app starts. The backup format is unchanged.
 
 ### Fixed
 
