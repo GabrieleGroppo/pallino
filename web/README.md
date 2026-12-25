@@ -64,7 +64,7 @@ docker run --rm -v pallino-web-build:/web pallino-web
 
 L'aggiornamento nel volume è atomico (file scritti con nome temporaneo nascosto e rinominati, con `index.html` per ultimo), quindi `pallino-cloud` serve subito la nuova versione senza riavvii; gli asset immutabili (`_app/immutable`) delle build precedenti restano 30 giorni per le schede già aperte.
 
-A ogni push su `dev` che tocca il web o il core, la CI ([web.yml](../.github/workflows/web.yml)) verifica build e test e pubblica l'immagine su GHCR come `ghcr.io/gabrielegroppo/pallino-web:sha-<commit>` e `:dev`. In produzione va solo quella nominata da `pallino-cloud`.
+A ogni push su `dev` che tocca il web o il core, la CI ([web.yml](../.github/workflows/web.yml)) verifica build e test e pubblica l'immagine su GHCR come `ghcr.io/gabrielegroppo/pallino/web:sha-<commit>` e `:dev`. In produzione va solo quella nominata da `pallino-cloud`.
 
 ## Struttura
 

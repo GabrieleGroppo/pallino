@@ -141,8 +141,8 @@ jobs:
 
   # The image pallino-cloud serves the app from (Dockerfile, README «Immagine»), once the checks and the end-to-end
   # tests have passed: built and put twice into a volume on every run, as the server's stack does, and published
-  # from dev as ghcr.io/<owner>/pallino-web:sha-<commit> (and :dev). The package is the one pallino-web's own repository
-  # published until December 2026: this repository needs write access to it (Package settings, Manage Actions access).
+  # from dev as ghcr.io/<owner>/pallino/web:sha-<commit> (and :dev): a package of this repository, which its own token can
+  # write. The images until December 2026 are in the package pallino-web, of the repository with that name.
   image:
     needs: web
     runs-on: ubuntu-latest
@@ -162,7 +162,7 @@ jobs:
 
       - name: Build the image
         run: |
-          echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/pallino-web" >> "$GITHUB_ENV"
+          echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}/web" >> "$GITHUB_ENV"
           echo "TAG=sha-${GITHUB_SHA::7}" >> "$GITHUB_ENV"
           docker build --build-context core=../core/build/web --build-arg REVISION="${GITHUB_SHA::7}" \
             --label org.opencontainers.image.source="https://github.com/$GITHUB_REPOSITORY" \
