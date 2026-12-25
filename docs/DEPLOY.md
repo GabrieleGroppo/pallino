@@ -34,7 +34,7 @@ nessun segreto della macchina.
 | `.doco-cd.yml` | letto da doco-cd su `main` | Il deploy: nome del progetto, `deploy/` come cartella, il file d'ambiente della macchina, il timeout |
 | `deploy/compose.yaml` | eseguito da doco-cd | Lo stack della release: `migrate` e l'API con l'immagine della versione, sul database di Neon, e `web` con l'immagine di Pallino Web nominata in `x-web-image`. Non compila niente |
 | `doco-cd/compose.yaml` | nel repository infra | doco-cd stesso: la voce di pallino-cloud nel `POLL_CONFIG`, il token, il login a ghcr.io, il file d'ambiente |
-| `deploy/pallino.env.example` | `/etc/pallino/pallino.env` sulla macchina | I valori fuori da git: le due stringhe di Neon, `PUBLIC_URL`, `REGISTRATION_MODE`, FCM |
+| `deploy/pallino.env.example` | `/etc/pallino/pallino.env` sulla macchina | I valori fuori da git: le due stringhe di Neon, `PUBLIC_URL`, `REGISTRATION_MODE`, FCM, email |
 | `.github/release-db.compose.yaml` | solo in CI | Un PostgreSQL per provare `deploy/compose.yaml` senza Neon. doco-cd non lo legge |
 
 Il progetto Compose si chiama `pallino-cloud-release`, diverso da quello di `compose.yaml` (`pallino-cloud`): sulla
@@ -61,7 +61,8 @@ già sulla macchina, avviato una volta con il `bootstrap.sh` del repository infr
    pannello di Neon, «Connect», sul database della release: `DATABASE_URL` con *Connection pooling* acceso (l'host
    ha `-pooler`), `DIRECT_DATABASE_URL` con il pooling spento. La seconda serve alle migrazioni e a
    `LISTEN/NOTIFY`, che il pooler non fa passare: senza, i telefoni non ricevono gli avvisi delle modifiche. Per FCM
-   metti il JSON in `/etc/pallino/secrets` e imposta `FCM_CREDENTIALS_FILE=/run/secrets/<nome>.json`.
+   metti il JSON in `/etc/pallino/secrets` e imposta `FCM_CREDENTIALS_FILE=/run/secrets/<nome>.json`. Per le email
+   vedi «Email».
 
    Il database della release non è quello del server di sviluppo: `dev` riceve le migrazioni prima di una release,
    gli account di prova finirebbero fra quelli veri, e le immagini delle note di un server non sono sul disco
@@ -130,6 +131,56 @@ L'API serve Pallino Web dalla propria origine (`WEB_DIR`, README «App web»): o
   e doco-cd lo riprova a ogni controllo, con la versione prima ancora accesa.
 - **HTTPS.** Fuori da `localhost` un browser dà all'app la sua memoria e il service worker solo su HTTPS: senza, l'app
   si apre ma dice che non può tenere i dati. Serve il reverse proxy di «Che cosa resta fuori», come per i telefoni.
+
+## Email
+
+Il server manda un solo tipo di messaggio, il link di chi ha dimenticato la password (API.md, «Password dimenticata»), da
+un indirizzo a cui non si risponde. Lo consegna via SMTP a un servizio di invio: le variabili `SMTP_…` e `MAIL_FROM` di
+`/etc/pallino/pallino.env`. Senza `SMTP_HOST` non manda nulla, e le app non offrono il recupero.
+
+Mandarlo direttamente dalla macchina, senza un servizio, non conviene: gli indirizzi domestici e di molti hosting hanno
+la porta 25 chiusa o sono in lista nera, e Gmail o Outlook scartano i messaggi.
+
+**Con Cloudflare** ([Email Service](https://developers.cloudflare.com/email-service/)), se il dominio è già lì:
+
+1. Nel pannello attiva *Email Sending* per il dominio. Cloudflare aggiunge da sé i record DNS per SPF, DKIM e rimbalzi, sul
+   sottodominio `cf-bounce` ([Domains](https://developers.cloudflare.com/email-service/configuration/domains/)).
+2. Crea un token API dell'account con il solo permesso `Email Sending: Edit`
+   ([SMTP](https://developers.cloudflare.com/email-service/api/send-emails/smtp/)).
+3. In `/etc/pallino/pallino.env`:
+
+   ```bash
+   SMTP_HOST=smtp.mx.cloudflare.net
+   SMTP_PORT=465                      # solo TLS dal primo byte: il server lo sceglie da sé su questa porta
+   SMTP_USERNAME=api_token            # proprio questa parola
+   SMTP_PASSWORD=<il token>
+   MAIL_FROM="Pallino <no-reply@example.com>"   # un indirizzo del dominio attivato
+   ```
+
+Che cosa sapere prima (documentazione letta il 25 dicembre 2026):
+
+- Serve il piano **Workers Paid**: con quello gratuito si scrive solo a indirizzi verificati nell'account, non a chi usa
+  Pallino. Costa almeno 5 $ al mese ([Workers](https://developers.cloudflare.com/workers/platform/pricing/)) e comprende
+  3.000 messaggi al mese ([Pricing](https://developers.cloudflare.com/email-service/platform/pricing/)).
+- Il servizio è in **beta**, e un account nuovo ha un limite al giorno prudente, di cui non è scritto il valore
+  ([Limits](https://developers.cloudflare.com/email-service/platform/limits/)).
+- Se il dominio non ha un record DMARC, Cloudflare ne aggiunge uno con `p=reject`. Se dallo stesso dominio scrive anche
+  altro (la posta personale, una newsletter), controlla prima che abbia SPF o DKIM a posto: altrimenti i suoi messaggi
+  verranno rifiutati. Un DMARC che c'è già non viene toccato.
+- Il proxy o il tunnel di Cloudflare davanti al server non c'entra: riguarda le richieste che arrivano, mentre la mail
+  esce dalla macchina verso `smtp.mx.cloudflare.net:465`, che il firewall deve lasciar passare.
+
+**Con un altro servizio** (Mailgun, Resend, Brevo, o la casella del dominio) cambiano solo host, porta e credenziali,
+quelle che il suo pannello chiama SMTP. `SMTP_SECURITY` si imposta solo se la porta non dice già tutto: `starttls` è il
+default, `tls` quello di 465 e 2465.
+
+Le variabili nuove valgono dal deploy successivo, quando doco-cd rilegge il file. Per provare: «Forgot password?» nell'app
+con il proprio account. Se non arriva niente, il log dell'API dice a che passo il server SMTP ha rifiutato
+(`password reset not sent`), senza indirizzi né link; se il log tace, il messaggio è stato accettato, e la risposta sta nel
+pannello del servizio o nello spam.
+
+Il link apre `/reset` dell'app web: `x-web-image` deve nominare un'immagine che ha quella pagina («App web»), o si apre
+l'app senza poter scegliere la password. **Le due cose vanno nella stessa release.**
 
 ## Seguire un deploy
 

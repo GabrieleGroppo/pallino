@@ -41,6 +41,13 @@ services:
       REGISTRATION_MODE: ${REGISTRATION_MODE:?Set REGISTRATION_MODE (open or disabled) in /etc/pallino/pallino.env}
       PUBLIC_URL: ${PUBLIC_URL:?Set PUBLIC_URL in /etc/pallino/pallino.env}
       FCM_CREDENTIALS_FILE: ${FCM_CREDENTIALS_FILE:-}
+      # Email (docs/DEPLOY.md, «Email»): empty, the server sends none and a forgotten password can't be recovered.
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_SECURITY: ${SMTP_SECURITY:-}
+      MAIL_FROM: ${MAIL_FROM:-}
       BLOB_DIR: ${BLOB_DIR-/var/lib/pallino/blobs}
       DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL in /etc/pallino/pallino.env}
       # LISTEN/NOTIFY, which a pooler in transaction mode doesn't carry; empty, the API uses DATABASE_URL

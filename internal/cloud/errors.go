@@ -15,7 +15,7 @@ var (
 	ErrConflict = errors.New("conflict")
 	ErrInvalid  = errors.New("invalid_input")
 
-	// ErrGone: an invitation that expired, was used or was revoked.
+	// ErrGone: an invitation that expired, was used or was revoked; a link for a new password that no longer works.
 	ErrGone = errors.New("gone")
 	// ErrAlreadyMember: accepting an invitation to a space the account is already in. The invitation stays usable.
 	ErrAlreadyMember = errors.New("already_member")

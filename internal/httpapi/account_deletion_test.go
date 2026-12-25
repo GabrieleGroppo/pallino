@@ -47,6 +47,11 @@ func TestDeleteAccount(t *testing.T) {
 	// A key with a grant on its own space and one on another account's space.
 	key := f.key(tokens.AccessToken, grant(work.ID, "note:read"), grant(theirs.ID, "task:read"))
 
+	// A link for a new password, not used yet.
+	if _, err := f.store.CreatePasswordReset(context.Background(), "owner", make([]byte, 32)); err != nil {
+		t.Fatal(err)
+	}
+
 	// The password is asked again; a wrong one changes nothing.
 	refused := parse[map[string]map[string]string](t, f.call("POST", "/v1/users/me/delete", map[string]string{"password": "not the password at all"}, tokens.AccessToken, 401))
 	if refused["error"]["code"] != "invalid_credentials" {
@@ -65,6 +70,10 @@ func TestDeleteAccount(t *testing.T) {
 	var keys int
 	if err := f.store.DB.QueryRow(`SELECT (SELECT count(*) FROM api_keys WHERE user_id=$1)+(SELECT count(*) FROM api_key_grants WHERE key_id=$2)`, owner.ID, key.ID).Scan(&keys); err != nil || keys != 0 {
 		t.Fatalf("keys left: %d %v", keys, err)
+	}
+	var links int
+	if err := f.store.DB.QueryRow(`SELECT count(*) FROM password_resets`).Scan(&links); err != nil || links != 0 {
+		t.Fatalf("links for a new password left: %d %v", links, err)
 	}
 	var users, spaces, memberships, tombstones, sessions, invitations, notes, tasks, blobs int
 	if err := f.store.DB.QueryRow(`SELECT (SELECT count(*) FROM users WHERE id=$1),(SELECT count(*) FROM spaces WHERE owner_id=$1),

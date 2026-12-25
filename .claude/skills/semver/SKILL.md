@@ -28,7 +28,7 @@ these four, and only breaking one of them is a breaking change:
    it, alone and in shared spaces. `/v1/capabilities` is how the two sides agree: `sync.protocol`, `kinds`,
    `sharing`, `versions`, `blobs` and the `limits`. What earlier phones send is still accepted.
 4. **Whoever runs it.** An update needs no change to the deploy: the environment variables (`DATABASE_URL`,
-   `DIRECT_DATABASE_URL`, `HTTP_ADDR`, `REGISTRATION_MODE`, `PUBLIC_URL`, `BLOB_DIR`, `FCM_CREDENTIALS_FILE`), the
+   `DIRECT_DATABASE_URL`, `HTTP_ADDR`, `REGISTRATION_MODE`, `PUBLIC_URL`, `BLOB_DIR`, `FCM_CREDENTIALS_FILE`, `SMTP_*`, `MAIL_FROM`), the
    commands (`api`, `migrate`, `migrate rotate-epochs`, `create-user`) and the services and volumes of the Compose
    files (`compose.yaml`, and `deploy/compose.yaml` with `/etc/pallino/pallino.env` on the host) keep their
    meaning, and nothing new is required.
