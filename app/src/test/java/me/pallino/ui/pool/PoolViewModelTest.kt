@@ -1,5 +1,14 @@
 package me.pallino.ui.pool
 
+import me.pallino.data.ai.AiEngine
+import me.pallino.data.ai.AiExtraction
+import me.pallino.data.ai.AiProvider
+import me.pallino.data.ai.AiTask
+import me.pallino.data.ai.TaskExtractionRequest
+import me.pallino.logic.pool.PoolTarget
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.test.advanceTimeBy
+import java.time.LocalDate
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.lifecycle.ViewModelStore
 import me.pallino.data.projects.MAX_PROJECTS
@@ -346,7 +355,7 @@ class PoolViewModelTest {
         val s = PoolSample()
         open(s)
         on(PoolAction.Said("Water the plants tomorrow, then call Anna, then write the notes project thesis"))
-        assertEquals(3, model.spoken.value!!.tasks.size)
+        assertEquals(listOf(s.home, s.home, s.uni), model.spoken.value!!.cards.map { it.target.space })
         assertEquals(0, s.tasks.tasks.value.count { it.title == "Call Anna" })
         on(PoolAction.SpokenDropped(1))
         // more is said: what was left out stays out
@@ -357,5 +366,167 @@ class PoolViewModelTest {
         assertEquals(s.thesis.id, s.task("Write the notes").projectId)
         assertEquals(listOf(s.club.id, "Marta"), s.task("Buy balloons").let { listOf(it.space, it.who) })
         assertEquals(0, s.tasks.tasks.value.count { it.title == "Call Anna" })
+        undo()
+        assertEquals(0, s.tasks.tasks.value.count { it.title in listOf("Water the plants", "Write the notes", "Buy balloons") })
+    }
+
+    /** An AI that answers with what [answers] says of the words, and remembers what it was [asked]. */
+    private class FakeAi(var answers: (TaskExtractionRequest) -> AiExtraction) : AiProvider {
+        val asked = mutableListOf<TaskExtractionRequest>()
+        override suspend fun extractTasks(engine: AiEngine, request: TaskExtractionRequest): AiExtraction { asked += request; delay(500); return answers(request) }
+    }
+
+    private fun TestScope.wait(ms: Long) { advanceTimeBy(ms); settle() }
+    private fun found(vararg tasks: AiTask) = AiExtraction.Success(tasks.toList())
+
+    @Test fun theTasksComeWhileOneSpeaksEachInTheSpaceTheAiUnderstood() = runTest {
+        val ai = FakeAi { r ->
+            val exam = AiTask("Study for the exam", evidence = "study for the exam", space = 1)
+            when {
+                "gym" in r.text -> found(exam.copy(day = LocalDate.of(2026, 12, 28), evidence = "study for the exam no wait on Monday"), AiTask("Go to the gym", evidence = "go to the gym"))
+                else -> found(exam)
+            }
+        }
+        val s = PoolSample(ai = ai)
+        open(s)
+        on(PoolAction.Hearing("study for"))
+        on(PoolAction.Hearing("study for the exam"))
+        assertEquals("nothing is asked of who is speaking", 0, ai.asked.size)
+        assertEquals("study for the exam", model.spoken.value!!.unread)
+        wait(1000)
+        assertEquals(listOf("Personal", "University", "Rotaract"), ai.asked.single().spaces!!.map { it.name })
+        assertTrue(model.spoken.value!!.reading)
+        wait(600)
+        val first = model.spoken.value!!
+        assertEquals("" to false, first.unread to first.reading)
+        assertEquals(s.uni, first.cards.single().target.space)
+        // it is read again from the start: what is said after can change it, and it is still the same card
+        on(PoolAction.Hearing("study for the exam no wait on Monday and go to the gym"))
+        assertEquals("no wait on Monday and go to the gym", model.spoken.value!!.unread)
+        wait(1000)
+        assertEquals("not so soon after the last time", 1, ai.asked.size)
+        wait(4000)
+        val then = model.spoken.value!!
+        assertEquals(listOf("Study for the exam", "Go to the gym"), then.cards.map { it.task.task.title })
+        assertEquals(LocalDate.of(2026, 12, 28), then.cards[0].task.task.day)
+        assertEquals(first.cards[0].id, then.cards[0].id)
+        assertEquals(s.home, then.cards[1].target.space)
+        // it is over, and all of it was read: it isn't asked again
+        on(PoolAction.Said("study for the exam no wait on Monday and go to the gym"))
+        assertFalse(model.spoken.value!!.reading)
+        assertEquals(2, ai.asked.size)
+        on(PoolAction.SpokenAdded)
+        assertEquals(s.uni.id, s.task("Study for the exam").space)
+    }
+
+    @Test fun aSpacePickedOnACardIsKeptAsMoreIsSaid() = runTest {
+        val ai = FakeAi { r -> found(*listOfNotNull(
+            AiTask("Send the budget", evidence = "send the budget", space = 1, project = "Thesis"),
+            AiTask("Call Marta", evidence = "call Marta", space = 2).takeIf { "Marta" in r.text }, AiTask("Buy milk", evidence = "buy milk").takeIf { "milk" in r.text },
+        ).toTypedArray()) }
+        val s = PoolSample(ai = ai)
+        open(s)
+        on(PoolAction.Said("send the budget and buy milk"))
+        wait(600)
+        assertEquals(PoolTarget(s.uni, "Thesis"), model.spoken.value!!.cards[0].target)
+        on(PoolAction.SpokenSpacePicked(0, s.club.id))
+        // the project is of the other space: it isn't made again here
+        assertEquals(PoolTarget(s.club), model.spoken.value!!.cards[0].target)
+        on(PoolAction.SpokenDropped(1))
+        on(PoolAction.Said("and call Marta"))
+        wait(600)
+        assertEquals("send the budget and buy milk. and call Marta", ai.asked.last().text)
+        assertEquals(listOf("Send the budget", "Call Marta"), model.spoken.value!!.cards.map { it.task.task.title })
+        assertEquals(PoolTarget(s.club), model.spoken.value!!.cards[0].target)
+        on(PoolAction.SpokenAdded)
+        assertEquals(listOf(s.club.id, null), s.task("Send the budget").let { listOf(it.space, it.projectId) })
+        assertEquals(1, s.projects.projects.value.count { it.name == "Thesis" })
+    }
+
+    @Test fun whatTheAiUnderstoodStaysWhenItCanNoLongerBeReached() = runTest {
+        val ai = FakeAi { found(AiTask("Study for the exam", evidence = "study for the exam", space = 1)) }
+        val s = PoolSample(ai = ai)
+        open(s)
+        on(PoolAction.Hearing("study for the exam"))
+        wait(1600)
+        ai.answers = { AiExtraction.Offline }
+        on(PoolAction.Said("study for the exam, then buy milk tomorrow"))
+        wait(600)
+        val spoken = model.spoken.value!!
+        assertEquals(AiExtraction.Offline, spoken.problem)
+        assertEquals(listOf("Study for the exam" to s.uni, "Buy milk" to s.home), spoken.cards.map { it.task.task.title to it.target.space })
+        assertEquals(s.today.plusDays(1), spoken.cards[1].task.task.day)
+    }
+
+    @Test fun anAnswerThatIsntOneIsAskedForAgainAndNoConnectionOnlyAtTheEnd() = runTest {
+        var problem: AiExtraction? = AiExtraction.InvalidResponse
+        val ai = FakeAi { problem ?: found(AiTask("Study for the exam", evidence = "study for the exam", space = 1)) }
+        val s = PoolSample(ai = ai)
+        open(s)
+        on(PoolAction.Hearing("study for the exam"))
+        wait(1600)
+        // the rules read it meanwhile
+        assertEquals(s.home, model.spoken.value!!.cards.single().target.space)
+        problem = AiExtraction.Offline
+        on(PoolAction.Hearing("study for the exam in"))
+        wait(5000)
+        assertEquals(2, ai.asked.size)
+        on(PoolAction.Hearing("study for the exam in January"))
+        wait(9000)
+        assertEquals(2, ai.asked.size)
+        problem = null
+        on(PoolAction.Said("study for the exam in January"))
+        wait(600)
+        assertEquals(3, ai.asked.size)
+        assertEquals(s.uni, model.spoken.value!!.cards.single().target.space)
+        assertTrue(model.spoken.value!!.run { byAi && problem == null })
+    }
+
+    @Test fun theSpacePickedBeforeSpeakingIsTheOnlyOne() = runTest {
+        val ai = FakeAi { found(AiTask("Study for the exam", evidence = "study for the exam")) }
+        val s = PoolSample(ai = ai)
+        open(s)
+        on(PoolAction.LineSpacePicked(s.club.id))
+        on(PoolAction.Said("study for the exam"))
+        wait(600)
+        assertEquals(listOf("Rotaract"), ai.asked.single().spaces!!.map { it.name })
+        on(PoolAction.SpokenAdded)
+        assertEquals(s.club.id, s.task("Study for the exam").space)
+        assertEquals(null, state.picked)
+    }
+
+    @Test fun leavingWhatWasSaidCanBeTakenBack() = runTest {
+        val s = PoolSample()
+        open(s)
+        on(PoolAction.Said("Water the plants, then call Anna, then buy milk"))
+        on(PoolAction.SpokenDropped(0))
+        on(PoolAction.SpokenSpacePicked(0, s.uni.id))
+        val before = model.spoken.value
+        on(PoolAction.SpokenClosed)
+        assertEquals(null, model.spoken.value)
+        assertEquals("The 2 tasks weren’t added", messages.current.value?.text)
+        undo()
+        assertEquals(before, model.spoken.value)
+        // it goes on as if it had never been left
+        on(PoolAction.Said("book the hotel"))
+        assertEquals(listOf("Call Anna" to s.uni, "Buy milk" to s.home, "Book the hotel" to s.home), model.spoken.value!!.cards.map { it.task.task.title to it.target.space })
+        on(PoolAction.SpokenAdded)
+        // left before it was read, it is not lost either
+        on(PoolAction.Hearing("call the bank"))
+        on(PoolAction.SpokenClosed)
+        assertEquals("What you said wasn’t added", messages.current.value?.text)
+        undo()
+        assertEquals(listOf("Call the bank"), model.spoken.value!!.cards.map { it.task.task.title })
+        assertFalse(model.spoken.value!!.reading)
+    }
+
+    @Test fun withNoTaskInItThereIsNothingToTakeBack() = runTest {
+        open(PoolSample(ai = FakeAi { found() }))
+        on(PoolAction.Said("ehm"))
+        wait(600)
+        assertEquals(emptyList<SpokenCard>(), model.spoken.value!!.cards)
+        on(PoolAction.SpokenClosed)
+        assertEquals(null, model.spoken.value)
+        assertEquals(null, messages.current.value)
     }
 }

@@ -18,15 +18,21 @@ Tests, docs, refactors and CI get no line.
 
 ## [Unreleased]
 
+### Added
+
+- Rambler, the page to speak your tasks: they come as cards while you speak, each with its day, deadline, priority, person, reminders,
+  space and project. What you say after corrects what you said before ("Friday, no, Monday"), and closing it by mistake can be undone.
+- The AI understands which space and project each spoken task is for, also when you don't name them, and a tap on the card
+  corrects the space. For this, with the AI in the cloud, the names of your spaces, projects and people go to the service you
+  chose, with what you say.
+
 ### Changed
 
-- Tasks are spoken from the +: its sheet has the button for it until something is written, and the voice takes the place of
-  the words and the keyboard, where it was a page of its own. The line at the bottom is longer, up to the edge.
+- Rambler opens from the +: its sheet has the button for it until something is written. The line at the bottom is longer, up
+  to the edge.
 - What is said goes to the space chosen on that sheet, if one is.
-
-### Fixed
-
-- With TalkBack, what is in the sheet of a new task is read one thing at a time, and not all of it as one button.
+- The dots of the voice move more smoothly, and the button to speak has a simpler icon.
+- The screen stays on while you speak your tasks.
 
 ## [0.32.0] - 2026-12-25
 

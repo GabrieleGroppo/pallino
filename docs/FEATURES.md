@@ -281,7 +281,9 @@ task, ognuno indicato come obbligatorio (titolo, estratto) o facoltativo: descri
 ora, priorità, tag, persona, luogo, promemoria e ripetizione, oltre al sottotask. Un campo facoltativo si compila
 solo se la nota lo dice per quella task, mai per ipotesi; con la nota arrivano data, ora, fuso, gli orari di
 mattina/pomeriggio/sera e le persone dello spazio. Pallino controlla la risposta: formato di ogni
-campo, estratto presente nella nota, e scarta persone, luoghi e tag che nella nota non ci sono. Le proposte mostrano tutto ciò che verrebbe salvato, da rivedere prima di creare
+campo, estratto presente nella nota, e scarta persone, luoghi e tag che nella nota non ci sono. Per le task dette a voce, che
+non sono in una nota, vanno invece le parole riconosciute e i nomi di spazi, progetti e persone, per capire dove va ognuna
+(vedi [POOL.md](POOL.md), *Rambler*). Le proposte mostrano tutto ciò che verrebbe salvato, da rivedere prima di creare
 le task. Le task estratte
 da una nota, con le regole o con l'AI, prendono i tag della nota dopo i propri (al massimo tre): gli #hashtag
 restano nel testo della nota, quindi arrivano con il testo inviato. Ogni servizio ha la sua chiave, creata su

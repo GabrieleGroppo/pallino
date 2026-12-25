@@ -48,10 +48,16 @@ internal class PoolVoice {
 private const val LAST_WORDS_MS = 6000L
 
 @Composable
-internal fun rememberPoolVoice(language: String, onHeard: (String) -> Unit, onProblem: (String) -> Unit): PoolVoice {
+internal fun rememberPoolVoice(
+    language: String,
+    /** What was heard so far, as it goes on. */
+    onHearing: (String) -> Unit,
+    onHeard: (String) -> Unit, onProblem: (String) -> Unit,
+): PoolVoice {
     val context = LocalContext.current
     val voice = remember { PoolVoice() }
     val picked by rememberUpdatedState(language)
+    val hearing by rememberUpdatedState(onHearing)
     val hear by rememberUpdatedState(onHeard)
     val problem by rememberUpdatedState(onProblem)
     val done = { said: String ->
@@ -59,7 +65,11 @@ internal fun rememberPoolVoice(language: String, onHeard: (String) -> Unit, onPr
         if (said.isBlank()) problem("Didn’t catch that") else hear(said)
     }
     val input = remember {
-        VoiceInput(context, { picked }, onText = { voice.heard = it }, onDone = { done(it) }, onFailed = { voice.phase = PoolVoice.Phase.Off; problem(it) }, onLoud = { voice.loud = it })
+        VoiceInput(
+            context, { picked }, onText = { voice.heard = it; hearing(it) }, onDone = { done(it) },
+            // stopped halfway, what it had heard is not lost
+            onFailed = { if (voice.heard.isNotBlank()) done(voice.heard) else { voice.phase = PoolVoice.Phase.Off; problem(it) } }, onLoud = { voice.loud = it },
+        )
     }
     fun start() {
         if (!input.available()) return problem("This phone has no speech recognition")
@@ -86,6 +96,7 @@ internal fun rememberPoolVoice(language: String, onHeard: (String) -> Unit, onPr
             done(voice.heard)
         }
     }
-    DisposableEffect(Unit) { onDispose { input.destroy(); voice.phase = PoolVoice.Phase.Off } }
+    // gone while it listens (the phone turned on its side), what was said stays
+    DisposableEffect(Unit) { onDispose { input.destroy(); if (voice.on && voice.heard.isNotBlank()) done(voice.heard) else voice.phase = PoolVoice.Phase.Off } }
     return voice
 }

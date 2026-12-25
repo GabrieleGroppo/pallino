@@ -4,10 +4,12 @@ import android.text.format.DateFormat
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
@@ -169,7 +171,7 @@ fun PoolScreen(
     val add = { switch.close(); draft.adding = true }
     var picking by remember { mutableStateOf<Pair<Task, SwipeAction>?>(null) }
     val voice = rememberPoolVoice(
-        state.capture.speechLanguage, onProblem = { toaster.show(it) },
+        state.capture.speechLanguage, onProblem = { toaster.show(it) }, onHearing = { onAction(PoolAction.Hearing(it)) },
         onHeard = { onAction(PoolAction.Said(it)) },
     )
     val speaks = voice.on || spoken != null
@@ -241,13 +243,22 @@ fun PoolScreen(
                 }
             }
         }
-        if ((draft.adding || speaks) && !state.isLoading) NewTaskSheet(state, draft.line, voice, spoken, { a ->
-            // the name of a place alone opens it
-            if (a == PoolAction.Entered) reading?.takeIf { it.text == draft.line.text }?.opens?.let { draft.adding = false; opens(it) }
-            // all that was said is added at once: the list shows it
-            if (a == PoolAction.SpokenAdded) draft.adding = false
-            onAction(a)
-        }) { focusManager.clearFocus(); draft.adding = false }
+        if (draft.adding && !state.isLoading) Box(Modifier.fillMaxSize().covered(speaks)) {
+            // tapped twice, it would end as it starts
+            NewTaskSheet(state, draft.line, speaks, onSpeak = { if (!voice.on) { focusManager.clearFocus(); voice.toggle() } }, { a ->
+                // the name of a place alone opens it
+                if (a == PoolAction.Entered) reading?.takeIf { it.text == draft.line.text }?.opens?.let { draft.adding = false; opens(it) }
+                onAction(a)
+            }) { focusManager.clearFocus(); draft.adding = false }
+        }
+        // it comes over the words of a new task, and they are there again when it is left. Nothing of it stays to go away slowly
+        AnimatedVisibility(speaks, enter = slideInVertically(tween(RAMBLER)) { it / 6 } + fadeIn(tween(RAMBLER)), exit = ExitTransition.None) {
+            RamblerPage(voice, spoken, state.spaces, onAction = { a ->
+                // all that was said is added at once: the list shows it
+                if (a == PoolAction.SpokenAdded) draft.adding = false
+                onAction(a)
+            }) { voice.cancel(); onAction(PoolAction.SpokenClosed) }
+        }
         AnimatedVisibility(pages.onUser, enter = slideInHorizontally(tween(USER)) { it }, exit = slideOutHorizontally(tween(USER)) { it }) {
             PoolProfilePage(state, onGo) { pages.onUser = false }
         }
@@ -266,6 +277,9 @@ private const val SWITCH = 80
 
 /** And the user's page to come over the others, from the side of the picture it opens from. */
 private const val USER = 200
+
+/** And Rambler, about what the keyboard takes to go. */
+private const val RAMBLER = 260
 
 /** Not read aloud nor found while it is [under] something else. */
 private fun Modifier.covered(under: Boolean) = if (under) clearAndSetSemantics {} else this

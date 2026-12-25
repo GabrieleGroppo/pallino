@@ -19,8 +19,6 @@ import me.pallino.data.SwipeAction
 import me.pallino.data.Task
 import me.pallino.data.TaskId
 import me.pallino.data.ai.AiEngine
-import me.pallino.data.ai.AiExtraction
-import me.pallino.data.ai.AiStep
 import me.pallino.data.notes.NoteRepository
 import me.pallino.data.projects.AddProjectResult
 import me.pallino.data.projects.ProjectRepository
@@ -52,8 +50,6 @@ import me.pallino.logic.pool.PoolTag
 import me.pallino.logic.pool.PoolTarget
 import me.pallino.logic.pool.ReadSpokenTasks
 import me.pallino.logic.pool.SpokenTask
-import me.pallino.logic.pool.SpokenTasks
-import me.pallino.logic.pool.and
 import me.pallino.logic.pool.changed
 import me.pallino.logic.pool.groupingsIn
 import me.pallino.logic.pool.lineOf
@@ -76,11 +72,9 @@ import java.time.LocalDateTime
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
@@ -110,12 +104,6 @@ data class PoolReading(
     /** A person, or a priority, looks for tasks only: it would find every note. */
     val findsNotes: Boolean get() = noteWords.isNotEmpty() || projects != null
 }
-
-/** What was said and the [tasks] found in it, not added yet; [reading]: the last words are being read, [inCloud] by the AI there. */
-data class Spoken(
-    val said: String, val tasks: List<SpokenTask> = emptyList(), val reading: Boolean = false, val inCloud: Boolean = false,
-    val byAi: Boolean = false, val problem: AiExtraction? = null,
-)
 
 /** The task whose sheet is open, as it is now. */
 data class PoolTask(val task: Task, val space: Space, val subtasks: List<Task>)
@@ -174,10 +162,14 @@ sealed interface PoolAction {
     data class Suggested(val suggestion: PoolSuggestion) : PoolAction
     /** Where the line goes, picked; null leaves it to what is written. */
     data class LineSpacePicked(val space: SpaceId?) : PoolAction
-    /** Heard by voice: the tasks in it are found, after the ones found before ([Spoken]). */
+    /** Heard by voice so far, while one goes on ([Rambler]). */
+    data class Hearing(val words: String) : PoolAction
+    /** Heard by voice, to the end: the tasks in it are found, with the ones said before ([Spoken]). */
     data class Said(val words: String) : PoolAction
     /** One of them is left out, by its place. */
     data class SpokenDropped(val index: Int) : PoolAction
+    /** It goes to that space, whatever was understood. */
+    data class SpokenSpacePicked(val index: Int, val space: SpaceId) : PoolAction
     /** The ones left are added. */
     data object SpokenAdded : PoolAction
     data object SpokenClosed : PoolAction
@@ -333,10 +325,12 @@ class PoolViewModel(
             PoolAction.Cleared -> clear()
             is PoolAction.Suggested -> draft.line = written(action.suggestion.line + " ")
             is PoolAction.LineSpacePicked -> page.value = page.value.copy(picked = action.space)
-            is PoolAction.Said -> said(action.words)
-            is PoolAction.SpokenDropped -> heard.value = heard.value?.let { it.copy(tasks = it.tasks.without(action.index)) }?.takeIf { it.tasks.isNotEmpty() }
+            is PoolAction.Hearing -> rambler.hear(action.words)
+            is PoolAction.Said -> rambler.heard(action.words)
+            is PoolAction.SpokenDropped -> rambler.leaveOut(action.index)
+            is PoolAction.SpokenSpacePicked -> rambler.pick(action.index, action.space)
             PoolAction.SpokenAdded -> addSpoken()
-            PoolAction.SpokenClosed -> { listening?.cancel(); heard.value = null }
+            PoolAction.SpokenClosed -> closeSpoken()
             is PoolAction.Went -> go(action.place)
             is PoolAction.GroupedBy -> viewModelScope.launch { settings.setTaskGrouping(action.grouping) }
             is PoolAction.Filtered -> page.value = page.value.copy(filters = action.change(page.value.filters))
@@ -489,40 +483,56 @@ class PoolViewModel(
 
     // ---------- spoken ----------
 
-    private val heard = MutableStateFlow<Spoken?>(null)
+    private val rambler = Rambler(
+        viewModelScope,
+        read = { said, rules ->
+            val d = data.first { it != null }!!
+            // chosen on the sheet before speaking, it is the only one there is
+            val spaces = page.value.picked?.let { id -> d.pool.spaces.filter { it.id == id } } ?: d.pool.spaces
+            readSpoken(said, spaces, d.pool.projects, here(d).space, rules)
+        },
+        inCloud = { readSpoken.engineFor() is AiEngine.Cloud },
+        place = ::placed,
+    )
 
     /** The tasks spoken, before they are added; null when none are. */
-    val spoken: StateFlow<Spoken?> = heard.asStateFlow()
-    private var listening: Job? = null
+    val spoken: StateFlow<Spoken?> = rambler.spoken
 
-    private fun said(words: String) {
-        listening?.cancel()
-        val before = heard.value?.tasks.orEmpty()
-        heard.value = Spoken(words, before, reading = true)
-        listening = viewModelScope.launch {
-            val d = data.first { it != null }!!
-            heard.value = heard.value?.copy(inCloud = settings.getSettings().aiEngine(AiStep.TaskExtraction) is AiEngine.Cloud)
-            val space = d.pool.targetOf(PoolLine("", now(), d.capture.dayParts), here(d), page.value.picked, d.capture.currentSpace)?.space?.id
-            val found = if (space == null) SpokenTasks(emptyList()) else readSpoken(words, space, d.pool.projects.map { it.name }, d.capture.dayParts)
-            heard.value = Spoken(words, before.and(found.tasks), byAi = found.byAi, problem = found.problem)
+    /** Where each goes: the space picked on it, or on the sheet; or the one the AI understood; or what its "#" and "@" say, as on the line. */
+    private suspend fun placed(tasks: List<SpokenTask>, picked: (SpokenTask) -> SpaceId?): List<SpokenCard> {
+        val d = data.first { it != null }!!
+        val cards = mutableListOf<SpokenCard>()
+        tasks.forEach { t ->
+            val chosen = picked(t)?.takeIf { d.pool.space(it) != null }
+            val space = chosen ?: page.value.picked ?: t.space
+            fun isElsewhere(tag: String?) = space != null && d.pool.tag(tag)?.let { it.projectIn(space) == null } == true
+            // moved to another space it leaves its project, which isn't made again there; nor is the one looked at
+            val name = t.name?.takeUnless { chosen != null && isElsewhere(tagKey(it)) }
+            val at = here(d).let { if (isElsewhere(it.tag)) it.copy(tag = null) else it }
+            val anchor = PoolLine(listOfNotNull(name?.let { "#" + projectSlug(it) }, t.task.who.takeIf { it.isNotEmpty() }?.let { "@" + it.substringBefore(' ') }).joinToString(" "), now(), d.capture.dayParts)
+            // what is under a task goes with it
+            val target = t.parent?.let { cards[it].target } ?: d.pool.targetOf(anchor, at, space, d.capture.currentSpace) ?: return emptyList()
+            cards += SpokenCard(t, target, personFor(target.space, d.capture.firstName, t.task.who))
         }
+        return cards
+    }
+
+    /** A slip of the finger doesn't lose all that was said. */
+    private fun closeSpoken() {
+        val left = rambler.spoken.value?.cards.orEmpty().size
+        rambler.close()?.let { messages.show(when (left) { 0 -> "What you said wasn’t added"; 1 -> "The task wasn’t added"; else -> "The $left tasks weren’t added" }, "Undo", it) }
     }
 
     private fun addSpoken() {
-        val all = heard.value?.takeIf { !it.reading }?.tasks ?: return
-        heard.value = null
-        // chosen on the sheet before speaking: all of it goes there
-        val picked = page.value.picked
+        val cards = rambler.spoken.value?.takeIf { !it.reading }?.cards ?: return
+        rambler.close()
         clear()
         change { d ->
-            val at = here(d)
             val added = mutableListOf<Added>()
-            all.forEach { t ->
-                val over = t.parent?.let(added::getOrNull)
-                // where it goes is said as on the line, by its "#" and "@"; what is under a task goes with it
-                val anchor = PoolLine(listOfNotNull(t.name?.let { "#" + projectSlug(it) }, t.task.who.takeIf { it.isNotEmpty() }?.let { "@" + it.substringBefore(' ') }).joinToString(" "), now(), d.capture.dayParts)
-                val target = if (over != null) d.pool.space(over.task.space)?.let { PoolTarget(it, over.project?.name, fresh = false) } else d.pool.targetOf(anchor, at, picked, d.capture.currentSpace)
-                added += add(d, target ?: return@change, t.task.copy(space = target.space.id, parentId = over?.task?.id))
+            cards.forEach { (t, shown, _) ->
+                // the space can be gone since it was shown
+                val target = shown.takeIf { d.pool.space(it.space.id) != null } ?: d.pool.targetOf(PoolLine("", now(), d.capture.dayParts), here(d), usual = d.capture.currentSpace) ?: return@change
+                added += add(d, target, t.task.copy(space = target.space.id, parentId = t.parent?.let { added[it].task.id }))
             }
             sayAdded(d, added)
         }
@@ -612,7 +622,7 @@ class PoolViewModel(
                 PoolViewModel(
                     container.tasks, container.notes, container.spaces, container.projects, container.settings, container.today,
                     container.trash, container.messages, TaskCommands(container.tasks, container.messages, container.clock, container.celebrations),
-                    ReadSpokenTasks(container.extractNoteTasks, container.clock),
+                    ReadSpokenTasks(container.settings, container.ai, container.clock),
                     container.appScope, createSavedStateHandle(), container.clock,
                     leftOnAdd = container.drafts?.let { LeftOnAdd(it, container.notes, container.spaces, container.settings) },
                 )

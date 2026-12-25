@@ -74,7 +74,7 @@ class OpeningScreenTest {
                 // in place of the one the app would make
                 activity.viewModelStore.put("androidx.lifecycle.ViewModelProvider.DefaultKey:" + PoolViewModel::class.java.name, PoolViewModel(
                     tasks, c.notes, c.spaces, c.projects, c.settings, c.today, c.trash, c.messages,
-                    TaskCommands(c.tasks, c.messages), ReadSpokenTasks(c.extractNoteTasks, c.clock), c.appScope, SavedStateHandle(),
+                    TaskCommands(c.tasks, c.messages), ReadSpokenTasks(c.settings, null, c.clock), c.appScope, SavedStateHandle(),
                 ))
                 activity.setContent { PallinoTheme { Pallino(open = Open.App) } }
             }

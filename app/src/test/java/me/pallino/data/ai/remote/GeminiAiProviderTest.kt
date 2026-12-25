@@ -1,6 +1,8 @@
 package me.pallino.data.ai.remote
 
 import me.pallino.data.ai.AiEngine
+import me.pallino.data.ai.AiSpace
+import me.pallino.data.ai.RamblerProtocol
 import me.pallino.data.ai.CloudAi
 import me.pallino.data.ai.AiExtraction
 import me.pallino.data.ai.TaskExtractionProtocol
@@ -76,6 +78,19 @@ class GeminiAiProviderTest {
         assertFalse(config.has("responseJsonSchema"))
         assertEquals("MEDIUM", config.getJSONObject("thinkingConfig").getString("thinkingLevel"))
         assertFalse(config.has("temperature"))
+    }
+
+    @Test fun whatWasDictatedIsAskedWithTheSpacesAndReadSooner() = runTest {
+        val answer = tasks.replace("\"version\":2", "\"version\":1").replace("\"tags\":[],", "").replace("\"parent\":null", "\"parent\":null,\"space\":\"s2\",\"project\":\"Tesi\"")
+        val google = Google { candidate(text(answer)) }
+        val said = note.copy(spaces = listOf(AiSpace("Casa"), AiSpace("Università", projects = listOf("Tesi"))))
+        val task = (provider(google).extractTasks(AiEngine.Cloud(CloudAi.Google), said) as AiExtraction.Success).tasks.single()
+        assertEquals(1 to "Tesi", task.space to task.project)
+        val body = JSONObject(google.requests.single().body!!)
+        val system = body.getJSONObject("systemInstruction").getJSONArray("parts").getJSONObject(0).getString("text")
+        assertEquals(RamblerProtocol.SYSTEM, system)
+        assertEquals(RamblerProtocol.input(said), body.getJSONArray("contents").getJSONObject(0).getJSONArray("parts").getJSONObject(0).getString("text"))
+        assertEquals("LOW", body.getJSONObject("generationConfig").getJSONObject("thinkingConfig").getString("thinkingLevel"))
     }
 
     @Test fun anAnswerCutShortBlockedOrOutsideTheProtocolIsInvalid() = runTest {

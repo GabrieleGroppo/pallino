@@ -6,6 +6,7 @@ import me.pallino.data.ai.AiProvider
 import me.pallino.data.ai.CloudAi
 import me.pallino.data.ai.PhotoReading
 import me.pallino.data.ai.PhotoTextProtocol
+import me.pallino.data.ai.RamblerProtocol
 import me.pallino.data.ai.TaskExtractionProtocol
 import me.pallino.data.ai.TaskExtractionRequest
 import me.pallino.data.ai.local.AiKeyVault
@@ -16,7 +17,7 @@ import kotlinx.coroutines.withContext
 
 /**
  * [AiEngine.Cloud] on [service]: the steps the user delegated, with their own key. Tasks come with every field Pallino
- * keeps, the answer checked ([TaskExtractionProtocol]). A photo goes as a JPEG made by [photos]
+ * keeps, the answer checked ([TaskExtractionProtocol], or [RamblerProtocol] for what was dictated). A photo goes as a JPEG made by [photos]
  * (reduced, without what its camera wrote in it), and its text comes back as Markdown.
  * What each service wants is in its [CloudAiApi].
  */
@@ -32,10 +33,13 @@ class CloudAiProvider internal constructor(
         if (engine != AiEngine.Cloud(service)) return AiExtraction.Unavailable
         if (request.text.toByteArray(Charsets.UTF_8).size > MAX_INPUT_BYTES) return AiExtraction.InputTooLong(MAX_INPUT_BYTES)
         val key = key() ?: return AiExtraction.KeyMissing
-        val question = AiQuestion(TaskExtractionProtocol.SYSTEM, TaskExtractionProtocol.input(request), MAX_OUTPUT_TOKENS, careful = true)
+        val dictated = request.spaces != null
+        // who speaks sees the tasks come, and all of it is read again at the next pause: soon is better than at length
+        val question = if (dictated) AiQuestion(RamblerProtocol.SYSTEM, RamblerProtocol.input(request), MAX_OUTPUT_TOKENS)
+        else AiQuestion(TaskExtractionProtocol.SYSTEM, TaskExtractionProtocol.input(request), MAX_OUTPUT_TOKENS, careful = true)
         return when (val reply = api.ask(key, question)) {
             is Reply.Ok -> reply.text
-                ?.let { runCatching { AiExtraction.Success(TaskExtractionProtocol.parse(it, request)) }.getOrNull() }
+                ?.let { runCatching { AiExtraction.Success(if (dictated) RamblerProtocol.parse(it, request) else TaskExtractionProtocol.parse(it, request)) }.getOrNull() }
                 ?: AiExtraction.InvalidResponse
             Reply.KeyRejected -> AiExtraction.KeyRejected
             Reply.NoCredit -> AiExtraction.NoCredit

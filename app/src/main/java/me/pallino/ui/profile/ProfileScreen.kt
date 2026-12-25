@@ -306,7 +306,7 @@ fun ProfileScreen(
                 "AI",
                 when (settings.aiMode) {
                     AiMode.Off -> "Find tasks reads a note with the rules of what you write. Photos are read on this phone."
-                    AiMode.Cloud -> "${settings.cloudAi.ui.model} with your own ${settings.cloudAi.ui.name} key: it understands more than the rules, and what it reads leaves the phone."
+                    AiMode.Cloud -> "${settings.cloudAi.ui.model} with your own ${settings.cloudAi.ui.name} key: it understands more than the rules, and what it reads leaves the phone. For the tasks you speak, so do the names of your spaces, projects and people."
                 } + " The tasks found are always reviewed first.",
                 listOf(AiMode.Off to "Off", AiMode.Cloud to "Cloud"), settings.aiMode,
             ) { change { s -> s.copy(aiMode = it) } }

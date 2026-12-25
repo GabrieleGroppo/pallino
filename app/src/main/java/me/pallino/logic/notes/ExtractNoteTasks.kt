@@ -2,7 +2,6 @@ package me.pallino.logic.notes
 
 import me.pallino.data.Note
 import me.pallino.data.Task
-import me.pallino.data.TaskId
 import me.pallino.data.capTags
 import me.pallino.data.ai.AiEngine
 import me.pallino.data.ai.AiExtraction
@@ -14,8 +13,7 @@ import me.pallino.data.spaces.SpaceRepository
 import me.pallino.data.tasks.Proposed
 import me.pallino.data.tasks.TaskRepository
 import me.pallino.logic.extractTasks
-import me.pallino.logic.TaskParse
-import me.pallino.logic.formatTime
+import me.pallino.logic.tasks.found
 import java.time.Clock
 import java.time.LocalDateTime
 import java.util.Locale
@@ -29,8 +27,6 @@ class ExtractNoteTasks(
     /** For the people of the note's space, whom the cloud can assign tasks to. */
     private val spaces: SpaceRepository? = null,
 ) {
-    private val dateMention = Regex("\\b(?:${TaskParse.DW})\\b", RegexOption.IGNORE_CASE)
-
     /** Where [invoke] would send a note now: null for the rules (asked for, or AI off), which never leave the phone. */
     suspend fun engineFor(rules: Boolean = false): AiEngine? {
         val preferences = settings.getSettings()
@@ -51,7 +47,6 @@ class ExtractNoteTasks(
         val people = spaces?.observeSpaces()?.first()?.firstOrNull { it.id == note.space }?.people.orEmpty().map { it.name }
         val parts = preferences.dayParts
         val request = TaskExtractionRequest(text, now, clock.zone, people, parts.morning, parts.afternoon, parts.evening)
-        val today = now.toLocalDate()
         return when (val result = ai?.extractTasks(engine, request) ?: AiExtraction.Unavailable) {
             is AiExtraction.Success -> {
                 fun key(title: String) = title.trim().lowercase(Locale.ROOT)
@@ -64,31 +59,11 @@ class ExtractNoteTasks(
                 result.tasks.forEachIndexed { index, candidate ->
                     val match = linked.match(candidate.title, candidate.evidence)
                     if (match == null && !seen.add(key(candidate.title))) return@forEachIndexed
-                    // A single explicit date in the exact source quote can be checked deterministically.
-                    // This corrects a model confusing today/tomorrow without changing which actions AI found.
-                    val parsed = TaskParse(candidate.evidence, now = now, dayParts = preferences.dayParts)
-                    val singleDate = dateMention.findAll(candidate.evidence).count() == 1
-                    val grounded = if (singleDate) parsed.toTask(note.space) else null
-                    val day = when {
-                        grounded != null && parsed.dateWord != null -> grounded.day
-                        grounded != null && parsed.deadlineWord != null -> null
-                        else -> candidate.day
-                    }
-                    val deadline = if (grounded != null && parsed.deadlineWord != null) grounded.deadline else candidate.deadline
-                    val time = candidate.time?.let { formatTime(it.toString()) }
-                    val task = Task(
-                        TaskId.new(), note.space, candidate.title, desc = candidate.description.orEmpty(),
-                        // as when it's written: a repeat starts on its first day, a time alone means today
-                        day = day ?: candidate.recurrence?.first(today) ?: time?.let { today },
-                        time = time.orEmpty(), deadline = deadline,
-                        deadlineTime = candidate.deadlineTime?.takeIf { deadline != null }?.let { formatTime(it.toString()) }.orEmpty(),
-                        prio = candidate.priority ?: 4, tags = capTags(candidate.tags), who = candidate.assignee.orEmpty(),
-                        location = candidate.location.orEmpty(), noteId = note.id, projectId = note.projectId,
-                        reminders = candidate.reminders, recurrence = candidate.recurrence, source = candidate.evidence,
-                    )
+                    val found = candidate.found(note.space, now, preferences.dayParts)
+                    val task = found.task.copy(noteId = note.id, projectId = note.projectId)
                     if (match != null) {
                         if (candidate.parent == null && linked.canHaveSubtasks(match)) again[index] = match
-                        linked.refreshed(match, task, day, candidate.evidence)?.let { proposals += Proposed(it, evidence = candidate.evidence, replaces = match) }
+                        linked.refreshed(match, task, found.saidDay, candidate.evidence)?.let { proposals += Proposed(it, evidence = candidate.evidence, replaces = match) }
                     } else {
                         remap[index] = proposals.size
                         proposals += Proposed(task, candidate.parent?.let(remap::get), candidate.evidence, candidate.parent?.let(again::get))

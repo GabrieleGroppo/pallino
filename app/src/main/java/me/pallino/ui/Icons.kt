@@ -49,6 +49,8 @@ object AppIcons {
             .addPath(pathData = addPathNodes(circle(12f, 12f, 9f)), stroke = SolidColor(Color.Black), strokeLineWidth = 2.2f)
             .addPath(pathData = addPathNodes("M12 6a6 6 0 0 1 0 12z"), fill = SolidColor(Color.Black))
             .build()
+    /** Rambler: the dot of Pallino, speaking. */
+    val Rambler = strokeAndFill("M13.2 8.2a5.4 5.4 0 0 1 0 7.6M16.6 4.8a10.2 10.2 0 0 1 0 14.4", circle(7f, 12f, 3.6f), 2.3f)
     val Check = stroke("M5 12l5 5 9-10", 2.6f)
     val CheckBold = stroke("M5 12l5 5 9-10", 3.2f)
     val Key = stroke("M15.5 7.5l3 3L22 7l-3-3M21 2l-9.6 9.6" + circle(7.5f, 15.5f, 5.5f))
