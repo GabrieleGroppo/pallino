@@ -61,12 +61,11 @@ import me.pallino.ui.theme.ink
  * written, what it will be ("Tomorrow 18:00 · #Dinner · Personal") and the projects or the people a "#" or "@" being typed may be. The button of the
  * spaces is beside it, on its own. On the page of notes it only looks for what there is ([finds]): a note is written on
  * its own page.
- * At its right, where tasks are and until something is written, the button to speak tasks instead ([onSpeak]).
- * To make a task of what is written, its button opens where one is ([onTask]). Enter is a search, and makes none: what is
+ * To make a task of what is written, its button opens where one is ([onTask]); tasks are spoken there too. Enter is a search, and makes none: what is
  * written is found already, so it only puts the keyboard away, or opens the place named.
  */
 @Composable
-internal fun PoolLineBar(state: PoolUiState, line: TextFieldValue, finds: Boolean, focus: FocusRequester, switch: SpaceSwitch, onTask: () -> Unit, onSpeak: () -> Unit, onAction: (PoolAction) -> Unit) {
+internal fun PoolLineBar(state: PoolUiState, line: TextFieldValue, finds: Boolean, focus: FocusRequester, switch: SpaceSwitch, onTask: () -> Unit, onAction: (PoolAction) -> Unit) {
     // a key later the reading is still the last one's: shown on, so nothing blinks while typing
     val reading = state.reading?.takeIf { line.text.isNotBlank() }
     val target = reading?.target
@@ -113,7 +112,6 @@ internal fun PoolLineBar(state: PoolUiState, line: TextFieldValue, finds: Boolea
                     else if (!finds) LineButton(AppIcons.Plus, "Make it a task", filled = true, onClick = onTask)
                 }
             }
-            if (line.text.isEmpty() && !finds) SpeakButton(onSpeak)
         }
     }
 }
@@ -127,15 +125,6 @@ internal fun typedSuggestions(reading: PoolReading?, text: String): List<PoolSug
 internal fun SuggestionsRow(offered: List<PoolSuggestion>, spaces: List<Space>, onAction: (PoolAction) -> Unit) = LazyRow(
     Modifier.fillMaxWidth().padding(vertical = 4.dp), contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp),
 ) { items(offered, key = { it.kind.name + it.label }) { s -> SuggestionChip(s, spaces) { onAction(PoolAction.Suggested(s)) } } }
-
-/** Speaks tasks instead of writing them: Pallino's own dots, as a sound. */
-@Composable
-private fun SpeakButton(onClick: () -> Unit) {
-    Box(
-        Modifier.size(56.dp).clip(CircleShape).background(Ink.Elevated).border(1.5.dp, Ink.Outline, CircleShape).clickable(role = Role.Button, onClick = onClick).semantics { contentDescription = "Speak tasks" },
-        contentAlignment = Alignment.Center,
-    ) { VoiceDots(Ink.Accent, Modifier.size(32.dp)) }
-}
 
 /** What goes to a note, or makes one, is squared, as a sheet of paper; the filters and the other controls stay round. */
 internal val NoteShape = RoundedCornerShape(8.dp)
@@ -162,11 +151,15 @@ internal fun pickSpace(space: Space?, text: String, onAction: (PoolAction) -> Un
     onAction(if (text.isBlank()) PoolAction.Went(PoolPlace(space?.id)) else PoolAction.LineSpacePicked(space?.id))
 
 @Composable
-internal fun LineButton(icon: ImageVector, label: String, filled: Boolean, onClick: () -> Unit) {
+internal fun LineButton(icon: ImageVector, label: String, filled: Boolean, onClick: () -> Unit) = LineButton(label, filled, onClick) {
+    Icon(icon, null, tint = if (filled) Ink.OnAccent else Ink.Muted, modifier = Modifier.size(if (filled) 22.dp else 19.dp))
+}
+
+/** The same, with a drawing of its own. */
+@Composable
+internal fun LineButton(label: String, filled: Boolean, onClick: () -> Unit, mark: @Composable () -> Unit) {
     Box(Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onClick).semantics { contentDescription = label }, contentAlignment = Alignment.Center) {
-        Box(Modifier.size(42.dp).background(if (filled) Ink.Accent else Color.Transparent, CircleShape), contentAlignment = Alignment.Center) {
-            Icon(icon, null, tint = if (filled) Ink.OnAccent else Ink.Muted, modifier = Modifier.size(if (filled) 22.dp else 19.dp))
-        }
+        Box(Modifier.size(42.dp).background(if (filled) Ink.Accent else Color.Transparent, CircleShape), contentAlignment = Alignment.Center) { mark() }
     }
 }
 

@@ -18,6 +18,16 @@ Tests, docs, refactors and CI get no line.
 
 ## [Unreleased]
 
+### Changed
+
+- Tasks are spoken from the +: its sheet has the button for it until something is written, and the voice takes the place of
+  the words and the keyboard, where it was a page of its own. The line at the bottom is longer, up to the edge.
+- What is said goes to the space chosen on that sheet, if one is.
+
+### Fixed
+
+- With TalkBack, what is in the sheet of a new task is read one thing at a time, and not all of it as one button.
+
 ## [0.32.0] - 2026-12-25
 
 ### Breaking

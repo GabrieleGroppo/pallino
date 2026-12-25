@@ -233,7 +233,7 @@ fun PoolScreen(
                 SpaceColumn(switch, state.spaces, goesTo(state, reading?.named, writing && !finds), none = if (writing && !finds) ANY_SPACE else ALL_SPACES) { pickSpace(it, if (finds) "" else draft.line.text, onAction) }
             }
             Column(Modifier.fillMaxWidth().onSizeChanged { line = it.height }.background(Ink.Surface).navigationBarsPadding().imePadding()) {
-                PoolLineBar(state, draft.line, finds, focus, switch, onTask = add, onSpeak = { switch.close(); focusManager.clearFocus(); voice.toggle() }) { a ->
+                PoolLineBar(state, draft.line, finds, focus, switch, onTask = add) { a ->
                     // nothing is added from the notes: what is pasted is looked for
                     if (finds && a is PoolAction.Written && '\n' in a.value.text) return@PoolLineBar onAction(PoolAction.Written(written(a.value.text.split('\n').filter { it.isNotBlank() }.joinToString(" "))))
                     if (a == PoolAction.Entered) opens(reading?.takeIf { it.text == draft.line.text }?.opens)
@@ -241,12 +241,13 @@ fun PoolScreen(
                 }
             }
         }
-        if (draft.adding && !state.isLoading) NewTaskSheet(state, draft.line, { a ->
+        if ((draft.adding || speaks) && !state.isLoading) NewTaskSheet(state, draft.line, voice, spoken, { a ->
             // the name of a place alone opens it
             if (a == PoolAction.Entered) reading?.takeIf { it.text == draft.line.text }?.opens?.let { draft.adding = false; opens(it) }
+            // all that was said is added at once: the list shows it
+            if (a == PoolAction.SpokenAdded) draft.adding = false
             onAction(a)
         }) { focusManager.clearFocus(); draft.adding = false }
-        if (speaks) SpokenPage(voice, spoken, onAction)
         AnimatedVisibility(pages.onUser, enter = slideInHorizontally(tween(USER)) { it }, exit = slideOutHorizontally(tween(USER)) { it }) {
             PoolProfilePage(state, onGo) { pages.onUser = false }
         }

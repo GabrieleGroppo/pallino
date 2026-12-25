@@ -1,7 +1,14 @@
 package me.pallino.ui.pool
 
+import android.Manifest
+import android.app.Application
+import android.content.ComponentName
+import android.content.IntentFilter
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.os.Bundle
+import android.speech.RecognitionService
+import android.speech.SpeechRecognizer
 import android.view.View
 import android.view.inspector.WindowInspector
 import androidx.activity.ComponentActivity
@@ -55,6 +62,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModelStore
+import androidx.test.core.app.ApplicationProvider
 import me.pallino.data.NoteId
 import me.pallino.data.TaskId
 import me.pallino.data.settings.TaskGrouping
@@ -74,8 +82,10 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowSpeechRecognizer
 import java.io.File
 
 /** The pool used as one would: written on, ticked, looked through. With PALLINO_SHOTS set, each step leaves its picture. */
@@ -553,22 +563,140 @@ class PoolScreenTest {
         assertEquals(s.club.id, s.task("Buy balloons").space)
     }
 
-    @Test fun whatIsSaidIsShownBeforeItIsAdded() {
+    private val newTask get() = rule.onNodeWithContentDescription("The new task")
+    private fun noNode(description: String) = rule.onAllNodesWithContentDescription(description).assertCountEquals(0)
+
+    /** A phone that hears, and lets Pallino. */
+    private fun hears() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        shadowOf(app).grantPermissions(Manifest.permission.RECORD_AUDIO)
+        val service = ComponentName("com.example.speech", "Recognition")
+        shadowOf(app.packageManager).run {
+            addServiceIfNotPresent(service)
+            addIntentFilterForService(service, IntentFilter(RecognitionService.SERVICE_INTERFACE))
+        }
+    }
+
+    private fun heard(words: String, last: Boolean = false) {
+        rule.runOnUiThread {
+            val said = Bundle().apply { putStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION, arrayListOf(words)) }
+            shadowOf(ShadowSpeechRecognizer.getLatestSpeechRecognizer()).run { if (last) triggerOnResults(said) else triggerOnPartialResults(said) }
+        }
+        rule.waitForIdle()
+    }
+
+    @Test fun speakingTakesThePlaceOfTheWordsOfANewTask() {
+        hears()
         val s = PoolSample()
         show(s)
+        // the line goes to the end: the voice is where tasks are made
+        noNode("Speak tasks")
+        val room = rule.onNode(isRoot()).fetchSemanticsNode().boundsInRoot.width
+        assertTrue(line.fetchSemanticsNode().boundsInRoot.right > room - with(rule.density) { 40.dp.toPx() })
+        shot("41-line-to-the-end")
+        rule.onNodeWithContentDescription("New task").performClick()
         rule.onNodeWithContentDescription("Speak tasks").assertIsDisplayed()
-        shot("41-speak-button")
-        model.onAction(PoolAction.Said("Water the plants tomorrow, then call Anna, then fix the intro project thesis urgent"))
+        shot("42-new-task")
+        // a task being written has the arrow there
+        newTask.performTextInput("Buy")
+        rule.waitForIdle()
+        noNode("Speak tasks")
+        rule.onNodeWithContentDescription("Add task").assertIsDisplayed()
+        newTask.performTextReplacement("")
+        rule.waitForIdle()
+        rule.onNodeWithContentDescription("Speak tasks").performClick()
+        rule.waitForIdle()
+        noNode("The new task")
+        rule.onNodeWithText("Listening").assertIsDisplayed()
+        shot("43-listening")
+        heard("Water the plants tomorrow, then call Anna")
+        rule.onNodeWithText("Water the plants tomorrow, then call Anna").assertIsDisplayed()
+        // a tap outside loses nothing of it
+        noNode("Close the new task")
+        rule.onNode(isRoot()).performTouchInput { click(Offset(width / 2f, height * 0.2f)) }
+        rule.waitForIdle()
+        rule.onNodeWithText("Listening").assertIsDisplayed()
+        shot("44-heard")
+        rule.onNodeWithContentDescription("Done speaking").performClick()
+        heard("Water the plants tomorrow, then call Anna, then fix the intro project thesis urgent", last = true)
         until { model.spoken.value?.reading == false }
         rule.waitForIdle()
         rule.onNodeWithText("3 tasks").assertIsDisplayed()
-        shot("42-spoken")
+        shot("45-spoken")
         rule.onNodeWithContentDescription("Leave out Call Anna").performClick()
         rule.waitForIdle()
         rule.onNodeWithContentDescription("Add 2 tasks").performClick()
         until { s.tasks.tasks.value.any { it.title == "Fix the intro" } }
+        rule.waitForIdle()
         assertEquals(1, s.task("Fix the intro").prio)
-        rule.onAllNodesWithContentDescription("Close what was said").assertCountEquals(0)
+        // all of it is added: the list is there again
+        noNode("Close what was said")
+        noNode("The new task")
+        line.assertIsDisplayed()
+        shot("46-added")
+    }
+
+    @Test fun leavingTheVoiceGivesTheWordsTheirPlaceBack() {
+        hears()
+        val s = PoolSample()
+        show(s)
+        val before = s.tasks.tasks.value.size
+        rule.onNodeWithContentDescription("New task").performClick()
+        rule.onNodeWithContentDescription("Speak tasks").performClick()
+        heard("Water the plants")
+        back()
+        newTask.assertIsFocused()
+        // from what was found too, and nothing of it is kept
+        rule.onNodeWithContentDescription("Speak tasks").performClick()
+        rule.waitForIdle()
+        rule.onAllNodesWithText("Water the plants").assertCountEquals(0)
+        rule.onNodeWithContentDescription("Done speaking").performClick()
+        heard("Call Anna", last = true)
+        until { model.spoken.value?.reading == false }
+        rule.onNodeWithContentDescription("Close what was said").performClick()
+        rule.waitForIdle()
+        newTask.assertIsFocused()
+        assertEquals(null, model.spoken.value)
+        // with nothing said yet, a tap outside closes all of it
+        rule.onNodeWithContentDescription("Speak tasks").performClick()
+        rule.onNodeWithContentDescription("Close the new task").performClick()
+        rule.waitForIdle()
+        noNode("The new task")
+        rule.onAllNodesWithText("Listening").assertCountEquals(0)
+        assertEquals(before, s.tasks.tasks.value.size)
+    }
+
+    @Test fun howeverMuchIsSaidTheArrowStaysInSight() {
+        show(PoolSample(), fontScale = 1.5f)
+        rule.onNodeWithContentDescription("New task").performClick()
+        model.onAction(PoolAction.Said((1..15).joinToString(". ") { "Water plant number $it tomorrow" }))
+        until { model.spoken.value?.reading == false }
+        rule.waitForIdle()
+        shot("47-much-spoken")
+        rule.onNodeWithText("15 tasks").assertIsDisplayed()
+        rule.onNodeWithContentDescription("Add 15 tasks").assertIsDisplayed()
+        rule.onNodeWithText("Water plant number 15").performScrollTo().assertIsDisplayed()
+        shot("47-much-spoken")
+    }
+
+    @Test fun whatIsSaidGoesToTheSpaceChosenOnTheSheet() {
+        hears()
+        val s = PoolSample()
+        show(s)
+        rule.onNodeWithContentDescription("New task").performClick()
+        rule.onNodeWithContentDescription("Goes in", substring = true).performClick()
+        rule.onAllNodesWithText("Rotaract").onLast().performClick()
+        rule.waitForIdle()
+        rule.onNodeWithContentDescription("Speak tasks").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithContentDescription("Done speaking").performClick()
+        heard("Buy balloons", last = true)
+        until { model.spoken.value?.reading == false }
+        rule.onNodeWithContentDescription("Add the task").performClick()
+        until { s.tasks.tasks.value.any { it.title == "Buy balloons" } }
+        assertEquals(s.club.id, s.task("Buy balloons").space)
+        // only that time: the next goes where its words say
+        assertEquals(null, model.uiState.value.picked)
     }
 
     @Test fun whatIsWrittenIsLookedForToo() {

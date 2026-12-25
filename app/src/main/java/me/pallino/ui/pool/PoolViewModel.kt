@@ -502,7 +502,7 @@ class PoolViewModel(
         listening = viewModelScope.launch {
             val d = data.first { it != null }!!
             heard.value = heard.value?.copy(inCloud = settings.getSettings().aiEngine(AiStep.TaskExtraction) is AiEngine.Cloud)
-            val space = d.pool.targetOf(PoolLine("", now(), d.capture.dayParts), here(d), usual = d.capture.currentSpace)?.space?.id
+            val space = d.pool.targetOf(PoolLine("", now(), d.capture.dayParts), here(d), page.value.picked, d.capture.currentSpace)?.space?.id
             val found = if (space == null) SpokenTasks(emptyList()) else readSpoken(words, space, d.pool.projects.map { it.name }, d.capture.dayParts)
             heard.value = Spoken(words, before.and(found.tasks), byAi = found.byAi, problem = found.problem)
         }
@@ -511,6 +511,9 @@ class PoolViewModel(
     private fun addSpoken() {
         val all = heard.value?.takeIf { !it.reading }?.tasks ?: return
         heard.value = null
+        // chosen on the sheet before speaking: all of it goes there
+        val picked = page.value.picked
+        clear()
         change { d ->
             val at = here(d)
             val added = mutableListOf<Added>()
@@ -518,7 +521,7 @@ class PoolViewModel(
                 val over = t.parent?.let(added::getOrNull)
                 // where it goes is said as on the line, by its "#" and "@"; what is under a task goes with it
                 val anchor = PoolLine(listOfNotNull(t.name?.let { "#" + projectSlug(it) }, t.task.who.takeIf { it.isNotEmpty() }?.let { "@" + it.substringBefore(' ') }).joinToString(" "), now(), d.capture.dayParts)
-                val target = if (over != null) d.pool.space(over.task.space)?.let { PoolTarget(it, over.project?.name, fresh = false) } else d.pool.targetOf(anchor, at, null, d.capture.currentSpace)
+                val target = if (over != null) d.pool.space(over.task.space)?.let { PoolTarget(it, over.project?.name, fresh = false) } else d.pool.targetOf(anchor, at, picked, d.capture.currentSpace)
                 added += add(d, target ?: return@change, t.task.copy(space = target.space.id, parentId = over?.task?.id))
             }
             sayAdded(d, added)

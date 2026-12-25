@@ -38,13 +38,19 @@ le note) sulla stessa riga in basso. Viene dai punti 1, 2, 3, 6 e 7 di *Finding 
     con l'ora.
   - La freccia, o Invio, aggiunge la task, e il riquadro resta per un'altra. Si chiude con "indietro" o toccando fuori;
     quello che vi resta scritto è sulla riga, perché il testo è lo stesso.
-- **A voce**, dal tondo a destra della riga: dei pallini in colonna, come si disegna un suono (`VoiceDots`). Si
-  apre a tutto schermo, con i pallini che crescono con la voce; si dice tutto di seguito e la pagina (`SpokenPage`) mostra le task trovate prima di aggiungerle: una × ne lascia fuori una,
-  *Say more* ne aggiunge altre, la freccia le salva, con Undo.
+- **A voce**, dal riquadro del +: finché non c'è scritto niente, al posto della freccia c'è un tondo con dei pallini in
+  colonna, come si disegna un suono (`VoiceDots`). Un tocco e la voce prende il posto delle parole e della tastiera, nello
+  stesso riquadro (`SpokenPanel`), con i pallini che crescono con la voce. Si dice tutto di seguito e si vedono le task
+  trovate prima di aggiungerle: una × ne lascia fuori una, *Say more* ne aggiunge altre, la freccia le salva, con Undo, e
+  chiude il riquadro.
+  - "Indietro" o la × in alto tornano a scrivere, senza tenere niente di quello che si è detto. Toccando fuori il riquadro
+    si chiude solo se non si è ancora detto niente: dopo, un dito di troppo non perde nulla.
+  - Vanno nello spazio scelto nel riquadro prima di parlare, se se ne è scelto uno.
   - Le trova l'AI scelta nel Profilo, la stessa che legge le note (`ReadSpokenTasks` su `ExtractNoteTasks`); spenta, o se
     non risponde, ci pensano le regole, una task per frase, e la pagina lo dice. Con l'AI in cloud le parole dette
     vanno a quel servizio, con la propria chiave; il riconoscimento vocale resta quello di Android.
-  - Scrivendo il tondo lascia il posto alle parole. C'è dove si creano task, cioè nella loro pagina e nella Timeline; nelle note no.
+  - C'è dove si creano task, cioè nella loro pagina e nella Timeline; nelle note no. Sulla riga in basso non c'è: la riga
+    arriva fino al bordo.
 - **Gli spazi stanno in basso**, dietro il tondo accanto alla riga, che dice in quale si è. Tenendolo premuto escono in
   colonna: il dito sale su uno e lo lascia, e si è là, anche da uno spazio a un altro. Un tocco li lascia aperti, due
   tocchi veloci tornano a tutti gli spazi. Sopra la riga non ci sono, neanche con il cursore dentro. Mentre si scrive il
@@ -120,8 +126,8 @@ un'altra (`savedTaskFilters`): le altre versioni le ignorano.
 ## Dove sta il codice
 
 `logic/pool/`: che cosa vuol dire una riga (`PoolLine`), che cosa c'è e dove va (`Pool`), come si divide (`PoolSection`), i
-numeri (`PoolStats`). `ui/pool/`: la lista (`PoolScreen`), la riga (`PoolLineBar`), gli spazi in basso (`SpaceSwitch`), la
-pagina dietro le iniziali (`PoolProfilePage`), quello che la Timeline riceve dalla lista (`PoolBeside`), le
+numeri (`PoolStats`). `ui/pool/`: la lista (`PoolScreen`), la riga (`PoolLineBar`), il
+riquadro del + (`NewTaskSheet`, e la voce in `SpokenPanel`), gli spazi in basso (`SpaceSwitch`), la pagina dietro le iniziali (`PoolProfilePage`), quello che la Timeline riceve dalla lista (`PoolBeside`), le
 note a destra (`PoolNotesPage`, con le schede di `PoolNoteCard` e il suo `PoolNotesViewModel`), le icone delle pagine (`PageMarks`) e la testa delle
 altre (`PageTitle`). `ui/notes/NotePage.kt`: una nota. `ui/focus/FocusMode.kt`: Focus. `ui/App.kt` apre il pool per primo.
 
