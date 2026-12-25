@@ -18,6 +18,8 @@ Tests, docs, refactors and CI get no line.
 
 ## [Unreleased]
 
+## [0.32.0] - 2026-12-25
+
 ### Breaking
 
 - The AI on the phone is gone, with its models (Gemma and Qwen): it was slow, and took most of the app's size, now about 5
