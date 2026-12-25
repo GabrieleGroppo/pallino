@@ -1120,7 +1120,7 @@ con `WEB_DIR` (branch `ccr-70a9ec08-i5pknj` di pallino-cloud), anche per le imma
   silenzio vale come connessione persa.
 - **Stessa origine**: la CSP resta `connect-src 'self'` (più Google AI Studio e Mistral, per Tidy: «Tidy»); il server è l'origine della pagina, che pallino-cloud serve con
   `WEB_DIR`. Nessun CORS, nessun cookie.
-- **Sulla macchina della release**: la build arriva nell'immagine `ghcr.io/gabrielegroppo/pallino-web:sha-<commit>`,
+- **Sulla macchina della release**: la build arriva nell'immagine `ghcr.io/gabrielegroppo/pallino/web:sha-<commit>`,
   pubblicata dalla CI da `dev` (README, «Immagine»). Lo stack della release di pallino-cloud la mette in un volume
   prima dell'API e la serve da lì; la versione è quella che il suo `deploy/compose.yaml` nomina.
 
