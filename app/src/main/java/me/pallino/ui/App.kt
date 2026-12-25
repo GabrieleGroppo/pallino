@@ -23,6 +23,7 @@ import me.pallino.ui.profile.ProfileRoute
 import me.pallino.ui.profile.ProfileViewModel
 import me.pallino.ui.welcome.WelcomeRoute
 import me.pallino.ui.welcome.WelcomeViewModel
+import me.pallino.ui.welcome.QuickTour
 import me.pallino.ui.spaces.SpaceConflictDialog
 import me.pallino.ui.sharing.JoinSpaceRoute
 import me.pallino.ui.notes.NoteHistoryViewModel
@@ -189,6 +190,9 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
     val poolPages = rememberPoolPages()
     // the pool opened to add a task, on the sheet for it
     var addOnPool by rememberSaveable { mutableStateOf(false) }
+    // Only a visit to Welcome offers the tour. The saved profile already distinguishes a fresh start
+    // from a reopen or upgrade. A replay returns to Profile without changing the pool's page or draft.
+    var tour by rememberSaveable { mutableStateOf(false) }
 
     fun taskBackStep() = navigation.backFromTask()
 
@@ -232,6 +236,7 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
         if (app.isLoading) return@LaunchedEffect
         if (!app.hasUser) return@LaunchedEffect
         if (open != null) {
+            if (open != Open.App) tour = false
             when (open) {
                 Open.App -> Unit
                 Open.NewTask -> {
@@ -276,8 +281,8 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
         if (granted) maybeOfferExact() else toaster.show("Reminders are off: you can allow notifications in Profile")
     }
     val needsNotifications = app.needsNotifications
-    LaunchedEffect(needsNotifications) {
-        if (!needsNotifications) return@LaunchedEffect
+    LaunchedEffect(needsNotifications, tour) {
+        if (!needsNotifications || tour) return@LaunchedEffect
         if (Build.VERSION.SDK_INT >= 33 && !Notifier.canNotify(context) && !ReminderAlarms.askedForPermission(context)) {
             ReminderAlarms.markAsked(context)
             askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
@@ -318,6 +323,7 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
     // No name saved (first launch, or after Erase data): start over from the welcome screen.
     LaunchedEffect(app.isLoading, app.hasUser) {
         if (!app.isLoading && !app.hasUser) {
+            tour = invite == null
             screen = Screen.Pool
             taskTrail.clear()
         }
@@ -379,7 +385,11 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
                         .semantics { contentDescription = "Loading Pallino" },
                 )
             }
-        } else if (!app.hasUser) WelcomeRoute(WelcomeViewModel.factory(container, BuildConfig.CLOUD_URL), toaster) else ScreenSwitch(screen) { s ->
+        } else if (!app.hasUser) {
+            WelcomeRoute(WelcomeViewModel.factory(container, BuildConfig.CLOUD_URL), toaster)
+        } else if (tour) {
+            QuickTour { tour = false }
+        } else ScreenSwitch(screen) { s ->
             when (s) {
                 Screen.Pool -> PoolRoute(
                     poolModel, poolNotesModel, toaster, addNow = addOnPool, onWriting = { addOnPool = false },
@@ -413,6 +423,7 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
                     onJoinSpace = { container.openedInvite.value = "" },
                     onBack = { screen = Screen.Pool },
                     onOpenAccount = { screen = Screen.Account },
+                    onTour = { tour = true },
                 )
                 Screen.Account -> AccountRoute(
                     factory = AccountViewModel.factory(container),

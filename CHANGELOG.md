@@ -18,6 +18,11 @@ Tests, docs, refactors and CI get no line.
 
 ## [Unreleased]
 
+### Added
+
+- On first use, Pallino shows how to write a task, find it in Timeline, pull down for Focus, swipe to Notes and choose
+  a space. Skip at any time or try again from Profile → Quick tour. The practice tasks stay out of your lists and the cloud.
+
 ## [0.32.0] - 2026-12-25
 
 ### Breaking

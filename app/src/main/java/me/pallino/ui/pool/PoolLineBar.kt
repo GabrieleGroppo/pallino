@@ -66,7 +66,7 @@ import me.pallino.ui.theme.ink
  * written is found already, so it only puts the keyboard away, or opens the place named.
  */
 @Composable
-internal fun PoolLineBar(state: PoolUiState, line: TextFieldValue, finds: Boolean, focus: FocusRequester, switch: SpaceSwitch, onTask: () -> Unit, onSpeak: () -> Unit, onAction: (PoolAction) -> Unit) {
+internal fun PoolLineBar(state: PoolUiState, line: TextFieldValue, finds: Boolean, focus: FocusRequester, switch: SpaceSwitch, onTask: () -> Unit, onSpeak: (() -> Unit)?, onAction: (PoolAction) -> Unit) {
     // a key later the reading is still the last one's: shown on, so nothing blinks while typing
     val reading = state.reading?.takeIf { line.text.isNotBlank() }
     val target = reading?.target
@@ -113,7 +113,7 @@ internal fun PoolLineBar(state: PoolUiState, line: TextFieldValue, finds: Boolea
                     else if (!finds) LineButton(AppIcons.Plus, "Make it a task", filled = true, onClick = onTask)
                 }
             }
-            if (line.text.isEmpty() && !finds) SpeakButton(onSpeak)
+            if (line.text.isEmpty() && !finds && onSpeak != null) SpeakButton(onSpeak)
         }
     }
 }
