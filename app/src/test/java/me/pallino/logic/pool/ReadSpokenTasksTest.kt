@@ -57,16 +57,6 @@ class ReadSpokenTasksTest {
         read.tasks.forEach { assertNull(it.task.noteId); assertEquals(emptyList<String>(), it.task.tags) }
     }
 
-    @Test fun whatThePhonesModelLeavesOutIsInTheWordsItQuotes() = runTest {
-        val read = read("call Marta tomorrow at 18:00 urgent and buy milk", AiMode.OnDevice, AiExtraction.Success(listOf(
-            AiTask("Call Marta", evidence = "call Marta tomorrow at 18:00 urgent"), AiTask("Buy milk", evidence = "buy milk"),
-        )))
-        val call = read.tasks[0].task
-        assertEquals(listOf(LocalDate.of(2026, 11, 3), 1), listOf(call.day, call.prio))
-        assertTrue(call.time.isNotEmpty())
-        assertEquals(4, read.tasks[1].task.prio)
-    }
-
     @Test fun whenTheAiCannotTheRulesDoAndItIsSaid() = runTest {
         val read = read("Buy milk", AiMode.Cloud, AiExtraction.Offline)
         assertEquals(AiExtraction.Offline, read.problem)

@@ -36,8 +36,6 @@ internal fun ExtractSheet(state: NoteUiState, space: Space, onAction: (NoteActio
             }
             state.extractionProblem?.let { problem ->
                 Text(when (problem) {
-                    AiExtraction.ModelMissing -> "The selected model is not downloaded. Download it in Profile → AI."
-                    AiExtraction.Unavailable -> "Local AI is unavailable on this device."
                     is AiExtraction.InputTooLong -> "This note exceeds the AI limit of ${problem.maxUtf8Bytes} UTF-8 bytes, including its title. Shorten it or use rules."
                     AiExtraction.InvalidResponse -> "The model returned an invalid response. Review is unavailable; try again."
                     AiExtraction.KeyMissing -> "Task extraction runs in the cloud: add your key in Profile → AI."
@@ -45,7 +43,7 @@ internal fun ExtractSheet(state: NoteUiState, space: Space, onAction: (NoteActio
                     AiExtraction.NoCredit -> "Your AI account has no plan or credit. Add one on the service's site, or use rules."
                     AiExtraction.RateLimited -> "Your AI key is over its quota for now. Try again later or use rules."
                     AiExtraction.Offline -> "Couldn't reach the AI service. Check the connection and try again."
-                    is AiExtraction.Success, AiExtraction.Failed -> "Extraction failed. Try again or use rules."
+                    is AiExtraction.Success, AiExtraction.Unavailable, AiExtraction.Failed -> "Extraction failed. Try again or use rules."
                 })
                 Row {
                     TextButton(onClick = { onAction(NoteAction.ExtractTasks) }) { Text("Try again") }

@@ -9,7 +9,6 @@ import me.pallino.data.Task
 import me.pallino.data.settings.TaskGrouping
 import me.pallino.logic.dateLabel
 import me.pallino.logic.firstDay
-import me.pallino.logic.pool.NoteWhen
 import me.pallino.logic.pool.PoolGroup
 import me.pallino.logic.pool.PoolSection
 import me.pallino.logic.pool.PoolStats
@@ -27,6 +26,9 @@ import java.time.format.TextStyle
 import java.util.Locale
 
 private val MONTH_YEAR = DateTimeFormatter.ofPattern("MMMM yyyy", Locale.ENGLISH)
+private val WEEK_DAY = DateTimeFormatter.ofPattern("EEE", Locale.ENGLISH)
+private val MONTH_DAY = DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH)
+private val SHORT_MONTH_YEAR = DateTimeFormatter.ofPattern("MMM yyyy", Locale.ENGLISH)
 private val YEAR_DAY = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH)
 
 /** What a section is called: "Today", "#Thesis", "!!! Urgent", "Luca". */
@@ -52,13 +54,12 @@ private fun PoolGroup.When.label(today: LocalDate): String = when (time) {
 /** "February", "January 2027" once the year is another. */
 private fun YearMonth.label(today: LocalDate): String = if (year == today.year) month.getDisplayName(TextStyle.FULL, Locale.ENGLISH) else format(MONTH_YEAR)
 
-/** When the notes of a section were written. */
-internal fun NoteWhen.label(today: LocalDate): String = when (time) {
-    NoteWhen.Time.Today -> "Today"
-    NoteWhen.Time.Yesterday -> "Yesterday"
-    NoteWhen.Time.ThisWeek -> "This week"
-    NoteWhen.Time.Month -> month?.label(today).orEmpty()
-    NoteWhen.Time.Unknown -> "Before"
+/** The [day] a note was last written, short as a card wants it: "Today", "Tue" in the last week, "18 Dec", "Dec 2025" once the year is another. */
+internal fun writtenOn(day: LocalDate, today: LocalDate): String = when {
+    day >= today -> "Today"
+    day > today.minusDays(7) -> day.format(WEEK_DAY)
+    day.year == today.year -> day.format(MONTH_DAY)
+    else -> day.format(SHORT_MONTH_YEAR)
 }
 
 internal fun notesSaid(count: Int): String = when (count) {

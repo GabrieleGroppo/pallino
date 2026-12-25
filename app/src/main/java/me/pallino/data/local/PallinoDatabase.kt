@@ -31,8 +31,9 @@ import androidx.sqlite.db.SupportSQLiteDatabase
     // owner, members) and the projects the account refused (project_sync.error); 13: the notes on the account (note_sync);
     // 14: the tasks on the account (task_sync) and when a task last changed (tasks.updated_at); 15: the pictures of the
     // notes in the spaces on the account (blob_sync); 16: the icon of a project (projects.icon); 17: the notes of the
-    // types that went, lists and bookmarks, are notes (notes.type, the same column: NotesOfOldTypes)
-    version = 17,
+    // types that went, lists and bookmarks, are notes (notes.type, the same column: NotesOfOldTypes); 18: the text a
+    // note's was changed from, while it waits to go to the account (note_sync.text_base)
+    version = 18,
     exportSchema = true,
     autoMigrations = [
         AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4),
@@ -41,7 +42,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         AutoMigration(from = 10, to = 11), AutoMigration(from = 11, to = 12), AutoMigration(from = 12, to = 13),
         AutoMigration(from = 13, to = 14), AutoMigration(from = 14, to = 15),
         AutoMigration(from = 15, to = 16, spec = PallinoDatabase.SuggestProjectIcons::class),
-        AutoMigration(from = 16, to = 17, spec = PallinoDatabase.NotesOfOldTypes::class),
+        AutoMigration(from = 16, to = 17, spec = PallinoDatabase.NotesOfOldTypes::class), AutoMigration(from = 17, to = 18),
     ],
 )
 abstract class PallinoDatabase : RoomDatabase() {

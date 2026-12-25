@@ -25,7 +25,8 @@ import java.util.UUID
  * One account on a pallino-cloud of protocol 2 as API.md describes it, for the engine's tests: GET /v1/capabilities
  * (with [kinds] and [blobs]), GET /v1/spaces and POST /v1/sync for spaces, projects, notes and tasks, in one page. The
  * latest change of a record wins (its base, or else a later time); the links of a task to what isn't there, or is in
- * another space, or to a subtask, are saved empty; deleting a note or a task empties the links to it, with a new
+ * another space, or to a subtask, are saved empty; a note's text is decided apart from its header, and one that loses, or
+ * is overwritten by who hadn't seen it, stays in [versions]; deleting a note or a task empties the links to it, with a new
  * revision. Every space has this account's membership as its owner's, and the members in [members].
  * Images: a note's outcome lists in `missing_blobs` the images its text declares that [uploaded] hasn't for its space.
  */
@@ -39,7 +40,9 @@ class ContentServer(private val clock: Clock, var kinds: List<String> = listOf("
     /** The images each space holds (by its id), as hashes. */
     val uploaded = mutableMapOf<String, MutableSet<String>>()
 
-    private class Rec(var body: JsonObject, var revision: Long, var updatedAt: Instant, var textRevision: Long = 0)
+    private class Rec(var body: JsonObject, var revision: Long, var updatedAt: Instant, var textRevision: Long = 0, var textAt: Instant = Instant.EPOCH)
+    /** The texts of each note (by its id) that are its text no more, or never were. */
+    val versions = mutableMapOf<String, MutableList<String>>()
     private data class Gone(val kind: String, val id: String, val space: String, val deletedAt: String, val revision: Long)
 
     val spaces = linkedMapOf<String, JsonObject>()
@@ -67,6 +70,7 @@ class ContentServer(private val clock: Clock, var kinds: List<String> = listOf("
     fun task(id: String): JsonObject? = tasks[id]?.body
     fun tasks(): List<JsonObject> = tasks.values.map { it.body }
     fun note(id: String): JsonObject? = notes[id]?.body
+    fun noteBody(id: String): String? = (notes[id]?.body?.get("text") as? JsonObject)?.str("body")
     fun spaceNamed(name: String) = spaces.values.first { it.getValue("name").jsonPrimitive.content == name }.getValue("id").jsonPrimitive.content
 
     /** A task written on the account by another client, as the web would: a new revision. */
@@ -147,15 +151,27 @@ class ContentServer(private val clock: Clock, var kinds: List<String> = listOf("
                 outcomes += buildJsonObject { put("kind", "note"); put("id", id); put("code", "text_required") }
                 return@forEach
             }
-            if (wins(old, n.getValue("base_revision").jsonPrimitive.long, at)) {
+            val oldText = old?.body?.get("text") as? JsonObject
+            val words = { t: JsonObject? -> t?.str("title") to t?.str("body") }
+            val textAt = text?.str("updated_at")?.let(Instant::parse)
+            val seen = text != null && old != null && text.getValue("base_revision").jsonPrimitive.long == old.textRevision
+            val newText = text != null && words(text) != words(oldText)
+            val textWins = newText && (old == null || seen || textAt!!.isAfter(old.textAt))
+            val headerWins = wins(old, n.getValue("base_revision").jsonPrimitive.long, at)
+            if (newText && old != null && !seen) versions.getOrPut(id) { mutableListOf() } += (if (textWins) oldText else text)!!.str("body")!!
+            if (headerWins || textWins) {
                 val r = old ?: Rec(n, 0, at).also { notes[id] = it }
                 r.revision = ++revision
-                r.updatedAt = at
-                if (text != null) r.textRevision = r.revision
-                val keptText = text ?: (old?.body?.get("text") as? JsonObject)
+                if (headerWins) r.updatedAt = at
+                val header = if (headerWins || old == null) n else old.body
+                if (textWins) {
+                    r.textRevision = r.revision
+                    r.textAt = textAt!!
+                }
+                val keptText = if (textWins) text else oldText
                 r.body = buildJsonObject {
-                    put("id", id); put("space_id", n.str("space_id")); put("project_id", n["project_id"] ?: JsonNull)
-                    put("updated_at", at.toString()); put("revision", r.revision); put("updated_by", JsonNull); put("data", n.getValue("data"))
+                    put("id", id); put("space_id", header.str("space_id")); put("project_id", header["project_id"] ?: JsonNull)
+                    put("updated_at", r.updatedAt.toString()); put("revision", r.revision); put("updated_by", JsonNull); put("data", header.getValue("data"))
                     put("text_revision", r.textRevision)
                     keptText?.let { t -> put("text", buildJsonObject { put("title", t.str("title")); put("body", t.str("body")); put("updated_at", t.str("updated_at")); put("blobs", t["blobs"] ?: JsonArray(emptyList())) }) }
                 }
@@ -163,7 +179,7 @@ class ContentServer(private val clock: Clock, var kinds: List<String> = listOf("
             val missing = (text?.get("blobs") as? JsonArray).orEmpty().map { it.jsonObject.str("file")!!.substringBefore('.') }
                 .filter { it !in uploaded[n.str("space_id")].orEmpty() }
             outcomes += buildJsonObject {
-                put("kind", "note"); put("id", id); put("code", "settled"); put("note", JsonObject(notes.getValue(id).body - "text"))
+                put("kind", "note"); put("id", id); put("code", "settled"); put("note", if (newText && !textWins) notes.getValue(id).body else JsonObject(notes.getValue(id).body - "text"))
                 if (missing.isNotEmpty()) put("missing_blobs", JsonArray(missing.map(::JsonPrimitive)))
             }
         }

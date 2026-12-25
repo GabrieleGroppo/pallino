@@ -1,6 +1,5 @@
 package me.pallino.logic.notes
 
-import me.pallino.data.MAX_TAGS
 import me.pallino.data.Note
 import me.pallino.data.Project
 import me.pallino.data.ProjectId
@@ -11,53 +10,44 @@ import me.pallino.logic.projectSlug
 import me.pallino.logic.projectKey
 
 /*
- * A note belongs to one project or more. The first is the one it is in ([Note.projectId]), as a task;
- * the others are the tags that call up a project of its space, as "#" does everywhere: written in its text, or kept
- * apart from it. So nothing changes in the database, in the files and in what is synced.
+ * A note belongs to one project, or to none: the one it is in ([Note.projectId]), as a task; without it, the first of its
+ * tags that calls up a project of its space, as "#" does everywhere. A note put in more than one by a version before 0.32
+ * keeps its other tags, which say nothing, until its project is chosen. The web has the same rules
+ * (logic/notes/noteProjects.ts): core/contracts/note-projects.json is what both have to do.
  */
-
-/** How many projects a note can be in: the one it is in, and one for each of its tags. */
-const val MAX_NOTE_PROJECTS = 1 + MAX_TAGS
 
 /** What makes a tag call up a project; one with nothing but signs in its name is itself. */
 private fun keyOf(name: String) = projectKey(name).ifEmpty { name.trim().lowercase() }
 
-/** The [projects] a note of [space] is in: [first], then those its [tags] call up. */
-fun projectsOfNote(space: SpaceId, first: ProjectId?, tags: List<String>, projects: List<Project>): List<Project> {
-    if (first == null && tags.isEmpty()) return emptyList()
+/** The one of [projects] a note of [space] is in: [chosen], or the first its [tags] call up. */
+fun projectOfNote(space: SpaceId, chosen: ProjectId?, tags: List<String>, projects: List<Project>): Project? {
+    if (chosen == null && tags.isEmpty()) return null
     val here = projects.filter { it.space == space }
-    val called = tags.map(::keyOf)
-    return listOfNotNull(here.firstOrNull { it.id == first }) + called.mapNotNull { key -> here.firstOrNull { it.id != first && keyOf(it.name) == key } }.distinct()
+    return here.firstOrNull { it.id == chosen } ?: tags.firstNotNullOfOrNull { tag -> here.firstOrNull { keyOf(it.name) == keyOf(tag) } }
 }
 
 /** Whether tag [tag] calls up one of [projects]: it is kept apart from a note's text, where no other tag is. */
 fun callsUp(tag: String, projects: List<Project>): Boolean = keyOf(tag).let { key -> projects.any { keyOf(it.name) == key } }
 
-/** A note's project, tags and text, after a project was added to it or taken away. */
-data class NotePlaces(val first: ProjectId?, val tags: List<String>, val body: String)
+/** A note's project, tags and text, as its project or its space is chosen. */
+data class NotePlaces(val project: ProjectId?, val tags: List<String>, val body: String)
 
-/** [places] with [project] too; as they are when it is there already, or there is no room for one more. */
-fun withProject(places: NotePlaces, project: Project): NotePlaces = when {
-    places.first == project.id || places.tags.any { keyOf(it) == keyOf(project.name) } -> places
-    places.first == null -> places.copy(first = project.id)
-    places.tags.size >= MAX_TAGS -> places
-    else -> places.copy(tags = places.tags + projectSlug(project.name))
-}
+/** [places] in [project] alone: the tags kept apart from the text for others of [projects] go; what is written stays. */
+fun inProject(places: NotePlaces, project: Project, projects: List<Project>): NotePlaces = outOfProjects(places, projects).copy(project = project.id)
 
 /**
- * [places] without [project]; one of [others] called up by a tag takes the first place left empty. Where the text calls
- * it up, only the "#" goes, so that the sentence stays; on a line of tags alone, the tag does.
+ * [places] in none of [projects]. Where the text calls one up, only the "#" goes, so that the sentence stays; on a line
+ * of tags alone, the tag does.
  */
-fun withoutProject(places: NotePlaces, project: Project, others: List<Project>): NotePlaces {
-    val key = keyOf(project.name)
-    val written = noteTags(places.body).filter { keyOf(it) == key }
-    val body = written.fold(places.body) { text, tag -> withoutHash(text, tag) }
-    val tags = places.tags.filter { keyOf(it) != key }
-    if (places.first != project.id) return NotePlaces(places.first, tags, body)
-    val inText = noteTags(body).map(::keyOf).toSet()
-    // one written in the text is there by itself: only one kept apart can move up
-    val next = tags.firstOrNull { keyOf(it) !in inText && callsUp(it, others) }
-    return NotePlaces(others.firstOrNull { next != null && keyOf(it.name) == keyOf(next) }?.id, tags - listOfNotNull(next).toSet(), body)
+fun inNoProject(places: NotePlaces, projects: List<Project>): NotePlaces = NotePlaces(
+    null, places.tags.filterNot { callsUp(it, projects) },
+    noteTags(places.body).filter { callsUp(it, projects) }.fold(places.body, ::withoutHash),
+)
+
+/** [places] once the note leaves the space of [projects]: they stay there, and the text is as it was. */
+fun outOfProjects(places: NotePlaces, projects: List<Project>): NotePlaces {
+    val written = noteTags(places.body).mapTo(mutableSetOf(), ::keyOf)
+    return places.copy(project = null, tags = places.tags.filter { keyOf(it) in written || !callsUp(it, projects) })
 }
 
 private fun withoutHash(text: String, tag: String): String {

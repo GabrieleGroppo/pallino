@@ -1,10 +1,18 @@
 package me.pallino.ui.notes
 
+import android.os.Looper
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
@@ -14,27 +22,38 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.test.withKeyDown
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextInputSelection
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import me.pallino.data.Note
 import me.pallino.data.NoteId
+import me.pallino.data.Task
+import me.pallino.data.TaskId
 import me.pallino.data.TestData
 import me.pallino.ui.NoteDetailScreen
 import me.pallino.ui.Toaster
 import me.pallino.ui.lockNote
 import me.pallino.ui.startWriting
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import java.util.concurrent.TimeUnit
 
 /** A note's page: all for its text when nothing is selected, its pictures made narrower in it, "/" for its blocks. */
 @RunWith(RobolectricTestRunner::class)
@@ -62,7 +81,7 @@ class NotePageScreenTest {
         rule.onNodeWithContentDescription("Linked tasks").assertIsDisplayed()
         // its name isn't on its page: it is what a list calls it
         rule.onAllNodesWithText("Trip").assertCountEquals(0)
-        rule.onNodeWithContentDescription("Projects: none", substring = true).assertIsDisplayed()
+        rule.onNodeWithContentDescription("Project: none", substring = true).assertIsDisplayed()
         rule.onNodeWithContentDescription("More").performClick()
         listOf("Order the lists", "Find tasks in it", "Share", "Print or PDF", "Delete").forEach { rule.onNodeWithText(it).assertExists() }
         listOf("Rename", "Undo", "Add a picture", "Merge", "Save as template", "rchive").forEach { rule.onAllNodesWithText(it, substring = true).assertCountEquals(0) }
@@ -71,17 +90,120 @@ class NotePageScreenTest {
         assertTrue(wentBack)
     }
 
-    @Test fun aNoteIsPutInMoreThanOneProject() {
-        val space = data.store.spaces.first().id
-        val names = listOf("Alpha", "Beta").map { data.store.addProject(space, it).name }
+    @Test fun theProjectAndTheSpaceOfANoteAreChosenOnItsPage() {
+        data.store.addSpace("Shop", 2)
+        val (here, there) = data.store.spaces
+        listOf("Alpha", "Beta").forEach { data.store.addProject(here.id, it) }
         val id = open("Buy milk")
-        rule.onNodeWithContentDescription("Projects: none", substring = true).performClick()
-        names.forEach { rule.onNodeWithText("#$it").performClick() }
-        rule.onNodeWithContentDescription("Projects: #Alpha, #Beta", substring = true).assertExists()
-        assertEquals("Buy milk", data.store.note(id)!!.body)
-        // the menu is still there: one more tap takes it off
-        rule.onNode(hasText("#Alpha") and hasClickAction()).performClick()
-        rule.onNodeWithContentDescription("Projects: #Beta", substring = true).assertExists()
+        val task = data.store.addTask(Task(TaskId.new(), here.id, "Oat milk", noteId = id))
+        fun choose(from: String, what: String) {
+            rule.onNodeWithContentDescription("Project: $from").performClick()
+            rule.onNode(hasText(what) and hasClickAction()).performClick()
+        }
+        choose("none, in ${here.name}", "#Alpha")
+        // one in place of the other
+        choose("#Alpha, in ${here.name}", "#Beta")
+        choose("#Beta, in ${here.name}", "No project")
+        choose("none, in ${here.name}", "#Beta")
+        rule.onNodeWithContentDescription("Project: #Beta, in ${here.name}").assertExists()
+        choose("#Beta, in ${here.name}", there.name)
+        rule.onNodeWithContentDescription("Project: none, in ${there.name}").assertExists()
+        assertEquals(Triple(there.id, null, "Buy milk"), data.store.note(id)!!.let { Triple(it.space, it.projectId, it.body) })
+        assertEquals(there.id to id, data.store.task(task.id)!!.let { it.space to it.noteId })
+    }
+
+    /** The page's text and the field's part for a frame when the text changes from elsewhere: a key typed then keeps both. */
+    @Test fun aKeyTypedAsAChangeComesInKeepsBoth() {
+        var text by mutableStateOf(TextFieldValue("First\n\nSecond", TextRange(13)))
+        rule.setContent {
+            NoteWritingField(text, { text = it }, TextStyle(fontSize = 16.sp, lineHeight = 24.sp), Color.Black, placeholder = "", placeholderColor = Color.Gray, description = "Note", current = { text })
+        }
+        val field = rule.onNodeWithContentDescription("Note")
+        field.performClick()
+        field.performTextInputSelection(TextRange(13))
+        field.performTextInput("1")
+        rule.waitForIdle()
+        rule.mainClock.autoAdvance = false
+        rule.runOnUiThread { text = text.become("First, from the phone\n\nSecond1") }
+        // no frame between the two: the field still has the text of before
+        field.performTextInput("2")
+        field.performTextInput("3")
+        assertEquals("First, from the phone\n\nSecond123", text.text)
+        assertEquals(TextRange(text.text.length), text.selection)
+        rule.mainClock.autoAdvance = true
+        field.performTextInput("4")
+        assertEquals("First, from the phone\n\nSecond1234", written())
+    }
+
+    @Test fun aChangeThatComesWaitsForAPauseInTyping() {
+        val id = open("First\n\nSecond")
+        val field = rule.onNodeWithContentDescription("Note")
+        rule.startWriting()
+        field.performTextInputSelection(TextRange(written().length))
+        field.performTextInput("!")
+        rule.mainClock.autoAdvance = false
+        val was = data.store.note(id)!!.copy(body = "First\n\nSecond")
+        runBlocking { data.container.notes.update(was.copy(body = "First, from the phone\n\nSecond"), was) }
+        repeat(12) {
+            shadowOf(Looper.getMainLooper()).idle()
+            rule.mainClock.advanceTimeBy(TYPING_PAUSE_MS / 2)
+            assertEquals("First\n\nSecond!" + "k".repeat(it), written())
+            field.performTextInput("k")
+        }
+        rule.mainClock.autoAdvance = true
+        rule.waitUntil(5_000) { written() == "First, from the phone\n\nSecond!" + "k".repeat(12) }
+    }
+
+    @Test fun lockedBeforeThePauseTheNoteShowsTheChangeToo() {
+        val id = open("First\n\nSecond")
+        val field = rule.onNodeWithContentDescription("Note")
+        rule.startWriting()
+        field.performTextInputSelection(TextRange(written().length))
+        field.performTextInput("!")
+        val was = data.store.note(id)!!.copy(body = "First\n\nSecond")
+        rule.mainClock.autoAdvance = false
+        runBlocking { data.container.notes.update(was.copy(body = "First, from the phone\n\nSecond"), was) }
+        // saved with the change in it, and the page still to take it in: nothing more comes to say so
+        repeat(5) {
+            shadowOf(Looper.getMainLooper()).idleFor(SAVE_PAUSE_MS, TimeUnit.MILLISECONDS)
+            rule.mainClock.advanceTimeByFrame()
+        }
+        assertEquals("First, from the phone\n\nSecond!", data.store.note(id)!!.body)
+        assertEquals("First\n\nSecond!", written())
+        rule.lockNote()
+        rule.mainClock.autoAdvance = true
+        rule.waitUntil(5_000) { written() == "First, from the phone\n\nSecond!" }
+        rule.waitUntil(5_000) { data.store.note(id)!!.body == "First, from the phone\n\nSecond!" }
+    }
+
+    @Test fun aChangeThatComesWhileWritingIsTakenInWhereItIs() {
+        val id = open("First\n\nSecond")
+        val field = rule.onNodeWithContentDescription("Note")
+        rule.startWriting()
+        field.performTextInputSelection(TextRange(written().length))
+        field.performTextInput("!")
+        val was = data.store.note(id)!!.copy(body = "First\n\nSecond")
+        runBlocking { data.container.notes.update(was.copy(body = "First, from the phone\n\nSecond"), was) }
+        rule.waitUntil(5_000) { "from the phone" in written() }
+        field.performTextInput("?")
+        assertEquals("First, from the phone\n\nSecond!?", written())
+        // the pause after which it is saved doesn't pass by itself here
+        shadowOf(Looper.getMainLooper()).idleFor(SAVE_PAUSE_MS * 2, TimeUnit.MILLISECONDS)
+        rule.waitUntil(5_000) { data.store.note(id)!!.body == "First, from the phone\n\nSecond!?" }
+    }
+
+    @OptIn(ExperimentalTestApi::class)
+    @Test fun tabMovesALineInAndOutAndTheKeyboardStaysInTheText() {
+        open("- milk\n- oat")
+        val field = rule.onNodeWithContentDescription("Note")
+        rule.startWriting()
+        field.performTextInputSelection(TextRange(written().length))
+        field.performKeyInput { pressKey(Key.Tab) }
+        assertEquals("- milk\n  - oat", written())
+        field.assertIsFocused()
+        field.performKeyInput { withKeyDown(Key.ShiftLeft) { pressKey(Key.Tab) } }
+        assertEquals("- milk\n- oat", written())
+        field.assertIsFocused()
     }
 
     @Test fun lockedItIsReadAndItsBoxesAreStillTicked() {

@@ -3,7 +3,6 @@ package me.pallino.data.ai.remote
 import me.pallino.data.ai.AiEngine
 import me.pallino.data.ai.CloudAi
 import me.pallino.data.ai.AiExtraction
-import me.pallino.data.ai.LocalModel
 import me.pallino.data.ai.TaskExtractionProtocol
 import me.pallino.data.ai.TaskExtractionRequest
 import me.pallino.data.ai.local.AiKeyVault
@@ -66,11 +65,11 @@ class GeminiAiProviderTest {
         assertFalse(request.url.contains("AIza"))
         val body = JSONObject(request.body!!)
         val system = body.getJSONObject("systemInstruction").getJSONArray("parts").getJSONObject(0).getString("text")
-        assertEquals(TaskExtractionProtocol.Full.SYSTEM, system)
+        assertEquals(TaskExtractionProtocol.SYSTEM, system)
         assertFalse(system.contains("Luca"))
         val input = body.getJSONArray("contents").getJSONObject(0)
         assertEquals("user", input.getString("role"))
-        assertEquals(TaskExtractionProtocol.Full.input(note), input.getJSONArray("parts").getJSONObject(0).getString("text"))
+        assertEquals(TaskExtractionProtocol.input(note), input.getJSONArray("parts").getJSONObject(0).getString("text"))
         val config = body.getJSONObject("generationConfig")
         assertEquals("application/json", config.getString("responseMimeType"))
         // a schema with every field is more than Gemini constrains to: JSON mode, the parse checks the rest
@@ -114,7 +113,7 @@ class GeminiAiProviderTest {
             AiExtraction.InputTooLong(CloudAiProvider.MAX_INPUT_BYTES),
             provider(google).extractTasks(AiEngine.Cloud(CloudAi.Google), note.copy(text = "è".repeat(CloudAiProvider.MAX_INPUT_BYTES / 2 + 1))),
         )
-        assertEquals(AiExtraction.Unavailable, provider(google).extractTasks(AiEngine.OnDevice(LocalModel.Qwen3Small), note))
+        assertEquals(AiExtraction.Unavailable, provider(google).extractTasks(AiEngine.OnDevice, note))
         assertTrue(google.requests.isEmpty())
     }
 }

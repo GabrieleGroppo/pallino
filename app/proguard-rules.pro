@@ -5,6 +5,3 @@
 # Debugging a crash from the field: keep the line numbers, hide the file names
 -keepattributes SourceFile,LineNumberTable
 -renamesourcefileattribute SourceFile
-
-# LiteRT-LM: the on-device model calls into Kotlin from native code
--keep class com.google.ai.edge.litertlm.** { *; }

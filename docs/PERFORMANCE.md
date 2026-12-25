@@ -600,7 +600,7 @@ posto, scrittura in una nota, eliminazione (il testo va via con la nota) e ripri
 - **File:** `app/build.gradle.kts`, regole ProGuard nuove, un modulo di benchmark.
 
 La release ha `isMinifyEnabled = false` e nessun Baseline Profile: Compose parte e scorre più lentamente del
-necessario. Attiva R8 con regole provate (Room, kotlinx.serialization, LiteRT-LM, Firebase nel flavor `play`),
+necessario. Attiva R8 con regole provate (Room, kotlinx.serialization, Firebase nel flavor `play`),
 aggiungi un Baseline Profile per avvio e apertura di Notes, e un Macrobenchmark con tre percorsi sulla nota di prova:
 avvio a freddo, apertura di Notes, scrittura in una nota. Da qui in poi la tabella "Misure sul dispositivo" si
 compila con questi numeri, su build di release.

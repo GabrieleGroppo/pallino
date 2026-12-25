@@ -47,12 +47,13 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
 import me.pallino.data.Note
 import me.pallino.data.NoteId
 import me.pallino.data.Task
@@ -66,6 +67,7 @@ import me.pallino.logic.notes.PictureLine
 import me.pallino.logic.notes.formatState
 import me.pallino.logic.notes.formatText
 import me.pallino.logic.notes.insertPhotoText
+import me.pallino.logic.notes.mergeText
 import me.pallino.logic.notes.noteHtml
 import me.pallino.logic.notes.noteLists
 import me.pallino.logic.notes.pictureLineAt
@@ -115,7 +117,7 @@ fun NoteRoute(
  * as it is typed: the bar over the keyboard has what a line can become, or "/" where there are keys to type it on, and an
  * item of a list is moved by its mark. Locked, it is only read.
  */
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, FlowPreview::class)
 @Composable
 fun NoteDetailScreen(
     state: NoteUiState,
@@ -177,24 +179,52 @@ fun NoteDetailScreen(
     val writing = editing && (bodyFocused || pictures.at != null)
     // "/" is out of the way on a phone's keyboard: only with keys
     val keys = LocalConfiguration.current.let { it.keyboard == Configuration.KEYBOARD_QWERTY && it.hardKeyboardHidden != Configuration.HARDKEYBOARDHIDDEN_YES }
-    // Keep the same field and scroll position across locking and unlocking. Follow saved checklist changes while locked.
-    LaunchedEffect(shown.body) {
-        if (!editing && body.text != shown.body) body = body.copy(text = shown.body)
-    }
     // what the text was while it is written, for Undo and Redo
     val history = remember(noteId) { EditHistory() }
+    // Keep the same field and scroll position across locking and unlocking. Follow saved checklist changes while locked.
+    LaunchedEffect(shown.body) {
+        if (!editing && body.text != shown.body) {
+            history.joined(body.text, shown.body)
+            body = body.copy(text = shown.body)
+        }
+    }
+    // the last change made elsewhere that the text has taken in
+    val joinedSeen = remember(noteId) { intArrayOf(0) }
+
+    /** Writing starts from the text as the page has it. */
+    fun startWriting() {
+        state.joined.lastOrNull()?.let { joinedSeen[0] = it.nth }
+        onAction(NoteAction.WritingStarted(stored = note.body, text = body.text))
+    }
+
+    /** What was changed elsewhere meanwhile goes in the text, the cursor where it is. */
+    fun takeIn() {
+        val late = state.joined.filter { it.nth > joinedSeen[0] }.ifEmpty { return }
+        joinedSeen[0] = late.last().nth
+        late.forEach { history.joined(it.from, it.to) }
+        body = body.become(late.takenIn(body.text))
+        onAction(NoteAction.Edited(body.text, joinedSeen[0]))
+    }
+    LaunchedEffect(noteId) { if (editing) startWriting() }
+    // changed elsewhere while it is written here (the sync, another page): the text takes that in at the first pause. Not
+    // between two keys: a text that isn't the one it wrote starts the keyboard again, and the key on its way is lost
+    LaunchedEffect(state.joined) {
+        if (!editing || state.joined.none { it.nth > joinedSeen[0] }) return@LaunchedEffect
+        snapshotFlow { body.text }.debounce(TYPING_PAUSE_MS).first()
+        if (editing) takeIn()
+    }
 
     /** The text as it is now, by typing or as a step of its own ([step]: a command, a picture), and saved. */
     fun write(next: TextFieldValue, step: Boolean = false) {
         history.changed(body, next, step)
         body = next
-        onAction(NoteAction.Edited(next.text))
+        onAction(NoteAction.Edited(next.text, joinedSeen[0]))
     }
 
     /** The text a step of Undo or Redo was, and saved. */
     fun back(to: TextFieldValue?) {
         body = to ?: return
-        onAction(NoteAction.Edited(to.text))
+        onAction(NoteAction.Edited(to.text, joinedSeen[0]))
     }
 
     /** [text], changed from place [from] on: one step to undo; the cursor stays by the words it was by. */
@@ -215,7 +245,9 @@ fun NoteDetailScreen(
     fun deletePicture(at: Int) {
         val before = body
         rewrite(withoutPicture(before.text, at), at)
-        messages?.show("Deleted", "Undo") { write(before, step = true) }
+        val without = body.text
+        // put back among what was written since, here or elsewhere
+        messages?.show("Deleted", "Undo") { write(body.become(mergeText(without, body.text, before.text)), step = true) }
     }
 
     // a task is opened over the note, which stays where it is: the sheet is the one of the tasks' list (openedTask)
@@ -274,7 +306,9 @@ fun NoteDetailScreen(
     }
 
     fun settle() {
-        if (editing) onAction(NoteAction.FinishedEditing)
+        if (!editing) return
+        takeIn()
+        onAction(NoteAction.FinishedEditing)
     }
 
     fun lock(locked: Boolean) {
@@ -282,6 +316,7 @@ fun NoteDetailScreen(
         settle()
         pictures.at = null
         editing = !locked
+        if (editing) startWriting()
         onAction(NoteAction.ModeChanged(NoteMode(locked)))
     }
 
@@ -295,14 +330,6 @@ fun NoteDetailScreen(
     // leaving the page while editing settles the note too
     val stillEditing by rememberUpdatedState(editing)
     DisposableEffect(noteId) { onDispose { if (stillEditing) onAction(NoteAction.FinishedEditing) } }
-
-    // a project taken away takes its "#" out of the text being written too
-    val changedBody by rememberUpdatedState(shown.body)
-    fun inProject(action: NoteAction) {
-        val before = changedBody
-        onAction(action)
-        scope.launch { withTimeoutOrNull(PROJECT_WAIT_MS) { snapshotFlow { changedBody }.first { it != before && it != body.text } }?.let { rewrite(it, 0) } }
-    }
 
     /** What the menu has, for the note as it is when it opens. */
     fun menu(): List<NoteMenuItem> = listOfNotNull(
@@ -331,8 +358,8 @@ fun NoteDetailScreen(
     Box(Modifier.fillMaxSize().background(h.bg)) {
         Column(Modifier.fillMaxSize().statusBarsPadding()) {
             NoteTop(
-                c, state.projects, state.inProjects, note.archived, locked = !editing, ::menu, onBack,
-                onProject = { settle(); inProject(NoteAction.ProjectToggled(it)) }, onNewProject = { naming = true },
+                c, state.spaces, state.projects, state.project, note.archived, locked = !editing, ::menu, onBack,
+                onSpace = { settle(); onAction(NoteAction.SpacePicked(it)) }, onProject = { settle(); onAction(NoteAction.ProjectPicked(it)) }, onNewProject = { naming = true },
                 onLock = { lock(editing) },
                 onMenu = ::settle,
                 openTasks = state.linkedTasks.count { !it.done },
@@ -358,6 +385,7 @@ fun NoteDetailScreen(
                         placeholder = if (keys) "Write freely, or / for a title, a list, a to-do" else "Write freely",
                         placeholderColor = Ink.Muted,
                         description = "Note",
+                        current = { body },
                         modifier = Modifier.weight(1f),
                         focusRequester = bodyFocus,
                         onFocusChanged = { bodyFocused = it },
@@ -430,5 +458,5 @@ fun NoteDetailScreen(
     }
 }
 
-/** How long the text changed by a project taken away is waited for. */
-private const val PROJECT_WAIT_MS = 2_000L
+/** How long nothing is typed before the text being written takes in what was changed elsewhere. */
+internal const val TYPING_PAUSE_MS = 500L

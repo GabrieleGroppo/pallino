@@ -127,7 +127,8 @@ cosa manca è in [BACKLOG.md](BACKLOG.md) e [BETA.md](BETA.md).
   la riga successiva riparte con lo stesso prefisso; su un elemento vuoto la lista si chiude. Gli elenchi numerati si
   rinumerano da soli quando un elemento si aggiunge, si sposta o si toglie.
   **`/`** all'inizio di una riga o dopo uno spazio, con una tastiera vera, apre l'elenco dei blocchi (titoli, elenchi, to-do,
-  citazione, codice, linea, immagine, data), che si filtra scrivendo; nel codice `/` è solo `/`.
+  citazione, codice, linea, immagine, data), che si filtra scrivendo; nel codice `/` è solo `/`. **Tab** e
+  **Maiusc+Tab** spostano dentro e fuori le righe del cursore o selezionate.
   Una nota non ha titolo sopra il testo: è il suo testo (vedi **Notes**). Scrivendo una nota, sopra la tastiera c'è la
   **barra della formattazione**: il titolo (*Heading 1–3*, *Text*), gli elenchi (puntato, numerato, to-do, *Further in* e
   *Further out* di due spazi), grassetto, corsivo, codice, link, **Picture**, il testo da una foto e **⋯** con citazione,
@@ -135,8 +136,10 @@ cosa manca è in [BACKLOG.md](BACKLOG.md) e [BETA.md](BETA.md).
   c'è accanto): sulle parole selezionate o su quella del cursore, e di
   nuovo lo toglie; il titolo e gli elenchi valgono per tutte le righe selezionate. Si accende quello in cui è il
   cursore. La tastiera resta aperta, anche con un menu aperto (Indietro lo chiude), e la barra scorre di lato quando
-  non ci sta. *Undo* torna indietro di una pausa di scrittura o di un comando, finché si scrive la nota. Dal menu **⋯** di
-  una nota, **Print or PDF** apre la stampa di sistema, dove "Salva come PDF" fa un PDF della nota con le sue immagini.
+  non ci sta. *Undo* torna indietro di una pausa di scrittura o di un comando, finché si scrive la nota. Una modifica
+  che arriva mentre la nota è aperta per scrivere (la sincronizzazione, un'altra pagina) si unisce al testo
+  (`MergeText.kt`, nel core condiviso) alla prima pausa di mezzo secondo, con il cursore dov'era: cambiare il testo tra un tasto e l'altro farebbe ripartire la tastiera, e il tasto in arrivo andrebbe perso. Lo stesso vale se sul telefono c'è già testo non ancora inviato, o se
+  la nota è cambiata in due posti prima che uno dei due la inviasse ([SYNC.md](SYNC.md)). Dal menu **⋯** di una nota, **Print or PDF** apre la stampa di sistema, dove "Salva come PDF" fa un PDF della nota con le sue immagini.
   **Import** nel Profilo aggiunge le note di un `.md`, di un `.pallino` o di uno zip (con le immagini).
 - **Project** è una tile sotto il testo e nella riga sopra la tastiera. I menu aperti dalla
   riga non chiudono la tastiera.
@@ -262,16 +265,11 @@ Dal foglio della task si torna alla nota con *Open note*. Nei dettagli restano *
 Dalla nota, **⋯ → Find tasks in it** mostra proposte selezionabili e modificabili prima di creare qualsiasi task.
 
 In **Profile → AI** una sola scelta vale per tutto ciò che fa l'AI (Extract, le task dette a voce, il testo delle foto): **Off**
-(predefinita: Extract usa le regole, cioè to-do aperte, righe con data/priorità, elementi aperti delle liste; le foto si leggono sul telefono), **Local** (sul telefono, con il modello scelto) o **Cloud** (Google AI Studio o
-Mistral con la propria chiave, *bring your own key*, vedi sotto). Il modello locale si sceglie solo con Local, la chiave solo con
-Cloud. Si salva come `aiMode` (`Off`, `OnDevice`, `Cloud`); chi aveva le impostazioni di prima trova Cloud se un passo
-era nel cloud, Local se usava l'AI sul telefono, altrimenti Off, e per le versioni precedenti si scrivono ancora
-`extractionMode` e `aiCloudSteps`. Sul telefono si usa **Gemma 4 E2B** (scelta iniziale,
-2,59 GB) o **Qwen3 0.6B** (614 MB). Ogni modello si scarica su richiesta, con avanzamento e annullamento, e si può
-rimuovere; entrambi possono restare sul dispositivo. Il download verifica dimensione e SHA-256 prima
-che il modello diventi utilizzabile. I modelli sono esclusi dai backup dei dati e da quelli Android.
-
-L'AI locale usa LiteRT-LM direttamente sul dispositivo: il testo della nota non viene inviato a servizi remoti.
+(predefinita: Extract usa le regole, cioè to-do aperte, righe con data/priorità, elementi aperti delle liste; le foto si leggono sul telefono) o **Cloud** (Google AI Studio o
+Mistral con la propria chiave, *bring your own key*, vedi sotto). Si salva come `aiMode` (`Off`, `Cloud`); chi aveva le
+impostazioni di prima trova Cloud se un passo era nel cloud, altrimenti Off, e per le versioni precedenti si scrivono ancora
+`extractionMode` e `aiCloudSteps`. L'AI sul telefono (*Local*, con Gemma o Qwen) non c'è più dalla 0.32: chi la usava trova
+Off, mai Cloud, e i modelli scaricati si cancellano al primo avvio. Il perché è in [AI.md](AI.md).
 
 **AI nel cloud (Google o Mistral).** Con l'AI in Cloud, **Profile → AI → Cloud service** sceglie il servizio, ognuno col
 suo logo: **Google** (Gemini 3.5 Flash-Lite, `gemini-3.5-flash-lite`) o **Mistral** (Mistral Small 4,
@@ -284,7 +282,7 @@ ora, priorità, tag, persona, luogo, promemoria e ripetizione, oltre al sottotas
 solo se la nota lo dice per quella task, mai per ipotesi; con la nota arrivano data, ora, fuso, gli orari di
 mattina/pomeriggio/sera e le persone dello spazio. Pallino controlla la risposta: formato di ogni
 campo, estratto presente nella nota, e scarta persone, luoghi e tag che nella nota non ci sono. Le proposte mostrano tutto ciò che verrebbe salvato, da rivedere prima di creare
-le task. I modelli sul telefono, piccoli, restano al protocollo breve (titolo, date, sottotask). Le task estratte
+le task. Le task estratte
 da una nota, con le regole o con l'AI, prendono i tag della nota dopo i propri (al massimo tre): gli #hashtag
 restano nel testo della nota, quindi arrivano con il testo inviato. Ogni servizio ha la sua chiave, creata su
 aistudio.google.com o console.mistral.ai e inserita in **Profile → AI**: Pallino la prova con il servizio (senza inviare note) e la salva solo se accettata, cifrata
@@ -317,16 +315,10 @@ restano quelli della task, le date relative si leggono dal giorno dell'estrazion
 non viene toccata. Le task fatte, e quelle estratte prima che Pallino ricordasse le parole, si riconoscono solo dal titolo.
 Se la nota cambia, occorre estrarre di nuovo prima del salvataggio; la nota originale resta intatta.
 
-L'AI locale accetta fino a **6000 byte UTF-8**, titolo incluso, senza troncamento silenzioso, e propone al massimo
-30 azioni. Modello assente, runtime indisponibile, input troppo lungo e risposta non valida lasciano
-scegliere fra gestione modelli, nuovo tentativo e uso esplicito delle regole. Una sola estrazione alla volta;
-inizializzazione e inferenza fuori dal thread UI, modello rilasciato alla fine o all'annullamento (l'avvio
-nativo già in corso deve prima ritornare). Sui telefoni si tenta GPU, poi CPU se l'inizializzazione GPU
-fallisce; gli emulatori usano CPU per evitare problemi dei driver grafici virtuali. Il contesto in memoria
-è dimensionato sull'input, con riserva per istruzioni e risposta. Lo stato di attesa mostra la mascotte con cinque pallini che escono dalla testa: piccoli vettori animati
+L'AI propone al massimo 30 azioni. Una nota troppo lunga o una risposta non valida lasciano scegliere fra un nuovo
+tentativo e l'uso esplicito delle regole. Una sola estrazione alla volta. Lo stato di attesa mostra la mascotte con cinque pallini che escono dalla testa: piccoli vettori animati
 nativamente, senza sequenze di bitmap né ricomposizione Compose a ogni fotogramma. L'animazione si ferma
 quando termina l'attesa o l'app passa in secondo piano e rispetta la disattivazione delle animazioni di Android.
-Qualità, memoria e tempi dei due modelli sul Pixel 10a restano da misurare su hardware reale.
 Le to-do della nota restano testo: non si sincronizzano con le task. L'unione di note simili (*Merge*) non c'è più (0.31).
 
 **Modifica delle task**: dalla pagina della task, *Edit* apre il modulo con titolo, descrizione,
@@ -433,7 +425,8 @@ niente dentro un progetto, che la pagina dice già), fuori dagli spazi lo spazio
 **Le note non hanno titolo**: una nota è il suo testo, nella sua pagina, su Add, nelle schede e
 nelle righe; un primo `# titolo` del testo apre la scheda un po' più grande, come il titolo di prima. Quello che
 era il titolo è il **nome** della nota, che non si vede sopra il testo: è il nome del file quando la si salva, e come la
-chiamano la ricerca, le task collegate, l'unione e i template (`@nome`). Quando la nota nasce il nome è preso dal testo
+chiamano la ricerca, le task collegate, l'unione e i template (`@nome`). Dalla 0.32 un nome che il testo non dice, scritto a
+mano, sta sopra la scheda della nota ([POOL.md](POOL.md)). Quando la nota nasce il nome è preso dal testo
 come prima il titolo: il primo `# titolo`, intero; senza, la prima riga (senza Markdown, #tag e &progetto), intera se
 sta in 25 caratteri, altrimenti fino all'ultima parola che ci sta, con "…"; gli elementi di una lista; "New note" se non c'è testo. Un nome preso dal testo **segue il testo**, comunque si modifichi la nota; quello
 scritto a mano prima della 0.31 resta. Un `#tag` nel nome conta come uno nel testo. Una **lista** invece tiene il suo
@@ -762,8 +755,8 @@ Gli **space** sono sincronizzati con l'account: nome, colore e prompt.
   task e note che aveva solo lì vanno nel suo cestino.
 - Anche le **note** (template compresi) vanno sull'account e tornano, negli space propri e in quelli
   condivisi. Fissarne una non rimanda il suo testo; il testo parte qualche secondo dopo che si smette di scrivere. Se
-  due telefoni scrivono la stessa nota resta l'ultimo testo, e l'altro è in *History*, nel menu della nota, da dove si
-  può rimettere.
+  due telefoni scrivono la stessa nota, la nota ha ciò che hanno scritto entrambi; i testi di prima sono in *History*,
+  nel menu della nota, da dove si possono rimettere.
 - Le **immagini** delle note vanno nello space sull'account appena aggiunte, di solito prima della nota. Sugli altri
   telefoni una nota arrivata mostra subito lo spazio dell'immagine, che si scarica quando la nota si apre; con
   Profilo → Pallino Cloud → *Pictures in advance* arrivano tutte prima, ma solo su Wi-Fi. Un'immagine oltre i 10 MB, o

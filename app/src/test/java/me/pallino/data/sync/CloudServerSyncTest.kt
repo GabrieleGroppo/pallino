@@ -500,7 +500,28 @@ class CloudServerSyncTest {
         assertTrue(a.syncs.none { it.contains("milk, eggs") && it.contains("\"text\"") })
     }
 
-    @Test fun ofTwoTextsTheLaterIsTheNotesAndTheOtherIsInItsVersions() = runBlocking {
+    @Test fun aTextWrittenOnTwoPhonesHasWhatBothWrote() = runBlocking {
+        a.write("Trip", "Hotel\n\nTickets")
+        assertEquals(SyncSpacesResult.Synced, a.sync.sync())
+        assertEquals(SyncSpacesResult.Synced, b.sync.sync())
+        val id = a.note("Trip").id
+        a.data.edit { updateNote(note(id)!!.copy(body = "Hotel in Rome\n\nTickets")) }
+        Thread.sleep(20)
+        b.data.edit { updateNote(note(id)!!.copy(body = "Hotel\n\nTickets bought")) }
+        assertEquals(SyncSpacesResult.Synced, a.sync.sync())
+        assertEquals(SyncSpacesResult.Synced, b.sync.sync())
+        assertEquals(SyncSpacesResult.Synced, a.sync.sync())
+        assertEquals("Hotel in Rome\n\nTickets bought", a.note("Trip").body)
+        assertEquals("Hotel in Rome\n\nTickets bought", b.note("Trip").body)
+        assertEquals(SyncCheck.UpToDate, a.sync.check())
+        assertEquals(SyncCheck.UpToDate, b.sync.check())
+    }
+
+    /** As marks from before version 18 are. */
+    private suspend fun Phone.forgetTheTextItCameFrom(id: me.pallino.data.NoteId) =
+        data.editWithSync { _, dao -> dao.upsertNoteSync(listOf(dao.noteSync(listOf(id.value)).single().copy(textBase = null))) }
+
+    @Test fun ofTwoTextsFromOneNotKnownTheLaterIsTheNotesAndTheOtherIsInItsVersions() = runBlocking {
         a.write("Plan", "first")
         assertEquals(SyncSpacesResult.Synced, a.sync.sync())
         assertEquals(SyncSpacesResult.Synced, b.sync.sync())
@@ -508,6 +529,7 @@ class CloudServerSyncTest {
         a.data.edit { updateNote(note(id)!!.copy(body = "from the first phone")) }
         Thread.sleep(20)
         b.data.edit { updateNote(note(id)!!.copy(body = "from the second phone")) }
+        listOf(a, b).forEach { it.forgetTheTextItCameFrom(id) }
         assertEquals(SyncSpacesResult.Synced, a.sync.sync())
         assertEquals(SyncSpacesResult.Synced, b.sync.sync())
         assertEquals(SyncSpacesResult.Synced, a.sync.sync())
@@ -595,11 +617,12 @@ class CloudServerSyncTest {
         assertEquals(SyncSpacesResult.Synced, a.sync.sync())
         assertEquals(SyncSpacesResult.Synced, b.sync.sync())
         val id = a.note("Essay").id
-        // both phones write it from the same text: the later is kept, and the other set aside (the same account
+        // both phones write it from a text not known any more: the later is kept, and the other set aside (the same account
         // replacing its own text within ten minutes keeps no version: API.md, «Versioni»)
         a.data.edit { updateNote(note(id)!!.copy(body = "draft A")) }
         Thread.sleep(20)
         b.data.edit { updateNote(note(id)!!.copy(body = "draft B")) }
+        listOf(a, b).forEach { it.forgetTheTextItCameFrom(id) }
         assertEquals(SyncSpacesResult.Synced, a.sync.sync())
         assertEquals(SyncSpacesResult.Synced, b.sync.sync())
         assertEquals(SyncSpacesResult.Synced, a.sync.sync())
@@ -641,6 +664,31 @@ class CloudServerSyncTest {
         assertTrue(a.syncs.none { it.contains("\"who\":\"me\"") })
         assertEquals(SyncCheck.UpToDate, a.sync.check())
         assertEquals(SyncCheck.UpToDate, b.sync.check())
+    }
+
+    /** The account takes a link off a task that isn't in its note's space: moved together, note and task stay linked. */
+    @Test fun aNoteMovedToAnotherSpaceKeepsItsTasksOnBothPhones() = runBlocking {
+        assumeTasks()
+        val (there, note) = a.data.edit {
+            val shop = addSpace("Shop", 2)
+            shop to addNote(me.pallino.data.Note(me.pallino.data.NoteId.new(), spaces.first().id, "Shelves", "Measure the wall"))
+        }
+        val task = a.data.edit { addTask(me.pallino.data.Task(me.pallino.data.TaskId.new(), spaces.first().id, "Buy the brackets", noteId = note.id)) }
+        a.data.edit { addSubtask(task.id, me.pallino.data.Task(me.pallino.data.TaskId.new(), spaces.first().id, "Find the shop")) }
+        assertEquals(SyncSpacesResult.Synced, a.sync.sync())
+        assertEquals(SyncSpacesResult.Synced, b.sync.sync())
+        assertEquals(2, a.data.edit { moveNote(note.id, there) }!!.size)
+        assertTrue(a.settle() >= 1)
+        assertTrue(b.settle() >= 1)
+        listOf(a, b).forEach { phone ->
+            phone.data.edit {
+                val shop = spaces.first { it.name == "Shop" }.id
+                assertEquals(shop, note(note.id)!!.space)
+                assertEquals(shop to note.id, tasks.first { it.id == task.id }.let { it.space to it.noteId })
+                assertEquals(shop to task.id, tasks.first { it.title == "Find the shop" }.let { it.space to it.parentId })
+            }
+            assertEquals(SyncCheck.UpToDate, phone.sync.check())
+        }
     }
 
     @Test fun aTaskCompletedOfflineArrivesAndADeletionGoesToTheOthersTrash() = runBlocking {

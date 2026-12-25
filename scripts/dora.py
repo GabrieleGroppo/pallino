@@ -19,6 +19,8 @@ import subprocess
 import sys
 
 DAY = 86400
+# where Pallino Web's own history joined this one: web/ ships by itself, not with the app's releases
+WEB_IMPORT = "441df93c8ba8e895c4bd501cef6657a91a6da09b"
 SEMVER = re.compile(r"^v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$")
 
 
@@ -42,7 +44,7 @@ def lead_times(rows):
     """Seconds from each commit to the release that first contains it: the commits its merge brought into main."""
     times = []
     for tag, when, _ in rows:
-        for ct in git("log", "--no-merges", "--format=%ct", f"{tag}^1..{tag}").split():
+        for ct in git("log", "--no-merges", "--format=%ct", f"{tag}^1..{tag}", f"^{WEB_IMPORT}", "--", ".", ":(exclude)web").split():
             times.append(when - int(ct))
     return times
 

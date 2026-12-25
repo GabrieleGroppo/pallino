@@ -92,15 +92,15 @@ Rilettura del codice delle parti toccate di recente, Android lint (0 errori, 11 
 
 | Cosa | Perché non ora |
 |------|----------------|
-| Microfono simulato | La scelta (riconoscimento vocale di Android o Whisper sul telefono) va fatta con l'integrazione dell'AI locale, che è il prossimo passo. |
+| Microfono simulato | La scelta (riconoscimento vocale di Android o Whisper sul telefono) resta da fare. |
 | Notifiche locali e a tutto schermo | Funzione grande (permessi, pianificazione, impostazioni): è nel backlog come blocco a sé. |
 | Solo inglese (interfaccia e parser) | Tocca tutti i testi: conviene farlo quando l'interfaccia è stabile, in un passaggio unico. |
 | ~~`targetSdk 35` (lint *OldTargetApi*)~~ | **Fatto** il 30 novembre 2026: `targetSdk` 36, vedi `docs/PLAY-STORE.md`. |
 | Firma con la chiave di debug | Serve un keystore che resti solo tuo (fuori dal repo, nei secret della CI): lo devi creare tu. |
 | Ogni modifica riscrive tutta la tabella | Va bene per centinaia di elementi; le scritture per riga vanno fatte insieme alle basi della sync (`updatedAt`, outbox), altrimenti si rifà due volte. |
-| "in the morning" diventa il luogo "Morning" | Senza luoghi noti il parser prende una parola dopo *at/in*. I luoghi noti riducono il problema; distinguere bene luoghi e frasi è un buon compito per l'AI locale. |
+| "in the morning" diventa il luogo "Morning" | Senza luoghi noti il parser prende una parola dopo *at/in*. I luoghi noti riducono il problema; distinguere bene luoghi e frasi è un buon compito per l'AI. |
 | Luoghi legati al Wi-Fi | Servono i permessi di posizione e di stato Wi-Fi, e costa batteria: è fuori da una beta offline senza permessi. |
-| La ricerca non filtra per progetto o luogo | Piccolo, ma la ricerca andrà rifatta con l'AI locale (ricerca semantica): meglio non investire ora sulle regole. |
+| La ricerca non filtra per progetto o luogo | Piccolo, ma la ricerca andrà rifatta con l'AI (ricerca semantica): meglio non investire ora sulle regole. |
 | `android:allowBackup="true"` | Android copia i dati dell'app sul Google Drive dell'utente: è una scelta (utile, ma "offline" va spiegato). Da decidere. |
 | Spazi indicati per posizione, task con id numerici | Per un solo telefono va bene; per la sync servono UUID. Rimandato alla sync. |
 

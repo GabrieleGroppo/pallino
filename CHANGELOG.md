@@ -18,6 +18,39 @@ Tests, docs, refactors and CI get no line.
 
 ## [Unreleased]
 
+## [0.32.0] - 2026-12-25
+
+### Breaking
+
+- The AI on the phone is gone, with its models (Gemma and Qwen): it was slow, and took most of the app's size, now about 5
+  MB instead of 56. If you used *Local*, AI is now off: *Find tasks* reads your notes with the rules, and nothing goes to
+  the cloud unless you choose it in Profile. The models downloaded are deleted, up to 3.2 GB. Dictation stays as it was,
+  and the text of photos is still read on the phone.
+
+### Added
+
+- The top of a note moves it to another space or project. Its linked tasks go with it to the new space, and Undo brings
+  everything back.
+
+### Changed
+
+- Writing in a long note is quicker: a key no longer reads the styles of all its lines again.
+- With a keyboard attached, Tab and Shift Tab in a note move its lines in and out.
+- Undo in a note goes past the steps that changed nothing.
+- With nothing to do, Tasks shows Pallino in an empty desert. The examples to tap are gone.
+- Notes are cards in two columns, each with the start of its text, its project and the day it was written. The page is
+  called Notes, and the projects over it have the colour of their space. Your picture is over the tasks only.
+- A note is in one project, as a task is. One that was in more stays in the first.
+- The database goes from version 17 to 18 (the text a note waiting to be sent was changed from), migrated automatically as
+  the app starts. The backup format is unchanged.
+
+### Fixed
+
+- A change made to a note on the web or on another phone shows in its page also while it is open to be written, with the
+  cursor where it was, and what you write next goes on from it. It was lost at the next save.
+- A note changed here and on another device before either was sent keeps what both wrote. The later text took the place of
+  the other, which could be missing from *History* too.
+
 ## [0.31.0] - 2026-12-24
 
 ### Breaking

@@ -18,7 +18,7 @@ points 2, 3 and 8 below (sharing comes before notes) and the conflict copy of po
    Firebase dev configuration; see docs/SYNC.md. Keep tombstones until a reset protocol exists.
 
 2. **Notes: done** (17 November, with the versions of the text on the server). Left: telling `saved_version` when a
-   text here lost (it is in History already).
+   text here lost (it is in History already). Texts changed here and elsewhere are joined since 24 December.
 3. **Tasks: done** (17 November), and the pictures of notes with them. Left: the weak spot of "latest wins" on a
    whole task (a completion offline lost to a later rename; habit counters), to decide with use; resuming an
    interrupted round from its page (`sync_page`).
@@ -127,7 +127,7 @@ ideas still to decide. All of them are for the web too.
   place (there are no known locations to tell it by any more); phrases that stay in the title ("hand in", "check in", "in the morning",
   "in inglese"); Add showing the title it will save when it took something out; a table test over all these sentences,
   so that fixing one doesn't break another. What already works keeps its meaning (promise 4 of the semver skill). The
-  local AI may do it better later (`docs/BETA.md`). (Requested 2026-11-28.)
+  AI may do it better later (`docs/BETA.md`). (Requested 2026-11-28.)
 - **Add and back-to-top buttons on the lists.** In Tasks and Notes, a button on the right opens Add, already in the
   matching mode (a task from Tasks, a note from Notes), without going through the bottom bar (where Add can be
   hidden). A small one on the left takes the list back to the top; also in Focus. It shows only once the page has
@@ -141,6 +141,22 @@ ideas still to decide. All of them are for the web too.
   under its project. A project archived whole comes back only when its space has fewer than 10 active. Only notes have an
   archive today, so this needs a field on tasks and projects (a Room migration), the sync and pallino-cloud, and a decision
   on what Search and Focus do with them. It goes with *Completed tasks that don't pile up*. (Requested 2026-11-04.)
+
+- **Projects that end and come back, and who sees them** (ideas). What is still good of the projects plan of 2026-12-16,
+  written before projects were called with `#` and tags went away. Each is to be looked at again with the app as it is now:
+  - *Repeat project:* a project, open or archived, made again for the next year or term. One chooses its name, the tasks to
+    bring along and the new date of its last task; all the other dates move by the same number of days. By hand, not by
+    itself: each phone of a shared space would make its own copy.
+  - *A project's page:* its next task, how many are to do, waiting for others (and for whom) and done, the date of the last
+    one, its notes. The app works it out from what is there already, with no new data.
+  - *Groups in a shared space:* its members in groups (a club's board and its members), and each project seen by everyone or
+    by some groups only. The server has to enforce it in the sync, the pictures and the API keys: hiding it on the phone
+    isn't enough.
+  - *One project shared between different spaces:* each person keeps it in the space they want. After the groups, and the
+    dearest of these, as sharing is by space in many places today.
+  - *Where the AI's proposals wait:* new tasks and changes proposed by the AI stay aside, seen only by their owner, until
+    they are accepted, changed or thrown away. It can be turned off, but nothing from the AI goes into a shared space
+    without a yes.
 
 - **Planning in Pallino (phase 3).** Tasks with a day, a time and a duration become blocks of the day; with the ones
   without a time: "I have 30 minutes, what can I do?", a filter by duration; the AI reads the duration from a note. The
@@ -180,21 +196,20 @@ ideas still to decide. All of them are for the web too.
 ## AI and Focus
 
 - Send each space's prompt to the real AI (now matched by words on the phone), and an AI section in
-  Profile for Focus (on/off, local or cloud). Profile → AI already has the choice between phone and cloud
+  Profile for Focus (on/off). Profile → AI already has the choice between off and cloud
   (Google or Mistral, bring your own key); new AI functions add their `AiStep` and their function to `AiProvider`.
-- An AI-centric Focus: an on-device ranking model instead of rules, with a short reason per task.
+- An AI-centric Focus: a ranking model instead of rules, with a short reason per task.
 - Semantic Ask: search by meaning (embeddings) for tasks and notes, not just words.
 - Location from Wi-Fi (home, university) to bring up tasks with "at …".
 - A chat assistant inside Focus.
-- Validate task extraction quality, peak memory and latency for Gemma 4 E2B and Qwen3 0.6B on a Pixel 10a;
-  the local `AiProvider`/LiteRT-LM implementation exists, and Gemini 3.5 Flash-Lite or Mistral Small 4 with the user's key: compare
-  the two on the same notes. Gemini Nano
-  (AICore) remains future work; a choice of cloud model (3.8 Flash) if Flash-Lite falls short.
+- Compare Gemini 3.5 Flash-Lite and Mistral Small 4 on the same notes, with the user's key (the corpus is in
+  `docs/AI.md`). The models on the phone went in 0.32; Gemini Nano (AICore), which adds nothing to the app's size,
+  remains future work; a choice of cloud model (3.8 Flash) if Flash-Lite falls short.
 - Tidy, to be made again for the line at the bottom: it went with Add in 0.31 (the last code is in 0.30.0:
   `logic/tasks/TidyTask.kt`, `data/ai/TaskTidyProtocol.kt`; the comparison of the two readings is still in `:core`,
   `logic/tidy`, for the web). What it left open: disagreements between the AI and the rules field by field, instead of
-  one reading winning whole; a private task must never move by itself into a shared space; its quality on the phone's
-  small models, measured on a corpus as Extract's; an audio straight into a task. The space prompts for Extract and Focus as well.
+  one reading winning whole; a private task must never move by itself into a shared space; its quality,
+  measured on a corpus as Extract's; an audio straight into a task. The space prompts for Extract and Focus as well.
 - Real voice input: Whisper on the phone for dictation and meetings.
 
 ## Data

@@ -60,6 +60,15 @@ Dal 17 novembre anche le note (fase 3 di `docs/CLOUD-PLAN.md`), con la cronologi
 (fase 4: `task_sync`, Room 14) e le immagini delle note (fase 5: `blob_sync`, Room 15, caricate e scaricate fuori dal
 giro da `BlobWorker`).
 
+Dal 24 dicembre due testi della stessa nota, cambiati qui e sull'account a partire dallo stesso, si uniscono
+(`mergeNoteWords`, nel core condiviso), su Android e sul web. `note_sync.text_base` (Room 18) tiene titolo e testo da cui
+la modifica è partita, finché aspetta di essere inviata. Un testo che cambia una nota già sull'account parte dopo aver
+chiesto che cosa c'è di nuovo (una richiesta in più), così il server lo riceve come fatto da chi ha visto il suo. Se il
+testo di partenza non è noto (righe di prima della 18, account ripristinato) resta l'ultimo dei due: la revisione di base
+non sale per un testo che qui non è stato preso, e il server conserva l'altro nella cronologia.
+Lo stesso vale per il resto della nota (spazio, progetto, tag, in evidenza): chi cambia solo il testo non lo segna come
+cambiato, così una nota messa in evidenza altrove lo resta, e se è cambiato in due posti vince l'ultimo.
+
 Contro il server di pallino-cloud `dev` del 17 novembre (protocollo 2, space condivisi, note): `CloudServerSyncTest`
 con `TEST_CLOUD_URL`. Il motore rimanda il `page` di un giro a più pagine, ignora le eliminazioni che non sono di
 progetti, e uno space condiviso da un altro account tiene il suo nome quando qui ce n'è uno uguale.

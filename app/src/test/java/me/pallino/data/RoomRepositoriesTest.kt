@@ -143,21 +143,18 @@ class RoomRepositoriesTest {
         val data = TestData()
         val settings = data.container.settings
         assertEquals(me.pallino.data.ai.AiMode.Off, settings.observeSettings().first().aiMode)
-        assertEquals(me.pallino.data.ai.LocalModel.Gemma4E2B, settings.observeSettings().first().localModel)
         assertEquals(null, settings.observeSettings().first().aiEngine(me.pallino.data.ai.AiStep.TaskExtraction))
         // the only service there was before there were two
         assertEquals(me.pallino.data.ai.CloudAi.Google, settings.observeSettings().first().cloudAi)
         settings.updateSettings {
-            it.copy(aiMode = me.pallino.data.ai.AiMode.Cloud, localModel = me.pallino.data.ai.LocalModel.Qwen3Small, cloudAi = me.pallino.data.ai.CloudAi.Mistral)
+            it.copy(aiMode = me.pallino.data.ai.AiMode.Cloud, cloudAi = me.pallino.data.ai.CloudAi.Mistral)
         }
         val again = AppContainer(RoomStore(data.database), FakeAccountRepository())
         val reread = again.settings.observeSettings().first()
         assertEquals(me.pallino.data.ai.AiMode.Cloud, reread.aiMode)
-        assertEquals(me.pallino.data.ai.LocalModel.Qwen3Small, reread.localModel)
         assertEquals(me.pallino.data.ai.AiEngine.Cloud(me.pallino.data.ai.CloudAi.Mistral), reread.aiEngine(me.pallino.data.ai.AiStep.TaskExtraction))
         val restored = Backup.read(data.container.transfer.exportBackup())
         assertEquals("Cloud", restored.settings!!["aiMode"])
-        assertEquals("Qwen3Small", restored.settings["localModel"])
         assertEquals("Mistral", restored.settings["cloudAi"])
         // as earlier versions read it: AI extraction, every step in the cloud
         assertEquals("Ai", restored.settings["extractionMode"])
@@ -174,13 +171,29 @@ class RoomRepositoriesTest {
         data.container.transfer.restoreBackup(backup { put("extractionMode", "LocalAi"); put("aiCloudSteps", "Summary,TaskExtraction") })
         assertEquals(me.pallino.data.ai.AiMode.Cloud, mode())
         data.container.transfer.restoreBackup(backup { put("extractionMode", "LocalAi"); put("aiCloudSteps", "Summary") })
-        assertEquals(me.pallino.data.ai.AiMode.OnDevice, mode())
+        assertEquals(me.pallino.data.ai.AiMode.Off, mode())
         // tidying every task saved, on the phone
         data.container.transfer.restoreBackup(backup { put("extractionMode", "Rules"); put("aiCloudSteps", ""); put("tidyOnSave", "true") })
-        assertEquals(me.pallino.data.ai.AiMode.OnDevice, mode())
+        assertEquals(me.pallino.data.ai.AiMode.Off, mode())
         // a backup from before cloud AI, with the rules
         data.container.transfer.restoreBackup(backup { remove("aiCloudSteps"); put("extractionMode", "Rules"); put("tidyOnSave", "false") })
         assertEquals(me.pallino.data.ai.AiMode.Off, mode())
+    }
+
+    /** The models on the phone are gone since 0.32: whoever used them goes on with the rules, not with the cloud. */
+    @Test fun aiOnThePhoneBecomesOffAndNothingGoesToTheCloudByItself() = runBlocking {
+        val data = TestData()
+        val exported = data.container.transfer.exportBackup()
+        // as 0.31 left it, with a service of the cloud picked before; the steps too, though 0.31 emptied them
+        listOf("", "TaskExtraction,PhotoText").forEach { steps ->
+            data.container.transfer.restoreBackup(Backup.read(org.json.JSONObject(exported).apply {
+                getJSONObject("settings").put("aiMode", "OnDevice").put("extractionMode", "Ai").put("localModel", "Qwen3Small").put("cloudAi", "Mistral").put("aiCloudSteps", steps)
+            }.toString()))
+            val settings = data.container.settings.observeSettings().first()
+            assertEquals(me.pallino.data.ai.AiMode.Off, settings.aiMode)
+            assertEquals(null, settings.aiEngine(me.pallino.data.ai.AiStep.TaskExtraction))
+            assertEquals(me.pallino.data.ai.AiEngine.OnDevice, settings.aiEngine(me.pallino.data.ai.AiStep.PhotoText))
+        }
     }
 
 }

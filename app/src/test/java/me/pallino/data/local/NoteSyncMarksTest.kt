@@ -41,7 +41,25 @@ class NoteSyncMarksTest {
         settled(id, base = 4)
         // the way the editor saves one note
         data.updateNote(data.edit { note(id)!! }.copy(body = "second"))
-        row(id)!!.let { assertTrue(it.pending && it.textPending) }
+        row(id)!!.let { assertTrue(!it.pending && it.textPending) }
+    }
+
+    @Test fun theTextItWasChangedFromIsKeptUntilItGoes() = runBlocking {
+        val id = made()
+        // the account never had it: there is nothing to go on from
+        assertEquals(null, row(id)!!.textBase)
+        settled(id, base = 3)
+        data.edit { updateNote(note(id)!!.copy(pinned = true)) }
+        assertEquals(null, row(id)!!.textBase)
+        data.updateNote(data.edit { note(id)!! }.copy(body = "second"))
+        data.edit { updateNote(note(id)!!.copy(body = "third")) }
+        assertEquals("Plan\nfirst", row(id)!!.textBase)
+        // one the account refused isn't its own
+        data.editWithSync { _, dao -> dao.upsertNoteSync(listOf(dao.noteSync(listOf(id.value)).single().copy(pending = false, textPending = false, error = "body"))) }
+        data.edit { updateNote(note(id)!!.copy(body = "fourth")) }
+        assertEquals("Plan\nfirst", row(id)!!.textBase)
+        data.edit { deleteNotes(listOf(id)) }
+        assertEquals(null, row(id)!!.textBase)
     }
 
     @Test fun aChangeToAnotherNoteLeavesThisOneAsItWas() = runBlocking {

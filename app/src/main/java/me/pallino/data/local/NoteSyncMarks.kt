@@ -1,5 +1,7 @@
 package me.pallino.data.local
 
+import me.pallino.logic.notes.noteWords
+
 /**
  * The marks a change to the notes leaves for the sync, written in the same transaction as the change: by
  * [RoomPersistence.saveNotes] and [RoomStore.updateNote], never by the sync's own writes. [before] and [after] are a
@@ -16,13 +18,13 @@ internal object NoteSyncMarks {
             val id = (after ?: before)?.note?.id ?: return@mapNotNull null
             val row = rows[id]
             when {
-                after == null -> if (row?.onAccount == true) row.copy(deletedAt = now, pending = true, textPending = false, error = null) else {
+                after == null -> if (row?.onAccount == true) row.copy(deletedAt = now, pending = true, textPending = false, error = null, textBase = null) else {
                     if (row != null) gone += id
                     null
                 }
                 before == null || row == null || row.deletedAt != null ->
                     (row ?: NoteSyncEntity(id, updatedAt = now, textUpdatedAt = now)).copy(
-                        updatedAt = now, textUpdatedAt = now, deletedAt = null, pending = true, textPending = true, error = null,
+                        updatedAt = now, textUpdatedAt = now, deletedAt = null, pending = true, textPending = true, error = null, textBase = null,
                     )
                 else -> {
                     val header = headerOf(before) != headerOf(after)
@@ -32,7 +34,11 @@ internal object NoteSyncMarks {
                         else -> row.copy(
                             updatedAt = if (header) now else row.updatedAt,
                             textUpdatedAt = if (text) now else row.textUpdatedAt,
-                            pending = true, textPending = row.textPending || text, error = null,
+                            // a text alone leaves the header as it was: a pin put elsewhere meanwhile stays
+                            pending = row.pending || header, textPending = row.textPending || text, error = null,
+                            // the first change since the account's text: that is what this one goes on from (a text the
+                            // account refused was never its own)
+                            textBase = if (text && !row.textPending && row.error == null && row.textBaseRevision > 0) noteWords(before.note.title, before.body) else row.textBase,
                         )
                     }
                 }

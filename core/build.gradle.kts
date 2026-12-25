@@ -16,7 +16,7 @@ kotlin {
         compilerOptions.jvmTarget.set(JvmTarget.JVM_17)
     }
     js {
-        nodejs()
+        nodejs { testTask { useMocha { timeout = "20s" } } }
         outputModuleName.set("add")
         binaries.executable()
         compilerOptions {

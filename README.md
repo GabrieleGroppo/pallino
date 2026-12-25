@@ -57,7 +57,8 @@ import [`demo/pallino-demo.json`](demo/pallino-demo.json).
 - **Notes**, a swipe to the left: plain Markdown drawn as you write it, checklists, images and linked tasks.
 - **Focus**, the list pulled down for long: only what can't wait, following each space's prompt, with *Review today*.
 - **Shared spaces**: invite people to a space with a link or a QR code, and assign them tasks.
-- **Optional AI**: finds the tasks in a note, a photo or what you say, with an on-device model or your own API key.
+- **Optional AI**: finds the tasks in a note, a photo or what you say, with your own API key. Without it, simple
+  rules read your notes on the phone.
 - **Themes**: Pallino, Typewriter, Material You and Dracula, light and dark.
 - **Your data stays yours**: automatic backups and export to `.json`, `.md` and `.pallino`.
 
@@ -89,6 +90,9 @@ You need JDK 25 and the Android SDK:
 Without the release key the APK is signed with the debug key. Builds, tests, releases and CI are described in
 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
 
+Pallino Web is in [`web/`](web/README.md) (in Italian): a PWA in Svelte that shares with the Android app the rules
+written in Kotlin in [`core/`](core/README.md).
+
 ## Documentation
 
 - [pallino.me/docs](https://pallino.me/docs): the basics, on the website.
@@ -100,7 +104,7 @@ The project docs are in Italian:
 - [DEVELOPMENT.md](docs/DEVELOPMENT.md): building, testing, branches, versions, releases, CI and signing.
 - [MVVM.md](docs/MVVM.md): architecture and database. [SYNC.md](docs/SYNC.md): Pallino Cloud and self-hosting.
 - [MARKDOWN.md](docs/MARKDOWN.md): what you can write in notes. [FORMULAS.md](docs/FORMULAS.md) and
-  [DIAGRAMS.md](docs/DIAGRAMS.md): what only the web draws. [LOCAL_AI.md](docs/LOCAL_AI.md): on-device AI.
+  [DIAGRAMS.md](docs/DIAGRAMS.md): what only the web draws. [AI.md](docs/AI.md): why the AI is only in the cloud.
 - [BETA.md](docs/BETA.md), [BACKLOG.md](docs/BACKLOG.md), [BUGS.md](docs/BUGS.md),
   [PLAY-STORE.md](docs/PLAY-STORE.md): what is still missing.
 - [CHANGELOG.md](CHANGELOG.md): what each version brings. The icon is in [pallino-icon](pallino-icon/README.md).

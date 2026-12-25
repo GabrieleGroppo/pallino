@@ -296,6 +296,25 @@ class PallinoDatabaseMigrationTest {
         } finally { db.close() }
     }
 
+    @Test fun version18KeepsWhatWaitsToGoWithTheTextItCameFromNotKnown() {
+        helper.createDatabase(FILE, 17).apply {
+            execSQL(
+                """INSERT INTO note_sync(note_id,base_revision,text_base_revision,updated_at,text_updated_at,deleted_at,pending,text_pending,raw,error)
+                   VALUES('n1',7,5,'2026-12-24T10:00:00Z','2026-12-24T11:00:00Z',NULL,1,1,'{}',NULL)""",
+            )
+            close()
+        }
+        helper.runMigrationsAndValidate(FILE, 18, true, MIGRATION_9_10).close()
+        val db = Room.databaseBuilder(ApplicationProvider.getApplicationContext(), PallinoDatabase::class.java, FILE).addMigrations(MIGRATION_9_10)
+            .allowMainThreadQueries().build()
+        try {
+            assertEquals(
+                NoteSyncEntity("n1", 7, 5, "2026-12-24T10:00:00Z", "2026-12-24T11:00:00Z", pending = true, textPending = true, raw = "{}", textBase = null),
+                db.data().noteSync(listOf("n1")).single(),
+            )
+        } finally { db.close() }
+    }
+
     @Test fun version17MakesTheListsAndBookmarksNotesAndKeepsTheirText() {
         helper.createDatabase(FILE, 16).apply {
             listOf("n1" to "list", "n2" to "bookmark", "n3" to "template", "n4" to "note").forEachIndexed { i, (id, type) ->

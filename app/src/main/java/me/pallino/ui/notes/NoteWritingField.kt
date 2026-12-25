@@ -5,6 +5,15 @@ import androidx.compose.foundation.text.contextmenu.builder.TextContextMenuBuild
 import androidx.compose.foundation.text.contextmenu.builder.item
 import androidx.compose.foundation.text.contextmenu.modifier.appendTextContextMenuComponents
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isAltPressed
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isMetaPressed
+import androidx.compose.ui.input.key.isShiftPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.AwaitPointerEventScope
 import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -33,6 +42,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -76,6 +86,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import me.pallino.logic.notes.LiveMarkdown
 import me.pallino.logic.notes.inPlainBlock
+import me.pallino.logic.notes.mergeText
 import me.pallino.logic.notes.pictureLineAt
 import me.pallino.logic.notes.withoutPicture
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -129,6 +140,11 @@ internal fun NoteWritingField(
     onFormat: ((FormatCommand) -> Unit)? = null,
     readOnly: Boolean = false,
     onLockedTodo: (Int) -> Unit = {},
+    /**
+     * The text as it is now, for a page that changes it by itself: a key typed before the field is given that text is on
+     * the one before, and goes in the new one instead of taking its place. Null: only the field changes it.
+     */
+    current: (() -> TextFieldValue)? = null,
 ) {
     // an item of a list being moved: the text with it where the finger has it now, written when it is left there
     var moving by remember { mutableStateOf<MovingItem?>(null) }
@@ -143,6 +159,9 @@ internal fun NoteWritingField(
     var roomBottom by remember { mutableFloatStateOf(0f) }
     val guard = with(LocalDensity.current) { 24.dp.toPx() }
     val latest by rememberUpdatedState(value)
+    // the text the field has: the last it was given, then the last it said
+    val held = remember { arrayOf(value.text) }
+    SideEffect { held[0] = value.text }
     val floating by rememberUpdatedState(floatingTop)
     // the text rendered, the lines with the cursor as they are written
     val revealed = if (markdown != null && !readOnly && focused && moving == null) remember(value.text, value.selection) {
@@ -401,6 +420,13 @@ internal fun NoteWritingField(
             onTextLayout = { layout = it },
             visualTransformation = coloured,
             onValueChange = change@{ v ->
+                val before = held[0]
+                held[0] = v.text
+                val now = if (readOnly || moving != null) null else current?.invoke()
+                if (now != null && now.text != before) {
+                    onValueChange(offTasks(v.become(mergeText(before, v.text, now.text))))
+                    return@change
+                }
                 if (readOnly) {
                     if (v.text == latest.text) onValueChange(v)
                     return@change
@@ -428,6 +454,13 @@ internal fun NoteWritingField(
             keyboardOptions = keyboardOptions,
             // a tap in the margin puts the cursor at the start of the line (reachIntoMargin)
             modifier = Modifier.reachIntoMargin().fillMaxWidth().onPlaced { top = it.positionInParent().y }
+                // the lines further in or out, as on the web: the keyboard doesn't leave the text
+                .onPreviewKeyEvent { e ->
+                    val format = onFormatNow
+                    if (format == null || e.key != Key.Tab || e.isAltPressed || e.isCtrlPressed || e.isMetaPressed) return@onPreviewKeyEvent false
+                    if (e.type == KeyEventType.KeyDown) format(FormatCommand.Indent(more = !e.isShiftPressed))
+                    true
+                }
                 .focusRequester(focusRequester)
                 .onFocusChanged {
                     focused = it.isFocused

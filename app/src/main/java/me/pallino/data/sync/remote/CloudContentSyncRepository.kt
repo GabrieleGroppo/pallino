@@ -169,6 +169,8 @@ internal class CloudContentSyncRepository(private val session: CloudSession, pri
             }
         }
         var initial = !store.initialized()
+        // a text changed here goes once what the account has new is here: one changed there too is joined to it first
+        var asking = !initial
         // Yield after a bounded number of pages under continuously changing data; worker retries if needed.
         repeat(100) {
             if (session.account.value != who) return@withLock SyncSpacesResult.NotSignedIn
@@ -181,14 +183,15 @@ internal class CloudContentSyncRepository(private val session: CloudSession, pri
             val pending = if (initial) emptyList() else store.prepare().filter { it.local == null || ids[it.local.space] != null }.take(writes)
             // notes after the projects they may be in, within what is left of the request
             val budget = abilities.limits.bodyBytes * 3 / 4
-            val allNotes = if (initial || !notesToo || pending.size >= writes) emptyList() else store.prepareNotes(clock.instant().minus(TEXT_QUIET))
+            val rested = if (initial || !notesToo || pending.size >= writes) emptyList() else store.prepareNotes(clock.instant().minus(TEXT_QUIET))
+            val allNotes = if (asking) rested.filterNot { it.withText && it.textBaseRevision > 0 } else rested
             val notes = batch(allNotes, writes - pending.size, budget)
             // tasks after the notes they may point to (all of them gone, or going), parents before subtasks
             val allTasks = if (initial || !tasksToo || notes.size < allNotes.size || pending.size + notes.size >= writes) emptyList() else store.prepareTasks()
             val noteIds = notes.mapTo(HashSet()) { it.id }
             val tasks = batchTasks(allTasks, noteIds, writes - pending.size - notes.size, budget - notes.sumOf { it.bytes.toLong() })
             // Space removals wait until every local project, note and task movement has been sent.
-            val drained = notes.size == allNotes.size && tasks.size == PendingTask.sendable(allTasks, noteIds).size
+            val drained = notes.size == rested.size && tasks.size == PendingTask.sendable(allTasks, noteIds).size
             val deleted = if (initial || !drained || pending.size + notes.size + tasks.size >= writes) emptyList() else local.deleted.filter { it.pending }
             val request = SyncRequest(since, page, store.epoch(),
                 projects = pending.mapNotNull { p -> p.local?.let { project ->
@@ -217,6 +220,7 @@ internal class CloudContentSyncRepository(private val session: CloudSession, pri
                     roundSince = since
                     if (!result.value.more) {
                         initial = false
+                        asking = false
                         val notesLeft = notesToo && store.prepareNotes(clock.instant().minus(TEXT_QUIET)).isNotEmpty()
                         // a task that waits for a note still resting isn't left to send now
                         val tasksLeft = tasksToo && !notesLeft && PendingTask.sendable(store.prepareTasks(), emptySet()).isNotEmpty()

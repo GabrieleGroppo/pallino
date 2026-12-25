@@ -10,6 +10,14 @@
   Report which device/build was tested and any test data left behind; if device testing is blocked,
   explain what prevented it rather than claiming it passed.
 
+# One repository, two apps
+
+- `app/` is Pallino for Android, `web/` is Pallino Web (Svelte), `core/` is the Kotlin both are built with: the web
+  gets it compiled to JavaScript (`npm run core`, run by itself by the other commands). Pallino Cloud, the server, has
+  its own repository. A rule both apps need goes in `core/`, once, with its cases in `core/contracts`.
+- A change in `core/` is checked on both sides before it merges: `scripts/check.sh` and, in `web/`, `npm run check`,
+  `npm test`, `npm run build` and `npm run check:size`. A new Room schema is copied in `web/schema/room` too.
+
 # Branches and versions
 
 - Pallino follows GitFlow, not trunk-based development: `main` holds releases only, `dev` integrates, and every change

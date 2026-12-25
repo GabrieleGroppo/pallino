@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
@@ -89,6 +90,7 @@ import me.pallino.ui.DayPickerDialog
 import me.pallino.ui.LocalToday
 import me.pallino.ui.SwipeRow
 import me.pallino.ui.Toaster
+import me.pallino.ui.common.EmptyDesert
 import me.pallino.ui.theme.Ink
 import me.pallino.ui.theme.bg
 import me.pallino.ui.theme.container
@@ -128,8 +130,8 @@ fun PoolRoute(
         }
     }
     val spoken by viewModel.spoken.collectAsStateWithLifecycle()
-    PoolScreen(state, spoken, notes, viewModel.draft, toaster, pages, addNow, onWriting, viewModel::onAction, onOpenTask, onGo, onFocus, timeline, onOpenNote, onNewNote) { onUser ->
-        PoolNotesRoute(notesModel, notes, state, pages.notes, onUser, onOpenNote, pages::toTasks, viewModel::onAction)
+    PoolScreen(state, spoken, notes, viewModel.draft, toaster, pages, addNow, onWriting, viewModel::onAction, onOpenTask, onGo, onFocus, timeline, onOpenNote, onNewNote) {
+        PoolNotesRoute(notesModel, notes, state, pages.notes, onOpenNote, pages::toTasks, viewModel::onAction)
     }
 }
 
@@ -142,7 +144,7 @@ fun PoolRoute(
 fun PoolScreen(
     state: PoolUiState, spoken: Spoken?, notesFound: PoolNotesUiState, draft: PoolDraft, toaster: Toaster, pages: PoolPages, addNow: Boolean, onWriting: () -> Unit, onAction: (PoolAction) -> Unit,
     onOpenTask: (TaskId) -> Unit, onGo: (UserPlace) -> Unit, onFocus: () -> Unit, timeline: @Composable (PoolBeside) -> Unit,
-    onOpenNote: (NoteId) -> Unit, onNewNote: () -> Unit, notes: @Composable (onUser: () -> Unit) -> Unit,
+    onOpenNote: (NoteId) -> Unit, onNewNote: () -> Unit, notes: @Composable () -> Unit,
 ) {
     val today = LocalToday.current
     val hours24 = DateFormat.is24HourFormat(LocalContext.current)
@@ -213,12 +215,12 @@ fun PoolScreen(
                 PoolPages.TIMELINE -> Box(Modifier.leaving { line }) {
                     timeline(PoolBeside(state.place.space, state.tag?.projects?.mapTo(mutableSetOf()) { it.id }) { state.tag?.let { TagChip(it, state, onAction) } })
                 }
-                PoolPages.NOTES -> Box(Modifier.leaving { line }) { notes(onUser) }
+                PoolPages.NOTES -> Box(Modifier.leaving { line }) { notes() }
                 // another space is the same page with other tasks: nothing moves
                 else -> if (!state.isLoading) AnimatedContent(
                     state, Modifier.leaving { line }, contentKey = { it.place.space }, label = "space",
                     transitionSpec = { fadeIn(tween(SWITCH)) togetherWith fadeOut(tween(SWITCH)) },
-                ) { s -> PoolList(s, pages.list(s.place.space), row, onUser, onFocus, onAction) { onAction(PoolAction.Written(written(it))); focus.requestFocus() } }
+                ) { s -> PoolList(s, pages.list(s.place.space), row, onUser, onFocus, onAction) }
             }
         }
         Column(Modifier.fillMaxSize().covered(pages.onUser || draft.adding || speaks)) {
@@ -277,7 +279,7 @@ private fun Modifier.leaving(taken: () -> Int) = layout { content, room ->
 @Composable
 private fun PoolList(
     state: PoolUiState, list: LazyListState, row: @Composable (PoolUiState, Task, PoolSection) -> Unit, onUser: () -> Unit, onFocus: () -> Unit,
-    onAction: (PoolAction) -> Unit, onTry: (String) -> Unit,
+    onAction: (PoolAction) -> Unit,
 ) {
     val today = LocalToday.current
     val tint = state.space?.bg ?: Ink.Surface
@@ -292,9 +294,9 @@ private fun PoolList(
         LazyColumn(Modifier.fillMaxSize().background(Ink.Surface), list, contentPadding = PaddingValues(bottom = 72.dp)) {
             item("top") { Top(PoolPages.TASKS, state, whereOne(state), if (state.isNew) "" else if (state.filters.any) tasksSaid(state.here.toDo) + ", filtered" else state.here.said(), Modifier.background(tint), onUser) }
             if (!state.isNew) item("groupings") { GroupingsRow(state, onAction, Modifier.background(tint)) }
-            if (state.isNew) item("new") { FirstTime(onTry) }
+            if (state.isNew) item("new") { NothingToDo(Modifier.fillParentMaxHeight(0.7f)) }
             else if (state.filters.any && state.sections.isEmpty()) item("clear") { NothingFiltered("No task is like that here.") { onAction(PoolAction.Filtered(TaskFilters())) } }
-            else if (state.sections.all { it.isDone }) item("clear") { Quiet(if (state.done > 0) "All done here." else "Nothing to do here.") }
+            else if (state.sections.all { it.isDone }) item("clear") { NothingToDo() }
             state.sections.forEach { s ->
                 stickyHeader(s.key) { SectionHead(s, state, onAction) }
                 if (!s.isDone || state.showDone) items(s.tasks, key = { it.id.value }) { row(state, it, s) }
@@ -307,7 +309,7 @@ private fun PoolList(
 
 /** How many rows are over the first section. */
 private fun headRows(state: PoolUiState): Int =
-    // the top, then what the list is divided by or, with nothing written yet, how to begin
+    // the top, then what the list is divided by or, with nothing written yet, the picture that says so
     2 + (if (!state.isNew && state.sections.all { it.isDone }) 1 else 0)
 
 private fun shownRows(s: PoolSection, state: PoolUiState): Int = if (s.isDone && !state.showDone) 0 else s.tasks.size
@@ -328,10 +330,10 @@ private fun railStops(state: PoolUiState, ahead: Int): List<RailStop> {
     return state.sections.map { s -> RailStop(s.label(state.today), row, 1 + shownRows(s, state)).also { row += it.rows } }
 }
 
-/** The [page] one is on, where ([title], in the space's colours when it is one) and how much there is ([said]); at the right the user, where their page is. */
+/** The [page] one is on, where ([title], in the space's colours when it is one) and how much there is ([said]); at the right the user, where their page is, on the page that has them. */
 @Composable
-internal fun Top(page: Int, state: PoolUiState, title: String, said: String, modifier: Modifier, onUser: () -> Unit) = Row(
-    modifier.fillMaxWidth().padding(start = 24.dp, end = 10.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
+internal fun Top(page: Int, state: PoolUiState, title: String, said: String, modifier: Modifier, onUser: (() -> Unit)? = null) = Row(
+    modifier.fillMaxWidth().padding(start = 24.dp, end = 10.dp, top = 8.dp).heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
 ) {
     PageMark(page, tint = state.space?.ink ?: Ink.Text)
     Column(Modifier.weight(1f)) {
@@ -344,11 +346,11 @@ internal fun Top(page: Int, state: PoolUiState, title: String, said: String, mod
         }
         if (said.isNotEmpty()) Text(said, color = Ink.Muted, fontSize = 14.sp, lineHeight = 18.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
-    ProfileButton(state.initials, onUser, action = "Open")
+    if (onUser != null) ProfileButton(state.initials, onUser, action = "Open")
 }
 
-/** The name of the space chosen, or today: the same over the tasks and the notes. */
-internal fun whereOne(state: PoolUiState): String = state.space?.name ?: state.today.format(DAY)
+/** The name of the space chosen, or today. */
+private fun whereOne(state: PoolUiState): String = state.space?.name ?: state.today.format(DAY)
 
 private val DAY = DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.ENGLISH)
 
@@ -385,7 +387,7 @@ internal fun TagChip(tag: PoolTag, state: PoolUiState, onAction: (PoolAction) ->
 }
 
 /** The one space [tag]'s tasks are in, whose colour it has; null when they are in several. */
-private fun PoolUiState.spaceOf(tag: PoolTag): Space? = tag.spaces.singleOrNull()?.let { id -> spaces.firstOrNull { it.id == id } }
+internal fun PoolUiState.spaceOf(tag: PoolTag): Space? = tag.spaces.singleOrNull()?.let { id -> spaces.firstOrNull { it.id == id } }
 
 /**
  * What the tasks of [s] have in common and how many they are. A project's shows only its tasks with a tap; the one of what
@@ -412,21 +414,10 @@ private fun SectionHead(s: PoolSection, state: PoolUiState, onAction: (PoolActio
 @Composable
 internal fun Quiet(text: String) = Text(text, color = Ink.Muted, fontSize = 16.sp, modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 28.dp, bottom = 12.dp))
 
-/** The first tasks one could write: tapped, they are on the line to change. They show how a day, a person and a "#" are said. */
-private val EXAMPLES = listOf("Call grandma tomorrow at 18", "Buy milk #groceries", "Dentist 12 January at 9:30", "Water the plants every week")
-
+/** Nothing to do: a picture says it, with no words and nothing to tap. */
 @Composable
-private fun FirstTime(onTry: (String) -> Unit) {
-    Column(Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 28.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text("Nothing to do yet", color = Ink.Text, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-        Text("Write it below the way you would say it. For example:", color = Ink.Muted, fontSize = 16.sp, lineHeight = 23.sp)
-        EXAMPLES.forEach { e ->
-            Text(
-                e, color = Ink.Text, fontSize = 16.sp,
-                modifier = Modifier.clip(RoundedCornerShape(16.dp)).background(Ink.Chip).clickable(role = Role.Button) { onTry(e) }.padding(horizontal = 16.dp, vertical = 13.dp),
-            )
-        }
-    }
+private fun NothingToDo(modifier: Modifier = Modifier) = Box(modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 40.dp), Alignment.Center) {
+    EmptyDesert(Modifier.widthIn(max = 360.dp).fillMaxWidth())
 }
 
 /** What there is already like the line being written: places to open, and tasks. */

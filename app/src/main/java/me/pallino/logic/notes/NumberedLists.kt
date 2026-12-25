@@ -1,49 +1,9 @@
 package me.pallino.logic.notes
 
 /*
- * The numbered lists of a note counting on, as on the web (numberedLists.ts): an item put in or taken out, and the
- * items next to it, at its level, take their numbers again from the list's first. Only adjacent items: a blank line or
- * a line less indented ends the list.
+ * The numbered lists of a note counting on as one types: which lines are of a list, and their numbers, are the shared
+ * core's (NumberedList.kt); here is when a text just changed asks for it.
  */
-
-/** "1. ", "  12) ", "> 3. ": the line's prefix (indent and quote marks), its number and its delimiter. */
-private val numberedItemRe = Regex("""^((?:[ \t]*>)*[ \t]*)(\d{1,9})([.)])(?=[ \t]|$)""")
-private val leadRe = Regex("""^(?:[ \t]*>)*[ \t]*""")
-
-private class NumberedItem(val lead: String, val number: Int, val digits: Int, val delimiter: String) {
-    val from get() = lead.length
-    val to get() = lead.length + digits
-}
-
-private fun numberedItem(line: String): NumberedItem? = numberedItemRe.find(line)?.let { m ->
-    NumberedItem(m.groupValues[1], m.groupValues[2].toInt(), m.groupValues[2].length, m.groupValues[3])
-}
-
-/** Whether [line], under an item with [lead], is still of it: more indented than it (its words, its own list). */
-private fun insideItem(line: String, lead: String): Boolean {
-    if (line.isBlank() || line.trim() == ">") return false
-    val own = leadRe.find(line)?.value.orEmpty()
-    return own.length > lead.length && own.startsWith(lead)
-}
-
-/** The items of the numbered list that line [at] of [lines] is an item of, in order; none when it isn't one. */
-private fun numberedList(lines: List<String>, at: Int): List<Int> {
-    val item = numberedItem(lines[at]) ?: return emptyList()
-    fun same(i: Int) = numberedItem(lines[i])?.let { it.lead == item.lead && it.delimiter == item.delimiter } == true
-    var start = at
-    var i = at - 1
-    while (i >= 0 && (same(i) || insideItem(lines[i], item.lead))) {
-        if (same(i)) start = i
-        i--
-    }
-    val items = mutableListOf<Int>()
-    i = start
-    while (i < lines.size && (same(i) || insideItem(lines[i], item.lead))) {
-        if (same(i)) items += i
-        i++
-    }
-    return items
-}
 
 /**
  * [new], which [old] became by typing, with the numbered lists around the change counting on from their first item, and
@@ -85,7 +45,7 @@ fun renumbered(old: String, new: String, cursor: Int): TextEdit {
             else -> at[i] - newEnd + oldEnd
         }
         val oldLines = old.split('\n')
-        return numberedList(oldLines, LiveMarkdown.lineOf(old, before)).firstOrNull()?.let { numberedItem(oldLines[it])?.number } ?: item.number
+        return numberedList(oldLines::get, oldLines.size, LiveMarkdown.lineOf(old, before)).firstOrNull()?.let { numberedItem(oldLines[it])?.number } ?: item.number
     }
 
     val done = HashSet<Int>()
@@ -93,17 +53,13 @@ fun renumbered(old: String, new: String, cursor: Int): TextEdit {
     var moved = cursor
     for (n in maxOf(0, first - 1)..minOf(lines.lastIndex, last + 1)) {
         if (n in done) continue
-        val items = numberedList(lines, n)
+        val items = numberedList(lines::get, lines.size, n)
         if (items.isEmpty()) continue
         done += items
         if (items.first() in fencedLines(new, openEnded = true)) continue
-        val from = startOf(items.first())
-        items.forEachIndexed { k, i ->
-            val item = numberedItem(lines[i])!!
-            val number = (from + k).toString()
-            if (lines[i].substring(item.from, item.to) == number) return@forEachIndexed
-            out[i] = lines[i].replaceRange(item.from, item.to, number)
-            if (at[i] + item.to <= cursor) moved += number.length - item.digits
+        for (c in renumbered(lines::get, items, startOf(items.first()))) {
+            out[c.line] = lines[c.line].replaceRange(c.from, c.to, c.insert)
+            if (at[c.line] + c.to <= cursor) moved += c.insert.length - (c.to - c.from)
         }
     }
     return if (out == lines) same else TextEdit(out.joinToString("\n"), moved)

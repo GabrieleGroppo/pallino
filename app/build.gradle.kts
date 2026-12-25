@@ -54,10 +54,10 @@ android {
         applicationId = pallinoApplicationId
         minSdk = 26
         targetSdk = 36
-        versionCode = 37
+        versionCode = 38
         // SemVer, set by scripts/release.sh. CI adds its build number as build metadata (-PbuildNumber=…, "+build.N"),
         // so each published APK says which one it is
-        versionName = "0.31.0" + (project.findProperty("buildNumber")?.let { "+build.$it" } ?: "")
+        versionName = "0.32.0" + (project.findProperty("buildNumber")?.let { "+build.$it" } ?: "")
     }
 
     flavorDimensions += "push"
@@ -135,13 +135,13 @@ dependencies {
     implementation(libs.coil.compose)
     implementation(libs.coil.network)
     implementation(platform(libs.compose.bom))
-    implementation(libs.litertlm)
     implementation(libs.core.ktx)
     implementation(libs.work.runtime)
     "playImplementation"(platform(libs.firebase.bom))
     "playImplementation"(libs.firebase.messaging)
     "playImplementation"(libs.mlkit.text.recognition)
     implementation(libs.kotlinx.serialization.json)
+    implementation(libs.coroutines.android)
     implementation(libs.activity.compose)
     implementation(libs.lifecycle.runtime.compose)
     implementation(libs.lifecycle.viewmodel.compose)

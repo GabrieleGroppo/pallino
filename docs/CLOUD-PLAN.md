@@ -272,7 +272,7 @@ da uno arriva all'altro, il membro esce e lo space finisce nel suo cestino.
 - Immagini: fino alla fase 5 un secondo dispositivo vede il segnaposto.
 
 - **Room** (12 o 13; su `dev` l'app è a Room 11 e le note hanno già `updated_at`): `note_sync` (`note_id`,
-  `base_revision`, `updated_at`, `text_base_revision`, `text_updated_at`, `deleted_at`, `pending`, `text_pending`,
+  `base_revision`, `updated_at`, `text_base_revision`, `text_base` (Room 18), `text_updated_at`, `deleted_at`, `pending`, `text_pending`,
   `raw`, `error`), senza `remote_id`: l'ID remoto è l'ID locale. La riga sopravvive alla nota: è la tombstone locale.
 - **UUID**: prima del primo invio, una volta, ogni nota il cui ID non è un UUID ne riceve uno, con i collegamenti
   aggiornati (le task della demo hanno ID `"1"`, `"2"`…). Stessa operazione su `id_taken`.

@@ -6,7 +6,6 @@ import me.pallino.data.NoteType
 import me.pallino.data.settings.SavedNoteFilter
 import me.pallino.logic.NoteContent
 import me.pallino.logic.NoteFilters
-import me.pallino.logic.pool.NoteWhen
 import me.pallino.logic.pool.PoolFinding
 import me.pallino.logic.pool.wordsOf
 import kotlinx.coroutines.Dispatchers
@@ -22,6 +21,10 @@ import me.pallino.ui.common.Messages
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import me.pallino.logic.autoTitle
+import me.pallino.logic.notes.BlockKind
+import java.time.LocalDate
+import java.time.temporal.ChronoUnit
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class PoolNotesViewModelTest {
@@ -49,10 +52,10 @@ class PoolNotesViewModelTest {
             Note(NoteId("before"), s.home.id, "Before", "With no date."),
         )
         open()
-        assertEquals(listOf(NoteWhen.Time.Today, NoteWhen.Time.Yesterday, NoteWhen.Time.Month, NoteWhen.Time.Unknown), state.sections.map { it.at.time })
-        assertEquals(listOf("n1", "n2", "n3", "before"), state.sections.flatMap { l -> l.notes.map { it.id.value } })
-        assertEquals(1 to 2, state.sections[1].notes.single().todos)
-        assertEquals(listOf("Thesis"), state.sections[0].notes.single().names)
+        assertEquals(listOf("n1", "n2", "n3", "before"), ids(state.notes))
+        assertEquals(listOf(0L, 1L, 40L, null), state.notes.map { n -> n.day?.let { ChronoUnit.DAYS.between(it, state.today) } })
+        assertEquals(1 to 2, state.notes[1].todos)
+        assertEquals("Thesis", state.notes[0].project)
         on(PoolNotesAction.Narrowed(s.uni.id, setOf(s.thesis.id)))
         assertEquals(2, state.count)
     }
@@ -94,21 +97,46 @@ class PoolNotesViewModelTest {
         assertEquals(PoolFinding.Kind.Here to listOf("form"), state.kind to ids(state.found))
     }
 
-    @Test fun aNoteIsInEveryProjectItsTagsCallUp() = runTest {
-        s.notes.notes.value += Note(NoteId("both"), s.home.id, "Shelves", "For the #books room.", tags = listOf("books"), projectId = s.house.id)
+    /** The other project one was put in before 0.32 says nothing; a tag calls one up only for a note in none. */
+    @Test fun aNoteIsInOneProject() = runTest {
+        s.notes.notes.value = listOf(
+            Note(NoteId("both"), s.home.id, "Shelves", "For the #books room.", tags = listOf("books"), projectId = s.house.id),
+            Note(NoteId("called"), s.home.id, "Novels", "To read #books", tags = listOf("books")),
+        )
         open()
-        assertEquals(listOf("house", "books"), state.sections.flatMap { it.notes }.single { it.id == NoteId("both") }.names)
-        listOf(s.house, s.books).forEach { p ->
+        assertEquals(mapOf("both" to "house", "called" to "books"), state.notes.associate { it.id.value to it.project })
+        listOf(s.house to "both", s.books to "called").forEach { (p, note) ->
             on(PoolNotesAction.Narrowed(null, setOf(p.id)))
-            assertEquals(listOf("both"), state.sections.flatMap { l -> ids(l.notes)!! })
+            assertEquals(listOf(note), ids(state.notes))
         }
+    }
+
+    /** The name a note was given is over its card; one taken from its text isn't said twice. */
+    @Test fun aCardIsCalledByItsNameOrItsFirstLine() = runTest {
+        fun note(id: String, title: String, body: String) = Note(NoteId(id), s.home.id, title, body)
+        s.notes.notes.value = listOf(
+            note("named", "Menu", "- [x] Starters\n- [ ] Main\n\nDessert: **tiramisù**"), note("text", autoTitle("Call the plumber.\nIn the morning."), "Call the plumber.\nIn the morning."),
+            note("heading", "Trip", "# Trip\n1. Tickets\n---\n#travel"), note("list", autoTitle("- milk\n- bread"), "- milk\n- bread"), note("empty", "New note", ""),
+        )
+        open()
+        val cards = state.notes.associate { n -> n.id.value to (n.head to n.blocks.map { (it.kind to it.text) }) }
+        assertEquals("Menu" to listOf(BlockKind.Todo to "Starters", BlockKind.Todo to "Main", BlockKind.Paragraph to "Dessert: **tiramisù**"), cards["named"])
+        assertEquals("Call the plumber." to listOf(BlockKind.Paragraph to "In the morning."), cards["text"])
+        assertEquals("Trip" to listOf(BlockKind.Numbered to "Tickets"), cards["heading"])
+        assertEquals("" to listOf(BlockKind.Bullet to "milk", BlockKind.Bullet to "bread"), cards["list"])
+        assertEquals("New note" to emptyList<Pair<BlockKind, String>>(), cards["empty"])
+    }
+
+    @Test fun aCardSaysItsDayShort() {
+        val today = LocalDate.of(2026, 12, 23)
+        assertEquals(listOf("Today", "Tue", "Thu", "16 Dec", "Dec 2025"), listOf(today, today.minusDays(1), today.minusDays(6), today.minusDays(7), LocalDate.of(2025, 12, 31)).map { writtenOn(it, today) })
     }
 
     /** Earlier builds made a note for the day, called by its date: it is a note like the others. */
     @Test fun aNoteCalledByADateIsLikeTheOthers() = runTest {
         s.notes.notes.value += listOf(Note(NoteId("day"), s.home.id, "2026-10-01", "- [x] rested\nA quiet one."), Note(NoteId("empty"), s.home.id, "2026-10-02", ""))
         open()
-        val rows = state.sections.flatMap { it.notes }.associateBy { it.id.value }
+        val rows = state.notes.associateBy { it.id.value }
         assertEquals("✓ rested" to "A quiet one.", rows.getValue("day").let { it.title to it.text })
         assertEquals("2026-10-02", rows.getValue("empty").title)
         assertEquals(setOf(s.thesis.id), state.projects)
@@ -122,9 +150,9 @@ class PoolNotesViewModelTest {
         s.notes.notes.value += Note(NoteId("list"), s.home.id, "List", "- [ ] milk #shopping")
         open()
         on(PoolNotesAction.FiltersPut(state.savedFilters.single().filters))
-        assertEquals(listOf("list"), state.sections.flatMap { ids(it.notes)!! })
+        assertEquals(listOf("list"), ids(state.notes))
         on(PoolNotesAction.FiltersPut(NoteFilters(content = NoteContent.NoChecklist)))
-        assertEquals(listOf("n1", "n3"), state.sections.flatMap { ids(it.notes)!! })
+        assertEquals(listOf("n1", "n3"), ids(state.notes))
         on(PoolNotesAction.FilterKept("Only words"))
         assertEquals(listOf("Shopping", "Only words"), state.savedFilters.map { it.name })
         on(PoolNotesAction.FilterDeleted("1"))
