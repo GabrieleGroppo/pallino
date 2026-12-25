@@ -715,6 +715,19 @@ class PoolScreenTest {
         } finally { Appearance.theme = ThemeMode.System }
     }
 
+    @Test @Config(sdk = [35], qualifiers = "w915dp-h412dp-land-420dpi") fun onAPhoneOnItsSideThereIsRoomForACard() {
+        hears()
+        show(PoolSample(ai = knowing))
+        rule.onNodeWithContentDescription("New task").performClick()
+        speak.performClick()
+        heard(speech.joinToString(" "))
+        until { model.spoken.value?.cards?.size == 4 }
+        rule.waitForIdle()
+        shot("51-on-its-side")
+        rule.onNodeWithText("Go to the gym").assertIsDisplayed()
+        rule.onNodeWithText("Done").assertIsDisplayed()
+    }
+
     @Test fun leavingTheVoiceGivesTheWordsTheirPlaceBack() {
         hears()
         val s = PoolSample()

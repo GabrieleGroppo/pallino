@@ -34,8 +34,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -129,9 +130,12 @@ private fun Said(words: String, busy: Boolean, spoken: Spoken?, modifier: Modifi
 private fun Listening(voice: PoolVoice, large: Boolean) {
     val listens = voice.phase == PoolVoice.Phase.Listening
     // a phone on its side has little room, and it is for the tasks
-    val short = LocalConfiguration.current.screenHeightDp < 480
+    val short = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() } < 480.dp
     val height by animateDpAsState(if (short) 56.dp else if (large) 210.dp else 120.dp, label = "dots")
-    VoiceDots(Ink.Accent, { if (listens) voice.loud else 0f }, Modifier.padding(horizontal = 32.dp).fillMaxWidth().height(height))
+    Box(Modifier.fillMaxWidth().padding(horizontal = 32.dp), contentAlignment = Alignment.Center) {
+        // the wider, the bigger the dots, and the fewer of them one over the other
+        VoiceDots(Ink.Accent, { if (listens) voice.loud else 0f }, Modifier.widthIn(max = if (short) 190.dp else 420.dp).fillMaxWidth().height(height))
+    }
     Box(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = if (short) 4.dp else 20.dp).heightIn(min = 52.dp), contentAlignment = Alignment.Center) {
         if (listens) BigButton("Done", onClick = voice::toggle)
     }
