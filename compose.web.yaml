@@ -1,6 +1,6 @@
-# pallino-web served by the API, from the same origin (WEB_DIR). Build pallino-web first (npm run build), then:
+# Pallino Web served by the API, from the same origin (WEB_DIR). Build it first (npm run build in pallino's web/), then:
 #
-#   WEB_BUILD_DIR=/path/to/pallino-web/build docker compose -f compose.yaml -f compose.web.yaml up --build -d --wait
+#   WEB_BUILD_DIR=/path/to/pallino/web/build docker compose -f compose.yaml -f compose.web.yaml up --build -d --wait
 #
 # The app is then at PUBLIC_URL (http://localhost:8080 by default), and an invitation's link opens it.
 services:
@@ -8,4 +8,4 @@ services:
     environment:
       WEB_DIR: /srv/pallino-web
     volumes:
-      - ${WEB_BUILD_DIR:?Set WEB_BUILD_DIR to the build directory of pallino-web}:/srv/pallino-web:ro,Z
+      - ${WEB_BUILD_DIR:?Set WEB_BUILD_DIR to the build directory of Pallino Web}:/srv/pallino-web:ro,Z
