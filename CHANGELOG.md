@@ -30,6 +30,8 @@ Tests, docs, refactors and CI get no line.
 - The server sends email through any SMTP server: `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`,
   `SMTP_SECURITY` and `MAIL_FROM`, all optional. Without `SMTP_HOST` it sends none, as before. `docs/DEPLOY.md`, «Email»,
   has the values for Resend and Cloudflare.
+- The release stack serves Pallino Web `8010b0b`. Where one signs in, **Forgot password?** asks for the email, when the
+  server sends any; its link opens the page to choose the new password.
 
 ## [0.26.0] - 2026-12-25
 

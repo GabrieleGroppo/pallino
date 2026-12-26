@@ -9,7 +9,7 @@ x-image: &image ghcr.io/gabrielegroppo/pallino-cloud:0.27.0
 # The web app it serves: the image pallino's CI publishes from its dev, named by that commit (never a tag that
 # moves, which doco-cd would not see change). A new web app reaches the host with a release of this server that names
 # its commit here (docs/DEPLOY.md, «App web»).
-x-web-image: &web-image ghcr.io/gabrielegroppo/pallino/web:sha-8f0599c
+x-web-image: &web-image ghcr.io/gabrielegroppo/pallino/web:sha-8010b0b
 
 services:
   # Before every new API: the API starts only once the migrations have succeeded.
