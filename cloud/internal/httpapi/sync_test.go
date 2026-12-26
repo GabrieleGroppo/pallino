@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/GabrieleGroppo/pallino-cloud/internal/postgres"
+	"github.com/GabrieleGroppo/pallino/cloud/internal/postgres"
 )
 
 func newUUID() string {

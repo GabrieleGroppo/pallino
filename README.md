@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="pallino-icon/svg/icon-rounded.svg" width="128" height="128" alt="The Pallino app icon">
+<img src="docs/pallino-icon/svg/icon-rounded.svg" width="128" height="128" alt="The Pallino app icon">
 
 # Pallino
 
@@ -43,7 +43,7 @@ devices and people, on our server or on your own. It is in beta (`0.x` versions)
 | ![A note with a checklist, in its project](docs/preview/5_note.png) | ![Filters from the bottom, with one kept under a name](docs/preview/6_filters.png) | ![The spaces, over the button beside the line](docs/preview/7_spaces.png) | ![A task open: the line it could be written in, with its day, person and priority a tap away](docs/preview/8_task.png) |
 
 Pallino 0.31.0, light **Pallino** theme, with made-up data, as the app's own tests draw it. To try it with some data,
-import [`demo/pallino-demo.json`](demo/pallino-demo.json).
+import [`android/demo/pallino-demo.json`](android/demo/pallino-demo.json).
 
 ## What it does
 
@@ -83,7 +83,7 @@ signature: switching between them requires uninstalling, so export a backup firs
 You need JDK 25 and the Android SDK:
 
 ```bash
-./gradlew assembleFossRelease   # without Google services: app/build/outputs/apk/foss/release/
+./gradlew assembleFossRelease   # without Google services: android/app/build/outputs/apk/foss/release/
 ./gradlew assemblePlayRelease   # with push notifications (Firebase) and text from photos (ML Kit)
 ```
 
@@ -107,7 +107,7 @@ The project docs are in Italian:
   [DIAGRAMS.md](docs/DIAGRAMS.md): what only the web draws. [AI.md](docs/AI.md): why the AI is only in the cloud.
 - [BETA.md](docs/BETA.md), [BACKLOG.md](docs/BACKLOG.md), [BUGS.md](docs/BUGS.md),
   [PLAY-STORE.md](docs/PLAY-STORE.md): what is still missing.
-- [CHANGELOG.md](CHANGELOG.md): what each version brings. The icon is in [pallino-icon](pallino-icon/README.md).
+- [CHANGELOG.md](CHANGELOG.md): what each version brings. The icon is in [pallino-icon](docs/pallino-icon/README.md).
 
 ## Contributing
 

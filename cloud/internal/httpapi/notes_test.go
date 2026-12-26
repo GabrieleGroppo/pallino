@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/GabrieleGroppo/pallino-cloud/internal/cloud"
-	"github.com/GabrieleGroppo/pallino-cloud/internal/httpapi"
+	"github.com/GabrieleGroppo/pallino/cloud/internal/cloud"
+	"github.com/GabrieleGroppo/pallino/cloud/internal/httpapi"
 )
 
 // Phase 3: notes. Lists, bookmarks and templates are notes with another `type` in their data: the server does not

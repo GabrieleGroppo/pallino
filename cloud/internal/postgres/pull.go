@@ -4,7 +4,7 @@ import (
 	"context"
 	"database/sql"
 
-	"github.com/GabrieleGroppo/pallino-cloud/internal/cloud"
+	"github.com/GabrieleGroppo/pallino/cloud/internal/cloud"
 )
 
 // The pull: what changed for an account since its cursor (docs/API.md, "Il giro di pull"). Projects, notes, tasks,

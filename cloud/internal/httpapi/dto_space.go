@@ -3,7 +3,7 @@ package httpapi
 import (
 	"time"
 
-	"github.com/GabrieleGroppo/pallino-cloud/internal/cloud"
+	"github.com/GabrieleGroppo/pallino/cloud/internal/cloud"
 )
 
 // spaceInput is the body of POST /v1/spaces and PATCH /v1/spaces/{space}.

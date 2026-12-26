@@ -5,8 +5,8 @@ import (
 	"database/sql"
 	"errors"
 
-	"github.com/GabrieleGroppo/pallino-cloud/internal/auth"
-	"github.com/GabrieleGroppo/pallino-cloud/internal/cloud"
+	"github.com/GabrieleGroppo/pallino/cloud/internal/auth"
+	"github.com/GabrieleGroppo/pallino/cloud/internal/cloud"
 	"github.com/jackc/pgx/v5/pgconn"
 )
 

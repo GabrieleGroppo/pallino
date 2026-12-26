@@ -8,7 +8,7 @@ import (
 	"io/fs"
 	"sort"
 
-	"github.com/GabrieleGroppo/pallino-cloud/migrations"
+	"github.com/GabrieleGroppo/pallino/cloud/migrations"
 )
 
 // Migrate applies ordered, immutable migrations in one transaction under a

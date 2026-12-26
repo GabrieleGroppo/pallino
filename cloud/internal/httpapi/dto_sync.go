@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"time"
 
-	"github.com/GabrieleGroppo/pallino-cloud/internal/cloud"
+	"github.com/GabrieleGroppo/pallino/cloud/internal/cloud"
 )
 
 // The contract of POST /v1/sync (docs/API.md, "Sincronizzazione"): spaces, projects, notes and tasks, with the

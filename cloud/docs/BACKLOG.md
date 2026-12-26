@@ -18,7 +18,7 @@ confine HTTP. Il lato app è nel `docs/BACKLOG.md` di pallino.
    ha già il suo test, saltato, con la descrizione ([TESTS.md](TESTS.md)).
    - Sul testo delle note vince l'ultima modifica e il server conserva le versioni.
    - I contatori dell'abitudine restano il punto debole dell'ultima modifica vincente sulle task.
-   - **App web**: pallino-web sincronizza spazi, progetti, note e task con le regole dell'app Android, e il server la
+   - **App web**: Pallino Web (`web/`) sincronizza spazi, progetti, note e task con le regole dell'app Android, e il server la
      serve dalla propria origine (`WEB_DIR`, README «App web»), anche sulla macchina della release (DEPLOY.md, «App web»).
      Restano, lato web, il caricamento delle immagini e il QR degli inviti.
 3. **Fixture di contratto** (`testdata/sync/`), registrate dal server vero e lette dai test dell'app e del web, e
@@ -70,7 +70,7 @@ confine HTTP. Il lato app è nel `docs/BACKLOG.md` di pallino.
       Rispondono titolo, testo, ora della modifica e le sole immagini che il testo mostra; mai lo space, i membri,
       l'autore, i tag o le versioni. Link spento, scaduto, sbagliato o nota eliminata: sempre lo stesso `404`. Limite di
       richieste per IP, `Cache-Control: no-store`.
-    - **La pagina** è `PUBLIC_URL/s#<segreto>`, disegnata da pallino-web con gli stessi moduli dell'app: un secondo
+    - **La pagina** è `PUBLIC_URL/s#<segreto>`, disegnata da Pallino Web con gli stessi moduli dell'app: un secondo
       interprete Markdown in Go darebbe pagine diverse, e un HTML fatto dal server sarebbe un posto in più dove far
       entrare script. Il segreto sta dopo il `#`, come per gli inviti, quindi non finisce nei log. `X-Robots-Tag: noindex`
       e `Referrer-Policy: no-referrer`.

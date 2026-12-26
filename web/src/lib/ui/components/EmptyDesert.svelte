@@ -3,7 +3,7 @@
 	 * A desert with nobody in it but Pallino, for a page with nothing to do: no words, its white thought is the sun, and
 	 * a tumbleweed rolls in once and stops there. The Android app draws the same scene (ui/common/EmptyDesert.kt).
 	 */
-	/** Pallino's thoughts, as in the icon (pallino-icon/svg/icon.svg), without the white one: x, y, radius, opacity. */
+	/** Pallino's thoughts, as in the icon (docs/pallino-icon/svg/icon.svg), without the white one: x, y, radius, opacity. */
 	const THOUGHTS = [
 		[38.81, 55.73, 5.2, 1],
 		[81.19, 55.73, 5.2, 1],

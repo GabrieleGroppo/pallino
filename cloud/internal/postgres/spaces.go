@@ -8,7 +8,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/GabrieleGroppo/pallino-cloud/internal/cloud"
+	"github.com/GabrieleGroppo/pallino/cloud/internal/cloud"
 )
 
 func validName(s string) bool {

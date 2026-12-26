@@ -93,20 +93,20 @@ ciò che ha solo lui torna sul server.
 
 ## App web
 
-Il server può servire [Pallino Web](https://github.com/GabrieleGroppo/pallino/tree/dev/web) dalla propria origine, accanto
-all'API: con `WEB_DIR` impostata alla build dell'app (`npm run build` nella cartella `web/` di pallino, che la mette in `web/build/`), ogni percorso
+Il server può servire [Pallino Web](../web/README.md) dalla propria origine, accanto
+all'API: con `WEB_DIR` impostata alla build dell'app (`npm run build` in `web/`, che la mette in `web/build/`), ogni percorso
 che non è `/v1/…`, `/health/…` o `/mcp` è l'app. L'app parla solo con la propria origine (CSP `connect-src 'self'`),
 quindi non servono CORS né cookie, e il link di un invito (`PUBLIC_URL/invite#…`) aperto in un browser la apre su
 «Join».
 
 ```sh
-WEB_DIR=/percorso/pallino/web/build go run ./cmd/api
+WEB_DIR=../web/build go run ./cmd/api
 ```
 
 Con Compose, il file aggiuntivo `compose.web.yaml` monta la build nel container dell'API:
 
 ```sh
-WEB_BUILD_DIR=/percorso/pallino/web/build docker compose -f compose.yaml -f compose.web.yaml up --build -d --wait
+WEB_BUILD_DIR=../web/build docker compose -f compose.yaml -f compose.web.yaml up --build -d --wait
 ```
 
 - Un file della build è servito com'è; qualsiasi altro percorso riceve `index.html` (l'app è una single-page app). Un
@@ -120,10 +120,10 @@ WEB_BUILD_DIR=/percorso/pallino/web/build docker compose -f compose.yaml -f comp
   gli hash dei suoi script.
 - Una `WEB_DIR` senza `index.html` ferma il server all'avvio. Senza `WEB_DIR` il server serve solo l'API, come prima:
   l'immagine del server non la imposta e non contiene la build.
-- Sulla macchina della release la imposta `deploy/compose.yaml`: prima dell'API esegue l'immagine di Pallino Web del
-  commit nominato in `x-web-image`, che mette la build nel volume `web_app` (docs/DEPLOY.md, «App web»).
+- Sulla macchina della release la imposta `deploy/compose.yaml`: prima dell'API esegue l'immagine di Pallino Web della
+  stessa versione, che mette la build nel volume `web_app` (docs/DEPLOY.md, «App web»).
 
-Il job `web` della CI prova Pallino Web contro questo server.
+Il job `sync` della [CI](../.github/workflows/web.yml) prova Pallino Web contro questo server.
 
 ## Email
 
@@ -146,7 +146,7 @@ In locale [Mailpit](https://mailpit.axllent.org) riceve tutto e non consegna nie
 ```sh
 docker run --rm -p 1025:1025 -p 8025:8025 axllent/mailpit
 SMTP_HOST=localhost SMTP_PORT=1025 SMTP_SECURITY=off MAIL_FROM=no-reply@localhost \
-  WEB_DIR=/percorso/pallino/web/build go run ./cmd/api
+  WEB_DIR=../web/build go run ./cmd/api
 ```
 
 ## API v1
@@ -261,41 +261,20 @@ coprono ultima modifica vincente, upload di space sconosciuti, tracce delle
 eliminazioni e loro pulizia, ID di altri account, limiti e notifiche solo sui
 cambiamenti.
 
-La [CI](.github/workflows/ci.yml) viene eseguita a ogni push su un branch: cerca segreti finiti nei commit
-(gitleaks), poi formattazione, moduli, vet, lint (staticcheck), test con race detector e PostgreSQL reale,
-compilazione, build e smoke test dell'intero Compose. Se uno di questi passi fallisce non si pubblica niente. Il job
-`web`, fuori da questo cancello, compila Pallino Web (la cartella `web/` di pallino, `dev` o il ref in `PALLINO_WEB_REF`), lo fa servire da questo
-server (`WEB_DIR`) e ne esegue il motore di sync da Node e due browser contro di esso. Su
-`main`, che riceve solo i merge di release e hotfix, pubblica la versione: l'immagine
-`ghcr.io/<owner>/pallino-cloud:X.Y.Z` (e `:latest`) e una **Release** "vX.Y.Z" del repository con la sezione di quella
-versione del CHANGELOG come note. Si ferma se `internal/version` non dice `X.Y.Z` o se quel tag è già su un altro
-commit, cioè una release senza versione nuova. Tag, Release e immagini restano tutti. Le release le porta sulla loro
-macchina doco-cd, che guarda `main` e avvia `deploy/compose.yaml`, `migrate` prima della nuova API:
-[docs/DEPLOY.md](docs/DEPLOY.md).
+La [CI](../.github/workflows/ci.yml) controlla il server quando qualcosa in `cloud/` è cambiato
+([cloud.yml](../.github/workflows/cloud.yml)): formattazione, moduli, vet, lint (staticcheck), test con race detector e
+PostgreSQL reale, compilazione, build e smoke test dell'intero Compose e di quello della release. Lo prova anche con Pallino
+Web dello stesso commit ([web.yml](../.github/workflows/web.yml), job `sync`): il motore di sync da Node e due browser. Se uno
+di questi passi fallisce non si pubblica niente. Su `main`, che riceve solo i merge di release e hotfix, una versione nuova
+diventa le immagini `ghcr.io/<owner>/pallino/cloud:X.Y.Z` e `ghcr.io/<owner>/pallino/web:X.Y.Z` (e `:latest`) e una
+**Release** `cloud-vX.Y.Z` con le sue righe dei CHANGELOG come note. Tag, Release e immagini restano tutti. Sulla macchina le
+porta doco-cd, che guarda `main` e avvia `deploy/compose.yaml`, `migrate` prima della nuova API: [docs/DEPLOY.md](docs/DEPLOY.md).
 
-### Branch, versioni e release
-
-Il lavoro segue **GitFlow** (non trunk-based): `main` contiene solo versioni rilasciate, `dev` integra il lavoro
-finito, ogni modifica nasce su `feature/<nome>` da `dev` e ci rientra con un merge `--no-ff`. Le versioni seguono
-**Semantic Versioning** (`MAJOR.MINOR.PATCH`; finché la prima cifra è 0 il server non è dichiarato stabile) e sono
-indipendenti da quelle dell'app: le due parti si accordano con `/v1/capabilities`. Le regole complete sono nelle skill
-[`gitflow`](.claude/skills/gitflow/SKILL.md) e [`semver`](.claude/skills/semver/SKILL.md), che dicono anche che cosa
-è una modifica incompatibile per il server (dati, API, sync con i telefoni, configurazione). Cosa porta ogni
-versione è nel [CHANGELOG](CHANGELOG.md): ogni feature aggiunge le sue righe sotto `[Unreleased]` prima di entrare in
-`dev`.
-
-```bash
-scripts/release.sh status        # ultima versione, cosa aspetta su dev, branch aperti
-scripts/release.sh start 0.1.0   # release/0.1.0 da dev: internal/version e CHANGELOG aggiornati
-scripts/release.sh finish        # gate: CI verde sul branch; poi merge in main, tag v0.1.0, merge in dev
-scripts/release.sh publish       # push di main, dev e del tag insieme; segue la CI fino a immagine e Release
-scripts/release.sh hotfix        # hotfix/0.1.1 da main, per un bug della versione rilasciata
-scripts/dora.py                  # le quattro metriche DORA lette dai tag v*
-```
-
-Su GitHub `main` e `dev` non accettano force push né cancellazioni, e i tag `v*` non si spostano né si cancellano:
-una versione pubblicata resta quella. Dependabot apre ogni settimana le pull request degli aggiornamenti di moduli
-Go, GitHub Actions e immagine base del Dockerfile verso `dev`.
+Branch, versioni e release sono quelli di tutto il repository: [docs/DEVELOPMENT.md](../docs/DEVELOPMENT.md#branch-versioni-e-release)
+e le skill [`gitflow`](../.claude/skills/gitflow/SKILL.md) e [`semver`](../.claude/skills/semver/SKILL.md), con
+[che cosa è una modifica incompatibile per il server](../.claude/skills/semver/references/cloud.md). Il server e l'app web che
+serve hanno una versione sola, indipendente da quella dell'app Android: le due parti si accordano con `/v1/capabilities`.
+Cosa porta ogni versione è nel [CHANGELOG](CHANGELOG.md).
 
 Le [API complete](docs/API.md) descrivono anche username, refresh, space e SSE. Lo username è univoco (3–40 caratteri,
 lettere minuscole, numeri e underscore); il login accetta `username` oppure `email`.

@@ -5,7 +5,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/GabrieleGroppo/pallino-cloud/internal/cloud"
+	"github.com/GabrieleGroppo/pallino/cloud/internal/cloud"
 )
 
 // The contract of API keys (docs/API.md, "Chiavi API"): their management with a session (/v1/keys), and what a

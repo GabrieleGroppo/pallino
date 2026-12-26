@@ -8,7 +8,7 @@ import (
 	"time"
 	"unicode"
 
-	"github.com/GabrieleGroppo/pallino-cloud/internal/cloud"
+	"github.com/GabrieleGroppo/pallino/cloud/internal/cloud"
 )
 
 // Projects in a synchronization (docs/API.md, "Progetti"). A project is typed: the server reads its name, because

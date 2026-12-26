@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/GabrieleGroppo/pallino-cloud/internal/httpapi"
+	"github.com/GabrieleGroppo/pallino/cloud/internal/httpapi"
 )
 
 // Phase 3: the versions of a note's text. The latest change wins, and what it replaced or beat is kept: nothing

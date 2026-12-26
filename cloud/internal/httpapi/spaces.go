@@ -4,8 +4,8 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/GabrieleGroppo/pallino-cloud/internal/auth"
-	"github.com/GabrieleGroppo/pallino-cloud/internal/cloud"
+	"github.com/GabrieleGroppo/pallino/cloud/internal/auth"
+	"github.com/GabrieleGroppo/pallino/cloud/internal/cloud"
 )
 
 func (a *API) spaceRoutes(mux *http.ServeMux) {

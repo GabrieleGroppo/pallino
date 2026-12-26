@@ -11,8 +11,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/GabrieleGroppo/pallino-cloud/internal/auth"
-	"github.com/GabrieleGroppo/pallino-cloud/internal/mail"
+	"github.com/GabrieleGroppo/pallino/cloud/internal/auth"
+	"github.com/GabrieleGroppo/pallino/cloud/internal/mail"
 )
 
 // Store is what the recovery asks of storage; *postgres.Store implements it.

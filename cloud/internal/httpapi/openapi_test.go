@@ -17,7 +17,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/GabrieleGroppo/pallino-cloud/internal/version"
+	"github.com/GabrieleGroppo/pallino/cloud/internal/version"
 )
 
 // documentNode is the OpenAPI document, or a part of it.

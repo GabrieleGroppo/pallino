@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/GabrieleGroppo/pallino-cloud/internal/cloud"
-	"github.com/GabrieleGroppo/pallino-cloud/internal/httpapi"
+	"github.com/GabrieleGroppo/pallino/cloud/internal/cloud"
+	"github.com/GabrieleGroppo/pallino/cloud/internal/httpapi"
 )
 
 // The contract of shared spaces, notes and tasks as a client reads it, and what the tests of the skeleton

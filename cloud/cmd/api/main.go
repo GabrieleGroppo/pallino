@@ -11,15 +11,15 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/GabrieleGroppo/pallino-cloud/internal/blob"
-	"github.com/GabrieleGroppo/pallino-cloud/internal/config"
-	"github.com/GabrieleGroppo/pallino-cloud/internal/httpapi"
-	"github.com/GabrieleGroppo/pallino-cloud/internal/mail"
-	"github.com/GabrieleGroppo/pallino-cloud/internal/postgres"
-	"github.com/GabrieleGroppo/pallino-cloud/internal/push"
-	"github.com/GabrieleGroppo/pallino-cloud/internal/recovery"
-	"github.com/GabrieleGroppo/pallino-cloud/internal/version"
-	"github.com/GabrieleGroppo/pallino-cloud/internal/webapp"
+	"github.com/GabrieleGroppo/pallino/cloud/internal/blob"
+	"github.com/GabrieleGroppo/pallino/cloud/internal/config"
+	"github.com/GabrieleGroppo/pallino/cloud/internal/httpapi"
+	"github.com/GabrieleGroppo/pallino/cloud/internal/mail"
+	"github.com/GabrieleGroppo/pallino/cloud/internal/postgres"
+	"github.com/GabrieleGroppo/pallino/cloud/internal/push"
+	"github.com/GabrieleGroppo/pallino/cloud/internal/recovery"
+	"github.com/GabrieleGroppo/pallino/cloud/internal/version"
+	"github.com/GabrieleGroppo/pallino/cloud/internal/webapp"
 )
 
 func main() {
@@ -80,7 +80,7 @@ func run(logger *slog.Logger) error {
 		}
 		options.Blobs = files
 	}
-	// pallino-web's build, from the same origin as the API (WEB_DIR): no CORS, and invitation links open the app
+	// Pallino Web's build (web/), from the same origin as the API (WEB_DIR): no CORS, and invitation links open the app
 	var web http.Handler
 	if cfg.WebDir != "" {
 		if web, err = webapp.New(cfg.WebDir); err != nil {

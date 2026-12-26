@@ -3,7 +3,7 @@ package httpapi
 import (
 	"time"
 
-	"github.com/GabrieleGroppo/pallino-cloud/internal/cloud"
+	"github.com/GabrieleGroppo/pallino/cloud/internal/cloud"
 )
 
 // DTOs of sharing: invitations and members.

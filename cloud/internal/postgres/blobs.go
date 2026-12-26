@@ -6,7 +6,7 @@ import (
 	"errors"
 	"time"
 
-	"github.com/GabrieleGroppo/pallino-cloud/internal/cloud"
+	"github.com/GabrieleGroppo/pallino/cloud/internal/cloud"
 )
 
 // Which space holds which image (httpapi.BlobIndex). Migration 013. The files are in a blob.Store; this is their

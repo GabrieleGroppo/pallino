@@ -35,7 +35,7 @@ Il lavoro sul server va in parallelo e non blocca niente.
   su API 35 (`robolectric.properties`): la sua API 36 non gira su JDK 25. Il lint segnala ancora *OldTargetApi* perché
   esiste già la 37, che il Play Store non chiede ancora.
 - [ ] **Bundle AAB.** Il Play Store vuole un AAB: `./gradlew :app:bundlePlayRelease`, flavor `play`. Oggi
-  `build-apk.yml` e `scripts/release.sh` producono solo l'APK.
+  `android.yml` e `scripts/release.sh` producono solo l'APK.
 - [ ] **Sveglie esatte.** L'app già controlla `canScheduleExactAlarms()` e chiede il permesso
   (`notify/ReminderAlarms.kt`). Da riprovare su un'installazione pulita: da Android 14 `SCHEDULE_EXACT_ALARM` è negato
   finché l'utente non lo concede.

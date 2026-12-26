@@ -4,7 +4,7 @@ import (
 	"context"
 	"time"
 
-	"github.com/GabrieleGroppo/pallino-cloud/internal/cloud"
+	"github.com/GabrieleGroppo/pallino/cloud/internal/cloud"
 )
 
 // What each area of the API asks of storage. Every method takes the SHA-256 of the caller's access token and

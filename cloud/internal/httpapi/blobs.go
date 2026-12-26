@@ -10,9 +10,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/GabrieleGroppo/pallino-cloud/internal/auth"
-	"github.com/GabrieleGroppo/pallino-cloud/internal/blob"
-	"github.com/GabrieleGroppo/pallino-cloud/internal/cloud"
+	"github.com/GabrieleGroppo/pallino/cloud/internal/auth"
+	"github.com/GabrieleGroppo/pallino/cloud/internal/blob"
+	"github.com/GabrieleGroppo/pallino/cloud/internal/cloud"
 )
 
 // blobRoutes: the images of the notes of a space (docs/API.md, "Immagini").

@@ -17,11 +17,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/GabrieleGroppo/pallino-cloud/internal/auth"
-	"github.com/GabrieleGroppo/pallino-cloud/internal/cloud"
-	"github.com/GabrieleGroppo/pallino-cloud/internal/httpapi"
-	"github.com/GabrieleGroppo/pallino-cloud/internal/postgres"
-	"github.com/GabrieleGroppo/pallino-cloud/migrations"
+	"github.com/GabrieleGroppo/pallino/cloud/internal/auth"
+	"github.com/GabrieleGroppo/pallino/cloud/internal/cloud"
+	"github.com/GabrieleGroppo/pallino/cloud/internal/httpapi"
+	"github.com/GabrieleGroppo/pallino/cloud/internal/postgres"
+	"github.com/GabrieleGroppo/pallino/cloud/migrations"
 )
 
 type fixture struct {

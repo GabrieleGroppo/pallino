@@ -6,8 +6,8 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/GabrieleGroppo/pallino-cloud/internal/auth"
-	"github.com/GabrieleGroppo/pallino-cloud/internal/cloud"
+	"github.com/GabrieleGroppo/pallino/cloud/internal/auth"
+	"github.com/GabrieleGroppo/pallino/cloud/internal/cloud"
 )
 
 // eventRoutes: the stream that says something changed, GET /v1/events.

@@ -13,8 +13,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/GabrieleGroppo/pallino-cloud/internal/auth"
-	"github.com/GabrieleGroppo/pallino-cloud/internal/version"
+	"github.com/GabrieleGroppo/pallino/cloud/internal/auth"
+	"github.com/GabrieleGroppo/pallino/cloud/internal/version"
 )
 
 // The MCP server (docs/API.md, "Server MCP"): POST /mcp, where an AI client uses Pallino with an API key. It is

@@ -7,8 +7,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/GabrieleGroppo/pallino-cloud/internal/auth"
-	"github.com/GabrieleGroppo/pallino-cloud/internal/cloud"
+	"github.com/GabrieleGroppo/pallino/cloud/internal/auth"
+	"github.com/GabrieleGroppo/pallino/cloud/internal/cloud"
 )
 
 // agentRoutes: what an API key does with the content of the spaces it reaches (docs/API.md, "Chiavi API"). They

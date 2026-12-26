@@ -7,8 +7,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/GabrieleGroppo/pallino-cloud/internal/auth"
-	"github.com/GabrieleGroppo/pallino-cloud/internal/cloud"
+	"github.com/GabrieleGroppo/pallino/cloud/internal/auth"
+	"github.com/GabrieleGroppo/pallino/cloud/internal/cloud"
 )
 
 // API keys (httpapi.KeyStore): an account makes them with a session, a program uses them for the account within

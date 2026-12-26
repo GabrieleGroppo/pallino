@@ -1,8 +1,11 @@
 # Changelog
 
 What each version of Pallino Cloud brings, newest first. The format follows [Keep a Changelog](https://keepachangelog.com),
-and the numbers follow [Semantic Versioning](https://semver.org): `.claude/skills/semver/SKILL.md` says what counts as
-breaking for this server.
+and the numbers follow [Semantic Versioning](https://semver.org): `.claude/skills/semver/references/cloud.md`, in the repository's root,
+says what counts as breaking for this server.
+
+What changes in the web app the server serves is in `web/CHANGELOG.md`, under the same version numbers from 0.28.0 on.
+Up to 0.27.0 the server had a repository of its own, `pallino-cloud`: its `v0.27.0` is `cloud-v0.27.0` here.
 
 Every feature branch adds its lines under `[Unreleased]` before it merges into `dev`. `scripts/release.sh start`
 turns `[Unreleased]` into the new version, and the GitHub Release of that version shows its section. The sections are:
@@ -18,6 +21,17 @@ turns `[Unreleased]` into the new version, and the GitHub Release of that versio
 Tests, docs, refactors and CI get no line.
 
 ## [Unreleased]
+
+### Breaking
+
+- The server's image is `ghcr.io/<owner>/pallino/cloud`, no longer `ghcr.io/<owner>/pallino-cloud`, and its source is the
+  folder `cloud/` of the repository `pallino`. Whoever deploys it with doco-cd points its poll at that repository; the
+  Compose project, its volumes, the variables and the data stay as they are. The images up to 0.27.0 stay where they were.
+
+### Changed
+
+- The web app comes out with the server, under the same version: `x-web-image` in `deploy/compose.yaml` names
+  `ghcr.io/<owner>/pallino/web:X.Y.Z`, built from the same commit and tried with it, no longer a commit of its own.
 
 ## [0.27.0] - 2026-12-26
 

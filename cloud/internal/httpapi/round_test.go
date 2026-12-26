@@ -12,9 +12,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/GabrieleGroppo/pallino-cloud/internal/cloud"
-	"github.com/GabrieleGroppo/pallino-cloud/internal/httpapi"
-	"github.com/GabrieleGroppo/pallino-cloud/internal/postgres"
+	"github.com/GabrieleGroppo/pallino/cloud/internal/cloud"
+	"github.com/GabrieleGroppo/pallino/cloud/internal/httpapi"
+	"github.com/GabrieleGroppo/pallino/cloud/internal/postgres"
 )
 
 // Phase 1: the protocol. One revision counter for the server, the ordered round with `until` and `page`, `kind`

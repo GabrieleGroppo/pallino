@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/GabrieleGroppo/pallino-cloud/internal/postgres"
+	"github.com/GabrieleGroppo/pallino/cloud/internal/postgres"
 )
 
 const testPassword = "a long test passphrase"

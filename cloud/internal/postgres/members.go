@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/GabrieleGroppo/pallino-cloud/internal/cloud"
+	"github.com/GabrieleGroppo/pallino/cloud/internal/cloud"
 )
 
 // Sharing: invitations and members (httpapi.SharingStore). Migrations 009 and 010.

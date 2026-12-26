@@ -6,7 +6,7 @@ import (
 	"os"
 	"time"
 
-	"github.com/GabrieleGroppo/pallino-cloud/internal/postgres"
+	"github.com/GabrieleGroppo/pallino/cloud/internal/postgres"
 )
 
 func main() {

@@ -55,7 +55,7 @@ cmd/api ─────────────▶ internal/httpapi ──▶ in
 | `internal/push` | Mandare avvisi FCM dopo un commit | Contenuti |
 | `internal/recovery` | Il link di chi ha dimenticato la password: farlo, scrivere il messaggio, riprovare | SMTP, HTTP, SQL |
 | `internal/mail` | Consegnare un messaggio a un server SMTP | Account, che cosa dice il messaggio |
-| `internal/webapp` | Servire la build di pallino-web e smistare fra app e API | API, account, contenuti |
+| `internal/webapp` | Servire la build di Pallino Web (`web/`) e smistare fra app e API | API, account, contenuti |
 
 Regole di dipendenza, che il compilatore fa già rispettare e che vanno mantenute:
 
@@ -183,7 +183,7 @@ richiede di leggere righe sta in `postgres`, nella transazione dell'operazione; 
 | `internal/recovery/recovery.go` | `Links`: la coda delle richieste (`Ask`), un messaggio alla volta (`Run`), tre tentativi; il testo del messaggio | fatto |
 | `internal/recovery/message.html` | Il messaggio in HTML, con l'icona presa da `PUBLIC_URL/icons/icon-192.png` (app web) | fatto |
 | `internal/mail/smtp.go` | `SMTP`: un messaggio di testo e HTML via SMTP, con STARTTLS o TLS dal primo byte; `off` solo senza password | fatto |
-| `internal/webapp/webapp.go` | `New`: la build di pallino-web (`WEB_DIR`), file com'è e `index.html` per ogni altro percorso, cache e intestazioni, niente file nascosti; `Routes`: `/v1/` e `/health/` all'API, il resto all'app | fatto |
+| `internal/webapp/webapp.go` | `New`: la build di Pallino Web (`WEB_DIR`), file com'è e `index.html` per ogni altro percorso, cache e intestazioni, niente file nascosti; `Routes`: `/v1/` e `/health/` all'API, il resto all'app | fatto |
 | `migrations/*.sql` | Lo schema, una migrazione per file, incorporate nel binario | fatto fino a `018` |
 
 ## 4. Due modi di chiamare lo store

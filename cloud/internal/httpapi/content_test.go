@@ -3,7 +3,7 @@ package httpapi_test
 import (
 	"context"
 	"fmt"
-	"github.com/GabrieleGroppo/pallino-cloud/internal/httpapi"
+	"github.com/GabrieleGroppo/pallino/cloud/internal/httpapi"
 	"io"
 	"log/slog"
 	"net/http/httptest"

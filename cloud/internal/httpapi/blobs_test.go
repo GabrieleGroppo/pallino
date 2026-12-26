@@ -24,9 +24,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/GabrieleGroppo/pallino-cloud/internal/blob"
-	"github.com/GabrieleGroppo/pallino-cloud/internal/cloud"
-	"github.com/GabrieleGroppo/pallino-cloud/internal/httpapi"
+	"github.com/GabrieleGroppo/pallino/cloud/internal/blob"
+	"github.com/GabrieleGroppo/pallino/cloud/internal/cloud"
+	"github.com/GabrieleGroppo/pallino/cloud/internal/httpapi"
 )
 
 // Phase 5: the images of notes. A file named by the SHA-256 of its content, held by a space, uploaded and

@@ -7,7 +7,7 @@ const Number = "0.27.0"
 
 // Build is CI's run number, written at build time:
 //
-//	go build -ldflags "-X github.com/GabrieleGroppo/pallino-cloud/internal/version.Build=N"
+//	go build -ldflags "-X github.com/GabrieleGroppo/pallino/cloud/internal/version.Build=N"
 //
 // It is empty in a local build.
 var Build string

@@ -7,7 +7,7 @@ import (
 	"os"
 	"strconv"
 
-	"github.com/GabrieleGroppo/pallino-cloud/internal/mail"
+	"github.com/GabrieleGroppo/pallino/cloud/internal/mail"
 )
 
 type Config struct {

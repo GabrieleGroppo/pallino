@@ -7,7 +7,7 @@ import (
 	"errors"
 	"time"
 
-	"github.com/GabrieleGroppo/pallino-cloud/internal/cloud"
+	"github.com/GabrieleGroppo/pallino/cloud/internal/cloud"
 )
 
 // The versions of a note's text, read and brought back (httpapi.VersionStore). Migration 011. They are

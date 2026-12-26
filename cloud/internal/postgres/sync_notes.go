@@ -8,7 +8,7 @@ import (
 	"errors"
 	"time"
 
-	"github.com/GabrieleGroppo/pallino-cloud/internal/cloud"
+	"github.com/GabrieleGroppo/pallino/cloud/internal/cloud"
 )
 
 // Notes in a synchronization (docs/API.md, "Note"). Migration 011.

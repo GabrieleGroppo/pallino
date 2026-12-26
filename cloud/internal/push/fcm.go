@@ -14,7 +14,7 @@ import (
 	"encoding/pem"
 	"errors"
 	"fmt"
-	"github.com/GabrieleGroppo/pallino-cloud/internal/postgres"
+	"github.com/GabrieleGroppo/pallino/cloud/internal/postgres"
 	"io"
 	"log/slog"
 	"net/http"

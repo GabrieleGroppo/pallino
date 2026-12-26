@@ -66,7 +66,7 @@
     <li>Copia il segreto, <code>pallino_…</code>: viene mostrato <b>una sola volta</b>. Il server ne conserva solo l’impronta SHA-256.</li>
     <li>Mandalo come <code>Authorization: Bearer pallino_…</code> alle route sotto <code>/v1/agent/</code>.</li>
   </ol>
-  <p>L’indirizzo di base è <code>https://cloud.pallino.me</code>, o il tuo server quando uscirà quello self-hostable (nelle prossime settimane). Una chiave non raggiunge mai più del suo account: perdere l’accesso a uno spazio lo toglie da ogni chiave, ed eliminare l’account le revoca tutte. Cambiare la password no. Un account ha al massimo 20 chiavi; si revocano dalla stessa schermata.</p>
+  <p>L’indirizzo di base è <code>https://cloud.pallino.me</code>, o il tuo server. Una chiave non raggiunge mai più del suo account: perdere l’accesso a uno spazio lo toglie da ogni chiave, ed eliminare l’account le revoca tutte. Cambiare la password no. Un account ha al massimo 20 chiavi; si revocano dalla stessa schermata.</p>
 
   <h2 id="permissions">Permessi</h2>
   <p>Ogni chiave ha, per ogni spazio, un elenco di azioni per tipo di record. Ogni azione diversa da <code>read</code> e <code>create</code> chiede anche <code>read</code>. Una modifica chiede tutte le azioni dei campi che tocca: <code>{"done": true, "due": "…"}</code> chiede sia <code>complete</code> sia <code>reschedule</code>, altrimenti non cambia nulla.</p>

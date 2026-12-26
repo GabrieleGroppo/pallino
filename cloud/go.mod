@@ -1,4 +1,4 @@
-module github.com/GabrieleGroppo/pallino-cloud
+module github.com/GabrieleGroppo/pallino/cloud
 
 go 1.27.0
 

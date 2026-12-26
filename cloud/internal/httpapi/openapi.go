@@ -5,7 +5,7 @@ import (
 	_ "embed"
 	"net/http"
 
-	"github.com/GabrieleGroppo/pallino-cloud/internal/version"
+	"github.com/GabrieleGroppo/pallino/cloud/internal/version"
 )
 
 // openapi is the contract of docs/API.md as an OpenAPI 3.0 document; "{{version}}" stands for the server's version.

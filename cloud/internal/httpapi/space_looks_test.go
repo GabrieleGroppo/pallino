@@ -9,9 +9,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/GabrieleGroppo/pallino-cloud/internal/httpapi"
-	"github.com/GabrieleGroppo/pallino-cloud/internal/postgres"
-	"github.com/GabrieleGroppo/pallino-cloud/migrations"
+	"github.com/GabrieleGroppo/pallino/cloud/internal/httpapi"
+	"github.com/GabrieleGroppo/pallino/cloud/internal/postgres"
+	"github.com/GabrieleGroppo/pallino/cloud/migrations"
 )
 
 // The icon and colour each member gives a space for themselves (migration 017). f.space makes a space with palette 1.

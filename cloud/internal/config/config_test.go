@@ -3,7 +3,7 @@ package config
 import (
 	"testing"
 
-	"github.com/GabrieleGroppo/pallino-cloud/internal/mail"
+	"github.com/GabrieleGroppo/pallino/cloud/internal/mail"
 )
 
 func TestLoad(t *testing.T) {

@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/GabrieleGroppo/pallino-cloud/internal/cloud"
+	"github.com/GabrieleGroppo/pallino/cloud/internal/cloud"
 )
 
 // What an API key does with the content of the spaces it reaches (httpapi.AgentStore, docs/API.md, "Chiavi API").

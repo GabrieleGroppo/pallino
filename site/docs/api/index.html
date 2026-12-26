@@ -66,7 +66,7 @@
     <li>Copy the secret, <code>pallino_…</code>: it is shown <b>only once</b>. The server keeps only its SHA-256 hash.</li>
     <li>Send it as <code>Authorization: Bearer pallino_…</code> to the routes under <code>/v1/agent/</code>.</li>
   </ol>
-  <p>The base URL is <code>https://cloud.pallino.me</code>, or your own server once the self-hostable server is released (in the coming weeks). A key never reaches more than its account: losing access to a space removes it from every key, and deleting the account revokes them all. Changing the password doesn’t. An account has at most 20 keys; revoke one from the same screen.</p>
+  <p>The base URL is <code>https://cloud.pallino.me</code>, or your own server. A key never reaches more than its account: losing access to a space removes it from every key, and deleting the account revokes them all. Changing the password doesn’t. An account has at most 20 keys; revoke one from the same screen.</p>
 
   <h2 id="permissions">Permissions</h2>
   <p>Each key has, per space, a list of actions per kind of record. Any action other than <code>read</code> and <code>create</code> also needs <code>read</code>. A change asks for every action its fields need: <code>{"done": true, "due": "…"}</code> needs both <code>complete</code> and <code>reschedule</code>, or nothing changes.</p>

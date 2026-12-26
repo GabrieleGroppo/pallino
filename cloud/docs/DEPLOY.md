@@ -7,8 +7,8 @@ dell'app web, poi la nuova API, e solo se le due sono andate bene. L'API serve a
 
 doco-cd non sta in questo repository e non dipende dalle sue release. È installato con
 l'[opzione A](https://doco.cd/latest/Getting-Started/) della sua guida (self-updating) e si aggiorna da solo dal suo
-repository infra, `GabrieleGroppo/doco-cd`. Lì il `POLL_CONFIG` ha una voce per pallino-cloud. Qui ci sono solo i
-file della release.
+repository infra, `GabrieleGroppo/doco-cd`. Lì il `POLL_CONFIG` ha una voce per questo repository, `pallino`. Qui ci sono
+solo i file della release. I percorsi di questa pagina partono da `cloud/`, quando non dicono altro.
 
 Il database non sta sulla macchina: è un PostgreSQL su [Neon](https://neon.tech), solo per la release e diverso da
 quello del server di sviluppo. Sulla macchina girano `migrate`, `web` e l'API; le immagini delle note e la build
@@ -16,13 +16,17 @@ dell'app web restano in due volumi.
 
 ## Come arriva una release
 
-1. `scripts/release.sh start X.Y.Z` scrive la versione in `internal/version` e nell'immagine di
-   `deploy/compose.yaml` (`x-image`). La CI controlla su ogni branch che le due coincidano.
-2. `scripts/release.sh publish` porta la release su `main`. La CI pubblica `ghcr.io/gabrielegroppo/pallino-cloud:X.Y.Z`.
-3. doco-cd vede il commit nuovo di `main`, legge `.doco-cd.yml` e fa il deploy: Compose esegue `migrate` e `web` e
+1. `scripts/release.sh start cloud X.Y.Z` (nella root) scrive la versione in `internal/version` e nelle due immagini di
+   `deploy/compose.yaml` (`x-image` e `x-web-image`). La CI controlla che le tre coincidano.
+2. `scripts/release.sh publish` porta la release su `main`. La CI prova lo stack sulle due immagini, poi pubblica
+   `ghcr.io/gabrielegroppo/pallino/cloud:X.Y.Z` e `ghcr.io/gabrielegroppo/pallino/web:X.Y.Z`.
+3. doco-cd vede il commit nuovo di `main`, legge `.doco-cd.yml` (nella root) e fa il deploy: Compose esegue `migrate` e `web` e
    avvia l'API quando tutti e due sono usciti con 0. doco-cd aspetta l'healthcheck dell'API (`/health/ready`).
-4. Finché la CI non ha pubblicato l'immagine, il deploy fallisce perché l'immagine non c'è, e doco-cd lo riprova a
-   ogni controllo. I container della versione prima restano accesi. Di solito i tentativi a vuoto sono pochi.
+4. Finché la CI non ha pubblicato le immagini, il deploy fallisce perché non ci sono, e doco-cd lo riprova a
+   ogni controllo. I container della versione prima restano accesi.
+
+Una release della sola app Android arriva anche lei su `main`, ma non cambia lo stack: doco-cd vede il commit, non trova
+niente di diverso e lascia i container come sono.
 
 Non serve aprire niente verso la macchina: doco-cd si collega a GitHub, non il contrario. GitHub non conserva
 nessun segreto della macchina.
@@ -31,22 +35,22 @@ nessun segreto della macchina.
 
 | File | Dove serve | Che cosa fa |
 | --- | --- | --- |
-| `.doco-cd.yml` | letto da doco-cd su `main` | Il deploy: nome del progetto, `deploy/` come cartella, il file d'ambiente della macchina, il timeout |
-| `deploy/compose.yaml` | eseguito da doco-cd | Lo stack della release: `migrate` e l'API con l'immagine della versione, sul database di Neon, e `web` con l'immagine di Pallino Web nominata in `x-web-image`. Non compila niente |
-| `doco-cd/compose.yaml` | nel repository infra | doco-cd stesso: la voce di pallino-cloud nel `POLL_CONFIG`, il token, il login a ghcr.io, il file d'ambiente |
+| `.doco-cd.yml` (nella root del repository) | letto da doco-cd su `main` | Il deploy: nome del progetto, `cloud/deploy` come cartella, il file d'ambiente della macchina, il timeout |
+| `deploy/compose.yaml` | eseguito da doco-cd | Lo stack della release: `migrate` e l'API con l'immagine della versione, sul database di Neon, e `web` con quella di Pallino Web della stessa versione. Non compila niente |
+| `doco-cd/compose.yaml` | nel repository infra | doco-cd stesso: la voce di pallino nel `POLL_CONFIG`, il token, il login a ghcr.io, il file d'ambiente |
 | `deploy/pallino.env.example` | `/etc/pallino/pallino.env` sulla macchina | I valori fuori da git: le due stringhe di Neon, `PUBLIC_URL`, `REGISTRATION_MODE`, FCM, email |
-| `.github/release-db.compose.yaml` | solo in CI | Un PostgreSQL per provare `deploy/compose.yaml` senza Neon. doco-cd non lo legge |
+| `.github/release-db.compose.yaml` (nella root) | solo in CI | Un PostgreSQL per provare `deploy/compose.yaml` senza Neon. doco-cd non lo legge |
 
 Il progetto Compose si chiama `pallino-cloud-release`, diverso da quello di `compose.yaml` (`pallino-cloud`): sulla
-stessa macchina non condividono i volumi. Usano però tutti e due la porta 8080 di `127.0.0.1`.
+stessa macchina non condividono i volumi. Il nome non va cambiato: i volumi con le immagini delle note sono i suoi. Usano però tutti e due la porta 8080 di `127.0.0.1`.
 
-La CI prova `deploy/compose.yaml` su ogni branch con un PostgreSQL suo al posto di Neon
+La CI prova `deploy/compose.yaml` a ogni modifica del server con un PostgreSQL suo al posto di Neon
 (`.github/release-db.compose.yaml`): lo stack è lo stesso, cambia solo `DATABASE_URL`.
 
 ## Preparare la macchina
 
-Serve Docker Engine con il plugin Compose. I comandi partono da una copia del repository (per i file di `deploy/`)
-e sono da root (`sudo`): i file con i segreti restano leggibili solo da root, e doco-cd gira come root. doco-cd è
+Serve Docker Engine con il plugin Compose. I comandi partono dalla cartella `cloud/` di una copia del repository (per i file di
+`deploy/`) e sono da root (`sudo`): i file con i segreti restano leggibili solo da root, e doco-cd gira come root. doco-cd è
 già sulla macchina, avviato una volta con il `bootstrap.sh` del repository infra.
 
 1. **La configurazione di Pallino Cloud.**
@@ -68,20 +72,20 @@ già sulla macchina, avviato una volta con il `bootstrap.sh` del repository infr
    gli account di prova finirebbero fra quelli veri, e le immagini delle note di un server non sono sul disco
    dell'altro. Su Neon basta un database o un branch a parte.
 
-2. **L'accesso al repository.** Il repository è privato. Il token *fine-grained* di doco-cd,
-   `/opt/doco-cd/git-access-token`, è quello del repository infra: nelle sue impostazioni su GitHub aggiungi anche
-   `pallino-cloud`, con `Contents` e `Metadata` in sola lettura. Non serve un token nuovo.
+2. **L'accesso al repository.** `pallino` è pubblico: il token di doco-cd, `/opt/doco-cd/git-access-token`, serve solo
+   per il repository infra.
 
-3. **L'accesso a ghcr.io.** Anche l'immagine è privata, e ghcr.io accetta solo token *classic*: creane uno con il
+3. **L'accesso a ghcr.io.** GitHub crea privato ogni pacchetto nuovo, anche in un repository pubblico, e ghcr.io accetta solo token *classic*: creane uno con il
    solo permesso `read:packages`, poi fai il login in una configurazione Docker solo per doco-cd:
 
    ```bash
    sudo docker --config /opt/doco-cd/docker login ghcr.io -u GabrieleGroppo   # il token come password
    ```
 
-   Lo stesso login scarica anche l'immagine di Pallino Web: `read:packages` vale per tutti i pacchetti dell'account.
+   Lo stesso login scarica tutte e due le immagini: `read:packages` vale per tutti i pacchetti dell'account. Se li rendi
+   pubblici (GitHub → Packages → Package settings), il login non serve più.
 
-4. **La voce di pallino-cloud nel repository infra**, in `doco-cd/compose.yaml`:
+4. **La voce di pallino nel repository infra**, in `doco-cd/compose.yaml`:
 
    ```yaml
        environment:
@@ -89,7 +93,7 @@ già sulla macchina, avviato una volta con il `bootstrap.sh` del repository infr
            - url: https://github.com/GabrieleGroppo/doco-cd.git       # doco-cd stesso
              reference: main
              interval: 300
-           - url: https://github.com/GabrieleGroppo/pallino-cloud.git
+           - url: https://github.com/GabrieleGroppo/pallino.git
              reference: refs/heads/main
              interval: 120
        volumes:
@@ -111,23 +115,19 @@ e doco-cd scrive nei log a ogni controllo che non lo trova.
 L'API serve Pallino Web dalla propria origine (`WEB_DIR`, README «App web»): ogni percorso che non è `/v1/…` né
 `/health/…` è l'app, e il link di un invito aperto in un browser la apre.
 
-- **Da dove arriva.** Pallino Web è la cartella `web/` del repository pallino (fino al 24 dicembre 2026 era
-  pallino-web). La sua CI, a ogni push su `dev` che la tocca, pubblica `ghcr.io/gabrielegroppo/pallino/web:sha-<commit>`
-  (e `:dev`), un'immagine con la build e un programma che la copia (README di Pallino Web, «Immagine»). La macchina
-  la scarica con lo stesso login a ghcr.io dell'immagine del server.
+- **Da dove arriva.** Pallino Web è la cartella `web/` di questo repository. Esce con il server, sotto la sua versione: la
+  CI di una release costruisce le due immagini dallo stesso commit, le prova insieme e le pubblica. Quella del web è
+  `ghcr.io/gabrielegroppo/pallino/web:X.Y.Z`: la build e un programma che la copia (`web/README.md`, «Immagine»).
 - **Come entra nello stack.** Il servizio `web` di `deploy/compose.yaml` esegue quell'immagine prima dell'API: mette la
   build nel volume `pallino-cloud-release_web_app` ed esce. L'API monta il volume in sola lettura e lo serve con
   `WEB_DIR`. Una build già nel volume è sostituita file per file mentre l'API la serve, senza riavviarla; i file con
   l'hash delle build precedenti restano 30 giorni, per le schede ancora aperte.
-- **Quale versione.** Quella che `x-web-image` nomina, per commit. doco-cd fa un deploy solo quando cambia `main` di
-  questo repository, e non guarda il registro delle immagini: un tag che si sposta (`:dev`) non arriverebbe mai sulla
-  macchina. La CI rifiuta un `x-web-image` che non sia `pallino/web:sha-<commit>`. Le immagini fino alla
-  0.25.0 sono nel pacchetto `pallino-web`: va tenuto, per poter tornare a una di quelle versioni.
-- **Aggiornarla.** Quando `dev` di pallino ha la versione da servire e la sua CI ha pubblicato l'immagine, in
-  `deploy/compose.yaml` metti `sha-<commit>` di quel commit in `x-web-image`, su un feature branch con la sua riga
-  nel CHANGELOG, e falla arrivare con una release (o con un hotfix, se non può aspettare). Il web va controllato contro
-  il server di quella release: il job `web` della CI prova quello di `dev` (o di `PALLINO_WEB_REF`).
-- **Se l'immagine non c'è** (commit sbagliato, CI di Pallino Web non ancora finita), `web` non parte, il deploy fallisce
+- **Quale versione.** Quella di `x-web-image`, sempre uguale a quella del server: la CI rifiuta due numeri diversi. Fino alla
+  0.27.0 il web era nominato per commit (`pallino/web:sha-<commit>`, e fino alla 0.25.0 nel pacchetto `pallino-web`): quei
+  pacchetti vanno tenuti, come `pallino-cloud`, per poter tornare a una di quelle versioni.
+- **Aggiornarla.** Una novità del web arriva sulla macchina con una release di `cloud`, anche se il server non è cambiato (o
+  con un hotfix, se non può aspettare).
+- **Se l'immagine non c'è** (CI non ancora finita), `web` non parte, il deploy fallisce
   e doco-cd lo riprova a ogni controllo, con la versione prima ancora accesa.
 - **HTTPS.** Fuori da `localhost` un browser dà all'app la sua memoria e il service worker solo su HTTPS: senza, l'app
   si apre ma dice che non può tenere i dati. Serve il reverse proxy di «Che cosa resta fuori», come per i telefoni.
@@ -242,9 +242,10 @@ sudo docker exec pallino-cloud-release-api-1 migrate rotate-epochs
 
 Da una release sbagliata si esce in avanti, con un hotfix (skill gitflow). Tornare alla release prima funziona solo
 se lo schema è ancora uno su cui quella versione gira: le migrazioni non tornano indietro (skill semver, «expand,
-migrate, contract»). Se si può, nel repository infra metti `reference: refs/tags/vX.Y.Z` nella voce di pallino-cloud
+migrate, contract»). Se si può, nel repository infra metti `reference: refs/tags/cloud-vX.Y.Z` nella voce di pallino
 del `POLL_CONFIG` e fai push: doco-cd si aggiorna e fa il deploy di quel tag. Rimetti `refs/heads/main` quando
-l'hotfix è uscito. Vale solo per i tag che hanno `.doco-cd.yml`.
+l'hotfix è uscito. Vale dalla 0.28.0: i tag di prima hanno i file dov'erano nel loro repository, `pallino-cloud`, e per
+tornare a una di quelle versioni serve la voce di allora, con il suo URL.
 
 ## Aggiornare doco-cd
 

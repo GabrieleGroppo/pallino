@@ -5,8 +5,8 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/GabrieleGroppo/pallino-cloud/internal/auth"
-	"github.com/GabrieleGroppo/pallino-cloud/internal/cloud"
+	"github.com/GabrieleGroppo/pallino/cloud/internal/auth"
+	"github.com/GabrieleGroppo/pallino/cloud/internal/cloud"
 )
 
 // accountRoutes: registration, login, sessions, a forgotten password and the caller's own account.

@@ -1,6 +1,14 @@
 # Changelog
 
+Pallino Web esce con il server, sotto la sua versione (`cloud-vX.Y.Z`): le righe nuove vanno sotto `[Unreleased]`, e
+`scripts/release.sh start cloud X.Y.Z` le mette sotto il numero della release.
+
 ## [Unreleased]
+
+## Prima della 0.28.0
+
+Fino al 26 dicembre 2026 il web non aveva versioni: queste novità sono uscite man mano, con le immagini che il server
+nominava per commit.
 
 ### Added
 

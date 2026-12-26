@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/GabrieleGroppo/pallino-cloud/internal/version"
+	"github.com/GabrieleGroppo/pallino/cloud/internal/version"
 )
 
 func TestRequestValidationAndAuthentication(t *testing.T) {

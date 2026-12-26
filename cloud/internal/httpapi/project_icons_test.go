@@ -10,9 +10,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/GabrieleGroppo/pallino-cloud/internal/httpapi"
-	"github.com/GabrieleGroppo/pallino-cloud/internal/postgres"
-	"github.com/GabrieleGroppo/pallino-cloud/migrations"
+	"github.com/GabrieleGroppo/pallino/cloud/internal/httpapi"
+	"github.com/GabrieleGroppo/pallino/cloud/internal/postgres"
+	"github.com/GabrieleGroppo/pallino/cloud/migrations"
 )
 
 // icon is an icon sent or expected: the key, or "" for none.

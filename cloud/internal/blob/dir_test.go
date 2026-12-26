@@ -15,7 +15,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/GabrieleGroppo/pallino-cloud/internal/cloud"
+	"github.com/GabrieleGroppo/pallino/cloud/internal/cloud"
 )
 
 // Phase 5: the directory of the images. These run on t.TempDir(), without PostgreSQL.

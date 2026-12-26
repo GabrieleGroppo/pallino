@@ -8,7 +8,7 @@ import (
 	"mime"
 	"net/http"
 
-	"github.com/GabrieleGroppo/pallino-cloud/internal/cloud"
+	"github.com/GabrieleGroppo/pallino/cloud/internal/cloud"
 )
 
 func decodeJSON(w http.ResponseWriter, r *http.Request, dst any) bool {

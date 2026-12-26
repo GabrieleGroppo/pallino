@@ -3,7 +3,7 @@ package httpapi
 import (
 	"time"
 
-	"github.com/GabrieleGroppo/pallino-cloud/internal/cloud"
+	"github.com/GabrieleGroppo/pallino/cloud/internal/cloud"
 )
 
 // DTOs of the versions of a note's text. The note itself travels in POST /v1/sync: noteDTO is in dto_sync.go.

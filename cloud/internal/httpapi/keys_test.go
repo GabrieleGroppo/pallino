@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/GabrieleGroppo/pallino-cloud/internal/httpapi"
+	"github.com/GabrieleGroppo/pallino/cloud/internal/httpapi"
 )
 
 // The contract of API keys (docs/API.md, "Chiavi API"), as a program that holds one reads it: these are the tests'

@@ -6,7 +6,7 @@ import (
 	"errors"
 	"sort"
 
-	"github.com/GabrieleGroppo/pallino-cloud/internal/cloud"
+	"github.com/GabrieleGroppo/pallino/cloud/internal/cloud"
 	"github.com/jackc/pgx/v5/pgconn"
 )
 

@@ -9,9 +9,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/GabrieleGroppo/pallino-cloud/internal/httpapi"
-	"github.com/GabrieleGroppo/pallino-cloud/internal/mail"
-	"github.com/GabrieleGroppo/pallino-cloud/internal/recovery"
+	"github.com/GabrieleGroppo/pallino/cloud/internal/httpapi"
+	"github.com/GabrieleGroppo/pallino/cloud/internal/mail"
+	"github.com/GabrieleGroppo/pallino/cloud/internal/recovery"
 )
 
 // outbox is the mail server of the tests: what was sent, as it is sent.

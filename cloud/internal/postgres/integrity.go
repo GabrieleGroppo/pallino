@@ -6,7 +6,7 @@ import (
 	"sort"
 	"time"
 
-	"github.com/GabrieleGroppo/pallino-cloud/internal/cloud"
+	"github.com/GabrieleGroppo/pallino/cloud/internal/cloud"
 )
 
 // The server keeps links whole (docs/API.md, "Integrità").

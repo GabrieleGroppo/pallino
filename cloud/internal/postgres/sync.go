@@ -5,7 +5,7 @@ import (
 	"database/sql"
 	"time"
 
-	"github.com/GabrieleGroppo/pallino-cloud/internal/cloud"
+	"github.com/GabrieleGroppo/pallino/cloud/internal/cloud"
 )
 
 // Sync is one POST /v1/sync (httpapi.ContentStore): a write through s.write that applies what the client changed
