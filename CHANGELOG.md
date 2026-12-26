@@ -19,6 +19,16 @@ Tests, docs, refactors and CI get no line.
 
 ## [Unreleased]
 
+### Added
+
+- Whoever forgot their password gets an email with a link to choose a new one: `POST /v1/auth/password/forgot` asks for
+  it, `POST /v1/auth/password/reset` uses it. The link works once and for an hour, ends every session of the account, and
+  opens `/reset` of the web app. The answer never says whether an account exists. `password_reset` in the capabilities
+  says that the server can do it.
+- The server sends email through any SMTP server: `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`,
+  `SMTP_SECURITY` and `MAIL_FROM`, all optional. Without `SMTP_HOST` it sends none, as before. `docs/DEPLOY.md`, «Email»,
+  has the values for Resend and Cloudflare.
+
 ## [0.26.0] - 2026-12-25
 
 ### Added

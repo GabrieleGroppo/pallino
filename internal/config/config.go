@@ -5,6 +5,9 @@ import (
 	"net"
 	"net/url"
 	"os"
+	"strconv"
+
+	"github.com/GabrieleGroppo/pallino-cloud/internal/mail"
 )
 
 type Config struct {
@@ -22,6 +25,10 @@ type Config struct {
 	BlobDir string
 	// WebDir (WEB_DIR) is pallino-web's build, served at the server's origin next to the API. Empty: no web app.
 	WebDir string
+	// Mail is the SMTP server the messages go through (SMTP_HOST, SMTP_PORT, SMTP_USERNAME, SMTP_PASSWORD,
+	// SMTP_SECURITY) and their sender (MAIL_FROM). Without a host the server sends none, and a forgotten password
+	// can't be recovered.
+	Mail mail.Config
 }
 
 func Load() (Config, error) {
@@ -54,5 +61,39 @@ func Load() (Config, error) {
 	default:
 		return c, errors.New("REGISTRATION_MODE must be open or disabled")
 	}
-	return c, nil
+	var err error
+	c.Mail, err = loadMail()
+	return c, err
+}
+
+// loadMail: port 587 and STARTTLS unless said otherwise; 465 and 2465 are the ports of TLS from the first byte.
+func loadMail() (mail.Config, error) {
+	m := mail.Config{Host: os.Getenv("SMTP_HOST"), Port: os.Getenv("SMTP_PORT"), Username: os.Getenv("SMTP_USERNAME"), Password: os.Getenv("SMTP_PASSWORD"),
+		Security: mail.Security(os.Getenv("SMTP_SECURITY")), From: os.Getenv("MAIL_FROM")}
+	if m.Host == "" {
+		return mail.Config{}, nil
+	}
+	if m.From == "" {
+		return m, errors.New("MAIL_FROM is required with SMTP_HOST")
+	}
+	if m.Port == "" {
+		m.Port = "587"
+	}
+	if n, err := strconv.ParseUint(m.Port, 10, 16); err != nil || n == 0 {
+		return m, errors.New("SMTP_PORT must be a port number")
+	}
+	if (m.Username == "") != (m.Password == "") {
+		return m, errors.New("SMTP_USERNAME and SMTP_PASSWORD go together")
+	}
+	switch m.Security {
+	case "":
+		m.Security = mail.StartTLS
+		if m.Port == "465" || m.Port == "2465" {
+			m.Security = mail.TLS
+		}
+	case mail.StartTLS, mail.TLS, mail.Off:
+	default:
+		return m, errors.New("SMTP_SECURITY must be starttls, tls or off")
+	}
+	return m, nil
 }

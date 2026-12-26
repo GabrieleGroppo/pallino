@@ -14,8 +14,10 @@ import (
 	"github.com/GabrieleGroppo/pallino-cloud/internal/blob"
 	"github.com/GabrieleGroppo/pallino-cloud/internal/config"
 	"github.com/GabrieleGroppo/pallino-cloud/internal/httpapi"
+	"github.com/GabrieleGroppo/pallino-cloud/internal/mail"
 	"github.com/GabrieleGroppo/pallino-cloud/internal/postgres"
 	"github.com/GabrieleGroppo/pallino-cloud/internal/push"
+	"github.com/GabrieleGroppo/pallino-cloud/internal/recovery"
 	"github.com/GabrieleGroppo/pallino-cloud/internal/version"
 	"github.com/GabrieleGroppo/pallino-cloud/internal/webapp"
 )
@@ -57,6 +59,20 @@ func run(logger *slog.Logger) error {
 		defer func() { stop(); <-done }()
 	}
 	options := httpapi.Options{RegistrationDisabled: cfg.RegistrationDisabled, PushProjectID: pushProject, PublicURL: cfg.PublicURL}
+	if cfg.Mail.Host != "" {
+		mailer, err := mail.NewSMTP(cfg.Mail)
+		if err != nil {
+			return err
+		}
+		links := recovery.New(store, mailer, cfg.PublicURL, logger)
+		options.PasswordLinks = links
+		done := make(chan struct{})
+		go func() { defer close(done); links.Run(ctx) }()
+		defer func() { stop(); <-done }()
+		if cfg.WebDir == "" {
+			logger.Warn("links for a new password open the web app: without WEB_DIR, PUBLIC_URL/reset has to be served by something else")
+		}
+	}
 	var files *blob.Dir
 	if cfg.BlobDir != "" {
 		if files, err = blob.NewDir(cfg.BlobDir); err != nil {

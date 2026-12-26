@@ -189,7 +189,7 @@ func (s *Store) PruneSessions(ctx context.Context) error {
 	// Consumed refresh tokens older than the renewal window no longer prove
 	// replay; reusing one then fails as unknown without revoking the session.
 	// Sync tombstones are retained until a reset protocol is introduced.
-	for _, query := range []string{`DELETE FROM user_sessions WHERE expires_at<=now()`, `DELETE FROM auth_sessions WHERE refresh_expires_at<=now()`, `DELETE FROM refresh_tokens WHERE consumed AND created_at<now()-interval '90 days'`} {
+	for _, query := range []string{`DELETE FROM user_sessions WHERE expires_at<=now()`, `DELETE FROM auth_sessions WHERE refresh_expires_at<=now()`, `DELETE FROM refresh_tokens WHERE consumed AND created_at<now()-interval '90 days'`, `DELETE FROM password_resets WHERE expires_at<=now()`} {
 		if _, err = tx.ExecContext(ctx, query); err != nil {
 			return err
 		}

@@ -9,7 +9,7 @@ import (
 	"github.com/GabrieleGroppo/pallino-cloud/internal/cloud"
 )
 
-// accountRoutes: registration, login, sessions and the caller's own account.
+// accountRoutes: registration, login, sessions, a forgotten password and the caller's own account.
 func (a *API) accountRoutes(mux *http.ServeMux) {
 	mux.Handle("POST /v1/auth/register", a.expensive(http.HandlerFunc(a.register)))
 	mux.Handle("POST /v1/auth/login", a.expensive(http.HandlerFunc(a.login)))
@@ -26,6 +26,8 @@ func (a *API) accountRoutes(mux *http.ServeMux) {
 		a.logout(w, r, auth.Account{})
 	})
 	mux.HandleFunc("POST /v1/auth/refresh", a.limited(a.publicLimiter, true, a.refresh))
+	mux.HandleFunc("POST /v1/auth/password/forgot", a.limited(a.publicLimiter, true, a.forgotPassword))
+	mux.Handle("POST /v1/auth/password/reset", a.expensive(http.HandlerFunc(a.resetPassword)))
 	mux.Handle("GET /v1/users/me", a.authenticated(a.me))
 	mux.Handle("PATCH /v1/users/me", a.authenticated(a.updateProfile))
 	mux.Handle("POST /v1/users/me/password", a.expensive(a.authenticated(a.changePassword)))
@@ -183,6 +185,55 @@ func (a *API) changePassword(w http.ResponseWriter, r *http.Request, account aut
 	}
 	if err != nil {
 		a.internalError(w, "change_password")
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// forgotPassword asks for a link to a new password, sent to the account's address. The answer is the same whether the
+// account exists or not, and it does not wait to know.
+func (a *API) forgotPassword(w http.ResponseWriter, r *http.Request) {
+	if a.options.PasswordLinks == nil {
+		cloudError(w, cloud.ErrDisabled)
+		return
+	}
+	var input forgotPasswordRequest
+	if !decodeJSON(w, r, &input) {
+		return
+	}
+	login := strings.ToLower(strings.TrimSpace(input.Email + input.Username))
+	if (input.Email != "" && input.Username != "") || login == "" || len(login) > 254 || strings.ContainsRune(login, 0) {
+		cloudError(w, cloud.ErrInvalid)
+		return
+	}
+	if !a.options.PasswordLinks.Ask(login) {
+		rateLimited(w)
+		return
+	}
+	w.WriteHeader(http.StatusAccepted)
+}
+
+// resetPassword changes the password with the secret of a link. A password that is refused does not use the link up.
+func (a *API) resetPassword(w http.ResponseWriter, r *http.Request) {
+	var input resetPasswordRequest
+	if !decodeJSON(w, r, &input) {
+		return
+	}
+	if !secretValid(input.Token) {
+		cloudError(w, cloud.ErrInvalid)
+		return
+	}
+	if err := auth.ValidatePassword(input.New); err != nil {
+		writeError(w, 400, "invalid_input", err.Error())
+		return
+	}
+	err := a.store.ResetPassword(r.Context(), auth.TokenHash(input.Token), auth.HashPassword(input.New))
+	if errors.Is(err, cloud.ErrGone) {
+		cloudError(w, err)
+		return
+	}
+	if err != nil {
+		a.internalError(w, "reset_password")
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)

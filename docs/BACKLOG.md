@@ -30,10 +30,9 @@ confine HTTP. Il lato app è nel `docs/BACKLOG.md` di pallino.
    - Può procedere in parallelo ai punti 2-3; serve per provare il sync fra telefoni veri (oggi solo l'emulatore
      raggiunge il server di sviluppo).
 5. **Email.**
-   - Integrazione del mail server, verifica dell'indirizzo, cambio email verificato.
-   - Reset della password con token casuali conservati come digest, monouso e a scadenza.
-   - Risposte uniformi per evitare l'enumerazione degli account.
-   - Prima del deploy pubblico.
+   - Il server manda email via SMTP (`SMTP_HOST`) e chi ha dimenticato la password la recupera con un link (API.md,
+     «Password dimenticata»; DEPLOY.md, «Email»): implementato e provato.
+   - Restano la verifica dell'indirizzo alla registrazione e il cambio email verificato. Prima del deploy pubblico.
 6. **Protezione accessi distribuita.** Prima di esporre più repliche configurare limiti all'edge e proxy fidati. Il
    limite attuale è per processo e IP remoto. Prima del deploy pubblico.
 7. **Persone e ordine degli space** nel record dello space (`/v1/spaces/sync`); **luoghi** come lista per account.
@@ -54,8 +53,9 @@ confine HTTP. Il lato app è nel `docs/BACKLOG.md` di pallino.
 
 ## Account
 
-10. **Recupero dell'account** (dopo l'email).
-11. **Passkey / WebAuthn.**
+10. **Recupero dell'account.** Con l'email c'è (punto 5). Resta il caso di chi non ha più accesso alla casella.
+11. **Passkey / WebAuthn.** Il prossimo passo sugli accessi (deciso il 26 dicembre 2026), accanto alla password, che resta con
+    il suo recupero. L'accesso con Google è stato valutato e scartato.
     - Registrazione della passkey dopo un'autenticazione recente; accesso con user verification obbligatoria.
     - Challenge persistenti, a scadenza e monouso; credenziali pubbliche, revoca, gestione di più dispositivi.
     - Valutare e approvare la libreria al momento dell'implementazione.
