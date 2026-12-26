@@ -194,13 +194,33 @@ default, `tls` quello di 465 e 2465.
 Il proxy o il tunnel di Cloudflare davanti al server non c'entra: riguarda le richieste che arrivano, mentre la mail esce
 dalla macchina verso la porta del servizio, che il firewall deve lasciar passare.
 
-Le variabili nuove valgono dal deploy successivo, quando doco-cd rilegge il file. Per provare: «Forgot password?» nell'app
-con il proprio account. Se non arriva niente, il log dell'API dice a che passo il server SMTP ha rifiutato
-(`password reset not sent`), senza indirizzi né link; se il log tace, il messaggio è stato accettato, e la risposta sta nel
-pannello del servizio o nello spam.
+Dopo aver scritto le variabili riavvia doco-cd («Cambiare `pallino.env`»): il deploy che segue le porta al server, e
+`/v1/capabilities` risponde `"password_reset":true`. Per provare: «Forgot password?» nell'app con il proprio account. Se
+non arriva niente, il log dell'API dice a che passo il server SMTP ha rifiutato (`password reset not sent`), senza
+indirizzi né link; se il log tace, il messaggio è stato accettato, e la risposta sta nel pannello del servizio o nello
+spam.
 
 Il link apre `/reset` dell'app web: `x-web-image` deve nominare un'immagine che ha quella pagina («App web»), o si apre
 l'app senza poter scegliere la password. **Le due cose vanno nella stessa release.**
+
+## Cambiare `pallino.env`
+
+I valori arrivano al server solo con un deploy, e doco-cd può non vedere il file nuovo. Lo ha montato da solo, non con la
+sua cartella: un editor che lo sostituisce invece di riscriverlo lascia nel container quello di prima, senza errori. È
+successo con la 0.27.0, partita senza le variabili `SMTP_…`. Quindi, dopo ogni modifica:
+
+```bash
+C=$(sudo docker compose -p doco-cd ps -q | head -1)
+sudo docker restart "$C"
+```
+
+Il riavvio non tocca il server. Quella volta doco-cd ha poi rifatto il deploy da sé, in pochi minuti e senza un commit
+nuovo. Per sapere se il container vede il file della macchina, senza mostrare i valori (le due impronte devono essere uguali):
+
+```bash
+P=$(sudo docker inspect -f '{{.State.Pid}}' "$C")
+sudo sha256sum /etc/pallino/pallino.env /proc/$P/root/etc/pallino/pallino.env
+```
 
 ## Seguire un deploy
 
