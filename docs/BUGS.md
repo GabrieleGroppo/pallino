@@ -6,6 +6,46 @@ Build `0.14-beta` (build 18) debug, commit `d63a601`, emulatore AVD `Pixel_10`, 
 Il giro si è fermato a circa due terzi: quello che manca è in fondo. Ogni voce è stata riprodotta sul dispositivo,
 tranne quelle segnate *dal codice*, che vengono solo dalla lettura dei sorgenti.
 
+## Interfaccia a cartelle (dal 2026-12-21)
+
+Quello che resta aperto dopo il passaggio al percorso (`~ / tasks / University`) su `feature/filesystem-ui`. Build
+`0.29.0` debug, commit `ade46ba`, emulatore AVD `Pixel_10a`, tema chiaro e scuro, tre spazi di esempio. C2 (l'etichetta di Back
+nel Pomodoro) e C3 (questi documenti e le immagini del README) sono a posto dalla 0.30.0.
+
+**Da decidere**
+
+- **C1. Task doppie in Home.** Con *Focus* e *Overdue* accesi la stessa task compare in entrambe le sezioni ("Submit
+  Machine Learning assignment"). *Overdue* esclude solo quelle di oggi (`HomeViewModel.state`). Direzione: togliere da
+  *Overdue* quelle che Focus mostra già.
+- **C11. Due conti diversi in Home.** Pallino dice "11 tasks overdue", la lista *Overdue* 14: Focus lascia fuori le task
+  assegnate ad altri e quelle con sotto-task aperte (`FocusViewModel.uiState`), Home le conta tutte. Da decidere insieme
+  a C1 quale regola vale per entrambe.
+- **C4. Il percorso non sembra toccabile.** Si cambia cartella toccandolo o tirando giù la pagina, ma tolta la matita
+  niente lo dice, tranne "Go to folder…" in Home.
+- **C5. È lontano dal pollice.** Attenuato: tirando giù da qualsiasi punto della pagina il percorso si apre in basso.
+  Provato anche fisso in basso al posto della barra: scartato per ora, perché la parte alta della pagina restava senza
+  testata.
+- **C6. `~` e `>` sono da terminale.** Chiari per chi lo usa, da verificare con chi non lo usa.
+- **C7. "Inbox" e "Loose".** In Tasks "Inbox" è il gruppo delle task senza data (`TasksScreen.kt:291`), mentre "Loose" è
+  la cartella di ciò che non ha un progetto. Due nomi vicini per cose diverse.
+
+**Da allineare con il web**
+
+- **C8. Pin delle note.** Tolti dall'app, ma il campo `pinned` resta nel database, nei backup e nel sync, perché il web
+  lo usa ancora. Va tolto insieme: app, web e protocollo.
+- **C9. Titolo di una nota.** Sul web segue il primo `# H1`, qui la prima riga (`NoteTitle.kt`).
+
+**Da provare**
+
+- Testo ingrandito, tablet e schermi larghi, TalkBack, molti spazi e progetti, nomi molto lunghi.
+- L'aggiornamento dalla 0.29.0 è provato con dati di esempio (liste, bookmark, note fissate, Fireworks, barra e filtri
+  personalizzati): testi e tabelle identici, database 16 → 17. Mancano un telefono vero e un account Pallino Cloud.
+
+**Strumenti**
+
+- **C10. AVD sbagliato nelle istruzioni.** `AGENTS.md` e `.claude/skills/test-devices/SKILL.md` indicano `Pixel_10`, ma
+  l'AVD su questo PC si chiama `Pixel_10a`.
+
 ## Bloccante
 
 ### B1. Un orario impossibile rende l'app inapribile
@@ -32,6 +72,10 @@ backup automatici non sono raggiungibili perché stanno dentro l'app.
 
 ## Dati salvati male senza avviso
 
+Con il parser condiviso di Add i casi D1–D14 qui sotto sono coperti dal
+[contratto comune](../core/contracts/add.json) e dai test di Add. La tabella riporta i risultati storici
+della build indicata in apertura. Il controllo automatico confronta i dati letti dal parser.
+
 | # | Scritto su Add | Risultato |
 |---|---|---|
 | D1 | `Pay 31/02`, `Pay 32/13` | data **oggi**: quella scritta viene persa |
@@ -52,7 +96,7 @@ backup automatici non sono raggiungibili perché stanno dentro l'app.
 D8–D10 sono della stessa famiglia di "in the morning", già tra i non risolti in `docs/BETA.md`.
 
 **Non riconosciuti**, restano nel titolo: `Dec 25`, `25 dicembre`, `on the 15th`, `Meet at 5` (mentre `alle 5`
-funziona). Vanno decisi: il README non li promette.
+funziona). Vanno decisi: FEATURES.md non li promette.
 
 ## Ricerca
 
@@ -67,7 +111,7 @@ funziona). Vanno decisi: il README non li promette.
 ## Interfaccia
 
 - **U1. Nuovo progetto sotto la tastiera.** Nelle impostazioni dello spazio il campo resta a metà sotto la tastiera, e
-  l'avviso di nome già usato non si vede mentre si scrive, come dice il README: arriva solo con Invio.
+  l'avviso di nome già usato non si vede mentre si scrive, come dice FEATURES.md: arriva solo con Invio.
 - **U2. Conteggio delle note.** Il Profilo dice 3 note dove Notes ne mostra 2, e poi 4 contro 3. Quasi certamente conta
   anche i template.
 - **U3. Durata `Other…`.** Scrivendo 00:00 e premendo *Set* la task ottiene 45 min.

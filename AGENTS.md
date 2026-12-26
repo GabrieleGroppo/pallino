@@ -1,7 +1,5 @@
 # Working preferences
 
-- Use the user's configured Git identity for every commit. Check `git config user.name` and
-  `git config user.email` before committing; never use a ChatGPT/Codex identity or add AI co-authors.
 - For changes to app behaviour or UI, also test the relevant flow on an Android emulator whenever
   one is available. Read `.claude/skills/test-devices/SKILL.md` for the project's device workflow.
   Use only one emulator per change: the user's preferred Pixel 10 (AVD `Pixel_10`). Do not repeat routine checks on
@@ -12,14 +10,31 @@
   Report which device/build was tested and any test data left behind; if device testing is blocked,
   explain what prevented it rather than claiming it passed.
 
+# One repository
+
+- `android/` is Pallino for Android (the Gradle modules `:app` and `:benchmark`), `web/` is Pallino Web (Svelte), `core/`
+  is the Kotlin both are built with: the web gets it compiled to JavaScript (`npm run core`, run by itself by the other
+  commands). `cloud/` is Pallino Cloud, the server (Go), and `site/` is pallino.me (static files). `docs/` is about the
+  app and the whole project; `cloud/docs` and `web/docs` are about their folder.
+- Keep the root tidy: what belongs to one part goes in its folder. In the root there are only the documents about the
+  whole project and what tools look for there: Gradle, which builds `android/` and `core/`, and `.doco-cd.yml`.
+- A rule both apps need goes in `core/`, once, with its cases in `core/contracts`. A change there is checked on both
+  sides before it merges: `scripts/check.sh` and, in `web/`, `npm run check`, `npm test`, `npm run build` and
+  `npm run check:size`. A new Room schema is copied in `web/schema/room` too.
+- The server's rules for writing code, tests and docs are in `cloud/docs/IMPLEMENTING.md` ("Regole di lavoro"); which file
+  does what is in `cloud/docs/architecture.md`. A change to the sync or to a route is tried with the web app too: CI does it
+  (`web.yml`, job `sync`), and `web/README.md` says how to do it here.
+
 # Branches and versions
 
 - Pallino follows GitFlow, not trunk-based development: `main` holds releases only, `dev` integrates, and every change
-  goes on `feature/*` from `dev` with its lines in `CHANGELOG.md` under `[Unreleased]`; releases and hotfixes go
-  through `scripts/release.sh`. Before starting a change, creating or merging a branch, or preparing a release or
+  goes on `feature/*` from `dev` with its lines under `[Unreleased]` in the CHANGELOG of each part it changes
+  (`android/`, `cloud/`, `web/`); releases and hotfixes go through `scripts/release.sh`. Before starting a change, creating or merging a branch, or preparing a release or
   hotfix, read `.claude/skills/gitflow/SKILL.md`.
-- Versions follow Semantic Versioning. Before choosing, bumping or tagging a version, or when a change touches the
-  database, a file format, the sync protocol or the Add syntax, read `.claude/skills/semver/SKILL.md`.
+- Versions follow Semantic Versioning. The app has its own (`vX.Y.Z`); the server and the web share one
+  (`cloud-vX.Y.Z`). Before choosing, bumping or tagging a version, or when a change touches a database or a migration, a
+  file format, a route or its JSON, the sync protocol or the capabilities, the Add syntax, an environment variable or a
+  command, read `.claude/skills/semver/SKILL.md`.
 
 # Architecture and data compatibility
 

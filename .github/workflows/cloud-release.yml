@@ -1,0 +1,92 @@
+name: Cloud release
+
+# A new version of Pallino Cloud and of the web app it serves, called by ci.yml on main once both, and the two of them
+# together, have passed. It publishes the images that were tested, not a new build of them:
+#   ghcr.io/<owner>/pallino/cloud:X.Y.Z   the server
+#   ghcr.io/<owner>/pallino/web:X.Y.Z     the web app, which cloud/deploy/compose.yaml puts in front of the server
+# (and :latest), then a GitHub Release "cloud-vX.Y.Z" with that version's section of cloud/CHANGELOG.md. The app's
+# releases stay the "latest" ones. A version is never deleted or published twice: its tag, Release and images stay.
+# The host deploys them on its own: doco-cd looks at main, and waits for the images to be there (cloud/docs/DEPLOY.md).
+on:
+  workflow_call:
+    inputs:
+      build:
+        type: string
+        required: true
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write # the Release
+      packages: write # the images
+    env:
+      GH_TOKEN: ${{ github.token }}
+      BUILD: ${{ inputs.build }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Version
+        id: version
+        run: |
+          version=$(sed -n 's/^const Number = "\(.*\)"$/\1/p' cloud/internal/version/version.go)
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_ENV"
+          if gh release view "cloud-v$version" >/dev/null 2>&1; then
+            echo "::notice::cloud-v$version is out already: its images stay as they are"
+            echo "out=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/download-artifact@v8
+        if: steps.version.outputs.out != 'true'
+        with:
+          pattern: image-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/images
+      # what the host is about to do, with the images it is about to do it with
+      - name: Start the host's stack on the two images
+        if: steps.version.outputs.out != 'true'
+        working-directory: cloud
+        env:
+          DATABASE_URL: postgres://pallino:pallino-ci@db:5432/pallino?sslmode=disable
+        run: |
+          for part in cloud web; do
+            gunzip -c "$RUNNER_TEMP/images/pallino-$part.tar.gz" | docker load
+            docker tag "pallino-$part" "$IMAGE/$part:$VERSION"
+            docker tag "pallino-$part" "$IMAGE/$part:latest"
+          done
+          stack=(docker compose -f deploy/compose.yaml -f ../.github/release-db.compose.yaml --env-file .env.example)
+          trap '"${stack[@]}" logs --no-color; "${stack[@]}" down --volumes' EXIT
+          "${stack[@]}" up -d --pull missing --wait --wait-timeout 120
+          curl --fail --silent --show-error http://localhost:8080/health/ready
+          page=$(curl --fail --silent --show-error http://localhost:8080/tasks)
+          grep -q '/_app/' <<<"$page"
+      - name: Publish the images
+        if: steps.version.outputs.out != 'true'
+        run: |
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          for part in cloud web; do
+            docker push "$IMAGE/$part:$VERSION"
+            docker push "$IMAGE/$part:latest"
+          done
+      - name: Publish the release
+        if: steps.version.outputs.out != 'true'
+        run: |
+          # the version's section of cloud/CHANGELOG.md, up to the next heading, and the web's if it has one
+          section() { awk -v h="## [$VERSION]" 'index($0, h) == 1 { on = 1; next } on && /^## / { exit } on' "$1" | sed '/./,$!d'; }
+          changes=$(section cloud/CHANGELOG.md)
+          web=$(section web/CHANGELOG.md)
+          {
+            echo "Pallino Cloud $VERSION, build $BUILD (${GITHUB_SHA::7}), with the Pallino Web it serves."
+            echo
+            echo "Images: \`$IMAGE/cloud:$VERSION\` and \`$IMAGE/web:$VERSION\`. Run \`migrate\` before the new API: an update keeps the data and needs no change to \`.env\` unless the notes below say so."
+            echo
+            if [ -n "$changes" ]; then echo "$changes"; fi
+            if [ -n "$web" ]; then echo; echo "# Pallino Web"; echo; echo "$web"; fi
+          } > notes.md
+          gh release create "cloud-v$VERSION" \
+            --target "$GITHUB_SHA" \
+            --title "Pallino Cloud $VERSION" \
+            --notes-file notes.md \
+            --latest=false

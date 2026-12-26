@@ -1,7 +1,7 @@
 # Repositories, adapters and use cases
 
 Every domain has its interface in `data/<domain>` and one implementation on Room in `data/<domain>/local`, made
-once in `AppContainer`. ViewModel tests use the in-memory fakes in `app/src/test/.../data/Fakes.kt`. What isn't the
+once in `AppContainer`. ViewModel tests use the in-memory fakes in `android/app/src/test/.../data/Fakes.kt`. What isn't the
 user's data can sit in a file instead (`FileCaptureDraftRepository`, Add's draft), behind the same kind of interface.
 
 ## The interface
@@ -76,12 +76,16 @@ performs several writes in a row to keep relations consistent.
 `logic/<domain>/<Verb><Noun>.kt`, when logic combines several repositories or is shared by several ViewModels:
 
 ```kotlin
-class ObserveSearchData(
-    private val tasks: TaskRepository, private val notes: NoteRepository,
-    private val spaces: SpaceRepository, private val settings: SettingsRepository,
+class ObserveOthersTasks(
+    private val spaces: SpaceRepository,
+    private val sharing: SharingRepository?,
+    private val settings: SettingsRepository,
 ) {
-    operator fun invoke(): Flow<SearchData> =
-        combine(tasks.observeTasks(), notes.observeNotes(), spaces.observeSpaces(), settings.observeSearch(), ::SearchData)
+    operator fun invoke(): Flow<OthersTasks> =
+        combine(memberOf(), settings.observeSettings().map { it.othersTasks }.distinctUntilChanged(), ::OthersTasks)
+
+    // the spaces shared with them, not theirs
+    private fun memberOf(): Flow<Set<SpaceId>> { /* … */ }
 }
 ```
 
@@ -104,7 +108,7 @@ class RoomNoteRepositoryTest : NoteRepositoryContract() {
 }
 ```
 
-  The fake used by ViewModel tests (`FakeNoteRepository`, in `app/src/test/…/data/Fakes.kt`) should run the same
+  The fake used by ViewModel tests (`FakeNoteRepository`, in `android/app/src/test/…/data/Fakes.kt`) should run the same
   contract, so ViewModel tests rely on true behaviour.
 - **Persistence**: what survives a new database on the same file, as `data/RoomRepositoriesTest.kt` does.
 - **Atomicity**: a cross-domain operation leaves every relation consistent (no task in a deleted space, no link

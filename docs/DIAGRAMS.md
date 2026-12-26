@@ -1,5 +1,8 @@
 # Diagrammi: il contratto tra Android e la versione web
 
+> **Dalla 0.31 Android non disegna più i diagrammi**: sono blocchi di codice, con il testo com'è scritto. Il documento resta
+> per il web, che li disegna. I test e i file citati di Android non ci sono più.
+
 Richiesti il 2026-11-25. Una nota con un diagramma deve dire la stessa cosa su Android e sul web: il motore è lo stesso,
 [Mermaid](https://mermaid.js.org) (MIT), su Android dentro una WebView nascosta, sul web nella pagina. Questo documento
 è il contratto; la parte Android è provata dai test, quella web va scritta con la versione Svelte.
@@ -17,7 +20,7 @@ GitHub, GitLab e Obsidian. Le regole sono quelle dei blocchi di codice (`logic/n
 
 ## 2. Il motore
 
-`app/src/main/assets/diagrams/`: `mermaid.min.js` di **Mermaid 11.17.2** com'è pubblicato su npm (SHA-256
+`android/app/src/main/assets/diagrams/`: `mermaid.min.js` di **Mermaid 11.17.2** com'è pubblicato su npm (SHA-256
 `581ed7d74bd9048d0e3a91363927d72ef22942d7722546b27f7cc29e35390eb8`), la sua licenza e `render.html`, la pagina che lo usa.
 
 La 12.x c'era già (12.3.0, 3 novembre): pesa 5,5 MB invece di 3,6 (1,6 MB compressi nell'APK invece di 1,0) e porta
@@ -25,7 +28,7 @@ dentro elkjs, sotto EPL-2.0, mentre le dipendenze della 11 sono tutte MIT, ISC, 
 (DOMPurify). Pallino deve poter uscire closed source: per passare alla 12 serve decidere sulla EPL.
 
 Per aggiornarlo: sostituire il file, cambiare `WebViewDiagramRenderer.ENGINE` (le immagini nella cache si ridisegnano),
-lo SHA-256 qui sopra e la versione nel README, e rifare le prove del punto 6.
+lo SHA-256 qui sopra e la versione in FEATURES.md, e rifare le prove del punto 6.
 
 ## 3. Come si disegna (Android)
 

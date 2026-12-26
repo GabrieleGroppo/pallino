@@ -1,0 +1,25 @@
+info:
+  name: Logout
+  type: http
+  seq: 10
+http:
+  method: POST
+  url: '{{base_url}}/v1/auth/logout'
+  auth:
+    type: bearer
+    token: '{{access_token}}'
+runtime:
+  scripts:
+  - type: tests
+    code: |-
+      test("HTTP 204", function () {
+        expect(res.getStatus()).to.equal(204);
+      });
+settings:
+  encodeUrl: true
+  timeout: 15000
+  followRedirects: false
+  maxRedirects: 0
+  forwardAuthorizationHeader: false
+docs: |-
+  Revoca la sessione corrente. Mantiene il token solo in memoria fino al controllo successivo, che deve restituire 401.

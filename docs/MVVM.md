@@ -185,7 +185,7 @@ sui repository; lo schema e i test di contratto restano gli stessi.
   riscrivere le task al cambio di giorno. Le etichette delle date sono in `logic/Dates.kt`.
 - ID opachi tipizzati (`TaskId`, `SpaceId`, `NoteId`, `ProjectId`, `PlaceId`): space e task non si indicano più per
   posizione. Le notifiche portano l'ID come testo; il numero per Android viene da `TaskId.notificationKey`.
-- Database Room `pallino-room.db` (schema in `app/schemas`), scritto da `AppStore` tramite `RoomPersistence`
+- Database Room `pallino-room.db` (schema in `android/app/schemas`), scritto da `AppStore` tramite `RoomPersistence`
   (solo le righe cambiate). `LegacyImporter` sposta una volta il vecchio `pallino.db` (copia, ID, verifica,
   file conservato come `pallino-legacy.db`). Backup in versione 5 con ID; le versioni 1–4 restano leggibili.
 - Versione 2 dello schema (`AutoMigration` 1→2, provata con `MigrationTestHelper` sugli schemi esportati, che i test
@@ -334,7 +334,7 @@ sincronizzati"); il backend corrispondente è sul branch `feature/space-sync` di
 2. Contratti dei repository come test astratti eseguiti da Room e dai fake.
 3. Chiavi esterne (migrazione alla versione 2) e verifica delle regole di backup Android sul dispositivo.
 4. Altre funzioni AI (Focus, prompt degli spazi) come nuovi `AiStep`; misurare la qualità di Gemini 3.5 Flash-Lite
-   sul corpus di `LOCAL_AI.md` con una chiave reale.
+   sul corpus di `AI.md` con una chiave reale.
 5. Spostare in pacchetti di dominio i file UI ancora piatti (`ui/TaskEditor.kt`, `ui/NoteViews.kt`, …) quando si
    toccano; `continueLists` (`logic/NoteLanguage.kt`) verso la UI dell'editor.
 
@@ -468,6 +468,11 @@ Riferimenti: [data layer](https://developer.android.com/topic/architecture/data-
 
 ## Estrazione di task con AI locale (2 novembre 2026)
 
+**Tolta nella 0.32** (25 dicembre 2026; i motivi in [AI.md](AI.md)). Non ci sono più `LocalModel`, `FileLocalModelRepository`,
+`LiteRtAiProvider` e la versione 1 di `TaskExtractionProtocol`, dove è rimasta solo quella che era `Full`. `AiMode` è `Off` o
+`Cloud`, e un `OnDevice` salvato si legge `Off`. `AiEngine.OnDevice` è solo per il testo delle foto. Restano validi i punti su
+`ExtractNoteTasks`, `Proposed` e l'attesa; il resto è la storia.
+
 - `data/ai/AiProvider` espone solo modelli applicativi ed esiti distinti (successo, modello assente,
   runtime indisponibile, input troppo lungo, risposta non valida, errore). SDK LiteRT-LM 0.19.0,
   prompt v1 e JSON grezzo restano in `data/ai/local`, collegati in `AppContainer`.
@@ -492,8 +497,8 @@ Riferimenti: [data layer](https://developer.android.com/topic/architecture/data-
   di XML sorgente). Animazione Android nativa, nessun ciclo di ricomposizione Compose o bitmap per
   fotogramma; stop all'uscita/pausa e rispetto delle animazioni disabilitate nel sistema.
 
-Verifica e limiti effettivi: suite completa, prove dispositivo e dati di test sono riportati in
-[LOCAL_AI.md](LOCAL_AI.md). L'emulatore non certifica prestazioni e qualità su hardware reale; Gemma
+Verifica e limiti effettivi: suite completa, prove dispositivo e dati di test sono riassunti in
+[AI.md](AI.md). L'emulatore non certifica prestazioni e qualità su hardware reale; Gemma
 è lasciato alla prova del proprietario, che ha chiesto di non procedere col suo download sul telefono.
 
 ## AI nel cloud con la chiave dell'utente (2 novembre 2026)
@@ -520,6 +525,16 @@ Verifica e limiti effettivi: suite completa, prove dispositivo e dati di test so
   `AiKeyDialog`; il foglio di estrazione ha i messaggi per chiave assente/rifiutata, quota e rete.
 - Nuova funzione AI: aggiungere il passo a `AiStep`, la funzione ad `AiProvider` (e alle due implementazioni e al
   router), le etichette in `ui/ai/AiSteps`; l'interruttore compare da sé.
+- Due servizi nel cloud (21 dicembre 2026): `CloudAi` (`Google`, `Mistral`), scelto in `AppSettings.cloudAi`; l'engine è
+  `AiEngine.Cloud(service)` e `RoutingAiProvider` ha un provider per servizio. `GeminiAiProvider` è diventato
+  `CloudAiProvider`, con protocolli, limiti e controlli comuni; ciò che cambia (indirizzi, formato, errori) sta in un
+  `CloudAiApi`: `GeminiApi` e `MistralApi` (`/v1/chat/completions`, `Authorization: Bearer`, `json_object`,
+  `reasoning_effort` `none`, foto come `image_url` in base64). `GoogleAiKeyRepository` è diventato
+  `CheckedAiKeyRepository`: una chiave per servizio, ognuna nel suo `KeystoreAiKeyVault`; quella di Google resta dov'era.
+  Il formato di Mistral e il significato degli stati HTTP sono nel core condiviso (`logic/ai/MistralChat`, `AiStatus`), gli
+  stessi di Pallino Web; `MistralApi` fa solo lo scambio.
+  Un servizio nuovo: una voce in `CloudAi`, il suo `CloudAiApi` in `PallinoApp`, nome, modello e logo in
+  `ui/ai/CloudAiUi`. I messaggi di errore non nominano il servizio; il dialogo della chiave sì.
 
 Verifica: 351 test, lint senza errori. Forma della richiesta verificata contro l'API reale con una chiave finta
 (la validazione del payload precede quella della chiave: campi ed enum accettati, chiave rifiutata). Pixel 10
@@ -576,7 +591,7 @@ chiave reale: le quattro proposte della nota "AI tes" (tag #franco e #salute) li
 - *Edit proposal* apre `TaskEditor` (lo stesso della pagina della task) in un `Dialog` a tutto schermo sopra il
   foglio, con il solo spazio della nota e senza progetti (il progetto è quello della nota, imposto da `addProposed`);
   il salvataggio passa da `NoteAction.ProposalEdited`, che il ViewModel accetta solo con stesso id, nota e spazio.
-  `NoteUiState.placeNames` porta i luoghi noti all'editor.
+  I luoghi noti non ci sono più (21 dicembre 2026): via `PlaceRepository` e `placeNames`; tabella `places` e backup restano.
 - La relazione task/sottotask passa sulla scheda (`ParentChoice`: *Make it a subtask* / *Subtask of …*, solo se c'è
   una scelta); tolto il vecchio `ProposalEditor` con i campi di testo per le date.
 
@@ -727,16 +742,27 @@ Verifica: 955 test (26 saltati senza `TEST_CLOUD_URL`), lint senza errori, build
 contro pallino-cloud `dev` (`defba79`) su PostgreSQL 16, con `BLOB_DIR` e `TEST_CLOUD_ROTATE_EPOCHS`. Non provato
 sull'emulatore: nessun emulatore in questa sessione.
 
+## Icone dei progetti sincronizzate (17 dicembre 2026)
+
+`CloudContentSyncRepository` invia la chiave dell'icona solo se il server annuncia `sync.project_icons`.
+`RoomContentSyncStore` registra il supporto in `meta` per l'account. Così `RoomPersistence.saveProjects` mette
+in coda anche un cambio di sola icona offline. `DataEditor.takeProject` applica la chiave ricevuta sia nelle
+pagine sia negli esiti, mantenendo quella locale quando il server non ne conosce una. Room resta alla versione 16.
+
+Verifica con `ProjectSyncTest`, `ContentSyncRepositoryTest` e `CloudServerSyncTest` contro Pallino Cloud 0.16.0
+su PostgreSQL 16. Su Pixel 10, API 37, il menu aperto ha ricevuto il cambio di icona. L'icona scelta sul telefono
+è arrivata al server, come la sua rimozione offline dopo il riavvio dell'app e il ritorno della rete.
+
 ## Identità Android Pallino (3 novembre 2026)
 
-L'applicationId è it.gabrielegroppo.pallino. Il codice Kotlin e il namespace restano com.gabriele.pallino.
+L'applicationId è it.gabrielegroppo.pallino. Il codice Kotlin e il namespace sono me.pallino.
 Gradle usa l'applicationId per selezionare il client Firebase e rifiuta configurazioni riferite soltanto ad altre
 app Android. Le build com.gabriele.taskapp e com.gabriele.pallino rimangono installazioni separate, con i propri
 dati: trasferimento esplicito tramite backup, senza cancellazione automatica delle installazioni precedenti.
 
 Verifica: 453 test Play passati, lint senza errori, APK Play e FOSS compilati. La build Play 0.14-beta (18) con il
 nuovo package si avvia sul Pixel_10a senza crash e riceve le push reali del progetto `pallino-dev`; esito in
-`docs/SYNC-VERIFICATION.md` di pallino-cloud.
+`cloud/docs/SYNC-VERIFICATION.md`.
 
 ## Benvenuto online o offline (4 novembre 2026)
 
@@ -867,3 +893,51 @@ Punto 9 di `docs/PERFORMANCE.md`: ciò che `RoomStore` carica per una modifica o
 - Verifica: emulatore Pixel_10a (l'AVD `Pixel_10` non c'è), build Play debug sopra i dati del punto 8: avvio da freddo,
   Notes, cestino, eliminazione e ripristino di una nota, task completata, tema cambiato e rimesso, nota pesante aperta,
   nessun crash.
+
+## Parser di Add condiviso (18 dicembre 2026)
+
+Il [modulo Kotlin Multiplatform](../core/README.md) contiene le regole di lettura e riscrittura del testo.
+Android passa l’ora locale, le preferenze e le funzioni di calendario tramite `logic/tasks/TaskParse` e
+`AddConversions`. I client risolvono persone e progetti e salvano il risultato.
+`TaskParseTest` verifica le regole su JVM e JS. `AddContractTest` legge gli stessi esempi della suite web.
+
+## Ricorrenze e abitudini condivise (18 dicembre 2026)
+
+`logic/recurrence` in `:core` calcola la prossima data, la serie e lo spostamento delle sottoattività.
+`data/Recurrence` traduce tra giorni locali e `java.time` mantenendo i modelli e i codec esistenti.
+`DataEditor` legge il giorno una sola volta, completa prima le figlie e salva l’intero gruppo insieme.
+`RecurrenceContractTest` usa gli stessi casi del web. `HabitsTest` verifica due riaperture di Room e Undo.
+
+Prova su AVD temporaneo `Pixel_10` con il profilo ufficiale Pixel 10, API 37 e Play debug 0.29.0 (35).
+Aggiunta offline di `Routine every day`, due completamenti e Undo del secondo. Dopo il riavvio
+la task compare una volta sola per domani. Controllati schermate e registro dei crash, nessun crash
+di Pallino. L’AVD temporaneo è stato eliminato insieme ai dati della prova.
+
+## Promemoria e scadenze condivisi (18 dicembre 2026)
+
+`logic/reminders/ReminderSchedule` in `:core` calcola gli orari locali, verifica il destinatario
+e distingue la scadenza con orario da quella che comprende tutto il giorno. `ReminderAlarms` ordina
+gli avvisi nel fuso corrente e conserva l’istante dell’ultimo controllo. Anche la rimozione dei
+promemoria trascorsi usa lo stesso fuso. I due allarmi di sistema condividono un solo controllo alla volta.
+
+Su AVD temporaneo `Pixel_10`, API 37 e Play debug 0.29.0 (35), una task offline delle 17:59 con
+scadenza alle 19 ha mantenuto i dati dopo arresto e riapertura dell’app. I promemoria assoluto e
+relativo delle 17:58 hanno prodotto una sola notifica visibile. Alle 17:59 l’avviso automatico
+l’ha sostituita. Verificati schermate, allarme successivo e registro dei crash. Nessun crash di
+Pallino. L’AVD e i dati di prova sono stati rimossi.
+
+## Confronto e anteprima di Tidy (19 dicembre 2026)
+
+`TidyTask` interroga il provider scelto sul telefono. Dopo la validazione della risposta,
+`logic/tidy/TidyReview` in `:core` confronta la lettura di Add con quella del provider.
+`TidyText` verifica l’anteprima ripassandola al parser con gli stessi luoghi, orari e calendario.
+Il client risolve gli ID di spazio e progetto, applica le modifiche alla task e gestisce Undo.
+`TidyContractTest` usa le stesse 20 risposte sintetiche del web e il validatore Android.
+
+Prova su AVD temporaneo `Pixel_10`, API 37. In una copia di Play debug 0.29.0 (35) il solo trasporto
+HTTP di Gemini forniva una risposta di prova. Da `Please check the project today #work ;30m`,
+Tidy ha prodotto `Check the project #work ;30m !!! by 15/1 19:00`. **As written** ha ripristinato
+il testo esatto. Un secondo Tidy ha riusato la risposta, con una sola richiesta di generazione
+simulata in totale. Dopo il salvataggio, la build Play debug normale installata sopra quella di
+prova ha riaperto offline la task con scadenza, priorità, tag, promemoria e testo di origine.
+Controllate le schermate e il registro dei crash, senza crash dell’app. L’AVD e i dati sono stati rimossi.

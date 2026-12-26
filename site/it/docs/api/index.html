@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f7f4ed">
+  <meta name="description" content="L’API di Pallino Cloud: chiavi API, permessi, endpoint, record, errori e limiti.">
+  <title>API · Documentazione · Pallino</title>
+  <link rel="canonical" href="https://pallino.me/it/docs/api/">
+  <link rel="alternate" hreflang="en" href="https://pallino.me/docs/api/">
+  <link rel="alternate" hreflang="it" href="https://pallino.me/it/docs/api/">
+  <link rel="icon" href="../../../assets/favicon.ico" sizes="any">
+  <link rel="icon" href="../../../assets/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="../../../assets/apple-touch-icon.png">
+  <style>
+    :root{--cream:#f7f4ed;--ink:#33291f;--muted:#71685e;--line:#ddd7cc}
+    *{box-sizing:border-box}
+    body{margin:0;background:var(--cream);color:var(--ink);font:16px/1.7 Arial,Helvetica,sans-serif;-webkit-font-smoothing:antialiased}
+    header,main,footer{width:min(720px,calc(100% - 40px));margin-inline:auto}
+    header{display:flex;justify-content:space-between;align-items:center;padding:26px 0}
+    header img{display:block;height:30px;width:auto}
+    .brand{display:flex;align-items:center;gap:9px}
+    .brand img.icon{height:34px;width:34px}
+    nav{display:flex;gap:18px;align-items:center;font-size:15px}
+    .brand{display:flex;align-items:center;gap:9px}
+    .brand img.icon{height:34px;width:34px}
+    nav{display:flex;gap:18px;align-items:center;font-size:15px}
+    a{color:inherit;text-underline-offset:3px}
+    a:focus-visible{outline:3px solid #2f5fd0;outline-offset:4px}
+    h1{font-size:44px;line-height:1.1;letter-spacing:-1.8px;font-weight:500;margin:34px 0 12px}
+    h2{font-size:23px;letter-spacing:-.6px;font-weight:500;margin:44px 0 10px}
+    p,ul{margin:0 0 14px}
+    li{margin-bottom:5px}
+    .muted{color:var(--muted)}
+    .table{overflow-x:auto}
+    table{width:100%;border-collapse:collapse;font-size:15px}
+    th,td{text-align:left;padding:10px 14px 10px 0;border-bottom:1px solid var(--line);vertical-align:top}
+    code,kbd{font:14px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;background:#ece5d8;border-radius:6px;padding:2px 6px}
+    td code,kbd{white-space:nowrap}
+    td code{display:inline-block}
+    footer{margin-top:60px;padding:24px 0 40px;border-top:1px solid var(--line);font-size:14px;display:flex;gap:22px;flex-wrap:wrap}
+      .tabs{width:min(720px,calc(100% - 40px));margin:0 auto 8px;display:flex;gap:6px;border-bottom:1px solid var(--line)}
+    .tabs a{padding:10px 14px;text-decoration:none;color:var(--muted);font-size:15px;border-bottom:2px solid transparent;margin-bottom:-1px}
+    .tabs a[aria-current=page]{color:var(--ink);border-color:var(--ink);font-weight:600}
+    h3{font-size:18px;font-weight:600;margin:28px 0 8px}
+    pre{background:#ece5d8;border-radius:10px;padding:14px 16px;overflow-x:auto;margin:0 0 16px}
+    pre code{background:none;padding:0;font-size:13px;white-space:pre}
+    table.api td:first-child code{font-weight:700}
+    ol{margin:0 0 14px;padding-left:22px}
+  </style>
+</head>
+<body>
+<header>
+  <a class="brand" href="../../../it/" aria-label="Pallino, home"><img class="icon" src="../../../assets/app-icon.svg" alt="" width="34" height="34"><img src="../../../assets/wordmark.svg" alt="pallino" width="85" height="30"></a>
+  <nav><a href="../../../docs/api/" hreflang="en" lang="en">English</a><a href="https://cloud.pallino.me/">Apri Pallino ↗</a></nav>
+</header>
+<nav class="tabs" aria-label="Docs"><a href="../">Guida</a><a href="../writing/">Scrivere</a><a href="../api/" aria-current=page>API</a></nav>
+<main>
+  <h1>API</h1>
+  <p class="muted">Lascia che i tuoi programmi leggano e cambino task e note su Pallino Cloud: uno script, una scorciatoia, un bot, o un server MCP che dà a un assistente AI l’accesso ad alcuni dei tuoi spazi.</p>
+
+  <h2 id="start">Per iniziare</h2>
+  <ol>
+    <li>Accedi a Pallino Cloud dall’app Android.</li>
+    <li>Vai in <b>Profilo → Pallino Cloud → API keys → New</b>. Dai alla chiave un nome, una scadenza e, per ogni spazio, le azioni che può fare.</li>
+    <li>Copia il segreto, <code>pallino_…</code>: viene mostrato <b>una sola volta</b>. Il server ne conserva solo l’impronta SHA-256.</li>
+    <li>Mandalo come <code>Authorization: Bearer pallino_…</code> alle route sotto <code>/v1/agent/</code>.</li>
+  </ol>
+  <p>L’indirizzo di base è <code>https://cloud.pallino.me</code>, o il tuo server. Una chiave non raggiunge mai più del suo account: perdere l’accesso a uno spazio lo toglie da ogni chiave, ed eliminare l’account le revoca tutte. Cambiare la password no. Un account ha al massimo 20 chiavi; si revocano dalla stessa schermata.</p>
+
+  <h2 id="permissions">Permessi</h2>
+  <p>Ogni chiave ha, per ogni spazio, un elenco di azioni per tipo di record. Ogni azione diversa da <code>read</code> e <code>create</code> chiede anche <code>read</code>. Una modifica chiede tutte le azioni dei campi che tocca: <code>{"done": true, "due": "…"}</code> chiede sia <code>complete</code> sia <code>reschedule</code>, altrimenti non cambia nulla.</p>
+  <div class="table"><table>
+    <thead><tr><th>Tipo</th><th>Azioni</th></tr></thead>
+    <tbody>
+      <tr><td><code>project</code></td><td><code>read, create, rename, delete</code></td></tr>
+      <tr><td><code>note</code></td><td><code>read, create, edit, organize, delete</code></td></tr>
+      <tr><td><code>task</code></td><td><code>read, create, edit, complete, reschedule, delete</code></td></tr>
+    </tbody>
+  </table></div>
+
+  <h2 id="endpoints">Endpoint</h2>
+  <div class="table"><table class="api">
+    <thead><tr><th></th><th>Percorso</th><th>Azione</th><th>Cosa fa</th></tr></thead>
+    <tbody>
+      <tr><td><code>GET</code></td><td><code>/v1/agent/spaces</code></td><td></td><td>Gli spazi che la chiave raggiunge</td></tr>
+      <tr><td><code>GET</code></td><td><code>/v1/agent/spaces/{space}/projects</code></td><td>project read</td><td>I progetti, per nome</td></tr>
+      <tr><td><code>POST</code></td><td><code>/v1/agent/spaces/{space}/projects</code></td><td>project create</td><td><code>{"name"}</code>; <code>409 name_taken</code> se esiste già</td></tr>
+      <tr><td><code>PATCH</code></td><td><code>/v1/agent/projects/{project}</code></td><td>project rename</td><td><code>{"name","revision"}</code></td></tr>
+      <tr><td><code>DELETE</code></td><td><code>/v1/agent/projects/{project}</code></td><td>project delete</td><td>Note e task restano, senza progetto</td></tr>
+      <tr><td><code>GET</code></td><td><code>/v1/agent/spaces/{space}/notes</code></td><td>note read</td><td><code>{"notes":[…],"more"}</code>, senza <code>body</code>, dalla modifica più recente</td></tr>
+      <tr><td><code>GET</code></td><td><code>/v1/agent/notes/{note}</code></td><td>note read</td><td>Una nota, con <code>body</code></td></tr>
+      <tr><td><code>POST</code></td><td><code>/v1/agent/spaces/{space}/notes</code></td><td>note create</td><td><code>title, body, type, pinned, archived, tags, project_id</code>, tutti facoltativi</td></tr>
+      <tr><td><code>PATCH</code></td><td><code>/v1/agent/notes/{note}</code></td><td>per field</td><td><code>title, body</code> chiedono edit; <code>pinned, archived, tags, project_id</code> chiedono organize</td></tr>
+      <tr><td><code>DELETE</code></td><td><code>/v1/agent/notes/{note}</code></td><td>note delete</td><td>Con le sue versioni</td></tr>
+      <tr><td><code>GET</code></td><td><code>/v1/agent/spaces/{space}/tasks</code></td><td>task read</td><td><code>{"tasks":[…],"more"}</code>, per giorno (quelle senza per ultime)</td></tr>
+      <tr><td><code>GET</code></td><td><code>/v1/agent/tasks/{task}</code></td><td>task read</td><td>Una task</td></tr>
+      <tr><td><code>POST</code></td><td><code>/v1/agent/spaces/{space}/tasks</code></td><td>task create</td><td>I campi della task, <code>title</code> obbligatorio, e <code>today</code></td></tr>
+      <tr><td><code>PATCH</code></td><td><code>/v1/agent/tasks/{task}</code></td><td>per field</td><td><code>done</code> chiede complete; <code>due, time, deadline, deadline_time</code> reschedule; il resto edit</td></tr>
+      <tr><td><code>DELETE</code></td><td><code>/v1/agent/tasks/{task}</code></td><td>task delete</td><td>Le sottotask restano, senza padre</td></tr>
+    </tbody>
+  </table></div>
+  <p><b>Elenchi.</b> Le note accettano <code>q</code> (nel titolo o nel testo), <code>type</code>, <code>archived</code>, <code>project_id</code>; le task <code>q</code>, <code>done</code>, <code>due_from</code>, <code>due_to</code> (giorni, compresi), <code>project_id</code>, <code>note_id</code>, <code>parent_id</code>. Entrambi accettano <code>limit</code> (1–200, default 50) e <code>offset</code>; <code>more</code> dice se c’è un’altra pagina.</p>
+  <p><b>Conflitti.</b> Manda con la modifica la <code>revision</code> che hai letto: se il record è andato avanti ricevi <code>409 conflict</code> e non cambia nulla. Senza, la modifica vale su quello che ha il server.</p>
+
+  <h2 id="examples">Esempi</h2>
+  <pre><code>export PALLINO=https://cloud.pallino.me
+export KEY=pallino_…   # il segreto, mostrato una sola volta quando crei la chiave
+
+# Gli spazi che la chiave raggiunge, con quello che può fare in ognuno
+curl -H &quot;Authorization: Bearer $KEY&quot; $PALLINO/v1/agent/spaces
+
+# Le task aperte di oggi di uno spazio
+curl -H &quot;Authorization: Bearer $KEY&quot; \
+  &quot;$PALLINO/v1/agent/spaces/$SPACE/tasks?done=false&amp;due_from=2026-12-15&amp;due_to=2026-12-15&quot;
+
+# Una task nuova
+curl -X POST -H &quot;Authorization: Bearer $KEY&quot; -H &quot;Content-Type: application/json&quot; \
+  -d &#x27;{&quot;title&quot;: &quot;Book the venue&quot;, &quot;due&quot;: &quot;2026-12-18&quot;, &quot;time&quot;: &quot;18:00&quot;, &quot;prio&quot;: 2, &quot;tags&quot;: [&quot;dinner&quot;]}&#x27; \
+  $PALLINO/v1/agent/spaces/$SPACE/tasks
+
+# Completarla (&quot;today&quot; è il tuo giorno: il server non conosce il tuo fuso orario)
+curl -X PATCH -H &quot;Authorization: Bearer $KEY&quot; -H &quot;Content-Type: application/json&quot; \
+  -d &#x27;{&quot;done&quot;: true, &quot;today&quot;: &quot;2026-12-15&quot;}&#x27; $PALLINO/v1/agent/tasks/$TASK</code></pre>
+
+  <h2 id="objects">I record</h2>
+  <p>Uno spazio, come lo vede una chiave. <code>membership_id</code> è il tuo account in quello spazio: mettilo nel <code>who</code> di una task per assegnarla a te; gli altri <code>members</code> sono le altre persone.</p>
+  <pre><code>{&quot;id&quot;: &quot;…&quot;, &quot;name&quot;: &quot;Rotaract&quot;, &quot;role&quot;: &quot;owner&quot;, &quot;membership_id&quot;: &quot;…&quot;,
+ &quot;members&quot;: [{&quot;id&quot;: &quot;…&quot;, &quot;name&quot;: &quot;Anna&quot;, &quot;role&quot;: &quot;member&quot;}],
+ &quot;actions&quot;: {&quot;note&quot;: [&quot;read&quot;, &quot;create&quot;], &quot;task&quot;: [&quot;read&quot;, &quot;complete&quot;]}}</code></pre>
+  <p>Una nota. <code>type</code> è <code>note</code>, <code>list</code>, <code>template</code> o <code>bookmark</code>, scelto alla creazione.</p>
+  <pre><code>{&quot;id&quot;: &quot;…&quot;, &quot;space_id&quot;: &quot;…&quot;, &quot;project_id&quot;: null, &quot;type&quot;: &quot;list&quot;, &quot;title&quot;: &quot;Groceries&quot;,
+ &quot;body&quot;: &quot;- milk\n- bread&quot;, &quot;pinned&quot;: false, &quot;archived&quot;: false, &quot;tags&quot;: [&quot;home&quot;],
+ &quot;created_at&quot;: &quot;…&quot;, &quot;updated_at&quot;: &quot;…&quot;, &quot;revision&quot;: 131, &quot;updated_by&quot;: &quot;…&quot;}</code></pre>
+  <p>Una task. I giorni sono <code>AAAA-MM-GG</code>, le ore <code>HH:MM</code> (24 h). <code>prio</code> va da 1 a 4, <code>duration_minutes</code> da 1 a 1440, al massimo 3 <code>tags</code>; <code>recurrence</code> è <code>null</code> o un’unità (<code>day</code>, <code>week</code>, <code>month</code>, <code>year</code>, <code>weekday</code>) con un <code>interval</code>. I collegamenti (<code>project_id</code>, <code>note_id</code>, <code>parent_id</code>) devono essere nello stesso spazio, e le sottotask arrivano a due livelli.</p>
+  <pre><code>{&quot;id&quot;: &quot;…&quot;, &quot;space_id&quot;: &quot;…&quot;, &quot;project_id&quot;: null, &quot;note_id&quot;: null, &quot;parent_id&quot;: null,
+ &quot;title&quot;: &quot;Run&quot;, &quot;desc&quot;: &quot;&quot;, &quot;due&quot;: &quot;2026-11-19&quot;, &quot;time&quot;: &quot;07:30&quot;, &quot;deadline&quot;: null,
+ &quot;deadline_time&quot;: &quot;&quot;, &quot;prio&quot;: 2, &quot;duration_minutes&quot;: 30, &quot;tags&quot;: [], &quot;who&quot;: &quot;&quot;, &quot;location&quot;: &quot;&quot;,
+ &quot;done&quot;: false, &quot;started&quot;: false,
+ &quot;recurrence&quot;: {&quot;unit&quot;: &quot;day&quot;, &quot;interval&quot;: 1, &quot;from_completion&quot;: false},
+ &quot;habit&quot;: {&quot;total&quot;: 12, &quot;streak&quot;: 4, &quot;best&quot;: 9},
+ &quot;updated_at&quot;: &quot;…&quot;, &quot;revision&quot;: 132, &quot;updated_by&quot;: &quot;…&quot;}</code></pre>
+  <p><b>Completare</b> funziona come nell’app: <code>{"done": true}</code> completa una task semplice; una ricorrente passa alla prossima data dopo <code>today</code> e la sua abitudine la conta. <code>{"done": false}</code> la rimette da fare. Manda <code>today</code>, il tuo giorno, perché il server non conosce il tuo fuso orario.</p>
+  <p>Una modifica fatta con una chiave è una modifica del tuo account, fatta adesso: i tuoi telefoni la ricevono alla sincronizzazione successiva, come quella di un altro tuo dispositivo. Il testo di una nota sostituito da una chiave diventa sempre una versione nella History della nota.</p>
+
+  <h2 id="errors">Errori</h2>
+  <p>Gli errori sono <code>{"error": {"code": "…", "message": "…"}}</code>; si decide sul <code>code</code>, <code>message</code> è per i log.</p>
+  <div class="table"><table>
+    <thead><tr><th>Stato</th><th>Codice</th><th>Quando</th></tr></thead>
+    <tbody>
+      <tr><td><code>400</code></td><td><code>invalid_json</code></td><td>Non è un oggetto JSON con i campi previsti, o un campo sconosciuto</td></tr>
+      <tr><td><code>400</code></td><td><code>invalid_input</code></td><td>Un valore fuori dalle regole; <code>field</code> dice quale</td></tr>
+      <tr><td><code>401</code></td><td><code>unauthorized</code></td><td>Chiave assente, scaduta, revocata o sconosciuta</td></tr>
+      <tr><td><code>403</code></td><td><code>forbidden</code></td><td>Alla chiave manca un’azione in uno spazio che raggiunge</td></tr>
+      <tr><td><code>404</code></td><td><code>not_found</code></td><td>Non esiste, o la chiave non la può leggere: le due cose non si distinguono mai</td></tr>
+      <tr><td><code>409</code></td><td><code>conflict</code></td><td><code>revision</code> non è quella attuale del record: non è cambiato nulla</td></tr>
+      <tr><td><code>409</code></td><td><code>name_taken</code></td><td>Nello spazio c’è già un progetto con quel nome</td></tr>
+      <tr><td><code>413</code></td><td><code>body_too_large</code></td><td>Il body supera il limite</td></tr>
+      <tr><td><code>429</code></td><td><code>rate_limited</code></td><td>Troppe richieste; aspetta <code>Retry-After</code> secondi</td></tr>
+    </tbody>
+  </table></div>
+
+  <h2 id="limits">Limiti e scoperta</h2>
+  <ul>
+    <li>300 richieste al minuto per IP; una richiesta scade dopo 10 secondi. I body JSON sono UTF-8, al massimo 16 KiB salvo dove detto.</li>
+    <li><code>GET /v1/capabilities</code>, senza autenticazione, dice cosa supporta un server e i suoi limiti, compreso il vocabolario delle chiavi API sotto <code>agent</code>.</li>
+    <li><code>GET /v1/api</code>, senza autenticazione, è tutta l’API come documento <b>OpenAPI 3.0</b>: caricalo in Swagger UI, Bruno, Postman o in un generatore di client.</li>
+  </ul>
+
+  <h2 id="clients">Il resto dell’API</h2>
+  <p>L’app Android e la web app usano lo stesso server con una sessione, non con una chiave: account (<code>/v1/auth/…</code>, <code>/v1/users/me</code>), spazi, inviti e membri, sincronizzazione di task, note e progetti (<code>POST /v1/sync</code>), versioni delle note, immagini, avvisi di modifica (<code>GET /v1/events</code>, server-sent events) e registrazione per le push. Sono tutti descritti nel documento OpenAPI; il loro contratto completo sarà pubblicato con il codice del server.</p>
+</main>
+<footer>
+  <a href="../../../it/">pallino.me</a>
+  <a href="../../../it/#faq">FAQ</a>
+  <a href="../../../it/#privacy">Privacy</a>
+  <a href="https://github.com/GabrieleGroppo/pallino">GitHub</a>
+</footer>
+</body>
+</html>

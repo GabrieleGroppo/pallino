@@ -142,7 +142,7 @@ guadagna un controllo: nessun file fuori da `data/**/remote` importa un `*Dto`.
 
 ## 4bis. L'app di oggi contro il server del 17 novembre
 
-`CloudServerSyncTest` (`app/src/test/.../data/sync`) porta il motore dell'app, con l'adattatore HTTP vero e Room in
+`CloudServerSyncTest` (`android/app/src/test/.../data/sync`) porta il motore dell'app, con l'adattatore HTTP vero e Room in
 memoria, contro un pallino-cloud avviato a parte: `TEST_CLOUD_URL=http://127.0.0.1:8080` con registrazione aperta.
 Senza la variabile i test sono saltati, come quelli Go senza `TEST_DATABASE_URL`. Ogni test crea i suoi account;
 un giro intero fa circa 16 accessi, sotto il limite di 20 al minuto per IP del server.
@@ -272,7 +272,7 @@ da uno arriva all'altro, il membro esce e lo space finisce nel suo cestino.
 - Immagini: fino alla fase 5 un secondo dispositivo vede il segnaposto.
 
 - **Room** (12 o 13; su `dev` l'app è a Room 11 e le note hanno già `updated_at`): `note_sync` (`note_id`,
-  `base_revision`, `updated_at`, `text_base_revision`, `text_updated_at`, `deleted_at`, `pending`, `text_pending`,
+  `base_revision`, `updated_at`, `text_base_revision`, `text_base` (Room 18), `text_updated_at`, `deleted_at`, `pending`, `text_pending`,
   `raw`, `error`), senza `remote_id`: l'ID remoto è l'ID locale. La riga sopravvive alla nota: è la tombstone locale.
 - **UUID**: prima del primo invio, una volta, ogni nota il cui ID non è un UUID ne riceve uno, con i collegamenti
   aggiornati (le task della demo hanno ID `"1"`, `"2"`…). Stessa operazione su `id_taken`.

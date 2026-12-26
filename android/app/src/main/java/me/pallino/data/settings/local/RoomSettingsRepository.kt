@@ -1,0 +1,74 @@
+package me.pallino.data.settings.local
+
+import me.pallino.data.DataEditor
+import me.pallino.data.local.RoomStore
+import me.pallino.data.TaskId
+import me.pallino.data.settings.AppSettings
+import me.pallino.data.settings.CapturePreferences
+import me.pallino.data.settings.SavedNoteFilters
+import me.pallino.data.settings.SavedTaskFilters
+import me.pallino.data.settings.SettingsRepository
+import me.pallino.data.settings.TaskGrouping
+import me.pallino.data.settings.TasksPreferences
+import kotlinx.coroutines.flow.Flow
+
+/** [SettingsRepository] on the [RoomStore]: the preferences are read and written with the rules of DataEditor. */
+class RoomSettingsRepository(private val data: RoomStore) : SettingsRepository {
+    override fun observeSavedNoteFilters(): Flow<SavedNoteFilters> = data.observe { savedNoteFilters }
+
+    override suspend fun updateSavedNoteFilters(change: (SavedNoteFilters) -> SavedNoteFilters) =
+        data.edit { savedNoteFilters = change(savedNoteFilters) }
+
+    override fun observeTasksPreferences(): Flow<TasksPreferences> = data.observe {
+        TasksPreferences(
+            swipeLeft = swipeLeft, reminderLead = reminderLead, initials = initials, grouping = taskGrouping, savedFilters = savedTaskFilters,
+        )
+    }
+
+    override suspend fun updateSavedTaskFilters(change: (SavedTaskFilters) -> SavedTaskFilters) =
+        data.edit { savedTaskFilters = change(savedTaskFilters) }
+
+    override suspend fun setTaskGrouping(grouping: TaskGrouping) = data.edit { taskGrouping = grouping }
+
+    override fun observeCapturePreferences(): Flow<CapturePreferences> = data.observe {
+        CapturePreferences(currentSpace = space, dayParts = dayParts, speechLanguage = speechLanguage, firstName = firstName)
+    }
+
+    private fun DataEditor.current() = AppSettings(
+        aiMode = aiMode, cloudAi = cloudAi,
+        firstName = firstName, lastName = lastName, theme = theme, appTheme = appTheme, noteFont = noteFont,
+        swipeLeft = swipeLeft, reminderLead = reminderLead, summaryAt = summaryAt,
+        eveningAt = eveningAt, speechLanguage = speechLanguage, dayParts = dayParts,
+        autoBackup = autoBackup, timelineCalendars = timelineCalendars, othersTasks = othersTasks, currentSpace = space,
+        legacyName = legacyName,
+    )
+
+    override fun observeSettings(): Flow<AppSettings> = data.observe { current() }
+
+    override suspend fun getSettings(): AppSettings = data.get { current() }
+
+    override suspend fun openSpaceOf(task: TaskId) = data.edit { openSpaceOf(task) }
+
+    override suspend fun updateSettings(change: (AppSettings) -> AppSettings): Unit = data.edit {
+        val before = current()
+        val after = change(before)
+        // each preference changed is set on its own, with what setting it does (the alarms)
+        if (after.aiMode != before.aiMode) aiMode = after.aiMode
+        if (after.cloudAi != before.cloudAi) cloudAi = after.cloudAi
+        if (after.firstName != before.firstName) firstName = after.firstName
+        if (after.lastName != before.lastName) lastName = after.lastName
+        if (after.theme != before.theme) theme = after.theme
+        if (after.appTheme != before.appTheme) appTheme = after.appTheme
+        if (after.noteFont != before.noteFont) noteFont = after.noteFont
+        if (after.swipeLeft != before.swipeLeft) swipeLeft = after.swipeLeft
+        if (after.reminderLead != before.reminderLead) reminderLead = after.reminderLead
+        if (after.summaryAt != before.summaryAt) summaryAt = after.summaryAt
+        if (after.eveningAt != before.eveningAt) eveningAt = after.eveningAt
+        if (after.speechLanguage != before.speechLanguage) speechLanguage = after.speechLanguage
+        if (after.dayParts != before.dayParts) dayParts = after.dayParts
+        if (after.autoBackup != before.autoBackup) autoBackup = after.autoBackup
+        if (after.timelineCalendars != before.timelineCalendars) timelineCalendars = after.timelineCalendars
+        if (after.othersTasks != before.othersTasks) othersTasks = after.othersTasks
+        after.currentSpace?.let { if (it != before.currentSpace) space = it }
+    }
+}

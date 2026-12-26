@@ -1,0 +1,269 @@
+name: Web
+
+# Pallino Web (web/) with the core it shares with Android (core/), called by ci.yml when one of the things the web is
+# made of changed: the checks, the tests on Chromium and Firefox, the sync with the server of this same commit
+# (cloud/), and the image the server serves the app from. When
+# only the server changed (full: false) it makes just the build, and tries the two together.
+# The image is published with the server's next version, from main (cloud-release.yml): nothing goes in front of
+# anybody before that.
+on:
+  workflow_call:
+    inputs:
+      full: # false: only the build and the sync with the server
+        type: boolean
+        required: true
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: web
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "25" # the same as android.yml
+
+      # android.yml writes the cache, under the same key: the core alone would leave it without the app's libraries
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-provider: basic
+          cache-read-only: true
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      # built once: the jobs after this one, and the image, take the core these tests have tried
+      - name: The shared core, its tests and its JavaScript
+        working-directory: .
+        run: ./gradlew --no-daemon --build-cache --configure-on-demand ${{ inputs.full && ':core:check' || '' }} :core:exportAdd
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: core
+          path: core/build/web
+          if-no-files-found: error
+
+      - run: echo "PALLINO_CORE_READY=1" >> "$GITHUB_ENV"
+
+      - run: npm ci
+
+      # the web database is Room's schema: the copy in schema/room must be the app's, and the generated file must be
+      # what it gives
+      - name: The schema is Android's
+        if: inputs.full
+        run: |
+          node scripts/gen-schema.mjs --room ../android/app/schemas/me.pallino.data.local.PallinoDatabase
+          npm run check:schema
+
+      - if: inputs.full
+        run: npm run check
+
+      - name: Unit tests (logic, Markdown slow cases, the sync's rules)
+        if: inputs.full
+        run: npm test
+
+      - run: npm run build
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: web
+          path: web/build
+          if-no-files-found: error
+
+      - name: Initial JavaScript under 200 KB
+        if: inputs.full
+        run: |
+          npx playwright install --with-deps chromium
+          npm run check:size
+
+  # One browser per job, side by side: together they were most of the time this workflow took.
+  e2e:
+    if: inputs.full
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox]
+    env:
+      PALLINO_CORE_READY: 1
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: core
+          path: core/build/web
+      - uses: actions/download-artifact@v8
+        with:
+          name: web
+          path: web/build
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npx playwright install --with-deps ${{ matrix.browser }}
+      - run: npm run test:e2e -- --project ${{ matrix.browser }}
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-results-${{ matrix.browser }}
+          path: |
+            web/test-results/
+            web/playwright-report/
+          if-no-files-found: ignore
+
+  # The web app and the server together, as people use them: the server of this commit on PostgreSQL serving this build,
+  # with the sync engine against it from Node (test:sync), then two browsers (test:cloud).
+  sync:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      PALLINO_CORE_READY: 1
+      DATABASE_URL: postgres://postgres:pallino-ci@localhost:5432/pallino?sslmode=disable
+      TEST_CLOUD_URL: http://127.0.0.1:8080
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: pallino-ci
+          POSTGRES_DB: pallino
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d pallino"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: core
+          path: core/build/web
+      - uses: actions/download-artifact@v8
+        with:
+          name: web
+          path: web/build
+      - uses: actions/setup-go@v7
+        with:
+          go-version: '1.27.5' # the same as cloud.yml
+          cache-dependency-path: cloud/go.sum
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Start the server, serving this build
+        working-directory: cloud
+        run: |
+          go build -o "$RUNNER_TEMP/api" ./cmd/api
+          go run ./cmd/migrate
+          mkdir -p "$RUNNER_TEMP/blobs"
+          HTTP_ADDR=127.0.0.1:8080 REGISTRATION_MODE=open PUBLIC_URL=$TEST_CLOUD_URL BLOB_DIR="$RUNNER_TEMP/blobs" \
+            WEB_DIR="$GITHUB_WORKSPACE/web/build" nohup "$RUNNER_TEMP/api" > "$RUNNER_TEMP/api.log" 2>&1 &
+          for i in $(seq 1 30); do curl -sf "$TEST_CLOUD_URL/health/ready" && break; sleep 1; done
+          curl -sf "$TEST_CLOUD_URL/v1/capabilities"
+          curl -sf "$TEST_CLOUD_URL/tasks" > /dev/null
+      - name: The engine against the server (Node)
+        run: npm run test:sync
+      # the engine's tests signed up and in many times from this address: the public routes allow 20 a minute
+      - name: Wait for the sign-up limit to start again
+        run: sleep 61
+      - name: Two browsers against the server
+        run: npm run test:cloud
+      - if: failure()
+        run: cat "$RUNNER_TEMP/api.log"
+
+  # The performance thresholds of docs/WEB.md §2, in a job of their own: a measure over its threshold fails the run,
+  # but doesn't hold back the image.
+  # Off for now: what it measures changes with the machine GitHub gives (the same commit opened Notes in 995 and in
+  # 1569 ms), so every run was red. The thresholds are tried on a computer of ours (npm run test:perf) until they are met
+  # (docs/WEB.md, «Differenze e limiti»); then this line goes.
+  perf:
+    if: false
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      PALLINO_CORE_READY: 1
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: core
+          path: core/build/web
+      - uses: actions/download-artifact@v8
+        with:
+          name: web
+          path: web/build
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium firefox
+      - name: Performance thresholds (docs/WEB.md §2)
+        run: npm run test:perf
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: perf-results
+          path: |
+            web/test-results/
+            web/playwright-report/
+          if-no-files-found: ignore
+
+  # The image the server's stack takes the app from (web/Dockerfile, README «Immagine»), put twice into a volume as
+  # that stack does. cloud-release.yml publishes this very image, on main.
+  image:
+    if: inputs.full
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: core
+          path: core/build/web
+      - name: Build the image
+        run: |
+          docker build --build-context core=../core/build/web --build-arg REVISION="${GITHUB_SHA::7}" \
+            --label org.opencontainers.image.source="https://github.com/$GITHUB_REPOSITORY" \
+            --label org.opencontainers.image.revision="$GITHUB_SHA" \
+            -t pallino-web .
+      - name: Put it twice into a volume, as the server's stack does
+        run: |
+          docker volume create web
+          for i in 1 2; do
+            docker run --rm --read-only --cap-drop ALL --security-opt no-new-privileges -v web:/web pallino-web
+          done
+          docker run --rm -v web:/web busybox:1.37.0 sh -c 'test -f /web/index.html && test -f /web/_app/version.json'
+      - run: docker save pallino-web | gzip > "$RUNNER_TEMP/pallino-web.tar.gz"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: image-web
+          path: ${{ runner.temp }}/pallino-web.tar.gz
+          retention-days: 7

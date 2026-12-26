@@ -5,7 +5,7 @@ The database is the only copy of the data. `docs/MVVM.md` ("Avanzamento delle fa
 ## The database
 
 - `data/local/PallinoDatabase`, file `pallino-room.db` (`pallino.db` stays the legacy database), schemas exported to
-  `app/schemas` and committed. Never `fallbackToDestructiveMigration*`: from version 2, each schema change has a
+  `android/app/schemas` and committed. Never `fallbackToDestructiveMigration*`: from version 2, each schema change has a
   migration tested with `MigrationTestHelper` from the exported schemas.
 - Made once in `PallinoApp`, which opens it on `Dispatchers.IO` (legacy importer, migrations, `RoomStore.prepare()`);
   `RoomStore` waits for that before any read or write. No query on the main thread: `PallinoDatabase.open` refuses it.

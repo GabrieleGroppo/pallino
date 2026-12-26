@@ -1,0 +1,33 @@
+info:
+  name: Me After Logout - expect 401
+  type: http
+  seq: 11
+http:
+  method: GET
+  url: '{{base_url}}/v1/users/me'
+  auth:
+    type: bearer
+    token: '{{access_token}}'
+runtime:
+  scripts:
+  - type: after-response
+    code: |-
+      if (res.getStatus() === 401) {
+        bru.deleteVar("access_token");
+      }
+  - type: tests
+    code: |-
+      test("HTTP 401", function () {
+        expect(res.getStatus()).to.equal(401);
+      });
+      test("Sessione rifiutata", function () {
+        expect(res.getBody().error.code).to.equal("unauthorized");
+      });
+settings:
+  encodeUrl: true
+  timeout: 15000
+  followRedirects: false
+  maxRedirects: 0
+  forwardAuthorizationHeader: false
+docs: |-
+  Il 401 è atteso: verifica la revoca dopo il logout e rimuove il token runtime.

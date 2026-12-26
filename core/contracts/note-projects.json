@@ -1,0 +1,24 @@
+{
+  "space": "home",
+  "projects": [
+    {"id": "trip", "space": "home", "name": "Trip"}, {"id": "garden", "space": "home", "name": "New garden"}, {"id": "work", "space": "office", "name": "Work"}
+  ],
+  "cases": [
+    { "name": "the one chosen, whatever its tags call up", "note": {"project": "garden", "tags": ["trip"], "body": "x"}, "is": "garden" },
+    { "name": "without it, the first its tags call up in its space", "note": {"project": null, "tags": ["work", "idea", "new-garden", "trip"], "body": "x"}, "is": "garden" },
+    { "name": "a tag that calls up none", "note": {"project": null, "tags": ["idea"], "body": "x"}, "is": null },
+    { "name": "one of another space", "note": {"project": "work", "tags": [], "body": "x"}, "is": null },
+    { "name": "chosen, it takes the place of the other", "note": {"project": "garden", "tags": [], "body": "x"}, "is": "garden",
+      "choose": "trip", "then": {"project": "trip", "tags": [], "body": "x"} },
+    { "name": "chosen, the tags kept apart for other projects go", "note": {"project": "garden", "tags": ["trip", "idea"], "body": "an #idea"}, "is": "garden",
+      "choose": "garden", "then": {"project": "garden", "tags": ["idea"], "body": "an #idea"} },
+    { "name": "chosen, what is written stays", "note": {"project": null, "tags": ["new-garden", "idea"], "body": "Seeds for the #new-garden"}, "is": "garden",
+      "choose": "trip", "then": {"project": "trip", "tags": ["new-garden", "idea"], "body": "Seeds for the #new-garden"} },
+    { "name": "none: the words of a sentence stay, without their #", "note": {"project": "trip", "tags": ["new-garden", "idea"], "body": "Seeds for the #new-garden, an #idea"}, "is": "trip",
+      "choose": null, "then": {"project": null, "tags": ["idea"], "body": "Seeds for the new-garden, an #idea"} },
+    { "name": "none: a line of tags alone loses the tag", "note": {"project": null, "tags": ["trip", "idea"], "body": "Bags\n#trip #idea"}, "is": "trip",
+      "choose": null, "then": {"project": null, "tags": ["idea"], "body": "Bags\n#idea"} },
+    { "name": "to another space, its projects stay behind and its text as it is", "note": {"project": "trip", "tags": ["new-garden", "idea", "trip"], "body": "Bags for the #trip, an #idea"}, "is": "trip",
+      "leaves": true, "then": {"project": null, "tags": ["idea", "trip"], "body": "Bags for the #trip, an #idea"} }
+  ]
+}

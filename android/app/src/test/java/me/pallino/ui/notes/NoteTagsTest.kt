@@ -1,0 +1,44 @@
+package me.pallino.ui.notes
+
+import androidx.lifecycle.ViewModelStore
+import me.pallino.data.*
+import me.pallino.logic.notes.ExtractNoteTasks
+import me.pallino.ui.common.Messages
+import java.time.Clock
+import kotlinx.coroutines.*
+import kotlinx.coroutines.test.*
+import org.junit.After
+import org.junit.Assert.*
+import org.junit.Before
+import org.junit.Test
+
+/** A note's tags are the #tags written in it: they follow the text as it is edited. */
+@OptIn(ExperimentalCoroutinesApi::class)
+class NoteTagsTest {
+    private val store = ViewModelStore()
+    @Before fun setup() { Dispatchers.setMain(StandardTestDispatcher()) }
+    @After fun cleanup() { store.clear(); Dispatchers.resetMain() }
+
+    private fun TestScope.model(notes: FakeNoteRepository, id: NoteId): NoteViewModel {
+        val settings = FakeSettingsRepository()
+        val tasks = FakeTaskRepository()
+        val model = NoteViewModel(id, notes, tasks, FakeSpaceRepository(listOf(Space("Personal", id = PERSONAL))),
+            FakeProjectRepository(), settings, FakeTrashRepository(), Messages(backgroundScope), backgroundScope,
+            ExtractNoteTasks(settings, tasks, null, Clock.systemUTC()), StandardTestDispatcher(testScheduler))
+        store.put("note", model)
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { model.uiState.collect {} }
+        runCurrent()
+        return model
+    }
+
+    @Test fun editingTheTextChangesTheTags() = runTest {
+        val note = Note(NoteId("note"), PERSONAL, "Thesis", "Ideas #thesis #research", tags = listOf("thesis", "research"))
+        val notes = FakeNoteRepository(listOf(note))
+        val model = model(notes, note.id)
+        model.onAction(NoteAction.Edited("Ideas #research #draft")); advanceTimeBy(SAVE_PAUSE_MS + 1); runCurrent()
+        val saved = notes.notes.value.single()
+        assertEquals("Ideas #research #draft", saved.body)
+        assertEquals(listOf("research", "draft"), saved.tags)
+    }
+
+}

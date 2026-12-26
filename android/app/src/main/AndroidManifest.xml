@@ -1,0 +1,100 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
+
+    <!-- reminders: notifications, alarms at the exact minute, and setting them again after a restart -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- Pallino Cloud and cloud AI -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- the events of the calendars chosen in Profile, on Timeline: read only -->
+    <uses-permission android:name="android.permission.READ_CALENDAR" />
+    <!-- the microphone, heard by Android's speech recognizer (which Pallino must be able to see) -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <queries>
+        <intent>
+            <action android:name="android.speech.RecognitionService" />
+        </intent>
+    </queries>
+
+    <application
+        android:name=".PallinoApp"
+        android:allowBackup="true"
+        android:networkSecurityConfig="@xml/network_security_config"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:fullBackupContent="@xml/backup_rules"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.Pallino">
+        <provider android:name="androidx.startup.InitializationProvider"
+            android:authorities="${applicationId}.androidx-startup" tools:node="merge">
+            <meta-data android:name="androidx.work.WorkManagerInitializer" tools:node="remove" />
+        </provider>
+        <!-- Macrobenchmark and the Baseline Profile read a release build's traces (the :benchmark module) -->
+        <profileable android:shell="true" tools:targetApi="29" />
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:windowSoftInputMode="adjustResize">
+            <!-- an invitation to a shared space on this build's Pallino Cloud (PUBLIC_URL/invite#secret): asks whether to join.
+                 From Android 12 a link opens the app only once the server proves the domain (/.well-known/assetlinks.json);
+                 until then: Profile, Join a shared space, or the app's "Open supported links" setting -->
+            <intent-filter android:autoVerify="${cloudLinksVerified}">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" />
+                <data android:scheme="http" />
+                <data android:host="${cloudHost}" />
+                <data android:path="/invite" />
+            </intent-filter>
+            <!-- the same invitation from its QR code (pallino://invite#secret): a camera opens it here, on any server -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="pallino" android:host="invite" />
+            </intent-filter>
+            <!-- Add for a task, at once (NewTask): the launcher's shortcut and the widget, and any app that sends it -->
+            <intent-filter>
+                <action android:name="com.gabriele.pallino.NEW_TASK" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+        <!-- the launcher's icon, under the activity's name from before the package was me.pallino: an icon on the home
+             screen and a pinned New task shortcut name it, and would go if it changed -->
+        <activity-alias
+            android:name="com.gabriele.pallino.MainActivity"
+            android:targetActivity=".MainActivity"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <!-- the New task widget: exported so the launcher can place it. Under its name from before the package was
+             me.pallino (OldNames.kt): the widgets already on a home screen name it, and would go if it changed -->
+        <receiver android:name="com.gabriele.pallino.NewTaskWidget" android:exported="true" android:label="@string/new_task">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_new_task_info" />
+        </receiver>
+        <receiver android:name=".notify.AlarmReceiver" android:exported="false" />
+        <receiver android:name=".notify.ReminderActionReceiver" android:exported="false" />
+        <!-- system broadcasts only (all protected): exported so the system can deliver them -->
+        <receiver android:name=".notify.RescheduleReceiver" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
+            </intent-filter>
+        </receiver>
+    </application>
+</manifest>

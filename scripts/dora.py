@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""The four DORA metrics, read from the v* tags that scripts/release.sh puts on main.
+"""The four DORA metrics of the app or of the server, read from the tags that scripts/release.sh puts on main.
 
-Usage: scripts/dora.py [--since YYYY-MM-DD]
+Usage: scripts/dora.py [android|cloud] [--since YYYY-MM-DD]
 
 - Deployment frequency: how often a version comes out (the median gap between two releases).
 - Lead time for changes: from a commit to the first release that has it (median and 90th percentile).
@@ -19,30 +19,36 @@ import subprocess
 import sys
 
 DAY = 86400
-SEMVER = re.compile(r"^v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$")
+# each part's tags, and where its commits are: at its folder, or, before December 2026, at the root of the repository it
+# came from (the server's) or of this one (the app's)
+PARTS = {
+    "android": ("v", ["android", "core", "app"]),
+    "cloud": ("cloud-v", ["cloud", "web", "core", "cmd", "internal", "migrations", "deploy"]),
+}
+SEMVER = r"(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$"
 
 
 def git(*args):
     return subprocess.run(["git", *args], check=True, capture_output=True, text=True).stdout
 
 
-def releases(since):
-    """(tag, unix time, is_hotfix) for every vX.Y.Z tag, oldest first. A hotfix is told by its merge into main."""
+def releases(prefix, since):
+    """(tag, unix time, is_hotfix) for every version of a part, oldest first. A hotfix is told by its merge into main."""
     rows = []
-    for line in git("for-each-ref", "refs/tags/v*", "--format=%(refname:short)\t%(creatordate:unix)").splitlines():
+    for line in git("for-each-ref", f"refs/tags/{prefix}*", "--format=%(refname:short)\t%(creatordate:unix)").splitlines():
         tag, when = line.split("\t")
-        if not SEMVER.match(tag) or int(when) < since:
+        if not re.match(prefix + SEMVER, tag) or int(when) < since:
             continue
         subject = git("log", "-1", "--format=%s", f"{tag}^{{commit}}").strip()
         rows.append((tag, int(when), subject.startswith("Hotfix ")))
     return sorted(rows, key=lambda r: r[1])
 
 
-def lead_times(rows):
+def lead_times(rows, paths):
     """Seconds from each commit to the release that first contains it: the commits its merge brought into main."""
     times = []
     for tag, when, _ in rows:
-        for ct in git("log", "--no-merges", "--format=%ct", f"{tag}^1..{tag}").split():
+        for ct in git("log", "--no-merges", "--format=%ct", f"{tag}^1..{tag}", "--", *paths).split():
             times.append(when - int(ct))
     return times
 
@@ -65,12 +71,14 @@ def level(value, limits):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    parser.add_argument("part", nargs="?", choices=PARTS, default="android")
     parser.add_argument("--since", help="only releases from this day (YYYY-MM-DD)")
     args = parser.parse_args()
     since = int(dt.datetime.fromisoformat(args.since).timestamp()) if args.since else 0
-    rows = releases(since)
+    prefix, paths = PARTS[args.part]
+    rows = releases(prefix, since)
     if not rows:
-        sys.exit("no vX.Y.Z tags yet: the metrics start with the first release (scripts/release.sh)")
+        sys.exit(f"no {prefix}X.Y.Z tags yet: the metrics start with the first release (scripts/release.sh)")
 
     first, last = dt.date.fromtimestamp(rows[0][1]), dt.date.fromtimestamp(rows[-1][1])
     hotfixes = [r for r in rows if r[2]]
@@ -84,7 +92,7 @@ def main():
     else:
         print("Deployment frequency: one release so far")
 
-    leads = sorted(lead_times(rows))
+    leads = sorted(lead_times(rows, paths))
     if leads:
         median, p90 = statistics.median(leads), leads[int(0.9 * (len(leads) - 1))]
         print(f"Lead time for changes: {human(median)} median, {human(p90)} for 9 commits in 10"

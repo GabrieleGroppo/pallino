@@ -92,15 +92,15 @@ Rilettura del codice delle parti toccate di recente, Android lint (0 errori, 11 
 
 | Cosa | Perché non ora |
 |------|----------------|
-| Microfono simulato | La scelta (riconoscimento vocale di Android o Whisper sul telefono) va fatta con l'integrazione dell'AI locale, che è il prossimo passo. |
+| Microfono simulato | La scelta (riconoscimento vocale di Android o Whisper sul telefono) resta da fare. |
 | Notifiche locali e a tutto schermo | Funzione grande (permessi, pianificazione, impostazioni): è nel backlog come blocco a sé. |
 | Solo inglese (interfaccia e parser) | Tocca tutti i testi: conviene farlo quando l'interfaccia è stabile, in un passaggio unico. |
 | ~~`targetSdk 35` (lint *OldTargetApi*)~~ | **Fatto** il 30 novembre 2026: `targetSdk` 36, vedi `docs/PLAY-STORE.md`. |
 | Firma con la chiave di debug | Serve un keystore che resti solo tuo (fuori dal repo, nei secret della CI): lo devi creare tu. |
 | Ogni modifica riscrive tutta la tabella | Va bene per centinaia di elementi; le scritture per riga vanno fatte insieme alle basi della sync (`updatedAt`, outbox), altrimenti si rifà due volte. |
-| "in the morning" diventa il luogo "Morning" | Senza luoghi noti il parser prende una parola dopo *at/in*. I luoghi noti riducono il problema; distinguere bene luoghi e frasi è un buon compito per l'AI locale. |
+| "in the morning" diventa il luogo "Morning" | Senza luoghi noti il parser prende una parola dopo *at/in*. I luoghi noti riducono il problema; distinguere bene luoghi e frasi è un buon compito per l'AI. |
 | Luoghi legati al Wi-Fi | Servono i permessi di posizione e di stato Wi-Fi, e costa batteria: è fuori da una beta offline senza permessi. |
-| La ricerca non filtra per progetto o luogo | Piccolo, ma la ricerca andrà rifatta con l'AI locale (ricerca semantica): meglio non investire ora sulle regole. |
+| La ricerca non filtra per progetto o luogo | Piccolo, ma la ricerca andrà rifatta con l'AI (ricerca semantica): meglio non investire ora sulle regole. |
 | `android:allowBackup="true"` | Android copia i dati dell'app sul Google Drive dell'utente: è una scelta (utile, ma "offline" va spiegato). Da decidere. |
 | Spazi indicati per posizione, task con id numerici | Per un solo telefono va bene; per la sync servono UUID. Rimandato alla sync. |
 
@@ -123,7 +123,7 @@ Rilettura del codice delle parti toccate di recente, Android lint (0 errori, 11 
   Edit/Preview solo icona); con molti chip la riga scorre di lato, progetto compreso, e Edit/Preview resta fermo a
   destra. In Edit, con la tastiera aperta, la riga sopra ha AI e N tasks (nota) o Checks/Bullets, Indent, Outdent
   (lista), tutti toccabili; in basso progetto (e per una lista AI) e l'occhio di Preview.
-- [ ] Menu ✦ AI: *Extract tasks* apre le proposte; *Merge…* dice quante note simili ci sono e apre il foglio *Merge with*
+- [ ] Menu ⋯ della nota: *Extract tasks* apre le proposte; *Merge…* dice quante note simili ci sono e apre il foglio *Merge with*
   (tutte, dalla più simile, con l'inizio del testo, *Created …* per le note nuove, % e *Open*; scorre se sono tante);
   senza note simili *Merge* è spento. Toccata una
   nota, il foglio dell'unione (con *Open* per l'altra). Nella pagina non c'è più la sezione *Similar notes*.
@@ -190,7 +190,7 @@ Rilettura del codice delle parti toccate di recente, Android lint (0 errori, 11 
   Una lista si archivia allo stesso modo. Il menu ⋯ ha gli export e *Delete*. Dopo un riavvio e un backup/ripristino è
   ancora archiviata; la ricerca la trova, *Attach to a note* no.
 - [ ] Identità Android `it.gabrielegroppo.pallino`: la nuova app si installa accanto alle vecchie build
-  `com.gabriele.taskapp` e `com.gabriele.pallino`. Esportare un backup dalla vecchia app e ripristinarlo nella nuova per trasferire task,
+  `com.gabriele.taskapp` e `me.pallino`. Esportare un backup dalla vecchia app e ripristinarlo nella nuova per trasferire task,
   note e preferenze; verificare i promemoria ripristinati. Conservare la vecchia installazione durante la verifica.
 - [ ] Orario delle scadenze (database v12): su Add `Consegnare la relazione entro venerdì alle 12` → chip "Deadline
   Venerdì · 12:00", anteprima "Deadline Fri …, 12:00 PM" e nessuna data; salvata, sta nella Inbox (in cima se è la

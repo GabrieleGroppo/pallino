@@ -1,0 +1,47 @@
+info:
+  name: Update Profile
+  type: http
+  seq: 6
+http:
+  method: PATCH
+  url: '{{base_url}}/v1/users/me'
+  auth:
+    type: bearer
+    token: '{{access_token}}'
+  headers:
+  - name: Content-Type
+    value: application/json
+  body:
+    type: json
+    data: |-
+      {
+        "first_name": "{{updated_first_name}}",
+        "last_name": "{{updated_last_name}}"
+      }
+runtime:
+  scripts:
+  - type: tests
+    code: |-
+      test("HTTP 200", function () {
+        expect(res.getStatus()).to.equal(200);
+      });
+      test("Profilo senza credenziali", function () {
+        const user = res.getBody();
+        expect(user.id).to.match(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);
+        expect(user.email).to.equal(bru.getVar("email").trim().toLowerCase());
+        expect(user).not.to.have.property("password");
+        expect(user).not.to.have.property("password_hash");
+      });
+
+      test("Nome e cognome aggiornati", function () {
+        expect(res.getBody().first_name).to.equal(bru.getEnvVar("updated_first_name"));
+        expect(res.getBody().last_name).to.equal(bru.getEnvVar("updated_last_name"));
+      });
+settings:
+  encodeUrl: true
+  timeout: 15000
+  followRedirects: false
+  maxRedirects: 0
+  forwardAuthorizationHeader: false
+docs: |-
+  Aggiorna nome e cognome dell’utente di test; entrambi i campi sono obbligatori. Il cambio email è rinviato alla verifica tramite mail server.

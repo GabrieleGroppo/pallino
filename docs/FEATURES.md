@@ -1,0 +1,888 @@
+# Cosa fa Pallino
+
+La guida completa delle funzioni dell'app Android, schermata per schermata. Il [README](../README.md) ne è il riassunto;
+cosa manca è in [BACKLOG.md](BACKLOG.md) e [BETA.md](BETA.md).
+
+> Dalla 0.31 l'app si apre su **una lista e una riga**, al posto di Home, Tasks, Search e Add, con la Timeline a sinistra e
+> le note a destra: è descritta in [POOL.md](POOL.md), che vale dove dice altro da qui sotto. Home, Tasks, Search, Add, i
+> quick toggles, i pallini degli spazi, il percorso e la barra in basso non ci sono più, neanche nel codice: quello che se
+> ne legge qui racconta com'erano fino alla 0.30.
+
+**Primo avvio e guida interattiva**
+
+Dopo il benvenuto, sia offline sia con Pallino Cloud, *Start tour* avvia una prova guidata da Pallino. Si può
+uscire con *Skip* in ogni momento. Chi ha già un profilo può aprirla dalle iniziali → *Profile and settings* →
+*Quick tour*. Alla riapertura dell'app si va direttamente alla propria lista.
+
+Si modifica l'esempio nella riga e con **+** si prova ad aggiungere una task con giorno e ora. Si scorre verso
+destra per ritrovarla nella Timeline e verso sinistra per tornare alle task. Tirando a lungo la lista verso il
+basso si entra in **Focus**. Si può spuntare una task e tornare alla lista con × o Indietro. Un altro scorrimento
+verso sinistra porta alle note, dove si sceglie uno spazio per vedere come cambia la lista. Per i gesti si può
+anche toccare il suggerimento. Fuori dalla guida il selettore compare quando ci sono almeno due spazi.
+
+I dati della prova restano nella guida. Non si aggiunge nulla ai propri spazi, non si impostano promemoria e
+non serve una connessione.
+
+**Capture**
+- Campo task con riconoscimento del linguaggio naturale (in inglese e in italiano):
+  `tomorrow 5pm`, `by friday`, `!!!` / `!!` / `!` (urgente / alta / media, da soli), `#tag`,
+  `&progetto`, `@nome` (con niente prima della `@`: `a@b.com` resta un indirizzo), `at luogo`, `~1h30` (quanto dura),
+  `next monday` (il lunedì dopo oggi: di lunedì, quello della settimana dopo). I chip sotto il campo e i tile si accendono man mano che scrivi.
+  In italiano: `domani`, `dopodomani`, `stasera`, `lunedì`…`domenica` (anche senza accento), `lunedì prossimo` / `il prossimo lunedì`,
+  `la prossima settimana`,
+  `alle 17`, `alle ore 18.30`, `alle 5 di pomeriggio` (un'ora da 1 a 6 da sola è di pomeriggio: `alle 5` sono le 17),
+  `entro venerdì` / `scadenza venerdì`; e i promemoria:
+  `;domani mattina`, `;stasera`, `;venerdì alle 18`. Un orario o un giorno che non esiste (`17:75`, `25:00`, `31/02`) resta nel titolo.
+  Puoi indicare anche l’anno nella data o nella scadenza, per esempio `Pagare entro 31/12/2028`.
+  Senza anno, `31/12` indica il prossimo 31 dicembre, oggi compreso. La seconda scadenza e i promemoria
+  impossibili come `;18:75` restano nel titolo.
+  L'interfaccia resta in inglese.
+- **Parti del giorno**: `domani mattina` / `tomorrow morning`, `venerdì pomeriggio` / `friday afternoon`,
+  `domani sera` / `tomorrow evening` danno alla task l'ora della parte del giorno: 10:00, 16:00 e 21:00 di default,
+  da cambiare nel Profilo → *Add* → **Morning, afternoon, evening**. Valgono anche per oggi (`stamattina`, `oggi
+  pomeriggio`, `questo pomeriggio`, `stasera`, `this morning`, `this afternoon`, `this evening`, `tonight`), dopo una
+  ripetizione (`ogni lunedì sera`) e per la scadenza (`entro domani sera`, `by friday evening`). Un'ora scritta vince e
+  la parte del giorno dice di che metà è: `domani sera alle 8` sono le 20, `domani mattina alle 5` le 5,
+  `tomorrow evening 8:30` le 20:30. Da sola (`leggere la sera`) è una parola del titolo. I promemoria (`;domani
+  mattina`) hanno le loro ore.
+- **Scadenza**: dice entro quando fare la task, non quando farla: la task non ne prende né il giorno né l'ora, e non
+  avvisa. Con solo la scadenza la task resta senza data, nella Inbox (le scadenze più vicine in cima); `domani alle 9
+  entro venerdì alle 12` è da fare domani alle 9, entro venerdì alle 12. Può avere un'**ora**: quella subito dopo è sua,
+  `by fri 5pm`, `by friday at 17:30`, `entro venerdì alle 12`, `scadenza lunedì ore 18.30`; un'ora da sola è una
+  scadenza nel giorno della task, o oggi: `by 5pm`, `domani entro le 12`, `entro le 5 di pomeriggio`. Senza ora vale per
+  tutto il giorno. Il suo effetto è in Focus, che la porta in alto da sola, e nei riepiloghi del mattino e della sera.
+- **Durata** con `~` ("circa"), staccata dal resto: `~15m`, `~30min`, `~45 min`, `~1h`, `~1h30`, `~1h 30m`, `~1.5h`,
+  `~2 ore`, `~1 ora`, `~20 minuti`; da un minuto a un giorno. Dice quanto prende la task, mai quando (`~2 ore` non è
+  un orario) e un numero senza unità (`~30 pagine`) resta nel titolo. Scrivendo `~` la barra sopra la tastiera propone
+  15 min, 30 min, 1 h e 2 h, e una durata già intera ("~45m") compare per prima, spuntata. Nella lista va dopo l'ora
+  ("3:00 PM · 1 h 30 min"), o da sola con la clessidra; la pagina della task ha *Duration*, l'editor le scelte None,
+  15 min, 30 min, 1 h, 2 h e *Other…* (ore e minuti). Le ripetizioni la tengono, i sottotask no. È la base del planning
+  che verrà: con un giorno e un'ora, una task è un blocco della giornata.
+- Scrivendo `&` la barra sopra la tastiera suggerisce i progetti dello spazio (o "New …"); un `&nome`
+  che non esiste ancora crea il progetto al salvataggio. Vale anche nelle note.
+- Scrivendo `@` in una task la barra sopra la tastiera propone chi la deve fare: tu (*You*, per `@me`, `@io` o il tuo
+  nome) e le persone dello spazio il cui nome, o una sua parola, comincia con quello che è scritto; toccandone una si
+  scrive il suo `@nome`. Nelle note `@` resta per le date e i template.
+- Pulsante unico: con testo diventa invio e salva il task nella lista Tasks.
+- **Clear**: quando c'è qualcosa di scritto, in basso a sinistra un pulsante svuota tutto (task, testo della nota,
+  progetto scelto) per ripartire da capo senza tenere premuto Backspace; il toast ha *Undo*. Modalità e spazio restano.
+- Task / Note si sceglie con i pulsanti in alto (niente più doppio tap), con una vibrazione a ogni cambio come per
+  lo spazio. Accanto, lo spazio ha la grafica
+  delle altre schermate (come nella pagina di una task o di una nota): il pallino del suo colore e il nome, più le
+  frecce che dicono che un tocco lo cambia. La sua pillola è alta quanto il selettore, e il modo scelto lo riempie
+  in altezza: le due pillole stanno sulla stessa riga, con gli stessi bordi. Cambiando spazio il nome scorre su o
+  giù come i pallini.
+- Tap o trascinamento sui pallini a destra per cambiare spazio, con una vibrazione a ogni cambio.
+  Il testo lascia ai pallini la sua striscia a destra: le maniglie degli elementi di una lista non finiscono sotto di
+  loro. Stanno a metà dello schermo; con la tastiera aperta salgono quanto serve, restando sopra Preview e il tasto
+  d'invio. Gli swipe fuori dal selettore non cambiano spazio.
+- I **bookmark** e le vecchie **liste** non ci sono più: quelli salvati (anche in un backup o in un file di prima) diventano
+  note con lo stesso testo, e Pallino non compare più tra le app a cui condividere un link.
+- Note in Markdown, scritte direttamente: `# titolo` (fino a `######`; `###` e i più piccoli hanno la stessa misura),
+  `- elenco` (o `+`), `1. elenco` (o `1)`), sotto-elementi fino a tre livelli in anteprima, `- [ ] to-do`, `> citazione`
+  (con una barra a sinistra; le righe di seguito sono una citazione sola, anche quelle di testo subito sotto senza `>`;
+  `>>` va più dentro, con una barra sua; Invio
+  continua con `> `, Invio su un `> ` vuoto la chiude),
+  `---` (o `***`, `___`) per una linea,
+  `**grassetto**` (o `__grassetto__`), `*corsivo*` (o `_corsivo_`), `***entrambi***`, `` `codice` `` (scritto com'è), `\*` per un simbolo che resta
+  tale (`\#1` non è un tag), e `#tag` ovunque nel testo (filtrabili in Notes). Gli stili vanno uno dentro l'altro.
+  Blocchi di codice tra ```` ``` ```` (o `~~~`), con la lingua dopo i primi: in anteprima com'è scritto, in un riquadro
+  che scorre di lato e si copia tenendo premuto; nella scheda le prime tre righe. Quello che c'è dentro non conta come
+  tag, to-do, titolo o task, e Invio non continua le liste. Un blocco non ancora chiuso resta testo.
+- **Liste in una nota** (*Order the lists* nel menu **⋯**, o dalla lista stessa): scrivendo, accanto a ogni elenco con almeno due elementi o un to-do c'è una piccola
+  pillola a destra, sempre sulla prima riga della lista, così scrivendo non si sposta: per i to-do dice quanti sono
+  spuntati ("2/5", piena quando lo sono tutti), altrimenti è una maniglia. Un tocco apre la lista nel pannello che scende
+  dall'alto, come una tabella: un elemento per riga, da spuntare e da spostare con la sua maniglia (con TalkBack *Move
+  up* / *Move down*) insieme ai suoi sotto-elementi, che restano sotto di lui; i numeri si riscrivono nel nuovo ordine.
+  *Uncheck all* toglie tutte le spunte. **Checked to the bottom** fa della lista una lista della spesa: da allora un
+  to-do spuntato, ovunque lo si spunti (nel testo, col lucchetto, nel pannello), scende in fondo con i suoi
+  sotto-elementi, dopo quelli ancora da fare e prima di quelli già spuntati (un sotto-elemento dentro il suo gruppo); tolta
+  la spunta, torna ultimo tra quelli da fare. La lista lo ricorda in una riga sopra di sé, un commento
+  (`<!-- pallino: done-last -->`, `DONE_LAST` in `logic/notes/NoteLists.kt`), che non si vede: sparisce col suo a
+  capo (scritta com'è solo sulla riga del cursore) e a dirlo è una freccia ↓ sul pulsante della lista;
+  l'anteprima, le altre app e le versioni precedenti non la mostrano e lasciano la lista com'è. Backspace all'inizio del
+  primo elemento, o Canc alla fine della riga sopra, uniscono le due righe che si vedono e la riga nascosta va con loro.
+  Spegnere l'interruttore toglie la riga. Chiuso il pannello (la spunta, Indietro, un tocco sotto), la lista torna nel
+  testo com'è, un solo passo di *Undo*. Un elenco è fatto di righe di elementi una dopo l'altra (con le righe rientrate
+  che continuano un elemento); una riga vuota, un paragrafo o un blocco di codice lo chiudono (`logic/notes/NoteLists.kt`).
+  Tabelle, formule (`$…$`), diagrammi Mermaid, callout, sottolineato, `~~barrato~~` ed `==evidenziato==` non si disegnano
+  più (0.31): il testo resta com'è scritto, e il web li disegna ancora.
+  Le note a piè di pagina non ci sono: `[^1]` e `[^1]: …` restano come sono scritti. Link per riferimento: `[parole][id]`,
+  `[id][]` o `[id]`, con `[id]: https://…` su una riga (che in anteprima non si vede).
+  Link `[testo](https://…)`, `<https://…>` e indirizzi scritti così come sono (`https://…`, `www.…`): in anteprima si
+  aprono con un tocco; incollando un indirizzo su parole selezionate diventano `[parole](indirizzo)`. Dentro un link o
+  un indirizzo `#` e `&` non sono tag né progetti.
+  **Testo da una foto** (OCR): in modifica il pulsante con la cornice e le righe, nella barra dopo **Picture**, apre il selettore
+  di foto di sistema e scrive il testo della foto dove c'è il cursore, su righe sue; la foto non resta nella nota. Lo
+  stesso da **Notes → ⋯ → Note from a photo**, che ne fa una nota nuova dello spazio mostrato (con *All*, quello di
+  Add) e la apre, e da Add in modalità Note con la tile **Photo text**. Di default la foto si legge sul telefono con
+  il riconoscimento del testo di ML Kit, che Google Play services installa e fa girare: niente della foto lascia il
+  telefono (ML Kit manda a Google solo statistiche anonime sull'uso della sua API), le righe restano come sono, e la
+  scrittura a mano si legge poco. La variante `foss` non ha librerie Google: lì si legge solo nel cloud. Con
+  **Profile → AI** in Cloud la foto, ridotta a 2048 px e senza i dati della fotocamera, va a
+  Gemini o a Mistral con la propria chiave (come l'estrazione di task, vedi sotto), che legge anche la scrittura a mano e
+  restituisce Markdown: titoli, elenchi, to-do spuntati o no, tabelle. Una foto senza testo, una chiave mancante e
+  gli altri errori hanno messaggi propri.
+  Immagini: in modifica **Picture** apre il selettore di foto di sistema (nessun permesso) e scrive
+  `![](img/<impronta>.webp)` su una riga sua dove c'è il cursore, come sul web. Il file, ridotto a 2048 px e senza i dati della fotocamera, sta
+  nell'app con il nome dato dall'impronta SHA-256: la stessa foto in due note è un file solo. Da sola su una riga è un
+  blocco a tutta larghezza, con le parole tra le parentesi quadre sotto come didascalia (`![Al mare](img/…)`); un tocco
+  la apre a schermo intero, dove si ingrandisce. Mentre si scrive un tocco invece la seleziona: le maniglie ai lati la
+  stringono e la allargano (dal 20 al 100% della pagina, sempre al centro) e al posto della barra della formattazione ci
+  sono la larghezza con − e +, *Full width*, *Caption*, *Open the picture* e *Delete the picture* (con **Undo**).
+  Backspace accanto a un'immagine la seleziona, un altro la elimina. La larghezza è un commento dopo l'immagine, lo
+  stesso del web: `![](img/…) <!-- pallino: width=38% -->`; a tutta larghezza non c'è. Anche su Add. Nella scheda se ne vede la miniatura. Un'immagine dal web
+  (`![](https://…)`) resta un link da toccare: aprire una nota non chiede niente alla rete. Esportata, una nota con
+  immagini diventa uno zip con il `.md` (o `.pallino`) e la cartella `img/`, che le altre app leggono; così anche
+  "Export all notes" e il backup (`backup.json` e `img/`), che si importano di nuovo con le loro immagini. Un'immagine
+  che nessuna nota e nessuna voce del cestino mostra più si cancella dopo qualche giorno. Il backup di Android sul
+  cloud non porta le immagini (25 MB di limite); il passaggio diretto a un altro telefono sì. Con Invio su un elemento
+  di lista non vuoto
+  la riga successiva riparte con lo stesso prefisso; su un elemento vuoto la lista si chiude. Gli elenchi numerati si
+  rinumerano da soli quando un elemento si aggiunge, si sposta o si toglie.
+  **`/`** all'inizio di una riga o dopo uno spazio, con una tastiera vera, apre l'elenco dei blocchi (titoli, elenchi, to-do,
+  citazione, codice, linea, immagine, data), che si filtra scrivendo; nel codice `/` è solo `/`. **Tab** e
+  **Maiusc+Tab** spostano dentro e fuori le righe del cursore o selezionate.
+  Una nota non ha titolo sopra il testo: è il suo testo (vedi **Notes**). Scrivendo una nota, sopra la tastiera c'è la
+  **barra della formattazione**: il titolo (*Heading 1–3*, *Text*), gli elenchi (puntato, numerato, to-do, *Further in* e
+  *Further out* di due spazi), grassetto, corsivo, codice, link, **Picture**, il testo da una foto e **⋯** con citazione,
+  linea, blocco di codice, le task, la data, *Undo* e *Redo*. Scrive il Markdown che si scriverebbe a mano (nei menu
+  c'è accanto): sulle parole selezionate o su quella del cursore, e di
+  nuovo lo toglie; il titolo e gli elenchi valgono per tutte le righe selezionate. Si accende quello in cui è il
+  cursore. La tastiera resta aperta, anche con un menu aperto (Indietro lo chiude), e la barra scorre di lato quando
+  non ci sta. *Undo* torna indietro di una pausa di scrittura o di un comando, finché si scrive la nota. Una modifica
+  che arriva mentre la nota è aperta per scrivere (la sincronizzazione, un'altra pagina) si unisce al testo
+  (`MergeText.kt`, nel core condiviso) alla prima pausa di mezzo secondo, con il cursore dov'era: cambiare il testo tra un tasto e l'altro farebbe ripartire la tastiera, e il tasto in arrivo andrebbe perso. Lo stesso vale se sul telefono c'è già testo non ancora inviato, o se
+  la nota è cambiata in due posti prima che uno dei due la inviasse ([SYNC.md](SYNC.md)). Dal menu **⋯** di una nota, **Print or PDF** apre la stampa di sistema, dove "Salva come PDF" fa un PDF della nota con le sue immagini.
+  **Import** nel Profilo aggiunge le note di un `.md`, di un `.pallino` o di uno zip (con le immagini).
+- **Project** è una tile sotto il testo e nella riga sopra la tastiera. I menu aperti dalla
+  riga non chiudono la tastiera.
+- **Shortcuts**: accanto a Project, una tile per ogni scorciatoia che si scrive. In fondo alla pagina si vede
+  solo la prima riga, due tile (Project e Date, o le prime due); tirando su quello spazio (o toccando la sua maniglia)
+  salgono le altre, più piccole e tre per riga, tirandolo giù tornano sotto, e Add ricorda come lo si è lasciato. Ogni tile dice cosa c'è già scritto (si
+  accende come i chip) e apre un foglio dal basso che **scrive nel testo** quello che si digiterebbe, così il testo
+  resta l'unico posto da cui la task è letta: per una task *Date* (oggi, domani, il weekend, la prossima settimana o
+  una data scelta; mattina, pomeriggio e sera con le ore del Profilo, o un'ora scelta), *Priority* (`!!!`, `!!`, `!`),
+  *Reminder* (le stesse proposte di `;`, o scritto: `fri 18:00`, `30m`), *Deadline* (`by fri 18:00`), *Duration*
+  (`~30m`, o scritta: `45`, `1h30`), *Tags* (quelli già usati nello spazio, i più usati prima, o uno nuovo: "due parole"
+  diventa `#due-parole`; toccarne uno scritto lo toglie), *Person* (tu, `@me`, le persone dello spazio per nome, o un
+  altro), *Place* (scrive `at `, poi il luogo) e *Repeat* (every day, weekday, week, month, year). Per una nota
+  *Tags* (su una riga di soli tag in fondo, come li riscrive l'app), *Date* (la data, o data e ora, nel punto del
+  cursore: come `@date` e `@datetime`), *To-do* (una riga `- [ ] ` e il cursore pronto a scriverla) e *Template*
+  (quando ce ne sono: il suo Markdown nel punto del cursore, come `@nome`); per una lista *Tags* e *Date* nel titolo.
+- **L'editor delle note, anche su Add**: una nota si scrive su Add come nella sua pagina, senza titolo, con la barra
+  della formattazione sopra la tastiera (con *Project* in testa, *Undo* e *Redo*, *Picture* e il testo da una foto).
+  Anche una task si scrive nello stesso editor (a caratteri grandi), ma la sua barra ha altro: *Project*, poi le
+  scorciatoie della task nell'ordine del Profilo (*Date*, *Priority*, *Reminder*, *Deadline*, *Duration*, *Tags*,
+  *Person*, *Place*, *Repeat*), accese quando sono scritte, e *Undo*/*Redo*; ognuna apre il suo foglio e, chiuso,
+  si torna a scrivere. Una lista ha il suo titolo sopra gli elementi, e nella barra spunte o pallini, *Indent*, *Outdent* e *Project*. La barra di task e liste segue
+  l'interruttore *Above the keyboard* dei quick toggles.
+  Ogni foglio ha *Remove* quando c'è già qualcosa; un valore scritto che non si legge (una durata come `presto`) lo dice
+  e non scrive niente.
+- Sono accese di default; si spengono dal Profilo → *Add* → **Quick toggles**, un foglio dal basso come quello della
+  barra di navigazione con tre interruttori (*Under the text*, *Shortcuts*, *Above the keyboard*; *Reset* li riaccende).
+- **Quick toggle order** (Profilo → *Add*): l'ordine di tutte le tile, Project compreso, con le frecce come per
+  la barra di navigazione; ogni modalità mostra le sue in quell'ordine, e le prime due che ha sono la riga sempre
+  visibile. In cima un'anteprima dice quali sono per Task e Note; *Reset* torna all'ordine di partenza
+  (Project, Date, Priority, Reminder, Deadline, Duration, Tags, Person, Place, Repeat, To-do, Template).
+- Dopo `at` il luogo è una parola sola (`at library`); uno di più parole si scrive nel campo *Location* della task.
+  I **known locations** del Profilo non ci sono più (21 dicembre 2026), come sul web: niente elenco, proposte dopo
+  `at ` o luoghi mandati all'AI. Le task tengono il loro luogo; i nomi già salvati restano nel database e nei backup.
+- **Promemoria** con `;` (uno solo, senza chiusura): `;tomorrow morning` (domani alle 9), `;fri 18:00`, `;evening`,
+  `;10am`, oppure quanto prima della task: `;30m`, `;1h`, `;1d`. Giorno e ora del promemoria non diventano quelli della
+  task (`Renew passport by fri ;thu evening`). Mattina 9:00, pomeriggio 15:00, sera 19:00, notte 21:00; un giorno da
+  solo vuol dire la mattina, un'ora già passata oggi vuol dire domani. Scrivendo `;` la riga sopra la tastiera propone
+  "10 min before", "1 h before", "1 day before" (se la task ha una data), "This evening", "Tomorrow morning/evening".
+  Un promemoria relativo segue la task se la sposti; uno a un momento preciso resta lì.
+
+**Focus** (il pallino nel cerchio): le task aperte raggruppate per importanza in *Do now*, *Up next* e *Later*,
+ognuna con il motivo della scelta (priorità, scadenza, data, assegnatario). Una scadenza basta da sola: scaduta (anche
+oggi, passata la sua ora) o di oggi è *Do now*, di domani in cima a *Up next*, entro tre giorni in *Up next*. Nel prototipo la
+"scelta dell'AI" è un punteggio a regole. **Review today** passa le task di oggi una alla volta,
+in ordine di priorità, stile Tinder: swipe a destra = fatta, a sinistra = scarta, in su = domani, in giù = salta
+(o i quattro pulsanti), con Annulla per l'ultima scelta. **Skip** non cambia la task: la mette da parte e passa alla
+successiva. Finite le altre, la review dice quante ne hai saltate e *Review skipped* le ripropone (nello stesso ordine,
+senza quelle fatte nel frattempo); *Back to Focus* le lascia lì, ancora per oggi.
+
+**Pallino in Focus** (e in Home, se lo si aggiunge): in cima a Focus c'è Pallino, la mascotte, nel suo quadrato notte come nell'icona, con una
+riga che dice come sta e perché; sotto, nella stessa card, il pulsante *Review today* con quante task ci sono per oggi
+(senza task per oggi non c'è). La card resta in alto quando la classifica scorre. È **felice** per 10 minuti dopo una task fatta (ovunque, non solo in Focus) e quando
+non resta niente; **preoccupato** se una scadenza è entro due giorni (dice quale) o se una o due task sono in ritardo;
+**triste** con tre task in ritardo o più (giorno o scadenza passati). La classifica, l'umore e *Review today* sono
+su tutti gli spazi. Occhi e bocca cambiano con l'umore; ogni tanto sbatte le palpebre e si guarda
+intorno, se è preoccupato suda, se è triste gli scende una lacrima; salta a ogni task fatta e quando lo tocchi. Tra un
+gesto e l'altro non disegna niente, e con le animazioni del telefono spente sta fermo. In Focus il toast con *Undo* sta
+in basso, sopra la barra, per non coprirlo.
+
+**Coriandoli e razzi**: spuntare una task (dalla lista, dalla sua pagina, da Focus, dalla review o da Timeline) lancia i
+coriandoli dagli angoli in basso. Per una task **urgente o ad alta priorità** (`!!!` o `!!`) Pallino sale invece dal
+basso: i pallini sopra la sua testa, le task, provano a scappare, e lui li abbatte con un razzo ciascuno; ognuno colpito
+diventa una spunta, l'ultimo, quello bianco, esplode in coriandoli. Durano 3 secondi, non fermano i tocchi e non partono
+dalla notifica (*Done*) né togliendo la spunta o con *Undo*. Con le animazioni del telefono spente non partono.
+
+**Le task degli altri su Focus e Timeline**: Focus e Timeline mostrano quello che tocca a te, quindi lasciano fuori le
+task assegnate a un'altra persona; restano le tue e quelle di nessuno. Sulla Timeline non occupano neanche la linea: il
+loro tempo è di chi le deve fare. Negli spazi di cui sei owner (quelli solo tuoi e quelli che hai condiviso tu),
+Profilo → *Focus and Timeline* → **Tasks assigned to others** le fa vedere di nuovo (in Focus perdono qualche punto,
+come prima); in uno spazio che un altro account condivide con te restano fuori comunque. Tasks e Search le mostrano
+sempre, con i loro filtri.
+
+**Timeline** (sperimentale) mostra la giornata di tutti gli spazi, qualunque cartella sia aperta in Tasks e Notes.
+In alto **Anytime** parte chiuso, con il conteggio delle task aperte. Un tocco sull’intestazione mostra o nasconde
+le task del giorno senza ora e, oggi, quelle rimaste indietro (*Overdue*, con il loro giorno) e quelle
+senza giorno la cui scadenza è oggi o è passata; prima le rimaste indietro, poi le scadenze, poi le altre per priorità,
+le fatte in fondo. Sotto, la **timeline**: le task con un'ora, dalla prima, ognuna una pillola del colore del suo spazio
+(con l'iniziale dello spazio) lunga quanto la sua durata (`~1h30`); senza durata è un momento, una pillola tonda. A
+sinistra l'ora d'inizio e, se il blocco è abbastanza lungo, quella di fine. Tra due task il **tempo libero** (da un quarto
+d'ora in su), oggi la linea rossa di **Now**; una task in corso si riempie man mano e dice quanto manca ("Now · 50 min
+left"); una che comincia prima che finisca quella sopra dice *Overlaps*. Un tocco apre la task, il cerchio la spunta (con
+Undo): le fatte restano al loro posto, barrate. In cima il riepilogo ("4 h 15 min planned") e la
+**settimana** del giorno mostrato, da lunedì a domenica, con un punto dove c'è qualcosa da fare e oggi cerchiato:
+toccando un giorno si vede il suo piano, anche di un giorno passato (ciò che c'era quel giorno, le fatte barrate); uno
+swipe la porta alla settimana prima o dopo. Sotto, una **maniglia**: tirata giù (o toccata) apre il **mese**, con le frecce
+per i mesi prima e dopo (anche con uno swipe) e gli stessi punti; un giorno toccato si apre e il mese resta aperto,
+per guardarne un altro: la maniglia, spinta su o toccata, lo richiude. A oggi si torna
+toccandolo, cerchiato; da un'altra settimana o un altro mese, dove non si vede, toccando di nuovo **Timeline** nella barra in
+basso (se la pagina è scorsa, il primo tocco la riporta in cima). Un nuovo giorno riparte da oggi. Gli
+eventi dei calendari si leggono una settimana alla volta. Le ripetizioni compaiono
+solo al loro prossimo giorno. Nella barra in basso va dopo Focus; chi aveva già scelto l'ordine delle schede la trova in
+fondo e la sposta o la nasconde da Profilo → *Navigation*.
+
+**I calendari del telefono sulla Timeline**: Profilo → *Timeline* → *Your calendars on Timeline* chiede il permesso di
+leggere i calendari (solo lettura: Pallino non li modifica); poi la riga *Calendars on Timeline*, chiusa, dice quali
+sono mostrati e quanti su tutti ("Personale, Lezioni and 1 more · 3 of 8"); toccandola si apre l'elenco per account, in
+cui si spuntano quelli da mostrare, e toccandola di nuovo si richiude.
+Se il permesso è stato negato, la riga apre la pagina di Pallino nelle impostazioni del telefono. I loro eventi sono
+sulla linea insieme alle task, in ogni spazio: una pillola bordata del colore del calendario, con l'icona del
+calendario e senza cerchio (non c'è niente da spuntare); sotto il titolo l'ora, il calendario e il luogo. Il loro tempo
+non è libero, e una task che comincia durante un evento dice *Overlaps*; a parità d'ora l'evento viene prima. Di un
+evento che comincia il giorno prima o finisce il giorno dopo conta la parte in quel giorno. Quelli di tutto il giorno
+(o che lo coprono tutto) sono in **All day**, in cima, con "Until …" se durano più giorni. Gli eventi non contano tra le
+cose da fare né nel tempo pianificato: il riepilogo dice quanti sono ("· 3 events"). Un tocco apre l'evento nell'app del
+calendario. Non ci sono gli eventi annullati né quelli rifiutati. La scelta dei calendari va nei backup: un calendario
+di un account (Google, Exchange) è riconosciuto anche su un altro telefono, uno solo del telefono no.
+
+**Subtask** (due livelli: task e subtask, una subtask non ha subtask): nella lista Tasks stanno rientrate
+sotto il genitore, che mostra "2/3" e si può chiudere. Le subtask si fanno **per associazione**: si scrive
+la task come sempre, poi nella sua pagina *Make it a subtask of…* (o, dal genitore, *Attach a task as
+subtask*). *Parent task* mostra il genitore con *Change* e *Remove*. Una subtask prende i tag (prima quelli del genitore, tre in tutto) e il progetto del genitore (se il
+genitore non ne ha, tiene il suo); quando il genitore cambia progetto, le subtask che erano nel suo lo seguono. Alberi più profondi delle versioni precedenti
+vengono appiattiti sotto la task principale. Completare un genitore con subtask aperte chiede se completarle
+tutte; eliminarlo chiede se eliminarle o tenerle un livello sopra. Focus propone le subtask al posto
+del genitore, con un'importanza vicina alla sua. Le to-do delle note non diventano subtask.
+
+**Note e task collegate**. Una task può riferirsi a una nota. Il numero in alto nella nota conta le task aperte.
+Toccandolo si vedono anche quelle completate e si possono aggiungere, spuntare, modificare o scollegare le task.
+*Make task* crea una task per ogni riga valida della selezione e lascia intatto il testo, comprese le checklist.
+Le vecchie task incorporate continuano a funzionare e si copiano come normali voci di una checklist.
+Dal foglio della task si torna alla nota con *Open note*. Nei dettagli restano *Attach to a note*, *Change* e *Remove*.
+Dalla nota, **⋯ → Find tasks in it** mostra proposte selezionabili e modificabili prima di creare qualsiasi task.
+
+In **Profile → AI** una sola scelta vale per tutto ciò che fa l'AI (Extract, le task dette a voce, il testo delle foto): **Off**
+(predefinita: Extract usa le regole, cioè to-do aperte, righe con data/priorità, elementi aperti delle liste; le foto si leggono sul telefono) o **Cloud** (Google AI Studio o
+Mistral con la propria chiave, *bring your own key*, vedi sotto). Si salva come `aiMode` (`Off`, `Cloud`); chi aveva le
+impostazioni di prima trova Cloud se un passo era nel cloud, altrimenti Off, e per le versioni precedenti si scrivono ancora
+`extractionMode` e `aiCloudSteps`. L'AI sul telefono (*Local*, con Gemma o Qwen) non c'è più dalla 0.32: chi la usava trova
+Off, mai Cloud, e i modelli scaricati si cancellano al primo avvio. Il perché è in [AI.md](AI.md).
+
+**AI nel cloud (Google o Mistral).** Con l'AI in Cloud, **Profile → AI → Cloud service** sceglie il servizio, ognuno col
+suo logo: **Google** (Gemini 3.5 Flash-Lite, `gemini-3.5-flash-lite`) o **Mistral** (Mistral Small 4,
+`mistral-small-2603`). Vale per Extract, le task dette a voce e il testo delle foto; si salva come `cloudAi` (`Google`, `Mistral`; senza,
+Google). Si usa solo quello scelto: un errore non passa mai all'altro. *Extract tasks* invia titolo e testo
+della nota al servizio con la chiave dell'utente; l'attesa lo dice
+(*Extracting in the cloud…*, con la nuvola). Il cloud riceve l'elenco di tutti i campi che Pallino salva per una
+task, ognuno indicato come obbligatorio (titolo, estratto) o facoltativo: descrizione, giorno e ora, scadenza e
+ora, priorità, tag, persona, luogo, promemoria e ripetizione, oltre al sottotask. Un campo facoltativo si compila
+solo se la nota lo dice per quella task, mai per ipotesi; con la nota arrivano data, ora, fuso, gli orari di
+mattina/pomeriggio/sera e le persone dello spazio. Pallino controlla la risposta: formato di ogni
+campo, estratto presente nella nota, e scarta persone, luoghi e tag che nella nota non ci sono. Per le task dette a voce, che
+non sono in una nota, vanno invece le parole riconosciute e i nomi di spazi, progetti e persone, per capire dove va ognuna
+(vedi [POOL.md](POOL.md), *Rambler*). Le proposte mostrano tutto ciò che verrebbe salvato, da rivedere prima di creare
+le task. Le task estratte
+da una nota, con le regole o con l'AI, prendono i tag della nota dopo i propri (al massimo tre): gli #hashtag
+restano nel testo della nota, quindi arrivano con il testo inviato. Ogni servizio ha la sua chiave, creata su
+aistudio.google.com o console.mistral.ai e inserita in **Profile → AI**: Pallino la prova con il servizio (senza inviare note) e la salva solo se accettata, cifrata
+con una chiave del Keystore Android; poi mostra solo le ultime quattro cifre. Non entra nei backup di Pallino né
+in quelli e nei trasferimenti Android: su un altro telefono va reinserita. Limite di 60.000 byte UTF-8 per nota.
+Chiave assente o rifiutata, quota esaurita e rete assente hanno messaggi propri; un errore non sposta mai
+l'estrazione da cloud a telefono o viceversa, e resta la scelta esplicita delle regole. Con il piano gratuito di
+Google AI Studio i contenuti inviati possono essere usati da Google per migliorare i suoi prodotti.
+Il piano gratuito di Mistral non comprende l'API: serve un piano a pagamento o il *pay-as-you-go* con credito prepagato, altrimenti risponde
+402 e Pallino dice che manca il credito (la chiave viene accettata lo stesso). L'uso dei dati per l'addestramento si
+disattiva dalle impostazioni *Privacy* del suo Admin panel.
+Cerca richieste operative e impegni futuri, conserva la lingua e usa data corrente e fuso dell'app per le
+date relative. Quando nell’estratto c’è una sola data riconosciuta dal parser dell’app, questa viene verificata
+anche con il parser e lo stesso orologio usato per il prompt. Mostra un estratto di origine per ogni proposta: è un aiuto alla revisione, non una garanzia
+che l'interpretazione sia corretta. Prima della conferma *Edit proposal* apre lo stesso editor della pagina
+di una task, con tutti i campi (titolo, descrizione, giorno, ripetizione, ora, scadenza, promemoria, priorità,
+persona, tag, luogo); spazio e progetto restano quelli della nota e nulla viene salvato fino a *Create*. Dalla
+scheda della proposta *Make it a subtask* / *Subtask of …* la mette sotto una task precedente o la riporta in
+cima (i suoi sottotask, se ne aveva, diventano task). Un figlio senza il genitore selezionato diventa una task autonoma.
+Le proposte con lo stesso titolo (ignorando maiuscole e spazi esterni) e i task già collegati vengono esclusi.
+Estraendo di nuovo, ciò che sta sotto una task già creata dalla nota (aperta e non a sua volta sottotask) viene
+proposto come suo sottotask (*Subtask of …*, da cui si può riportarlo in cima) invece che come task a sé.
+Ogni task estratta ricorda le parole della nota da cui viene (la frase per l'AI, la riga per le regole). Finché
+quelle parole sono ancora nella nota la task resta com'è e non viene riproposta, anche se l'AI la chiama in altro
+modo o le sue date relative ("domani", "sabato") oggi cadrebbero in un altro giorno. Se sono cambiate (per esempio
+"alle 8" → "alle 9"), la scheda propone la modifica, *Update · Planned: 8:00 AM → 9:00 AM*, già spuntata; il
+pulsante diventa *Update 1 task* o *Create 2, update 1*. Cambia solo ciò che la nota ora dice (titolo, descrizione,
+giorno se scritto, ora, scadenza, priorità, persona, luogo, promemoria, ripetizione): nulla viene cancellato, i tag
+restano quelli della task, le date relative si leggono dal giorno dell'estrazione. Una task modificata nel frattempo
+non viene toccata. Le task fatte, e quelle estratte prima che Pallino ricordasse le parole, si riconoscono solo dal titolo.
+Se la nota cambia, occorre estrarre di nuovo prima del salvataggio; la nota originale resta intatta.
+
+L'AI propone al massimo 30 azioni. Una nota troppo lunga o una risposta non valida lasciano scegliere fra un nuovo
+tentativo e l'uso esplicito delle regole. Una sola estrazione alla volta. Lo stato di attesa mostra la mascotte con cinque pallini che escono dalla testa: piccoli vettori animati
+nativamente, senza sequenze di bitmap né ricomposizione Compose a ogni fotogramma. L'animazione si ferma
+quando termina l'attesa o l'app passa in secondo piano e rispetta la disattivazione delle animazioni di Android.
+Le to-do della nota restano testo: non si sincronizzano con le task. L'unione di note simili (*Merge*) non c'è più (0.31).
+
+**Modifica delle task**: dalla pagina della task, *Edit* apre il modulo con titolo, descrizione,
+spazio, data, ora, scadenza e la sua ora (*Deadline time*: *Any time*, 12:00 PM, 6:00 PM, 11:59 PM o un'ora scelta),
+promemoria (all'ora della task, 10 min, 1 h o 1 giorno prima, o un momento scelto),
+priorità, assegnatario, tag e luogo.
+
+**Habits (task ricorrenti)**: su Add si scrive `Leggere ogni giorno`, `Palestra ogni lunedì`,
+`Pulire ogni 2 settimane`, `Report ogni mese`, `Rinnovo ogni anno`, `Camminare ogni giorno lavorativo`
+(o `every day`, `every Monday`, `every 2 weeks`, `every month`, `every year`, `every weekday`).
+Si può aggiungere una data di partenza (`ogni settimana a partire da domani` / `every week starting tomorrow`),
+ora, priorità, progetto, tag e promemoria come per le altre task. Senza data si parte oggi, o il prossimo giorno
+indicato; i giorni lavorativi sono da lunedì a venerdì. Preview e chip mostrano la ricorrenza.
+In *Edit task → Repeat* si sceglie Daily, Weekdays, Weekly, Monthly o Yearly, con intervallo da 1 a 999
+(eccetto Weekdays), e *Scheduled date* o *Completion date*.
+
+Completare una habit dalla lista, dal dettaglio, da Focus/review o da una notifica aggiorna **la stessa task**:
+resta aperta, con il suo id e i suoi collegamenti, alla prossima data. La cadenza fissa conta dalla data pianificata
+(`ogni 3 giorni`); quella dal completamento conta da oggi (`ogni! 3 giorni` / `every! 3 days`). Le date già passate
+si saltano; fine mese e 29 febbraio mantengono il giorno originale quando torna disponibile. I promemoria relativi
+seguono la prossima occorrenza, quelli a un momento preciso valgono una volta sola. La scadenza resta quella scelta,
+come limite dell'intera task. Le subtasks senza ricorrenza ripartono aperte insieme al genitore, con le date
+spostate dello stesso intervallo; quelle ricorrenti hanno la propria cadenza.
+
+Nel dettaglio si vedono **completamenti, serie corrente e record**: una serie continua completando le occorrenze
+consecutive entro il loro giorno; un'occorrenza in ritardo azzera la serie corrente, e completarla ne inizia una nuova.
+Undo ripristina data, statistiche e subtasks. Per terminare una habit si mette *Repeat → Never*, poi la si completa;
+per eliminarla si usa il cestino come per le altre task. Regola e statistiche restano nel database (v14), nei backup
+manuali e automatici e nel cestino; i vecchi dati restano task ordinarie.
+
+**Tag delle note**: i `#tag` restano scritti nel testo (o nel nome), dove si leggono e si cambiano: niente chip
+flottanti in fondo alla pagina. I tag della nota, per i filtri, le schede e la ricerca, sono quelli scritti: togliendo
+un `#tag` dal testo la nota lo perde. Le versioni di prima spostavano i tag fuori dal testo: quelli che il testo non
+nomina tornano in un'ultima riga del testo (in fondo al titolo per una lista, dove una riga sarebbe un elemento in più),
+visibili subito e scritti al primo salvataggio; un tag che non si può scrivere come `#tag` (da un backup, "due parole")
+resta com'era.
+
+**Tre tag al massimo** per nota, lista o task: restano i primi; quelli scritti dopo restano nel testo ma non contano. Una
+nota piena tiene i suoi tag finché restano scritti. Nell'editor della task il campo *Tags* diventa rosso oltre il
+terzo. Dati di prima con più tag li tengono finché non vengono modificati.
+
+**Export**: dalla nota (menu ⋯: *Share*, come testo Markdown) e "Export all notes" (zip, si sceglie il
+formato) dal Profilo. Il Markdown non usa librerie: è un parser scritto apposta.
+
+- **`.md`**, per le altre app: il testo com'è scritto (i `#tag` scritti restano, progetto e task collegate restano
+  fuori). Il titolo va in cima come
+  `# Titolo` solo se è scritto a parte e il testo non ha già un suo `# titolo`: mai due titoli, né un titolo che
+  ripete le prime parole. Il nome del file è sempre il titolo; reimportato, un file senza `# titolo` che si chiama
+  come il titolo dato dal testo riprende quel titolo, che segue il testo.
+- **`.pallino`**, per non perdere nulla e reimportare: in alto titolo, progetto, tag e task collegate (e `Type: list`
+  per una lista), poi il testo così com'è.
+
+Ogni nota ha un **tipo**, salvato con lei nel database, nel backup e nel `.pallino`: `note` (testo), `list` o `template`. Un
+backup o un file senza tipo dà note di testo.
+
+**Liste**: Add non ha più una modalità *List*; una lista si scrive in una nota, dove ha il suo pulsante e il suo
+pannello (vedi sopra), e *Checked to the bottom* ne fa una lista della spesa. Una bozza di lista lasciata su Add da una
+versione precedente torna come nota: il titolo come intestazione, poi gli elementi. Una nota di tipo `list` già fatta,
+aperta, diventa una nota (e resta tale): il suo titolo diventa un'intestazione `# Titolo` sopra gli elementi, che il
+nome poi segue; un titolo preso dagli elementi non aggiunge niente (`listAsNote` in `logic/notes/NoteTitle.kt`). Quello
+che segue descrive la pagina di lista di prima, che non si apre più: un elemento per riga, Invio passa al seguente, Backspace su un elemento vuoto lo
+toglie, l'ultima riga (*Add item*) è dove si scrive il prossimo. Ogni lista è tutta a **caselle** (spuntabili) o tutta a
+**puntini**, scelti sopra la tastiera. Un elemento può stare **sotto** quello sopra (un livello, come le subtask): *Indent* / *Outdent* sopra la
+tastiera; Invio o Backspace su un sotto-elemento vuoto lo riportano fuori. Ogni elemento si **riordina** trascinandolo
+dalla maniglia a destra (con TalkBack: *Move up* / *Move down*); un elemento si porta dietro i suoi sotto-elementi.
+Il testo resta Markdown (`- [ ] latte`, `- latte`, due spazi davanti a un sotto-elemento), quindi anteprima, export ed
+*Extract tasks* lo leggono come sempre; il tipo `list` dice all'app di mostrarlo come lista. Senza titolo, una lista
+prende i suoi elementi principali separati da virgole ("latte, pane, uova"), con la stessa regola dei 25 caratteri.
+Nella pagina di una lista, *Edit* apre lo stesso editor a elementi, con stile e rientri nella riga sopra quella in
+fondo; il tipo non si cambia. In lettura i sotto-elementi sono rientrati (puntino vuoto se la lista è a puntini). Spuntando un
+elemento, va in fondo con i suoi sotto-elementi (un sotto-elemento scende dentro il suo gruppo); con elementi spuntati
+compare *Clear done*, che li toglie, con *Undo*. In Notes la scheda di una lista a caselle mostra "2/5".
+
+```
+---
+Title: Charity dinner – menu
+Project: Charity dinner
+Tags: dinner
+Tasks: Finalize charity dinner menu
+---
+
+- [x] Taste the starters with the caterer
+- [ ] Choose the **vegetarian** main
+```
+
+**Swipe sulle task** (nella lista Tasks): verso sinistra fa un'azione che si sceglie nel Profilo → *Swipe on a task*
+*Complete*, *Snooze a day* (il default: il giorno dopo il suo, o domani se
+era in ritardo o senza data), *Remind in 1 h*, *Pick a day* e *Deadline* (aprono il calendario; la scadenza tiene la
+sua ora), *In progress* (avvia la task, o la rimette da fare se era avviata a mano), oppure *Off*. La riga
+si sposta solo con un trascinamento ben orizzontale (uno in diagonale fa scorrere la lista); oltre il **40%** della
+larghezza lo sfondo si colora, con una vibrazione: lasciando lì l'azione parte e la riga torna al suo posto. Un colpetto
+veloce che si ferma prima non fa niente. Con TalkBack l'azione è nel menu delle azioni della riga.
+
+**Notes** mostra prima le cartelle (gli spazi, o i progetti dello spazio aperto e *Loose*), poi le quattro note scritte per
+ultime; *All … notes* le mostra tutte insieme, *Folders* torna alle cartelle. Le note non si fissano più: quali lo erano
+resta salvato e sincronizzato, per il web e le versioni precedenti. In griglia e in elenco le schede hanno
+altezza variabile e spaziatura uniforme. In elenco l'anteprima occupa
+fino a tre righe e inizia in grassetto. L'ultima riga raccoglie la
+posizione della nota, i tag, il conteggio delle voci spuntate nelle liste e, quando disponibile, la data di creazione.
+Anche in griglia la data compare accanto ai tag.
+Dal ⋯ di Notes **Show as grid** le mostra come schede in due colonne, **Show as list** torna alle righe. La scelta vale anche per Archive e Templates e si salva come `notesLayout` (`grid`, `list`; senza scelta, `list`; `NoteRow` in `ui/notes`). In fondo a una scheda o a una
+riga c'è dove sta la nota (`NotePlace`): dentro uno spazio il suo progetto con la cartella (niente se non ne ha, e
+niente dentro un progetto, che la pagina dice già), fuori dagli spazi lo spazio e il progetto ("University · Thesis").
+**Le note non hanno titolo**: una nota è il suo testo, nella sua pagina, su Add, nelle schede e
+nelle righe; un primo `# titolo` del testo apre la scheda un po' più grande, come il titolo di prima. Quello che
+era il titolo è il **nome** della nota, che non si vede sopra il testo: è il nome del file quando la si salva, e come la
+chiamano la ricerca, le task collegate, l'unione e i template (`@nome`). Dalla 0.32 un nome che il testo non dice, scritto a
+mano, sta sopra la scheda della nota ([POOL.md](POOL.md)). Quando la nota nasce il nome è preso dal testo
+come prima il titolo: il primo `# titolo`, intero; senza, la prima riga (senza Markdown, #tag e &progetto), intera se
+sta in 25 caratteri, altrimenti fino all'ultima parola che ci sta, con "…"; gli elementi di una lista; "New note" se non c'è testo. Un nome preso dal testo **segue il testo**, comunque si modifichi la nota; quello
+scritto a mano prima della 0.31 resta. Un `#tag` nel nome conta come uno nel testo. Una **lista** invece tiene il suo
+**titolo** sopra gli elementi, perché gli elementi da soli non dicono cos'è: si scrive lì, nella sua pagina e su Add,
+con i suoi `#tag`; lasciato vuoto si vede in trasparenza quello preso dagli elementi, che li segue. Le schede, le righe e
+la stampa lo mostrano, il Markdown esportato quando è scritto e non preso dagli elementi. La nota si scrive dove si legge: il lucchetto blocca la scrittura mantenendo la stessa impaginazione e la stessa posizione. In alto si trova il menu ⋯ (*Order the
+lists*, *Find tasks in it*, *Share*, *Print or PDF*, *History*, *Delete*). In alto, accanto alla freccia indietro,
+ci sono i progetti in cui sta (fino a quattro): un tocco li apre tutti, per metterla in un altro o toglierla. Sotto il testo non c'è niente: quando non si
+scrive e niente è selezionato la nota ha tutto lo schermo; con la
+tastiera aperta compare la barra della formattazione, con un'immagine selezionata la sua. I tag restano nel testo.
+**Si riprende da dove si era**: Pallino ricorda dove era il cursore in ogni nota (in una lista, l'elemento e il punto in
+esso), anche dopo aver chiuso l'app. La nota riaperta riparte dal suo blocco, a un terzo della pagina (verso la fine della nota, dove la fine del testo lo lascia). Le posizioni
+restano sul telefono (`note-cursors.json` fuori dai backup, le ultime 200 note): non vanno nei backup né in Pallino
+Cloud.
+**Scrivere comodi**: la riga con il cursore va a un terzo dello spazio che la tastiera lascia, e scrivendo il testo sale
+una riga alla volta perché il cursore resti nella metà alta, lontano dalla tastiera e dai pulsanti in fondo (le loro
+misure vere, non stimate); sotto il testo c'è sempre spazio perché anche l'ultima riga possa salire. Una riga toccata in
+basso sale allo stesso modo quando si comincia a scrivere, e così l'elemento di una lista. Mentre si scrive, invece, la
+pagina resta ferma sotto il dito quando si selezionano parole (con le due maniglie, anche trascinando) o si sposta il
+cursore con un tocco o con la sua maniglia, come in ogni editor: la riga sale con ciò che si scrive dopo. La regola è
+`comfortableScroll` (`ui/notes`).
+
+**Selezione multipla**: in Notes e nell'archivio, una pressione lunga su una scheda la seleziona; da lì un tocco
+aggiunge o toglie altre schede. Al posto della navigazione compare una barra con il numero delle selezionate, *Archive* (*Unarchive* nell'archivio) e *Delete*; ✕ o Indietro chiudono la selezione. Conta solo ciò che si vede:
+una nota nascosta da un filtro non viene toccata. *Delete* chiede conferma e ogni nota ha la sua voce nel cestino, da
+cui può tornare da sola; *Undo* nel messaggio le rimette tutte dov'erano.
+
+**Filtri delle note**: il pulsante **Filters** in Notes e nell'archivio apre un foglio come quello delle task.
+Si combinano **Project** (Any,
+No project e i progetti dello spazio selezionato), **Tags** (Any, No tags o un tag) e **Content** (Any,
+With a checklist, With unchecked items, All items checked, No checklist). Una lista a puntini non è una checklist;
+“All items checked” richiede almeno una casella. **Reset** toglie tutti i filtri, il bottone in fondo mostra
+quante note restano e un pallino indica i filtri attivi. Spazio e filtri sono salvati anche dopo il riavvio e nei
+backup; cambiando spazio si tolgono progetto e tag specifici, mentre No project e No tags restano. Le righe di
+progetti e tag sono scorciatoie degli stessi filtri. Notes e archivio li condividono; Templates resta indipendente.
+
+**Scorciatoie nelle note**: digitando `@` nel testo si possono inserire `@date` e `@datetime`.
+Nel testo sono disponibili anche i template: crea un template chiamato `event` e scegli `@event` per inserire
+il suo Markdown nel punto del cursore, senza il nome. Gli spazi nei nomi diventano trattini; `date` e `datetime`
+sono riservati. I template con lo stesso nome appaiono come scelte separate. Per istruzioni visibili solo in
+modifica usa i commenti Markdown `<!-- istruzioni -->`; i segnaposto come `%luogo%` restano visibili. Un `@date` o
+`@datetime` scritto nel template diventa la data (o data e ora) del momento in cui lo si usa: inserito con `@nome` o
+con la tile *Template* su Add, o con **New note from it** (anche nel titolo); il template li tiene per la volta dopo.
+
+> **Template e archivio per ora non ci sono** (0.31): quello che segue, fino a *Cestino*, descrive com'erano. Quelli già
+> salvati restano, e cercando le loro parole fra le note si trovano: vedi [POOL.md](POOL.md).
+
+**Template per le note**: nel Profilo **Templates** (quando ce n'è almeno uno) apre la raccolta di
+note Markdown riutilizzabili, filtrabile per spazio, progetto e tag. **New template** (il +) crea un modello
+nello spazio selezionato, oppure nello spazio corrente di Add se si stanno guardando tutti gli spazi, e apre
+subito l'editor Markdown. Il testo si modifica come nelle note, con salvataggio
+automatico. *Save as template*, dal menu di una nota, non c'è più (0.31).
+
+Aprendo un template, **New note from it** crea una nuova nota nello stesso spazio, con titolo, Markdown, progetto
+e tag del modello, e la apre già in modifica per completarla. Ogni utilizzo ha un nuovo UUID: modificare o
+eliminare la nota non cambia il template, e modificare o eliminare il template non cambia le note già create.
+I template stanno nella raccolta, fuori da Notes, dall'archivio e dalla ricerca delle note; non si collegano
+alle task e non si uniscono alle note simili. Dopo l'utilizzo, la nuova nota ha tutti i normali comandi,
+compreso **Extract tasks**. Il modello si elimina dal suo menu ⋯, con conferma, cestino e **Undo**.
+Il tipo `template` usa la colonna `type` già esistente: resta nel database, nei backup manuali e automatici,
+nel cestino e nell'export/import `.pallino` (anche nello zip); un `.md` è una normale nota Markdown.
+
+**Archivio**: una nota o una lista che non serve più ma non si vuole perdere si **archivia** dalla sua pagina
+(*Archive*, nel menu ⋯ in alto): esce da Notes, si torna indietro e il toast ha *Undo*. L'archivio si apre dal menu **⋯** in
+alto a destra in Notes → **Archive** (accanto, quante note ci sono): le note archiviate, per spazio, progetto e tag come in Notes, con il segno
+della scatola sulla scheda; la ✕ (o Indietro) torna a Notes, e una nota aperta da lì torna all'archivio. Nella sua pagina
+una nota archiviata dice "Archived" accanto allo spazio e si modifica come le altre; *Unarchive* la riporta in Notes. Una
+nota archiviata resta com'era: task collegate, progetto, tag. La ricerca la trova ancora, dopo le altre; *Attach to a note* non la propone (se la task è già sua sì).
+Archiviata resta nel database (v12), nei backup e nel cestino, se la si
+elimina; un backup di prima non ha note archiviate.
+
+**Cestino**: quello che si elimina (una task, con o senza le sottotask, una nota, un progetto, uno spazio, una task
+scartata in Focus) resta **30 giorni** nel cestino. Subito dopo, il toast ha **Undo** (6 secondi); poi c'è Profilo →
+*Data* → *Trash*, con *Restore* per ognuno ed *Empty trash*. Tornano dov'erano, con i legami che avevano: le task
+della nota o del progetto eliminati li ritrovano, le sottotask tornano sotto la loro task, uno spazio torna (in fondo)
+con le sue task e note. Una task che ritrova il suo id occupato ne prende uno nuovo; i giorni seguono il calendario.
+Anche gli swipe (Snooze, Remind, Pick a day, Deadline) hanno Undo sul toast. *Erase all data* svuota anche il cestino.
+
+**Backup automatico** (acceso di default; Profilo → *Data* → *Automatic backup*): una volta al giorno, quando l'app si
+apre, un backup completo (come *Export backup*, senza la foto profilo) nei file dell'app; restano gli ultimi **7**.
+*Automatic backups* li elenca (giorno, quante task e note) per ripristinarne uno, dopo conferma, o cancellarli
+tutti. Ripristinarne uno torna a quel giorno: sostituisce quello che c'è, preferenze comprese (un backup importato,
+invece, si aggiunge). Non si fa con il telefono vuoto (nuovo inizio o dopo *Erase all data*, che i backup li lascia), così
+i giorni vuoti non spingono fuori quelli buoni. Restano sul telefono: per una copia altrove c'è *Export backup*.
+
+**Spazi**: in `~/spaces` (nel Profilo non ci sono più) l'ingranaggio di uno spazio ne apre le impostazioni e *New space* ne
+crea uno (una bozza: nome, colore e prompt, e lo spazio nasce solo con *Create*; tornando indietro non si crea niente). Si
+spostano trascinandoli per la maniglia: è l'ordine dei pallini su Add (che stanno a metà dello schermo, a portata di pollice). Per ogni spazio:
+nome (unico: due spazi non possono chiamarsi uguale), colore esclusivo (8 palette tra cui scegliere), **prompt**, progetti e **persone**. Eliminando uno spazio si sceglie se spostarne task, note e
+progetti in un altro spazio o eliminarli; ne resta sempre almeno uno. Anche eliminare una nota chiede conferma.
+Gli spazi sono **al massimo 5**, così la fila di pallini resta corta: con 5 spazi *New space*, toccato,
+dice di eliminarne uno. Import, ripristino di un backup e cestino non perdono nulla: tengono tutti i loro spazi anche
+oltre il limite, e se ne crea uno nuovo solo tornando sotto i 5.
+
+**Persone**: ogni spazio ha le sue, **al massimo 30**, quelle a cui si possono assegnare le sue task (arrivati a 30 una
+task scritta con un `@nome` nuovo si salva senza assegnarla; import e *Undo* non perdono nulla). Si aggiungono dalle impostazioni
+dello spazio (*People*: *New person*; un tocco per cambiare nome e **ruolo**, il cestino per togliere, con *Undo*: le
+sue task restano, assegnate a nessuno) oppure scrivendo `@nome` in una task, come `&progetto` crea il progetto. `@luca` trova "Luca",
+`@anna` trova "Anna Maria" se è l'unica Anna dello spazio; `@me`, `@io` o il proprio nome sono "you". Una task salva il
+nome intero (prima solo l'iniziale, e Luca e Marta erano scritti nel codice: le task che li avevano li ritrovano tra le
+persone del loro spazio). Una task che non dice per chi è **va a chi la crea**: da Add (il quick toggle *Person* e
+Preview mostrano *You*), come sottotask, estratta da una nota o importata; resta di nessuno solo se lo si sceglie
+nell'editor, o se il nome scritto non trova posto nello spazio. Nell'editor della task, *Assigned to* propone *Nobody*,
+*You* e le persone dello spazio. Le proprie iniziali su Tasks e "Assigned to you" in Focus ci sono solo negli spazi con
+altre persone, dove distinguono qualcosa.
+Il **ruolo** ("Prefetto", "Tesoriere") si scrive nello spazio, perché la stessa persona può avere ruoli diversi in spazi
+diversi: compare sotto il nome nelle impostazioni ("Prefetto · 2 open tasks") e nella pagina della task ("Luca ·
+Prefetto").
+
+**Prompt dello spazio**: si scrive cosa conta e cosa può aspettare ("The thesis comes first. Reading
+groups can wait."). La schermata mostra cosa ha capito Pallino (parole "first" e "can wait") e le prime
+task di Focus per quello spazio. Focus alza le task che parlano di ciò che conta (titolo, descrizione, tag,
+progetto) e abbassa quelle che possono aspettare, spiegando il motivo. Per Focus è un confronto di
+parole sul telefono (inglese e italiano); Tidy invece dà il prompt all'AI così com'è, per capire quali task
+appartengono allo spazio.
+
+**Add**: quello che scrivi resta sul telefono anche se Android chiude l'app: lo ritrovi com'era, nella stessa modalità, finché non lo salvi. Sotto il campo c'è solo **Project** (se lo spazio ha progetti); **Preview**, flottante sopra il pulsante di
+invio, mostra la task come verrà salvata (titolo pulito, data, scadenza, priorità, progetto, tag, assegnatario, luogo;
+si tocca, o si preme *Edit*, per tornare a scrivere), come il Preview delle note. Nel Profilo Project si spegne sotto il
+testo e sopra la tastiera.
+
+**New task dalla schermata Home**: tenendo premuta l'icona di Pallino c'è **New task** (si può anche trascinare sulla
+Home), e tra i widget di Pallino c'è **New task**, l'icona dell'app con un **+** bianco in un angolo (una cella, si può
+ingrandire). Tutti e due aprono Add per una task, nello spazio in cui si apre l'app e senza progetto, con il cursore nel
+campo e la tastiera su; se l'app era aperta la ritrovano com'era (Back torna lì), e quello che era già scritto su Add
+resta com'è. Anche un'altra app (un'automazione, per esempio) può aprirlo, con l'azione `com.gabriele.pallino.NEW_TASK`.
+
+**Progetti**: dentro uno spazio, senza sottoprogetti, **al massimo 10** per spazio. Arrivati a 10 un nuovo progetto non
+si crea (una task scritta con `&nome` si salva comunque, senza progetto, e una nota tiene `&nome` nel testo); import,
+ripristino, cestino e sincronizzazione non perdono nulla e possono superare il limite. Il nome è unico nello spazio, come lo legge `&`: "Charity
+dinner", "charity-dinner" e "CharityDinner" sono lo stesso progetto (nelle impostazioni dello spazio un nome già usato
+si vede mentre lo scrivi e non si aggiunge, né si rinomina un progetto così). Due progetti con lo stesso nome (dalle versioni
+precedenti, da un backup, spostando i progetti di uno spazio eliminato in un altro, o tornando dal cestino) diventano
+uno solo, con le task e le note di entrambi. Task e note ne hanno al più uno: si sceglie
+nell'editor della task, nella pagina della nota e su Add (tile *Project*, solo se lo spazio ha
+progetti). Tasks e Notes hanno il filtro per progetto quando è scelto uno spazio (in Tasks anche *No project*). Spostare una task o una
+nota in un altro spazio toglie il progetto; eliminare un progetto lascia task e note nello spazio.
+L'export Markdown aggiunge la riga `Project:`, che l'import rilegge.
+Ogni progetto ha un'**icona**, al posto della cartella ovunque compare (cartelle e percorso, righe di task e note, Add,
+editor, pagina della task): un progetto nuovo prende quella che suggerisce il nome, in inglese o in italiano ("Exams",
+"Tesi" → cappello da laureato, "Viaggio" → aereo; nessuna se il nome non ne suggerisce), e nelle impostazioni dello
+spazio, toccando il progetto, si cambia o si toglie scegliendo tra 24. Con un server Pallino Cloud che supporta le
+icone, anche cambiare o togliere la sola icona aggiorna il progetto sugli altri dispositivi e negli spazi condivisi.
+I progetti già sincronizzati inviano l'icona alla prossima modifica. Con i server precedenti l'icona resta locale.
+I backup conservano l'icona e quelli senza icona si leggono come prima.
+
+**Benvenuto**: al primo avvio (o dopo *Erase all data*), se nel database non c'è un utente, l'app chiede
+nome e cognome; si parte con il solo spazio *Personal*, senza progetti, task o note (gli altri spazi si creano dal
+Profilo). Da lì si può anche ripristinare un backup o la demo: si aggiunge come da *Import*, ma porta anche le
+preferenze e il nome, perché un utente non c'è ancora.
+
+**Demo**: i dati d'esempio non sono più dentro l'app ma in un file, `android/demo/pallino-demo.json`, allegato anche a ogni
+Release. Si importa da Profilo → *Import* (o dal benvenuto, *Restore a backup or the demo*): tre spazi con i loro
+prompt (University, Personal, Rotaract), quattro progetti, tre luoghi noti, 17 task con subtask e note collegate,
+7 note. È un backup con due differenze: le date contano dal giorno dell'import (quello che è "oggi" nella demo è
+oggi), e non ha preferenze, quindi importarlo tiene il tuo nome e le tue impostazioni. Come ogni backup si aggiunge
+a quello che c'è: i suoi spazi si uniscono a quelli con lo stesso nome. Nei test è lo stesso contenuto (`DemoData.kt`); `DemoFileTest` controlla che file e
+test coincidano, e lo riscrive con `WRITE_DEMO=1`.
+
+**Avvio**. Pallino resta al centro dello schermo finché la prima scheda della barra in basso ha caricato i dati.
+Se la scheda è vuota, si apre comunque appena termina la lettura.
+
+**Il percorso**. Pallino si sfoglia a cartelle, come sul web da desktop. In cima a ogni pagina una barra larga dice dove si
+è (`~ / tasks / University / Thesis`), nel colore dello spazio aperto (grigia fuori dagli spazi), e fa da titolo. Toccando una
+cartella del percorso ci si va; toccando il resto della barra, o **tirando giù** in cima a una pagina, si apre dal basso il
+pannello delle cartelle, con un campo per trovarle per nome (la tastiera compare solo toccandolo). Prima i posti di Pallino
+(`~`, `~/tasks`, `~/notes`, `~/focus`, `~/timeline`, `~/spaces`, `~/search`, `~/profile`, `~/about`), poi le tue
+cartelle: gli spazi con i loro progetti. Da Tasks e da Notes si vedono solo le loro. Se il percorso non ci sta, le prime
+cartelle diventano la loro icona. Un trascinamento che ha fatto scorrere la pagina non conta, e il gesto è fermo con un
+foglio aperto, mentre si scrive (salvo su Add, dove la bozza resta), nella review di Focus e dove uscire perderebbe ciò che
+non è salvato; si spegne in Profilo → *Navigation* → **Pull down for the path**. Ciò che non ha un progetto sta in **Loose**.
+Lo spazio e il progetto aperti valgono per Tasks, Notes e Add; Focus e Timeline sono sempre di tutti gli spazi. Ogni spazio
+ha un'icona, una forma per colore (Material 3 Expressive, `SpaceIcon`). `~/about` ha il logo, la versione e i conteggi.
+
+**La barra in basso** ha i posti che si fissano, **al massimo 5**: all'inizio Home, Timeline, Tasks e Notes; Focus, Spaces e
+Profile si aggiungono da Profilo → *Navigation bar*, dove si cambia anche l'ordine. L'app si apre sul primo. Toccando il
+posto già aperto si torna in cima alla pagina e da lì, in Tasks e Notes, fuori dal progetto e dallo spazio, in Timeline a
+oggi. **Add** è il **+** in basso a destra: una pagina piena che si chiude con la X o Back e torna dov'era; vuota, prende ciò
+che è mostrato (una nota da Notes, il progetto aperto). Il progetto sta nel riquadro *Project*, anche per le task (un
+`&progetto` scritto vince), e resta per quelle dopo; lo spazio si cambia con i pallini. Con Profilo → *Labs* → **Space dots
+(experimental)** i pallini ci sono anche su Tasks e Notes, nello stesso punto di Add dentro una pillola.
+
+**Home** (`~`) mostra quello che si sceglie, di tutti gli spazi (`HomeSection`): *Shortcuts*, *Overdue*, *Today*, *Coming up* e
+*Recent notes*; da *Choose what to show* si aggiungono Pallino con *Review today*, la classifica di *Focus* e *Notes to
+finish*, e si trascinano per metterle in ordine. Ogni lista ha al massimo tre righe, e il suo titolo apre Tasks o Notes con
+quel filtro. Le **shortcut** sono icone di note, spazi e progetti aperti spesso, da scegliere e mettere in ordine. In alto
+il titolo e la foto del profilo, che apre `~/profile`.
+
+I **filtri salvati** sono in cima al foglio **Filters**, sotto *Saved*, come
+le altre scelte; *Save filter* in fondo tiene con un nome quelli scelti, un tocco su un salvato lo applica o lo toglie,
+una pressione lunga lo rinomina o lo elimina (con Undo). Spazio e progetto non ne fanno parte, e un filtro su un tag che
+lì non c'è non si vede. La barra mostra i filtri attivi o il nome del filtro salvato applicato. Le chip di Tasks mostrano
+*All*, *Today*, *Next 7 days*, *Overdue* e *Assigned to me*; in Notes, Import, Templates e Archive sono nel menu ⋯. La
+cartella aperta (`tasksSpace` nel database, dal nome di quando era di Tasks) resta dopo il riavvio e nei backup. Cambiando
+spazio si tolgono i filtri specifici per progetto, persona e tag; quelli generici restano.
+
+**Tema scuro**: Profilo → *Appearance* → *Theme*: **System** (segue il telefono, è il default), **Light** o
+**Dark**. Al buio diventano scuri pagine, fogli, menu, schede e intestazioni. I toni scuri degli spazi sono mescolati dal
+loro colore e sono controllati da un test (testo almeno 6,5:1 su tutte le palette). La scelta è salvata nel
+database e nel backup.
+
+**Colori degli spazi**: di norma le intestazioni sono grigie (chiare o scure, col tema) con il testo della pagina; il
+colore dello spazio è solo sul nome, sui pallini e sui pulsanti principali (invio su Add, Done, Edit, scelte attive), e
+le schede delle note sono neutre, in ogni tema. Il tema *Fireworks*, che metteva quei colori anche su intestazioni, schede e
+note, non c'è più: chi lo aveva (`fireworks`, sul telefono o in un backup) trova Pallino. Per le versioni che lasciavano
+scegliere il colore si scrivono ancora `colour` (`low`) e `lowColour` (`true`). Nel codice ogni schermata prende i colori
+dell'intestazione da `Header` (`Space.header`, `NeutralHeader`) e quelli delle schede da `Space.cardBg` e `Space.onCard`.
+
+**Temi**: Profilo → *Appearance* → *Theme*, una riga di schede (scorre di lato) con l'anteprima di ciascuno (un titolo nel suo font,
+i suoi colori), sopra *Light or dark*, che vale per tutti. Un tema decide i colori neutri (pagine, fogli, menu, schede, testo,
+controlli) e i font dell'app; gli spazi tengono i loro colori in ogni tema.
+- **Pallino** (il default): carta e cacao, dal beige e dal marrone del marchio; titoli in Literata, testo in Inter.
+- **Typewriter**: carta e inchiostro, quasi bianco e nero; tutta l'app in iA Writer Quattro.
+- **Material You** (solo da Android 12, prima la scheda non c'è): pagine, fogli, menu e controlli neutri prendono i
+  colori dello sfondo del telefono; i font sono quelli di Pallino. `WallpaperColours` legge i colori all'apertura (cambiare sfondo ricrea l'attività).
+- **Dracula**: i grigi notte e il viola della palette [Dracula](https://draculatheme.com) (licenza MIT, nota in
+  `assets/licenses/themes`), con Alucard, la sua variante crema, nel tema chiaro; titoli in JetBrains Mono.
+
+Nel codice `AppTheme` (`data/settings`) è la scelta, `ui/theme/Themes.kt` i colori (`Neutrals`, chiari e scuri) e i
+font di ciascuno, che `Ink`, `UiFamily`, `DisplayFamily` e la tipografia di Material leggono. Si salva come
+`appTheme` (`pallino`, `typewriter`, `you`, `dracula`), nel database e nel backup; si scrive ancora anche `materialYou`, che
+leggono le versioni di prima dei temi, e chi aveva acceso quell'interruttore si ritrova nel tema Material You.
+
+**Font delle note**: Profilo → *Appearance* → *Note font*: **Theme's** (il default: quello del tema, Inter o in
+Typewriter iA Writer Quattro), **Inter**, **Atkinson Hyperlegible**,
+**Literata** (serif da lettura), **iA Writer Quattro** o **System** (quello del telefono, com'era prima). Vale per il
+titolo e il testo delle note, nell'editor, nell'anteprima e nelle schede; il resto dell'app ha il font del tema.
+Un font scelto per le note resta cambiando tema. Ogni nome nel Profilo è scritto nel suo font. Il codice è sempre in **JetBrains Mono**. I font sono inclusi
+nell'app (licenza SIL OFL 1.1, testi in `android/app/src/main/assets/licenses/fonts`): circa 2,6 MB, Inter e Literata
+ridotti all'alfabeto latino, al greco e ai simboli comuni (il resto lo disegna il font del telefono). I titoli delle
+note scendono di un gradino alla volta sotto il titolo: `#` 23, `##` 20, `###` 18, da `####` in giù come il testo ma
+in seminegretto e un po' più chiari, con più spazio sopra i più grandi.
+
+**Callout colorati**, anche mentre si scrive: ogni tipo ha il suo colore e la sua icona, con un bordo a sinistra: blu per Note e Info, verde
+per Tip e Success, viola per Important ed Example, ambra per Warning e Question, rosso per Caution, Danger ed Error,
+turchese per Summary, grigio per Quote; un tipo sconosciuto è come Note. Come `==evidenziato==`, il riquadro ha un
+colore pieno (chiaro col testo scuro, o scuro col testo chiaro nel tema scuro), così si legge sul colore di ogni spazio.
+
+**Intestazioni che salgono**: scorrendo una pagina la parte grande dell'intestazione sale e sparisce prima che la
+pagina si muova, e torna solo quando si è di nuovo in cima e si tira giù. Il resto resta in alto: su Tasks e Notes
+(anche Templates e archivio) se ne va il titolo e restano le righe di spazi, progetti e tag; su Focus resta *Review
+today*; nel Profilo, nella pagina di una task e in quella di uno spazio restano Back e gli altri pulsanti, mentre
+salgono foto, nome e conteggi, il titolo della task con la sua descrizione, il nome dello spazio. Add e la pagina di
+una nota non cambiano.
+
+**Logo e colore dell'app**: due pallini bianchi semitrasparenti e una pillola bianca su beige (marrone chiaro,
+`#CBAE8B`), come l'icona. In alto a sinistra su Add e in `~/about` il logo è affiancato dalla scritta
+**pallino** in DM Sans, con il punto ingrandito sulla “i”. `~/about` ha anche la versione
+e i conteggi di task, note (archiviate e template compresi), spazi e progetti. La scritta segue il contrasto della pagina, anche con tema scuro. Il beige
+è anche il colore del benvenuto e della schermata d'avvio. I colori sono in `Brand` (codice) e `@color/brand` (icona).
+
+**Promemoria e notifiche**: una task con giorno e ora avvisa da sola all'ora della task (Profilo → *Reminders*:
+Off, On time, 10 o 30 min prima); gli altri promemoria si scrivono con `;` o si mettono dall'editor. Avvisa **chi la
+deve fare**: promemoria e riepiloghi sono delle task assegnate a te e di quelle di nessuno (che in uno space condiviso
+suonano a tutti); una task di un'altra persona suona sul suo telefono e non sul tuo, e i suoi promemoria restano finché
+non sono passati lì. La notifica
+(con il colore dello spazio) ha **Done**, **In 1 h** e **Tomorrow**; toccandola si apre la task. Il permesso per le
+notifiche si chiede la prima volta che serve; subito dopo, una volta, l'app propone gli **allarmi esatti** (senza,
+Android può mostrare un promemoria fino a 10 minuti dopo; il Profilo lo ricorda finché non sono permessi). Si
+imposta solo il prossimo allarme e lo si ricalcola a ogni modifica, dopo un riavvio, un aggiornamento o un cambio
+d'ora o di fuso; i promemoria persi a telefono spento compaiono alla riaccensione se hanno meno di un giorno. Tutto
+locale: nessun server, nessun permesso di rete.
+
+L’anticipo si calcola sull’ora locale della task, anche quando il risultato cade nel giorno precedente.
+La scadenza rimane indipendente. Per la stessa task gli avvisi che coincidono vengono accorpati.
+Al cambio d’ora, un orario inesistente slitta in avanti della durata del salto. A Roma le 02:30
+diventano le 03:30 e un avviso delle 03:05 arriva prima. Se le 02:30 si ripetono in autunno,
+l’avviso arriva alla prima delle due.
+
+**Riepilogo del mattino** (spento di default; Profilo → *Reminders* → *Morning summary*: un interruttore, e l'orario
+scelto sull'orologio, 8:30 se non lo cambi):
+una notifica al giorno con le task di oggi (in ordine d'ora), quelle in ritardo e le scadenze di oggi e di domani (in
+ordine d'ora, "Deadline tomorrow 12:00 PM · …"; quelle senza ora dopo).
+Arriva anche nei giorni vuoti, e lo dice ("Nothing planned for today"): acceso, arriva sempre. Toccandolo si apre **Tasks**.
+
+**Riepilogo serale** (spento di default; Profilo → *Reminders* → *Evening summary*, 21:00 se non lo cambi): quello che
+è ancora aperto oggi e in ritardo, le task di domani in ordine d'ora e le scadenze di domani, con la loro ora. Anche lui arriva sempre
+("Nothing left for today"), ed è una notifica diversa da quella del mattino. Toccandolo si apre la **review di Focus** (lo swipe
+stile Tinder) su quello che resta di oggi.
+
+**Profilo** (`~/profile`, dalla foto in Home): **foto profilo** toccando il cerchio (il selettore di foto di
+Android, senza permessi; si salva quadrata e piccola sul telefono, non va nei backup; dal cerchio la si cambia o
+toglie), nome e cognome (toccandoli si apre la pagina **Profilo**, dove si cambiano e si salvano con *Save*), numeri di
+task e note, **Reminders**, **Appearance**
+(tema, chiaro o scuro, font delle note), i quick toggles di Add, **Pallino Cloud**, **Labs** (la provetta accanto al titolo della sezione: Space
+dots), e in fondo la versione installata
+("X.Y.Z+build.N", per esempio "0.15.0+build.130").
+
+**Benvenuto**: al primo avvio puoi scegliere **Online**, con accesso o registrazione a Pallino Cloud, oppure
+**Offline**, con il solo profilo locale. Le due schede mostrano la mascotte: online i pallini salgono nella nuvola,
+offline restano con Pallino. L'accesso prende il nome dall'account e propone la guida interattiva al primo avvio.
+Offline puoi collegarti in seguito dalle impostazioni. Il ripristino di un backup resta disponibile.
+
+**Pallino Cloud**: il pulsante nel benvenuto e l'interruttore nelle impostazioni (icona della nuvola) aprono
+l'accesso o la creazione di un account
+(email, password di almeno 15 caratteri, nome e cognome). Il backend è Pallino Cloud, in [`cloud/`](../cloud/README.md)
+(in sviluppo: `docker compose up` lì, sul computer, e la build di debug usa `http://10.0.2.2:8080`, il computer visto
+dall'emulatore; la release propone `https://cloud.pallino.me`, e l'indirizzo resta modificabile). Dopo l'accesso il profilo del telefono prende il nome
+dell'account; poi un nome salvato dalla pagina Profilo va sul server, e uno cambiato altrove arriva quando l'app torna
+in primo piano (se cambiano entrambi vince il server). I token sono cifrati con una chiave del Keystore di Android e
+restano fuori dai backup. La sessione si rinnova da sola: l'access token dura 15 minuti, poco prima della fine il
+refresh token li rinnova entrambi (il server li ruota); si rientra solo dopo 90 giorni senza aprire l'app, o se la
+password cambia o si esce da un altro dispositivo. Senza rete la sessione resta.
+*Forgot password?*, nella stessa finestra, chiede al server un'email con un link per scegliere una password nuova: si apre
+nel browser, su Pallino Web, vale un'ora e una volta sola, e poi si rientra su ogni dispositivo. Il server risponde allo
+stesso modo che l'account esista o no; uno che non manda email lo dice.
+Gli **space** sono sincronizzati con l'account: nome, colore e prompt.
+- Al primo accesso quelli del telefono vengono caricati, mai eliminati.
+- Uno space è il suo ID: con lo stesso ID (un backup ripristinato, un telefono cancellato) è lo stesso space, e si
+  unisce da solo. Due space con lo stesso nome e ID diversi restano due: uno prende un numero (*Uni 2*), anche
+  sull'account, e l'app chiede se tenerli entrambi o unirli (il contenuto passa all'altro, che resta, e il secondo va
+  nel cestino). Prima di confermare elenca ogni progetto come `Space.Progetto`: *Uni 2.Tesi joins Uni.Tesi* se l'altro
+  ne ha già uno con quel nome, *Uni 2.Esami moves to Uni.Esami* altrimenti. Lo stesso elenco compare eliminando uno
+  space con *Move and delete*, e il cestino dice di quale space era un progetto. Fa eccezione uno space senza niente dentro, come il *Personal* di un telefono nuovo: non c'è niente da
+  mescolare, quindi prende quello dell'account con il suo nome, colore e prompt, senza chiedere.
+- Poi, per ogni space, vince l'ultima modifica, fatta qui o su un altro dispositivo.
+- Uno space eliminato altrove va nel **cestino** del telefono con il suo contenuto, a meno che qui non sia stato
+  modificato dopo; ripristinato, torna anche sull'account.
+- La sincronizzazione avviene all'accesso, quando l'app torna in primo piano, un paio di secondi dopo una modifica e
+  ogni 30 minuti circa anche con l'app chiusa. Prima di scaricare l'app chiede all'account se c'è qualcosa di nuovo:
+  se non c'è, non scarica e non scrive nulla.
+  Con l'app aperta, una modifica fatta su un altro dispositivo arriva subito: l'app ascolta gli eventi del server e
+  smette di farlo quando esce dallo schermo.
+- Uno space si può **condividere** con un altro account dello stesso server: nella pagina dello space, *Invite
+  someone* mostra un QR code e un link, validi per una persona e sette giorni. Il QR, inquadrato con la fotocamera,
+  apre Pallino direttamente su *Join* (`pallino://invite#…`), sul server del proprio account; il link si manda in un
+  messaggio, e chi lo riceve entra da Profilo → *Join a shared space* (o aprendo il link). Tutti vedono e cambiano i progetti; nome, colore e prompt sono
+  dell'owner, che può togliere chi vuole; un membro può uscire. Chi esce o viene tolto perde lo space dal telefono;
+  task e note che aveva solo lì vanno nel suo cestino.
+- Anche le **note** (template compresi) vanno sull'account e tornano, negli space propri e in quelli
+  condivisi. Fissarne una non rimanda il suo testo; il testo parte qualche secondo dopo che si smette di scrivere. Se
+  due telefoni scrivono la stessa nota, la nota ha ciò che hanno scritto entrambi; i testi di prima sono in *History*,
+  nel menu della nota, da dove si possono rimettere.
+- Le **immagini** delle note vanno nello space sull'account appena aggiunte, di solito prima della nota. Sugli altri
+  telefoni una nota arrivata mostra subito lo spazio dell'immagine, che si scarica quando la nota si apre; con
+  Profilo → Pallino Cloud → *Pictures in advance* arrivano tutte prima, ma solo su Wi-Fi. Un'immagine oltre i 10 MB, o
+  quando lo space non ha più posto (1 GB), resta solo su questo telefono. Serve un server con le immagini attive.
+- Anche le **task** vanno sull'account e tornano, con sottotask, collegamenti a note e progetti, promemoria,
+  ricorrenza e abitudine. Vince l'ultima modifica della task intera: se un telefono la completa offline e un altro la
+  rinomina dopo, resta la rinomina. Una task assegnata a te lo è anche sugli altri tuoi telefoni; in uno space
+  condiviso i membri sono persone dello space, e una task assegnata a un membro arriva a lui come sua.
+- Le **chiavi API** sono per un programma che agisce per te, come un server MCP: Profilo → Pallino Cloud → *API
+  keys*, con un server che le ha. Una chiave ha un nome, una scadenza (mai, 30 o 90 giorni, un anno) e, per ogni space
+  del telefono che è già sull'account, che cosa può fare con task, note e progetti (leggere, creare, modificare,
+  completare, rischedulare, eliminare…); un'azione diversa da leggere e creare accende anche *Read*. Crearla e
+  cambiarne i permessi chiedono di nuovo la password, rinominarla no. Il segreto (`pallino_…`) si vede una sola volta,
+  appena creata, fuori da screenshot e app recenti; si copia negli appunti come dato sensibile e non resta né sul
+  telefono né sul server, che ne tiene solo l'impronta. I permessi su space che non sono su questo telefono restano
+  come sono; *Revoke key* la spegne dalla richiesta successiva.
+- Ordine degli space e delle task, persone senza account e luoghi restano sul telefono.
+- *Erase all data* e il ripristino di un backup riguardano solo il telefono: non eliminano space sull'account. Al
+  sync successivo gli space dell'account tornano e si uniscono per nome a quelli del telefono.
+
+Spegnendo l'interruttore si esce anche dal server;
+il profilo resta sul telefono.
+
+**Account cloud e account locale** sono distinti.
+- *Delete Pallino Cloud account*, da connessi e con la password, elimina l'account e tutto ciò che il server conserva
+  (gli space). Tutti i dispositivi escono; il telefono conserva tutti i suoi dati, che restano solo locali.
+- I dati del telefono si cancellano invece con *Erase all data* (sezione Data), che fa uscire anche da Pallino
+  Cloud: l'account e i suoi space restano sul server e rientrando tornano.
+Sezione **Data**:
+- *Export all notes*: zip di file `.md` o `.pallino`;
+- *Export backup*: un `.json` con tutte le task (subtask e link alle note compresi), le note, gli spazi con i loro prompt, i progetti e le preferenze;
+- *Import*: un backup `.json` si **aggiunge** a quello che c'è (dopo conferma), senza cancellare niente: i suoi spazi e progetti si uniscono a quelli con lo stesso nome (uno spazio prende le persone che non ha, e il prompt se non ne ha), i luoghi a quelli noti; le task prendono id nuovi, e una nota con l'id di un'altra nota ne prende uno nuovo. Quello che c'è già uguale non si duplica (una nota con lo stesso id e lo stesso contenuto, una task uguale in tutto tranne l'id), così reimportare lo stesso file non aggiunge niente; una nota cambiata da allora entra come copia. Le preferenze restano quelle del telefono. Su un telefono vuoto (il solo *Personal* di partenza) gli spazi restano nell'ordine del backup. Un `.md`, un `.pallino` o uno zip di note vengono aggiunti allo spazio corrente;
+- *Erase all data*: cancella task, note e preferenze di questo telefono, esce da Pallino Cloud (l'account resta) e
+  riporta alla schermata di benvenuto.
+
+Tutte le preferenze (utente, spazio, quick toggles, tema, chiaro o scuro, Size, spazio e filtri di Tasks, filtri salvati di Notes) sono salvate nel database.
+
+**Voce** (solo per le task: il dettato delle note non è ancora pronto, e in modalità Note il microfono non c'è):
+tieni premuto il microfono e rilascia, oppure scorri in su per bloccarlo, o tocca una volta per la
+modalità mani libere (le pause vanno bene; *Done* per finire, *Cancel* per buttare). Lo fa il riconoscitore di Android
+nella lingua scelta (vedi sotto), sul telefono se la lingua è scaricata (altrimenti il servizio vocale di Google,
+non Pallino); il permesso del microfono si chiede la prima volta. Quello che senti compare mentre parli.
+Per ora è preso alla lettera (l'AI lo leggerà meglio): in una task, una frase o un "then"/"poi" fa una task nuova; se
+ne escono più d'una, un foglio le propone da scegliere (o *Keep as one*).
+
+**Lingua del dettato**: Profilo → *Dictation* → *Language* (le lingue del telefono, più inglese e italiano; di default
+la prima del telefono). Si chiede esplicitamente al riconoscitore, nella regione e nel modo (sul telefono o online)
+che ha: da Android 13 lo dice lui, altrimenti si prova quello che di solito funziona finché uno va. Un telefono in
+"English (Italy)" (`en-IT`, che come modello vocale non esiste) detta in inglese americano, e senza la lingua
+scaricata offline si passa al riconoscimento online di Google invece di fallire.
+
+**Parole chiave del dettato** (solo a voce; scritte restano parole), in inglese e in italiano:
+- *urgent / urgente* → `!!!`; *important / importante / priorità alta* → `!!`; *low priority / bassa priorità / senza
+  fretta / con calma / non urgente* → `!` (anche con "è", "it's", "molto" davanti);
+- *remind me / ricordami / ricordamelo / avvisami* + quando → `;` ("ricordami domani mattina" → `;domani mattina`); con
+  *30 minuti prima / un'ora prima / il giorno prima* → `;30m` / `;1h` / `;1d`; con *tra 20 minuti / tra un'ora* → l'ora
+  esatta da adesso; "ricordami di chiamare Luca" è la task stessa ("Chiamare Luca");
+- *project / progetto* + nome → `&nome` (un progetto dello spazio anche di più parole, se no una parola);
+- *assign to / assegna a* + nome → `@nome`; *hashtag / etichetta* + parola → `#parola`.
+
+**Barra di navigazione personalizzabile**: Profilo → *Navigation* → **Navigation bar**. Quattro voci: Focus, Timeline, Tasks
+e Notes. Le frecce le spostano su e giù e l'interruttore nasconde Focus e Timeline (Tasks e Notes ci sono sempre);
+l'anteprima si aggiorna subito, **Done** chiude e **Reset** ripristina l'ordine iniziale. Nascondere una voce cambia solo la barra: i suoi dati e
+i collegamenti interni restano. Ordine e
+visibilità sono salvati nel database e nei backup; impostazioni vecchie o incomplete vengono normalizzate.
+**La prima voce da sinistra è la pagina di partenza**: l'app, riaperta dopo essere stata chiusa, parte da lì (Focus,
+se l'ordine non è cambiato; la prima visibile, se Focus è nascosto), e l'Indietro torna lì prima di uscire dall'app. Riaperta
+dall'icona mentre era in background, resta dov'era (`AppNavigation.start`).
+La configurazione è un modello immutabile (`NavigationPreferences`), con un unico renderer `BottomNav` per tutte
+le schermate, e non una serie di condizioni replicate per ogni tab.
+
+Le ultime tre ricerche non vuote sono memorizzate localmente nella sezione **Recent**, dalla più recente; una ricerca
+ripetuta torna in cima senza duplicati. Si aggiorna dopo una breve pausa, alla conferma, cancellazione o uscita.
+
+**Search**: ricerca testuale su task e note, anche archiviate (dopo le altre; tocca una nota per aprirla), filtri Tutti/Task/Note e per spazio,
+domande tipo "What's due this week?", "Rotaract tasks assigned to me".
+È uno dei posti del percorso, `~/search`: il campo è la barra stessa, con `>` al posto di `~`, e la tastiera
+si apre subito. Si torna usando la barra inferiore, oppure Indietro alla pagina di provenienza. Aprendo un risultato e tornando alla ricerca,
+testo e filtri restano come erano.
+
+**Tasks**: elenco raggruppato per giorno, con in cima **Inbox** per le task senza data (una task senza
+data resta senza data, anche con una scadenza: non diventa "oggi"; solo un orario da solo, "at 6pm", vuol dire oggi;
+nella Inbox le task con la scadenza più vicina stanno in cima), filtro per spazio, task spuntabili. Le righe sono
+compatte: titolo, spazio e icone con i valori (il bersaglio e la data della scadenza, la freccia e il titolo della task
+madre), senza descrizione (è nella pagina della task) né le parole *Deadline* o *Subtask of*; TalkBack le legge intere.
+Foglio **Filtri**, che si sommano tra loro:
+- *Priority*: Any, !!!, !!, !, *No priority*;
+- *When*: Any, *Overdue* (aperte, con il giorno o la scadenza passati), *Today* e *Next 7 days* (con il giorno o la scadenza), *With a deadline*, *No date* (nella Inbox, anche con una scadenza);
+- *Project*: Any, *No project* (anche su tutti gli spazi) e, scelto uno spazio, i suoi progetti (gli stessi dei chip in alto);
+- *Assigned to*: Anyone, Me, *Nobody* e, scelto uno spazio, le sue persone;
+- *Status*: Any, *To do*, *In progress*;
+- *Hide completed*: **acceso di default**, le task completate non si vedono finché non lo si spegne.
+
+**Status**: una task è *To do*, *In progress* o *Done*. Con un giorno **e** un'ora va *In progress* da sola quando
+arriva quel momento (anche mentre la guardi), finché non è fatta, rimandata o spostata più avanti: lo snooze, *Tomorrow*,
+un altro giorno o un'ora dopo la rimettono da fare. Con solo il giorno, o senza data, si avvia a mano: *Start* nella
+pagina della task, lo stato nell'editor (*To do* / *In progress*) o lo swipe *In progress*; completarla, rimandarla o
+spostarla più avanti la riporta da fare, e riaperta è di nuovo da fare. Una task in corso ha il **pallino pieno a
+metà** (in Tasks, in Focus e nella sua pagina, dove *Status* dice anche da quando), e in Focus sale un po' ("In
+progress"). Toccare il pallino la completa, come sempre. I sottotask non cambiano lo stato del genitore.
+
+Spazio e filtri **restano come li lasci**, anche chiudendo l'app: sono tra le preferenze (nel database e nel backup).
+Così le completate restano nascoste finché non si tocca *Hide completed*; con loro nascoste, una task spuntata (anche
+con lo swipe) esce dalla lista e il toast ha *Undo*. Il pallino sul pulsante dei filtri dice che qualcosa è cambiato
+rispetto all'inizio (anche le completate mostrate). Cambiando spazio, un progetto o una persona scelti tornano ad Any
+(sono di quello spazio); *No project*, Me e Nobody restano; un progetto o una persona che non ci sono più (eliminati,
+rinominati) contano come Any, e uno spazio eliminato riporta a *All*. *Reset* li riporta come all'inizio.
+
+**Non implementato**: AI per Focus; l’estrazione di task dalle note è disponibile sul telefono e, con la propria chiave, su Google AI Studio o Mistral.
+Quello che manca è in [BACKLOG.md](BACKLOG.md).
