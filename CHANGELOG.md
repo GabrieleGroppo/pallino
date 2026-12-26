@@ -19,6 +19,8 @@ Tests, docs, refactors and CI get no line.
 
 ## [Unreleased]
 
+## [0.27.0] - 2026-12-26
+
 ### Added
 
 - Whoever forgot their password gets an email with a link to choose a new one: `POST /v1/auth/password/forgot` asks for
