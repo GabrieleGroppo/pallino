@@ -1,0 +1,53 @@
+info:
+  name: Register
+  type: http
+  seq: 3
+http:
+  method: POST
+  url: '{{base_url}}/v1/auth/register'
+  headers:
+  - name: Content-Type
+    value: application/json
+  body:
+    type: json
+    data: |-
+      {
+        "email": "{{email}}",
+        "first_name": "{{first_name}}",
+        "last_name": "{{last_name}}",
+        "password": "{{password}}"
+      }
+runtime:
+  scripts:
+  - type: before-request
+    code: |-
+      const email = bru.getEnvVar("email");
+      bru.setVar("email", email || "bruno." + Date.now() + "." + Math.random().toString(36).slice(2, 10) + "@example.com");
+      bru.setVar("password", bru.getEnvVar("password"));
+      bru.deleteVar("access_token");
+      bru.deleteVar("user_id");
+  - type: after-response
+    code: |-
+      if (res.getStatus() === 201) {
+        bru.setVar("user_id", res.getBody().id);
+      }
+  - type: tests
+    code: |-
+      test("HTTP 201", function () {
+        expect(res.getStatus()).to.equal(201);
+      });
+      test("Profilo senza credenziali", function () {
+        const user = res.getBody();
+        expect(user.id).to.match(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);
+        expect(user.email).to.equal(bru.getVar("email").trim().toLowerCase());
+        expect(user).not.to.have.property("password");
+        expect(user).not.to.have.property("password_hash");
+      });
+settings:
+  encodeUrl: true
+  timeout: 15000
+  followRedirects: false
+  maxRedirects: 0
+  forwardAuthorizationHeader: false
+docs: |-
+  Eseguire per prima. Se email nell’ambiente Local è vuota, genera un indirizzo univoco per ogni esecuzione. Crea un utente di test persistente; non elimina account esistenti.
