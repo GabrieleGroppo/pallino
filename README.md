@@ -61,6 +61,8 @@ Per Neon impostare `DIRECT_DATABASE_URL` con la stringa non pooled: viene usata
 da migrazioni e listener `LISTEN/NOTIFY`.
 Senza questa variabile viene usata `DATABASE_URL` anche per queste operazioni.
 
+`SMTP_HOST` accende le email (vedi «Email»); senza, il server non ne manda.
+
 Per un server con registrazione disabilitata, dopo le migrazioni creare il primo
 account con il comando amministrativo; la password va letta da un file protetto
 o da un password manager tramite stdin, mai passata negli argomenti:
@@ -122,6 +124,30 @@ WEB_BUILD_DIR=/percorso/pallino/web/build docker compose -f compose.yaml -f comp
   commit nominato in `x-web-image`, che mette la build nel volume `web_app` (docs/DEPLOY.md, «App web»).
 
 Il job `web` della CI prova Pallino Web contro questo server.
+
+## Email
+
+Con un server SMTP chi ha dimenticato la password la recupera da solo: chiede un link dall'app (o con
+`POST /v1/auth/password/forgot`), lo riceve all'indirizzo dell'account e sceglie la password nuova sulla pagina `/reset`
+dell'app web. Il contratto è in [docs/API.md](docs/API.md#password-dimenticata), la configurazione della macchina della
+release, con Resend o altri, in [docs/DEPLOY.md](docs/DEPLOY.md#email).
+
+| Variabile | Che cosa è |
+| --- | --- |
+| `SMTP_HOST` | Il server SMTP. Vuota: nessuna email, e `password_reset` è falso in `/v1/capabilities` |
+| `SMTP_PORT` | Default `587` |
+| `SMTP_USERNAME`, `SMTP_PASSWORD` | Le credenziali, tutte e due o nessuna |
+| `SMTP_SECURITY` | `starttls` (default, obbligatorio: senza, il messaggio non parte), `tls` (default su 465 e 2465), `off` (in chiaro, mai con una password) |
+| `MAIL_FROM` | Il mittente, per esempio `Pallino <no-reply@example.com>`. Obbligatoria con `SMTP_HOST` |
+
+In locale [Mailpit](https://mailpit.axllent.org) riceve tutto e non consegna niente; i messaggi si leggono su
+`http://localhost:8025`:
+
+```sh
+docker run --rm -p 1025:1025 -p 8025:8025 axllent/mailpit
+SMTP_HOST=localhost SMTP_PORT=1025 SMTP_SECURITY=off MAIL_FROM=no-reply@localhost \
+  WEB_DIR=/percorso/pallino/web/build go run ./cmd/api
+```
 
 ## API v1
 
@@ -192,8 +218,8 @@ Nome e cognome richiedono 1–100 caratteri. La mail viene normalizzata in minus
 e resta univoca anche per registrazioni con maiuscole differenti (`409` sui
 duplicati). Il login restituisce lo stesso errore `401` per account inesistente
 e password errata. La registrazione rende invece riconoscibili gli indirizzi già
-registrati. Reset e verifica email sono rinviati all'integrazione del mail server;
-la proprietà dell'indirizzo non viene ancora verificata. Il cambio email verrà
+registrati. Chi ha dimenticato la password riceve un link per email (vedi «Email»).
+La proprietà dell'indirizzo non viene ancora verificata. Il cambio email verrà
 aggiunto con la verifica dell'indirizzo.
 
 Per cambiare username usare `{"username":"nuovo_nome"}`; i campi del profilo omessi restano invariati.
@@ -201,7 +227,7 @@ Per cambiare nome usare `{"first_name":"Ada","last_name":"Byron"}`. Per cambiare
 password usare `{"current_password":"...","new_password":"..."}`; dopo il `204`
 serve un nuovo login su tutti i dispositivi.
 
-Registrazione, login, cambio password ed eliminazione dell'account condividono un limite di 20 richieste al
+Registrazione, login, cambio password, scelta di una nuova da un link ed eliminazione dell'account condividono un limite di 20 richieste al
 minuto per IP remoto e quattro operazioni contemporanee per processo (`429`,
 `Retry-After: 60`). Non vengono fidati gli header `X-Forwarded-For`: dietro proxy
 il limite si applica al proxy. Prima di scalare servono limiti condivisi/all'edge.

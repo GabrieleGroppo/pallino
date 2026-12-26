@@ -5,7 +5,10 @@ package httpapi
 
 // capabilitiesDTO says what this server can do, for a client to ask only for that.
 type capabilitiesDTO struct {
-	PushProjectID string               `json:"push_project_id"`
+	PushProjectID string `json:"push_project_id"`
+	// PasswordReset is true when the server can send the link of who forgot their password (SMTP_HOST). An earlier
+	// server has no such field, and no such route.
+	PasswordReset bool                 `json:"password_reset"`
 	Sync          syncCapabilitiesDTO  `json:"sync"`
 	Agent         agentCapabilitiesDTO `json:"agent"`
 }

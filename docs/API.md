@@ -15,6 +15,7 @@ di uno dei due: va corretto, non interpretato.
 | --- | --- | --- |
 | `GET /health/live`, `GET /health/ready` | Vita del processo, con la versione; database raggiungibile e migrato | fatto |
 | `POST /v1/auth/register`, `/login`, `/logout`, `/refresh` | Account e sessioni | fatto |
+| `POST /v1/auth/password/forgot`, `/reset` | [Password dimenticata](#password-dimenticata): chiedere il link, scegliere la nuova | fatto |
 | `GET`, `PATCH /v1/users/me`; `POST /v1/users/me/password`, `/delete` | Il proprio account | fatto |
 | `GET`, `POST /v1/spaces`; `GET`, `PATCH`, `DELETE /v1/spaces/{space}` | Space | fatto |
 | `POST /v1/spaces/sync` | Sincronizzazione dei soli space | fatto |
@@ -32,7 +33,7 @@ di uno dei due: va corretto, non interpretato.
 | `GET /v1/agent/spaces`; `GET`, `POST /v1/agent/spaces/{space}/projects`, `…/notes`, `…/tasks` | Ciò che una chiave raggiunge; elenchi e creazioni | fatto |
 | `PATCH`, `DELETE /v1/agent/projects/{project}`; `GET`, `PATCH`, `DELETE /v1/agent/notes/{note}`, `/v1/agent/tasks/{task}` | Un record, con una chiave | fatto |
 | `POST /mcp` | Server MCP: ciò che fa una chiave, come tool per un client di intelligenza artificiale | fatto |
-| `GET` ogni altro percorso (`/`, `/tasks`, `/invite`…) | L'app web, se il server ha `WEB_DIR` (README, «App web»); altrimenti `404` | fatto |
+| `GET` ogni altro percorso (`/`, `/tasks`, `/invite`, `/reset`…) | L'app web, se il server ha `WEB_DIR` (README, «App web»); altrimenti `404` | fatto |
 
 ## Convenzioni
 
@@ -64,7 +65,7 @@ di uno dei due: va corretto, non interpretato.
 | 409 | `reset_required` | Il cursore appartiene a un'altra storia: vedi [Reset](#reset). Porta anche `epoch` |
 | 409 | `too_many_keys` | L'account ha già 20 chiavi API |
 | 409 | `name_taken` | Una chiave crea o rinomina un progetto sul nome di un altro progetto dello space |
-| 410 | `gone` | Invito scaduto, usato o revocato |
+| 410 | `gone` | Invito scaduto, usato o revocato; link di una password dimenticata scaduto, usato o superato |
 | 411 | `length_required` | Immagine caricata senza `Content-Length` |
 | 413 | `body_too_large` | Body JSON oltre il limite |
 | 413 | `blob_too_large`, `quota_exceeded` | Immagine troppo grande; space senza più posto |
@@ -85,6 +86,7 @@ di uno dei due: va corretto, non interpretato.
   Password sbagliata: `401 invalid_credentials`; nulla viene toccato. Il client conserva i propri dati locali.
   Gli space di cui era owner spariscono per ogni membro come se li avesse eliminati; dagli altri esce
   come un membro che se ne va; ciò che ha scritto negli space altrui resta.
+- `POST /v1/auth/password/forgot`, `/reset`: vedi [Password dimenticata](#password-dimenticata).
 - `POST /v1/auth/logout`: `204`, revoca la sessione corrente, incluso il refresh.
 - `POST /v1/auth/refresh`: `{"refresh_token":"…"}`, senza access token.
 
@@ -107,6 +109,30 @@ token: finché la coppia nata da quel token non è stata usata, il server la rit
 volte serve. Riutilizzare un refresh consumato in ogni altro caso (la coppia successiva è già stata usata, o è un
 token più vecchio) revoca quella sessione. Un `401` può significare token scaduto: provare il refresh una sola volta;
 se fallisce, richiedere il login senza eliminare dati locali.
+
+### Password dimenticata
+
+Chi non ricorda la password riceve per email un link con cui sceglierne un'altra. Serve un server che manda email
+(`password_reset` in [`/v1/capabilities`](#capacità)).
+
+- `POST /v1/auth/password/forgot`: `username` **oppure** `email`, senza autenticazione. `202` senza body, **sempre**:
+  che l'account esista o no, e prima ancora di averlo cercato. Il messaggio parte dopo la risposta, e solo la casella di
+  posta sa se è partito. `400 invalid_input` se mancano o ci sono tutti e due i campi, `503 disabled` se il server non
+  manda email, `429` oltre il limite o con troppi messaggi in attesa.
+- `POST /v1/auth/password/reset`: `{"token":"…","new_password":"…"}`, senza autenticazione. `204`: la password è
+  cambiata, e finiscono tutte le sessioni dell'account e ogni altro suo link. `410 gone` se il link non vale più, senza
+  dire perché. Una password rifiutata (`400 invalid_input`) non consuma il link.
+- Il link è `PUBLIC_URL/reset#<segreto>`: 43 caratteri base64url dopo il `#`. Il segreto sta nel fragment, come quello di
+  un invito, e non arriva nei log di un server o di un proxy. Il server ne conserva solo il digest SHA-256. Aprire il link
+  non lo consuma: lo fa solo `reset`, quindi un antivirus o un client di posta che lo visita non lo brucia.
+- Vale **un'ora** e **una volta**. Un account ha al massimo tre link validi insieme: oltre, la richiesta risponde `202`
+  come le altre e non parte nulla, così nessuno riempie la casella di un altro. Cambiare la password, in qualsiasi modo,
+  li annulla tutti.
+- Il messaggio nomina l'account per username e mai per nome: chiunque può registrare l'indirizzo di un altro, con un nome
+  scelto per farci arrivare un testo.
+- Le [chiavi API](#chiavi-api) restano valide, come con ogni cambio di password.
+- La pagina `/reset` è dell'app web: legge il segreto dal fragment, lo toglie dalla barra degli indirizzi e chiama
+  `reset`. Le altre app chiedono il link e lasciano che si apra nel browser.
 
 ## Space
 
@@ -924,6 +950,7 @@ sta ancora scrivendo.
 ```json
 {
   "push_project_id": "",
+  "password_reset": true,
   "sync": {
     "protocol": 2, "kinds": ["project", "note", "task"], "sharing": true, "versions": true, "blobs": true,
     "project_icons": true, "space_looks": true,
@@ -952,6 +979,8 @@ sta ancora scrivendo.
 - Il client manda solo i tipi in `kinds`, mostra inviti e membri solo con `sharing`, versioni solo con `versions`,
   l'icona dei progetti solo con `project_icons`, `look` solo con `space_looks`, e rispetta i limiti prima di inviare.
 - `push_project_id` è vuoto se FCM non è configurato.
+- `password_reset` è vero quando il server manda email (`SMTP_HOST`): solo allora il client offre di recuperare una
+  [password dimenticata](#password-dimenticata). Un server senza il campo non ha quelle route.
 - `agent`: le [chiavi API](#chiavi-api). `keys` è quante ne può avere un account, `page` quanti record al massimo
   dà un elenco, `actions` il vocabolario dei permessi per tipo, nell'ordine in cui mostrarli. Un server senza
   `agent` non ha chiavi.
@@ -1026,11 +1055,12 @@ non è una garanzia temporale.
 ## Limiti e operatività
 
 - Refresh: 20 richieste/minuto per IP. Route con Bearer: 300 richieste/minuto per IP, condivise. Registrazione,
-  login e cambio password hanno il proprio limite. Tutti i limiti sono per processo; `429` include `Retry-After: 60`.
+  login, cambio password e scelta di una nuova da un link hanno il proprio limite; `POST /v1/auth/password/forgot` ne
+  ha uno suo, di 20 richieste/minuto per IP. Tutti i limiti sono per processo; `429` include `Retry-After: 60`.
 - Scadenze: 10 secondi per richiesta; 60 secondi per `/v1/sync` e per le immagini.
 - Le scritture e le revoche sono serializzate da un advisory lock transazionale; le letture non lo acquisiscono.
 - Le tombstone vengono conservate: nessuna potatura in questa versione.
-- Non registrare token, segreti degli inviti o body privati nei log.
+- Non registrare token, segreti degli inviti e dei link di una password, indirizzi email o body privati nei log.
 
 ## Compatibilità
 
@@ -1046,3 +1076,6 @@ non la manda e non la legge, e le sue scritture tengono quella che c'è; un clie
 L'icona e il colore di ciascuno (`look`, migrazione `017`) si aggiungono allo stesso modo. Un client di prima non manda
 `look` e ignora quello che riceve, ma mostra già la scelta fatta altrove, perché la legge in `palette`; la copia che
 rimanda non la cambia.
+
+Il recupero di una [password dimenticata](#password-dimenticata) (migrazione `018`) è fatto di due route nuove e di
+`password_reset` nelle capacità: un client di prima non le conosce e non cambia nulla per lui.

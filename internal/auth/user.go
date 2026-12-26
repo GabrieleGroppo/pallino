@@ -18,6 +18,15 @@ var (
 	ErrUsernameExists     = errors.New("username already registered")
 	ErrEmailExists        = errors.New("email already registered")
 	ErrInvalidCredentials = errors.New("invalid credentials")
+	// ErrTooManyResets: the account has ResetLinks links for a new password that still work.
+	ErrTooManyResets = errors.New("too many password resets")
+)
+
+// A link for a new password works for ResetLife, and an account has at most ResetLinks that work: together they are
+// also how many messages anyone can have sent to someone else's address, ResetLinks per ResetLife.
+const (
+	ResetLife  = time.Hour
+	ResetLinks = 3
 )
 
 type User struct {

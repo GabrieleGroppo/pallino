@@ -258,6 +258,70 @@
         }
       }
     },
+    "/v1/auth/password/forgot": {
+      "post": {
+        "tags": ["Account"],
+        "operationId": "forgotPassword",
+        "summary": "Chiede il link per una password nuova",
+        "description": "Con l'email **oppure** lo username. Il link arriva all'email dell'account.\n\nLa risposta è la stessa, e altrettanto rapida, che l'account esista o no. Al massimo 3 link validi per account: finché ci sono non ne parte un altro.\n\nC'è solo se il server manda email (`password_reset` nelle capacità). 20 richieste al minuto per IP.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {"$ref": "#/components/schemas/ForgotPasswordRequest"},
+              "example": {"email": "ada@example.com"}
+            }
+          }
+        },
+        "responses": {
+          "202": {"description": "Ricevuta. Se l'account esiste, il messaggio parte."},
+          "400": {
+            "description": "`invalid_json`: il body non è un solo oggetto JSON con i campi previsti. `invalid_input`: né email né username, o tutti e due.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "413": {"$ref": "#/components/responses/BodyTooLarge"},
+          "415": {"$ref": "#/components/responses/NotJSON"},
+          "429": {"$ref": "#/components/responses/RateLimited"},
+          "503": {
+            "description": "`disabled`: il server non manda email.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          }
+        },
+        "security": []
+      }
+    },
+    "/v1/auth/password/reset": {
+      "post": {
+        "tags": ["Account"],
+        "operationId": "resetPassword",
+        "summary": "Sceglie una password nuova con il link",
+        "description": "Il link è `PUBLIC_URL/reset#<segreto>`: vale un'ora e una volta sola. Revoca **tutte** le sessioni dell'account e gli altri link; non le chiavi API. Una password rifiutata non consuma il link.\n\nHa il limite di frequenza delle route con una password: 20 richieste al minuto per IP, insieme.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {"$ref": "#/components/schemas/ResetPasswordRequest"},
+              "example": {"token": "…", "new_password": "un'altra passphrase lunga"}
+            }
+          }
+        },
+        "responses": {
+          "204": {"description": "Fatto. Si accede con la password nuova."},
+          "400": {
+            "description": "`invalid_json`: il body non è un solo oggetto JSON con i campi previsti. `invalid_input`: la password è fuori dalle regole, o `token` non ha la forma di un segreto.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "410": {
+            "description": "`gone`: il link è scaduto, già usato, o di prima di un cambio di password; o non è mai esistito.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "413": {"$ref": "#/components/responses/BodyTooLarge"},
+          "415": {"$ref": "#/components/responses/NotJSON"},
+          "429": {"$ref": "#/components/responses/RateLimited"}
+        },
+        "security": []
+      }
+    },
     "/v1/users/me/password": {
       "post": {
         "tags": ["Account"],
@@ -2021,10 +2085,11 @@
             "description": "Il progetto FCM; vuoto se le push non sono configurate.",
             "example": ""
           },
+          "password_reset": {"type": "boolean", "description": "Il server manda il link di chi ha dimenticato la password."},
           "sync": {"$ref": "#/components/schemas/SyncCapabilities"},
           "agent": {"$ref": "#/components/schemas/AgentCapabilities"}
         },
-        "required": ["push_project_id", "sync", "agent"]
+        "required": ["push_project_id", "password_reset", "sync", "agent"]
       },
       "RegisterRequest": {
         "type": "object",
@@ -2088,6 +2153,26 @@
           }
         },
         "required": ["current_password", "new_password"],
+        "additionalProperties": false
+      },
+      "ForgotPasswordRequest": {
+        "type": "object",
+        "description": "`email` **oppure** `username`.",
+        "properties": {"username": {"type": "string"}, "email": {"type": "string"}},
+        "additionalProperties": false
+      },
+      "ResetPasswordRequest": {
+        "type": "object",
+        "properties": {
+          "token": {"type": "string", "description": "Ciò che nel link segue il `#`: 43 caratteri base64url."},
+          "new_password": {
+            "type": "string",
+            "description": "Almeno 15 caratteri, al massimo 1024 byte.",
+            "format": "password",
+            "minLength": 15
+          }
+        },
+        "required": ["token", "new_password"],
         "additionalProperties": false
       },
       "DeleteAccountRequest": {

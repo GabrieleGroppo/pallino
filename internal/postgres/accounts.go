@@ -6,6 +6,7 @@ import (
 	"errors"
 
 	"github.com/GabrieleGroppo/pallino-cloud/internal/auth"
+	"github.com/GabrieleGroppo/pallino-cloud/internal/cloud"
 	"github.com/jackc/pgx/v5/pgconn"
 )
 
@@ -62,10 +63,65 @@ func (s *Store) ChangePassword(ctx context.Context, id, oldHash, newHash string)
 	if n != 1 {
 		return auth.ErrInvalidCredentials
 	}
-	if _, err := tx.ExecContext(ctx, `DELETE FROM user_sessions WHERE user_id=$1`, id); err != nil {
+	if err = endAccess(ctx, tx, id); err != nil {
 		return err
 	}
-	if _, err = tx.ExecContext(ctx, `DELETE FROM auth_sessions WHERE user_id=$1`, id); err != nil {
+	return s.commitAndSignal(ctx, tx)
+}
+
+// endAccess ends what the earlier password opened, once it has changed: every session, and the links for a new one.
+func endAccess(ctx context.Context, tx *sql.Tx, id string) error {
+	for _, query := range []string{`DELETE FROM user_sessions WHERE user_id=$1`, `DELETE FROM auth_sessions WHERE user_id=$1`, `DELETE FROM password_resets WHERE user_id=$1`} {
+		if _, err := tx.ExecContext(ctx, query, id); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// CreatePasswordReset keeps the digest of a new link's secret for the account with that email or username, valid for
+// auth.ResetLife. auth.ErrNotFound without such an account, auth.ErrTooManyResets at auth.ResetLinks that still work:
+// the earlier ones stay, so that asking for someone else does not undo the link they are about to open.
+func (s *Store) CreatePasswordReset(ctx context.Context, login string, digest []byte) (auth.User, error) {
+	tx, err := s.locked(ctx)
+	if err != nil {
+		return auth.User{}, err
+	}
+	defer tx.Rollback()
+	a, err := scanAccount(tx.QueryRowContext(ctx, `SELECT `+accountColumns+` FROM users WHERE email=$1 OR username=$1`, login))
+	if err != nil {
+		return auth.User{}, err
+	}
+	var links int
+	if err = tx.QueryRowContext(ctx, `SELECT count(*) FROM password_resets WHERE user_id=$1 AND expires_at>now()`, a.ID).Scan(&links); err != nil {
+		return auth.User{}, err
+	}
+	if links >= auth.ResetLinks {
+		return auth.User{}, auth.ErrTooManyResets
+	}
+	if _, err = tx.ExecContext(ctx, `INSERT INTO password_resets(digest,user_id,expires_at) VALUES($1,$2,now()+make_interval(secs=>$3))`, digest, a.ID, auth.ResetLife.Seconds()); err != nil {
+		return auth.User{}, err
+	}
+	return a.User, tx.Commit()
+}
+
+// ResetPassword changes the password of the account a link was sent to, and ends its sessions and its links, this
+// one included. cloud.ErrGone for a link nobody was sent, used, past its end, or from before another change.
+func (s *Store) ResetPassword(ctx context.Context, digest []byte, newHash string) error {
+	tx, err := s.locked(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	var id string
+	err = tx.QueryRowContext(ctx, `UPDATE users SET password_hash=$2,updated_at=now() WHERE id=(SELECT user_id FROM password_resets WHERE digest=$1 AND expires_at>now()) RETURNING id::text`, digest, newHash).Scan(&id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return cloud.ErrGone
+	}
+	if err != nil {
+		return err
+	}
+	if err = endAccess(ctx, tx, id); err != nil {
 		return err
 	}
 	return s.commitAndSignal(ctx, tx)

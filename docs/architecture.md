@@ -41,6 +41,7 @@ cmd/api ─────────────▶ internal/httpapi ──▶ in
         │                      └── interfacce in store.go ────────────┘  implementate da *postgres.Store
         ├──▶ internal/blob   (file delle immagini)
         ├──▶ internal/push   (FCM, facoltativo)
+        ├──▶ internal/recovery ──▶ internal/mail   (link di una password dimenticata, facoltativo: SMTP_HOST)
         └──▶ internal/webapp (l'app web, facoltativa: WEB_DIR)
 ```
 
@@ -52,6 +53,8 @@ cmd/api ─────────────▶ internal/httpapi ──▶ in
 | `internal/blob` | Tenere file nominati dal loro SHA-256 | Space, membri, quote |
 | `internal/auth` | Password, token, regole di username e profilo | Tutto il resto |
 | `internal/push` | Mandare avvisi FCM dopo un commit | Contenuti |
+| `internal/recovery` | Il link di chi ha dimenticato la password: farlo, scrivere il messaggio, riprovare | SMTP, HTTP, SQL |
+| `internal/mail` | Consegnare un messaggio a un server SMTP | Account, che cosa dice il messaggio |
 | `internal/webapp` | Servire la build di pallino-web e smistare fra app e API | API, account, contenuti |
 
 Regole di dipendenza, che il compilatore fa già rispettare e che vanno mantenute:
@@ -60,6 +63,8 @@ Regole di dipendenza, che il compilatore fa già rispettare e che vanno mantenut
 - `httpapi` importa `cloud`, `auth`, `blob` (solo l'interfaccia `blob.Store`) e `version`; **non** importa `postgres`: parla
   con lo store attraverso le interfacce di `httpapi/store.go` e `httpapi/api.go`.
 - `postgres` importa `cloud` e `auth`; non importa `httpapi`.
+- `recovery` importa `auth` e `mail`, e parla con lo store attraverso la propria interfaccia; `httpapi` non lo conosce:
+  gli affida le richieste con `PasswordLinks`.
 - Solo `cmd/api` conosce tutti e li collega.
 
 Dove va una regola nuova: se si può decidere senza leggere il database (un limite, la forma di un record, chi vince
@@ -73,7 +78,7 @@ richiede di leggere righe sta in `postgres`, nella transazione dell'operazione; 
 
 | File | Responsabilità | Stato |
 | --- | --- | --- |
-| `cmd/api/main.go` | Legge la configurazione, apre lo store e la directory delle immagini, avvia listener degli avvisi, mittente FCM e server HTTP (con l'app web davanti, se c'è `WEB_DIR`); pulizia oraria (sessioni; immagini inutilizzate); spegnimento ordinato | fatto, con `PublicURL` e `BlobDir`. Le scadenze di 60 s non sono qui: le sposta `httpapi/api.go` per le sole route che le hanno |
+| `cmd/api/main.go` | Legge la configurazione, apre lo store e la directory delle immagini, avvia listener degli avvisi, mittente FCM, mittente dei link di una password e server HTTP (con l'app web davanti, se c'è `WEB_DIR`); pulizia oraria (sessioni; immagini inutilizzate); spegnimento ordinato | fatto, con `PublicURL` e `BlobDir`. Le scadenze di 60 s non sono qui: le sposta `httpapi/api.go` per le sole route che le hanno |
 | `cmd/migrate/main.go` | Applica le migrazioni; `rotate-epochs` dopo il ripristino di un backup | fatto |
 | `cmd/create-user/main.go` | Crea un account da riga di comando, con la password da stdin | fatto |
 
@@ -94,7 +99,7 @@ richiede di leggere righe sta in `postgres`, nella transazione dell'operazione; 
 | File | Responsabilità | Stato |
 | --- | --- | --- |
 | `password.go` | Argon2id: hash, verifica, regole della password | fatto |
-| `user.go` | `User`, `Account`, token casuali e loro digest (`NewToken`, `TokenHash`), normalizzazione di username e profilo | fatto |
+| `user.go` | `User`, `Account`, token casuali e loro digest (`NewToken`, `TokenHash`), normalizzazione di username e profilo; quanto vale il link di una password e quanti ne ha un account (`ResetLife`, `ResetLinks`) | fatto |
 
 ### `internal/cloud` — il dominio
 
@@ -124,7 +129,7 @@ richiede di leggere righe sta in `postgres`, nella transazione dell'operazione; 
 | `respond.go` | Leggere un body JSON entro un limite; scrivere JSON ed errori; `refusals`: come ogni rifiuto del dominio diventa stato e codice | fatto |
 | `auth.go` | Bearer token, `authenticated`, forma di UUID e segreti | fatto |
 | `limit.go` | Limiti per IP e per route, posti per l'hashing delle password | fatto |
-| `account.go` | Registrazione, login, logout, refresh, profilo, password, eliminazione dell'account | fatto |
+| `account.go` | Registrazione, login, logout, refresh, password dimenticata, profilo, password, eliminazione dell'account | fatto |
 | `spaces.go` | REST degli space e `POST /v1/spaces/sync` | fatto |
 | `members.go` | Inviti e membri | fatto |
 | `sync.go` | `POST /v1/sync`: decodifica, errori di protocollo, una chiamata allo store, risposta | fatto |
@@ -150,7 +155,7 @@ richiede di leggere righe sta in `postgres`, nella transazione dell'operazione; 
 | `tx.go` | Il confine di ogni operazione: `locked` (lock comune), `Execute` per i comandi, `write` e `read` per i metodi tipizzati, avviso dopo il commit | fatto |
 | `commands.go` | Smista un `Command` alla funzione della sua area | fatto |
 | `revisions.go` | Il contatore delle revisioni e chi viene avvisato: `writing.next`, `touchSpace`, `touchUser` | fatto |
-| `accounts.go` | Utenti, password, eliminazione dell'account, rotazione delle epoche | fatto; `leaveAll` prima della cascata |
+| `accounts.go` | Utenti, password e link per una nuova (`CreatePasswordReset`, `ResetPassword`; `endAccess` toglie sessioni e link), eliminazione dell'account, rotazione delle epoche | fatto; `leaveAll` prima della cascata |
 | `sessions.go` | Principal, emissione e rinnovo dei token, pulizia | fatto |
 | `spaces.go` | Space: membership del chiamante, elenco, creazione, eliminazione con le tombstone, unione di `spaces.sync`, `setLook` | fatto: ruoli attraverso `cloud.Can`, una tombstone per membro |
 | `members.go` | Inviti e membri; `membersOf`; `leaveAll` | fatto |
@@ -168,15 +173,18 @@ richiede di leggere righe sta in `postgres`, nella transazione dell'operazione; 
 | `events.go` | `LISTEN/NOTIFY` e canali che svegliano SSE e FCM | fatto |
 | `migrate.go` | Applica le migrazioni in ordine, in transazione, con checksum | fatto |
 
-### `internal/blob`, `internal/push`, `migrations`
+### `internal/blob`, `internal/push`, `internal/recovery`, `internal/mail`, `migrations`
 
 | File | Responsabilità | Stato |
 | --- | --- | --- |
 | `internal/blob/blob.go` | `Store`: salvare, aprire ed eliminare un file per hash | fatto (interfaccia) |
 | `internal/blob/dir.go` | `Dir`: l'implementazione su una directory, con scrittura atomica | fatto |
 | `internal/push/fcm.go` | Mittente FCM: ascolta gli avvisi dopo il commit e li accorpa | fatto |
+| `internal/recovery/recovery.go` | `Links`: la coda delle richieste (`Ask`), un messaggio alla volta (`Run`), tre tentativi; il testo del messaggio | fatto |
+| `internal/recovery/message.html` | Il messaggio in HTML, con l'icona presa da `PUBLIC_URL/icons/icon-192.png` (app web) | fatto |
+| `internal/mail/smtp.go` | `SMTP`: un messaggio di testo e HTML via SMTP, con STARTTLS o TLS dal primo byte; `off` solo senza password | fatto |
 | `internal/webapp/webapp.go` | `New`: la build di pallino-web (`WEB_DIR`), file com'è e `index.html` per ogni altro percorso, cache e intestazioni, niente file nascosti; `Routes`: `/v1/` e `/health/` all'API, il resto all'app | fatto |
-| `migrations/*.sql` | Lo schema, una migrazione per file, incorporate nel binario | fatto fino a `017` |
+| `migrations/*.sql` | Lo schema, una migrazione per file, incorporate nel binario | fatto fino a `018` |
 
 ## 4. Due modi di chiamare lo store
 
@@ -231,6 +239,14 @@ riutilizzo e la sessione finisce. `user_sessions` resta per i vecchi token fino 
 
 Le password usano Argon2id con salt distinto (64 MiB, tre iterazioni, parallelismo uno). I token hanno 256 bit di
 entropia; si conservano solo digest SHA-256. Gli username sono etichette, non prove d'identità.
+
+**Password dimenticata.** Il contratto è in [API.md](API.md#password-dimenticata). `password_resets` (migrazione `018`)
+tiene il digest di ogni link ancora valido, con la sua scadenza; le righe scadute se ne vanno con la pulizia oraria.
+`POST /v1/auth/password/forgot` mette la richiesta in coda e risponde: cercare l'account, creare il link e parlare con il
+server SMTP avvengono dopo, in `internal/recovery`, così né la risposta né il tempo che impiega dicono se l'account
+esiste, e nessuna chiamata di rete sta nel lock comune. La coda è in memoria: un riavvio perde ciò che aspetta, e chi
+non riceve nulla chiede di nuovo. Nei log non finiscono né indirizzi né link. `ResetPassword` consuma il link, cambia
+l'hash e chiude ogni accesso (`endAccess`) in una transazione, con l'hash calcolato prima.
 
 `spaces` contiene metadati, versione e `updated_at`. Ogni space ha una membership `owner`, creata con lo space, e
 quante membership `member` si vuole fino al limite. Elenco, lettura e autorizzazione passano sempre
@@ -352,5 +368,5 @@ Il contratto è in [API.md](API.md#chiavi-api); qui le responsabilità. Su di es
 - L'ordine manuale di task e note, il cestino, le preferenze, i luoghi e le persone senza account restano per
   dispositivo.
 - Nessuna potatura delle tombstone, nessuna compressione, nessuna cifratura end-to-end.
-- Verifica dell'email e reset della password restano futuri. Prima di più repliche esposte configurare limiti
-  condivisi all'edge: quelli applicativi sono per processo e IP remoto.
+- L'indirizzo email non è verificato: chi si registra con uno sbagliato non recupera la password. Prima di
+  più repliche esposte configurare limiti condivisi all'edge: quelli applicativi sono per processo e IP remoto.

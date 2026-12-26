@@ -38,6 +38,18 @@ type passwordRequest struct {
 	New     string `json:"new_password"`
 }
 
+// forgotPasswordRequest names the account by username or by email, not both, as login does.
+type forgotPasswordRequest struct {
+	Username string `json:"username"`
+	Email    string `json:"email"`
+}
+
+// resetPasswordRequest carries the secret of the link, what comes after its #.
+type resetPasswordRequest struct {
+	Token string `json:"token"`
+	New   string `json:"new_password"`
+}
+
 // deleteAccountRequest confirms the deletion with the password.
 type deleteAccountRequest struct {
 	Password string `json:"password"`

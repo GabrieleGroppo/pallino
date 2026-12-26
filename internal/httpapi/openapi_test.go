@@ -107,6 +107,7 @@ func TestOpenAPIHasEveryRoute(t *testing.T) {
 func TestOpenAPIHasTheFieldsOfTheDTOs(t *testing.T) {
 	requests := map[string]any{
 		"RegisterRequest": registerRequest{}, "LoginRequest": loginRequest{}, "ProfileRequest": profileRequest{}, "PasswordRequest": passwordRequest{},
+		"ForgotPasswordRequest": forgotPasswordRequest{}, "ResetPasswordRequest": resetPasswordRequest{},
 		"DeleteAccountRequest": deleteAccountRequest{}, "RefreshRequest": refreshRequest{}, "SpaceCreate": spaceInput{}, "SpaceUpdate": spaceInput{},
 		"SpaceState": syncSpaceDTO{}, "SpaceLookInput": lookInput{}, "SpacesSyncRequest": syncRequestDTO{}, "InvitationTokenRequest": invitationTokenRequest{},
 		"InvitationAcceptRequest": invitationAcceptRequest{}, "MemberNameRequest": memberNameRequest{}, "BlobRef": blobRefDTO{}, "ProjectInput": projectInput{},

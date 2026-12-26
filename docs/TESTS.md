@@ -12,10 +12,10 @@ TEST_DATABASE_URL='postgres://utente:password@localhost:5432/database?sslmode=di
 
 - Senza `TEST_DATABASE_URL` i test di `internal/httpapi` si saltano: **non** è un esito valido per consegnare una
   fase. Serve un PostgreSQL vero (16 o successivo); ogni test crea uno schema temporaneo e lo elimina.
-- Stato a oggi: 190 test passano (152 in `internal/httpapi`, 18 in `internal/cloud`, 4 in `internal/blob`, 3 in
-  `internal/webapp`, 13 fra `auth`, `config`, `push` e `version`) e nessuno è saltato: le cinque fasi, le chiavi API,
-  il server MCP, l'icona dei progetti e quella di ciascuno per uno space sono scritti. Senza `TEST_DATABASE_URL` si saltano 138 dei
-  152 di `internal/httpapi`: restano quelli che non aprono il database.
+- Stato a oggi: 202 test passano (156 in `internal/httpapi`, 18 in `internal/cloud`, 5 in `internal/mail`, 4 in `internal/blob`, 3 in
+  `internal/recovery`, 3 in `internal/webapp`, 13 fra `auth`, `config`, `push` e `version`) e nessuno è saltato: le cinque fasi, le chiavi API,
+  il server MCP, l'icona dei progetti, quella di ciascuno per uno space e la password dimenticata sono scritti. Senza `TEST_DATABASE_URL` si saltano 142 dei
+  156 di `internal/httpapi`: restano quelli che non aprono il database.
 - La CI esegue anche staticcheck (`go run honnef.co/go/tools/cmd/staticcheck@2026.2.2 ./...`).
 - `TestNewDir` prova una directory che non si può scrivere solo se i test non girano come root: i permessi non
   fermano root.
@@ -26,6 +26,7 @@ TEST_DATABASE_URL='postgres://utente:password@localhost:5432/database?sslmode=di
 | --- | --- | --- |
 | `internal/cloud/*_test.go` | Le regole pure: chi vince un conflitto, che cosa rende un record non valido, la tabella dei permessi, il cursore di pagina. **Ogni caso di una regola sta qui**, in una tabella | no |
 | `internal/blob/*_test.go` | La directory delle immagini: scrittura atomica, verifiche, concorrenza | no |
+| `internal/mail/*_test.go`, `internal/recovery/*_test.go` | L'invio contro un server SMTP finto, sul loopback; il messaggio, i tentativi e la coda, con il tempo di `synctest` | no |
 | `internal/httpapi/*_test.go` | Il contratto, da fuori: richieste HTTP vere contro un server vero su PostgreSQL vero. Provano che la regola applicata è quella giusta, e ciò che esiste solo con il database: autorizzazione, transazioni, revisioni, avvisi | sì |
 
 Non ci sono test di `internal/postgres` da solo, né store finti: un comportamento che non si vede dall'HTTP non è
@@ -278,6 +279,28 @@ Il `look` di un membro, con la migrazione `017`, in `space_looks_test.go`. `clou
 | `TestLookValidation` | Palette o istante mancanti o sbagliati: `400`, e non si scrive nulla |
 | `TestMigrationToSpaceLooksKeepsMembers` | Dalla `016` space e membri restano, senza `look`; `Ready` vuole la colonna; il server di prima scrive ancora |
 
+### Password dimenticata (13, scritti)
+
+Il link per email, con la migrazione `018`. In `internal/httpapi/recovery_test.go` il server ha `recovery.Links` vero e, al
+posto del server SMTP, una casella che tiene i messaggi (`outbox`): il segreto si legge dal messaggio, come fa chi lo
+riceve.
+
+| Test | Che cosa prova |
+| --- | --- |
+| `TestForgottenPassword` | Chiedere con email o username, scegliere la password, sessioni finite, link che vale una volta, password rifiutata che non lo consuma |
+| `TestForgottenPasswordTellsNothing` | La stessa risposta per chi non ha un account, e nessun messaggio; body sbagliati; un segreto che nessuno ha ricevuto |
+| `TestPasswordLinksEnd` | Al massimo tre link per account; scaduto dopo un'ora e tolto dalla pulizia; annullato da un cambio di password; nel database solo il digest |
+| `TestForgottenPasswordWithoutMail` | Senza SMTP `503 disabled` e `password_reset` falso |
+| `recovery.TestMessage` | Il messaggio nomina l'account per username e porta il link in testo e HTML; la pagina è intera, con l'icona |
+| `recovery.TestTriesAgain` | Tre tentativi, con le attese; nei log né indirizzo né link |
+| `recovery.TestQueueHasAnEnd` | Una coda piena rifiuta, e non blocca chi chiede |
+| `mail.TestSendOverTLS` | STARTTLS e TLS dal primo byte, credenziali, intestazioni e le due parti del messaggio |
+| `mail.TestSendRefusesClear` | Senza STARTTLS offerto non parte nulla; una password con `off` è un errore |
+| `mail.TestSendChecksTheCertificate` | Un certificato che non è del server ferma l'invio |
+| `mail.TestSendInClear` | `off`, per Mailpit |
+| `mail.TestSendGivesUp` | Un server che non risponde non trattiene l'invio |
+| `config.TestMail` | Le variabili, i loro default e gli errori |
+
 ### Documento OpenAPI (5, scritti)
 
 `documented`, in `documented_test.go`, sta nel client di ogni fixture: ogni risposta che un test riceve deve avere la
@@ -319,6 +342,8 @@ dicendolo nel commit; il resto deve continuare a passare senza modifiche.
 | chiavi | `TestAccountLifecycle` | Le tabelle guadagnano `api_keys` e `api_key_grants` |
 | chiavi | `TestCapabilitiesAnnounceSyncAndLimits` | Le capacità annunciano `agent`: chiavi per account, pagina, azioni per tipo |
 | OpenAPI | `newFixture`, `newFixtureWith` | Il client del server passa da `documented` |
+| password | `TestDeleteAccount` | L'account ha un link per una nuova password; dopo l'eliminazione non ne resta nulla |
+| password | `TestAccountLifecycle` | Le tabelle guadagnano `password_resets` |
 | chiavi | `cloud.TestDefaultLimits` | `AccountKeys` 20 e `KeyPage` 200 |
 
 ## Verifiche oltre i test automatici

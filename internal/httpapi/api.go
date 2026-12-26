@@ -29,6 +29,9 @@ type Store interface {
 	Authenticate(context.Context, []byte) (auth.Account, error)
 	DeleteSession(context.Context, []byte) error
 	ChangePassword(context.Context, string, string, string) error
+	// ResetPassword changes the password of the account the link with that digest was sent to, and ends its sessions
+	// and its links; cloud.ErrGone when the link doesn't work (any more).
+	ResetPassword(ctx context.Context, digest []byte, newHash string) error
 	DeleteUser(context.Context, string, string) error
 
 	SharingStore
@@ -44,12 +47,19 @@ type Options struct {
 	PushProjectID        string
 	// PublicURL is the origin invitation links start with (PUBLIC_URL), without a trailing slash.
 	PublicURL string
+	// PasswordLinks sends the link of who forgot their password; nil when the server is not configured to send mail
+	// (no SMTP_HOST): asking for one is then 503 disabled, and capabilities say so.
+	PasswordLinks PasswordLinks
 	// Blobs keeps the files of the images; nil when the server is not configured for them (no BLOB_DIR): the blob
 	// routes then answer 503 disabled, and capabilities say so.
 	Blobs blob.Store
 	// Limits are those the server enforces and announces; the zero value means cloud.DefaultLimits.
 	Limits cloud.Limits
 }
+
+// PasswordLinks sends links for a new password; *recovery.Links implements it. Ask answers at once, without having
+// looked for the account: false only when too many requests are waiting.
+type PasswordLinks interface{ Ask(login string) bool }
 
 type API struct {
 	options       Options
