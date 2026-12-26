@@ -1,0 +1,23 @@
+info:
+  name: Health
+  type: http
+  seq: 1
+http:
+  method: GET
+  url: '{{base_url}}/health/live'
+runtime:
+  scripts:
+  - type: tests
+    code: |-
+      test("HTTP 200", function () {
+        expect(res.getStatus()).to.equal(200);
+      });
+      test("Servizio pronto", function () {
+        expect(res.getBody().status).to.equal("ok");
+      });
+settings:
+  encodeUrl: true
+  timeout: 15000
+  followRedirects: false
+  maxRedirects: 0
+  forwardAuthorizationHeader: false

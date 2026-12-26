@@ -36,7 +36,7 @@ pesante, oppure altri punti non possono partire. I punti non bloccanti sono migl
 | 10 | Avvio fuori dal thread principale | No | — | Piccolo | [x] |
 | 11 | Chiave d'ordine sparsa al posto di `position` | No | 8 | Medio | [x] |
 | 12 | Testo in `note_bodies` e chiavi esterne | No | 8, 11 | Medio | [x] (1 e 2; il 3 no, deciso dal proprietario) |
-| 13 | R8, Baseline Profile, Macrobenchmark | No | 1 | Medio | [x] (misure di release da raccogliere: benchmark/BENCHMARK.md) |
+| 13 | R8, Baseline Profile, Macrobenchmark | No | 1 | Medio | [x] (misure di release da raccogliere: android/benchmark/BENCHMARK.md) |
 | 14 | Riuso e code smells | No | — | Grande, a pezzi | [ ] (metà: vedi lo stato nel punto) |
 | 15 | Immagini nelle note | No | 6, 7, 8 | Grande | [x] (fasi 1, 2 e parte della 3; il sync con la fase 4) |
 | 16 | Contratto comune delle formule con la versione Svelte | No | — | Medio | [x] (metà Android) |
@@ -102,7 +102,7 @@ la nota è a schermo (`NoteViewModel`).
 
 - **Bloccante:** sì. Senza una nota pesante uguale per tutti non si può dire se un punto ha funzionato.
 - **Dipende da:** niente. **Sblocca:** la verifica di tutti i punti.
-- **File nuovi:** `app/src/test/java/me/pallino/logic/notes/HeavyNotes.kt`, `demo/pallino-heavy.json`.
+- **File nuovi:** `android/app/src/test/java/me/pallino/logic/notes/HeavyNotes.kt`, `android/demo/pallino-heavy.json`.
 
 **Cosa fare.**
 
@@ -137,8 +137,8 @@ la nota è a schermo (`NoteViewModel`).
    }
    ```
 
-2. Crea `demo/pallino-heavy.json`: un backup nel formato corrente (`data/Backup.kt`, stessa forma di
-   `demo/pallino-demo.json`, senza impostazioni) con uno space "Prova", 30 note normali di circa 1 KB e due note
+2. Crea `android/demo/pallino-heavy.json`: un backup nel formato corrente (`data/Backup.kt`, stessa forma di
+   `android/demo/pallino-demo.json`, senza impostazioni) con uno space "Prova", 30 note normali di circa 1 KB e due note
    pesanti nello stesso space: `heavyMath(150)` e `heavyProse(150)`. Generalo da un test, come fa `DemoFileTest` con
    `WRITE_DEMO=1` (`Backup.write`), e committa il file; lo stesso test lo rilegge con `Backup.read`.
 3. Importa il file sull'emulatore (Profilo → Import) e compila la riga "0 (partenza)" della tabella "Misure sul
@@ -151,7 +151,7 @@ la nota è a schermo (`NoteViewModel`).
 **Fatto quando.**
 
 - [ ] I due generatori esistono e sono usati almeno dal test del file demo.
-- [ ] `demo/pallino-heavy.json` si importa su un'installazione pulita senza errori.
+- [ ] `android/demo/pallino-heavy.json` si importa su un'installazione pulita senza errori.
 - [ ] La riga di partenza della tabella è compilata, con build e dispositivo.
 
 ## 2 · Note simili calcolate una volta, fuori dal thread principale
@@ -185,7 +185,7 @@ tutto il testo dal parser in linea, viene ricalcolato per ogni altra nota dello 
 **Non fare.** Non cambiare la formula della somiglianza né `SIMILAR_THRESHOLD`: i risultati devono restare gli
 stessi.
 
-**Test.** Un test in `app/src/test/.../logic` con `heavyMath(150)` più 30 note piccole nello stesso space:
+**Test.** Un test in `android/app/src/test/.../logic` con `heavyMath(150)` più 30 note piccole nello stesso space:
 `similarNotes` dà lo stesso elenco di prima e finisce in meno di 300 ms su JVM (oggi circa 900). I test esistenti di
 `NoteViewModel` e dell'unione restano verdi.
 
@@ -513,7 +513,7 @@ Ogni `DataEditor` costruito paga cose che quasi nessuna operazione usa. Ciascuna
   costa spazi, progetti, luoghi e impostazioni; Notes, le preferenze, rinominare uno space o aggiungere una persona non
   leggono più i testi, e un'operazione sulle task non legge le note.
 
-Misura sulla JVM (Robolectric, database in memoria, i dati demo più le note di `demo/pallino-heavy.json`, media di 20):
+Misura sulla JVM (Robolectric, database in memoria, i dati demo più le note di `android/demo/pallino-heavy.json`, media di 20):
 
 | Operazione | `1a1c426` (punti 1–8, 9.4) | Dopo il punto 9 |
 |------------|---------------------------|-----------------|
@@ -597,7 +597,7 @@ posto, scrittura in una nota, eliminazione (il testo va via con la nota) e ripri
 ## 13 · R8, Baseline Profile, Macrobenchmark
 
 - **Bloccante:** no. **Dipende da:** 1. **Sforzo:** medio.
-- **File:** `app/build.gradle.kts`, regole ProGuard nuove, un modulo di benchmark.
+- **File:** `android/app/build.gradle.kts`, regole ProGuard nuove, un modulo di benchmark.
 
 La release ha `isMinifyEnabled = false` e nessun Baseline Profile: Compose parte e scorre più lentamente del
 necessario. Attiva R8 con regole provate (Room, kotlinx.serialization, Firebase nel flavor `play`),
@@ -735,6 +735,6 @@ identica: MathJax in SVG su entrambe, con i file SVG in cache per hash.
 
 **Fatto, metà Android (11 novembre 2026).** La versione Svelte non è in questo repository: il contratto è scritto in
 `docs/FORMULAS.md` (riconoscimento, sottoinsieme, limiti, stile) e il corpus è
-`app/src/test/resources/formulas/corpus.tex`, 187 formule. `FormulaCorpusTest` prova che ognuna, scritta tra `$`, è una
+`android/app/src/test/resources/formulas/corpus.tex`, 187 formule. `FormulaCorpusTest` prova che ognuna, scritta tra `$`, è una
 formula, rientra in `formulaFits` e il parser del motore Android la legge senza errori né comandi sconosciuti. Restano
 alla versione web: le stesse regole di riconoscimento (o Markino multipiattaforma) e il corpus passato a KaTeX.

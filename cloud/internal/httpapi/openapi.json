@@ -1,0 +1,3739 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Pallino Cloud",
+    "version": "{{version}}",
+    "description": "L'API con cui le app Pallino tengono allineati space, progetti, note e task, e con cui un programma li legge e li scrive per un account.\n\n## Entrare\n\n- **Una persona** usa una sessione: `POST /v1/auth/login` dà un `access_token` (15 minuti) e un `refresh_token` (90 giorni). Vale per ogni route tranne `/v1/agent/…`.\n- **Un programma** usa una chiave API (`pallino_…`), creata con `POST /v1/keys`. Vale **solo** per `/v1/agent/…` e `/mcp`.\n\nTutte e due vanno nell'intestazione `Authorization: Bearer …`, mai in un URL.\n\n## Convenzioni\n\n- JSON in UTF-8, con `Content-Type: application/json`: un solo oggetto, e un campo sconosciuto è `400 invalid_json`. Body fino a 16 KiB, tranne dove detto.\n- ID in UUID, accettati in maiuscolo o minuscolo e restituiti in minuscolo. Istanti RFC 3339 in UTC. Un collegamento che non c'è è `null`.\n- Un client ignora i campi di una risposta che non conosce: ne possono arrivare di nuovi.\n- Ogni errore è `{\"error\":{\"code\":\"…\",\"message\":\"…\"}}`: il client decide sul `code`. Ciò che chi chiama non può vedere risponde `404`, come ciò che non esiste.\n- `429` porta `Retry-After`. Un `500 internal_error` è un guasto del server, possibile ovunque.\n- Le risposte hanno `Cache-Control: no-store`, tranne le immagini."
+  },
+  "servers": [{"url": "/", "description": "Questo server"}],
+  "security": [{"sessione": []}],
+  "tags": [
+    {"name": "Server", "description": "Vita, capacità, documentazione. Senza autenticazione."},
+    {"name": "Account", "description": "Registrazione, sessioni, profilo."},
+    {"name": "Space", "description": "Gli space dell'account."},
+    {
+      "name": "Condivisione",
+      "description": "Inviti e membri. `owner` è uno solo; un `member` modifica il contenuto, non lo space."
+    },
+    {"name": "Sincronizzazione", "description": "Lo scambio di contenuti di un client che ha una copia locale."},
+    {
+      "name": "Versioni",
+      "description": "I testi che una nota aveva e non ha più: vince l'ultima modifica, e niente va perso."
+    },
+    {"name": "Immagini", "description": "I file delle note, per space, nominati dal loro SHA-256."},
+    {"name": "Avvisi", "description": "SSE e push: dicono solo che qualcosa è cambiato."},
+    {"name": "Chiavi API", "description": "Le chiavi dell'account, gestite con una sessione."},
+    {
+      "name": "Con una chiave API",
+      "description": "Ciò che un programma fa per l'account, entro i permessi della sua chiave."
+    }
+  ],
+  "paths": {
+    "/health/live": {
+      "get": {
+        "tags": ["Server"],
+        "operationId": "live",
+        "summary": "Il processo è vivo, e che versione è",
+        "responses": {
+          "200": {
+            "description": "Vivo.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Live"}}}
+          }
+        },
+        "security": []
+      }
+    },
+    "/health/ready": {
+      "get": {
+        "tags": ["Server"],
+        "operationId": "ready",
+        "summary": "Il database è raggiungibile e migrato",
+        "responses": {
+          "200": {
+            "description": "Pronto.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Ready"}}}
+          },
+          "503": {
+            "description": "`not_ready`: database irraggiungibile o migrazioni mancanti.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          }
+        },
+        "security": []
+      }
+    },
+    "/v1/capabilities": {
+      "get": {
+        "tags": ["Server"],
+        "operationId": "capabilities",
+        "summary": "Che cosa sa fare questo server",
+        "description": "Un client manda solo i tipi in `sync.kinds`, mostra inviti e membri solo con `sync.sharing`, versioni solo con `sync.versions`, e rispetta `sync.limits` prima di inviare.\n\nUn server senza `sync` parla il protocollo 1 (solo space e progetti); senza `agent` non ha chiavi API.",
+        "responses": {
+          "200": {
+            "description": "Le capacità e i limiti.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Capabilities"}}}
+          }
+        },
+        "security": []
+      }
+    },
+    "/v1/api": {
+      "get": {
+        "tags": ["Server"],
+        "operationId": "apiDocument",
+        "summary": "Questo documento, in OpenAPI 3.0",
+        "responses": {
+          "200": {
+            "description": "Il documento. `info.version` è la versione del server che lo dà.",
+            "content": {"application/json": {"schema": {"type": "object"}}}
+          }
+        },
+        "security": []
+      }
+    },
+    "/v1/auth/register": {
+      "post": {
+        "tags": ["Account"],
+        "operationId": "register",
+        "summary": "Crea un account",
+        "description": "Ha il limite di frequenza delle route con una password: 20 richieste al minuto per IP, insieme.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {"$ref": "#/components/schemas/RegisterRequest"},
+              "example": {
+                "email": "ada@example.com",
+                "first_name": "Ada",
+                "last_name": "Lovelace",
+                "username": "ada",
+                "password": "una passphrase lunga e unica"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Il profilo. Poi serve il login.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/User"}}}
+          },
+          "400": {
+            "description": "`invalid_json`: il body non è un solo oggetto JSON con i campi previsti. `invalid_input`: un campo fuori dalle regole.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "403": {
+            "description": "`forbidden`: la registrazione è chiusa.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "409": {
+            "description": "`username_exists`, `email_exists`.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "413": {"$ref": "#/components/responses/BodyTooLarge"},
+          "415": {"$ref": "#/components/responses/NotJSON"},
+          "429": {"$ref": "#/components/responses/RateLimited"}
+        },
+        "security": []
+      }
+    },
+    "/v1/auth/login": {
+      "post": {
+        "tags": ["Account"],
+        "operationId": "login",
+        "summary": "Apre una sessione",
+        "description": "Con lo username **oppure** l'email.\n\nHa il limite di frequenza delle route con una password: 20 richieste al minuto per IP, insieme.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {"$ref": "#/components/schemas/LoginRequest"},
+              "example": {"username": "ada", "password": "una passphrase lunga e unica"}
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "I token e il profilo.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Login"}}}
+          },
+          "400": {
+            "description": "`invalid_json`: il body non è un solo oggetto JSON con i campi previsti. `invalid_input`: un campo fuori dalle regole.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "401": {
+            "description": "`invalid_credentials`: username, email o password sbagliati.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "413": {"$ref": "#/components/responses/BodyTooLarge"},
+          "415": {"$ref": "#/components/responses/NotJSON"},
+          "429": {"$ref": "#/components/responses/RateLimited"}
+        },
+        "security": []
+      }
+    },
+    "/v1/auth/refresh": {
+      "post": {
+        "tags": ["Account"],
+        "operationId": "refresh",
+        "summary": "Rinnova i token",
+        "description": "Senza access token. Ruota entrambi i token e riparte da 90 giorni.\n\nIl client serializza i refresh di una sessione. Se la risposta non arriva, ripete la richiesta con lo stesso refresh token: finché la coppia nata da quel token non è stata usata, il server la ritira e ne dà una nuova. Riusare un refresh consumato in ogni altro caso revoca la sessione.\n\nLimite: 20 richieste al minuto per IP.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {"$ref": "#/components/schemas/RefreshRequest"},
+              "example": {"refresh_token": "…"}
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "La nuova coppia.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Tokens"}}}
+          },
+          "400": {
+            "description": "`invalid_json`: il body non è un solo oggetto JSON con i campi previsti. `invalid_input`: un campo fuori dalle regole.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "401": {
+            "description": "`unauthorized`: refresh token scaduto, revocato, riusato o malformato.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "413": {"$ref": "#/components/responses/BodyTooLarge"},
+          "415": {"$ref": "#/components/responses/NotJSON"},
+          "429": {"$ref": "#/components/responses/RateLimited"}
+        },
+        "security": []
+      }
+    },
+    "/v1/auth/logout": {
+      "post": {
+        "tags": ["Account"],
+        "operationId": "logout",
+        "summary": "Revoca la sessione corrente, refresh incluso",
+        "responses": {"204": {"description": "Fatto."}, "401": {"$ref": "#/components/responses/Unauthorized"}}
+      }
+    },
+    "/v1/users/me": {
+      "get": {
+        "tags": ["Account"],
+        "operationId": "me",
+        "summary": "Il proprio profilo",
+        "responses": {
+          "200": {
+            "description": "Il profilo.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/User"}}}
+          },
+          "401": {"$ref": "#/components/responses/Unauthorized"}
+        }
+      },
+      "patch": {
+        "tags": ["Account"],
+        "operationId": "updateProfile",
+        "summary": "Cambia username, nome e cognome",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {"$ref": "#/components/schemas/ProfileRequest"},
+              "example": {"first_name": "Ada", "last_name": "Byron"}
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Il profilo.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/User"}}}
+          },
+          "400": {
+            "description": "`invalid_json`: il body non è un solo oggetto JSON con i campi previsti. `invalid_input`: un campo fuori dalle regole.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "401": {"$ref": "#/components/responses/Unauthorized"},
+          "409": {
+            "description": "`username_exists`.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "413": {"$ref": "#/components/responses/BodyTooLarge"},
+          "415": {"$ref": "#/components/responses/NotJSON"}
+        }
+      }
+    },
+    "/v1/auth/password/forgot": {
+      "post": {
+        "tags": ["Account"],
+        "operationId": "forgotPassword",
+        "summary": "Chiede il link per una password nuova",
+        "description": "Con l'email **oppure** lo username. Il link arriva all'email dell'account.\n\nLa risposta è la stessa, e altrettanto rapida, che l'account esista o no. Al massimo 3 link validi per account: finché ci sono non ne parte un altro.\n\nC'è solo se il server manda email (`password_reset` nelle capacità). 20 richieste al minuto per IP.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {"$ref": "#/components/schemas/ForgotPasswordRequest"},
+              "example": {"email": "ada@example.com"}
+            }
+          }
+        },
+        "responses": {
+          "202": {"description": "Ricevuta. Se l'account esiste, il messaggio parte."},
+          "400": {
+            "description": "`invalid_json`: il body non è un solo oggetto JSON con i campi previsti. `invalid_input`: né email né username, o tutti e due.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "413": {"$ref": "#/components/responses/BodyTooLarge"},
+          "415": {"$ref": "#/components/responses/NotJSON"},
+          "429": {"$ref": "#/components/responses/RateLimited"},
+          "503": {
+            "description": "`disabled`: il server non manda email.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          }
+        },
+        "security": []
+      }
+    },
+    "/v1/auth/password/reset": {
+      "post": {
+        "tags": ["Account"],
+        "operationId": "resetPassword",
+        "summary": "Sceglie una password nuova con il link",
+        "description": "Il link è `PUBLIC_URL/reset#<segreto>`: vale un'ora e una volta sola. Revoca **tutte** le sessioni dell'account e gli altri link; non le chiavi API. Una password rifiutata non consuma il link.\n\nHa il limite di frequenza delle route con una password: 20 richieste al minuto per IP, insieme.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {"$ref": "#/components/schemas/ResetPasswordRequest"},
+              "example": {"token": "…", "new_password": "un'altra passphrase lunga"}
+            }
+          }
+        },
+        "responses": {
+          "204": {"description": "Fatto. Si accede con la password nuova."},
+          "400": {
+            "description": "`invalid_json`: il body non è un solo oggetto JSON con i campi previsti. `invalid_input`: la password è fuori dalle regole, o `token` non ha la forma di un segreto.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "410": {
+            "description": "`gone`: il link è scaduto, già usato, o di prima di un cambio di password; o non è mai esistito.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "413": {"$ref": "#/components/responses/BodyTooLarge"},
+          "415": {"$ref": "#/components/responses/NotJSON"},
+          "429": {"$ref": "#/components/responses/RateLimited"}
+        },
+        "security": []
+      }
+    },
+    "/v1/users/me/password": {
+      "post": {
+        "tags": ["Account"],
+        "operationId": "changePassword",
+        "summary": "Cambia la password",
+        "description": "Revoca **tutte** le sessioni dell'account; non le chiavi API.\n\nHa il limite di frequenza delle route con una password: 20 richieste al minuto per IP, insieme.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {"$ref": "#/components/schemas/PasswordRequest"},
+              "example": {
+                "current_password": "una passphrase lunga e unica",
+                "new_password": "un'altra passphrase lunga"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {"description": "Fatto."},
+          "400": {
+            "description": "`invalid_json`: il body non è un solo oggetto JSON con i campi previsti. `invalid_input`: un campo fuori dalle regole.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "401": {
+            "description": "`unauthorized`; `invalid_credentials`: la password corrente è sbagliata.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "413": {"$ref": "#/components/responses/BodyTooLarge"},
+          "415": {"$ref": "#/components/responses/NotJSON"},
+          "429": {"$ref": "#/components/responses/RateLimited"}
+        }
+      }
+    },
+    "/v1/users/me/delete": {
+      "post": {
+        "tags": ["Account"],
+        "operationId": "deleteAccount",
+        "summary": "Elimina l'account",
+        "description": "Elimina l'account e tutto ciò che il server conserva per lui. **Non si può annullare.** Gli space di cui era owner spariscono per ogni membro; dagli altri esce, e ciò che vi ha scritto resta.\n\nHa il limite di frequenza delle route con una password: 20 richieste al minuto per IP, insieme.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {"$ref": "#/components/schemas/DeleteAccountRequest"},
+              "example": {"password": "…"}
+            }
+          }
+        },
+        "responses": {
+          "204": {"description": "Fatto."},
+          "400": {
+            "description": "`invalid_json`: il body non è un solo oggetto JSON con i campi previsti. `invalid_input`: un campo fuori dalle regole.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "401": {
+            "description": "`unauthorized`; `invalid_credentials`: password sbagliata, e nulla viene toccato.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "413": {"$ref": "#/components/responses/BodyTooLarge"},
+          "415": {"$ref": "#/components/responses/NotJSON"},
+          "429": {"$ref": "#/components/responses/RateLimited"}
+        }
+      }
+    },
+    "/v1/spaces": {
+      "get": {
+        "tags": ["Space"],
+        "operationId": "listSpaces",
+        "summary": "Gli space di cui si è membri",
+        "responses": {
+          "200": {
+            "description": "Gli space.",
+            "content": {
+              "application/json": {"schema": {"type": "array", "items": {"$ref": "#/components/schemas/Space"}}}
+            }
+          },
+          "401": {"$ref": "#/components/responses/Unauthorized"},
+          "429": {"$ref": "#/components/responses/RateLimited"}
+        }
+      },
+      "post": {
+        "tags": ["Space"],
+        "operationId": "createSpace",
+        "summary": "Crea uno space",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {"$ref": "#/components/schemas/SpaceCreate"},
+              "example": {"name": "Casa", "palette": 2, "prompt": ""}
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Lo space; chi lo crea ne è l'owner.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Space"}}}
+          },
+          "400": {
+            "description": "`invalid_json`: il body non è un solo oggetto JSON con i campi previsti. `invalid_input`: un campo fuori dalle regole.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "401": {"$ref": "#/components/responses/Unauthorized"},
+          "413": {"$ref": "#/components/responses/BodyTooLarge"},
+          "415": {"$ref": "#/components/responses/NotJSON"},
+          "429": {"$ref": "#/components/responses/RateLimited"}
+        }
+      }
+    },
+    "/v1/spaces/{space}": {
+      "get": {
+        "tags": ["Space"],
+        "operationId": "getSpace",
+        "summary": "Uno space",
+        "parameters": [{"$ref": "#/components/parameters/Space"}],
+        "responses": {
+          "200": {
+            "description": "Lo space.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Space"}}}
+          },
+          "400": {
+            "description": "`invalid_input`: un ID che non è un UUID.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "401": {"$ref": "#/components/responses/Unauthorized"},
+          "404": {
+            "description": "`not_found`: lo space non esiste, o chi chiama non ne è membro.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "429": {"$ref": "#/components/responses/RateLimited"}
+        }
+      },
+      "patch": {
+        "tags": ["Space"],
+        "operationId": "updateSpace",
+        "summary": "Cambia i metadati di uno space",
+        "description": "Solo owner. Sostituisce tutti i metadati.",
+        "parameters": [{"$ref": "#/components/parameters/Space"}],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {"$ref": "#/components/schemas/SpaceUpdate"},
+              "example": {"name": "Casa", "palette": 2, "prompt": "", "version": 4}
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Lo space com'è ora.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Space"}}}
+          },
+          "400": {
+            "description": "`invalid_json`: il body non è un solo oggetto JSON con i campi previsti. `invalid_input`: un campo fuori dalle regole.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "401": {"$ref": "#/components/responses/Unauthorized"},
+          "403": {
+            "description": "`forbidden`: solo l'owner.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "404": {
+            "description": "`not_found`: lo space non esiste, o chi chiama non ne è membro.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "409": {
+            "description": "`conflict`: `version` è superata.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "413": {"$ref": "#/components/responses/BodyTooLarge"},
+          "415": {"$ref": "#/components/responses/NotJSON"},
+          "429": {"$ref": "#/components/responses/RateLimited"}
+        }
+      },
+      "delete": {
+        "tags": ["Space"],
+        "operationId": "deleteSpace",
+        "summary": "Elimina uno space",
+        "description": "Solo owner. Lo space, con tutto ciò che contiene, sparisce per ogni membro.",
+        "parameters": [{"$ref": "#/components/parameters/Space"}],
+        "responses": {
+          "204": {"description": "Fatto."},
+          "400": {
+            "description": "`invalid_input`: un ID che non è un UUID.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "401": {"$ref": "#/components/responses/Unauthorized"},
+          "403": {
+            "description": "`forbidden`: solo l'owner; un membro esce.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "404": {
+            "description": "`not_found`: lo space non esiste, o chi chiama non ne è membro.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "429": {"$ref": "#/components/responses/RateLimited"}
+        }
+      }
+    },
+    "/v1/spaces/sync": {
+      "post": {
+        "tags": ["Space"],
+        "operationId": "syncSpaces",
+        "summary": "Sincronizza i soli space",
+        "description": "Per i client che non sincronizzano contenuti: chi usa `POST /v1/sync` manda gli space lì. Body fino a 1 MiB.\n\nUno space che il server non ha mai visto viene creato con l'ID del client; uno esistente viene sostituito solo se chi lo manda è l'owner e l'ha modificato dopo il server. Di ciò che manda un membro conta solo `look`, l'icona e il colore che ha scelto per sé.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {"$ref": "#/components/schemas/SpacesSyncRequest"},
+              "example": {"spaces": [], "deleted": []}
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Lo stato unito.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/SpacesSync"}}}
+          },
+          "400": {
+            "description": "`invalid_json`: il body non è un solo oggetto JSON con i campi previsti. `invalid_input`: un campo fuori dalle regole.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "401": {"$ref": "#/components/responses/Unauthorized"},
+          "413": {"$ref": "#/components/responses/BodyTooLarge"},
+          "415": {"$ref": "#/components/responses/NotJSON"},
+          "429": {"$ref": "#/components/responses/RateLimited"}
+        }
+      }
+    },
+    "/v1/spaces/{space}/invitations": {
+      "post": {
+        "tags": ["Condivisione"],
+        "operationId": "createInvitation",
+        "summary": "Crea un invito",
+        "description": "Solo owner; nessun body. Vale 7 giorni e una sola accettazione. Il link esiste **solo** in questa risposta.",
+        "parameters": [{"$ref": "#/components/parameters/Space"}],
+        "responses": {
+          "201": {
+            "description": "L'invito, con il suo link.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/InvitationCreated"}}}
+          },
+          "400": {
+            "description": "`invalid_input`: un ID che non è un UUID.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "401": {"$ref": "#/components/responses/Unauthorized"},
+          "403": {
+            "description": "`forbidden`: solo l'owner.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "404": {
+            "description": "`not_found`: lo space non esiste, o chi chiama non ne è membro.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "409": {
+            "description": "`space_full`: già 20 inviti in attesa.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "429": {"$ref": "#/components/responses/RateLimited"}
+        }
+      },
+      "get": {
+        "tags": ["Condivisione"],
+        "operationId": "listInvitations",
+        "summary": "Gli inviti di uno space",
+        "description": "Solo owner.",
+        "parameters": [{"$ref": "#/components/parameters/Space"}],
+        "responses": {
+          "200": {
+            "description": "Dal più recente.",
+            "content": {
+              "application/json": {"schema": {"type": "array", "items": {"$ref": "#/components/schemas/Invitation"}}}
+            }
+          },
+          "400": {
+            "description": "`invalid_input`: un ID che non è un UUID.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "401": {"$ref": "#/components/responses/Unauthorized"},
+          "403": {
+            "description": "`forbidden`: solo l'owner.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "404": {
+            "description": "`not_found`: lo space non esiste, o chi chiama non ne è membro.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "429": {"$ref": "#/components/responses/RateLimited"}
+        }
+      }
+    },
+    "/v1/spaces/{space}/invitations/{id}": {
+      "delete": {
+        "tags": ["Condivisione"],
+        "operationId": "revokeInvitation",
+        "summary": "Revoca un invito in attesa",
+        "description": "Solo owner.",
+        "parameters": [{"$ref": "#/components/parameters/Space"}, {"$ref": "#/components/parameters/Invitation"}],
+        "responses": {
+          "204": {"description": "Fatto."},
+          "400": {
+            "description": "`invalid_input`: un ID che non è un UUID.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "401": {"$ref": "#/components/responses/Unauthorized"},
+          "403": {
+            "description": "`forbidden`: solo l'owner.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "404": {
+            "description": "`not_found`: già usato, revocato o sconosciuto; oppure lo space.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "429": {"$ref": "#/components/responses/RateLimited"}
+        }
+      }
+    },
+    "/v1/invitations/preview": {
+      "post": {
+        "tags": ["Condivisione"],
+        "operationId": "previewInvitation",
+        "summary": "Dove porta un invito",
+        "description": "Dice dove si sta entrando, mai chi altro c'è.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {"$ref": "#/components/schemas/InvitationTokenRequest"},
+              "example": {"token": "…"}
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "L'anteprima.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/InvitationPreview"}}}
+          },
+          "400": {
+            "description": "`invalid_json`; `invalid_input`: `token` non ha la forma di un segreto, o il nome non va.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "401": {"$ref": "#/components/responses/Unauthorized"},
+          "404": {
+            "description": "`not_found`: mai emesso.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "410": {
+            "description": "`gone`: scaduto, usato o revocato.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "413": {"$ref": "#/components/responses/BodyTooLarge"},
+          "415": {"$ref": "#/components/responses/NotJSON"},
+          "429": {"$ref": "#/components/responses/RateLimited"}
+        }
+      }
+    },
+    "/v1/invitations/accept": {
+      "post": {
+        "tags": ["Condivisione"],
+        "operationId": "acceptInvitation",
+        "summary": "Entra in uno space",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {"$ref": "#/components/schemas/InvitationAcceptRequest"},
+              "example": {"token": "…", "name": "Anna"}
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Lo space, con `role: member`.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Space"}}}
+          },
+          "400": {
+            "description": "`invalid_json`; `invalid_input`: `token` non ha la forma di un segreto, o il nome non va.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "401": {"$ref": "#/components/responses/Unauthorized"},
+          "404": {
+            "description": "`not_found`: mai emesso.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "409": {
+            "description": "`already_member`, e l'invito resta utilizzabile; `space_full`: già 50 membri.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "410": {
+            "description": "`gone`: scaduto, usato o revocato.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "413": {"$ref": "#/components/responses/BodyTooLarge"},
+          "415": {"$ref": "#/components/responses/NotJSON"},
+          "429": {"$ref": "#/components/responses/RateLimited"}
+        }
+      }
+    },
+    "/v1/spaces/{space}/members": {
+      "get": {
+        "tags": ["Condivisione"],
+        "operationId": "listMembers",
+        "summary": "I membri di uno space",
+        "parameters": [{"$ref": "#/components/parameters/Space"}],
+        "responses": {
+          "200": {
+            "description": "L'owner per primo, poi per istante d'ingresso.",
+            "content": {
+              "application/json": {"schema": {"type": "array", "items": {"$ref": "#/components/schemas/Member"}}}
+            }
+          },
+          "400": {
+            "description": "`invalid_input`: un ID che non è un UUID.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "401": {"$ref": "#/components/responses/Unauthorized"},
+          "404": {
+            "description": "`not_found`: lo space non esiste, o chi chiama non ne è membro.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "429": {"$ref": "#/components/responses/RateLimited"}
+        }
+      }
+    },
+    "/v1/spaces/{space}/members/{member}": {
+      "patch": {
+        "tags": ["Condivisione"],
+        "operationId": "renameMember",
+        "summary": "Cambia il nome di un membro nello space",
+        "description": "Ognuno il proprio; l'owner quello di chiunque.",
+        "parameters": [{"$ref": "#/components/parameters/Space"}, {"$ref": "#/components/parameters/Member"}],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {"$ref": "#/components/schemas/MemberNameRequest"},
+              "example": {"name": "Anna"}
+            }
+          }
+        },
+        "responses": {
+          "204": {"description": "Fatto."},
+          "400": {
+            "description": "`invalid_json`: il body non è un solo oggetto JSON con i campi previsti. `invalid_input`: un campo fuori dalle regole.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "401": {"$ref": "#/components/responses/Unauthorized"},
+          "403": {
+            "description": "`forbidden`: il nome di un altro.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "404": {
+            "description": "`not_found`: la membership non esiste in questo space, o lo space.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "413": {"$ref": "#/components/responses/BodyTooLarge"},
+          "415": {"$ref": "#/components/responses/NotJSON"},
+          "429": {"$ref": "#/components/responses/RateLimited"}
+        }
+      },
+      "delete": {
+        "tags": ["Condivisione"],
+        "operationId": "removeMember",
+        "summary": "Rimuove un membro, o esce",
+        "description": "L'owner rimuove; un membro esce. La membership dell'owner non si elimina.",
+        "parameters": [{"$ref": "#/components/parameters/Space"}, {"$ref": "#/components/parameters/Member"}],
+        "responses": {
+          "204": {"description": "Fatto."},
+          "400": {
+            "description": "`invalid_input`: un ID che non è un UUID.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "401": {"$ref": "#/components/responses/Unauthorized"},
+          "403": {
+            "description": "`forbidden`: un altro membro, o l'owner.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "404": {
+            "description": "`not_found`: la membership non esiste in questo space, o lo space.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "429": {"$ref": "#/components/responses/RateLimited"}
+        }
+      }
+    },
+    "/v1/sync": {
+      "post": {
+        "tags": ["Sincronizzazione"],
+        "operationId": "sync",
+        "summary": "Scritture, esiti e cambiamenti in una richiesta",
+        "description": "L'unico scambio di contenuti: le scritture del client, i loro esiti e ciò che è cambiato per lui viaggiano nella stessa transazione. Body fino a 4 MiB, scadenza 60 secondi.\n\n**Il giro.** Una prima richiesta senza `page` fissa `until`. Finché `more` è vero si rimanda `page` con lo stesso `since`; a giro concluso si salva `next_since` insieme ai dati applicati. Il giro è ordinato per tappa: progetti, note, task senza padre, sottotask, eliminazioni. Applicare è idempotente: si ignora ciò che non supera la revisione che si ha già.\n\n**I conflitti.** Con `base_revision` uguale alla revisione corrente la modifica è accettata. Altrimenti vince l'istante strettamente successivo, se non è nel futuro; a parità resta il server. Intestazione e testo di una nota sono decisi separatamente, e il testo che non resta diventa una versione.\n\n**Gli errori di un record** non fermano gli altri: stanno nel suo esito (`outcomes`). Un ID che non è un UUID o è ripetuto, un `kind` che non è in `sync.kinds`, più di 200 scritture, un `page` che il server non ha emesso sono errori dell'intera richiesta, e nulla viene scritto.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {"schema": {"$ref": "#/components/schemas/SyncRequest"}, "example": {"since": 0}}
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Gli esiti e la pagina di ciò che è cambiato.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/SyncResponse"}}}
+          },
+          "400": {
+            "description": "`invalid_json`, `invalid_input`: l'intera richiesta, e nulla viene scritto.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "401": {"$ref": "#/components/responses/Unauthorized"},
+          "409": {
+            "description": "`reset_required`, con `epoch`: il cursore appartiene a un'altra storia. Il client azzera cursore e `base_revision`, conserva `epoch` e ripete il primo collegamento, senza toccare i propri dati.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "413": {"$ref": "#/components/responses/BodyTooLarge"},
+          "415": {"$ref": "#/components/responses/NotJSON"},
+          "429": {"$ref": "#/components/responses/RateLimited"}
+        }
+      }
+    },
+    "/v1/notes/{note}/versions": {
+      "get": {
+        "tags": ["Versioni"],
+        "operationId": "listNoteVersions",
+        "summary": "Le versioni del testo di una nota",
+        "parameters": [{"$ref": "#/components/parameters/Note"}],
+        "responses": {
+          "200": {
+            "description": "Dalla più recente, senza `body`.",
+            "content": {
+              "application/json": {"schema": {"type": "array", "items": {"$ref": "#/components/schemas/NoteVersion"}}}
+            }
+          },
+          "400": {
+            "description": "`invalid_input`: un ID che non è un UUID.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "401": {"$ref": "#/components/responses/Unauthorized"},
+          "404": {
+            "description": "`not_found`: la nota o la versione non esiste, è eliminata, o chi chiama non la può vedere.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "429": {"$ref": "#/components/responses/RateLimited"}
+        }
+      }
+    },
+    "/v1/notes/{note}/versions/{version}": {
+      "get": {
+        "tags": ["Versioni"],
+        "operationId": "getNoteVersion",
+        "summary": "Una versione, con il corpo",
+        "parameters": [{"$ref": "#/components/parameters/Note"}, {"$ref": "#/components/parameters/Version"}],
+        "responses": {
+          "200": {
+            "description": "La versione.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/NoteVersion"}}}
+          },
+          "400": {
+            "description": "`invalid_input`: un ID che non è un UUID.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "401": {"$ref": "#/components/responses/Unauthorized"},
+          "404": {
+            "description": "`not_found`: la nota o la versione non esiste, è eliminata, o chi chiama non la può vedere.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "429": {"$ref": "#/components/responses/RateLimited"}
+        }
+      }
+    },
+    "/v1/notes/{note}/versions/{version}/restore": {
+      "post": {
+        "tags": ["Versioni"],
+        "operationId": "restoreNoteVersion",
+        "summary": "Ripristina una versione",
+        "description": "Nessun body. Rende di nuovo quel testo il testo della nota, come una modifica fatta ora da chi chiama; il testo sostituito diventa una versione.",
+        "parameters": [{"$ref": "#/components/parameters/Note"}, {"$ref": "#/components/parameters/Version"}],
+        "responses": {
+          "200": {
+            "description": "La nota com'è ora, testo compreso.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/RestoredNote"}}}
+          },
+          "400": {
+            "description": "`invalid_input`: un ID che non è un UUID.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "401": {"$ref": "#/components/responses/Unauthorized"},
+          "404": {
+            "description": "`not_found`: la nota o la versione non esiste, è eliminata, o chi chiama non la può vedere.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "429": {"$ref": "#/components/responses/RateLimited"}
+        }
+      }
+    },
+    "/v1/spaces/{space}/blobs/{sha256}": {
+      "put": {
+        "tags": ["Immagini"],
+        "operationId": "putBlob",
+        "summary": "Carica un'immagine",
+        "description": "Il body è il file, al massimo 10 MiB, con il `Content-Type` giusto e `Content-Length`. Uno space ha posto per 1 GiB di immagini. Scadenza 60 secondi.",
+        "parameters": [{"$ref": "#/components/parameters/Space"}, {"$ref": "#/components/parameters/Sha256"}],
+        "responses": {
+          "204": {"description": "C'è, anche se c'era già."},
+          "400": {
+            "description": "`invalid_input`: un ID, un'impronta malformata, o un body più corto del suo `Content-Length`. `hash_mismatch`: il contenuto non ha l'impronta del percorso.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "401": {"$ref": "#/components/responses/Unauthorized"},
+          "404": {
+            "description": "`not_found`: lo space non esiste, o chi chiama non ne è membro.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "411": {
+            "description": "`length_required`: senza `Content-Length`.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "413": {
+            "description": "`blob_too_large`; `quota_exceeded`: lo space non ha più posto.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "415": {
+            "description": "`unsupported_media_type`: il tipo dichiarato, o quello del contenuto.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "429": {"$ref": "#/components/responses/RateLimited"},
+          "503": {
+            "description": "`disabled`: il server non ha un posto per le immagini.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "image/webp": {"schema": {"type": "string", "format": "binary"}},
+            "image/png": {"schema": {"type": "string", "format": "binary"}},
+            "image/jpeg": {"schema": {"type": "string", "format": "binary"}},
+            "image/gif": {"schema": {"type": "string", "format": "binary"}}
+          }
+        }
+      },
+      "get": {
+        "tags": ["Immagini"],
+        "operationId": "getBlob",
+        "summary": "Scarica un'immagine",
+        "description": "Accetta `If-None-Match` e `Range`.",
+        "parameters": [{"$ref": "#/components/parameters/Space"}, {"$ref": "#/components/parameters/Sha256"}],
+        "responses": {
+          "200": {
+            "description": "Il file.",
+            "headers": {
+              "ETag": {"description": "`\"<sha256>\"`.", "schema": {"type": "string"}},
+              "Cache-Control": {"description": "`private, max-age=31536000, immutable`.", "schema": {"type": "string"}}
+            },
+            "content": {
+              "image/webp": {"schema": {"type": "string", "format": "binary"}},
+              "image/png": {"schema": {"type": "string", "format": "binary"}},
+              "image/jpeg": {"schema": {"type": "string", "format": "binary"}},
+              "image/gif": {"schema": {"type": "string", "format": "binary"}}
+            }
+          },
+          "206": {"description": "La parte chiesta con `Range`."},
+          "304": {"description": "Quella di `If-None-Match`."},
+          "400": {
+            "description": "`invalid_input`: un ID o un'impronta malformata.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "401": {"$ref": "#/components/responses/Unauthorized"},
+          "404": {
+            "description": "`not_found`: lo space non ha l'immagine, o chi chiama non ne è membro.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "416": {"description": "Un `Range` fuori dal file."},
+          "429": {"$ref": "#/components/responses/RateLimited"},
+          "503": {
+            "description": "`disabled`: il server non ha un posto per le immagini.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          }
+        }
+      },
+      "head": {
+        "tags": ["Immagini"],
+        "operationId": "headBlob",
+        "summary": "Le intestazioni di un'immagine",
+        "parameters": [{"$ref": "#/components/parameters/Space"}, {"$ref": "#/components/parameters/Sha256"}],
+        "responses": {
+          "200": {
+            "description": "Le stesse di `GET`, senza body.",
+            "headers": {
+              "ETag": {"description": "`\"<sha256>\"`.", "schema": {"type": "string"}},
+              "Cache-Control": {"description": "`private, max-age=31536000, immutable`.", "schema": {"type": "string"}}
+            }
+          },
+          "304": {"description": "Quella di `If-None-Match`."},
+          "400": {"description": "`invalid_input`: un ID o un'impronta malformata."},
+          "401": {"description": "`unauthorized`."},
+          "404": {"description": "`not_found`: lo space non ha l'immagine, o chi chiama non ne è membro."},
+          "429": {"description": "`rate_limited`."},
+          "503": {"description": "`disabled`: il server non ha un posto per le immagini."}
+        }
+      }
+    },
+    "/v1/events": {
+      "get": {
+        "tags": ["Avvisi"],
+        "operationId": "events",
+        "summary": "Avvisa che qualcosa è cambiato (SSE)",
+        "description": "Un evento `changed` iniziale, poi uno ogni volta che la testa dell'account avanza; i commenti sono heartbeat. Gli eventi non portano contenuti né storico: a ogni evento, all'avvio e alla riconnessione si sincronizza.",
+        "responses": {
+          "200": {
+            "description": "Lo stream, finché l'access token vale.",
+            "content": {
+              "text/event-stream": {
+                "schema": {"type": "string"},
+                "example": "event: changed\ndata: {\"revision\":42}\n\n"
+              }
+            }
+          },
+          "401": {"$ref": "#/components/responses/Unauthorized"},
+          "429": {
+            "description": "`rate_limited`: troppe richieste, o già 128 stream aperti.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          }
+        }
+      }
+    },
+    "/v1/devices/me": {
+      "put": {
+        "tags": ["Avvisi"],
+        "operationId": "registerDevice",
+        "summary": "Registra il dispositivo per le push",
+        "description": "Solo se `push_project_id` delle capacità è il proprio progetto FCM.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {"schema": {"$ref": "#/components/schemas/DeviceRequest"}, "example": {"token": "…"}}
+          }
+        },
+        "responses": {
+          "204": {"description": "Fatto."},
+          "400": {
+            "description": "`invalid_json`: il body non è un solo oggetto JSON con i campi previsti. `invalid_input`: un campo fuori dalle regole.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "401": {"$ref": "#/components/responses/Unauthorized"},
+          "413": {"$ref": "#/components/responses/BodyTooLarge"},
+          "415": {"$ref": "#/components/responses/NotJSON"},
+          "429": {"$ref": "#/components/responses/RateLimited"},
+          "503": {
+            "description": "`push_disabled`: push non configurate.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          }
+        }
+      },
+      "delete": {
+        "tags": ["Avvisi"],
+        "operationId": "removeDevice",
+        "summary": "Toglie le registrazioni della sessione",
+        "responses": {
+          "204": {"description": "Fatto."},
+          "401": {"$ref": "#/components/responses/Unauthorized"},
+          "429": {"$ref": "#/components/responses/RateLimited"}
+        }
+      }
+    },
+    "/v1/keys": {
+      "post": {
+        "tags": ["Chiavi API"],
+        "operationId": "createKey",
+        "summary": "Crea una chiave",
+        "description": "Con una sessione, e di nuovo la password. Al massimo 20 chiavi per account. Body fino a 64 KiB.\n\nHa il limite di frequenza delle route con una password: 20 richieste al minuto per IP, insieme.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {"$ref": "#/components/schemas/KeyCreateRequest"},
+              "example": {
+                "name": "Claude Desktop",
+                "password": "…",
+                "expires_at": null,
+                "grants": [
+                  {
+                    "space_id": "6f0c1f3e-0000-4000-8000-000000000001",
+                    "actions": {"note": ["read"], "task": ["read", "complete"]}
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "La chiave, con il suo `secret`: non si può rileggere.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/KeyCreated"}}}
+          },
+          "400": {
+            "description": "`invalid_json`; `invalid_input` con `field`: `name`, `expires_at`, `grants`, `actions`.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "401": {
+            "description": "`unauthorized`; `invalid_credentials`: password sbagliata.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "404": {
+            "description": "`not_found`: uno space di cui l'account non è membro, e nessuna chiave viene creata.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "409": {
+            "description": "`too_many_keys`.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "413": {"$ref": "#/components/responses/BodyTooLarge"},
+          "415": {"$ref": "#/components/responses/NotJSON"},
+          "429": {"$ref": "#/components/responses/RateLimited"}
+        }
+      },
+      "get": {
+        "tags": ["Chiavi API"],
+        "operationId": "listKeys",
+        "summary": "Le chiavi dell'account",
+        "responses": {
+          "200": {
+            "description": "Dalla più recente, senza segreto.",
+            "content": {
+              "application/json": {"schema": {"type": "array", "items": {"$ref": "#/components/schemas/Key"}}}
+            }
+          },
+          "401": {"$ref": "#/components/responses/Unauthorized"},
+          "429": {"$ref": "#/components/responses/RateLimited"}
+        }
+      }
+    },
+    "/v1/keys/{key}": {
+      "patch": {
+        "tags": ["Chiavi API"],
+        "operationId": "updateKey",
+        "summary": "Rinomina una chiave, o ne cambia i permessi",
+        "description": "`name` rinomina; `grants` sostituisce **tutti** i permessi e chiede la password. Body fino a 64 KiB.\n\nHa il limite di frequenza delle route con una password: 20 richieste al minuto per IP, insieme.",
+        "parameters": [{"$ref": "#/components/parameters/Key"}],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {"$ref": "#/components/schemas/KeyUpdateRequest"},
+              "example": {"name": "Claude Desktop"}
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "La chiave com'è ora.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Key"}}}
+          },
+          "400": {
+            "description": "`invalid_json`; `invalid_input` con `field`: `name`, `expires_at`, `grants`, `actions`.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "401": {
+            "description": "`unauthorized`; `invalid_credentials`: password sbagliata.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "404": {
+            "description": "`not_found`: la chiave non esiste, o è di un altro account; o uno space di cui l'account non è membro.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "413": {"$ref": "#/components/responses/BodyTooLarge"},
+          "415": {"$ref": "#/components/responses/NotJSON"},
+          "429": {"$ref": "#/components/responses/RateLimited"}
+        }
+      },
+      "delete": {
+        "tags": ["Chiavi API"],
+        "operationId": "revokeKey",
+        "summary": "Revoca una chiave",
+        "description": "La sua richiesta successiva è `401`.",
+        "parameters": [{"$ref": "#/components/parameters/Key"}],
+        "responses": {
+          "204": {"description": "Fatto."},
+          "400": {
+            "description": "`invalid_input`: un ID che non è un UUID.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "401": {"$ref": "#/components/responses/Unauthorized"},
+          "404": {
+            "description": "`not_found`: la chiave non esiste, o è di un altro account.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "429": {"$ref": "#/components/responses/RateLimited"}
+        }
+      }
+    },
+    "/v1/agent/spaces": {
+      "get": {
+        "tags": ["Con una chiave API"],
+        "operationId": "agentSpaces",
+        "summary": "Gli space che la chiave raggiunge",
+        "responses": {
+          "200": {
+            "description": "Con i membri e le azioni concesse.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AgentSpaces"}}}
+          },
+          "401": {"$ref": "#/components/responses/Unauthorized"},
+          "429": {"$ref": "#/components/responses/RateLimited"}
+        },
+        "security": [{"chiave": []}]
+      }
+    },
+    "/v1/agent/spaces/{space}/projects": {
+      "get": {
+        "tags": ["Con una chiave API"],
+        "operationId": "agentProjects",
+        "summary": "I progetti di uno space",
+        "description": "Azione: `project` `read`.",
+        "parameters": [{"$ref": "#/components/parameters/Space"}],
+        "responses": {
+          "200": {
+            "description": "Per nome.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AgentProjects"}}}
+          },
+          "400": {
+            "description": "`invalid_input`: un ID che non è un UUID.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "401": {"$ref": "#/components/responses/Unauthorized"},
+          "403": {
+            "description": "`forbidden`: la chiave raggiunge lo space ma non ha `read`.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "404": {
+            "description": "`not_found`: uno space che la chiave non raggiunge.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "429": {"$ref": "#/components/responses/RateLimited"}
+        },
+        "security": [{"chiave": []}]
+      },
+      "post": {
+        "tags": ["Con una chiave API"],
+        "operationId": "agentCreateProject",
+        "summary": "Crea un progetto",
+        "description": "Azione: `project` `create`.",
+        "parameters": [{"$ref": "#/components/parameters/Space"}],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {"$ref": "#/components/schemas/AgentProjectCreate"},
+              "example": {"name": "Tesi"}
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Il progetto.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AgentProject"}}}
+          },
+          "400": {
+            "description": "`invalid_json`; `invalid_input`, con `field` il campo che non va.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "401": {"$ref": "#/components/responses/Unauthorized"},
+          "403": {
+            "description": "`forbidden`: la chiave raggiunge lo space ma non ha `create`.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "404": {
+            "description": "`not_found`: uno space che la chiave non raggiunge.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "409": {
+            "description": "`name_taken`: lo space ha già un progetto con quel nome.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "413": {"$ref": "#/components/responses/BodyTooLarge"},
+          "415": {"$ref": "#/components/responses/NotJSON"},
+          "429": {"$ref": "#/components/responses/RateLimited"}
+        },
+        "security": [{"chiave": []}]
+      }
+    },
+    "/v1/agent/projects/{project}": {
+      "patch": {
+        "tags": ["Con una chiave API"],
+        "operationId": "agentRenameProject",
+        "summary": "Rinomina un progetto, o ne cambia l'icona",
+        "description": "Azione: `project` `rename`, per il nome e per l'icona.",
+        "parameters": [{"$ref": "#/components/parameters/Project"}],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {"$ref": "#/components/schemas/AgentProjectRename"},
+              "example": {"name": "Tesi magistrale", "revision": 0}
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Il progetto com'è ora.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AgentProject"}}}
+          },
+          "400": {
+            "description": "`invalid_json`; `invalid_input`, con `field` il campo che non va.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "401": {"$ref": "#/components/responses/Unauthorized"},
+          "403": {
+            "description": "`forbidden`: la chiave raggiunge lo space ma non ha `rename`.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "404": {
+            "description": "`not_found`: non esiste, o la chiave non lo può leggere.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "409": {
+            "description": "`name_taken`; `conflict`: `revision` è superata.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "413": {"$ref": "#/components/responses/BodyTooLarge"},
+          "415": {"$ref": "#/components/responses/NotJSON"},
+          "429": {"$ref": "#/components/responses/RateLimited"}
+        },
+        "security": [{"chiave": []}]
+      },
+      "delete": {
+        "tags": ["Con una chiave API"],
+        "operationId": "agentDeleteProject",
+        "summary": "Elimina un progetto",
+        "description": "Azione: `project` `delete`. Note e task restano nello space, senza progetto.",
+        "parameters": [{"$ref": "#/components/parameters/Project"}],
+        "responses": {
+          "204": {"description": "Fatto."},
+          "400": {
+            "description": "`invalid_input`: un ID che non è un UUID.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "401": {"$ref": "#/components/responses/Unauthorized"},
+          "403": {
+            "description": "`forbidden`: la chiave raggiunge lo space ma non ha `delete`.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "404": {
+            "description": "`not_found`: non esiste, o la chiave non lo può leggere.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "429": {"$ref": "#/components/responses/RateLimited"}
+        },
+        "security": [{"chiave": []}]
+      }
+    },
+    "/v1/agent/spaces/{space}/notes": {
+      "get": {
+        "tags": ["Con una chiave API"],
+        "operationId": "agentNotes",
+        "summary": "Le note di uno space",
+        "description": "Azione: `note` `read`.",
+        "parameters": [
+          {"$ref": "#/components/parameters/Space"},
+          {
+            "name": "q",
+            "in": "query",
+            "description": "Cercato nel titolo o nel corpo, maiuscole a parte.",
+            "schema": {"type": "string"}
+          },
+          {
+            "name": "type",
+            "in": "query",
+            "description": "Solo di questo tipo.",
+            "schema": {"type": "string", "enum": ["note", "list", "template", "bookmark"]}
+          },
+          {
+            "name": "archived",
+            "in": "query",
+            "description": "Solo quelle in archivio, o solo le altre.",
+            "schema": {"type": "boolean"}
+          },
+          {
+            "name": "project_id",
+            "in": "query",
+            "description": "Solo di questo progetto.",
+            "schema": {"type": "string", "format": "uuid"}
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "Quanti record al massimo.",
+            "schema": {"type": "integer", "minimum": 1, "maximum": 200, "default": 50}
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "description": "Quanti record saltare.",
+            "schema": {"type": "integer", "minimum": 0, "maximum": 100000, "default": 0}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Senza `body`, dalla modifica più recente.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AgentNotes"}}}
+          },
+          "400": {
+            "description": "`invalid_input`, con `field`: un parametro sconosciuto, ripetuto o che non va.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "401": {"$ref": "#/components/responses/Unauthorized"},
+          "403": {
+            "description": "`forbidden`: la chiave raggiunge lo space ma non ha `read`.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "404": {
+            "description": "`not_found`: uno space che la chiave non raggiunge.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "429": {"$ref": "#/components/responses/RateLimited"}
+        },
+        "security": [{"chiave": []}]
+      },
+      "post": {
+        "tags": ["Con una chiave API"],
+        "operationId": "agentCreateNote",
+        "summary": "Crea una nota",
+        "description": "Azione: `note` `create`.",
+        "parameters": [{"$ref": "#/components/parameters/Space"}],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {"$ref": "#/components/schemas/AgentNoteCreate"},
+              "example": {"title": "Spesa", "body": "- latte\n- pane", "type": "list"}
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "La nota, con `body`.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AgentNote"}}}
+          },
+          "400": {
+            "description": "`invalid_json`; `invalid_input`, con `field` il campo che non va.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "401": {"$ref": "#/components/responses/Unauthorized"},
+          "403": {
+            "description": "`forbidden`: la chiave raggiunge lo space ma non ha `create`.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "404": {
+            "description": "`not_found`: uno space che la chiave non raggiunge.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "413": {"$ref": "#/components/responses/BodyTooLarge"},
+          "415": {"$ref": "#/components/responses/NotJSON"},
+          "429": {"$ref": "#/components/responses/RateLimited"}
+        },
+        "security": [{"chiave": []}]
+      }
+    },
+    "/v1/agent/notes/{note}": {
+      "get": {
+        "tags": ["Con una chiave API"],
+        "operationId": "agentNote",
+        "summary": "Una nota, con il corpo",
+        "description": "Azione: `note` `read`.",
+        "parameters": [{"$ref": "#/components/parameters/Note"}],
+        "responses": {
+          "200": {
+            "description": "La nota.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AgentNote"}}}
+          },
+          "400": {
+            "description": "`invalid_input`: un ID che non è un UUID.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "401": {"$ref": "#/components/responses/Unauthorized"},
+          "404": {
+            "description": "`not_found`: non esiste, o la chiave non lo può leggere.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "429": {"$ref": "#/components/responses/RateLimited"}
+        },
+        "security": [{"chiave": []}]
+      },
+      "patch": {
+        "tags": ["Con una chiave API"],
+        "operationId": "agentChangeNote",
+        "summary": "Modifica una nota",
+        "description": "Azioni: `note` `edit` per `title` e `body`; `organize` per `pinned`, `archived`, `tags`, `project_id`. Il testo sostituito diventa sempre una versione.",
+        "parameters": [{"$ref": "#/components/parameters/Note"}],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {"$ref": "#/components/schemas/AgentNotePatch"},
+              "example": {"body": "- latte\n- pane\n- uova", "revision": 0}
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "La nota com'è ora, con `body`.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AgentNote"}}}
+          },
+          "400": {
+            "description": "`invalid_json`; `invalid_input`, con `field` il campo che non va.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "401": {"$ref": "#/components/responses/Unauthorized"},
+          "403": {
+            "description": "`forbidden`: la chiave raggiunge lo space ma non ha tutte le azioni che servono.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "404": {
+            "description": "`not_found`: non esiste, o la chiave non lo può leggere.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "409": {
+            "description": "`conflict`: `revision` è superata, e nulla cambia.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "413": {"$ref": "#/components/responses/BodyTooLarge"},
+          "415": {"$ref": "#/components/responses/NotJSON"},
+          "429": {"$ref": "#/components/responses/RateLimited"}
+        },
+        "security": [{"chiave": []}]
+      },
+      "delete": {
+        "tags": ["Con una chiave API"],
+        "operationId": "agentDeleteNote",
+        "summary": "Elimina una nota",
+        "description": "Azione: `note` `delete`. Con le sue versioni.",
+        "parameters": [{"$ref": "#/components/parameters/Note"}],
+        "responses": {
+          "204": {"description": "Fatto."},
+          "400": {
+            "description": "`invalid_input`: un ID che non è un UUID.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "401": {"$ref": "#/components/responses/Unauthorized"},
+          "403": {
+            "description": "`forbidden`: la chiave raggiunge lo space ma non ha `delete`.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "404": {
+            "description": "`not_found`: non esiste, o la chiave non lo può leggere.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "429": {"$ref": "#/components/responses/RateLimited"}
+        },
+        "security": [{"chiave": []}]
+      }
+    },
+    "/v1/agent/spaces/{space}/tasks": {
+      "get": {
+        "tags": ["Con una chiave API"],
+        "operationId": "agentTasks",
+        "summary": "Le task di uno space",
+        "description": "Azione: `task` `read`.",
+        "parameters": [
+          {"$ref": "#/components/parameters/Space"},
+          {
+            "name": "q",
+            "in": "query",
+            "description": "Cercato nel titolo o nella descrizione, maiuscole a parte.",
+            "schema": {"type": "string"}
+          },
+          {"name": "done", "in": "query", "description": "Solo fatte, o solo da fare.", "schema": {"type": "boolean"}},
+          {
+            "name": "due_from",
+            "in": "query",
+            "description": "Dal giorno, compreso: una task senza giorno è fuori da ogni limite.",
+            "schema": {"type": "string", "format": "date"}
+          },
+          {
+            "name": "due_to",
+            "in": "query",
+            "description": "Al giorno, compreso.",
+            "schema": {"type": "string", "format": "date"}
+          },
+          {
+            "name": "project_id",
+            "in": "query",
+            "description": "Solo di questo progetto.",
+            "schema": {"type": "string", "format": "uuid"}
+          },
+          {
+            "name": "note_id",
+            "in": "query",
+            "description": "Solo di questa nota.",
+            "schema": {"type": "string", "format": "uuid"}
+          },
+          {
+            "name": "parent_id",
+            "in": "query",
+            "description": "Solo le sottotask di questa.",
+            "schema": {"type": "string", "format": "uuid"}
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "Quanti record al massimo.",
+            "schema": {"type": "integer", "minimum": 1, "maximum": 200, "default": 50}
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "description": "Quanti record saltare.",
+            "schema": {"type": "integer", "minimum": 0, "maximum": 100000, "default": 0}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Per giorno (quelle senza per ultime), poi dalla più recente.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AgentTasks"}}}
+          },
+          "400": {
+            "description": "`invalid_input`, con `field`: un parametro sconosciuto, ripetuto o che non va.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "401": {"$ref": "#/components/responses/Unauthorized"},
+          "403": {
+            "description": "`forbidden`: la chiave raggiunge lo space ma non ha `read`.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "404": {
+            "description": "`not_found`: uno space che la chiave non raggiunge.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "429": {"$ref": "#/components/responses/RateLimited"}
+        },
+        "security": [{"chiave": []}]
+      },
+      "post": {
+        "tags": ["Con una chiave API"],
+        "operationId": "agentCreateTask",
+        "summary": "Crea una task",
+        "description": "Azione: `task` `create`. Body fino a 64 KiB.",
+        "parameters": [{"$ref": "#/components/parameters/Space"}],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {"$ref": "#/components/schemas/AgentTaskCreate"},
+              "example": {"title": "Comprare il pane", "due": "2026-11-19", "prio": 2}
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "La task.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AgentTask"}}}
+          },
+          "400": {
+            "description": "`invalid_json`; `invalid_input`, con `field` il campo che non va.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "401": {"$ref": "#/components/responses/Unauthorized"},
+          "403": {
+            "description": "`forbidden`: la chiave raggiunge lo space ma non ha `create`.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "404": {
+            "description": "`not_found`: uno space che la chiave non raggiunge.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "413": {"$ref": "#/components/responses/BodyTooLarge"},
+          "415": {"$ref": "#/components/responses/NotJSON"},
+          "429": {"$ref": "#/components/responses/RateLimited"}
+        },
+        "security": [{"chiave": []}]
+      }
+    },
+    "/v1/agent/tasks/{task}": {
+      "get": {
+        "tags": ["Con una chiave API"],
+        "operationId": "agentTask",
+        "summary": "Una task",
+        "description": "Azione: `task` `read`.",
+        "parameters": [{"$ref": "#/components/parameters/Task"}],
+        "responses": {
+          "200": {
+            "description": "La task.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AgentTask"}}}
+          },
+          "400": {
+            "description": "`invalid_input`: un ID che non è un UUID.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "401": {"$ref": "#/components/responses/Unauthorized"},
+          "404": {
+            "description": "`not_found`: non esiste, o la chiave non lo può leggere.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "429": {"$ref": "#/components/responses/RateLimited"}
+        },
+        "security": [{"chiave": []}]
+      },
+      "patch": {
+        "tags": ["Con una chiave API"],
+        "operationId": "agentChangeTask",
+        "summary": "Modifica o completa una task",
+        "description": "Azioni: `task` `complete` per `done`; `reschedule` per `due`, `time`, `deadline`, `deadline_time`; `edit` per il resto. Body fino a 64 KiB.\n\n`done: true` completa l'occorrenza: una task senza ricorrenza diventa fatta; una **ricorrente** resta da fare e torna alla prossima data dopo `today`, con `habit` aggiornato.",
+        "parameters": [{"$ref": "#/components/parameters/Task"}],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {"schema": {"$ref": "#/components/schemas/AgentTaskPatch"}, "example": {"done": true}}
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "La task com'è ora.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AgentTask"}}}
+          },
+          "400": {
+            "description": "`invalid_json`; `invalid_input`, con `field` il campo che non va.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "401": {"$ref": "#/components/responses/Unauthorized"},
+          "403": {
+            "description": "`forbidden`: la chiave raggiunge lo space ma non ha tutte le azioni che servono.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "404": {
+            "description": "`not_found`: non esiste, o la chiave non lo può leggere.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "409": {
+            "description": "`conflict`: `revision` è superata, e nulla cambia.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "413": {"$ref": "#/components/responses/BodyTooLarge"},
+          "415": {"$ref": "#/components/responses/NotJSON"},
+          "429": {"$ref": "#/components/responses/RateLimited"}
+        },
+        "security": [{"chiave": []}]
+      },
+      "delete": {
+        "tags": ["Con una chiave API"],
+        "operationId": "agentDeleteTask",
+        "summary": "Elimina una task",
+        "description": "Azione: `task` `delete`. Le sottotask restano, senza padre.",
+        "parameters": [{"$ref": "#/components/parameters/Task"}],
+        "responses": {
+          "204": {"description": "Fatto."},
+          "400": {
+            "description": "`invalid_input`: un ID che non è un UUID.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "401": {"$ref": "#/components/responses/Unauthorized"},
+          "403": {
+            "description": "`forbidden`: la chiave raggiunge lo space ma non ha `delete`.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "404": {
+            "description": "`not_found`: non esiste, o la chiave non lo può leggere.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "429": {"$ref": "#/components/responses/RateLimited"}
+        },
+        "security": [{"chiave": []}]
+      }
+    },
+    "/mcp": {
+      "post": {
+        "tags": ["Con una chiave API"],
+        "operationId": "mcp",
+        "summary": "Server MCP: Pallino per un client di intelligenza artificiale",
+        "description": "Un messaggio JSON-RPC 2.0 del [Model Context Protocol](https://modelcontextprotocol.io) (Streamable HTTP, senza sessioni), versioni `2026-07-28`, `2025-11-25`, `2025-06-18` e `2025-03-26`. I tool fanno ciò che fanno le route `/v1/agent/…`, con gli stessi permessi: `tools/list` li elenca. Ciò che una route rifiuta è un risultato con `isError`. Derivato da [pallino-mcp](https://github.com/gorlix/pallino-mcp) di Alessandro Gorla.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {"type": "object"},
+              "example": {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "pallino_list_spaces", "arguments": {}}}
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "La risposta JSON-RPC, con `result` o `error`.",
+            "content": {"application/json": {"schema": {"type": "object"}}}
+          },
+          "202": {"description": "Una notifica, ricevuta."},
+          "400": {
+            "description": "Non è una richiesta del protocollo, o la versione o le intestazioni non vanno: un `error` JSON-RPC.",
+            "content": {"application/json": {"schema": {"type": "object"}}}
+          },
+          "401": {"$ref": "#/components/responses/Unauthorized"},
+          "403": {
+            "description": "`forbidden`: la richiesta viene dalla pagina di un altro sito (`Origin`).",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "404": {
+            "description": "Un metodo che non c'è, chiesto con la versione `2026-07-28`: un `error` JSON-RPC.",
+            "content": {"application/json": {"schema": {"type": "object"}}}
+          },
+          "413": {"$ref": "#/components/responses/BodyTooLarge"},
+          "415": {"$ref": "#/components/responses/NotJSON"},
+          "429": {"$ref": "#/components/responses/RateLimited"}
+        },
+        "security": [{"chiave": []}]
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "sessione": {"type": "http", "scheme": "bearer", "description": "L'`access_token` di `POST /v1/auth/login`."},
+      "chiave": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "Una chiave API, `pallino_…`. Solo per `/v1/agent/…` e `/mcp`."
+      }
+    },
+    "parameters": {
+      "Space": {
+        "name": "space",
+        "in": "path",
+        "required": true,
+        "description": "Lo space.",
+        "schema": {"type": "string", "format": "uuid"}
+      },
+      "Member": {
+        "name": "member",
+        "in": "path",
+        "required": true,
+        "description": "La membership.",
+        "schema": {"type": "string", "format": "uuid"}
+      },
+      "Invitation": {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "L'invito.",
+        "schema": {"type": "string", "format": "uuid"}
+      },
+      "Note": {
+        "name": "note",
+        "in": "path",
+        "required": true,
+        "description": "La nota.",
+        "schema": {"type": "string", "format": "uuid"}
+      },
+      "Version": {
+        "name": "version",
+        "in": "path",
+        "required": true,
+        "description": "La versione.",
+        "schema": {"type": "string", "format": "uuid"}
+      },
+      "Sha256": {
+        "name": "sha256",
+        "in": "path",
+        "required": true,
+        "description": "L'impronta SHA-256 del file: 64 caratteri esadecimali minuscoli.",
+        "schema": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+      },
+      "Key": {
+        "name": "key",
+        "in": "path",
+        "required": true,
+        "description": "La chiave.",
+        "schema": {"type": "string", "format": "uuid"}
+      },
+      "Project": {
+        "name": "project",
+        "in": "path",
+        "required": true,
+        "description": "Il progetto.",
+        "schema": {"type": "string", "format": "uuid"}
+      },
+      "Task": {
+        "name": "task",
+        "in": "path",
+        "required": true,
+        "description": "La task.",
+        "schema": {"type": "string", "format": "uuid"}
+      }
+    },
+    "responses": {
+      "Unauthorized": {
+        "description": "`unauthorized`: token assente, scaduto o revocato.",
+        "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}},
+        "headers": {"WWW-Authenticate": {"schema": {"type": "string"}}}
+      },
+      "BodyTooLarge": {
+        "description": "`body_too_large`: il body supera il limite della route.",
+        "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+      },
+      "NotJSON": {
+        "description": "`unsupported_media_type`: il `Content-Type` non è `application/json`.",
+        "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+      },
+      "RateLimited": {
+        "description": "`rate_limited`: troppe richieste.",
+        "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}},
+        "headers": {"Retry-After": {"description": "Secondi.", "schema": {"type": "integer", "example": 60}}}
+      }
+    },
+    "schemas": {
+      "Error": {
+        "type": "object",
+        "description": "La forma di ogni errore.",
+        "properties": {
+          "error": {
+            "type": "object",
+            "properties": {
+              "code": {"type": "string", "description": "Su questo decide il client.", "example": "invalid_input"},
+              "message": {
+                "type": "string",
+                "description": "Per chi legge i log: non è parte del contratto.",
+                "example": "invalid_input"
+              },
+              "field": {
+                "type": "string",
+                "description": "Il campo, o il parametro, che non va. Solo nelle route delle chiavi API.",
+                "example": "due"
+              }
+            },
+            "required": ["code", "message"]
+          },
+          "epoch": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Solo con `reset_required`: la storia da cui ripartire."
+          }
+        },
+        "required": ["error"]
+      },
+      "Live": {
+        "type": "object",
+        "properties": {
+          "status": {"type": "string", "example": "ok"},
+          "version": {
+            "type": "string",
+            "description": "La versione del server, SemVer, con il numero di build.",
+            "example": "0.7.0+build.42"
+          }
+        },
+        "required": ["status", "version"]
+      },
+      "Ready": {"type": "object", "properties": {"status": {"type": "string", "example": "ok"}}, "required": ["status"]},
+      "Limits": {
+        "type": "object",
+        "description": "I limiti che il server applica: le dimensioni sono in byte, le lunghezze in caratteri.",
+        "properties": {
+          "body_bytes": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Il body di `POST /v1/sync`.",
+            "example": 4194304
+          },
+          "writes": {
+            "type": "integer",
+            "description": "Scritture in una richiesta, di ogni tipo insieme.",
+            "example": 200
+          },
+          "page_records": {
+            "type": "integer",
+            "description": "Record ed eliminazioni in una pagina del pull.",
+            "example": 500
+          },
+          "page_bytes": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Testo e `data` in una pagina del pull.",
+            "example": 2097152
+          },
+          "note_title_chars": {"type": "integer", "example": 500},
+          "note_text_bytes": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Titolo e corpo.",
+            "example": 1048576
+          },
+          "note_data_bytes": {"type": "integer", "example": 4096},
+          "task_data_bytes": {"type": "integer", "example": 16384},
+          "note_blobs": {"type": "integer", "description": "Immagini dichiarate da una nota.", "example": 100},
+          "blob_bytes": {"type": "integer", "format": "int64", "description": "Una sola immagine.", "example": 10485760},
+          "space_blob_bytes": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Tutte le immagini di uno space.",
+            "example": 1073741824
+          },
+          "space_members": {"type": "integer", "example": 50},
+          "space_invitations": {"type": "integer", "description": "Inviti in attesa.", "example": 20},
+          "note_versions": {"type": "integer", "description": "Versioni conservate per una nota.", "example": 50}
+        },
+        "required": [
+          "body_bytes",
+          "writes",
+          "page_records",
+          "page_bytes",
+          "note_title_chars",
+          "note_text_bytes",
+          "note_data_bytes",
+          "task_data_bytes",
+          "note_blobs",
+          "blob_bytes",
+          "space_blob_bytes",
+          "space_members",
+          "space_invitations",
+          "note_versions"
+        ]
+      },
+      "SyncCapabilities": {
+        "type": "object",
+        "properties": {
+          "protocol": {"type": "integer", "description": "Il protocollo di `POST /v1/sync`.", "example": 2},
+          "kinds": {
+            "type": "array",
+            "items": {"type": "string"},
+            "description": "I tipi che `POST /v1/sync` accetta.",
+            "example": ["project", "note", "task"]
+          },
+          "sharing": {"type": "boolean", "description": "Inviti e membri.", "example": true},
+          "versions": {"type": "boolean", "description": "Versioni delle note.", "example": true},
+          "blobs": {"type": "boolean", "description": "Il server ha un posto per le immagini.", "example": true},
+          "project_icons": {
+            "type": "boolean",
+            "description": "L'icona di un progetto viaggia con lui (`icon`). Un server che non lo dice rifiuta `icon`.",
+            "example": true
+          },
+          "space_looks": {
+            "type": "boolean",
+            "description": "L'icona e il colore che un membro sceglie per sé viaggiano con lo space (`look`). Un server che non lo dice rifiuta `look`.",
+            "example": true
+          },
+          "limits": {"$ref": "#/components/schemas/Limits"}
+        },
+        "required": ["protocol", "kinds", "sharing", "versions", "blobs", "project_icons", "space_looks", "limits"]
+      },
+      "AgentCapabilities": {
+        "type": "object",
+        "properties": {
+          "keys": {"type": "integer", "description": "Quante chiavi API può avere un account.", "example": 20},
+          "page": {
+            "type": "integer",
+            "description": "Quanti record dà al massimo un elenco di una chiave.",
+            "example": 200
+          },
+          "actions": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": ["read", "create", "edit", "organize", "rename", "complete", "reschedule", "delete"]
+              }
+            },
+            "description": "Per ogni tipo (`project`, `note`, `task`) le azioni concesse.\n\n- `project`: `read`, `create`, `rename`, `delete`\n- `note`: `read`, `create`, `edit`, `organize`, `delete`\n- `task`: `read`, `create`, `edit`, `complete`, `reschedule`, `delete`",
+            "example": {"project": ["read"], "note": ["read", "create"], "task": ["read", "complete"]}
+          }
+        },
+        "required": ["keys", "page", "actions"]
+      },
+      "Capabilities": {
+        "type": "object",
+        "properties": {
+          "push_project_id": {
+            "type": "string",
+            "description": "Il progetto FCM; vuoto se le push non sono configurate.",
+            "example": ""
+          },
+          "password_reset": {"type": "boolean", "description": "Il server manda il link di chi ha dimenticato la password."},
+          "sync": {"$ref": "#/components/schemas/SyncCapabilities"},
+          "agent": {"$ref": "#/components/schemas/AgentCapabilities"}
+        },
+        "required": ["push_project_id", "password_reset", "sync", "agent"]
+      },
+      "RegisterRequest": {
+        "type": "object",
+        "properties": {
+          "username": {
+            "type": "string",
+            "description": "3–40 caratteri `[a-z0-9_]`, univoco sul server; le maiuscole diventano minuscole. Senza, il server ne assegna uno, modificabile.",
+            "example": "ada"
+          },
+          "email": {"type": "string", "format": "email", "example": "ada@example.com"},
+          "first_name": {"type": "string", "description": "1–100 caratteri.", "example": "Ada"},
+          "last_name": {"type": "string", "description": "1–100 caratteri.", "example": "Lovelace"},
+          "password": {
+            "type": "string",
+            "description": "Almeno 15 caratteri, al massimo 1024 byte.",
+            "format": "password",
+            "minLength": 15
+          }
+        },
+        "required": ["email", "first_name", "last_name", "password"],
+        "additionalProperties": false
+      },
+      "LoginRequest": {
+        "type": "object",
+        "properties": {
+          "username": {"type": "string", "description": "Questo **oppure** `email`, non entrambi.", "example": "ada"},
+          "email": {
+            "type": "string",
+            "description": "Questa **oppure** `username`, non entrambe.",
+            "example": "ada@example.com"
+          },
+          "password": {"type": "string", "format": "password"}
+        },
+        "required": ["password"],
+        "additionalProperties": false
+      },
+      "ProfileRequest": {
+        "type": "object",
+        "description": "I campi omessi restano invariati.",
+        "properties": {
+          "username": {
+            "type": "string",
+            "description": "3–40 caratteri `[a-z0-9_]`, univoco sul server; le maiuscole diventano minuscole.",
+            "example": "ada",
+            "nullable": true
+          },
+          "first_name": {"type": "string", "description": "1–100 caratteri.", "nullable": true, "example": "Ada"},
+          "last_name": {"type": "string", "description": "1–100 caratteri.", "nullable": true, "example": "Byron"}
+        },
+        "additionalProperties": false
+      },
+      "PasswordRequest": {
+        "type": "object",
+        "properties": {
+          "current_password": {"type": "string", "format": "password"},
+          "new_password": {
+            "type": "string",
+            "description": "Almeno 15 caratteri, al massimo 1024 byte.",
+            "format": "password",
+            "minLength": 15
+          }
+        },
+        "required": ["current_password", "new_password"],
+        "additionalProperties": false
+      },
+      "ForgotPasswordRequest": {
+        "type": "object",
+        "description": "`email` **oppure** `username`.",
+        "properties": {"username": {"type": "string"}, "email": {"type": "string"}},
+        "additionalProperties": false
+      },
+      "ResetPasswordRequest": {
+        "type": "object",
+        "properties": {
+          "token": {"type": "string", "description": "Ciò che nel link segue il `#`: 43 caratteri base64url."},
+          "new_password": {
+            "type": "string",
+            "description": "Almeno 15 caratteri, al massimo 1024 byte.",
+            "format": "password",
+            "minLength": 15
+          }
+        },
+        "required": ["token", "new_password"],
+        "additionalProperties": false
+      },
+      "DeleteAccountRequest": {
+        "type": "object",
+        "properties": {"password": {"type": "string", "format": "password"}},
+        "required": ["password"],
+        "additionalProperties": false
+      },
+      "RefreshRequest": {
+        "type": "object",
+        "properties": {"refresh_token": {"type": "string", "description": "Quello dell'ultimo login o refresh."}},
+        "required": ["refresh_token"],
+        "additionalProperties": false
+      },
+      "User": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "string", "format": "uuid"},
+          "username": {"type": "string", "example": "ada"},
+          "email": {"type": "string", "example": "ada@example.com"},
+          "first_name": {"type": "string", "example": "Ada"},
+          "last_name": {"type": "string", "example": "Lovelace"},
+          "created_at": {"type": "string", "format": "date-time"},
+          "updated_at": {"type": "string", "format": "date-time"}
+        },
+        "required": ["id", "username", "email", "first_name", "last_name", "created_at", "updated_at"]
+      },
+      "Tokens": {
+        "type": "object",
+        "properties": {
+          "access_token": {"type": "string", "description": "43 caratteri base64url; vale 15 minuti."},
+          "refresh_token": {
+            "type": "string",
+            "description": "43 caratteri base64url; vale 90 giorni, e ogni refresh lo cambia."
+          },
+          "token_type": {"type": "string", "example": "Bearer"},
+          "expires_at": {"type": "string", "format": "date-time", "description": "Quando scade l'access token."},
+          "refresh_expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Quando scade il refresh token."
+          }
+        },
+        "required": ["access_token", "refresh_token", "token_type", "expires_at", "refresh_expires_at"]
+      },
+      "Login": {
+        "type": "object",
+        "properties": {
+          "access_token": {"type": "string", "description": "43 caratteri base64url; vale 15 minuti."},
+          "refresh_token": {
+            "type": "string",
+            "description": "43 caratteri base64url; vale 90 giorni, e ogni refresh lo cambia."
+          },
+          "token_type": {"type": "string", "example": "Bearer"},
+          "expires_at": {"type": "string", "format": "date-time", "description": "Quando scade l'access token."},
+          "refresh_expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Quando scade il refresh token."
+          },
+          "user": {"$ref": "#/components/schemas/User"}
+        },
+        "required": ["access_token", "refresh_token", "token_type", "expires_at", "refresh_expires_at", "user"]
+      },
+      "SpaceCreate": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "1–100 caratteri, senza a capo; gli spazi esterni sono rimossi.",
+            "maxLength": 100,
+            "example": "Casa"
+          },
+          "palette": {"type": "integer", "description": "L'icona e il colore, 0–7.", "minimum": 0, "maximum": 7, "example": 2},
+          "prompt": {"type": "string", "description": "Al massimo 10.000 caratteri.", "maxLength": 10000, "example": ""}
+        },
+        "required": ["name"],
+        "additionalProperties": false
+      },
+      "SpaceUpdate": {
+        "type": "object",
+        "description": "Sostituisce **tutti** i metadati dello space.",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "1–100 caratteri, senza a capo; gli spazi esterni sono rimossi.",
+            "maxLength": 100,
+            "example": "Casa"
+          },
+          "palette": {"type": "integer", "description": "L'icona e il colore, 0–7.", "minimum": 0, "maximum": 7, "example": 2},
+          "prompt": {
+            "type": "string",
+            "description": "Al massimo 10.000 caratteri. Omesso, viene svuotato.",
+            "maxLength": 10000,
+            "example": ""
+          },
+          "version": {
+            "type": "integer",
+            "format": "int64",
+            "description": "La versione da cui è stata fatta la modifica: un'altra sul server è `409 conflict`.",
+            "minimum": 1,
+            "example": 4
+          }
+        },
+        "required": ["name", "version"],
+        "additionalProperties": false
+      },
+      "SpaceLook": {
+        "type": "object",
+        "nullable": true,
+        "description": "L'icona e il colore che chi chiama ha scelto per sé, e che `palette` riporta: nessun altro li vede. `null` per l'owner, la cui scelta è la `palette` dello space, e per un membro che non ha mai scelto.",
+        "properties": {
+          "palette": {
+            "type": "integer",
+            "description": "L'icona e il colore, 0–7.",
+            "minimum": 0,
+            "maximum": 7,
+            "example": 5
+          },
+          "updated_at": {"type": "string", "format": "date-time", "description": "Quando li ha scelti."}
+        },
+        "required": ["palette", "updated_at"]
+      },
+      "SpaceLookInput": {
+        "type": "object",
+        "nullable": true,
+        "description": "L'icona e il colore scelti per sé da un membro: vince la scelta più recente. Assente o `null` non dice nulla; dall'owner è ignorato. Solo a un server con `sync.space_looks`.",
+        "properties": {
+          "palette": {
+            "type": "integer",
+            "description": "L'icona e il colore, 0–7.",
+            "minimum": 0,
+            "maximum": 7,
+            "example": 5
+          },
+          "updated_at": {"type": "string", "format": "date-time", "description": "Quando li ha scelti, sul suo dispositivo."}
+        },
+        "required": ["palette", "updated_at"],
+        "additionalProperties": false
+      },
+      "SpaceMember": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "La membership: ciò che portano `updated_by` e il `who` di una task."
+          },
+          "name": {"type": "string", "example": "Anna"},
+          "role": {"type": "string", "enum": ["owner", "member"]}
+        },
+        "required": ["id", "name", "role"]
+      },
+      "Space": {
+        "type": "object",
+        "description": "Uno space come lo vede chi chiama.",
+        "properties": {
+          "id": {"type": "string", "format": "uuid"},
+          "name": {"type": "string", "example": "Casa"},
+          "palette": {
+            "type": "integer",
+            "description": "L'icona e il colore, 0–7, come li vede chi chiama: quelli del suo `look`, altrimenti quelli dello space.",
+            "minimum": 0,
+            "maximum": 7,
+            "example": 2
+          },
+          "look": {"$ref": "#/components/schemas/SpaceLook"},
+          "prompt": {"type": "string", "example": ""},
+          "version": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Parte da 1 e aumenta a ogni modifica dei metadati.",
+            "example": 4
+          },
+          "role": {"type": "string", "enum": ["owner", "member"], "description": "Il ruolo di chi chiama."},
+          "membership_id": {"type": "string", "format": "uuid", "description": "La membership di chi chiama."},
+          "updated_at": {"type": "string", "format": "date-time"},
+          "owner": {"type": "string", "description": "Lo username dell'owner.", "example": "ada"},
+          "members": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/SpaceMember"},
+            "description": "Tutti, chi chiama compreso: l'owner per primo, poi per istante d'ingresso."
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "palette",
+          "look",
+          "prompt",
+          "version",
+          "role",
+          "membership_id",
+          "updated_at",
+          "owner",
+          "members"
+        ]
+      },
+      "SpaceState": {
+        "type": "object",
+        "description": "La copia di uno space di un client.",
+        "properties": {
+          "id": {"type": "string", "format": "uuid"},
+          "name": {
+            "type": "string",
+            "description": "1–100 caratteri, senza a capo; gli spazi esterni sono rimossi.",
+            "maxLength": 100,
+            "example": "Casa"
+          },
+          "palette": {"type": "integer", "description": "L'icona e il colore, 0–7.", "minimum": 0, "maximum": 7, "example": 2},
+          "prompt": {"type": "string", "description": "Al massimo 10.000 caratteri.", "maxLength": 10000, "example": ""},
+          "updated_at": {"type": "string", "format": "date-time", "description": "Quando il client l'ha modificato."},
+          "look": {"$ref": "#/components/schemas/SpaceLookInput"}
+        },
+        "required": ["id", "name", "updated_at"],
+        "additionalProperties": false
+      },
+      "SpaceTombstone": {
+        "type": "object",
+        "description": "Uno space sparito per chi chiama.",
+        "properties": {
+          "id": {"type": "string", "format": "uuid"},
+          "deleted_at": {"type": "string", "format": "date-time"},
+          "reason": {
+            "type": "string",
+            "enum": ["deleted", "removed", "left"],
+            "description": "Perché lo space è sparito: eliminato dall'owner, membro rimosso, membro uscito. Nelle risposte c'è sempre; in una richiesta non viene letto."
+          }
+        },
+        "required": ["id", "deleted_at"]
+      },
+      "SpacesSyncRequest": {
+        "type": "object",
+        "description": "Ogni UUID compare una sola volta fra le due liste.",
+        "properties": {
+          "spaces": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/SpaceState"},
+            "maxItems": 100,
+            "nullable": true
+          },
+          "deleted": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/SpaceTombstone"},
+            "maxItems": 1000,
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "SpacesSync": {
+        "type": "object",
+        "description": "Lo stato unito degli space dell'account.",
+        "properties": {
+          "revision": {"type": "integer", "format": "int64", "description": "La testa dell'account."},
+          "spaces": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/Space"},
+            "description": "Gli space di cui si è membri."
+          },
+          "deleted": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/SpaceTombstone"},
+            "description": "Quelli spariti, con il motivo."
+          },
+          "rejected": {
+            "type": "array",
+            "items": {"type": "string", "format": "uuid"},
+            "description": "Gli ID mandati che sono di qualcun altro: il client dà loro un nuovo ID."
+          }
+        },
+        "required": ["revision", "spaces", "deleted", "rejected"]
+      },
+      "InvitationCreated": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "string", "format": "uuid"},
+          "link": {
+            "type": "string",
+            "description": "Il link da mandare. Esiste **solo** in questa risposta: il server ne conserva l'impronta.",
+            "example": "https://cloud.example.org/invite#…"
+          },
+          "expires_at": {"type": "string", "format": "date-time", "description": "7 giorni dopo."}
+        },
+        "required": ["id", "link", "expires_at"]
+      },
+      "Invitation": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "string", "format": "uuid"},
+          "status": {"type": "string", "enum": ["pending", "accepted", "revoked", "expired"]},
+          "created_at": {"type": "string", "format": "date-time"},
+          "expires_at": {"type": "string", "format": "date-time"},
+          "accepted_by": {
+            "type": "string",
+            "description": "Lo username di chi l'ha accettato.",
+            "nullable": true,
+            "example": "anna"
+          },
+          "accepted_at": {"type": "string", "format": "date-time", "nullable": true}
+        },
+        "required": ["id", "status", "created_at", "expires_at", "accepted_by", "accepted_at"]
+      },
+      "InvitationTokenRequest": {
+        "type": "object",
+        "properties": {
+          "token": {"type": "string", "description": "Il segreto dopo il `#` del link, 43 caratteri base64url."}
+        },
+        "required": ["token"],
+        "additionalProperties": false
+      },
+      "InvitationAcceptRequest": {
+        "type": "object",
+        "properties": {
+          "token": {"type": "string", "description": "Il segreto dopo il `#` del link, 43 caratteri base64url."},
+          "name": {
+            "type": "string",
+            "description": "Il nome nello space, 1–100 caratteri senza a capo; assente o vuoto vale lo username.",
+            "maxLength": 100,
+            "example": "Anna"
+          }
+        },
+        "required": ["token"],
+        "additionalProperties": false
+      },
+      "InvitationOwner": {
+        "type": "object",
+        "properties": {"username": {"type": "string", "example": "ada"}, "name": {"type": "string", "example": "Ada"}},
+        "required": ["username", "name"]
+      },
+      "InvitationPreview": {
+        "type": "object",
+        "properties": {
+          "space_id": {"type": "string", "format": "uuid"},
+          "space_name": {"type": "string", "example": "Casa"},
+          "palette": {"type": "integer", "description": "L'icona e il colore, 0–7.", "minimum": 0, "maximum": 7, "example": 2},
+          "owner": {"$ref": "#/components/schemas/InvitationOwner"},
+          "members": {"type": "integer", "description": "Quanti sono; mai chi sono.", "example": 2},
+          "expires_at": {"type": "string", "format": "date-time"},
+          "server": {"type": "string", "example": "https://cloud.example.org"}
+        },
+        "required": ["space_id", "space_name", "palette", "owner", "members", "expires_at", "server"]
+      },
+      "Member": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "La membership: indica una persona in **questo** space. Chi esce e rientra ne riceve una nuova."
+          },
+          "user_id": {"type": "string", "format": "uuid"},
+          "username": {"type": "string", "example": "anna"},
+          "name": {"type": "string", "example": "Anna"},
+          "role": {"type": "string", "enum": ["owner", "member"]},
+          "joined_at": {"type": "string", "format": "date-time"}
+        },
+        "required": ["id", "user_id", "username", "name", "role", "joined_at"]
+      },
+      "MemberNameRequest": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "1–100 caratteri, senza a capo.",
+            "maxLength": 100,
+            "example": "Anna"
+          }
+        },
+        "required": ["name"],
+        "additionalProperties": false
+      },
+      "BlobRef": {
+        "type": "object",
+        "description": "Un'immagine che il testo di una nota usa.",
+        "properties": {
+          "file": {
+            "type": "string",
+            "description": "`<sha256>.<estensione>`: `webp`, `png`, `jpg`, `jpeg`, `gif`.",
+            "example": "3a7b…f0.webp"
+          },
+          "w": {"type": "integer", "description": "Pixel.", "example": 1200},
+          "h": {"type": "integer", "description": "Pixel.", "example": 800},
+          "bytes": {"type": "integer", "format": "int64", "example": 183402}
+        },
+        "required": ["file", "w", "h", "bytes"],
+        "additionalProperties": false
+      },
+      "ProjectInput": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "string", "format": "uuid"},
+          "space_id": {"type": "string", "format": "uuid"},
+          "name": {"type": "string", "description": "1–100 caratteri, senza a capo.", "example": "Tesi"},
+          "icon": {
+            "type": "string",
+            "nullable": true,
+            "description": "La chiave della sua icona (una parola minuscola, al massimo 32 caratteri), `\"\"` per nessuna. Assente o `null` il progetto tiene quella che ha. Solo a un server che annuncia `sync.project_icons`.",
+            "example": "school"
+          },
+          "updated_at": {"type": "string", "format": "date-time"},
+          "base_revision": {
+            "type": "integer",
+            "format": "int64",
+            "description": "La revisione che il client aveva quando ha fatto la modifica; 0 per un record che il server non ha mai visto.",
+            "example": 97
+          }
+        },
+        "required": ["id", "space_id", "name", "updated_at"],
+        "additionalProperties": false
+      },
+      "Project": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "string", "format": "uuid"},
+          "space_id": {"type": "string", "format": "uuid"},
+          "name": {"type": "string", "example": "Tesi"},
+          "icon": {
+            "type": "string",
+            "nullable": true,
+            "description": "La chiave della sua icona, `\"\"` per nessuna; `null` finché nessun client che conosce le icone lo ha scritto: il client tiene quella che ha.",
+            "example": "school"
+          },
+          "updated_at": {"type": "string", "format": "date-time"},
+          "revision": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Il posto del record nel flusso dei cambiamenti.",
+            "example": 131
+          }
+        },
+        "required": ["id", "space_id", "name", "icon", "updated_at", "revision"]
+      },
+      "NoteTextInput": {
+        "type": "object",
+        "properties": {
+          "title": {"type": "string", "description": "Al massimo 500 caratteri, senza a capo.", "example": "Tesi"},
+          "body": {"type": "string", "description": "Con il titolo al massimo 1 MiB.", "example": "# Tesi\n"},
+          "updated_at": {"type": "string", "format": "date-time"},
+          "base_revision": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Il `text_revision` da cui è stato scritto; 0 per una nota che il server non ha mai visto.",
+            "example": 97
+          },
+          "blobs": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/BlobRef"},
+            "maxItems": 100,
+            "nullable": true
+          }
+        },
+        "required": ["title", "body", "updated_at"],
+        "additionalProperties": false
+      },
+      "NoteInput": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "string", "format": "uuid"},
+          "space_id": {"type": "string", "format": "uuid"},
+          "project_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Il progetto, dello stesso space; `null` nessuno.",
+            "nullable": true
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Dell'intestazione (space, progetto, `data`)."
+          },
+          "base_revision": {
+            "type": "integer",
+            "format": "int64",
+            "description": "La revisione che il client aveva quando ha fatto la modifica; 0 per un record che il server non ha mai visto.",
+            "example": 97
+          },
+          "data": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "Opaco per il server, al massimo 4 KiB: `schema`, `type` (`note`, `list`, `template`, `bookmark`), `pinned`, `archived`, `tags`, `created_at`. I campi che un client non conosce li rimanda intatti.",
+            "example": {"schema": 1, "type": "note", "pinned": false, "archived": false, "tags": ["idee"]}
+          },
+          "text": {
+            "allOf": [{"$ref": "#/components/schemas/NoteTextInput"}],
+            "description": "Solo se il testo è cambiato su questo client."
+          }
+        },
+        "required": ["id", "space_id", "updated_at", "data"],
+        "additionalProperties": false
+      },
+      "TaskInput": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "string", "format": "uuid"},
+          "space_id": {"type": "string", "format": "uuid"},
+          "project_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Il progetto, dello stesso space; `null` nessuno.",
+            "nullable": true
+          },
+          "note_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "La nota, dello stesso space; `null` nessuna.",
+            "nullable": true
+          },
+          "parent_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "La task padre, dello stesso space; `null` nessuna. Due livelli al massimo.",
+            "nullable": true
+          },
+          "updated_at": {"type": "string", "format": "date-time"},
+          "base_revision": {
+            "type": "integer",
+            "format": "int64",
+            "description": "La revisione che il client aveva quando ha fatto la modifica; 0 per un record che il server non ha mai visto.",
+            "example": 97
+          },
+          "data": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "Opaco per il server, al massimo 16 KiB: `schema`, `title`, `desc`, `due`, `time`, `deadline`, `deadlineTime`, `prio`, `durationMinutes`, `tags`, `who`, `location`, `done`, `started`, `reminders`, `recurrence`, `habit`, `source`. I campi che un client non conosce li rimanda intatti.",
+            "example": {"schema": 1, "title": "Scrivere il capitolo 2", "done": false}
+          }
+        },
+        "required": ["id", "space_id", "updated_at", "data"],
+        "additionalProperties": false
+      },
+      "DeletionInput": {
+        "type": "object",
+        "properties": {
+          "kind": {"type": "string", "enum": ["project", "note", "task"], "description": "Assente vale `project`."},
+          "id": {"type": "string", "format": "uuid"},
+          "deleted_at": {"type": "string", "format": "date-time"},
+          "base_revision": {
+            "type": "integer",
+            "format": "int64",
+            "description": "La revisione che il client aveva quando ha fatto la modifica; 0 per un record che il server non ha mai visto.",
+            "example": 97
+          }
+        },
+        "required": ["id", "deleted_at"],
+        "additionalProperties": false
+      },
+      "SyncRequest": {
+        "type": "object",
+        "description": "Ogni lista può mancare. Al massimo **200 scritture**, contando insieme `projects`, `notes`, `tasks` e `deleted`.",
+        "properties": {
+          "since": {
+            "type": "integer",
+            "format": "int64",
+            "description": "L'ultima revisione applicata per intero; 0 per chi non ha ancora nulla.",
+            "minimum": 0,
+            "example": 120
+          },
+          "epoch": {
+            "type": "string",
+            "description": "Quella dell'ultima risposta; assente finché il client non ne ha una."
+          },
+          "page": {
+            "type": "string",
+            "description": "Il `page` della risposta precedente finché il suo `more` era vero, con lo stesso `since`; assente alla prima richiesta di un giro."
+          },
+          "spaces": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/SpaceState"},
+            "maxItems": 100,
+            "nullable": true
+          },
+          "deleted_spaces": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/SpaceTombstone"},
+            "maxItems": 1000,
+            "nullable": true
+          },
+          "projects": {"type": "array", "items": {"$ref": "#/components/schemas/ProjectInput"}, "nullable": true},
+          "notes": {"type": "array", "items": {"$ref": "#/components/schemas/NoteInput"}, "nullable": true},
+          "tasks": {"type": "array", "items": {"$ref": "#/components/schemas/TaskInput"}, "nullable": true},
+          "deleted": {"type": "array", "items": {"$ref": "#/components/schemas/DeletionInput"}, "nullable": true}
+        },
+        "additionalProperties": false
+      },
+      "NoteText": {
+        "type": "object",
+        "properties": {
+          "title": {"type": "string", "example": "Tesi"},
+          "body": {"type": "string", "example": "# Tesi\n"},
+          "updated_at": {"type": "string", "format": "date-time"},
+          "updated_by": {
+            "type": "string",
+            "format": "uuid",
+            "description": "La membership di chi ha scritto il testo; `null` se non è più membro.",
+            "nullable": true
+          },
+          "blobs": {"type": "array", "items": {"$ref": "#/components/schemas/BlobRef"}}
+        },
+        "required": ["title", "body", "updated_at", "updated_by", "blobs"]
+      },
+      "Note": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "string", "format": "uuid"},
+          "space_id": {"type": "string", "format": "uuid"},
+          "project_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Il progetto, dello stesso space; `null` nessuno.",
+            "nullable": true
+          },
+          "updated_at": {"type": "string", "format": "date-time"},
+          "revision": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Il posto del record nel flusso dei cambiamenti.",
+            "example": 131
+          },
+          "updated_by": {
+            "type": "string",
+            "format": "uuid",
+            "description": "La membership di chi l'ha modificato per ultimo; `null` se non è più membro.",
+            "nullable": true
+          },
+          "data": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "Come è stato mandato: uguale come JSON.",
+            "example": {"schema": 1, "type": "note", "pinned": false, "archived": false, "tags": ["idee"]}
+          },
+          "text_revision": {
+            "type": "integer",
+            "format": "int64",
+            "description": "La revisione dell'ultima modifica del testo: ciò che il client rimanda come base del testo.",
+            "example": 101
+          },
+          "text": {
+            "allOf": [{"$ref": "#/components/schemas/NoteText"}],
+            "description": "Assente quando il client ha già il testo di `text_revision`."
+          }
+        },
+        "required": ["id", "space_id", "project_id", "updated_at", "revision", "updated_by", "data", "text_revision"]
+      },
+      "Task": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "string", "format": "uuid"},
+          "space_id": {"type": "string", "format": "uuid"},
+          "project_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Il progetto, dello stesso space; `null` nessuno.",
+            "nullable": true
+          },
+          "note_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "La nota, dello stesso space; `null` nessuna.",
+            "nullable": true
+          },
+          "parent_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "La task padre, dello stesso space; `null` nessuna. Due livelli al massimo.",
+            "nullable": true
+          },
+          "updated_at": {"type": "string", "format": "date-time"},
+          "revision": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Il posto del record nel flusso dei cambiamenti.",
+            "example": 131
+          },
+          "updated_by": {
+            "type": "string",
+            "format": "uuid",
+            "description": "La membership di chi l'ha modificato per ultimo; `null` se non è più membro.",
+            "nullable": true
+          },
+          "data": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "Come è stato mandato: uguale come JSON.",
+            "example": {"schema": 1, "title": "Scrivere il capitolo 2", "done": false}
+          }
+        },
+        "required": [
+          "id",
+          "space_id",
+          "project_id",
+          "note_id",
+          "parent_id",
+          "updated_at",
+          "revision",
+          "updated_by",
+          "data"
+        ]
+      },
+      "Deletion": {
+        "type": "object",
+        "properties": {
+          "kind": {"type": "string", "enum": ["project", "note", "task"]},
+          "id": {"type": "string", "format": "uuid"},
+          "space_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Lo space in cui il record stava; `null` solo per le eliminazioni di prima del protocollo 2.",
+            "nullable": true
+          },
+          "deleted_at": {"type": "string", "format": "date-time"},
+          "revision": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Il posto del record nel flusso dei cambiamenti.",
+            "example": 131
+          }
+        },
+        "required": ["kind", "id", "space_id", "deleted_at", "revision"]
+      },
+      "Outcome": {
+        "type": "object",
+        "description": "L'esito di una scrittura. Al più uno fra `project`, `note`, `task` e `deleted`.",
+        "properties": {
+          "kind": {"type": "string", "enum": ["project", "note", "task"]},
+          "id": {"type": "string", "format": "uuid"},
+          "code": {
+            "type": "string",
+            "enum": [
+              "settled",
+              "invalid",
+              "invalid_space",
+              "id_taken",
+              "text_required",
+              "foreign_id",
+              "joined",
+              "name_taken"
+            ],
+            "description": "- `settled`: accettata, oppure ha perso contro uno stato più recente; porta il record com'è sul server, o `deleted`\n- `invalid`: il record da solo non è accettabile; `reason` dice il campo\n- `invalid_space`: chi chiama non è membro dello space del record\n- `id_taken` (note, task): l'ID è di un altro record: serve un nuovo UUID\n- `text_required` (note): la nota non può nascere senza `text`\n- `foreign_id` (progetti): l'ID è di un progetto che chi chiama non può vedere\n- `joined` (progetti): lo space aveva già un progetto con quel nome, che l'esito porta\n- `name_taken` (progetti): rinomina sul nome di un altro progetto"
+          },
+          "reason": {"type": "string", "description": "Con `invalid`: il campo.", "example": "title"},
+          "project": {"$ref": "#/components/schemas/Project"},
+          "note": {"$ref": "#/components/schemas/Note"},
+          "task": {"$ref": "#/components/schemas/Task"},
+          "deleted": {"$ref": "#/components/schemas/Deletion"},
+          "saved_version": {
+            "type": "string",
+            "format": "uuid",
+            "description": "La versione in cui è stato conservato il testo di questa scrittura, quando non è diventato quello della nota."
+          },
+          "missing_blobs": {
+            "type": "array",
+            "items": {"type": "string"},
+            "description": "Le impronte delle immagini che il testo dichiara e lo space non ha."
+          }
+        },
+        "required": ["kind", "id", "code"]
+      },
+      "SyncResponse": {
+        "type": "object",
+        "description": "Ogni lista è presente, vuota se non c'è nulla.",
+        "properties": {
+          "epoch": {
+            "type": "string",
+            "format": "uuid",
+            "description": "La storia a cui appartengono le revisioni dell'account, da conservare con il cursore."
+          },
+          "revision": {
+            "type": "integer",
+            "format": "int64",
+            "description": "La testa dell'account: l'ultima revisione che lo riguarda. È il numero degli avvisi.",
+            "example": 131
+          },
+          "until": {
+            "type": "integer",
+            "format": "int64",
+            "description": "La testa quando il giro è cominciato.",
+            "example": 128
+          },
+          "next_since": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Il cursore da salvare a giro concluso: `since` finché `more` è vero, poi `until`.",
+            "example": 120
+          },
+          "more": {
+            "type": "boolean",
+            "description": "C'è un'altra pagina: rimandare `page` con lo stesso `since`.",
+            "example": true
+          },
+          "page": {"type": "string", "description": "Opaco; vuoto quando `more` è falso.", "example": "eyJ1Ijo…"},
+          "spaces": {
+            "allOf": [{"$ref": "#/components/schemas/SpacesSync"}],
+            "description": "L'istantanea degli space, intera in ogni risposta."
+          },
+          "projects": {"type": "array", "items": {"$ref": "#/components/schemas/Project"}},
+          "notes": {"type": "array", "items": {"$ref": "#/components/schemas/Note"}},
+          "tasks": {"type": "array", "items": {"$ref": "#/components/schemas/Task"}},
+          "deleted": {"type": "array", "items": {"$ref": "#/components/schemas/Deletion"}},
+          "outcomes": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/Outcome"},
+            "description": "Un esito per ogni scrittura, nell'ordine delle liste della richiesta: `projects`, `notes`, `tasks`, `deleted`."
+          }
+        },
+        "required": [
+          "epoch",
+          "revision",
+          "until",
+          "next_since",
+          "more",
+          "page",
+          "spaces",
+          "projects",
+          "notes",
+          "tasks",
+          "deleted",
+          "outcomes"
+        ]
+      },
+      "VersionAuthor": {
+        "type": "object",
+        "properties": {
+          "member_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "`null` se non è più membro.",
+            "nullable": true
+          },
+          "name": {"type": "string", "description": "Il nome che aveva nello space.", "example": "Anna"}
+        },
+        "required": ["member_id", "name"]
+      },
+      "NoteVersion": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "string", "format": "uuid"},
+          "title": {"type": "string", "example": "Tesi"},
+          "body": {"type": "string", "description": "Assente nell'elenco."},
+          "bytes": {"type": "integer", "format": "int64", "example": 18240},
+          "text_updated_at": {"type": "string", "format": "date-time", "description": "Quando l'autore l'ha scritto."},
+          "saved_at": {"type": "string", "format": "date-time", "description": "Quando il server l'ha messo da parte."},
+          "reason": {
+            "type": "string",
+            "enum": ["overwritten", "lost"],
+            "description": "`overwritten`: un testo accettato l'ha sostituito. `lost`: è arrivato più vecchio di quello corrente."
+          },
+          "author": {"$ref": "#/components/schemas/VersionAuthor"}
+        },
+        "required": ["id", "title", "bytes", "text_updated_at", "saved_at", "reason", "author"]
+      },
+      "RestoredNote": {
+        "type": "object",
+        "properties": {"note": {"$ref": "#/components/schemas/Note"}},
+        "required": ["note"]
+      },
+      "DeviceRequest": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string",
+            "description": "Il token FCM del dispositivo, al massimo 4096 byte.",
+            "maxLength": 4096
+          }
+        },
+        "required": ["token"],
+        "additionalProperties": false
+      },
+      "KeyGrant": {
+        "type": "object",
+        "description": "Che cosa può fare una chiave in uno space. Ogni azione diversa da `read` e `create` chiede anche `read` sullo stesso tipo.",
+        "properties": {
+          "space_id": {"type": "string", "format": "uuid"},
+          "actions": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": ["read", "create", "edit", "organize", "rename", "complete", "reschedule", "delete"]
+              }
+            },
+            "description": "Per ogni tipo (`project`, `note`, `task`) le azioni concesse.\n\n- `project`: `read`, `create`, `rename`, `delete`\n- `note`: `read`, `create`, `edit`, `organize`, `delete`\n- `task`: `read`, `create`, `edit`, `complete`, `reschedule`, `delete`",
+            "example": {"project": ["read"], "note": ["read", "create"], "task": ["read", "complete"]}
+          }
+        },
+        "required": ["space_id", "actions"],
+        "additionalProperties": false
+      },
+      "KeyCreateRequest": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "1–100 caratteri, senza a capo.",
+            "maxLength": 100,
+            "example": "Claude Desktop"
+          },
+          "password": {"type": "string", "description": "Quella dell'account, chiesta di nuovo.", "format": "password"},
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Nel futuro; `null` non scade.",
+            "nullable": true
+          },
+          "grants": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/KeyGrant"},
+            "maxItems": 100,
+            "description": "Uno space per voce.",
+            "nullable": true
+          }
+        },
+        "required": ["name", "password"],
+        "additionalProperties": false
+      },
+      "KeyUpdateRequest": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Rinomina: 1–100 caratteri, senza a capo.",
+            "maxLength": 100,
+            "example": "Claude Desktop",
+            "nullable": true
+          },
+          "password": {"type": "string", "description": "Serve solo con `grants`.", "format": "password"},
+          "grants": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/KeyGrant"},
+            "maxItems": 100,
+            "description": "Sostituisce **tutti** i permessi, e chiede la password.",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "Key": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "string", "format": "uuid"},
+          "name": {"type": "string", "example": "Claude Desktop"},
+          "created_at": {"type": "string", "format": "date-time"},
+          "expires_at": {"type": "string", "format": "date-time", "description": "`null` non scade.", "nullable": true},
+          "last_used_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Si muove al più una volta al minuto; `null` mai usata.",
+            "nullable": true
+          },
+          "expired": {"type": "boolean", "example": false},
+          "grants": {"type": "array", "items": {"$ref": "#/components/schemas/KeyGrant"}}
+        },
+        "required": ["id", "name", "created_at", "expires_at", "last_used_at", "expired", "grants"]
+      },
+      "KeyCreated": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "string", "format": "uuid"},
+          "name": {"type": "string", "example": "Claude Desktop"},
+          "created_at": {"type": "string", "format": "date-time"},
+          "expires_at": {"type": "string", "format": "date-time", "description": "`null` non scade.", "nullable": true},
+          "last_used_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Si muove al più una volta al minuto; `null` mai usata.",
+            "nullable": true
+          },
+          "expired": {"type": "boolean", "example": false},
+          "grants": {"type": "array", "items": {"$ref": "#/components/schemas/KeyGrant"}},
+          "secret": {
+            "type": "string",
+            "description": "`pallino_` e 43 caratteri base64url. C'è **solo** in questa risposta.",
+            "example": "pallino_…"
+          }
+        },
+        "required": ["id", "name", "created_at", "expires_at", "last_used_at", "expired", "grants", "secret"]
+      },
+      "AgentMember": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "string", "format": "uuid", "description": "La membership: ciò che va in `who`."},
+          "name": {"type": "string", "example": "Anna"},
+          "role": {"type": "string", "enum": ["owner", "member"]}
+        },
+        "required": ["id", "name", "role"]
+      },
+      "AgentSpace": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "string", "format": "uuid"},
+          "name": {"type": "string", "example": "Casa"},
+          "role": {"type": "string", "enum": ["owner", "member"]},
+          "membership_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "L'account in quello space: ciò che va in `who` per assegnargli una task."
+          },
+          "members": {"type": "array", "items": {"$ref": "#/components/schemas/AgentMember"}},
+          "actions": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": ["read", "create", "edit", "organize", "rename", "complete", "reschedule", "delete"]
+              }
+            },
+            "description": "Per ogni tipo (`project`, `note`, `task`) le azioni concesse.\n\n- `project`: `read`, `create`, `rename`, `delete`\n- `note`: `read`, `create`, `edit`, `organize`, `delete`\n- `task`: `read`, `create`, `edit`, `complete`, `reschedule`, `delete`",
+            "example": {"project": ["read"], "note": ["read", "create"], "task": ["read", "complete"]}
+          }
+        },
+        "required": ["id", "name", "role", "membership_id", "members", "actions"]
+      },
+      "AgentProject": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "string", "format": "uuid"},
+          "space_id": {"type": "string", "format": "uuid"},
+          "name": {"type": "string", "example": "Tesi"},
+          "icon": {
+            "type": "string",
+            "nullable": true,
+            "description": "La chiave della sua icona, `\"\"` per nessuna; `null` finché nessun client che conosce le icone lo ha scritto: il client tiene quella che ha.",
+            "example": "school"
+          },
+          "updated_at": {"type": "string", "format": "date-time"},
+          "revision": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Il posto del record nel flusso dei cambiamenti.",
+            "example": 131
+          }
+        },
+        "required": ["id", "space_id", "name", "icon", "updated_at", "revision"]
+      },
+      "AgentProjectCreate": {
+        "type": "object",
+        "properties": {
+          "name": {"type": "string", "description": "1–100 caratteri, senza a capo.", "example": "Tesi"},
+          "icon": {
+            "type": "string",
+            "nullable": true,
+            "description": "La chiave della sua icona (una parola minuscola, al massimo 32 caratteri), `\"\"` per nessuna; assente o `null` resta com'è.",
+            "example": "school"
+          }
+        },
+        "required": ["name"],
+        "additionalProperties": false
+      },
+      "AgentProjectRename": {
+        "type": "object",
+        "description": "I campi omessi restano invariati.",
+        "properties": {
+          "name": {"type": "string", "description": "1–100 caratteri, senza a capo.", "example": "Tesi magistrale"},
+          "icon": {
+            "type": "string",
+            "nullable": true,
+            "description": "La chiave della sua icona (una parola minuscola, al massimo 32 caratteri), `\"\"` per nessuna; assente o `null` resta com'è.",
+            "example": "school"
+          },
+          "revision": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Se non è 0, la revisione da cui è stata fatta la modifica: un'altra sul server è `409 conflict`.",
+            "example": 131
+          }
+        },
+        "additionalProperties": false
+      },
+      "AgentNote": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "string", "format": "uuid"},
+          "space_id": {"type": "string", "format": "uuid"},
+          "project_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Il progetto, dello stesso space; `null` nessuno.",
+            "nullable": true
+          },
+          "type": {"type": "string", "enum": ["note", "list", "template", "bookmark"]},
+          "title": {"type": "string", "example": "Spesa"},
+          "body": {"type": "string", "description": "Assente negli elenchi.", "example": "- latte\n- pane"},
+          "pinned": {"type": "boolean", "example": false},
+          "archived": {"type": "boolean", "example": false},
+          "tags": {"type": "array", "items": {"type": "string"}, "example": ["casa"]},
+          "created_at": {"type": "string", "format": "date-time", "nullable": true},
+          "updated_at": {"type": "string", "format": "date-time"},
+          "revision": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Il posto del record nel flusso dei cambiamenti.",
+            "example": 131
+          },
+          "updated_by": {
+            "type": "string",
+            "format": "uuid",
+            "description": "La membership di chi l'ha modificato per ultimo; `null` se non è più membro.",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "space_id",
+          "project_id",
+          "type",
+          "title",
+          "pinned",
+          "archived",
+          "tags",
+          "created_at",
+          "updated_at",
+          "revision",
+          "updated_by"
+        ]
+      },
+      "AgentNoteCreate": {
+        "type": "object",
+        "description": "Tutti i campi sono facoltativi.",
+        "properties": {
+          "title": {
+            "type": "string",
+            "description": "Al massimo 500 caratteri, senza a capo. In una modifica chiede `edit`.",
+            "example": "Spesa"
+          },
+          "body": {
+            "type": "string",
+            "description": "Markdown, con il titolo al massimo 1 MiB; `\\r\\n` diventa `\\n`. In una modifica chiede `edit`.",
+            "example": "- latte\n- pane"
+          },
+          "pinned": {
+            "type": "boolean",
+            "description": "Un template non è mai fissato. In una modifica chiede `organize`.",
+            "example": false
+          },
+          "archived": {
+            "type": "boolean",
+            "description": "Un template non è mai archiviato. In una modifica chiede `organize`.",
+            "example": false
+          },
+          "tags": {
+            "type": "array",
+            "items": {"type": "string"},
+            "maxItems": 3,
+            "description": "Al massimo 3, senza ripetizioni a meno di maiuscole, 1–50 caratteri. In una modifica chiede `organize`.",
+            "example": ["casa"]
+          },
+          "project_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Un progetto dello stesso space; `null` lo toglie. In una modifica chiede `organize`.",
+            "nullable": true
+          },
+          "type": {
+            "type": "string",
+            "enum": ["note", "list", "template", "bookmark"],
+            "description": "Si sceglie solo alla creazione.",
+            "default": "note"
+          }
+        },
+        "additionalProperties": false
+      },
+      "AgentNotePatch": {
+        "type": "object",
+        "description": "I campi omessi restano invariati.",
+        "properties": {
+          "title": {
+            "type": "string",
+            "description": "Al massimo 500 caratteri, senza a capo. In una modifica chiede `edit`.",
+            "example": "Spesa"
+          },
+          "body": {
+            "type": "string",
+            "description": "Markdown, con il titolo al massimo 1 MiB; `\\r\\n` diventa `\\n`. In una modifica chiede `edit`.",
+            "example": "- latte\n- pane"
+          },
+          "pinned": {
+            "type": "boolean",
+            "description": "Un template non è mai fissato. In una modifica chiede `organize`.",
+            "example": false
+          },
+          "archived": {
+            "type": "boolean",
+            "description": "Un template non è mai archiviato. In una modifica chiede `organize`.",
+            "example": false
+          },
+          "tags": {
+            "type": "array",
+            "items": {"type": "string"},
+            "maxItems": 3,
+            "description": "Al massimo 3, senza ripetizioni a meno di maiuscole, 1–50 caratteri. In una modifica chiede `organize`.",
+            "example": ["casa"]
+          },
+          "project_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Un progetto dello stesso space; `null` lo toglie. In una modifica chiede `organize`.",
+            "nullable": true
+          },
+          "revision": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Se non è 0, la revisione da cui è stata fatta la modifica: un'altra sul server è `409 conflict`.",
+            "example": 131
+          }
+        },
+        "additionalProperties": false
+      },
+      "Recurrence": {
+        "type": "object",
+        "description": "La regola di una task ricorrente; `null` nessuna.",
+        "properties": {
+          "unit": {"type": "string", "enum": ["day", "week", "month", "year", "weekday"]},
+          "interval": {"type": "integer", "description": "1 per `weekday`.", "minimum": 1, "maximum": 999, "example": 1},
+          "from_completion": {
+            "type": "boolean",
+            "description": "La prossima data si conta dal completamento, non dal giorno previsto.",
+            "example": false
+          }
+        },
+        "required": ["unit", "interval"],
+        "additionalProperties": false,
+        "nullable": true
+      },
+      "Habit": {
+        "type": "object",
+        "description": "L'abitudine: completamenti, serie corrente, serie migliore.",
+        "properties": {
+          "total": {"type": "integer", "example": 12},
+          "streak": {"type": "integer", "example": 4},
+          "best": {"type": "integer", "example": 9}
+        },
+        "required": ["total", "streak", "best"]
+      },
+      "AgentTask": {
+        "type": "object",
+        "description": "`habit` c'è solo per una task ricorrente.",
+        "properties": {
+          "id": {"type": "string", "format": "uuid"},
+          "space_id": {"type": "string", "format": "uuid"},
+          "project_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Il progetto, dello stesso space; `null` nessuno.",
+            "nullable": true
+          },
+          "note_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "La nota, dello stesso space; `null` nessuna.",
+            "nullable": true
+          },
+          "parent_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "La task padre, dello stesso space; `null` nessuna. Due livelli al massimo.",
+            "nullable": true
+          },
+          "title": {"type": "string", "example": "Corsa"},
+          "desc": {"type": "string", "example": ""},
+          "due": {
+            "type": "string",
+            "format": "date",
+            "description": "Il giorno per cui è pianificata.",
+            "nullable": true
+          },
+          "time": {"type": "string", "description": "`HH:MM` sulle 24 ore; vuota nessuna.", "example": "07:30"},
+          "deadline": {
+            "type": "string",
+            "format": "date",
+            "description": "Il giorno entro cui va fatta.",
+            "nullable": true
+          },
+          "deadline_time": {"type": "string", "description": "`HH:MM` sulle 24 ore; vuota nessuna.", "example": ""},
+          "prio": {"type": "integer", "description": "1 urgente, 4 nessuna.", "minimum": 1, "maximum": 4, "example": 2},
+          "duration_minutes": {"type": "integer", "nullable": true, "example": 30},
+          "tags": {"type": "array", "items": {"type": "string"}, "example": []},
+          "who": {
+            "type": "string",
+            "description": "Vuoto, la membership di un membro, o il nome di una persona senza account.",
+            "example": ""
+          },
+          "location": {"type": "string", "example": ""},
+          "done": {"type": "boolean", "example": false},
+          "started": {"type": "boolean", "example": false},
+          "recurrence": {"$ref": "#/components/schemas/Recurrence"},
+          "habit": {"$ref": "#/components/schemas/Habit"},
+          "updated_at": {"type": "string", "format": "date-time"},
+          "revision": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Il posto del record nel flusso dei cambiamenti.",
+            "example": 131
+          },
+          "updated_by": {
+            "type": "string",
+            "format": "uuid",
+            "description": "La membership di chi l'ha modificato per ultimo; `null` se non è più membro.",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "space_id",
+          "project_id",
+          "note_id",
+          "parent_id",
+          "title",
+          "desc",
+          "due",
+          "time",
+          "deadline",
+          "deadline_time",
+          "prio",
+          "duration_minutes",
+          "tags",
+          "who",
+          "location",
+          "done",
+          "started",
+          "recurrence",
+          "updated_at",
+          "revision",
+          "updated_by"
+        ]
+      },
+      "AgentTaskCreate": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "description": "Fino a 500 caratteri, senza a capo. In una modifica chiede `edit`.",
+            "example": "Corsa"
+          },
+          "desc": {"type": "string", "description": "In una modifica chiede `edit`.", "example": ""},
+          "due": {
+            "type": "string",
+            "format": "date",
+            "description": "In una modifica chiede `reschedule`.",
+            "nullable": true,
+            "example": "2026-11-19"
+          },
+          "time": {
+            "type": "string",
+            "description": "`HH:MM` sulle 24 ore; vuota o `null` nessuna. In una modifica chiede `reschedule`.",
+            "nullable": true,
+            "example": "07:30"
+          },
+          "deadline": {
+            "type": "string",
+            "format": "date",
+            "description": "In una modifica chiede `reschedule`.",
+            "nullable": true,
+            "example": "2026-11-30"
+          },
+          "deadline_time": {
+            "type": "string",
+            "description": "`HH:MM` sulle 24 ore; vuota o `null` nessuna. In una modifica chiede `reschedule`.",
+            "nullable": true,
+            "example": ""
+          },
+          "prio": {
+            "type": "integer",
+            "description": "1 urgente, 4 nessuna. In una modifica chiede `edit`.",
+            "minimum": 1,
+            "maximum": 4,
+            "example": 2
+          },
+          "duration_minutes": {
+            "type": "integer",
+            "description": "In una modifica chiede `edit`.",
+            "nullable": true,
+            "minimum": 1,
+            "maximum": 1440,
+            "example": 30
+          },
+          "tags": {
+            "type": "array",
+            "items": {"type": "string"},
+            "maxItems": 3,
+            "description": "Al massimo 3, senza ripetizioni a meno di maiuscole, 1–50 caratteri. In una modifica chiede `edit`.",
+            "example": ["casa"]
+          },
+          "who": {
+            "type": "string",
+            "description": "Una membership dello space, un nome libero o vuoto; fino a 100 caratteri. In una modifica chiede `edit`.",
+            "maxLength": 100,
+            "example": ""
+          },
+          "location": {
+            "type": "string",
+            "description": "Fino a 200 caratteri. In una modifica chiede `edit`.",
+            "maxLength": 200,
+            "example": ""
+          },
+          "recurrence": {"$ref": "#/components/schemas/Recurrence"},
+          "project_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Un progetto dello stesso space; `null` lo toglie. In una modifica chiede `edit`.",
+            "nullable": true
+          },
+          "note_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Una nota dello stesso space; `null` la toglie. In una modifica chiede `edit`.",
+            "nullable": true
+          },
+          "parent_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Una task senza padre dello stesso space; `null` lo toglie. In una modifica chiede `edit`.",
+            "nullable": true
+          },
+          "today": {
+            "type": "string",
+            "format": "date",
+            "description": "Il giorno di chi chiama: il server non conosce il suo fuso. Senza, il giorno UTC; più di un giorno lontano da esso è un errore.",
+            "example": "2026-11-19"
+          }
+        },
+        "required": ["title"],
+        "additionalProperties": false
+      },
+      "AgentTaskPatch": {
+        "type": "object",
+        "description": "I campi omessi restano invariati. Una modifica chiede **tutte** le azioni dei campi che nomina.",
+        "properties": {
+          "title": {
+            "type": "string",
+            "description": "Fino a 500 caratteri, senza a capo. In una modifica chiede `edit`.",
+            "example": "Corsa"
+          },
+          "desc": {"type": "string", "description": "In una modifica chiede `edit`.", "example": ""},
+          "due": {
+            "type": "string",
+            "format": "date",
+            "description": "In una modifica chiede `reschedule`.",
+            "nullable": true,
+            "example": "2026-11-19"
+          },
+          "time": {
+            "type": "string",
+            "description": "`HH:MM` sulle 24 ore; vuota o `null` nessuna. In una modifica chiede `reschedule`.",
+            "nullable": true,
+            "example": "07:30"
+          },
+          "deadline": {
+            "type": "string",
+            "format": "date",
+            "description": "In una modifica chiede `reschedule`.",
+            "nullable": true,
+            "example": "2026-11-30"
+          },
+          "deadline_time": {
+            "type": "string",
+            "description": "`HH:MM` sulle 24 ore; vuota o `null` nessuna. In una modifica chiede `reschedule`.",
+            "nullable": true,
+            "example": ""
+          },
+          "prio": {
+            "type": "integer",
+            "description": "1 urgente, 4 nessuna. In una modifica chiede `edit`.",
+            "minimum": 1,
+            "maximum": 4,
+            "example": 2
+          },
+          "duration_minutes": {
+            "type": "integer",
+            "description": "In una modifica chiede `edit`.",
+            "nullable": true,
+            "minimum": 1,
+            "maximum": 1440,
+            "example": 30
+          },
+          "tags": {
+            "type": "array",
+            "items": {"type": "string"},
+            "maxItems": 3,
+            "description": "Al massimo 3, senza ripetizioni a meno di maiuscole, 1–50 caratteri. In una modifica chiede `edit`.",
+            "example": ["casa"]
+          },
+          "who": {
+            "type": "string",
+            "description": "Una membership dello space, un nome libero o vuoto; fino a 100 caratteri. In una modifica chiede `edit`.",
+            "maxLength": 100,
+            "example": ""
+          },
+          "location": {
+            "type": "string",
+            "description": "Fino a 200 caratteri. In una modifica chiede `edit`.",
+            "maxLength": 200,
+            "example": ""
+          },
+          "recurrence": {"$ref": "#/components/schemas/Recurrence"},
+          "project_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Un progetto dello stesso space; `null` lo toglie. In una modifica chiede `edit`.",
+            "nullable": true
+          },
+          "note_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Una nota dello stesso space; `null` la toglie. In una modifica chiede `edit`.",
+            "nullable": true
+          },
+          "parent_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Una task senza padre dello stesso space; `null` lo toglie. In una modifica chiede `edit`.",
+            "nullable": true
+          },
+          "today": {
+            "type": "string",
+            "format": "date",
+            "description": "Il giorno di chi chiama: il server non conosce il suo fuso. Senza, il giorno UTC; più di un giorno lontano da esso è un errore.",
+            "example": "2026-11-19"
+          },
+          "done": {
+            "type": "boolean",
+            "description": "`true` completa l'occorrenza: una task ricorrente torna alla prossima data dopo `today`. `false` la rimette da fare. Chiede `complete`.",
+            "example": true
+          },
+          "started": {"type": "boolean", "description": "Avviata a mano. Chiede `edit`.", "example": false},
+          "revision": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Se non è 0, la revisione da cui è stata fatta la modifica: un'altra sul server è `409 conflict`.",
+            "example": 131
+          }
+        },
+        "additionalProperties": false
+      },
+      "AgentSpaces": {
+        "type": "object",
+        "properties": {"spaces": {"type": "array", "items": {"$ref": "#/components/schemas/AgentSpace"}}},
+        "required": ["spaces"]
+      },
+      "AgentProjects": {
+        "type": "object",
+        "properties": {"projects": {"type": "array", "items": {"$ref": "#/components/schemas/AgentProject"}}},
+        "required": ["projects"]
+      },
+      "AgentNotes": {
+        "type": "object",
+        "properties": {
+          "notes": {"type": "array", "items": {"$ref": "#/components/schemas/AgentNote"}},
+          "more": {"type": "boolean", "description": "C'è un'altra pagina.", "example": false}
+        },
+        "required": ["notes", "more"]
+      },
+      "AgentTasks": {
+        "type": "object",
+        "properties": {
+          "tasks": {"type": "array", "items": {"$ref": "#/components/schemas/AgentTask"}},
+          "more": {"type": "boolean", "description": "C'è un'altra pagina.", "example": false}
+        },
+        "required": ["tasks", "more"]
+      }
+    }
+  }
+}

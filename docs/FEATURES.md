@@ -8,6 +8,20 @@ cosa manca è in [BACKLOG.md](BACKLOG.md) e [BETA.md](BETA.md).
 > quick toggles, i pallini degli spazi, il percorso e la barra in basso non ci sono più, neanche nel codice: quello che se
 > ne legge qui racconta com'erano fino alla 0.30.
 
+**Primo avvio e guida interattiva**
+
+Dopo il benvenuto, sia offline sia con Pallino Cloud, *Start tour* avvia una prova guidata da Pallino. Si può
+uscire con *Skip* in ogni momento. Chi ha già un profilo può aprirla dalle iniziali → *Profile and settings* →
+*Quick tour*. Alla riapertura dell'app si va direttamente alla propria lista.
+
+Si modifica l'esempio nella riga e con **+** si prova ad aggiungere una task con giorno e ora. Si scorre verso
+destra per ritrovarla nella Timeline e verso sinistra per tornare alle task. Tirando a lungo la lista verso il
+basso si entra in **Focus**. Si può spuntare una task e tornare alla lista con × o Indietro. Un altro scorrimento
+verso sinistra porta alle note, dove si sceglie uno spazio per vedere come cambia la lista. Per i gesti si può
+anche toccare il suggerimento. Fuori dalla guida il selettore compare quando ci sono almeno due spazi.
+
+I dati della prova restano nella guida. Non si aggiunge nulla ai propri spazi, non si impostano promemoria e
+non serve una connessione.
 
 **Capture**
 - Campo task con riconoscimento del linguaggio naturale (in inglese e in italiano):
@@ -580,7 +594,7 @@ nome e cognome; si parte con il solo spazio *Personal*, senza progetti, task o n
 Profilo). Da lì si può anche ripristinare un backup o la demo: si aggiunge come da *Import*, ma porta anche le
 preferenze e il nome, perché un utente non c'è ancora.
 
-**Demo**: i dati d'esempio non sono più dentro l'app ma in un file, `demo/pallino-demo.json`, allegato anche a ogni
+**Demo**: i dati d'esempio non sono più dentro l'app ma in un file, `android/demo/pallino-demo.json`, allegato anche a ogni
 Release. Si importa da Profilo → *Import* (o dal benvenuto, *Restore a backup or the demo*): tre spazi con i loro
 prompt (University, Personal, Rotaract), quattro progetti, tre luoghi noti, 17 task con subtask e note collegate,
 7 note. È un backup con due differenze: le date contano dal giorno dell'import (quello che è "oggi" nella demo è
@@ -657,7 +671,7 @@ Typewriter iA Writer Quattro), **Inter**, **Atkinson Hyperlegible**,
 **Literata** (serif da lettura), **iA Writer Quattro** o **System** (quello del telefono, com'era prima). Vale per il
 titolo e il testo delle note, nell'editor, nell'anteprima e nelle schede; il resto dell'app ha il font del tema.
 Un font scelto per le note resta cambiando tema. Ogni nome nel Profilo è scritto nel suo font. Il codice è sempre in **JetBrains Mono**. I font sono inclusi
-nell'app (licenza SIL OFL 1.1, testi in `app/src/main/assets/licenses/fonts`): circa 2,6 MB, Inter e Literata
+nell'app (licenza SIL OFL 1.1, testi in `android/app/src/main/assets/licenses/fonts`): circa 2,6 MB, Inter e Literata
 ridotti all'alfabeto latino, al greco e ai simboli comuni (il resto lo disegna il font del telefono). I titoli delle
 note scendono di un gradino alla volta sotto il titolo: `#` 23, `##` 20, `###` 18, da `####` in giù come il testo ma
 in seminegretto e un po' più chiari, con più spazio sopra i più grandi.
@@ -719,13 +733,13 @@ dots), e in fondo la versione installata
 
 **Benvenuto**: al primo avvio puoi scegliere **Online**, con accesso o registrazione a Pallino Cloud, oppure
 **Offline**, con il solo profilo locale. Le due schede mostrano la mascotte: online i pallini salgono nella nuvola,
-offline restano con Pallino. L'accesso prende il nome dall'account e apre subito l'app; non serve creare prima un
-profilo locale. Offline puoi collegarti in seguito dalle impostazioni. Il ripristino di un backup resta disponibile.
+offline restano con Pallino. L'accesso prende il nome dall'account e propone la guida interattiva al primo avvio.
+Offline puoi collegarti in seguito dalle impostazioni. Il ripristino di un backup resta disponibile.
 
 **Pallino Cloud**: il pulsante nel benvenuto e l'interruttore nelle impostazioni (icona della nuvola) aprono
 l'accesso o la creazione di un account
-(email, password di almeno 15 caratteri, nome e cognome). Il backend è [pallino-cloud](https://github.com/GabrieleGroppo/pallino-cloud)
-(in sviluppo: `docker compose up` sul computer, e la build di debug usa `http://10.0.2.2:8080`, il computer visto
+(email, password di almeno 15 caratteri, nome e cognome). Il backend è Pallino Cloud, in [`cloud/`](../cloud/README.md)
+(in sviluppo: `docker compose up` lì, sul computer, e la build di debug usa `http://10.0.2.2:8080`, il computer visto
 dall'emulatore; la release propone `https://cloud.pallino.me`, e l'indirizzo resta modificabile). Dopo l'accesso il profilo del telefono prende il nome
 dell'account; poi un nome salvato dalla pagina Profilo va sul server, e uno cambiato altrove arriva quando l'app torna
 in primo piano (se cambiano entrambi vince il server). I token sono cifrati con una chiave del Keystore di Android e

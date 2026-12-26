@@ -185,7 +185,7 @@ sui repository; lo schema e i test di contratto restano gli stessi.
   riscrivere le task al cambio di giorno. Le etichette delle date sono in `logic/Dates.kt`.
 - ID opachi tipizzati (`TaskId`, `SpaceId`, `NoteId`, `ProjectId`, `PlaceId`): space e task non si indicano più per
   posizione. Le notifiche portano l'ID come testo; il numero per Android viene da `TaskId.notificationKey`.
-- Database Room `pallino-room.db` (schema in `app/schemas`), scritto da `AppStore` tramite `RoomPersistence`
+- Database Room `pallino-room.db` (schema in `android/app/schemas`), scritto da `AppStore` tramite `RoomPersistence`
   (solo le righe cambiate). `LegacyImporter` sposta una volta il vecchio `pallino.db` (copia, ID, verifica,
   file conservato come `pallino-legacy.db`). Backup in versione 5 con ID; le versioni 1–4 restano leggibili.
 - Versione 2 dello schema (`AutoMigration` 1→2, provata con `MigrationTestHelper` sugli schemi esportati, che i test
@@ -762,7 +762,7 @@ dati: trasferimento esplicito tramite backup, senza cancellazione automatica del
 
 Verifica: 453 test Play passati, lint senza errori, APK Play e FOSS compilati. La build Play 0.14-beta (18) con il
 nuovo package si avvia sul Pixel_10a senza crash e riceve le push reali del progetto `pallino-dev`; esito in
-`docs/SYNC-VERIFICATION.md` di pallino-cloud.
+`cloud/docs/SYNC-VERIFICATION.md`.
 
 ## Benvenuto online o offline (4 novembre 2026)
 

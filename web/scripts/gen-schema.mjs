@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /*
- * Generates src/lib/data/local/schema.generated.ts from Room's exported schema (app/schemas/…/PallinoDatabase/<n>.json
+ * Generates src/lib/data/local/schema.generated.ts from Room's exported schema (android/app/schemas/…/PallinoDatabase/<n>.json
  * in the Android repository, copied here in schema/room/). The web database is created with Room's own `createSql`,
  * so the two stay the same database: same tables, same columns, same indices.
  *

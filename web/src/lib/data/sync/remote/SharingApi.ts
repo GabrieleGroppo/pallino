@@ -3,7 +3,7 @@ import { CloudHttp, list, num, optStr, str } from '$lib/data/account/remote/Clou
 import { spaceOf } from './SyncApi';
 import type { RemoteSpace } from '../SyncExchange';
 
-/* Invitations and members of a shared space (pallino-cloud's API.md, «Condivisione»; the app's SharingApi). */
+/* Invitations and members of a shared space (cloud/docs/API.md, «Condivisione»; the app's SharingApi). */
 
 export interface Invitation {
 	id: string;

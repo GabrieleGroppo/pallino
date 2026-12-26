@@ -20,7 +20,7 @@ GitHub, GitLab e Obsidian. Le regole sono quelle dei blocchi di codice (`logic/n
 
 ## 2. Il motore
 
-`app/src/main/assets/diagrams/`: `mermaid.min.js` di **Mermaid 11.17.2** com'è pubblicato su npm (SHA-256
+`android/app/src/main/assets/diagrams/`: `mermaid.min.js` di **Mermaid 11.17.2** com'è pubblicato su npm (SHA-256
 `581ed7d74bd9048d0e3a91363927d72ef22942d7722546b27f7cc29e35390eb8`), la sua licenza e `render.html`, la pagina che lo usa.
 
 La 12.x c'era già (12.3.0, 3 novembre): pesa 5,5 MB invece di 3,6 (1,6 MB compressi nell'APK invece di 1,0) e porta

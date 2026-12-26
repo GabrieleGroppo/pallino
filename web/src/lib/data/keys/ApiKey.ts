@@ -1,5 +1,5 @@
 /*
- * API keys of the Pallino Cloud account (the app's data/keys/ApiKey.kt; pallino-cloud's API.md, «Chiavi API»): a key
+ * API keys of the Pallino Cloud account (the app's data/keys/ApiKey.kt; cloud/docs/API.md, «Chiavi API»): a key
  * lets a program (an MCP server, a script) act for the account, within what it is granted, space by space and kind
  * by kind. Spaces are named here by their id in this browser; the account's ids stay in the data layer.
  */

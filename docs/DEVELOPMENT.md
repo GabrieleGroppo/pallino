@@ -1,35 +1,82 @@
 # Sviluppare Pallino
 
-Come si compila, si prova e si pubblica l'app Android. Pallino Web è nello stesso repository, in
-[`web/`](../web/README.md), e usa le regole comuni di [`core/`](../core/README.md). L'architettura è in [MVVM.md](MVVM.md), la sincronizzazione in
-[SYNC.md](SYNC.md), le prestazioni in [PERFORMANCE.md](PERFORMANCE.md).
+Come è fatto il repository, come si lavora e si pubblica, e come si compila e si prova l'app Android. L'architettura
+dell'app è in [MVVM.md](MVVM.md), la sincronizzazione in [SYNC.md](SYNC.md), le prestazioni in [PERFORMANCE.md](PERFORMANCE.md).
+
+## Il repository
+
+| Cartella | Che cosa contiene | Da dove partire |
+| --- | --- | --- |
+| `android/` | L'app Android (`app/`, `benchmark/`, i dati della demo) | questa pagina |
+| `core/` | Le regole in Kotlin comuni all'app e al web | [core/README.md](../core/README.md) |
+| `web/` | Pallino Web, la PWA in Svelte | [web/README.md](../web/README.md) |
+| `cloud/` | Pallino Cloud, il server in Go, e il suo deploy | [cloud/README.md](../cloud/README.md), [DEPLOY.md](../cloud/docs/DEPLOY.md) |
+| `site/` | Il sito [pallino.me](https://pallino.me) | [site/README.md](../site/README.md) |
+| `docs/` | La documentazione dell'app e del progetto, l'icona, le schermate | |
+| `scripts/` | Release, controlli, emulatore, metriche | |
+
+Gradle sta nella root perché compila sia `android/` (i moduli `:app` e `:benchmark`) sia `core/`. Fino a dicembre 2026
+`web/`, `cloud/` e `site/` erano repository a parte: sono entrati con la loro storia.
 
 ## Compilare e provare
 
+Questa pagina, da qui, è sull'app Android. Gli altri hanno i loro comandi nel loro README.
 
 `scripts/check.sh` fa test e lint e li riassume in una riga (`--install` installa anche la build di debug
 sull'emulatore).
 
 ## Branch, versioni e release
 
-Il lavoro segue **GitFlow** (non trunk-based): `main` contiene solo versioni rilasciate, `dev` integra il lavoro
-finito, ogni modifica nasce su `feature/<nome>` da `dev` e ci rientra con un merge `--no-ff`. Le versioni seguono
-**Semantic Versioning** (`MAJOR.MINOR.PATCH`; finché la prima cifra è 0 l'app è in beta). Le regole complete sono nelle
-skill [`gitflow`](../.claude/skills/gitflow/SKILL.md) e [`semver`](../.claude/skills/semver/SKILL.md). Cosa porta ogni
-versione è nel [CHANGELOG](../CHANGELOG.md): ogni feature aggiunge le sue righe sotto `[Unreleased]` prima di entrare in `dev`.
+Vale per tutto il repository. Il lavoro segue **GitFlow** (non trunk-based): `main` contiene solo versioni rilasciate, `dev`
+integra il lavoro finito, ogni modifica nasce su `feature/<nome>` da `dev` e ci rientra con un merge `--no-ff`. Le versioni
+seguono **Semantic Versioning** (`MAJOR.MINOR.PATCH`; finché la prima cifra è 0 è una beta) e sono due, indipendenti:
+
+| Parte | Tag | CHANGELOG | Che cosa esce |
+| --- | --- | --- | --- |
+| `android` | `vX.Y.Z` | [android](../android/CHANGELOG.md) | l'APK, nella Release e su Firebase App Distribution |
+| `cloud`, con il web | `cloud-vX.Y.Z` | [cloud](../cloud/CHANGELOG.md), [web](../web/CHANGELOG.md) | le due immagini, che la macchina della release avvia da sola |
+
+Il sito non ha versioni: esce quando la sua cartella cambia su `main`. Le regole complete sono nelle skill
+[`gitflow`](../.claude/skills/gitflow/SKILL.md) e [`semver`](../.claude/skills/semver/SKILL.md). Ogni feature aggiunge le sue
+righe sotto `[Unreleased]`, nel CHANGELOG della parte che cambia, prima di entrare in `dev`.
 
 ```bash
-scripts/release.sh status        # ultima versione, cosa aspetta su dev, branch aperti
-scripts/release.sh start 0.15.0  # release/0.15.0 da dev: versionName, versionCode e CHANGELOG aggiornati
-scripts/release.sh finish        # gate: CI verde sul branch; poi merge in main, tag v0.15.0, merge in dev
-scripts/release.sh publish       # push di main, dev e del tag insieme; segue la CI fino alla Release
-scripts/release.sh hotfix        # hotfix/0.15.1 da main, per un bug della versione rilasciata
-scripts/dora.py                  # le quattro metriche DORA lette dai tag v*
+scripts/release.sh status                               # ultime versioni, cosa aspetta su dev, branch aperti
+scripts/release.sh start android 0.33.0 cloud 0.28.0    # il branch di release da dev, di una parte o di tutte e due
+scripts/release.sh finish                               # gate: CI verde sul branch; poi merge in main, tag, merge in dev
+scripts/release.sh publish                              # push di main, dev e dei tag insieme; segue la CI fino alle Release
+scripts/release.sh hotfix android                       # hotfix/android-0.33.1 da main, per un bug della versione rilasciata
+scripts/dora.py cloud                                   # le quattro metriche DORA di una parte, lette dai suoi tag
 ```
 
-Su GitHub `main` e `dev` non accettano force push né cancellazioni, e i tag `v*` non si spostano né si cancellano:
+Su GitHub `main` e `dev` non accettano force push né cancellazioni, e i tag non si spostano né si cancellano:
 una versione pubblicata resta quella. Dependabot apre ogni settimana le pull request degli aggiornamenti delle
 dipendenze verso `dev`.
+
+## La CI
+
+A ogni push su un branch parte [`ci.yml`](../.github/workflows/ci.yml): cerca segreti finiti nei commit (gitleaks), poi esegue
+solo i controlli delle parti cambiate. Le regole sono in [`scripts/changed.sh`](../scripts/changed.sh), che si può lanciare anche
+qui (`scripts/changed.sh dev`):
+
+- **su `dev` e sui feature branch** confronta con l'ultimo commit del branch con la CI verde (un branch nuovo, con il punto in
+  cui è partito da `dev`): quello che una run fallita o sostituita ha lasciato indietro non si perde;
+- **su `main`, `release/*` e `hotfix/*`** confronta ogni parte con la sua ultima versione: quella che esce di nuovo è
+  controllata per intero, quella ferma è lasciata stare;
+- `core/`, i file di Gradle e `ci.yml` valgono per l'app e per il web. Una modifica solo a documenti o skill si ferma alla
+  ricerca dei segreti. *Run workflow* controlla tutto.
+
+| Se cambia | Che cosa gira |
+| --- | --- |
+| `android/`, `core/` | [`android.yml`](../.github/workflows/android.yml): l'APK firmato. Test e lint solo dove nasce una versione, su `main`, `release/*` e `hotfix/*`; prima di un merge in `dev` li fa `scripts/check.sh` |
+| `web/`, `core/` | [`web.yml`](../.github/workflows/web.yml): test del core e del web, Chromium e Firefox, l'immagine, il sync con il server |
+| `cloud/` | [`cloud.yml`](../.github/workflows/cloud.yml): lint, test su PostgreSQL, i due Compose; e da `web.yml` il sync con il web |
+| una versione nuova del server, su `main` | [`cloud-release.yml`](../.github/workflows/cloud-release.yml): lo stack della macchina sulle due immagini provate, poi la pubblicazione |
+| `site/`, su `main` | [`site.yml`](../.github/workflows/site.yml): GitHub Pages |
+
+Se uno di questi passi fallisce non si pubblica niente.
+
+## Strumenti e identità
 
 **Analisi statica (SonarQube)**: `scripts/sonar.sh` avvia (se serve) un SonarQube Community locale in podman
 (container `pallino-sonar`, solo su `127.0.0.1:9000`: il codice non esce dal PC), fa test con copertura (JaCoCo,
@@ -49,18 +96,13 @@ automaticamente i dati privati delle precedenti.
 
 ```bash
 ./gradlew :core:jvmTest testPlayDebugUnitTest   # test: regole comuni, database, promemoria (Robolectric)
-./gradlew assemblePlayRelease     # APK: app/build/outputs/apk/play/release/app-play-release.apk
+./gradlew assemblePlayRelease     # APK: android/app/build/outputs/apk/play/release/app-play-release.apk
 ```
 
-**Scaricare l'ultima versione**: a ogni push su un branch il workflow `.github/workflows/build-apk.yml` cerca
-segreti finiti nei commit (gitleaks) e compila l'APK firmato; test e lint li fa solo dove nasce una versione, su
-`main`, `release/*` e `hotfix/*` (su `dev` e sui feature branch li fa `scripts/check.sh` prima del merge). Se uno di
-questi passi fallisce non si pubblica niente. Su `main`, che riceve solo i merge di release e hotfix, pubblica l'APK in una **Release** "vX.Y.Z" del
-repository, pubblica, con la sezione di quella versione del CHANGELOG come note. Si
-ferma se `versionName` non è `X.Y.Z` o se quel tag è già su un altro commit, cioè una release senza versione nuova.
-Restano le ultime 5 Release, ma i tag `v*` restano tutti. Su `dev` pubblica una prerelease "dev build N". Un push che
-tocca solo `web/` non compila né pubblica un APK: di Pallino Web si occupa `.github/workflows/web.yml`.
-Dal telefono, da github.com loggato: *Releases → Latest* (`/releases/latest`) e si scarica
+**Scaricare l'ultima versione**: su `main` una versione nuova dell'app diventa una **Release** "vX.Y.Z" del repository,
+pubblica, con l'APK e la sezione di quella versione del CHANGELOG come note. È sempre lei la *latest*, mai quelle del server.
+Si ferma se `versionName` non è `X.Y.Z`. Restano le ultime 5 Release dell'app, ma i tag `v*` restano tutti. Su `dev` esce una
+prerelease "dev build N". Dal telefono, da github.com: *Releases → Latest* (`/releases/latest`) e si scarica
 `pallino-<versione>-build<N>.apk`. Si installa sopra la versione precedente e tiene i dati. Sugli altri branch
 l'APK è solo un artifact della run.
 

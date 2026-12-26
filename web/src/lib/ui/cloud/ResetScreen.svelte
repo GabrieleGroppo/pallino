@@ -5,7 +5,7 @@
 	import Page from '$lib/ui/shell/Page.svelte';
 
 	/**
-	 * The page the link of a forgotten password opens: PUBLIC_URL/reset#<secret> (pallino-cloud's API.md, «Password
+	 * The page the link of a forgotten password opens: PUBLIC_URL/reset#<secret> (cloud/docs/API.md, «Password
 	 * dimenticata»). The secret is in the fragment, so it never reaches a server's logs, and it is kept in this page only.
 	 */
 	const { app } = shell();

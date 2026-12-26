@@ -6,7 +6,7 @@ import { isoDate, parseIsoDate, type LocalDate } from '$lib/logic/time';
 import type { Json } from './SyncExchange';
 
 /*
- * Notes and tasks as `data` (pallino-cloud's DATA.md, schema 1), which the account keeps without reading it: the app's
+ * Notes and tasks as `data` (cloud/docs/DATA.md, schema 1), which the account keeps without reading it: the app's
  * NoteDataCodec and TaskDataCodec. Written over what was last received, so that the fields a newer client wrote go
  * back as they came; read tolerantly: what is missing or unknown is its default, never a refused record.
  */

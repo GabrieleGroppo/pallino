@@ -1,4 +1,5 @@
 import org.jetbrains.kotlin.gradle.targets.js.nodejs.NodeJsEnvSpec
+import org.jetbrains.kotlin.gradle.targets.js.npm.NpmExtension
 import org.jetbrains.kotlin.gradle.dsl.JsModuleKind
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
@@ -33,6 +34,9 @@ kotlin {
 listOf(rootProject, project).forEach { p ->
     p.extensions.configure<NodeJsEnvSpec> { download.set(false) }
 }
+
+// The npm lock of the JS tests lives here, with the module it is for, not at the root.
+rootProject.extensions.configure<NpmExtension> { lockFileDirectory.set(layout.projectDirectory.dir("kotlin-js-store")) }
 
 // Export only the production ESM, its declarations and the cases consumed by Vitest.
 // Neither building Android nor exporting the module involves an npm install.

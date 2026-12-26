@@ -1,124 +1,136 @@
 <div align="center">
 
-<img src="pallino-icon/svg/icon-rounded.svg" width="128" height="128" alt="The Pallino app icon">
+<img src="docs/pallino-icon/svg/icon-rounded.svg" width="112" height="112" alt="The Pallino app icon">
 
 # Pallino
 
-**Tasks and notes for busy lives. Offline first, on Android.**<br>
-Made for students and workers who juggle many things at once: classes, a job, a club, a family.
+**Tasks and notes for busy lives. Offline first, on Android and on the web.**<br>
+Designed and built by [**Gabriele Groppo**](https://github.com/GabrieleGroppo): the apps, the server, the site and what runs them.
 
-[![Release](https://img.shields.io/github/v/release/GabrieleGroppo/pallino?label=release&color=CBAE8B)](https://github.com/GabrieleGroppo/pallino/releases/latest)
-[![Build](https://github.com/GabrieleGroppo/pallino/actions/workflows/build-apk.yml/badge.svg?branch=main)](https://github.com/GabrieleGroppo/pallino/actions/workflows/build-apk.yml)
+[![App](https://img.shields.io/github/v/release/GabrieleGroppo/pallino?filter=v*&label=app&color=CBAE8B)](https://github.com/GabrieleGroppo/pallino/releases/latest)
+[![Cloud](https://img.shields.io/github/v/tag/GabrieleGroppo/pallino?filter=cloud-v*&label=cloud&color=CBAE8B)](cloud/CHANGELOG.md)
+[![CI](https://github.com/GabrieleGroppo/pallino/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/GabrieleGroppo/pallino/actions/workflows/ci.yml)
 [![License: AGPL v3](https://img.shields.io/badge/license-AGPL--3.0--or--later-3B2F25)](LICENSE)
-[![Android 8.0+](https://img.shields.io/badge/Android-8.0%2B-3DDC84?logo=android&logoColor=white)](#install-on-android)
-[![Kotlin](https://img.shields.io/badge/Kotlin-Jetpack%20Compose-7F52FF?logo=kotlin&logoColor=white)](docs/MVVM.md)
-[![Website](https://img.shields.io/badge/web-pallino.me-CBAE8B)](https://pallino.me)
 
-[**Website**](https://pallino.me) · [**Docs**](https://pallino.me/docs) · [**Download the APK**](https://github.com/GabrieleGroppo/pallino/releases/latest) · [Full guide](docs/FEATURES.md) · [Contributing](CONTRIBUTING.md)
+![Kotlin](https://img.shields.io/badge/Kotlin-Jetpack%20Compose-7F52FF?logo=kotlin&logoColor=white)
+![Svelte](https://img.shields.io/badge/Svelte%205-PWA-FF3E00?logo=svelte&logoColor=white)
+![Go](https://img.shields.io/badge/Go-net%2Fhttp-00ADD8?logo=go&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-Neon-4169E1?logo=postgresql&logoColor=white)
+![Cloudflare](https://img.shields.io/badge/Cloudflare-DNS%20%26%20HTTPS-F38020?logo=cloudflare&logoColor=white)
+
+[**Open the web app**](https://cloud.pallino.me) · [**Download the APK**](https://github.com/GabrieleGroppo/pallino/releases/latest) · [Website](https://pallino.me) · [User docs](https://pallino.me/docs)
 
 </div>
 
----
+![Pallino on the web: the tasks of every space by day, and one open beside them](site/assets/screenshots/web-tasks.webp)
 
-## Why Pallino
+<p align="center">
+  <img src="docs/preview/1_tasks.png" width="19%" alt="Tasks from every space, by day">
+  <img src="docs/preview/2_new_task.png" width="19%" alt="The sheet to write a task: its words become a day, a priority and a duration">
+  <img src="docs/preview/3_rambler.png" width="19%" alt="Four tasks said in one go, as cards to check before adding them">
+  <img src="docs/preview/4_timeline.png" width="19%" alt="The week, and the day's tasks at their hours">
+  <img src="docs/preview/5_notes.png" width="19%" alt="Notes with their checklists, each in its project">
+  <br><sub>On Android: tasks, writing one with the +, saying them to Rambler, Timeline, notes</sub>
+</p>
 
-Life is rarely one thing. You study, you work, you volunteer, you have a home to run, and each part comes with its own
-deadlines, people and ideas. Pallino keeps them apart in **spaces**, each with its colour, its projects and its
-notes, and brings them together when you need to decide what to do next.
+## Why
 
-I built it for my own days: university, personal life and the **Rotaract** club I'm part of, where tasks are shared
-with other members. That is why the sample data has a Rotaract space, with a charity dinner to organise.
+You study, you work, you volunteer, you have a home to run. Pallino keeps each part of life in its own **space**, with
+its colour, projects, notes and people, and brings them together when you decide what to do next. I built it for my own
+days: university, personal life and the Rotaract club I'm part of, where tasks are shared with other members.
 
-Pallino is a native Android app (Kotlin and Jetpack Compose). It is **offline first**: everything lives in a database
-on the phone and works without an account. **Pallino Cloud**, optional, syncs spaces, projects, notes and tasks across
-devices and people, on our server or on your own. It is in beta (`0.x` versions).
+- **One line, plain words.** `Study graphs tomorrow at 18:00 !! #exams ~1h` becomes a task with day, time, priority,
+  project and duration, in English or Italian.
+- **Or just talk.** On Android, *Rambler* listens to all you have to do and makes a card of each task, to check before
+  you add them. "Friday, no, Monday" is Monday.
+- **Notes in Markdown**, drawn as you write, with checklists, images, linked tasks and their history.
+- **Shared spaces**: invite people with a link or a QR code, and give them tasks.
+- **Yours.** It works without an account and without a network, exports to plain files, and the server is here to
+  self-host.
+- **Open to your tools**: API keys limited space by space, and an MCP server for AI assistants.
 
-> [!NOTE]
-> The self-hostable Pallino Cloud server will be released as open source in the coming weeks.
+## How it is built
 
-| One line | Tasks | Timeline | Notes |
-|---|---|---|---|
-| ![The line at the bottom reads day, time, priority and project as you type](docs/preview/1_line.png) | ![Tasks from every space, by day](docs/preview/2_tasks.png) | ![The week and the day's tasks at their hours](docs/preview/3_timeline.png) | ![Notes, the last written first](docs/preview/4_notes.png) |
-| **A note** | **Filters** | **Spaces** | **A task** |
-| ![A note with a checklist, in its project](docs/preview/5_note.png) | ![Filters from the bottom, with one kept under a name](docs/preview/6_filters.png) | ![The spaces, over the button beside the line](docs/preview/7_spaces.png) | ![A task open: the line it could be written in, with its day, person and priority a tap away](docs/preview/8_task.png) |
-
-Pallino 0.31.0, light **Pallino** theme, with made-up data, as the app's own tests draw it. To try it with some data,
-import [`demo/pallino-demo.json`](demo/pallino-demo.json).
-
-## What it does
-
-- **One line**: write as you speak, in English or Italian. `Study graphs tomorrow at 18:00 !! #exams ~1h` becomes a task
-  with day, time, priority, project and duration, or tap them on the sheet behind the +. The same line finds what is
-  already there, and opens a project or a space.
-- **By voice**: say all you have to do in one go, and look at the tasks found before they are added.
-- **Tasks**: every space in one list, by day, project, priority or person, with subtasks, recurrences, deadlines, reminders
-  and people to assign them to.
-- **Timeline**, a swipe to the right: the day and the week, alongside the phone's calendars.
-- **Notes**, a swipe to the left: plain Markdown drawn as you write it, checklists, images and linked tasks.
-- **Focus**, the list pulled down for long: only what can't wait, following each space's prompt, with *Review today*.
-- **Shared spaces**: invite people to a space with a link or a QR code, and assign them tasks.
-- **Optional AI**: finds the tasks in a note, a photo or what you say, with your own API key. Without it, simple
-  rules read your notes on the phone.
-- **Themes**: Pallino, Typewriter, Material You and Dracula, light and dark.
-- **Your data stays yours**: automatic backups and export to `.json`, `.md` and `.pallino`.
-
-The full guide, feature by feature, is in [docs/FEATURES.md](docs/FEATURES.md) (in Italian).
-
-## Install on Android
-
-Pallino needs **Android 8.0** or later; Material You needs Android 12.
-
-1. **Download the APK** from the latest [Release](https://github.com/GabrieleGroppo/pallino/releases/latest):
-   `pallino-<version>-build<N>.apk`.
-2. **Open it on your phone.** The first time, Android asks to allow installs from that source (your browser or Files
-   app): allow it and go back.
-3. **On first launch** choose *Offline* (no account, everything on the phone) or *Pallino Cloud*. To try it with some
-   data, *Restore a backup or the demo* imports `pallino-demo.json`, attached to every Release.
-
-Each new version installs over the previous one and keeps your data. Debug builds (Android Studio) have a different
-signature: switching between them requires uninstalling, so export a backup first (Profile → *Export backup*).
-
-## Build from source
-
-You need JDK 25 and the Android SDK:
-
-```bash
-./gradlew assembleFossRelease   # without Google services: app/build/outputs/apk/foss/release/
-./gradlew assemblePlayRelease   # with push notifications (Firebase) and text from photos (ML Kit)
+```mermaid
+flowchart LR
+  core["<b>core/</b><br/>Kotlin Multiplatform<br/>the rules both apps share"]
+  android["<b>android/</b><br/>Kotlin · Compose · Room"]
+  web["<b>web/</b><br/>Svelte 5 PWA<br/>SQLite WASM in a worker"]
+  cf{{"Cloudflare<br/>DNS · HTTPS"}}
+  subgraph host["Docker host, deployed by doco-cd"]
+    api["<b>cloud/</b><br/>Go: API, sync, MCP<br/>and the web app"]
+  end
+  neon[("Neon<br/>PostgreSQL")]
+  resend["Resend<br/>email"]
+  core -. JVM .-> android
+  core -. JavaScript .-> web
+  android <--> cf
+  web <--> cf
+  cf <--> api
+  api --> neon
+  api --> resend
 ```
 
-Without the release key the APK is signed with the debug key. Builds, tests, releases and CI are described in
-[docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
+| Part | Stack | Worth a look |
+|---|---|---|
+| [`android/`](docs/MVVM.md) | Kotlin, Jetpack Compose, Room, WorkManager, coroutines | Everything lives on the phone and syncs when it can; reminders with the app closed; AI only with your own key; a `foss` flavor without Google services |
+| [`web/`](web/README.md) | Svelte 5, SvelteKit, TypeScript, CodeMirror 6, SQLite WASM on OPFS | A real database in the browser, installable and offline, with a budget for the first load that CI enforces |
+| [`core/`](core/README.md) | Kotlin Multiplatform (JVM and JavaScript) | The natural-language parser, recurrences and reminders, written once and tested by both apps on the same cases |
+| [`cloud/`](cloud/README.md) | Go, `net/http`, explicit SQL with `pgx`, PostgreSQL | Two direct dependencies and no framework; incremental sync where the last change wins and the text that loses stays as a version; live updates over SSE |
+| [`site/`](site/README.md) | HTML, CSS, JavaScript | No build, no trackers, two languages |
 
-Pallino Web is in [`web/`](web/README.md) (in Italian): a PWA in Svelte that shares with the Android app the rules
-written in Kotlin in [`core/`](core/README.md).
+## Where it runs
+
+| What | Where |
+|---|---|
+| [cloud.pallino.me](https://cloud.pallino.me): the API and the web app, from one origin | A Docker server behind **Cloudflare**, which carries DNS and HTTPS |
+| Database | PostgreSQL on **[Neon](https://neon.tech)**: pooled connections for the API, a direct one for migrations and `LISTEN/NOTIFY` |
+| Email, to reset a password | **[Resend](https://resend.com)**, over plain SMTP, so any other provider works |
+| Images | GitHub Container Registry: server and web app of a release, built from the same commit |
+| [pallino.me](https://pallino.me) | GitHub Pages, behind Cloudflare |
+
+**A release deploys itself.** GitHub Actions tests only the parts that changed, on a real PostgreSQL and in two browsers,
+then starts the production stack and publishes the images it tried. On the server,
+[doco-cd](https://github.com/kimdre/doco-cd) watches `main`, runs the migrations and starts the new API once they succeed.
+The deploy needs no way into the machine, and GitHub holds none of its secrets. The work follows GitFlow and SemVer: the
+app comes out as `vX.Y.Z`, the server with the web app as `cloud-vX.Y.Z`.
+
+## Try it
+
+**On Android** (8.0 or later), install the APK of the
+[latest release](https://github.com/GabrieleGroppo/pallino/releases/latest): a short tour shows the way around, and each version
+installs over the previous one and keeps your data. **On the web**, open [cloud.pallino.me](https://cloud.pallino.me). To
+see it full, import the demo, [`pallino-demo.json`](android/demo/pallino-demo.json).
+
+**From source**, each folder builds by itself:
+
+```bash
+./gradlew assembleFossRelease                                        # the app: JDK 25 and the Android SDK
+(cd web && npm install && npm run dev)                               # the web app: Node.js 22 and JDK 25
+(cd cloud && cp .env.example .env && docker compose up --build -d)   # the server, with a PostgreSQL of its own
+```
+
+To host it yourself, start from [cloud/README.md](cloud/README.md) and [DEPLOY.md](cloud/docs/DEPLOY.md).
 
 ## Documentation
 
-- [pallino.me/docs](https://pallino.me/docs): the basics, on the website.
+The [user docs](https://pallino.me/docs) are in English and Italian, the project's in Italian.
 
-The project docs are in Italian:
+- **Using it**: [every feature, screen by screen](docs/FEATURES.md) · [what you can write in notes](docs/MARKDOWN.md)
+- **Building it**: [repository, branches, releases and CI](docs/DEVELOPMENT.md) · [Android architecture](docs/MVVM.md) ·
+  [server architecture](cloud/docs/architecture.md) · [web](web/docs/WEB.md)
+- **Talking to it**: [API](cloud/docs/API.md) · [sync](docs/SYNC.md)
+- **What changed**: [app](android/CHANGELOG.md) · [server](cloud/CHANGELOG.md) · [web](web/CHANGELOG.md)
+- **What's next**: [app](docs/BACKLOG.md) · [server](cloud/docs/BACKLOG.md)
 
-- [FEATURES.md](docs/FEATURES.md): every feature, screen by screen. [POOL.md](docs/POOL.md): how the list, the line
-  and the pages beside them work.
-- [DEVELOPMENT.md](docs/DEVELOPMENT.md): building, testing, branches, versions, releases, CI and signing.
-- [MVVM.md](docs/MVVM.md): architecture and database. [SYNC.md](docs/SYNC.md): Pallino Cloud and self-hosting.
-- [MARKDOWN.md](docs/MARKDOWN.md): what you can write in notes. [FORMULAS.md](docs/FORMULAS.md) and
-  [DIAGRAMS.md](docs/DIAGRAMS.md): what only the web draws. [AI.md](docs/AI.md): why the AI is only in the cloud.
-- [BETA.md](docs/BETA.md), [BACKLOG.md](docs/BACKLOG.md), [BUGS.md](docs/BUGS.md),
-  [PLAY-STORE.md](docs/PLAY-STORE.md): what is still missing.
-- [CHANGELOG.md](CHANGELOG.md): what each version brings. The icon is in [pallino-icon](pallino-icon/README.md).
+Bug reports, ideas and pull requests are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md), and
+[SECURITY.md](SECURITY.md) to report a vulnerability.
 
-## Contributing
+## Author and license
 
-Bug reports, ideas and pull requests are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md). To report a vulnerability,
-see [SECURITY.md](SECURITY.md).
+**Gabriele Groppo** · [GitHub](https://github.com/GabrieleGroppo) · [pallino.me](https://pallino.me)
 
-## License
-
-Pallino is free software under the **GNU Affero General Public License v3.0 or later** (`AGPL-3.0-or-later`, see
-[LICENSE](LICENSE)). The `play` flavor uses Firebase Cloud Messaging, ML Kit and Google Play services, which are not
-free software: the additional permission under section 7 in [LICENSE-EXCEPTION.md](LICENSE-EXCEPTION.md) allows
-distributing it anyway; the `foss` flavor doesn't use them. The name "Pallino" and its logo are not covered by the
-license: a modified version must be distributed under another name and icon. The bundled libraries, fonts and
-palettes have their own compatible licenses (MIT, Apache 2.0, SIL OFL).
+Pallino is in beta (`0.x`) and is free software under the **GNU AGPL v3.0 or later** ([LICENSE](LICENSE)). An
+[additional permission](LICENSE-EXCEPTION.md) covers the Google libraries of the `play` flavor; the `foss` one has none.
+The name "Pallino" and its logo are not covered by the license: a modified version needs its own. Bundled libraries,
+fonts and palettes keep their own compatible licenses.

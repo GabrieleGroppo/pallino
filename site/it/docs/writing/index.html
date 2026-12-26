@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f7f4ed">
+  <meta name="description" content="Tutto quello che capisce Add in una task, e il Markdown che puoi usare nelle note di Pallino.">
+  <title>Scrivere · Documentazione · Pallino</title>
+  <link rel="canonical" href="https://pallino.me/it/docs/writing/">
+  <link rel="alternate" hreflang="en" href="https://pallino.me/docs/writing/">
+  <link rel="alternate" hreflang="it" href="https://pallino.me/it/docs/writing/">
+  <link rel="icon" href="../../../assets/favicon.ico" sizes="any">
+  <link rel="icon" href="../../../assets/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="../../../assets/apple-touch-icon.png">
+  <style>
+    :root{--cream:#f7f4ed;--ink:#33291f;--muted:#71685e;--line:#ddd7cc}
+    *{box-sizing:border-box}
+    body{margin:0;background:var(--cream);color:var(--ink);font:16px/1.7 Arial,Helvetica,sans-serif;-webkit-font-smoothing:antialiased}
+    header,main,footer{width:min(720px,calc(100% - 40px));margin-inline:auto}
+    header{display:flex;justify-content:space-between;align-items:center;padding:26px 0}
+    header img{display:block;height:30px;width:auto}
+    .brand{display:flex;align-items:center;gap:9px}
+    .brand img.icon{height:34px;width:34px}
+    nav{display:flex;gap:18px;align-items:center;font-size:15px}
+    .brand{display:flex;align-items:center;gap:9px}
+    .brand img.icon{height:34px;width:34px}
+    nav{display:flex;gap:18px;align-items:center;font-size:15px}
+    a{color:inherit;text-underline-offset:3px}
+    a:focus-visible{outline:3px solid #2f5fd0;outline-offset:4px}
+    h1{font-size:44px;line-height:1.1;letter-spacing:-1.8px;font-weight:500;margin:34px 0 12px}
+    h2{font-size:23px;letter-spacing:-.6px;font-weight:500;margin:44px 0 10px}
+    p,ul{margin:0 0 14px}
+    li{margin-bottom:5px}
+    .muted{color:var(--muted)}
+    .table{overflow-x:auto}
+    table{width:100%;border-collapse:collapse;font-size:15px}
+    th,td{text-align:left;padding:10px 14px 10px 0;border-bottom:1px solid var(--line);vertical-align:top}
+    code,kbd{font:14px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;background:#ece5d8;border-radius:6px;padding:2px 6px}
+    td code,kbd{white-space:nowrap}
+    td code{display:inline-block}
+    footer{margin-top:60px;padding:24px 0 40px;border-top:1px solid var(--line);font-size:14px;display:flex;gap:22px;flex-wrap:wrap}
+      .tabs{width:min(720px,calc(100% - 40px));margin:0 auto 8px;display:flex;gap:6px;border-bottom:1px solid var(--line)}
+    .tabs a{padding:10px 14px;text-decoration:none;color:var(--muted);font-size:15px;border-bottom:2px solid transparent;margin-bottom:-1px}
+    .tabs a[aria-current=page]{color:var(--ink);border-color:var(--ink);font-weight:600}
+    h3{font-size:18px;font-weight:600;margin:28px 0 8px}
+    pre{background:#ece5d8;border-radius:10px;padding:14px 16px;overflow-x:auto;margin:0 0 16px}
+    pre code{background:none;padding:0;font-size:13px;white-space:pre}
+    table.api td:first-child code{font-weight:700}
+    ol{margin:0 0 14px;padding-left:22px}
+  </style>
+</head>
+<body>
+<header>
+  <a class="brand" href="../../../it/" aria-label="Pallino, home"><img class="icon" src="../../../assets/app-icon.svg" alt="" width="34" height="34"><img src="../../../assets/wordmark.svg" alt="pallino" width="85" height="30"></a>
+  <nav><a href="../../../docs/writing/" hreflang="en" lang="en">English</a><a href="https://cloud.pallino.me/">Apri Pallino ↗</a></nav>
+</header>
+<nav class="tabs" aria-label="Docs"><a href="../">Guida</a><a href="../writing/" aria-current=page>Scrivere</a><a href="../api/">API</a></nav>
+<main>
+  <h1>Scrivere in Pallino</h1>
+  <p class="muted">Cosa capisce Pallino per Android in una task, e il Markdown che puoi usare nelle note.</p>
+
+  <h2 id="add">Una task in una frase</h2>
+  <p>Premi <b>+</b>, oppure scrivi sulla riga e premi Invio, e dilla come parli, in italiano o in inglese. Ogni parte si evidenzia man mano che Pallino la legge; quello che non riconosce resta nel titolo.</p>
+  <p><code>Ripassare grafi domani alle 18 !! #Esami ~1h ;domani mattina</code></p>
+
+  <h3>Quando</h3>
+  <div class="table"><table>
+    <thead><tr><th>Italiano</th><th>Inglese</th><th>Significa</th></tr></thead>
+    <tbody>
+      <tr><td><code>oggi</code> <code>domani</code> <code>dopodomani</code></td><td><code>today</code> <code>tomorrow</code></td><td>Il giorno</td></tr>
+      <tr><td><code>venerdì</code> <code>lunedì prossimo</code> <code>la prossima settimana</code></td><td><code>friday</code> <code>next monday</code></td><td>Un giorno della settimana; “prossimo” è quello dopo oggi</td></tr>
+      <tr><td><code>alle 17</code> <code>alle ore 18.30</code> <code>alle 5 di pomeriggio</code></td><td><code>5pm</code> <code>at 17:30</code></td><td>L’ora; un’ora da 1 a 6 da sola è di pomeriggio (<code>alle 5</code> sono le 17)</td></tr>
+      <tr><td><code>domani mattina</code> <code>venerdì pomeriggio</code> <code>stasera</code></td><td><code>tomorrow morning</code> <code>friday afternoon</code> <code>tonight</code></td><td>Una parte del giorno: 10:00, 16:00 o 21:00 di default (Profile and settings → Times of the day)</td></tr>
+      <tr><td><code>5 gennaio</code></td><td><code>5 january</code> <code>January 5th</code></td><td>Una data, con il nome del mese</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3>Scadenze, ripetizioni e promemoria</h3>
+  <div class="table"><table>
+    <thead><tr><th>Scrivi</th><th>Significa</th></tr></thead>
+    <tbody>
+      <tr><td><code>entro venerdì</code> <code>scadenza lunedì ore 18.30</code> <code>by friday</code></td><td>Una scadenza: entro quando, non quando. Focus porta su la task man mano che si avvicina. Con la sola scadenza la task non ha una data.</td></tr>
+      <tr><td><code>ogni giorno</code> <code>ogni lunedì</code> <code>ogni lunedì sera</code></td><td>Una task che si ripete (un’abitudine, con la sua serie)</td></tr>
+      <tr><td><code>;domani mattina</code> <code>;stasera</code> <code>;venerdì alle 18</code></td><td>Un promemoria, oltre a quello all’ora della task</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3>Tutto il resto</h3>
+  <div class="table"><table>
+    <thead><tr><th>Scrivi</th><th>Significa</th></tr></thead>
+    <tbody>
+      <tr><td><code>!!!</code> <code>!!</code> <code>!</code></td><td>Priorità urgente, alta o media</td></tr>
+      <tr><td><code>#Esami</code></td><td>Il progetto; un nome nuovo lo crea al salvataggio. Vale anche <code>&amp;Esami</code></td></tr>
+      <tr><td><code>@Luca</code> <code>@io</code></td><td>Per chi è: tu, o una delle persone dello spazio</td></tr>
+      <tr><td><code>al Campus</code> <code>in biblioteca</code></td><td>Il luogo</td></tr>
+      <tr><td><code>~15m</code> <code>~1h30</code> <code>~2 ore</code></td><td>Quanto ci vuole, mai quando</td></tr>
+    </tbody>
+  </table></div>
+  <p>Un’ora o un giorno che non esiste (<code>25:00</code>, <code>31/02</code>) resta nel titolo. Un elenco incollato sulla riga diventa una task per ogni riga.</p>
+  <p class="muted">Nell’Add della web app, <code>#</code> è un tag e <code>&amp;</code> un progetto.</p>
+
+  <h2 id="markdown">Il Markdown nelle note</h2>
+  <p>Le note sono semplice Markdown, formattato mentre scrivi: non c’è un’anteprima a parte. Il lucchetto impedisce di modificare una nota. Tutto resta testo, esportabile in <code>.md</code>.</p>
+  <div class="table"><table>
+    <thead><tr><th>Scrivi</th><th>Ottieni</th></tr></thead>
+    <tbody>
+      <tr><td><code># Titolo</code> … <code>######</code></td><td>Titoli</td></tr>
+      <tr><td><code>**grassetto**</code> <code>*corsivo*</code> <code>_corsivo_</code> <code>`codice`</code></td><td>Stili in linea</td></tr>
+      <tr><td><code>- elemento</code> <code>1. elemento</code> <code>- [ ] da fare</code></td><td>Elenchi e cose da fare da spuntare; <i>Order the lists</i>, nel menù della nota, li trascina in ordine</td></tr>
+      <tr><td><code>&gt; citazione</code></td><td>Citazioni</td></tr>
+      <tr><td><code>[testo](https://…)</code> <code>https://…</code></td><td>Link</td></tr>
+      <tr><td><code>```</code></td><td>Blocchi di codice</td></tr>
+      <tr><td><code>---</code></td><td>Una linea</td></tr>
+      <tr><td><code>![didascalia](immagine)</code></td><td>Immagini (si aggiungono dalla barra sopra la tastiera)</td></tr>
+      <tr><td><code>&lt;!-- commento --&gt;</code></td><td>Testo nascosto</td></tr>
+    </tbody>
+  </table></div>
+  <p>La <b>web app</b> disegna anche tabelle, formule, diagrammi Mermaid, callout, evidenziato e barrato. Android ne tiene il testo com’è scritto. Con una tastiera collegata al telefono, <code>/</code> apre i blocchi, tra cui la data di oggi.</p>
+</main>
+<footer>
+  <a href="../../../it/">pallino.me</a>
+  <a href="../../../it/#faq">FAQ</a>
+  <a href="../../../it/#privacy">Privacy</a>
+  <a href="https://github.com/GabrieleGroppo/pallino">GitHub</a>
+</footer>
+</body>
+</html>

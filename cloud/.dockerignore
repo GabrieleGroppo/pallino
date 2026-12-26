@@ -1,0 +1,11 @@
+.git
+.env
+.env.*
+!.env.example
+coverage.*
+*.test
+bin
+.cache
+
+secrets
+*service-account*.json

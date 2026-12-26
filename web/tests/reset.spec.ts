@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { start } from './helpers';
 
-/* A forgotten password: asking for the link where one signs in, and the page the link opens (pallino-cloud's API.md). */
+/* A forgotten password: asking for the link where one signs in, and the page the link opens (cloud/docs/API.md). */
 
 const SECRET = 'q0xw3T5yZr8AqL1mN7bVcD2eFgH4iJkP6sUoWtXv9-_';
 

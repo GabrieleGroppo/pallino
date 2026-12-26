@@ -192,7 +192,7 @@ const SHOW = {
 	END: 3.05
 };
 
-/** The colours of the official mascot (pallino-icon/README.md), and of the rockets. */
+/** The colours of the official mascot (docs/pallino-icon/README.md), and of the rockets. */
 const NIGHT = '#3b2f25';
 const HEAD = '#cbae8b';
 const TONGUE = '#d8705f';

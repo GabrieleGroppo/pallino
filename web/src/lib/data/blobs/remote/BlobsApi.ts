@@ -3,7 +3,7 @@ import type { BlobUpload } from '../BlobTransfer';
 import type { Fetch } from '$lib/data/account/remote/CloudHttp';
 
 /*
- * The pictures of notes on Pallino Cloud (pallino-cloud's API.md, «Immagini»; the app's HttpBlobApi): each belongs to
+ * The pictures of notes on Pallino Cloud (cloud/docs/API.md, «Immagini»; the app's HttpBlobApi): each belongs to
  * a space there, named by its SHA-256. Bytes, not JSON, so outside CloudHttp; its statuses mean the same.
  */
 export class BlobsApi {
