@@ -61,8 +61,11 @@ jobs:
       # not only by main: GitHub lets a run read its own branch's caches and main's, so from the second push of a
       # branch Gradle and the libraries aren't downloaded again and the tasks whose inputs didn't change aren't run.
       # main's is rarely written (releases only), and was old by the time a feature branch read it.
-      - uses: gradle/actions/setup-gradle@v5
+      # "basic" is the action's open-source cache: the default one of v6 is proprietary, and using it accepts Gradle's
+      # terms. It keeps one cache for each state of the Gradle files, so it is written again only when they change.
+      - uses: gradle/actions/setup-gradle@v6
         with:
+          cache-provider: basic
           cache-read-only: false
 
       - name: Release key

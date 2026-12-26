@@ -32,9 +32,11 @@ jobs:
           distribution: temurin
           java-version: "25" # the same as android.yml
 
-      - uses: gradle/actions/setup-gradle@v5
+      # android.yml writes the cache, under the same key: the core alone would leave it without the app's libraries
+      - uses: gradle/actions/setup-gradle@v6
         with:
-          cache-read-only: false
+          cache-provider: basic
+          cache-read-only: true
 
       - uses: actions/setup-node@v7
         with:
