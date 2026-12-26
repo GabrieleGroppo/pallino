@@ -78,6 +78,11 @@ func TestMessage(t *testing.T) {
 			t.Errorf("body %s", body)
 		}
 	}
+	// The template takes an address it doesn't trust out of the page, and would leave this in its place.
+	html := mailer.sent[0].HTML
+	if !strings.Contains(html, `src="https://pallino.test/icons/icon-192.png"`) || !strings.HasSuffix(html, "</html>\n") || strings.Contains(html, "ZgotmplZ") {
+		t.Errorf("page %s", html)
+	}
 }
 
 // A provider that stumbles is tried again; one that keeps refusing is given up on, and the log says why without the

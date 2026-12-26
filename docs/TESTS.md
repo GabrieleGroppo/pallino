@@ -291,7 +291,7 @@ riceve.
 | `TestForgottenPasswordTellsNothing` | La stessa risposta per chi non ha un account, e nessun messaggio; body sbagliati; un segreto che nessuno ha ricevuto |
 | `TestPasswordLinksEnd` | Al massimo tre link per account; scaduto dopo un'ora e tolto dalla pulizia; annullato da un cambio di password; nel database solo il digest |
 | `TestForgottenPasswordWithoutMail` | Senza SMTP `503 disabled` e `password_reset` falso |
-| `recovery.TestMessage` | Il messaggio nomina l'account per username e porta il link in testo e HTML |
+| `recovery.TestMessage` | Il messaggio nomina l'account per username e porta il link in testo e HTML; la pagina è intera, con l'icona |
 | `recovery.TestTriesAgain` | Tre tentativi, con le attese; nei log né indirizzo né link |
 | `recovery.TestQueueHasAnEnd` | Una coda piena rifiuta, e non blocca chi chiede |
 | `mail.TestSendOverTLS` | STARTTLS e TLS dal primo byte, credenziali, intestazioni e le due parti del messaggio |
