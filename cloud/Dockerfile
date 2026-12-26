@@ -10,7 +10,7 @@ RUN ldflags="-X github.com/GabrieleGroppo/pallino/cloud/internal/version.Build=$
     && CGO_ENABLED=0 go build -trimpath -o /out/migrate ./cmd/migrate \
     && CGO_ENABLED=0 go build -trimpath -o /out/create-user ./cmd/create-user
 
-FROM alpine:3.22
+FROM alpine:3.25
 RUN apk add --no-cache ca-certificates && adduser -D -u 10001 pallino \
     && mkdir -p /var/lib/pallino/blobs && chown -R pallino:pallino /var/lib/pallino && chmod 700 /var/lib/pallino/blobs
 COPY --from=build /out/api /out/migrate /out/create-user /usr/local/bin/

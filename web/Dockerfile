@@ -15,7 +15,7 @@ COPY . .
 COPY --from=core . /src/core/build/web
 RUN PALLINO_CORE_READY=1 npm run build
 
-FROM busybox:1.37.0
+FROM busybox:1.38.0
 # The commit the build comes from, for the log of publish; empty in a local build.
 ARG REVISION=""
 ENV PALLINO_WEB_REVISION=$REVISION
