@@ -43,6 +43,14 @@ import java.time.LocalDateTime
 @Composable
 internal fun NewTaskSheet(state: PoolUiState, line: TextFieldValue, speaks: Boolean, onSpeak: () -> Unit, onAction: (PoolAction) -> Unit, onClose: () -> Unit) {
     val focus = remember { FocusRequester() }
+    PoolSheet("Close the new task", onClose, onTap = { focus.requestFocus() }) {
+        NewTaskFields(state, line, focus, speaks, onSpeak, onAction)
+    }
+}
+
+/** What is on that sheet. The tour shows these same controls under its guide, with no Rambler ([onSpeak] null) and no dim background. */
+@Composable
+internal fun NewTaskFields(state: PoolUiState, line: TextFieldValue, focus: FocusRequester, speaks: Boolean = false, onSpeak: (() -> Unit)? = null, onAction: (PoolAction) -> Unit) {
     val clock = LocalClock.current
     val keyboard = LocalSoftwareKeyboardController.current
     var lineHeight by remember { mutableIntStateOf(0) }
@@ -50,21 +58,19 @@ internal fun NewTaskSheet(state: PoolUiState, line: TextFieldValue, speaks: Bool
     val reading = state.reading?.takeIf { writing }
     val read = remember(line.text, state.capture.dayParts) { PoolLine(line.text, LocalDateTime.now(clock), state.capture.dayParts) }
     LaunchedEffect(speaks) { if (!speaks) { focus.requestFocus(); keyboard?.show() } }
-    PoolSheet("Close the new task", onClose, onTap = { focus.requestFocus() }) {
-        LineField(
-            line, { onAction(PoolAction.Written(it)) }, { onAction(PoolAction.Entered) }, label = "The new task", hint = "What needs doing?", dayParts = state.capture.dayParts,
-            modifier = Modifier.fillMaxWidth().onSizeChanged { lineHeight = it.height }.padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 12.dp).focusRequester(focus), size = 20.sp, maxLines = 5,
-        )
-        // the projects or the people a "#" or "@" may be come where the chips are: nothing moves
-        val typed = typedSuggestions(reading, line.text)
-        if (typed.isNotEmpty()) SuggestionsRow(typed, state.spaces, onAction)
-        else TaskChips(read, state.tags, goesTo(state, reading?.target?.space, writing), { lineHeight }) { onAction(PoolAction.Written(written(it))) }
-        Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 8.dp, top = 4.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (state.spaces.size > 1) SpaceChip(state.spaces, goesTo(state, reading?.target?.space, true), onAny = if (state.picked == null) null else ({ onAction(PoolAction.LineSpacePicked(null)) })) { onAction(PoolAction.LineSpacePicked(it)) }
-            Spacer(Modifier.weight(1f))
-            if (writing) LineButton(AppIcons.ArrowUp, "Add task", filled = true) { onAction(PoolAction.Entered) }
-            else LineButton("Speak with Rambler", filled = true, onSpeak) { Icon(AppIcons.Rambler, null, tint = Ink.OnAccent, modifier = Modifier.size(26.dp)) }
-        }
+    LineField(
+        line, { onAction(PoolAction.Written(it)) }, { onAction(PoolAction.Entered) }, label = "The new task", hint = "What needs doing?", dayParts = state.capture.dayParts,
+        modifier = Modifier.fillMaxWidth().onSizeChanged { lineHeight = it.height }.padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 12.dp).focusRequester(focus), size = 20.sp, maxLines = 5,
+    )
+    // the projects or the people a "#" or "@" may be come where the chips are: nothing moves
+    val typed = typedSuggestions(reading, line.text)
+    if (typed.isNotEmpty()) SuggestionsRow(typed, state.spaces, onAction)
+    else TaskChips(read, state.tags, goesTo(state, reading?.target?.space, writing), { lineHeight }) { onAction(PoolAction.Written(written(it))) }
+    Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 8.dp, top = 4.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (state.spaces.size > 1) SpaceChip(state.spaces, goesTo(state, reading?.target?.space, true), onAny = if (state.picked == null) null else ({ onAction(PoolAction.LineSpacePicked(null)) })) { onAction(PoolAction.LineSpacePicked(it)) }
+        Spacer(Modifier.weight(1f))
+        if (writing) LineButton(AppIcons.ArrowUp, "Add task", filled = true) { onAction(PoolAction.Entered) }
+        else if (onSpeak != null) LineButton("Speak with Rambler", filled = true, onSpeak) { Icon(AppIcons.Rambler, null, tint = Ink.OnAccent, modifier = Modifier.size(26.dp)) }
     }
 }
 

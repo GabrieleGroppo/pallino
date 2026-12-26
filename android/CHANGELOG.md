@@ -30,6 +30,8 @@ Tests, docs, refactors and CI get no line.
   What you change stays as you go on speaking.
 - *Forgot password?*, where you sign in to Pallino Cloud, sends you an email with a link to choose a new one. It needs a
   server that sends emails: one that doesn't says so.
+- On first use, Pallino shows how to write a task, find it in Timeline, pull down for Focus, swipe to Notes and choose
+  a space. Skip at any time or try again from Profile → Quick tour. The practice tasks stay out of your lists and the cloud.
 
 ### Changed
 

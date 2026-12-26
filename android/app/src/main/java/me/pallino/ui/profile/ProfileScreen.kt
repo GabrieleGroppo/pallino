@@ -109,14 +109,14 @@ import java.time.LocalDate
 /** The profile: name, a few numbers, the settings and the data on this phone. */
 @Composable
 fun ProfileRoute(factory: ViewModelProvider.Factory, toaster: Toaster, onBack: () -> Unit, onOpenAccount: () -> Unit = {},
-    onJoinSpace: () -> Unit = {}) =
+    onJoinSpace: () -> Unit = {}, onTour: () -> Unit = {}) =
     // its dialogs (a backup waiting to be confirmed) go when Profile is left
     EntryScope("profile") {
         val viewModel: ProfileViewModel = viewModel(factory = factory)
         val state by viewModel.uiState.collectAsStateWithLifecycle()
         // the page fades in once its data is there, rather than appearing all at once after a blank screen
         AnimatedVisibility(!state.isLoading, enter = fadeIn()) {
-            ProfileScreen(state, viewModel, toaster, onBack, onOpenAccount, onJoinSpace)
+            ProfileScreen(state, viewModel, toaster, onBack, onOpenAccount, onJoinSpace, onTour)
         }
     }
 
@@ -126,6 +126,7 @@ fun ProfileScreen(
     onOpenAccount: () -> Unit = {},
     /** Joining a shared space with an invitation's link (the root of the UI asks for it). */
     onJoinSpace: () -> Unit = {},
+    onTour: () -> Unit = {},
 ) {
     val focus = LocalFocusManager.current
     val settings = state.settings
@@ -219,6 +220,8 @@ fun ProfileScreen(
                 .padding(start = 20.dp, end = 20.dp, top = 24.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
+            ActionRow(AppIcons.Lightbulb, "Quick tour", "Try tasks, Timeline, Focus, notes and spaces") { onTour() }
+
             Section("Reminders")
             if (!notificationsOn) {
                 ActionRow(AppIcons.Bell, "Notifications are off", "Reminders can't show. Tap to allow them in the phone's settings") {

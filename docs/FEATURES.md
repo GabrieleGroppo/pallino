@@ -8,6 +8,20 @@ cosa manca è in [BACKLOG.md](BACKLOG.md) e [BETA.md](BETA.md).
 > quick toggles, i pallini degli spazi, il percorso e la barra in basso non ci sono più, neanche nel codice: quello che se
 > ne legge qui racconta com'erano fino alla 0.30.
 
+**Primo avvio e guida interattiva**
+
+Dopo il benvenuto, sia offline sia con Pallino Cloud, *Start tour* avvia una prova guidata da Pallino. Si può
+uscire con *Skip* in ogni momento. Chi ha già un profilo può aprirla dalle iniziali → *Profile and settings* →
+*Quick tour*. Alla riapertura dell'app si va direttamente alla propria lista.
+
+Si modifica l'esempio nella riga e con **+** si prova ad aggiungere una task con giorno e ora. Si scorre verso
+destra per ritrovarla nella Timeline e verso sinistra per tornare alle task. Tirando a lungo la lista verso il
+basso si entra in **Focus**. Si può spuntare una task e tornare alla lista con × o Indietro. Un altro scorrimento
+verso sinistra porta alle note, dove si sceglie uno spazio per vedere come cambia la lista. Per i gesti si può
+anche toccare il suggerimento. Fuori dalla guida il selettore compare quando ci sono almeno due spazi.
+
+I dati della prova restano nella guida. Non si aggiunge nulla ai propri spazi, non si impostano promemoria e
+non serve una connessione.
 
 **Capture**
 - Campo task con riconoscimento del linguaggio naturale (in inglese e in italiano):
@@ -719,8 +733,8 @@ dots), e in fondo la versione installata
 
 **Benvenuto**: al primo avvio puoi scegliere **Online**, con accesso o registrazione a Pallino Cloud, oppure
 **Offline**, con il solo profilo locale. Le due schede mostrano la mascotte: online i pallini salgono nella nuvola,
-offline restano con Pallino. L'accesso prende il nome dall'account e apre subito l'app; non serve creare prima un
-profilo locale. Offline puoi collegarti in seguito dalle impostazioni. Il ripristino di un backup resta disponibile.
+offline restano con Pallino. L'accesso prende il nome dall'account e propone la guida interattiva al primo avvio.
+Offline puoi collegarti in seguito dalle impostazioni. Il ripristino di un backup resta disponibile.
 
 **Pallino Cloud**: il pulsante nel benvenuto e l'interruttore nelle impostazioni (icona della nuvola) aprono
 l'accesso o la creazione di un account
