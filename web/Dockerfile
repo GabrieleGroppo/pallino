@@ -7,7 +7,7 @@
 #   npm run core
 #   docker build --build-context core=../core/build/web -t pallino-web .
 #   docker run --rm -v pallino-web-build:/web pallino-web
-FROM node:22.23.5-alpine AS build
+FROM node:26.15.1-alpine AS build
 WORKDIR /src/web
 COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund
