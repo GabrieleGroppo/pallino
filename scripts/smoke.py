@@ -25,7 +25,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 
-HOST = os.environ.get("PALLINO_HOST", "pallino-cloud.onrender.com")
+HOST = os.environ.get("PALLINO_HOST", "cloud.pallino.me")
 BASE = "https://" + HOST
 UA = "pallino-smoke-test/1"
 STATE = os.path.expanduser("~/.cache/pallino-test/smoke_state.json")
@@ -565,7 +565,7 @@ def sse():
     check("heartbeat comes through the proxies", beat is not None)
     second = a.wait(is_heartbeat, 32)
     check("stream still alive after another heartbeat", second is not None)
-    info(f"stream open for {time.monotonic() - a.opened:.0f}s through Render and Cloudflare")
+    info(f"stream open for {time.monotonic() - a.opened:.0f}s through the proxies")
 
     start = time.monotonic()
     expect("logout", call("POST", "/v1/auth/logout", token=t1), 204)
@@ -666,7 +666,7 @@ def main():
         section("Incremental project sync", incremental)
         section("Concurrency through the Neon pooler", concurrency)
         section("Push routes", push)
-        section("SSE through Render and Cloudflare", sse)
+        section("SSE through the proxies", sse)
         section("Password change", password)
         section("Account deletion", deletion)
     finally:

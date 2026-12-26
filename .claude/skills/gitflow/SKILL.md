@@ -9,7 +9,7 @@ The user chose GitFlow over trunk-based development on purpose, for the app and 
 committing straight to `main` or `dev` to save time. In the course's comparison, GitFlow suits established products
 whose released version must stay stable. The server keeps real accounts, notes and tasks, and phones on more than one
 app version sync with it. `main` must hold only what was meant to be released: every push there publishes a version.
-`dev` is where finished work comes together, and the dev server on Render runs it.
+`dev` is where finished work comes together.
 
 The course's `master`/`develop` are Pallino Cloud's `main`/`dev`.
 
@@ -37,8 +37,7 @@ What CI does with them (`.github/workflows/ci.yml`, on every branch push; tags d
   GitHub Release `vX.Y.Z` with that version's CHANGELOG section. It refuses a version in `internal/version` that
   isn't `X.Y.Z`, and a version whose tag is already on another commit (a release without a new number). Tags,
   Releases and images all stay. The host deploys that image on its own (below).
-- **`dev`:** CI publishes nothing. The dev server (`pallino-cloud.onrender.com`) is built from `dev` by Render,
-  outside this pipeline.
+- **`dev`:** CI publishes nothing.
 
 GitHub enforces part of this, and its refusals are on purpose:
 
@@ -125,8 +124,7 @@ git branch -d feature/<name>
 When several features have edited `[Unreleased]`, the CHANGELOG may conflict. Keep both sides' lines, each in its
 section.
 
-Push `dev` only when the user asks, because the dev server is rebuilt from it and the phones syncing with it get the
-change at once. When pushing, also delete the remote copy of the feature branch if there was one
+Push `dev` only when the user asks. When pushing, also delete the remote copy of the feature branch if there was one
 (`git push origin --delete feature/<name>`).
 
 ### Dependabot pull requests
