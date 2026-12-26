@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f7f4ed">
+  <meta name="description" content="The basics of Pallino: where to use it, how to write a task, spaces, Focus, notes, your data, Pallino Cloud and the source code.">
+  <title>Docs · Pallino</title>
+  <link rel="canonical" href="https://pallino.me/docs/">
+  <link rel="alternate" hreflang="en" href="https://pallino.me/docs/">
+  <link rel="alternate" hreflang="it" href="https://pallino.me/it/docs/">
+  <link rel="icon" href="../assets/favicon.ico" sizes="any">
+  <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="../assets/apple-touch-icon.png">
+  <style>
+    :root{--cream:#f7f4ed;--ink:#33291f;--muted:#71685e;--line:#ddd7cc}
+    *{box-sizing:border-box}
+    body{margin:0;background:var(--cream);color:var(--ink);font:16px/1.7 Arial,Helvetica,sans-serif;-webkit-font-smoothing:antialiased}
+    header,main,footer{width:min(720px,calc(100% - 40px));margin-inline:auto}
+    header{display:flex;justify-content:space-between;align-items:center;padding:26px 0}
+    header img{display:block;height:30px;width:auto}
+    .brand{display:flex;align-items:center;gap:9px}
+    .brand img.icon{height:34px;width:34px}
+    nav{display:flex;gap:18px;align-items:center;font-size:15px}
+    .brand{display:flex;align-items:center;gap:9px}
+    .brand img.icon{height:34px;width:34px}
+    nav{display:flex;gap:18px;align-items:center;font-size:15px}
+    a{color:inherit;text-underline-offset:3px}
+    a:focus-visible{outline:3px solid #2f5fd0;outline-offset:4px}
+    h1{font-size:44px;line-height:1.1;letter-spacing:-1.8px;font-weight:500;margin:34px 0 12px}
+    h2{font-size:23px;letter-spacing:-.6px;font-weight:500;margin:44px 0 10px}
+    p,ul{margin:0 0 14px}
+    li{margin-bottom:5px}
+    .muted{color:var(--muted)}
+    .table{overflow-x:auto}
+    table{width:100%;border-collapse:collapse;font-size:15px}
+    th,td{text-align:left;padding:10px 14px 10px 0;border-bottom:1px solid var(--line);vertical-align:top}
+    code,kbd{font:14px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;background:#ece5d8;border-radius:6px;padding:2px 6px}
+    td code,kbd{white-space:nowrap}
+    td code{display:inline-block}
+    footer{margin-top:60px;padding:24px 0 40px;border-top:1px solid var(--line);font-size:14px;display:flex;gap:22px;flex-wrap:wrap}
+      .tabs{width:min(720px,calc(100% - 40px));margin:0 auto 8px;display:flex;gap:6px;border-bottom:1px solid var(--line)}
+    .tabs a{padding:10px 14px;text-decoration:none;color:var(--muted);font-size:15px;border-bottom:2px solid transparent;margin-bottom:-1px}
+    .tabs a[aria-current=page]{color:var(--ink);border-color:var(--ink);font-weight:600}
+    h3{font-size:18px;font-weight:600;margin:28px 0 8px}
+    pre{background:#ece5d8;border-radius:10px;padding:14px 16px;overflow-x:auto;margin:0 0 16px}
+    pre code{background:none;padding:0;font-size:13px;white-space:pre}
+    table.api td:first-child code{font-weight:700}
+    ol{margin:0 0 14px;padding-left:22px}
+  </style>
+</head>
+<body>
+<header>
+  <a class="brand" href="../" aria-label="Pallino, home"><img class="icon" src="../assets/app-icon.svg" alt="" width="34" height="34"><img src="../assets/wordmark.svg" alt="pallino" width="85" height="30"></a>
+  <nav><a href="../it/docs/" hreflang="it" lang="it">Italiano</a><a href="https://cloud.pallino.me/">Open Pallino ↗</a></nav>
+</header>
+<nav class="tabs" aria-label="Docs"><a href="" aria-current=page>Guide</a><a href="writing/">Writing</a><a href="api/">API</a></nav>
+<main>
+  <h1>Docs</h1>
+  <p class="muted">The basics of Pallino. The full guide, feature by feature, is on <a href="https://github.com/GabrieleGroppo/pallino/blob/main/docs/FEATURES.md">GitHub</a> (in Italian).</p>
+
+  <p>Next: <a href="writing/">everything Add understands, and Markdown in notes</a> · <a href="api/">the API, for your own programs</a>.</p>
+
+  <h2>Who it is for</h2>
+  <p>Pallino is made for students and workers with many things going on at once: classes, a job, a club, a home. Each part of your life gets its own <b>space</b>, and Pallino helps you see what to do next across all of them. It was born for its author’s own days, between university, personal life and a Rotaract club.</p>
+
+  <h2>Where to use it</h2>
+  <ul>
+    <li><b>Android app</b> (Android 8.0 or later): download the APK from the <a href="https://github.com/GabrieleGroppo/pallino/releases/latest">latest release on GitHub</a>, open it on your phone and allow installs from that source. Each new version installs over the previous one and keeps your data. Google Play is coming soon.</li>
+    <li><b>Web app</b>, on a computer or a phone: <a href="https://cloud.pallino.me/">cloud.pallino.me</a>. To install it, use the install icon in the address bar (Chrome, Edge), or “Add to Home screen” in the menu of your phone’s browser.</li>
+  </ul>
+  <p>No account is needed: what you write stays on the device, and works offline. To try Pallino with some data, choose <i>Restore a backup or the demo</i> on first launch.</p>
+
+  <h2>One list and one line</h2>
+  <p>The Android app opens on <b>one list</b> with every task, divided by day, project, priority or person, as you choose. The <b>line</b> at the bottom finds what is there, opens a project or a space, and starts a new task. Timeline is a swipe to the right, your notes a swipe to the left.</p>
+
+  <h2>Write a task</h2>
+  <p>Press <b>+</b> (or write on the line and press Enter) and say it as you would, in English or in Italian. For example:</p>
+  <p><code>Send the draft tomorrow at 10:00 !! #Thesis ~1h</code></p>
+  <div class="table"><table>
+    <thead><tr><th>You write</th><th>Pallino reads</th></tr></thead>
+    <tbody>
+      <tr><td><code>tomorrow</code> <code>Friday at 6 pm</code></td><td>The day and the time</td></tr>
+      <tr><td><code>by Friday</code></td><td>A deadline</td></tr>
+      <tr><td><code>every Monday</code></td><td>A task that repeats</td></tr>
+      <tr><td><code>!!!</code> <code>!!</code> <code>!</code></td><td>Urgent, high or medium priority</td></tr>
+      <tr><td><code>#Thesis</code></td><td>A project</td></tr>
+      <tr><td><code>@Luca</code></td><td>The person it is for</td></tr>
+      <tr><td><code>~1h30</code></td><td>How long it takes</td></tr>
+      <tr><td><code>;tomorrow</code></td><td>A reminder</td></tr>
+    </tbody>
+  </table></div>
+  <p>No symbol is compulsory: the chips under the field write them for you. You can also <b>speak</b> your tasks, all in one go: Pallino shows what it found before adding it.</p>
+  <p class="muted">The web app is laid out differently: there, you write in Add, <code>#</code> is a tag and <code>&amp;</code> a project.</p>
+
+  <h2>Spaces</h2>
+  <p>A space keeps together the tasks, notes and projects of one part of your life, in its own colour: University, Personal, your club. Each space has a <b>prompt</b> that says what matters there (“the thesis comes first”), which Focus follows.</p>
+
+  <h2>Tasks, Focus and Timeline</h2>
+  <ul>
+    <li><b>Tasks</b> has subtasks, recurrences, deadlines and reminders, and filters for when, priority, status and person that you can keep under a name. The button beside the line shows one space at a time.</li>
+    <li><b>Focus</b>: pull the list down for long. Only what is urgent, late or for today stays, ranked also by the space’s prompt. <i>Review today</i> goes through the day one task at a time.</li>
+    <li><b>Timeline</b> shows the day and the week, with your tasks next to the events of the phone’s calendars.</li>
+  </ul>
+
+  <h2>Notes</h2>
+  <p>Notes are plain Markdown, written where you read it, and can be linked to projects and tasks. <i>Today</i> opens the note of the day. A lock keeps a note from being changed; each note also has its History. Tasks can be found in a note, and text read from a photo, with rules or with optional AI, on the device or with your own key.</p>
+
+  <h2>Themes</h2>
+  <p>Pallino, Typewriter, Material You and Dracula, each light and dark, with a choice of fonts for your notes. They are in Profile and settings, behind your initials.</p>
+
+  <h2>Your data</h2>
+  <p>Pallino makes automatic backups. From Profile you can export everything as a <code>.json</code> backup and import it again, export notes as Markdown (<code>.md</code>) or <code>.pallino</code> files, and print or save any note as PDF.</p>
+
+  <h2>Pallino Cloud</h2>
+  <p>An optional account that keeps tasks, notes, projects and spaces in step across your devices. With it you can share a space by inviting people with a link, or with a QR code from Android, and assign them tasks. The self-hostable server, to run Pallino Cloud on your own machine, will be released as open source in the coming weeks.</p>
+
+  <h2>Shortcuts</h2>
+  <p>On Android, the <i>New task</i> shortcut and widget open a new task from the home screen. In the web app on a computer, press <kbd>?</kbd> to see the keyboard shortcuts: <kbd>N</kbd> adds, <kbd>S</kbd> chooses the space, <kbd>Ctrl K</kbd> searches.</p>
+
+  <h2>Open source</h2>
+  <p>The Android app is free software under the <a href="https://github.com/GabrieleGroppo/pallino/blob/main/LICENSE">GNU AGPL v3 or later</a>. The code, the documentation and every release are on <a href="https://github.com/GabrieleGroppo/pallino">GitHub</a>:</p>
+  <ul>
+    <li><a href="https://github.com/GabrieleGroppo/pallino/blob/main/docs/FEATURES.md">FEATURES.md</a>: every feature, screen by screen (in Italian);</li>
+    <li><a href="https://github.com/GabrieleGroppo/pallino/blob/main/docs/DEVELOPMENT.md">DEVELOPMENT.md</a>: building from source, tests and releases;</li>
+    <li><a href="https://github.com/GabrieleGroppo/pallino/blob/main/CONTRIBUTING.md">CONTRIBUTING.md</a>: how to report a bug or open a pull request;</li>
+    <li><a href="https://github.com/GabrieleGroppo/pallino/blob/main/SECURITY.md">SECURITY.md</a>: how to report a vulnerability privately;</li>
+    <li><a href="https://github.com/GabrieleGroppo/pallino/blob/main/CHANGELOG.md">CHANGELOG.md</a>: what each version brings.</li>
+  </ul>
+</main>
+<footer>
+  <a href="../">pallino.me</a>
+  <a href="../#faq">FAQ</a>
+  <a href="../#privacy">Privacy</a>
+  <a href="https://github.com/GabrieleGroppo/pallino">GitHub</a>
+</footer>
+</body>
+</html>
