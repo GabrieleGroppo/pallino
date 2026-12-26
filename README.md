@@ -24,9 +24,14 @@ Designed and built by [**Gabriele Groppo**](https://github.com/GabrieleGroppo): 
 
 ![Pallino on the web: the tasks of every space by day, and one open beside them](site/assets/screenshots/web-tasks.webp)
 
-| One line | Tasks | Timeline | Notes |
-|---|---|---|---|
-| ![The line at the bottom reads day, time, priority and project as you type](docs/preview/1_line.png) | ![Tasks from every space, by day](docs/preview/2_tasks.png) | ![The week and the day's tasks at their hours](docs/preview/3_timeline.png) | ![Notes, the last written first](docs/preview/4_notes.png) |
+<p align="center">
+  <img src="docs/preview/1_tasks.png" width="19%" alt="Tasks from every space, by day">
+  <img src="docs/preview/2_new_task.png" width="19%" alt="The sheet to write a task: its words become a day, a priority and a duration">
+  <img src="docs/preview/3_rambler.png" width="19%" alt="Four tasks said in one go, as cards to check before adding them">
+  <img src="docs/preview/4_timeline.png" width="19%" alt="The week, and the day's tasks at their hours">
+  <img src="docs/preview/5_notes.png" width="19%" alt="Notes with their checklists, each in its project">
+  <br><sub>On Android: tasks, writing one with the +, saying them to Rambler, Timeline, notes</sub>
+</p>
 
 ## Why
 
@@ -35,8 +40,9 @@ its colour, projects, notes and people, and brings them together when you decide
 days: university, personal life and the Rotaract club I'm part of, where tasks are shared with other members.
 
 - **One line, plain words.** `Study graphs tomorrow at 18:00 !! #exams ~1h` becomes a task with day, time, priority,
-  project and duration, in English or Italian. On Android you can also say everything in one go, and check the cards
-  before they are added.
+  project and duration, in English or Italian.
+- **Or just talk.** On Android, *Rambler* listens to all you have to do and makes a card of each task, to check before
+  you add them. "Friday, no, Monday" is Monday.
 - **Notes in Markdown**, drawn as you write, with checklists, images, linked tasks and their history.
 - **Shared spaces**: invite people with a link or a QR code, and give them tasks.
 - **Yours.** It works without an account and without a network, exports to plain files, and the server is here to
@@ -92,9 +98,9 @@ app comes out as `vX.Y.Z`, the server with the web app as `cloud-vX.Y.Z`.
 ## Try it
 
 **On Android** (8.0 or later), install the APK of the
-[latest release](https://github.com/GabrieleGroppo/pallino/releases/latest). Each version installs over the previous one and
-keeps your data. **On the web**, open [cloud.pallino.me](https://cloud.pallino.me). To see it full, import the demo,
-[`pallino-demo.json`](android/demo/pallino-demo.json).
+[latest release](https://github.com/GabrieleGroppo/pallino/releases/latest): a short tour shows the way around, and each version
+installs over the previous one and keeps your data. **On the web**, open [cloud.pallino.me](https://cloud.pallino.me). To
+see it full, import the demo, [`pallino-demo.json`](android/demo/pallino-demo.json).
 
 **From source**, each folder builds by itself:
 
