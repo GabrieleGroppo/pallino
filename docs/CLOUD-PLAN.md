@@ -142,7 +142,7 @@ guadagna un controllo: nessun file fuori da `data/**/remote` importa un `*Dto`.
 
 ## 4bis. L'app di oggi contro il server del 17 novembre
 
-`CloudServerSyncTest` (`app/src/test/.../data/sync`) porta il motore dell'app, con l'adattatore HTTP vero e Room in
+`CloudServerSyncTest` (`android/app/src/test/.../data/sync`) porta il motore dell'app, con l'adattatore HTTP vero e Room in
 memoria, contro un pallino-cloud avviato a parte: `TEST_CLOUD_URL=http://127.0.0.1:8080` con registrazione aperta.
 Senza la variabile i test sono saltati, come quelli Go senza `TEST_DATABASE_URL`. Ogni test crea i suoi account;
 un giro intero fa circa 16 accessi, sotto il limite di 20 al minuto per IP del server.

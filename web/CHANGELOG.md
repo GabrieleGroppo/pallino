@@ -1,9 +1,18 @@
 # Changelog
 
+Pallino Web esce con il server, sotto la sua versione (`cloud-vX.Y.Z`): le righe nuove vanno sotto `[Unreleased]`, e
+`scripts/release.sh start cloud X.Y.Z` le mette sotto il numero della release.
+
 ## [Unreleased]
+
+## Prima della 0.28.0
+
+Fino al 26 dicembre 2026 il web non aveva versioni: queste novità sono uscite man mano, con le immagini che il server
+nominava per commit.
 
 ### Added
 
+- **Pallino Cloud**: con *Forgot password?*, dove accedi, ricevi un’email con un link per scegliere una password nuova. Il link vale un’ora e una volta sola. Il pulsante c’è solo se il server manda email.
 - **Pallino Cloud**: in uno spazio condiviso ognuno sceglie il colore e la forma che vuole, anche chi è stato invitato. Li vede solo lui, su tutti i suoi dispositivi; la scelta di chi ha creato lo spazio resta quella dello spazio. Serve un server con `sync.space_looks`: con uno di prima la pagina dello spazio lo dice.
 - Gli spazi hanno le forme di Android, una per colore, e due spazi non sono mai uguali.
 - Una barra laterale con *Tasks*, *Notes* e gli spazi con quante cose da fare hanno; si riduce alle sole icone con **B**. Uno spazio o un progetto scelto vale sia per le task sia per le note. Sul telefono c’è una barra in basso con *Tasks* e *Notes*.

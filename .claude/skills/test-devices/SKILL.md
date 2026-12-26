@@ -40,11 +40,11 @@ The commands below use `$phone`; on an emulator use `$emulator` (its screen is 1
 ```bash
 export JAVA_HOME=~/.local/share/JetBrains/Toolbox/apps/android-studio/jbr
 ./gradlew -q :app:assemblePlayDebug
-$adb -s "$phone" install -r -t app/build/outputs/apk/play/debug/app-play-debug.apk
+$adb -s "$phone" install -r -t android/app/build/outputs/apk/play/debug/app-play-debug.apk
 $adb -s "$phone" shell am start -n it.gabrielegroppo.pallino/me.pallino.MainActivity
 ```
 
-`./gradlew -q :app:assemblePlayRelease` gives `app/build/outputs/apk/play/release/app-play-release.apk`, signed with the release key
+`./gradlew -q :app:assemblePlayRelease` gives `android/app/build/outputs/apk/play/release/app-play-release.apk`, signed with the release key
 (`~/.android/pallino-release.properties`), like the GitHub releases: it doesn't install over a debug build (see above).
 Check what's installed with `$adb -s "$phone" shell dumpsys package it.gabrielegroppo.pallino | grep -E "versionName|pkgFlags"`
 (`DEBUGGABLE` is a debug build).
@@ -87,6 +87,6 @@ $two delete-account
 What went wrong before: the last field on screen may be New person rather than New project, so tap a field by name; a swipe
 that starts on the keyboard types; a password field may not empty, so close and reopen its dialog. The public server is
 `https://cloud.pallino.me`; the debug build proposes the computer, so write it in the sign-in form.
-`scripts/smoke.py` in pallino-cloud checks that server through its API, with no device.
+`cloud/scripts/smoke.py` checks that server through its API, with no device.
 
 When done, say which build is on which device and what test data you left there or deleted.

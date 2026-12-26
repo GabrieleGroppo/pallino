@@ -22,7 +22,7 @@ npm install
 npm run dev
 ```
 
-Per provare la build di produzione esattamente come la serve `pallino-cloud`:
+Per provare la build di produzione esattamente come la serve Pallino Cloud:
 
 ```bash
 npm run build
@@ -30,10 +30,10 @@ npm run serve
 ```
 
 - Aggiungendo `?today=2026-11-04` all'URL puoi fissare la data corrente (utile per demo e test).
-- In sviluppo `/v1` viene inoltrato a `localhost:8080`. Per servire la build direttamente da `pallino-cloud`, punta `WEB_DIR` alla cartella `build/`:
+- In sviluppo `/v1` viene inoltrato a `localhost:8080`. Per servire la build direttamente dal server ([`cloud/`](../cloud/README.md)), da quella cartella:
 
 ```bash
-WEB_DIR=/percorso/pallino/web/build REGISTRATION_MODE=open go run ./cmd/api
+WEB_DIR=../web/build REGISTRATION_MODE=open go run ./cmd/api
 ```
 
 ## Verifiche e test
@@ -50,7 +50,7 @@ Altri comandi utili:
 - `npm run core` — compila il core condiviso; lo fanno già `dev`, `check`, `test` e `build`. Con `PALLINO_CORE_READY=1` usano quello già compilato in `../core/build/web`.
 - `npm run check:schema` — verifica che il file generato corrisponda allo schema Room in `schema/room/`.
 - `npm run test:perf` — verifica le soglie di performance di `docs/WEB.md` su 10.000 task e 2.000–3.000 note.
-- `npm run test:sync` / `npm run test:cloud` — test del motore di sync e test E2E multi-browser contro un'istanza locale di `pallino-cloud` (`TEST_CLOUD_URL=http://127.0.0.1:8080`).
+- `npm run test:sync` / `npm run test:cloud` — test del motore di sync e test E2E multi-browser contro un'istanza locale del server (`cloud/`, `TEST_CLOUD_URL=http://127.0.0.1:8080`).
 
 ## Immagine
 
@@ -62,9 +62,9 @@ docker build --build-context core=../core/build/web -t pallino-web .
 docker run --rm -v pallino-web-build:/web pallino-web
 ```
 
-L'aggiornamento nel volume è atomico (file scritti con nome temporaneo nascosto e rinominati, con `index.html` per ultimo), quindi `pallino-cloud` serve subito la nuova versione senza riavvii; gli asset immutabili (`_app/immutable`) delle build precedenti restano 30 giorni per le schede già aperte.
+L'aggiornamento nel volume è atomico (file scritti con nome temporaneo nascosto e rinominati, con `index.html` per ultimo), quindi il server serve subito la nuova versione senza riavvii; gli asset immutabili (`_app/immutable`) delle build precedenti restano 30 giorni per le schede già aperte.
 
-A ogni push su `dev` che tocca il web o il core, la CI ([web.yml](../.github/workflows/web.yml)) verifica build e test e pubblica l'immagine su GHCR come `ghcr.io/gabrielegroppo/pallino-web:sha-<commit>` e `:dev`. In produzione va solo quella nominata da `pallino-cloud`.
+Quando cambia il web, il core o il server, la CI ([web.yml](../.github/workflows/web.yml)) verifica build, test nei due browser e sync con il server dello stesso commit. Il web non ha una versione sua: esce con il server, e la release `cloud-vX.Y.Z` pubblica su GHCR l'immagine provata come `ghcr.io/gabrielegroppo/pallino/web:X.Y.Z`. In produzione va quella ([DEPLOY.md](../cloud/docs/DEPLOY.md)).
 
 ## Struttura
 

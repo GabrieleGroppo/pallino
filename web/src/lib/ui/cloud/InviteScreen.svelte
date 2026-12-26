@@ -8,7 +8,7 @@
 	import SpaceIcon from '$lib/ui/spaces/SpaceIcon.svelte';
 
 	/**
-	 * The page an invitation's link opens: PUBLIC_URL/invite#<secret> (pallino-cloud's API.md, «Inviti»). The secret is
+	 * The page an invitation's link opens: PUBLIC_URL/invite#<secret> (cloud/docs/API.md, «Inviti»). The secret is
 	 * in the fragment, so it never reaches a server's logs; it is kept for this tab while one signs in.
 	 */
 	const { app, toast } = shell();

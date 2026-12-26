@@ -23,7 +23,7 @@ JavaScript; fino ad allora la versione web le riscrive con `MarkdownMathTest` co
 
 ## 2. Il sottoinsieme garantito
 
-`app/src/test/resources/formulas/corpus.tex`, una formula per riga: lettere greche, apici e pedici, frazioni (`\frac`,
+`android/app/src/test/resources/formulas/corpus.tex`, una formula per riga: lettere greche, apici e pedici, frazioni (`\frac`,
 `\dfrac`, `\tfrac`, `\binom`), radici, somme, produttorie, integrali (anche `\iint`, `\oint`), limiti, funzioni
 (`\sin`, `\log`, `\max`, `\det`…), relazioni e operatori, insiemi e logica, frecce, `\mathbb`, `\mathcal`, `\mathbf`,
 `\mathrm`, `\boldsymbol`, accenti (`\hat`, `\bar`, `\vec`, `\dot`, `\tilde`, `\overline`…), `\overbrace` e

@@ -42,6 +42,10 @@ export interface CloudContainer {
 	signOut(): Promise<void>;
 	deleteAccount(password: string): Promise<CloudResult<void>>;
 	changePassword(current: string, next: string): Promise<CloudResult<void>>;
+	/** Asks for the link to a new password, by email; [login] is a username or an email, and may have no account. */
+	forgotPassword(login: string): Promise<CloudResult<void>>;
+	/** Chooses the password with the [secret] of that link. Every session of the account ends, one here too. */
+	resetPassword(secret: string, next: string): Promise<CloudResult<void>>;
 	syncNow(): Promise<void>;
 	invite(spaceId: string): Promise<CloudResult<Invitation>>;
 	members(spaceId: string): Promise<CloudResult<Member[]>>;
@@ -265,6 +269,8 @@ export function cloudContainer(db: Database, settings: SettingsRepository, serve
 			await store.forget();
 			return ok(undefined);
 		},
+		forgotPassword: (login) => api.forgotPassword(server, login),
+		resetPassword: (secret, next) => api.resetPassword(server, secret, next),
 		async changePassword(current, next) {
 			const r = await session.authorized((s, t) => api.changePassword(s, t, current, next));
 			if (!r.ok) return r;

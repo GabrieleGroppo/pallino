@@ -64,6 +64,9 @@ export function errorText(error: CloudError): string {
 	}
 }
 
+/** What is said once a link to a new password has been asked for: the server doesn't tell whether there is an account. */
+export const RESET_ASKED = 'If there is an account with that name, an email with a link to choose a new password is on its way. The link works for an hour.';
+
 /** A session's tokens, as login and refresh give them. */
 export interface SessionTokens {
 	access: string;

@@ -96,20 +96,20 @@ nessuna credenziale del progetto ufficiale va distribuita ai gestori di altri se
 
 Prove sul dispositivo: `scripts/device.py` e `scripts/second_device.py` (un altro telefono sull'account, via API).
 `scripts/check.sh`: test Play, lint Play, build FOSS. Build installabile: `:app:assemblePlayDebug`, APK in
-`app/build/outputs/apk/play/debug/app-play-debug.apk`. Per FOSS usare `:app:assembleFossDebug`.
+`android/app/build/outputs/apk/play/debug/app-play-debug.apk`. Per FOSS usare `:app:assembleFossDebug`.
 Backend: `go vet ./...` e `go test -race -count=1 ./...` con TEST_DATABASE_URL su PostgreSQL reale.
 Provare sul solo AVD Pixel_10; distinguere test del mittente con trasporto finto dalla consegna FCM reale.
 
 La consegna sincronizzava space e progetti; note, task, immagini e condivisione sono venuti dopo (CLOUD-PLAN). Pagamenti, potatura/reset e inoltro push per
 terzi restano successivi. Prima della pubblicazione configurare Firebase prod e i segreti CI. La consegna FCM reale
-è verificata sul progetto dev: esito in `docs/SYNC-VERIFICATION.md` di pallino-cloud.
+è verificata sul progetto dev: esito in `cloud/docs/SYNC-VERIFICATION.md`.
 
 ## Esito delle verifiche locali
 
 453 test Android passati, lint senza errori (15 avvisi), build Play/FOSS riuscite. Su Pixel_10 verificati
 creazione dall'app, rinomina via API ricevuta dal menu già aperto e invio di un progetto creato offline al
 ritorno della rete, mentre l'app era in background. Nessun crash. Report completo e dati lasciati:
-`pallino-cloud/docs/SYNC-VERIFICATION.md`.
+`cloud/docs/SYNC-VERIFICATION.md`.
 
 La pipeline APK legge opzionalmente PALLINO_FIREBASE_CONFIG_DEV o PALLINO_FIREBASE_CONFIG_PROD dai secret
 GitHub, senza stampare il JSON. Le credenziali del service account non appartengono al build Android.

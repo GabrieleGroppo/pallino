@@ -50,7 +50,7 @@ export class SqliteSpaceRepository implements SpaceRepository {
 
 	/**
 	 * Whether [id] is a space another account shares with this one: its name, colour and prompt are its owner's, and
-	 * it can be left, not deleted (pallino-cloud's API.md, «Chi può fare che cosa»).
+	 * it can be left, not deleted (cloud/docs/API.md, «Chi può fare che cosa»).
 	 */
 	async sharedWithYou(id: SpaceId): Promise<boolean> {
 		const { rows } = await this.store.db.query("SELECT 1 FROM space_sync WHERE space_id = ? AND remote_id IS NOT NULL AND deleted_at IS NULL AND role = 'member'", [id]);

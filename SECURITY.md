@@ -2,8 +2,8 @@
 
 ## Supported versions
 
-Pallino is in beta: security fixes only go into the latest version published in the
-[Releases](../../releases/latest). Always update to the latest one.
+Pallino is in beta: security fixes only go into the latest version of the app (`vX.Y.Z`) and of the server
+(`cloud-vX.Y.Z`) published in the [Releases](../../releases). Always update to the latest one.
 
 ## Reporting a vulnerability
 
@@ -12,7 +12,8 @@ Pallino is in beta: security fixes only go into the latest version published in 
 
 Please include:
 
-- the Pallino version and flavor (`foss` or `play`), your phone and Android version;
+- the Pallino version and flavor (`foss` or `play`), your phone and Android version; on the web, the browser and the
+  address;
 - what an attacker could do, and the steps to reproduce it;
 - if it concerns Pallino Cloud, whether it happens with the official server, a self-hosted one, or both.
 
@@ -23,7 +24,9 @@ released, I can credit you in the CHANGELOG if you like.
 
 - the Android app in this repository: data on the phone, backups and exports, `.pallino` files, stored tokens and keys
   (encrypted with the Android Keystore), permissions, links and intents;
-- the Pallino Cloud client in the app and the sync protocol.
+- Pallino Web (`web/`): data in the browser, the service worker, what a note or a shared space can make a page do;
+- the Pallino Cloud server (`cloud/`): accounts, sessions and API keys, who can read or change a space, the images it
+  runs from and its Compose files;
+- the sync protocol between them.
 
-The Pallino Cloud server will be published in a separate repository, with its own instructions. Vulnerabilities in
-third-party libraries should also be reported to their projects.
+Vulnerabilities in third-party libraries should also be reported to their projects.

@@ -1,0 +1,78 @@
+# The released server on the host that runs it, deployed by doco-cd (docs/DEPLOY.md) each time main gets a release.
+# Unlike ../compose.yaml it builds nothing: it runs the image CI published for the version below, on a PostgreSQL that
+# lives outside the host (Neon). The values that stay out of git come from /etc/pallino/pallino.env on the host
+# (deploy/pallino.env.example).
+name: pallino-cloud-release
+
+# The version this stack runs: the server, and the web app it serves, built from the same commit (docs/DEPLOY.md,
+# «App web»). scripts/release.sh writes both along with internal/version, and CI checks they agree.
+x-image: &image ghcr.io/gabrielegroppo/pallino/cloud:0.28.0
+x-web-image: &web-image ghcr.io/gabrielegroppo/pallino/web:0.28.0
+
+services:
+  # Before every new API: the API starts only once the migrations have succeeded.
+  migrate:
+    image: *image
+    entrypoint: ["migrate"]
+    labels:
+      cd.doco.deployment.one_shot: "true" # doco-cd waits for it to exit, and a failure fails the deploy
+    environment:
+      DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL in /etc/pallino/pallino.env}
+      DIRECT_DATABASE_URL: ${DIRECT_DATABASE_URL:-} # migrate uses it when set: on Neon, the direct (non-pooler) one
+  # Before every new API, too: puts the web app's build in web_app, which the API serves. A build already there is
+  # replaced file by file while the API keeps serving it, and the hashed files of earlier builds stay for open tabs.
+  web:
+    image: *web-image
+    labels:
+      cd.doco.deployment.one_shot: "true" # doco-cd waits for it to exit, and a failure fails the deploy
+    volumes:
+      - web_app:/web
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+  api:
+    image: *image
+    restart: unless-stopped
+    environment:
+      HTTP_ADDR: :8080
+      REGISTRATION_MODE: ${REGISTRATION_MODE:?Set REGISTRATION_MODE (open or disabled) in /etc/pallino/pallino.env}
+      PUBLIC_URL: ${PUBLIC_URL:?Set PUBLIC_URL in /etc/pallino/pallino.env}
+      FCM_CREDENTIALS_FILE: ${FCM_CREDENTIALS_FILE:-}
+      # Email (docs/DEPLOY.md, «Email»): empty, the server sends none and a forgotten password can't be recovered.
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_SECURITY: ${SMTP_SECURITY:-}
+      MAIL_FROM: ${MAIL_FROM:-}
+      BLOB_DIR: ${BLOB_DIR-/var/lib/pallino/blobs}
+      DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL in /etc/pallino/pallino.env}
+      # LISTEN/NOTIFY, which a pooler in transaction mode doesn't carry; empty, the API uses DATABASE_URL
+      DIRECT_DATABASE_URL: ${DIRECT_DATABASE_URL:-}
+      # every path that isn't /v1/… or /health/… is the web app (README, «App web»)
+      WEB_DIR: /srv/pallino-web
+    ports:
+      - "127.0.0.1:8080:8080"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      web:
+        condition: service_completed_successfully
+    volumes:
+      # An absolute path on the host: doco-cd deploys from a copy of the repository, where a relative one would land.
+      - ${FCM_CREDENTIALS_DIR:-/etc/pallino/secrets}:/run/secrets:ro,Z
+      - blob_data:/var/lib/pallino/blobs
+      - web_app:/srv/pallino-web:ro
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/health/ready"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+volumes:
+  blob_data:
+  web_app:

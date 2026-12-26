@@ -1,6 +1,6 @@
 #!/bin/sh
 # The entrypoint of pallino-web's image (Dockerfile): it puts the build it carries in /web, the volume pallino-cloud
-# serves the app from (its WEB_DIR, in its deploy/compose.yaml), and exits. The server reads the files at each
+# serves the app from (its WEB_DIR, in cloud/deploy/compose.yaml), and exits. The server reads the files at each
 # request, so a build put there is served at once, without a restart.
 #
 # A build already there is replaced file by file, and a request never finds half a file or a page without its code:

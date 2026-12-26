@@ -619,7 +619,7 @@ escluso. Fatto, ognuno col suo commit:
   JetBrains Mono, senza legature. I caratteri sono quelli di Fontsource (solo latin e latin-ext, caricati quando
   servono) e Quattro dai file del telefono, in WOFF2; Roboto non c'è più. Il tema e il carattere restano in
   `localStorage` per il primo disegno della visita dopo, prima di leggere le impostazioni.
-- **L'icona Pop** (0.25): le icone di `pallino-icon/png/web`, e la mascotte con la testa dell'icona (ombra, occhi che
+- **L'icona Pop** (0.25): le icone di `docs/pallino-icon/png/web`, e la mascotte con la testa dell'icona (ombra, occhi che
   guardano su, bocca piccola, guance).
 
 - **Il JavaScript iniziale** era salito a 203,6 KB (da 195,9 di `dev`: le icone dei progetti nella barra, il menu
@@ -958,7 +958,7 @@ prima e dopo il lavoro sulle note senza testo; tre esecuzioni per condizione, va
 ## Differenze dal piano
 
 - **Repository**: fino al 24 dicembre 2026 il web è stato un repository suo (`pallino-web`); ora è in `web/` accanto ad
-  `app/`, come dice il piano, con la sua storia. Lo schema di Room è ancora copiato in `schema/room/`, e la CI
+  `android/`, come dice il piano, con la sua storia. Lo schema di Room è ancora copiato in `schema/room/`, e la CI
   (`web.yml`) lo confronta con quello dell'app.
 - **Logica**. Il [core Kotlin/JS condiviso con Android](CORE-KOTLIN.md) copre Add, le ricorrenze nel
   calendario, il completamento, le serie, gli orari dei promemoria e le scadenze nella lista delle task.
@@ -1076,6 +1076,11 @@ con `WEB_DIR` (branch `ccr-70a9ec08-i5pknj` di pallino-cloud), anche per le imma
   dell'account. Il nome nel Profilo e quello dell'account restano uguali (`SyncProfile` dell'app: vince quello del
   server se sono cambiati entrambi). Una sessione finita (90 giorni, password cambiata altrove) chiede di accedere di
   nuovo senza toccare nulla.
+- **Password dimenticata**: «Forgot password?», nel Profilo e nel benvenuto, chiede al server un'email con un link; c'è solo
+  dove le capacità dicono `password_reset`. Il link apre `/reset` (`ui/cloud/ResetScreen.svelte`): il segreto si legge dal
+  fragment, sparisce subito dall'indirizzo e resta solo nella pagina. È la sola pagina che si vede prima del benvenuto,
+  perché il link si può aprire in un browser che non ha mai visto Pallino. La usa anche l'app Android. Prove:
+  `tests/reset.spec.ts`.
 - **Sync**: spazi, progetti (con la loro icona, dove il server la tiene), note (template compresi; una lista o un bookmark
   del telefono arriva come nota) e
   task, con le eliminazioni, nell'ordine e nei limiti che il server annuncia (`/v1/capabilities`). Il testo di una nota
@@ -1120,9 +1125,9 @@ con `WEB_DIR` (branch `ccr-70a9ec08-i5pknj` di pallino-cloud), anche per le imma
   silenzio vale come connessione persa.
 - **Stessa origine**: la CSP resta `connect-src 'self'` (più Google AI Studio e Mistral, per Tidy: «Tidy»); il server è l'origine della pagina, che pallino-cloud serve con
   `WEB_DIR`. Nessun CORS, nessun cookie.
-- **Sulla macchina della release**: la build arriva nell'immagine `ghcr.io/gabrielegroppo/pallino-web:sha-<commit>`,
-  pubblicata dalla CI da `dev` (README, «Immagine»). Lo stack della release di pallino-cloud la mette in un volume
-  prima dell'API e la serve da lì; la versione è quella che il suo `deploy/compose.yaml` nomina.
+- **Sulla macchina della release**: la build arriva nell'immagine `ghcr.io/gabrielegroppo/pallino/web:X.Y.Z`,
+  pubblicata dalla CI con la release del server, che ha la stessa versione (README, «Immagine»). Lo stack della release
+  (`cloud/deploy/compose.yaml`) la mette in un volume prima dell'API e la serve da lì.
 
 ### Prove
 

@@ -1,0 +1,51 @@
+info:
+  name: Login
+  type: http
+  seq: 4
+http:
+  method: POST
+  url: '{{base_url}}/v1/auth/login'
+  headers:
+  - name: Content-Type
+    value: application/json
+  body:
+    type: json
+    data: |-
+      {
+        "email": "{{email}}",
+        "password": "{{password}}"
+      }
+runtime:
+  scripts:
+  - type: before-request
+    code: |-
+      bru.deleteVar("access_token");
+  - type: after-response
+    code: |-
+      if (res.getStatus() === 200) {
+        bru.setVar("access_token", res.getBody().access_token);
+        if (!bru.getVar("user_id")) {
+          bru.setVar("user_id", res.getBody().user.id);
+        }
+      }
+  - type: tests
+    code: |-
+      test("HTTP 200", function () {
+        expect(res.getStatus()).to.equal(200);
+      });
+      test("Sessione Bearer valida", function () {
+        const body = res.getBody();
+        expect(body.token_type).to.equal("Bearer");
+        expect(body.access_token).to.match(/^[A-Za-z0-9_-]{43}$/);
+        expect(Date.parse(body.expires_at)).to.be.above(Date.now());
+        expect(body.user.id).to.equal(bru.getVar("user_id"));
+        expect(body.user).not.to.have.property("password_hash");
+      });
+settings:
+  encodeUrl: true
+  timeout: 15000
+  followRedirects: false
+  maxRedirects: 0
+  forwardAuthorizationHeader: false
+docs: |-
+  Eseguire dopo Register oppure configurare email e password di un account di test nell’ambiente Local. Il token viene conservato solo come variabile runtime e riutilizzato nelle richieste Bearer.

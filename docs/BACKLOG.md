@@ -9,7 +9,7 @@ Ordered by coupling (what points to what goes after it), how much it matters and
 profile, a session that renews itself, spaces synced (the latest change wins, deletions as tombstones, live updates),
 deleting the cloud account apart from this phone's, a periodic check every 30 minutes that asks before downloading,
 and, released in 0.15.0, shared spaces, notes with their versions, tasks, the pictures of notes and API keys.
-Backend side: `docs/BACKLOG.md` of pallino-cloud. The plan for what the backend added on 14–16 November (protocol 2,
+Backend side: `cloud/docs/BACKLOG.md`. The plan for what the backend added on 14–16 November (protocol 2,
 shared spaces, notes with versions, tasks, images), phase by phase: `docs/CLOUD-PLAN.md`. It replaces the order of
 points 2, 3 and 8 below (sharing comes before notes) and the conflict copy of point 2 (the server keeps versions).
 
@@ -27,15 +27,18 @@ points 2, 3 and 8 below (sharing comes before notes) and the conflict copy of po
 5. **Places**: nothing to do, the known locations are gone (21 December 2026).
 6. **A server to use from real phones**: the release build proposes `https://cloud.pallino.me`, where the backend's
    releases run; the app hides what the server lacks. Left on the backend: the rate limit behind the proxy (one limit
-   for everyone), then email.
-7. **Email in the app**, after the backend's: verify the address, change it, reset a forgotten password.
+   for everyone).
+7. **Email in the app**: a forgotten password is reset with a link by email (*Forgot password?*, the page is Pallino
+   Web's `/reset`). Left, after the backend's: verify the address, change it.
 8. **Shared spaces: done** (17 November): invitations by QR code or link, members, leaving and removing. Left, after
    the backend's: approval by the owner, members without an account, a read-only role, handing a space to another
-   owner (`docs/proposals/shared-spaces.md` in pallino-cloud).
+   owner (`cloud/docs/proposals/shared-spaces.md`).
 9. **API keys: done in the app** (18 November): made in Profile, granted space by space, shown once, revoked. Left:
    the MCP server that offers them as tools, on the backend (its point 9, with what a key may read: versions,
    pictures).
-10. Later: sign in with the username (the API has it), several accounts or servers on one phone, passkeys.
+10. **Passkeys**, after the backend's (its point 11): the next step for signing in, beside the password, which stays.
+    Signing in with Google was considered and turned down (26 December 2026).
+11. Later: sign in with the username (the API has it), several accounts or servers on one phone.
 
 Preferences and the trash stay on each phone.
 
@@ -99,7 +102,7 @@ ideas still to decide. All of them are for the web too.
    - *Sign:* `&` stays, with no migration and no conflict. `*` is Markdown's (italic, bold, lists) in notes. No
      setting for it: the parser, the guide and the exports would have to follow it, on the phone and on the web.
    - *Data (expand, migrate, contract):* `project_id` stays the first project; the others go in `data`, which the
-     server keeps without reading and earlier apps send back untouched (`DATA.md` in pallino-cloud). To write down there:
+     server keeps without reading and earlier apps send back untouched (`cloud/docs/DATA.md`). To write down there:
      ids of deleted projects, or of another space, count as absent, and what an earlier app's change of `project_id`
      does to the others. The API keys see the first one only, until the server knows the rest.
    - *Existing tags are never deleted:* in notes they stay written in the text; a task's become projects of its space,
@@ -139,7 +142,7 @@ ideas still to decide. All of them are for the web too.
   project goes to the archive with all its tasks, and a task of a project can go there earlier, on its own. The archive
   lists *No project* first, then the projects, with a symbol for those archived whole; a task archived on its own is
   under its project. A project archived whole comes back only when its space has fewer than 10 active. Only notes have an
-  archive today, so this needs a field on tasks and projects (a Room migration), the sync and pallino-cloud, and a decision
+  archive today, so this needs a field on tasks and projects (a Room migration), the sync and the server, and a decision
   on what Search and Focus do with them. It goes with *Completed tasks that don't pile up*. (Requested 2026-11-04.)
 
 - **Projects that end and come back, and who sees them** (ideas). What is still good of the projects plan of 2026-12-16,

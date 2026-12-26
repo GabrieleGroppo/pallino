@@ -1,4 +1,4 @@
-# Versions in one place (Sonar S6624). app/build.gradle.kts and build.gradle.kts use them as libs.* and libs.plugins.*
+# Versions in one place (Sonar S6624). android/app/build.gradle.kts and build.gradle.kts use them as libs.* and libs.plugins.*
 [versions]
 agp = "9.5.3"
 kotlin = "2.4.21"

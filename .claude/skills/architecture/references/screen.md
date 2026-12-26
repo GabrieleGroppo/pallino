@@ -7,7 +7,7 @@ examples below are only an example.
 
 `ui/<domain>/<Screen>ViewModel.kt`: `<Screen>UiState`, `<Screen>Action`, the ViewModel and its factory.
 `ui/<domain>/<Screen>Screen.kt`: `<Screen>Route`, `<Screen>Screen` and its private composables.
-Tests: `app/src/test/java/me/pallino/ui/<domain>/<Screen>ViewModelTest.kt` and `<Screen>ScreenTest.kt`.
+Tests: `android/app/src/test/java/me/pallino/ui/<domain>/<Screen>ViewModelTest.kt` and `<Screen>ScreenTest.kt`.
 
 ## State and actions
 

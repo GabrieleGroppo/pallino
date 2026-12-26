@@ -2,7 +2,7 @@ import { personKey } from '$lib/data/spaces/Space';
 import { ME } from '$lib/data/tasks/Task';
 
 /*
- * Who a task is for in one space, as the account has it and as this browser does (pallino-cloud's DATA.md, «who»; the
+ * Who a task is for in one space, as the account has it and as this browser does (cloud/docs/DATA.md, «who»; the
  * app's SpaceWho). On the account `who` is empty, the membership of a member of the space, or the name of a person
  * without an account; "me" never travels. Here it is "me", a person's name, or empty.
  */

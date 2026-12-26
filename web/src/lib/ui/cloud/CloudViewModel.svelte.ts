@@ -87,6 +87,15 @@ export class CloudViewModel {
 		return this.ask(() => this.app.cloud.changePassword(current, next));
 	}
 
+	/** Asks for the link to a new password for [login]: the account there, if any, gets it by email. */
+	async forgotPassword(login: string): Promise<boolean> {
+		if (login.trim() === '') {
+			this.uiState = { ...this.uiState, error: 'Write your username or email first.' };
+			return false;
+		}
+		return (await this.ask(() => this.app.cloud.forgotPassword(login))).ok;
+	}
+
 	syncNow() {
 		return this.app.cloud.syncNow();
 	}

@@ -1,0 +1,114 @@
+name: CI
+
+# Every push to a branch comes through here, once: a secret scan, then only the parts of the repository that changed
+# (scripts/changed.sh says which, and compared with what). A change in docs/ runs nothing else.
+#
+#   android.yml        the APK, with its tests and lint where a version is made; its releases and dev builds
+#   web.yml            Pallino Web: the shared core, the checks, two browsers, its image; and, when it or the server
+#                      changed, the web app served by this server and synced with it
+#   cloud.yml          the server: checks, tests on PostgreSQL, its Compose stacks
+#   cloud-release.yml  on main, a new version of the server: its image, the web's, the GitHub Release
+#   site.yml           pallino.me, from main
+#
+# main only receives release and hotfix merges (scripts/release.sh, .claude/skills/gitflow and semver). There, and on
+# release/* and hotfix/*, each part is compared with its own last version: one that isn't released again isn't built
+# again. scripts/release.sh finish waits for this run on the branch, publish follows it on main.
+on:
+  push:
+    branches: ["**"] # not tags: a version's tag arrives with its main, which is built anyway
+  pull_request: # from forks only: a branch of this repository has its push already
+  workflow_dispatch: # everything
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  # a newer push replaces a run still going, except where a run publishes
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' && github.ref != 'refs/heads/dev' }}
+
+jobs:
+  changes:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read # the last green run of the branch
+      pull-requests: read # the secret scan of a pull request lists its commits
+    outputs:
+      android: ${{ steps.changed.outputs.android }}
+      web: ${{ steps.changed.outputs.web }}
+      cloud: ${{ steps.changed.outputs.cloud }}
+      site: ${{ steps.changed.outputs.site }}
+      android_new: ${{ steps.changed.outputs.android_new }}
+      cloud_new: ${{ steps.changed.outputs.cloud_new }}
+      build: ${{ steps.build.outputs.build }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      # Shift left: a key or password in a commit stops everything before anything is published.
+      - name: Secret scan
+        uses: gitleaks/gitleaks-action@v3
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_CONFIG: .github/gitleaks.toml
+          GITLEAKS_ENABLE_UPLOAD_ARTIFACT: false
+      - name: What changed
+        id: changed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          scripts/changed.sh | tee -a "$GITHUB_OUTPUT"
+          echo "::notice::$(tail -n 6 "$GITHUB_OUTPUT" | tr '\n' ' ')"
+      # This workflow counts its runs from 1. The app's builds were at 379 and the server's at 141 when it took their
+      # place (December 2026): from 1001 on, a later build still has the higher number.
+      - name: Build number
+        id: build
+        run: echo "build=$((1000 + GITHUB_RUN_NUMBER))" >> "$GITHUB_OUTPUT"
+
+  android:
+    needs: changes
+    if: needs.changes.outputs.android == 'true'
+    permissions:
+      contents: write # the GitHub Releases and the dev builds
+    uses: ./.github/workflows/android.yml
+    with:
+      build: ${{ needs.changes.outputs.build }}
+      new-version: ${{ needs.changes.outputs.android_new == 'true' }}
+    secrets: inherit
+
+  web:
+    needs: changes
+    if: needs.changes.outputs.web == 'true' || needs.changes.outputs.cloud == 'true' # a new server is tried with it
+    uses: ./.github/workflows/web.yml
+    with:
+      full: ${{ needs.changes.outputs.web == 'true' }}
+
+  cloud:
+    needs: changes
+    if: needs.changes.outputs.cloud == 'true'
+    uses: ./.github/workflows/cloud.yml
+    with:
+      build: ${{ needs.changes.outputs.build }}
+
+  # The server and the web it serves are published together, once both, and the two of them together, have passed.
+  cloud-release:
+    needs: [changes, web, cloud]
+    if: github.ref == 'refs/heads/main' && needs.changes.outputs.cloud_new == 'true'
+    permissions:
+      contents: write # the GitHub Release
+      packages: write # the images
+    uses: ./.github/workflows/cloud-release.yml
+    with:
+      build: ${{ needs.changes.outputs.build }}
+
+  site:
+    needs: changes
+    if: github.ref == 'refs/heads/main' && needs.changes.outputs.site == 'true'
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    uses: ./.github/workflows/site.yml
