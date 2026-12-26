@@ -1,0 +1,9 @@
+# doco-cd (cloud/docs/DEPLOY.md) reads this file from each new commit of main, that is from each release, and deploys
+# cloud/deploy/compose.yaml: `migrate` first, then the new API. A deploy whose images CI hasn't published yet fails, and
+# doco-cd tries it again at its next look at main. A release of the app alone changes nothing here, and is skipped.
+# It stays in the root because doco-cd looks for it there.
+name: pallino-cloud-release # the project whose volumes hold the pictures: never rename it
+working_dir: cloud/deploy
+env_files:
+  - /etc/pallino/pallino.env # in doco-cd's container, mounted from the host: it never goes in git
+timeout: 10m # migrations included

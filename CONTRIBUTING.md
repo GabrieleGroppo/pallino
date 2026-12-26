@@ -13,14 +13,18 @@ are welcome. Issues and pull requests can be in English or Italian.
 
 ## Building
 
-You need JDK 25 and the Android SDK. The `foss` flavor uses no Google services and needs no configuration:
+Each folder builds by itself, so you only need the tools of the one you change:
 
-```bash
-./gradlew assembleFossDebug
-scripts/check.sh   # tests and lint, which must pass before every pull request
-```
+| Folder | What it is | You need | Before a pull request |
+|---|---|---|---|
+| `android/` | the Android app | JDK 25, Android SDK | `scripts/check.sh` |
+| `core/` | the Kotlin rules both apps share | JDK 25, Node.js 22 | the checks of `android/` and of `web/` |
+| `web/` | Pallino Web | Node.js 22, JDK 25 | in `web/`: `npm run check`, `npm test`, `npm run build`, `npm run check:size` |
+| `cloud/` | the server | Go 1.27, Docker | in `cloud/`: `gofmt -l .`, `go vet ./...`, `go test -race ./...` on a PostgreSQL ([TESTS.md](cloud/docs/TESTS.md)) |
+| `site/` | [pallino.me](https://pallino.me) | a browser | the same change in English and Italian |
 
-Everything else (flavors, signing, emulators, CI) is in [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) (in Italian).
+The app's `foss` flavor uses no Google services and needs no configuration: `./gradlew assembleFossDebug`. Everything
+else (flavors, signing, emulators, CI) is in [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) (in Italian).
 
 ## A pull request
 
@@ -29,13 +33,14 @@ The project follows **GitFlow**: `main` holds released versions only, and work g
 1. Fork the repository and create a `feature/<what-it-does>` branch from `dev`, in kebab-case
    (e.g. `feature/note-history`).
 2. One change per pull request, small when possible. For big changes, open an issue first to discuss it.
-3. Follow the architecture described in [docs/MVVM.md](docs/MVVM.md) and in the
+3. In the app, follow the architecture described in [docs/MVVM.md](docs/MVVM.md) and in the
    [`architecture`](.claude/skills/architecture/SKILL.md) skill: code organised by layer, then by domain
-   (`ui/notes`, `logic/notes`, `data/notes`), with persistence behind repository interfaces.
+   (`ui/notes`, `logic/notes`, `data/notes`), with persistence behind repository interfaces. In the server, the rules are
+   in [cloud/docs/IMPLEMENTING.md](cloud/docs/IMPLEMENTING.md).
 4. Add or update tests for the logic you change.
-5. If users will notice the change, add a line to [CHANGELOG.md](CHANGELOG.md) under `[Unreleased]`, in the right
-   section (Added, Changed, Fixed, ...). Tests, docs and refactors get no line.
-6. Changes to the database, the `.pallino` and backup formats, the sync protocol or the Add syntax must stay
+5. If users will notice the change, add a line under `[Unreleased]`, in the right section (Added, Changed, Fixed, ...), to the
+   changelog of the part you changed: [android](android/CHANGELOG.md), [cloud](cloud/CHANGELOG.md) or [web](web/CHANGELOG.md). Tests, docs and refactors get no line.
+6. Changes to a database, the `.pallino` and backup formats, the API, the sync protocol or the Add syntax must stay
    compatible with existing data: see the [`semver`](.claude/skills/semver/SKILL.md) skill.
 7. Open the pull request against `dev`, and explain what changes and how you tested it (with a screenshot if it
    touches the UI).

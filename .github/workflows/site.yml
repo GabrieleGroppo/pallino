@@ -1,0 +1,57 @@
+name: Site
+
+# pallino.me (site/): static files, published on GitHub Pages as they are. Called by ci.yml on main when they change,
+# and by hand. It needs Pages turned on in the repository's settings, with
+# "GitHub Actions" as its source; until then it says so and publishes nothing.
+on:
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      pages: ${{ steps.pages.outputs.on }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Is Pages on?
+        id: pages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          on=$(gh api "repos/$GITHUB_REPOSITORY" --jq .has_pages)
+          echo "on=$on" >> "$GITHUB_OUTPUT"
+          if [ "$on" != true ]; then
+            echo "::notice::The site isn't published: turn Pages on (Settings, Pages, Source: GitHub Actions), then run this workflow by hand"
+          fi
+      - if: steps.pages.outputs.on == 'true'
+        uses: actions/configure-pages@v5
+      - if: steps.pages.outputs.on == 'true'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  # A job of its own: right after the upload, in the same job, the artifact is not listed yet and the deploy fails.
+  deploy:
+    needs: build
+    if: needs.build.outputs.pages == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

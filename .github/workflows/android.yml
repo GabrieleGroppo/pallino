@@ -1,16 +1,14 @@
-name: Build APK
+name: Android
 
-# Every push to a branch: a secret scan of the whole repository and, when the app can have changed, the APK, as an
-# artifact of the run. What touches only web/ builds no APK and publishes nothing here (web.yml has its checks and its
-# image); main, release/* and hotfix/* always build theirs. The unit tests and lint run only where a
-# version is made, on main, release/* and hotfix/* (scripts/release.sh finish waits for them on the branch before it
-# merges into main); dev and the feature branches are checked on the computer with scripts/check.sh before they merge.
-# They are the quality gate: if one fails, nothing is published. Branches and versions follow .claude/skills/gitflow
-# and semver.
-# main only receives release and hotfix merges (scripts/release.sh). Each push there is a GitHub Release "vX.Y.Z"
-# with the APK and that version's CHANGELOG.md section, so the newest one is always at /releases/latest. It stops if
-# versionName isn't X.Y.Z or that tag is already on another commit (a release without a new version). Only the last 5
-# releases are kept, but their v* tags stay. dev gets a prerelease "dev build N". The repo and its releases are public.
+# Pallino for Android, called by ci.yml when something the app is made of changed: the APK, as an artifact of the run.
+# The unit tests and lint run only where a version is made, on main, release/* and hotfix/* (scripts/release.sh finish
+# waits for them on the branch before it merges into main); dev and the feature branches are checked on the computer
+# with scripts/check.sh before they merge. They are the quality gate: if one fails, nothing is published.
+#
+# On main a new version (new-version) is a GitHub Release "vX.Y.Z" with the APK and that version's section of
+# android/CHANGELOG.md, so the app's newest one is always at /releases/latest: the server's releases, cloud-vX.Y.Z, are
+# never "latest". It stops if versionName isn't X.Y.Z. Only the app's last 5 releases are kept, but their v* tags stay.
+# dev gets a prerelease "dev build N". The repo and its releases are public.
 # Every APK is signed with the release key (secrets PALLINO_KEYSTORE_BASE64, PALLINO_KEYSTORE_PASSWORD,
 # PALLINO_KEY_ALIAS), so each one installs over the one before.
 # The same APKs also go to Firebase App Distribution, for testers who get updates by email, with the same notes: a
@@ -18,59 +16,26 @@ name: Build APK
 # PALLINO_DISTRIBUTION_GROUP_DEV (aliases from the console; secrets PALLINO_DISTRIBUTION_APP_ID and
 # PALLINO_DISTRIBUTION_SA_JSON). Without the secrets, or the group for that branch, the step is skipped.
 on:
-  push:
-    branches: ["**"] # not tags: a version's tag arrives with its main, which is built anyway
-  workflow_dispatch:
-
-permissions:
-  contents: write # to publish releases
-
-concurrency:
-  group: build-${{ github.ref }}
-  cancel-in-progress: false
+  workflow_call:
+    inputs:
+      build: # the number each APK carries, "+build.N"
+        type: string
+        required: true
+      new-version: # versionName isn't out yet: on main, publish it
+        type: boolean
+        required: true
 
 jobs:
-  scan:
-    runs-on: ubuntu-latest
-    outputs:
-      android: ${{ steps.changed.outputs.android }}
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-      # Shift left: a key or password in a commit stops the build before anything is published.
-      - name: Secret scan
-        uses: gitleaks/gitleaks-action@v3
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GITLEAKS_ENABLE_UPLOAD_ARTIFACT: false
-      # Against the last dev build that came out, not the last push: a run replaced by a later one leaves nothing
-      # behind. A branch is compared with where it left dev. In doubt, the APK is built.
-      - name: What changed
-        id: changed
-        run: |
-          case "$GITHUB_EVENT_NAME:$GITHUB_REF_NAME" in
-            workflow_dispatch:* | push:main | push:release/* | push:hotfix/*) base="" ;;
-            push:dev) base=$(git describe --tags --abbrev=0 --match 'dev-build-*' 2>/dev/null || true) ;;
-            *) base=$(git merge-base origin/dev HEAD || true) ;;
-          esac
-          android=true
-          if [ -n "$base" ]; then
-            changed=$(git diff --name-only "$base" HEAD)
-            if [ -n "$changed" ] && ! grep -qvE '^(web/|\.github/workflows/web\.yml$)' <<<"$changed"; then android=false; fi
-          fi
-          echo "android=$android" >> "$GITHUB_OUTPUT"
-          echo "::notice::since ${base:-the start}: APK $android"
-
   build:
-    needs: scan
-    if: needs.scan.outputs.android == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: write # to publish releases
     env:
-      # where Pallino Web's own history joined this one: its commits are not the app's
-      WEB_IMPORT: 441df93c8ba8e895c4bd501cef6657a91a6da09b
-      ON_MAIN: ${{ github.ref == 'refs/heads/main' }}
-      ON_DEV: ${{ github.ref == 'refs/heads/dev' }}
+      BUILD: ${{ inputs.build }}
+      # a push, never a run by hand: that one checks and publishes nothing
+      ON_DEV: ${{ github.event_name == 'push' && github.ref == 'refs/heads/dev' }}
+      RELEASE: ${{ github.ref == 'refs/heads/main' && inputs.new-version }}
       # the whole gate, tests and lint too: where a version is made
       FULL_GATE: ${{ github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/release/') || startsWith(github.ref, 'refs/heads/hotfix/') }}
     steps:
@@ -80,18 +45,11 @@ jobs:
 
       - name: Version
         run: |
-          version=$(sed -n 's/.*versionName = "\([^"]*\)".*/\1/p' app/build.gradle.kts)
+          version=$(sed -n 's/.*versionName = "\([^"]*\)".*/\1/p' android/app/build.gradle.kts)
           echo "VERSION=$version" >> "$GITHUB_ENV"
-          if [ "$ON_MAIN" = "true" ]; then
-            if ! [[ "$version" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
-              echo "::error::main publishes releases: versionName must be X.Y.Z, not $version (scripts/release.sh)"
-              exit 1
-            fi
-            tagged=$(git rev-parse -q --verify "refs/tags/v$version^{commit}" || true)
-            if [ -n "$tagged" ] && [ "$tagged" != "$GITHUB_SHA" ]; then
-              echo "::error::v$version is already ${tagged::7}: a new release needs a new version (scripts/release.sh)"
-              exit 1
-            fi
+          if [ "$RELEASE" = "true" ] && ! [[ "$version" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+            echo "::error::main publishes releases: versionName must be X.Y.Z, not $version (scripts/release.sh)"
+            exit 1
           fi
 
       - uses: actions/setup-java@v6
@@ -114,7 +72,7 @@ jobs:
           if [ -n "$KEYSTORE_BASE64" ]; then
             echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
             echo "PALLINO_KEYSTORE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
-          elif [ "$ON_MAIN" = "true" ] || [ "$ON_DEV" = "true" ]; then
+          elif [ "$RELEASE" = "true" ] || [ "$ON_DEV" = "true" ]; then
             echo "::error::No release key (secret PALLINO_KEYSTORE_BASE64): a published APK must be signed with it"
             exit 1
           fi
@@ -144,16 +102,16 @@ jobs:
           skip=""
           [ "$FULL_GATE" = "true" ] || skip="-x lintVitalPlayRelease"
           # --build-cache: what a task made, kept in Gradle's cache above, is taken from there when its inputs are the same
-          ./gradlew --no-daemon --build-cache assemblePlayRelease $skip -PbuildNumber=${{ github.run_number }}
+          ./gradlew --no-daemon --build-cache assemblePlayRelease $skip -PbuildNumber="$BUILD"
 
       - name: Name the APK
         run: |
           if [ "$ON_DEV" = "true" ]; then
-            apk="pallino-$VERSION-dev-build${{ github.run_number }}.apk"
+            apk="pallino-$VERSION-dev-build$BUILD.apk"
           else
-            apk="pallino-$VERSION-build${{ github.run_number }}.apk"
+            apk="pallino-$VERSION-build$BUILD.apk"
           fi
-          cp app/build/outputs/apk/play/release/app-play-release.apk "$apk"
+          cp android/app/build/outputs/apk/play/release/app-play-release.apk "$apk"
           echo "APK=$apk" >> "$GITHUB_ENV"
 
       - uses: actions/upload-artifact@v7
@@ -162,40 +120,40 @@ jobs:
           path: ${{ env.APK }}
 
       - name: Publish the release
-        if: env.ON_MAIN == 'true'
+        if: env.RELEASE == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           tag="v$VERSION"
-          # the version's section of CHANGELOG.md, up to the next heading; the merged commits if it has none
-          changes=$(awk -v h="## [$VERSION]" 'index($0, h) == 1 { on = 1; next } on && /^## / { exit } on' CHANGELOG.md | sed '/./,$!d')
-          [ -n "$changes" ] || changes=$(echo "Changes:"; git log --no-merges --pretty='- %s' HEAD^1..HEAD)
+          # the version's section of android/CHANGELOG.md, up to the next heading; the merged commits if it has none
+          changes=$(awk -v h="## [$VERSION]" 'index($0, h) == 1 { on = 1; next } on && /^## / { exit } on' android/CHANGELOG.md | sed '/./,$!d')
+          [ -n "$changes" ] || changes=$(echo "Changes:"; git log --no-merges --pretty='- %s' HEAD^1..HEAD -- android core)
           {
-            echo "Pallino $VERSION, build ${{ github.run_number }} (${GITHUB_SHA::7})."
+            echo "Pallino $VERSION, build $BUILD (${GITHUB_SHA::7})."
             echo
             echo "Install the APK over the previous version: it keeps your data. pallino-demo.json is the demo, to import from Profile."
             echo
             echo "$changes"
           } > notes.md
           if gh release view "$tag" >/dev/null 2>&1; then
-            gh release upload "$tag" "$APK" demo/pallino-demo.json --clobber # a re-run of the same release
+            gh release upload "$tag" "$APK" android/demo/pallino-demo.json --clobber # a re-run of the same release
           else
-            gh release create "$tag" "$APK" demo/pallino-demo.json \
+            gh release create "$tag" "$APK" android/demo/pallino-demo.json \
               --target "$GITHUB_SHA" \
               --title "Pallino $VERSION" \
               --notes-file notes.md \
               --latest
           fi
 
-      - name: Keep the last 5 releases
-        if: env.ON_MAIN == 'true'
+      - name: Keep the app's last 5 releases
+        if: env.RELEASE == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           # A version's tag stays when its release goes: a version is never deleted. The build-N tags from before
-          # SemVer go with their release.
+          # SemVer go with their release. The server's releases, cloud-v*, all stay.
           gh release list --limit 100 --json tagName,createdAt,isPrerelease \
-            --jq '[.[] | select(.isPrerelease | not)] | sort_by(.createdAt) | reverse | .[5:] | .[].tagName' |
+            --jq '[.[] | select((.isPrerelease | not) and (.tagName | test("^(v|build-)[0-9]")))] | sort_by(.createdAt) | reverse | .[5:] | .[].tagName' |
             while read -r tag; do
               case "$tag" in
                 build-*) gh release delete "$tag" --cleanup-tag --yes ;;
@@ -208,18 +166,19 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          parts=(android app core) # app/ is where the app was until December 2026
           previous=$(git describe --tags --abbrev=0 --match 'dev-build-*' HEAD^ 2>/dev/null || true)
           {
-            echo "Pallino $VERSION, experimental dev build ${{ github.run_number }} (${GITHUB_SHA::7})."
+            echo "Pallino $VERSION, experimental dev build $BUILD (${GITHUB_SHA::7})."
             echo
             echo "Install the signed APK over the previous build to keep your data. pallino-demo.json is the optional demo."
             echo
             echo "Changes:"
-            if [ -n "$previous" ]; then git log --no-merges --pretty='- %s' "$previous..HEAD" "^$WEB_IMPORT" -- . ':(exclude)web'; else git log --no-merges --pretty='- %s' -n 20; fi
+            if [ -n "$previous" ]; then git log --no-merges --pretty='- %s' "$previous..HEAD" -- "${parts[@]}"; else git log --no-merges --pretty='- %s' -n 20 -- "${parts[@]}"; fi
           } > notes.md
-          gh release create "dev-build-${{ github.run_number }}" "$APK" demo/pallino-demo.json \
+          gh release create "dev-build-$BUILD" "$APK" android/demo/pallino-demo.json \
             --target "$GITHUB_SHA" \
-            --title "Pallino $VERSION · dev build ${{ github.run_number }}" \
+            --title "Pallino $VERSION · dev build $BUILD" \
             --notes-file notes.md \
             --prerelease --latest=false
 
@@ -234,7 +193,7 @@ jobs:
 
       # Last, so a failure here leaves the GitHub releases already published and tidied; the run still goes red.
       - name: Firebase App Distribution
-        if: env.ON_MAIN == 'true' || env.ON_DEV == 'true'
+        if: env.RELEASE == 'true' || env.ON_DEV == 'true'
         env:
           APP_ID: ${{ secrets.PALLINO_DISTRIBUTION_APP_ID }}
           SA_JSON: ${{ secrets.PALLINO_DISTRIBUTION_SA_JSON }}
@@ -245,7 +204,7 @@ jobs:
             echo "::notice::Not sent to Firebase App Distribution: secrets PALLINO_DISTRIBUTION_APP_ID and PALLINO_DISTRIBUTION_SA_JSON aren't set"
             exit 0
           fi
-          if [ "$ON_MAIN" = "true" ]; then group=$RELEASE_GROUP; variable=PALLINO_DISTRIBUTION_GROUP_RELEASE
+          if [ "$RELEASE" = "true" ]; then group=$RELEASE_GROUP; variable=PALLINO_DISTRIBUTION_GROUP_RELEASE
           else group=$DEV_GROUP; variable=PALLINO_DISTRIBUTION_GROUP_DEV; fi
           if [ -z "$group" ]; then
             echo "::notice::Not sent to Firebase App Distribution: the variable $variable (a group's alias) isn't set"
