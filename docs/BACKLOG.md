@@ -36,7 +36,9 @@ points 2, 3 and 8 below (sharing comes before notes) and the conflict copy of po
 9. **API keys: done in the app** (18 November): made in Profile, granted space by space, shown once, revoked. Left:
    the MCP server that offers them as tools, on the backend (its point 9, with what a key may read: versions,
    pictures).
-10. Later: sign in with the username (the API has it), several accounts or servers on one phone, passkeys.
+10. **Passkeys**, after the backend's (its point 11): the next step for signing in, beside the password, which stays.
+    Signing in with Google was considered and turned down (26 December 2026).
+11. Later: sign in with the username (the API has it), several accounts or servers on one phone.
 
 Preferences and the trash stay on each phone.
 
