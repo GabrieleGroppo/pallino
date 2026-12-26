@@ -12,4 +12,8 @@ regexes = [
   '''^6f0c9a8e-1b2c-4d3e-8f4a-5b6c7d8e9f00$''',
   # the placeholder in cloud/README.md's curl examples
   '''^INSERIRE_TOKEN$''',
+  # a shell variable, not its value: curl -u "$TOKEN:" in scripts/sonar.sh
+  '''^"\$TOKEN:"$''',
+  # the made-up secret of a reset link in web/tests/reset.spec.ts
+  '''^q0xw3T5yZr8AqL1mN7bVcD2eFgH4iJkP6sUoWtXv9-_$''',
 ]
