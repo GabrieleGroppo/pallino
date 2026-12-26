@@ -33,13 +33,15 @@ import kotlinx.coroutines.launch
 
 /**
  * Signing in to Pallino Cloud, or making an account (with the name in Profile, which can be changed here). The
- * server's answer stays in the sheet when something is wrong.
+ * server's answer stays in the sheet when something is wrong. Who forgot the password asks for a link by email here, and
+ * chooses the new one on the page it opens.
  */
 @Composable
 fun CloudSignInDialog(
     server: String, email: String, firstName: String, lastName: String,
     onSignIn: suspend (String, String, String) -> String?,
     onRegister: suspend (String, String, String, String, String) -> String?,
+    onForgotPassword: suspend (String, String) -> String?,
     onDone: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
@@ -50,16 +52,29 @@ fun CloudSignInDialog(
     var first by remember { mutableStateOf(firstName) }
     var last by remember { mutableStateOf(lastName) }
     var error by remember { mutableStateOf<String?>(null) }
+    var linkAsked by remember { mutableStateOf(false) }
     var working by remember { mutableStateOf(false) }
     val ready = !working && address.isNotBlank() && mail.isNotBlank() && password.isNotEmpty() &&
         (!registering || (first.isNotBlank() && last.isNotBlank()))
     fun submit() {
         working = true
         error = null
+        linkAsked = false
         scope.launch {
             val failed = if (registering) onRegister(address, mail, first, last, password) else onSignIn(address, mail, password)
             working = false
             if (failed == null) onDone() else error = failed
+        }
+    }
+    fun forgotPassword() {
+        linkAsked = false
+        if (mail.isBlank()) { error = "Write your email first"; return }
+        working = true
+        error = null
+        scope.launch {
+            error = onForgotPassword(address, mail)
+            linkAsked = error == null
+            working = false
         }
     }
     AlertDialog(
@@ -92,14 +107,12 @@ fun CloudSignInDialog(
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri), modifier = Modifier.fillMaxWidth(),
                 )
                 error?.let { Text(it, color = Ink.Danger, fontSize = 14.sp) }
-                Text(
-                    if (registering) "I have an account" else "Make an account",
-                    color = Ink.Accent, fontSize = 14.sp, fontWeight = FontWeight.Medium,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .clickable(role = Role.Button) { registering = !registering; error = null }
-                        .padding(vertical = 8.dp),
+                if (linkAsked && !registering) Text(
+                    "If there is an account with this email, a link to choose a new password is on its way. It works for an hour.",
+                    fontSize = 14.sp,
                 )
+                if (!registering) DialogLink("Forgot password?", enabled = !working && address.isNotBlank(), onClick = ::forgotPassword)
+                DialogLink(if (registering) "I have an account" else "Make an account") { registering = !registering; error = null }
             }
         },
         confirmButton = {
@@ -108,3 +121,13 @@ fun CloudSignInDialog(
         dismissButton = { TextButton(onClick = onDone, enabled = !working) { Text("Cancel") } },
     )
 }
+
+/** What else can be done from the sheet, as a line of text. */
+@Composable
+private fun DialogLink(text: String, enabled: Boolean = true, onClick: () -> Unit) = Text(
+    text, color = Ink.Accent, fontSize = 14.sp, fontWeight = FontWeight.Medium,
+    modifier = Modifier
+        .clip(RoundedCornerShape(8.dp))
+        .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+        .padding(vertical = 8.dp),
+)

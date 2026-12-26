@@ -57,7 +57,8 @@ fun WelcomeRoute(factory: ViewModelProvider.Factory, toaster: Toaster) = EntrySc
     )
     if (signingIn && !state.isLoading) CloudSignInDialog(
         server = state.defaultServer, email = "", firstName = first, lastName = last,
-        onSignIn = viewModel::signIn, onRegister = viewModel::register, onDone = { signingIn = false },
+        onSignIn = viewModel::signIn, onRegister = viewModel::register, onForgotPassword = viewModel::forgotPassword,
+        onDone = { signingIn = false },
     )
 }
 

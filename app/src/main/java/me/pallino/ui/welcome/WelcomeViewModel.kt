@@ -102,6 +102,10 @@ class WelcomeViewModel(
         }
     }.await()
 
+    /** Asks for a link to a new password for [email]. Returns what went wrong, or null once it was asked. */
+    suspend fun forgotPassword(server: String, email: String): String? =
+        (account.forgotPassword(server, email) as? CloudResult.Failed)?.error?.text()
+
     companion object {
         fun factory(container: AppContainer, defaultServer: String) = viewModelFactory {
             initializer {

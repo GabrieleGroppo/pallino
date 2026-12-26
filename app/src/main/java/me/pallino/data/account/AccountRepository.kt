@@ -12,6 +12,12 @@ interface AccountRepository {
     /** Makes a new account on [server], then signs in with it. */
     suspend fun register(server: String, email: String, firstName: String, lastName: String, password: String): CloudResult<CloudProfile>
 
+    /**
+     * Asks [server] to email the account at [email] a link to choose a new password, on a page of the server. Ok says
+     * that it was asked, not that there is such an account: the server doesn't tell.
+     */
+    suspend fun forgotPassword(server: String, email: String): CloudResult<Unit>
+
     /** Ends the session, on the server too when it can be reached, and forgets it on the phone. */
     suspend fun signOut()
 

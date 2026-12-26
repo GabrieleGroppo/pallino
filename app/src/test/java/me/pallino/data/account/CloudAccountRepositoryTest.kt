@@ -43,6 +43,8 @@ class CloudAccountRepositoryTest {
         var down = false
         var loseNextAnswer = false
         var deleted = false
+        /** Whether it can send emails; null: a server from before it could. */
+        var sendsEmails: Boolean? = true
         /** How long a refresh takes, to make two calls meet. */
         var refreshDelayMs = 0L
         val access = mutableMapOf<String, Instant>()
@@ -93,6 +95,11 @@ class CloudAccountRepositoryTest {
                 path == "/v1/auth/login" ->
                     if (body!!.getString("password") != "a passphrase long enough") error(401, "invalid_credentials", "invalid email or password")
                     else HttpResponse(200, tokens().put("user", user()).toString())
+                path == "/v1/auth/password/forgot" -> when (sendsEmails) {
+                    true -> HttpResponse(202, "")
+                    false -> error(503, "disabled", "disabled")
+                    null -> HttpResponse(404, "404 page not found\n") // as Go answers a route it doesn't have
+                }
                 path == "/v1/auth/refresh" -> {
                     Thread.sleep(refreshDelayMs)
                     val r = body!!.getString("refresh_token")
@@ -314,6 +321,24 @@ class CloudAccountRepositoryTest {
         assertTrue(server.deleted)
         assertEquals(CloudAccount.SignedOut, account.observeAccount().first())
         assertNull(vault.saved)
+    }
+
+    @Test fun aLinkToANewPasswordIsAskedWithoutASession() = runBlocking {
+        val server = Server(clock)
+        val account = repository(server)
+        assertEquals(CloudResult.Ok(Unit), account.forgotPassword("$address/ ", " ada@example.com "))
+        val asked = server.requests.single()
+        assertEquals("$address/v1/auth/password/forgot", asked.url)
+        assertEquals("""{"email":"ada@example.com"}""", asked.body)
+        assertNull(asked.headers["Authorization"])
+        assertEquals(CloudAccount.SignedOut, account.observeAccount().first())
+        // a server without email, and one from before this
+        for (sends in listOf(false, null)) {
+            server.sendsEmails = sends
+            assertEquals(CloudResult.Failed(CloudError.Rejected("This server can't send emails: ask whoever runs it")), account.forgotPassword(address, "ada@example.com"))
+        }
+        server.down = true
+        assertEquals(CloudResult.Failed(CloudError.Unreachable), account.forgotPassword(address, "ada@example.com"))
     }
 
     @Test fun registeringSignsInAndMistakesComeBackAsTheyAre() = runBlocking {

@@ -89,6 +89,18 @@ class WelcomeViewModelTest {
         assertTrue(settings.settings.value.hasUser)
     }
 
+    @Test fun aForgottenPasswordAsksForALinkAndKeepsWelcomeOpen() = runTest {
+        val settings = FakeSettingsRepository()
+        val account = FakeAccountRepository(CloudProfile("ada@example.com", "Ada", "Lovelace"))
+        val model = model(account, settings)
+        account.failNext = CloudError.Unreachable
+        assertEquals("The server can't be reached", model.forgotPassword("https://cloud.example", "ada@example.com"))
+        assertNull(model.forgotPassword("https://cloud.example", "ada@example.com"))
+        assertEquals(listOf("ada@example.com"), account.linksAsked)
+        assertFalse(settings.settings.value.hasUser)
+        assertEquals(CloudAccount.SignedOut, account.account.value)
+    }
+
     @Test fun registrationCompletesWelcomeAndFailureDoesNotSaveALocalProfile() = runTest {
         val settings = FakeSettingsRepository()
         val account = FakeAccountRepository()

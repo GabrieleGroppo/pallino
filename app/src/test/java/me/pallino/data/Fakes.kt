@@ -297,6 +297,13 @@ class FakeAccountRepository(var onServer: CloudProfile? = null, var password: St
         this.password = password
         return signIn(server, email, password)
     }
+    /** The addresses a link to a new password was asked for. */
+    val linksAsked = mutableListOf<String>()
+    override suspend fun forgotPassword(server: String, email: String): CloudResult<Unit> {
+        failure()?.let { return it }
+        linksAsked += email.trim()
+        return CloudResult.Ok(Unit)
+    }
     override suspend fun signOut() { account.value = CloudAccount.SignedOut }
     override suspend fun deleteAccount(password: String): CloudResult<Unit> {
         signedIn()?.let { return it }

@@ -405,7 +405,7 @@ fun ProfileScreen(
             server = (cloud as? CloudAccount.Expired)?.server ?: state.defaultServer,
             email = (cloud as? CloudAccount.Expired)?.email.orEmpty(),
             firstName = state.settings.firstName, lastName = state.settings.lastName,
-            onSignIn = viewModel::signIn, onRegister = viewModel::register,
+            onSignIn = viewModel::signIn, onRegister = viewModel::register, onForgotPassword = viewModel::forgotPassword,
             onDone = { signingIn = false },
         )
     }

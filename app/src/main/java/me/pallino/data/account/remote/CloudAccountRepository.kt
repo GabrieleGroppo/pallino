@@ -30,6 +30,9 @@ class CloudAccountRepository(private val api: CloudApi, private val session: Mut
         return if (made is CloudResult.Failed) made else signIn(server, email, password)
     }
 
+    override suspend fun forgotPassword(server: String, email: String): CloudResult<Unit> =
+        api.forgotPassword(server.trim().trimEnd('/'), email.trim())
+
     override suspend fun signOut() = lock.withLock {
         // ends the session on the server too when it can be reached; forgotten here either way
         if (session.account.value is CloudAccount.SignedIn) session.authorized { server, token -> api.logout(server, token) }

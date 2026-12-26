@@ -265,6 +265,10 @@ class ProfileViewModel(
         }
     }.await()
 
+    /** Asks for a link to a new password for [email]. Returns what went wrong, or null once it was asked. */
+    suspend fun forgotPassword(server: String, email: String): String? =
+        (account.forgotPassword(server, email) as? CloudResult.Failed)?.error?.text()
+
     /**
      * Deletes the Pallino Cloud account after its [password]; this phone keeps everything. Returns what went wrong, or
      * null.

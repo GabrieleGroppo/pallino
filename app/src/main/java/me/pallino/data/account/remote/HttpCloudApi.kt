@@ -18,6 +18,13 @@ class HttpCloudApi(private val http: CloudHttp) : CloudApi {
             CloudJson.decodeFromString<LoginResponseDto>(body).let { CloudApi.SignedIn(it.toTokens(), it.user.toProfile()) }
         }
 
+    override suspend fun forgotPassword(server: String, email: String): CloudResult<Unit> =
+        http.call(server, "POST", "/v1/auth/password/forgot", body = CloudJson.encodeToString(ForgotPasswordRequestDto(email)),
+            // 503 disabled: a server that sends no email; 404: one from before this
+            errorFor = { status, code ->
+                if (status == 404 || code == "disabled") CloudError.Rejected("This server can't send emails: ask whoever runs it") else null
+            }) { }
+
     override suspend fun refresh(server: String, refreshToken: String): CloudResult<SessionTokens> =
         http.call(server, "POST", "/v1/auth/refresh", body = CloudJson.encodeToString(RefreshRequestDto(refreshToken))) { body ->
             CloudJson.decodeFromString<TokensDto>(body).toTokens()

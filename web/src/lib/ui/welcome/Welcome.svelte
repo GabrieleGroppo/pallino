@@ -17,9 +17,30 @@
 	let login = $state('');
 	let password = $state('');
 
+	// the link of who forgot the password, where the server sends it
+	let canReset = $state(false);
+	let resetAsked = $state('');
+	$effect(() => {
+		if (signingIn) void app.cloud.capabilities().then((c) => (canReset = c?.passwordReset === true));
+	});
+
+	async function forgotPassword() {
+		error = resetAsked = '';
+		if (!login.trim()) {
+			error = 'Write your username or email first.';
+			return;
+		}
+		busy = true;
+		const { RESET_ASKED, errorText } = await import('$lib/data/account/CloudAccount');
+		const r = await app.cloud.forgotPassword(login);
+		busy = false;
+		if (r.ok) resetAsked = RESET_ASKED;
+		else error = errorText(r.error);
+	}
+
 	async function signIn() {
 		busy = true;
-		error = '';
+		error = resetAsked = '';
 		const r = await app.cloud.signIn(login, password);
 		busy = false;
 		if (!r.ok) {
@@ -87,7 +108,8 @@
 			<div class="actions">
 				<button type="submit" class="primary" disabled={busy || !login.trim() || !password}>Sign in to Pallino Cloud</button>
 			</div>
-			<button type="button" class="link" disabled={busy} onclick={() => ((signingIn = false), (error = ''))}>Start without an account</button>
+			{#if canReset}<button type="button" class="link" disabled={busy} onclick={forgotPassword}>Forgot password?</button>{/if}
+			<button type="button" class="link" disabled={busy} onclick={() => ((signingIn = false), (error = resetAsked = ''))}>Start without an account</button>
 		{:else}
 			<p>Tasks and notes on your {phone.current ? 'phone' : 'computer'}. They stay in this browser, and work offline.</p>
 			<div class="names">
@@ -114,6 +136,7 @@
 			}}
 		/>
 		{#if error}<p class="error" role="alert">{error}</p>{/if}
+		{#if resetAsked}<p role="status">{resetAsked}</p>{/if}
 	</form>
 </div>
 
