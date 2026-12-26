@@ -130,7 +130,7 @@ Il job `web` della CI prova Pallino Web contro questo server.
 Con un server SMTP chi ha dimenticato la password la recupera da solo: chiede un link dall'app (o con
 `POST /v1/auth/password/forgot`), lo riceve all'indirizzo dell'account e sceglie la password nuova sulla pagina `/reset`
 dell'app web. Il contratto è in [docs/API.md](docs/API.md#password-dimenticata), la configurazione della macchina della
-release, con Cloudflare o altri, in [docs/DEPLOY.md](docs/DEPLOY.md#email).
+release, con Resend o altri, in [docs/DEPLOY.md](docs/DEPLOY.md#email).
 
 | Variabile | Che cosa è |
 | --- | --- |

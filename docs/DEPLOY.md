@@ -136,12 +136,31 @@ L'API serve Pallino Web dalla propria origine (`WEB_DIR`, README «App web»): o
 
 Il server manda un solo tipo di messaggio, il link di chi ha dimenticato la password (API.md, «Password dimenticata»), da
 un indirizzo a cui non si risponde. Lo consegna via SMTP a un servizio di invio: le variabili `SMTP_…` e `MAIL_FROM` di
-`/etc/pallino/pallino.env`. Senza `SMTP_HOST` non manda nulla, e le app non offrono il recupero.
+`/etc/pallino/pallino.env`. Senza `SMTP_HOST` non manda nulla: il web non offre il recupero, e l'app Android risponde che il
+server non può mandare email.
 
 Mandarlo direttamente dalla macchina, senza un servizio, non conviene: gli indirizzi domestici e di molti hosting hanno
 la porta 25 chiusa o sono in lista nera, e Gmail o Outlook scartano i messaggi.
 
-**Con Cloudflare** ([Email Service](https://developers.cloudflare.com/email-service/)), se il dominio è già lì:
+**Con Resend**, la scelta consigliata: il piano gratuito basta, con 3.000 messaggi al mese e al più 100 al giorno, SMTP
+compreso ([Pricing](https://resend.com/pricing), letta il 26 dicembre 2026).
+
+1. Nel pannello di Resend aggiungi il dominio. Se il suo DNS è su Cloudflare, «Sign in to Cloudflare» inserisce i record da
+   sé: SPF e rimbalzi sul sottodominio `send`, DKIM su `resend._domainkey`
+   ([Cloudflare](https://resend.com/docs/dashboard/domains/cloudflare)). La posta che il dominio ha già non cambia.
+2. Lascia spento il tracciamento dei clic, com'è all'inizio: riscrive i link dei messaggi, e il segreto di chi cambia la
+   password passerebbe da lì ([Tracking](https://resend.com/docs/dashboard/domains/tracking)).
+3. Crea una chiave API. In `/etc/pallino/pallino.env` ([SMTP](https://resend.com/docs/send-with-smtp)):
+
+   ```bash
+   SMTP_HOST=smtp.resend.com
+   SMTP_PORT=465                      # TLS dal primo byte: il server lo sceglie da sé su questa porta
+   SMTP_USERNAME=resend               # proprio questa parola
+   SMTP_PASSWORD=<la chiave API>
+   MAIL_FROM="Pallino <no-reply@example.com>"   # un indirizzo del dominio verificato
+   ```
+
+**Con Cloudflare** ([Email Service](https://developers.cloudflare.com/email-service/)), a pagamento, se il dominio è già lì:
 
 1. Nel pannello attiva *Email Sending* per il dominio. Cloudflare aggiunge da sé i record DNS per SPF, DKIM e rimbalzi, sul
    sottodominio `cf-bounce` ([Domains](https://developers.cloudflare.com/email-service/configuration/domains/)).
@@ -151,7 +170,7 @@ la porta 25 chiusa o sono in lista nera, e Gmail o Outlook scartano i messaggi.
 
    ```bash
    SMTP_HOST=smtp.mx.cloudflare.net
-   SMTP_PORT=465                      # solo TLS dal primo byte: il server lo sceglie da sé su questa porta
+   SMTP_PORT=465                      # la sola porta che offre
    SMTP_USERNAME=api_token            # proprio questa parola
    SMTP_PASSWORD=<il token>
    MAIL_FROM="Pallino <no-reply@example.com>"   # un indirizzo del dominio attivato
@@ -167,12 +186,13 @@ Che cosa sapere prima (documentazione letta il 25 dicembre 2026):
 - Se il dominio non ha un record DMARC, Cloudflare ne aggiunge uno con `p=reject`. Se dallo stesso dominio scrive anche
   altro (la posta personale, una newsletter), controlla prima che abbia SPF o DKIM a posto: altrimenti i suoi messaggi
   verranno rifiutati. Un DMARC che c'è già non viene toccato.
-- Il proxy o il tunnel di Cloudflare davanti al server non c'entra: riguarda le richieste che arrivano, mentre la mail
-  esce dalla macchina verso `smtp.mx.cloudflare.net:465`, che il firewall deve lasciar passare.
 
-**Con un altro servizio** (Mailgun, Resend, Brevo, o la casella del dominio) cambiano solo host, porta e credenziali,
+**Con un altro servizio** (Mailgun, Amazon SES, Brevo, o la casella del dominio) cambiano solo host, porta e credenziali,
 quelle che il suo pannello chiama SMTP. `SMTP_SECURITY` si imposta solo se la porta non dice già tutto: `starttls` è il
 default, `tls` quello di 465 e 2465.
+
+Il proxy o il tunnel di Cloudflare davanti al server non c'entra: riguarda le richieste che arrivano, mentre la mail esce
+dalla macchina verso la porta del servizio, che il firewall deve lasciar passare.
 
 Le variabili nuove valgono dal deploy successivo, quando doco-cd rilegge il file. Per provare: «Forgot password?» nell'app
 con il proprio account. Se non arriva niente, il log dell'API dice a che passo il server SMTP ha rifiutato

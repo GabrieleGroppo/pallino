@@ -54,7 +54,8 @@ confine HTTP. Il lato app è nel `docs/BACKLOG.md` di pallino.
 ## Account
 
 10. **Recupero dell'account.** Con l'email c'è (punto 5). Resta il caso di chi non ha più accesso alla casella.
-11. **Passkey / WebAuthn.**
+11. **Passkey / WebAuthn.** Il prossimo passo sugli accessi (deciso il 26 dicembre 2026), accanto alla password, che resta con
+    il suo recupero. L'accesso con Google è stato valutato e scartato.
     - Registrazione della passkey dopo un'autenticazione recente; accesso con user verification obbligatoria.
     - Challenge persistenti, a scadenza e monouso; credenziali pubbliche, revoca, gestione di più dispositivi.
     - Valutare e approvare la libreria al momento dell'implementazione.
