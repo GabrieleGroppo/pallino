@@ -22,6 +22,8 @@ Tests, docs, refactors and CI get no line.
 
 ## [Unreleased]
 
+## [0.28.0] - 2026-12-26
+
 ### Breaking
 
 - The server's image is `ghcr.io/<owner>/pallino/cloud`, no longer `ghcr.io/<owner>/pallino-cloud`, and its source is the

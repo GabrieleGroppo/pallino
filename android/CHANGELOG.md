@@ -19,6 +19,8 @@ Tests, docs, refactors and CI get no line.
 
 ## [Unreleased]
 
+## [0.33.0] - 2026-12-26
+
 ### Added
 
 - Rambler, the page to speak your tasks: they come as cards while you speak, each with its day, deadline, priority, person, reminders,
