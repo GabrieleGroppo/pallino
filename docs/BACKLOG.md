@@ -27,8 +27,9 @@ points 2, 3 and 8 below (sharing comes before notes) and the conflict copy of po
 5. **Places**: nothing to do, the known locations are gone (21 December 2026).
 6. **A server to use from real phones**: the release build proposes `https://cloud.pallino.me`, where the backend's
    releases run; the app hides what the server lacks. Left on the backend: the rate limit behind the proxy (one limit
-   for everyone), then email.
-7. **Email in the app**, after the backend's: verify the address, change it, reset a forgotten password.
+   for everyone).
+7. **Email in the app**: a forgotten password is reset with a link by email (*Forgot password?*, the page is Pallino
+   Web's `/reset`). Left, after the backend's: verify the address, change it.
 8. **Shared spaces: done** (17 November): invitations by QR code or link, members, leaving and removing. Left, after
    the backend's: approval by the owner, members without an account, a read-only role, handing a space to another
    owner (`docs/proposals/shared-spaces.md` in pallino-cloud).

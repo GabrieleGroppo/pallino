@@ -18,6 +18,9 @@ interface CloudApi {
     /** A new session; [CloudError.WrongCredentials] when the address or the password is wrong. */
     suspend fun login(server: String, email: String, password: String): CloudResult<SignedIn>
 
+    /** Asks for a link to a new password, sent to [email] if it has an account; the answer is the same if it hasn't. */
+    suspend fun forgotPassword(server: String, email: String): CloudResult<Unit>
+
     /**
      * A new pair for [refreshToken], which is spent. Asked again with a spent token, it is a new pair too while the
      * pair made from it hasn't been used; a 401 (spent after that, revoked or past its end) is an ended session.

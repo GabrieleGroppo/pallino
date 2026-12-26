@@ -730,6 +730,9 @@ in primo piano (se cambiano entrambi vince il server). I token sono cifrati con 
 restano fuori dai backup. La sessione si rinnova da sola: l'access token dura 15 minuti, poco prima della fine il
 refresh token li rinnova entrambi (il server li ruota); si rientra solo dopo 90 giorni senza aprire l'app, o se la
 password cambia o si esce da un altro dispositivo. Senza rete la sessione resta.
+*Forgot password?*, nella stessa finestra, chiede al server un'email con un link per scegliere una password nuova: si apre
+nel browser, su Pallino Web, vale un'ora e una volta sola, e poi si rientra su ogni dispositivo. Il server risponde allo
+stesso modo che l'account esista o no; uno che non manda email lo dice.
 Gli **space** sono sincronizzati con l'account: nome, colore e prompt.
 - Al primo accesso quelli del telefono vengono caricati, mai eliminati.
 - Uno space è il suo ID: con lo stesso ID (un backup ripristinato, un telefono cancellato) è lo stesso space, e si

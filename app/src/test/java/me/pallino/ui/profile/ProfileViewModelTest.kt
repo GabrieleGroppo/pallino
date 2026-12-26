@@ -179,6 +179,17 @@ class ProfileViewModelTest {
         assertEquals("Signed out of Pallino Cloud", messages.current.value?.text)
     }
 
+    @Test fun aForgottenPasswordAsksForALinkAndSignsNobodyIn() = runTest {
+        val r = Repositories()
+        val model = model(r)
+        r.account.failNext = CloudError.Unreachable
+        assertEquals("The server can't be reached", model.forgotPassword("http://10.0.2.2:8080", "ada@example.com"))
+        assertNull(model.forgotPassword("http://10.0.2.2:8080", "ada@example.com"))
+        runCurrent()
+        assertEquals(listOf("ada@example.com"), r.account.linksAsked)
+        assertEquals(CloudAccount.SignedOut, model.uiState.value.cloud)
+    }
+
     @Test fun makingAnAccountUsesTheNameGiven() = runTest {
         val r = Repositories().apply { account.onServer = null }
         val model = model(r)

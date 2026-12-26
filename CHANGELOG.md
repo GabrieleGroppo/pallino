@@ -18,6 +18,11 @@ Tests, docs, refactors and CI get no line.
 
 ## [Unreleased]
 
+### Added
+
+- *Forgot password?*, where you sign in to Pallino Cloud, sends you an email with a link to choose a new one. It needs a
+  server that sends emails: one that doesn't says so.
+
 ## [0.32.0] - 2026-12-25
 
 ### Breaking
