@@ -25,4 +25,8 @@ data class AiTask(
     val location: String? = null,
     val reminders: List<Reminder> = emptyList(),
     val recurrence: Recurrence? = null,
+    /** Of what was dictated: the one of [TaskExtractionRequest.spaces] it is for, by its place there; null when nothing says. */
+    val space: Int? = null,
+    /** And its project: one there is, or a new one asked for by name. */
+    val project: String? = null,
 )

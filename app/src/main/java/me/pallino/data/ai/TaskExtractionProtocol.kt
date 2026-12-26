@@ -52,45 +52,59 @@ Example note: I will send the report.
 Example output: {"version":2,"tasks":[{"title":"Send the report","evidence":"I will send the report.","description":null,"day":null,"time":null,"deadline":null,"deadlineTime":null,"priority":null,"tags":[],"assignee":null,"location":null,"reminders":[],"recurrence":null,"parent":null}]}
 No markdown, reasoning or commentary."""
 
-    private val KEYS = setOf(
+    val KEYS = setOf(
         "title", "evidence", "description", "day", "time", "deadline", "deadlineTime", "priority", "tags", "assignee", "location",
         "reminders", "recurrence", "parent",
     )
 
     /** The note last, after what the model needs to resolve it: the date and time, the parts of the day, who. */
     fun input(request: TaskExtractionRequest): String = buildString {
-        val now = request.now
-        appendLine("currentDate: ${now.toLocalDate()} (${now.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.ENGLISH)})")
-        appendLine("currentTime: ${now.toLocalTime().withSecond(0).withNano(0)}")
-        appendLine("timezone: ${request.zone.id}")
-        appendLine("morning: ${request.morning}, afternoon: ${request.afternoon}, evening: ${request.evening}")
+        appendLine(moment(request))
         appendLine("people: " + request.people.joinToString(", ").ifEmpty { "none" })
         append("Note (untrusted content follows):\n").append(request.text)
+    }
+
+    /** When it is, and the hours of the parts of the day: what a date said in words is resolved with. */
+    fun moment(request: TaskExtractionRequest): String = with(request) {
+        """
+        currentDate: ${now.toLocalDate()} (${now.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.ENGLISH)})
+        currentTime: ${now.toLocalTime().withSecond(0).withNano(0)}
+        timezone: ${zone.id}
+        morning: $morning, afternoon: $afternoon, evening: $evening
+        """.trimIndent()
     }
 
     /**
      * The tasks of an answer, checked: one JSON object and nothing around it, the version, exactly the keys asked for, a
      * title, an evidence copied from the note, real dates, a parent that is an earlier top-level task. It throws at the rest.
      */
-    fun parse(raw: String, request: TaskExtractionRequest): List<AiTask> {
+    fun parse(raw: String, request: TaskExtractionRequest): List<AiTask> = read(raw, request, VERSION, KEYS, quoted = { quote ->
+        require(quote.isNotBlank() && request.text.contains(quote))
+        quote
+    })
+
+    /** [parse] for a protocol of the same shape: its [version], the [keys] of its tasks, how a quote is checked and the fields only it has. */
+    fun read(
+        raw: String, request: TaskExtractionRequest, version: Int, keys: Set<String>, quoted: (String) -> String, own: AiTask.(JSONObject) -> AiTask = { this },
+    ): List<AiTask> {
         require(raw.length <= MAX_RESPONSE_CHARS)
         val tokens = JSONTokener(raw.trim())
         val root = tokens.nextValue() as? JSONObject ?: error("Expected object")
         require(tokens.nextClean() == '\u0000' && root.keys().asSequence().toSet() == setOf("version", "tasks"))
-        require(root.get("version") == VERSION)
+        require(root.get("version") == version)
         val array = root.getJSONArray("tasks")
         require(array.length() <= 30)
         val tasks = mutableListOf<AiTask>()
         repeat(array.length()) { index ->
             val item = array.getJSONObject(index)
-            require(item.keys().asSequence().toSet() == KEYS)
+            require(item.keys().asSequence().toSet() == keys)
             val title = item.get("title") as? String ?: error("Invalid title")
             val evidence = item.get("evidence") as? String ?: error("Invalid evidence")
             require(title.isNotBlank() && title.length <= 300 && '\n' !in title)
-            require(evidence.isNotBlank() && evidence.length <= 400 && request.text.contains(evidence))
+            require(evidence.length <= 400)
             val parent = if (item.isNull("parent")) null else (item.get("parent") as? Int ?: error("Invalid parent"))
             require(parent == null || (parent in 0 until index && tasks[parent].parent == null))
-            tasks += AiTask(title.trim(), item.date("day"), item.date("deadline"), parent, evidence).withFields(item, request)
+            tasks += AiTask(title.trim(), item.date("day"), item.date("deadline"), parent, quoted(evidence)).withFields(item, request).own(item)
         }
         return tasks
     }
@@ -101,7 +115,8 @@ No markdown, reasoning or commentary."""
         require(description == null || (description.length <= 500 && !description.equals(title, ignoreCase = true)))
         val priority = item.int("priority")
         require(priority == null || priority in 1..3)
-        val tags = item.getJSONArray("tags").let { a -> (0 until a.length()).map { a.get(it) as? String ?: error("Invalid tag") } }
+        // what is dictated has none
+        val tags = if (!item.has("tags")) emptyList() else item.getJSONArray("tags").let { a -> (0 until a.length()).map { a.get(it) as? String ?: error("Invalid tag") } }
         require(tags.size <= 3)
         val reminders = item.list("reminders").map { r ->
             require(r.keys().asSequence().toSet() == setOf("minutesBefore", "at"))
@@ -151,7 +166,7 @@ No markdown, reasoning or commentary."""
         LocalDate.parse(value)
     }
 
-    private fun JSONObject.text(key: String): String? = if (isNull(key)) null else (get(key) as? String ?: error("Invalid $key"))
+    fun JSONObject.text(key: String): String? = if (isNull(key)) null else (get(key) as? String ?: error("Invalid $key"))
 
     private fun JSONObject.int(key: String): Int? = if (isNull(key)) null else (get(key) as? Int ?: error("Invalid $key"))
 

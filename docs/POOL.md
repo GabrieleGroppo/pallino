@@ -38,13 +38,37 @@ le note) sulla stessa riga in basso. Viene dai punti 1, 2, 3, 6 e 7 di *Finding 
     con l'ora.
   - La freccia, o Invio, aggiunge la task, e il riquadro resta per un'altra. Si chiude con "indietro" o toccando fuori;
     quello che vi resta scritto è sulla riga, perché il testo è lo stesso.
-- **A voce**, dal tondo a destra della riga: dei pallini in colonna, come si disegna un suono (`VoiceDots`). Si
-  apre a tutto schermo, con i pallini che crescono con la voce; si dice tutto di seguito e la pagina (`SpokenPage`) mostra le task trovate prima di aggiungerle: una × ne lascia fuori una,
-  *Say more* ne aggiunge altre, la freccia le salva, con Undo.
-  - Le trova l'AI scelta nel Profilo, la stessa che legge le note (`ReadSpokenTasks` su `ExtractNoteTasks`); spenta, o se
-    non risponde, ci pensano le regole, una task per frase, e la pagina lo dice. Con l'AI in cloud le parole dette
-    vanno a quel servizio, con la propria chiave; il riconoscimento vocale resta quello di Android.
-  - Scrivendo il tondo lascia il posto alle parole. C'è dove si creano task, cioè nella loro pagina e nella Timeline; nelle note no.
+- **A voce, con Rambler**, dal riquadro del +: finché non c'è scritto niente, al posto della freccia c'è il pallino che
+  parla (`AppIcons.Rambler`). Un tocco e Rambler prende il posto della scrittura, a tutto schermo (`RamblerPage`), con un campo di
+  pallini attraversato da un'onda alta quanto la voce (`VoiceDots`: i pallini stanno fermi e crescono, niente salta).
+  - Si dice tutto di seguito e le task arrivano mentre si parla, una scheda ciascuna (`RamblerCard`): titolo, dettagli, giorno,
+    scadenza, priorità, ripetizione, promemoria, persona e luogo nei colori che hanno quando si scrivono, e in fondo lo
+    spazio e il progetto. Le ultime parole restano sotto le schede finché non sono lette anche loro.
+  - A ogni pausa si rilegge tutto da capo, non solo il nuovo: così un ripensamento ("anzi, venerdì") corregge la scheda di
+    prima (`Rambler`). In cloud ogni lettura è una richiesta con la propria chiave: una alla volta, e non più di una ogni 4
+    secondi. Alla fine, se l'ultima lettura aveva già tutto, non se ne fa un'altra.
+  - *Done* (o "indietro") finisce di ascoltare. Poi una × lascia fuori una task, un tocco sullo spazio lo cambia, *Say more* ne
+    dice altre e *Add N tasks* le salva, con Undo.
+  - **Un tocco su una scheda la apre per modificarla** (`RamblerCardSheet`), come si scrive una task: la riga in cui si sarebbe
+    potuta scrivere, luogo e promemoria compresi (`wholeLineOf`), la descrizione, i chip e lo spazio. La tastiera esce solo
+    toccando il testo, dove c'è la parola da correggere. Comunque si chiuda, le modifiche restano. Se si sta ancora
+    ascoltando, il tocco finisce l'ascolto. Un `#progetto` o una `@persona` che stanno solo in un altro spazio ci portano la task.
+  - Quello che si è lasciato fuori, spostato o modificato resta così anche se si dice altro: di una task modificata si rifà
+    solo ciò che si è toccato (`SpokenEdit`), e il resto si corregge ancora a voce.
+  - La × in alto torna a scrivere e non aggiunge niente; se si era detto qualcosa, un messaggio con Undo lo riporta.
+  - **Lo spazio lo capisce l'AI**: da come si chiamano gli spazi, dai progetti che hanno e da chi c'è (`RamblerProtocol`), anche
+    se non lo si nomina. In uno spazio condiviso va solo quello che parla di ciò che si condivide o di chi c'è; nel dubbio, dove
+    andrebbe una task scritta. Se si è scelto uno spazio nel riquadro prima di parlare, vanno tutte lì. Le istruzioni proprie di uno
+    spazio, o di un progetto, non ci sono ancora.
+  - **Due progetti con lo stesso nome in due spazi** li distingue lo spazio: quello capito, poi quello della persona, poi quello
+    che si sta guardando. Se non lo dice niente, la task va in quello che vede solo l'utente, e lo spazio sulla scheda la
+    porta nell'altro, sempre nel progetto con quel nome.
+  - Le trova l'AI scelta nel Profilo (`ReadSpokenTasks`); spenta, o se non risponde, ci pensano le regole: una task per frase o dopo
+    un "poi", nello spazio che dicono "#" e "@", e la pagina lo dice. Quello che l'AI aveva già capito resta. Con l'AI in cloud
+    vanno a quel servizio, con la propria chiave, le parole dette e i nomi di spazi, progetti e persone; il riconoscimento
+    vocale resta quello di Android.
+  - C'è dove si creano task, cioè nella loro pagina e nella Timeline; nelle note no. Sulla riga in basso non c'è: la riga
+    arriva fino al bordo.
 - **Gli spazi stanno in basso**, dietro il tondo accanto alla riga, che dice in quale si è. Tenendolo premuto escono in
   colonna: il dito sale su uno e lo lascia, e si è là, anche da uno spazio a un altro. Un tocco li lascia aperti, due
   tocchi veloci tornano a tutti gli spazi. Sopra la riga non ci sono, neanche con il cursore dentro. Mentre si scrive il
@@ -120,8 +144,8 @@ un'altra (`savedTaskFilters`): le altre versioni le ignorano.
 ## Dove sta il codice
 
 `logic/pool/`: che cosa vuol dire una riga (`PoolLine`), che cosa c'è e dove va (`Pool`), come si divide (`PoolSection`), i
-numeri (`PoolStats`). `ui/pool/`: la lista (`PoolScreen`), la riga (`PoolLineBar`), gli spazi in basso (`SpaceSwitch`), la
-pagina dietro le iniziali (`PoolProfilePage`), quello che la Timeline riceve dalla lista (`PoolBeside`), le
+numeri (`PoolStats`). `ui/pool/`: la lista (`PoolScreen`), la riga (`PoolLineBar`), il
+riquadro del + (`NewTaskSheet`), la voce (`Rambler`, con `RamblerPage`, `RamblerCard` e `RamblerCardSheet`), gli spazi in basso (`SpaceSwitch`), la pagina dietro le iniziali (`PoolProfilePage`), quello che la Timeline riceve dalla lista (`PoolBeside`), le
 note a destra (`PoolNotesPage`, con le schede di `PoolNoteCard` e il suo `PoolNotesViewModel`), le icone delle pagine (`PageMarks`) e la testa delle
 altre (`PageTitle`). `ui/notes/NotePage.kt`: una nota. `ui/focus/FocusMode.kt`: Focus. `ui/App.kt` apre il pool per primo.
 

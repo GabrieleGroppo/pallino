@@ -18,4 +18,6 @@ data class TaskExtractionRequest(
     val morning: LocalTime = LocalTime.of(10, 0),
     val afternoon: LocalTime = LocalTime.of(16, 0),
     val evening: LocalTime = LocalTime.of(21, 0),
+    /** For what was dictated ([RamblerProtocol]): the spaces it can go to, among which each task's is chosen. Null for a note, whose tasks are where it is. */
+    val spaces: List<AiSpace>? = null,
 )

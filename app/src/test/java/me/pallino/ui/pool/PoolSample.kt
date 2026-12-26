@@ -1,8 +1,9 @@
 package me.pallino.ui.pool
 
-import me.pallino.logic.notes.ExtractNoteTasks
 import me.pallino.logic.pool.ReadSpokenTasks
 import androidx.lifecycle.SavedStateHandle
+import me.pallino.data.ai.AiMode
+import me.pallino.data.ai.AiProvider
 import me.pallino.data.FakeNoteRepository
 import me.pallino.data.FakeProjectRepository
 import me.pallino.data.FakeSettingsRepository
@@ -32,7 +33,7 @@ import java.time.LocalDateTime
 import java.time.ZoneOffset
 
 /** A small life in three spaces, on Wednesday 23 December 2026 at 9: what the pool's tests are made with. */
-internal class PoolSample(empty: Boolean = false) {
+internal class PoolSample(empty: Boolean = false, private val ai: AiProvider? = null) {
     val now: LocalDateTime = LocalDateTime.of(2026, 12, 23, 9, 0)
     val today: LocalDate = now.toLocalDate()
     val clock: Clock = Clock.fixed(now.toInstant(ZoneOffset.UTC), ZoneOffset.UTC)
@@ -77,6 +78,7 @@ internal class PoolSample(empty: Boolean = false) {
     val settings = FakeSettingsRepository().apply {
         capturePreferences.value = capturePreferences.value.copy(currentSpace = home.id, firstName = "Ada")
         tasksPreferences.value = tasksPreferences.value.copy(initials = "AL")
+        if (ai != null) settings.value = settings.value.copy(aiMode = AiMode.Cloud)
     }
     val trash = FakeTrashRepository()
     val saved = SavedStateHandle()
@@ -85,7 +87,7 @@ internal class PoolSample(empty: Boolean = false) {
 
     fun model(scope: CoroutineScope, messages: Messages, dispatcher: CoroutineDispatcher = Dispatchers.Default) = PoolViewModel(
         tasks, notes, spaces, projects, settings, FakeTodayRepository(today, now), trash, messages,
-        TaskCommands(tasks, messages, clock, celebrations), ReadSpokenTasks(ExtractNoteTasks(settings, tasks, null, clock, spaces), clock), scope, saved, clock, dispatcher,
+        TaskCommands(tasks, messages, clock, celebrations), ReadSpokenTasks(settings, ai, clock), scope, saved, clock, dispatcher,
     )
 
     fun notesModel(messages: Messages, dispatcher: CoroutineDispatcher = Dispatchers.Default) = PoolNotesViewModel(notes, projects, settings, FakeTodayRepository(today, now), messages, ZoneOffset.UTC, dispatcher)

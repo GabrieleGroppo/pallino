@@ -72,12 +72,12 @@ class PoolLine(val text: String, private val now: LocalDateTime, private val day
 
     /**
      * The text changed by [edit], with its place, deadline and reminder after everything else: an hour added behind one of
-     * them would be taken for its own. The last two given here change too.
+     * them would be taken for its own. Those given here change too.
      */
     fun put(
-        deadline: Pair<String, String?>? = parse.deadlineWord?.let { it to parse.deadlineAt }, reminder: String? = reminderWords, edit: PoolLine.() -> String = { text },
+        deadline: Pair<String, String?>? = parse.deadlineWord?.let { it to parse.deadlineAt }, reminder: String? = reminderWords, place: String? = parse.location,
+        edit: PoolLine.() -> String = { text },
     ): String {
-        val place = parse.location
         val bare = again(again(edited { withReminder(null) }).edited { withDeadline(null) }).edited { withPlace(null) }
         var next = again(again(bare).edit())
         if (place != null) next = again(next.edited { withPlace(place) })

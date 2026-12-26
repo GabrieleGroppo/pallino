@@ -183,14 +183,14 @@ internal fun MenuChoice(label: String, on: Boolean, ink: Color = Ink.Text, onCli
     trailingIcon = if (on) ({ Icon(AppIcons.Check, null, tint = Ink.Text, modifier = Modifier.size(18.dp)) }) else null, modifier = Modifier.semantics { selected = on },
 )
 
-/** The menu of a chip, over the line and not on it, so what a choice writes is seen. Not focusable: it would take the line's focus, and the keyboard with it. */
+/** The menu of a chip, over the line and not on it, so what a choice writes is seen; or, with no keyboard, [under] it when there is room. Not focusable: it would take the line's focus, and the keyboard with it. */
 @Composable
-internal fun ChipMenu(lineHeight: () -> Int, onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
-    val place = remember(lineHeight) {
+internal fun ChipMenu(lineHeight: () -> Int, onDismiss: () -> Unit, under: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
+    val place = remember(lineHeight, under) {
         object : PopupPositionProvider {
             override fun calculatePosition(anchorBounds: IntRect, windowSize: IntSize, layoutDirection: LayoutDirection, popupContentSize: IntSize) = IntOffset(
                 anchorBounds.left.coerceIn(0, (windowSize.width - popupContentSize.width).coerceAtLeast(0)),
-                (anchorBounds.top - lineHeight() - popupContentSize.height).coerceAtLeast(0),
+                if (under && anchorBounds.bottom + popupContentSize.height <= windowSize.height) anchorBounds.bottom else (anchorBounds.top - lineHeight() - popupContentSize.height).coerceAtLeast(0),
             )
         }
     }
