@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onDestroy } from 'svelte';
 	import { goto } from '$app/navigation';
-	import { errorText } from '$lib/data/account/CloudAccount';
+	import { RESET_ASKED, errorText } from '$lib/data/account/CloudAccount';
 	import ConfirmDialog from '$lib/ui/components/ConfirmDialog.svelte';
 	import Dialog from '$lib/ui/components/Dialog.svelte';
 	import Icon from '$lib/ui/components/Icon.svelte';
@@ -17,6 +17,7 @@
 	let mode = $state<'signIn' | 'register'>('signIn');
 	let login = $state('');
 	let password = $state('');
+	let resetAsked = $state(false);
 	let firstName = $state('');
 	let lastName = $state('');
 	let email = $state('');
@@ -55,6 +56,7 @@
 
 	async function submit(e: SubmitEvent) {
 		e.preventDefault();
+		resetAsked = false;
 		const r =
 			mode === 'signIn'
 				? await vm.signIn(login, password)
@@ -174,8 +176,12 @@
 			>
 			{#if mode === 'register'}<p class="help">At least 15 characters: a few words you'll remember make a good one.</p>{/if}
 			{#if s.error}<p class="error" role="alert">{s.error}</p>{/if}
+			{#if mode === 'signIn' && resetAsked}<p class="help" role="status">{RESET_ASKED}</p>{/if}
 			<div class="buttons">
 				<button class="primary" disabled={s.busy}>{mode === 'signIn' ? 'Sign in' : 'Create the account'}</button>
+				{#if mode === 'signIn' && s.capabilities?.passwordReset}
+					<button type="button" class="secondary" disabled={s.busy} onclick={async () => (resetAsked = await vm.forgotPassword(login))}>Forgot password?</button>
+				{/if}
 			</div>
 		</form>
 		<p class="help">The account is on this Pallino Cloud ({location.host}). What is on this computer stays, and goes to the account.</p>

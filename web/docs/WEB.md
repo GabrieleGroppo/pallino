@@ -1076,6 +1076,11 @@ con `WEB_DIR` (branch `ccr-70a9ec08-i5pknj` di pallino-cloud), anche per le imma
   dell'account. Il nome nel Profilo e quello dell'account restano uguali (`SyncProfile` dell'app: vince quello del
   server se sono cambiati entrambi). Una sessione finita (90 giorni, password cambiata altrove) chiede di accedere di
   nuovo senza toccare nulla.
+- **Password dimenticata**: «Forgot password?», nel Profilo e nel benvenuto, chiede al server un'email con un link; c'è solo
+  dove le capacità dicono `password_reset`. Il link apre `/reset` (`ui/cloud/ResetScreen.svelte`): il segreto si legge dal
+  fragment, sparisce subito dall'indirizzo e resta solo nella pagina. È la sola pagina che si vede prima del benvenuto,
+  perché il link si può aprire in un browser che non ha mai visto Pallino. La usa anche l'app Android. Prove:
+  `tests/reset.spec.ts`.
 - **Sync**: spazi, progetti (con la loro icona, dove il server la tiene), note (template compresi; una lista o un bookmark
   del telefono arriva come nota) e
   task, con le eliminazioni, nell'ordine e nei limiti che il server annuncia (`/v1/capabilities`). Il testo di una nota

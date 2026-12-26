@@ -157,7 +157,8 @@
 		toast
 	});
 
-	const welcome = $derived(vm.loaded && vm.settings.firstName.trim() === '');
+	// a link to a new password may open in a browser that has never seen Pallino: the welcome waits until it has been used
+	const welcome = $derived(vm.loaded && vm.settings.firstName.trim() === '' && page.url.pathname !== '/reset');
 	/** A note on a phone is the whole screen. */
 	const noteAlone = $derived(phone.current && page.url.pathname.startsWith('/note/'));
 

@@ -37,14 +37,16 @@ function tokensOf(o: unknown): SessionTokens {
 
 const credentials = (status: number, code: string) => (status === 401 && code === 'invalid_credentials' ? ({ kind: 'wrongCredentials' } as const) : null);
 
+/** A username or an email, as the server wants either. */
+const who = (login: string) => (login.includes('@') ? { email: login.trim() } : { username: login.trim().toLowerCase() });
+
 export class CloudApi {
 	constructor(private readonly http = new CloudHttp()) {}
 
 	/** [login] is a username or an email. */
 	login(server: string, login: string, password: string): Promise<CloudResult<SignedIn>> {
-		const who = login.includes('@') ? { email: login.trim() } : { username: login.trim().toLowerCase() };
 		return this.http.call(server, 'POST', '/v1/auth/login', {
-			body: { ...who, password },
+			body: { ...who(login), password },
 			errorFor: credentials,
 			read: (o) => ({ profile: profileOf((o as Record<string, unknown>).user), tokens: tokensOf(o) })
 		});
@@ -92,6 +94,16 @@ export class CloudApi {
 			body: { current_password: current, new_password: next },
 			errorFor: credentials
 		});
+	}
+
+	/** Asks for a link to a new password, sent to the account's email. The server never says whether [login] has one. */
+	forgotPassword(server: string, login: string): Promise<CloudResult<void>> {
+		return this.http.call(server, 'POST', '/v1/auth/password/forgot', { body: who(login) });
+	}
+
+	/** Chooses the password with the [secret] of that link; `gone` when it no longer works. */
+	resetPassword(server: string, secret: string, next: string): Promise<CloudResult<void>> {
+		return this.http.call(server, 'POST', '/v1/auth/password/reset', { body: { token: secret, new_password: next } });
 	}
 
 	deleteAccount(server: string, token: string, password: string): Promise<CloudResult<void>> {

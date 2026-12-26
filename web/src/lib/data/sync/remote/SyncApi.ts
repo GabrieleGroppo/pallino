@@ -35,6 +35,8 @@ export interface ServerCapabilities {
 	projectIcons: boolean;
 	/** sync.space_looks: each member of a space gives it the colour and shape they want, for themselves. */
 	spaceLooks: boolean;
+	/** password_reset: the server emails a link to who forgot their password. */
+	passwordReset: boolean;
 }
 
 export const PROTOCOL_1: ServerCapabilities = {
@@ -46,7 +48,8 @@ export const PROTOCOL_1: ServerCapabilities = {
 	limits: { bodyBytes: 4 << 20, writes: 200, noteBlobs: 100, noteTextBytes: 1 << 20, noteTitleChars: 500, blobBytes: 10 << 20 },
 	agent: null,
 	projectIcons: false,
-	spaceLooks: false
+	spaceLooks: false,
+	passwordReset: false
 };
 
 function agentOf(o: unknown): ServerCapabilities['agent'] {
@@ -280,7 +283,8 @@ export function requestBody(r: SyncRequest): Record<string, unknown> {
 
 export function capabilitiesOf(o: unknown): ServerCapabilities {
 	const sync = (o as Record<string, unknown>)?.sync as Record<string, unknown> | undefined;
-	if (!sync || typeof sync !== 'object') return { ...PROTOCOL_1, agent: agentOf(o) };
+	const passwordReset = (o as Record<string, unknown>)?.password_reset === true;
+	if (!sync || typeof sync !== 'object') return { ...PROTOCOL_1, agent: agentOf(o), passwordReset };
 	const limits = (sync.limits ?? {}) as Record<string, unknown>;
 	const n = (key: string, fallback: number) => (typeof limits[key] === 'number' && (limits[key] as number) > 0 ? (limits[key] as number) : fallback);
 	return {
@@ -299,7 +303,8 @@ export function capabilitiesOf(o: unknown): ServerCapabilities {
 		},
 		agent: agentOf(o),
 		projectIcons: sync.project_icons === true,
-		spaceLooks: sync.space_looks === true
+		spaceLooks: sync.space_looks === true,
+		passwordReset
 	};
 }
 
